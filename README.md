@@ -1,159 +1,92 @@
-# Turborepo starter
+# ACUBE HRMS
 
-This Turborepo starter is maintained by the Turborepo core team.
+ACUBE HRMS is a multi-tenant SaaS Human Resource Management System designed for organizations with multiple branches, employees, roles and configurable business workflows.
 
-## Using this example
+## Technology Stack
 
-Run the following command:
+- **Frontend:** Next.js, React and TypeScript
+- **Monorepo:** pnpm workspaces and Turborepo
+- **Backend:** Go
+- **Database:** PostgreSQL
+- **API:** REST with OpenAPI contracts
+- **UI:** shadcn/ui and ReUI
+- **Testing:** Go testing, Vitest, React Testing Library and Playwright
+- **CI/CD:** GitHub Actions
 
-```sh
-npx create-turbo@latest
+The backend and infrastructure components will be established progressively.
+
+## Repository Structure
+
+```text
+apps/
+  web/                    # Main Next.js application
+
+packages/
+  ui/                     # Shared UI components
+  eslint-config/          # Shared ESLint configuration
+  typescript-config/      # Shared TypeScript configuration
+
+services/
+  api/                    # Go backend (to be established)
+
+db/                       # Database migrations and seed data
+openapi/                  # API contracts
+docs/                     # Technical and business documentation
+.project/                 # Project execution and quality tracking
 ```
 
-## What's inside?
+## Development Branches
 
-This Turborepo includes the following packages/apps:
+- `master`: Production branch
+- `develop`: Integration and active development branch
 
-### Apps and Packages
+Feature work should be based on `develop` and integrated through reviewed pull requests.
 
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
+## Getting Started
 
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+Install dependencies:
 
 ```sh
-cd my-turborepo
-turbo build
+pnpm install
 ```
 
-Without global `turbo`, use your package manager:
+Start development:
 
 ```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
+pnpm dev
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Build:
 
 ```sh
-turbo build --filter=docs
+pnpm build
 ```
 
-Without global `turbo`:
+Run available quality checks:
 
 ```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+pnpm lint
+pnpm check-types
 ```
 
-### Develop
+Run tests using the scripts provided by each application and package.
 
-To develop all apps and packages, run the following command:
+## Architecture Principles
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+- Multi-tenant organization and branch isolation.
+- API-first backend architecture.
+- Provider-independent integrations for authentication, email, notifications, queues and object storage.
+- Modular business architecture.
+- Consistent documentation and OpenAPI contracts.
+- Comprehensive automated testing and browser E2E testing.
+- Progressive module delivery with manual verification and approval.
 
-```sh
-cd my-turborepo
-turbo dev
-```
+## Reference Materials
 
-Without global `turbo`, use your package manager:
+See `docs/reference/README.md` for guidance on design handoff, legacy database schemas, API references and business documentation.
 
-```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
-```
+## Development Workflow
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+ACUBE uses a progressive implementation workflow. Each business module must be implemented, documented, seeded, automatically tested and presented for manual verification before the next module is started.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+See the project implementation prompts and `.project/` tracking documents for detailed execution instructions.
