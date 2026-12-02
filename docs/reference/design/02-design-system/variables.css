@@ -1,0 +1,228 @@
+/* ACUBE HRMS · theme variables
+ * Generated from the approved prototype CSS (project/*.dc.html). Do not hand-edit values; change design-tokens.json.
+ * Usage: put class "dark" (or data-theme="dark") on <html>. Components use the semantic variables only,
+ * so one component set serves both themes.
+ * Part 1: ACUBE semantic tokens, prefixed --ac- (names used throughout the specs).
+ * Part 2: shadcn/ui variables, defined only as references to --ac- tokens.
+ *   Note: shadcn --muted is a SURFACE; ACUBE --ac-muted is muted TEXT. Never mix them.
+ */
+:root {
+  color-scheme: light;
+  --font-sans: Inter, "Noto Sans Tamil", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 10px; --radius-xl: 12px; --radius-2xl: 14px;
+  --radius: 0.5rem; /* shadcn base = 8px */
+  --sidebar-width: 256px; --sidebar-width-collapsed: 64px; --header-height: 56px; --content-max: 1280px;
+  /* background */
+  --ac-bg: #F6F7F9;
+  --ac-canvas: #E8ECF2;
+  --ac-sidebar: #FFFFFF;
+  --ac-header: rgba(255,255,255,.86);
+  --ac-card: #FFFFFF;
+  --ac-elev: #FFFFFF;
+  --ac-popover: #FFFFFF;
+  --ac-surface-2: #F3F5F8;
+  --ac-hover: #F1F4F9;
+  --ac-selected: #ECF1FC;
+  /* text */
+  --ac-fg: #232325;
+  --ac-fg-2: #424245;
+  --ac-muted: #646467;
+  --ac-faint: #ADADAF;
+  --ac-link: #3766A2;
+  /* border */
+  --ac-border: #E4E7EC;
+  --ac-border-strong: #D5D5D6;
+  --ac-input: #D5D5D6;
+  --ac-ring: #4D8AD9;
+  --ac-glass-border: rgba(16,36,62,.10);
+  --ac-nav-border: #C7D6F5;
+  /* brand */
+  --ac-primary: #3766A2;
+  --ac-primary-hover: #23436E;
+  --ac-primary-fg: #FFFFFF;
+  --ac-primary-soft: #ECF1FC;
+  --ac-primary-soft-fg: #23436E;
+  --ac-nav-active: #3766A2;
+  --ac-logo-a: #8CAFEF;
+  --ac-logo-b: #3766A2;
+  --ac-logo-c: #23436E;
+  --ac-logo-ink: #10243E;
+  --ac-logo-sub: #4C5A6E;
+  /* status */
+  --ac-success: #1F7A4D;
+  --ac-success-soft: #E8F4ED;
+  --ac-warning: #8F5508;
+  --ac-warning-soft: #FCF2E1;
+  --ac-error: #B42318;
+  --ac-error-soft: #FDEDEB;
+  --ac-info: #3766A2;
+  --ac-info-soft: #ECF1FC;
+  /* chart */
+  --ac-c1: #23436E;
+  --ac-c2: #3766A2;
+  --ac-c3: #5292E8;
+  --ac-c4: #8CAFEF;
+  --ac-c5: #C7D6F5;
+  --ac-c6: #D5D5D6;
+  /* overlay */
+  --ac-scrim: rgba(16,36,62,.06);
+  --ac-glass: rgba(255,255,255,.93);
+  --ac-glass-2: rgba(246,248,251,.72);
+  --ac-art-line: rgba(55,102,162,.20);
+  --ac-art-dot: rgba(55,102,162,.22);
+  --ac-art-glow: #DCE6F9;
+  --ac-side-glow: rgba(199,214,245,.55);
+  --ac-body-g1: rgba(220,230,249,.55);
+  --ac-body-g2: rgba(236,241,252,.7);
+  --ac-sb-thumb: rgba(100,100,103,.28);
+  --ac-sb-thumb-h: rgba(100,100,103,.5);
+  /* effects */
+  --ac-shadow: 0 1px 2px rgba(16,36,62,.05),0 2px 6px rgba(16,36,62,.04);
+  --ac-shadow-pop: 0 12px 32px rgba(16,36,62,.14),0 2px 6px rgba(16,36,62,.06);
+  --ac-panel-shadow: 0 1px 2px rgba(16,36,62,.06),0 10px 30px -6px rgba(16,36,62,.10);
+  --ac-toast-shadow: 0 1px 0 rgba(255,255,255,.9) inset,0 24px 48px -16px rgba(16,36,62,.30),0 6px 16px -4px rgba(16,36,62,.12);
+  --ac-hero: linear-gradient(115deg,#FFFFFF 0%,#F4F7FD 45%,#DCE6F9 100%);
+  --ac-bg-grad: linear-gradient(180deg,#ECF1FC 0px,rgba(246,247,249,0) 320px);
+  --ac-canvas-grad: radial-gradient(1200px 500px at 20% -10%,#DCE6F9 0%,rgba(232,236,242,0) 70%);
+  --background: var(--ac-bg);
+  --foreground: var(--ac-fg);
+  --card: var(--ac-card);
+  --card-foreground: var(--ac-fg);
+  --popover: var(--ac-popover);
+  --popover-foreground: var(--ac-fg);
+  --primary: var(--ac-primary);
+  --primary-foreground: var(--ac-primary-fg);
+  --secondary: var(--ac-surface-2);
+  --secondary-foreground: var(--ac-fg);
+  --muted: var(--ac-surface-2);
+  --muted-foreground: var(--ac-muted);
+  --accent: var(--ac-hover);
+  --accent-foreground: var(--ac-fg);
+  --destructive: var(--ac-error);
+  --destructive-foreground: var(--ac-primary-fg);
+  --border: var(--ac-border);
+  --input: var(--ac-input);
+  --ring: var(--ac-ring);
+  --chart-1: var(--ac-c1);
+  --chart-2: var(--ac-c2);
+  --chart-3: var(--ac-c3);
+  --chart-4: var(--ac-c4);
+  --chart-5: var(--ac-c5);
+  --sidebar: var(--ac-sidebar);
+  --sidebar-foreground: var(--ac-fg-2);
+  --sidebar-primary: var(--ac-nav-active);
+  --sidebar-primary-foreground: var(--ac-primary-fg);
+  --sidebar-accent: var(--ac-selected);
+  --sidebar-accent-foreground: var(--ac-fg);
+  --sidebar-border: var(--ac-border);
+  --sidebar-ring: var(--ac-ring);
+}
+
+:root.dark, :root[data-theme="dark"], .dark {
+  color-scheme: dark;
+  /* background */
+  --ac-bg: #0C0C0C;
+  --ac-canvas: #050505;
+  --ac-sidebar: #101010;
+  --ac-header: rgba(9,9,9,.86);
+  --ac-card: #141414;
+  --ac-elev: #1B1B1B;
+  --ac-popover: #1E1E1E;
+  --ac-surface-2: #181818;
+  --ac-hover: #1C1C1C;
+  --ac-selected: #1F1F1F;
+  /* text */
+  --ac-fg: #EDEDED;
+  --ac-fg-2: #CFCFCF;
+  --ac-muted: #A3A3A3;
+  --ac-faint: #5E5E5E;
+  --ac-link: #8CAFEF;
+  /* border */
+  --ac-border: #252525;
+  --ac-border-strong: #333333;
+  --ac-input: #363636;
+  --ac-ring: #5292E8;
+  --ac-glass-border: rgba(255,255,255,.08);
+  --ac-nav-border: rgba(140,175,239,.30);
+  /* brand */
+  --ac-primary: #3A6EB1;
+  --ac-primary-hover: #4C81C7;
+  --ac-primary-fg: #FFFFFF;
+  --ac-primary-soft: rgba(82,146,232,.13);
+  --ac-primary-soft-fg: #9AB8F0;
+  --ac-nav-active: #9AB8F0;
+  --ac-logo-a: #C7D6F5;
+  --ac-logo-b: #5292E8;
+  --ac-logo-c: #3A6EB1;
+  --ac-logo-ink: #EDEDED;
+  --ac-logo-sub: #A3A3A3;
+  /* status */
+  --ac-success: #5CC08B;
+  --ac-success-soft: rgba(92,192,139,.11);
+  --ac-warning: #E3A955;
+  --ac-warning-soft: rgba(227,169,85,.11);
+  --ac-error: #F08B82;
+  --ac-error-soft: rgba(240,139,130,.11);
+  --ac-info: #8CAFEF;
+  --ac-info-soft: rgba(82,146,232,.11);
+  /* chart */
+  --ac-c1: #C7D6F5;
+  --ac-c2: #7DA6E7;
+  --ac-c3: #4C81C7;
+  --ac-c4: #355D92;
+  --ac-c5: #2A2A2A;
+  --ac-c6: #3A3A3A;
+  /* overlay */
+  --ac-scrim: rgba(0,0,0,.28);
+  --ac-glass: rgba(22,22,22,.93);
+  --ac-glass-2: rgba(30,30,30,.66);
+  --ac-art-line: rgba(140,175,239,.13);
+  --ac-art-dot: rgba(140,175,239,.15);
+  --ac-art-glow: rgba(58,110,177,.20);
+  --ac-side-glow: rgba(58,110,177,.16);
+  --ac-body-g1: rgba(255,255,255,.035);
+  --ac-body-g2: rgba(58,110,177,.07);
+  --ac-sb-thumb: rgba(255,255,255,.14);
+  --ac-sb-thumb-h: rgba(255,255,255,.26);
+  /* effects */
+  --ac-shadow: 0 0 0 1px rgba(255,255,255,.02),0 2px 8px rgba(0,0,0,.45);
+  --ac-shadow-pop: 0 16px 40px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.04);
+  --ac-panel-shadow: 0 0 0 1px rgba(255,255,255,.02),0 12px 32px -8px rgba(0,0,0,.7);
+  --ac-toast-shadow: 0 1px 0 rgba(255,255,255,.06) inset,0 24px 48px -16px rgba(0,0,0,.8),0 6px 16px -4px rgba(0,0,0,.5);
+  --ac-hero: linear-gradient(115deg,#161616 0%,#111111 55%,#0F141B 100%);
+  --ac-bg-grad: radial-gradient(900px 320px at 75% -60px,#1A1A1A 0%,rgba(9,9,9,0) 100%);
+  --ac-canvas-grad: radial-gradient(1000px 420px at 15% -10%,#141414 0%,rgba(5,5,5,0) 70%);
+  --background: var(--ac-bg);
+  --foreground: var(--ac-fg);
+  --card: var(--ac-card);
+  --card-foreground: var(--ac-fg);
+  --popover: var(--ac-popover);
+  --popover-foreground: var(--ac-fg);
+  --primary: var(--ac-primary);
+  --primary-foreground: var(--ac-primary-fg);
+  --secondary: var(--ac-surface-2);
+  --secondary-foreground: var(--ac-fg);
+  --muted: var(--ac-surface-2);
+  --muted-foreground: var(--ac-muted);
+  --accent: var(--ac-hover);
+  --accent-foreground: var(--ac-fg);
+  --destructive: var(--ac-error);
+  --destructive-foreground: var(--ac-primary-fg);
+  --border: var(--ac-border);
+  --input: var(--ac-input);
+  --ring: var(--ac-ring);
+  --chart-1: var(--ac-c1);
+  --chart-2: var(--ac-c2);
+  --chart-3: var(--ac-c3);
+  --chart-4: var(--ac-c4);
+  --chart-5: var(--ac-c5);
+  --sidebar: var(--ac-sidebar);
+  --sidebar-foreground: var(--ac-fg-2);
+  --sidebar-primary: var(--ac-nav-active);
+  --sidebar-primary-foreground: var(--ac-primary-fg);
+  --sidebar-accent: var(--ac-selected);
+  --sidebar-accent-foreground: var(--ac-fg);
+  --sidebar-border: var(--ac-border);
+  --sidebar-ring: var(--ac-ring);
+}
