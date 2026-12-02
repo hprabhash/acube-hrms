@@ -2,8 +2,8 @@
 
 - **Date:** 2026-12-02
 - **Branch:** `fix/nextjs-security-upgrade`, from `develop` at `ff0c5e8`
-- **Commits:** `487b4ed` (Next.js upgrade), then a follow-up commit (`cross-spawn` and corrections to this report)
-- **Status:** Gate 1 is open, awaiting the project owner's approval
+- **Commits:** `487b4ed` (Next.js upgrade), `6c4c44f` (`cross-spawn` and corrections to this report), then a documentation-only commit (final review and approval)
+- **Status:** Gate 1 is **APPROVED WITH DOCUMENTED SECURITY EXCEPTIONS** by the project owner, 2026-12-02
 
 ## Result
 
@@ -16,6 +16,14 @@ Counts are from `pnpm audit`.
 | Total            | 21: 3 critical, 8 high, 10 moderate | 9: 1 critical, 4 high, 4 moderate | 8: 4 high, 4 moderate |
 
 `pnpm audit` cannot see code bundled inside other packages. Next.js bundles a vulnerable copy of `cross-spawn`, which these counts leave out. See "The copy bundled in Next.js" below.
+
+## Accepted security exceptions
+
+The project owner approved Gate 1 with these three exceptions. They remain open.
+
+1. **Bundled `cross-spawn` 7.0.3:** the vulnerable copy inside Next.js 16.4.6 stays until a fixed Next.js release is available.
+2. **Linting tools:** 8 development advisories remain, 4 high and 4 moderate.
+3. **Test coverage:** there are no automated tests, and no Linux testing has been performed.
 
 ## Changes
 
@@ -114,13 +122,37 @@ Its use in this project was traced on Windows:
 | `next start` | None                                                                                                         |
 | `next dev`   | None                                                                                                         |
 
-The server runs covered the home page, an unknown page and the image optimizer. Other Next.js features can start batch files through this copy, including the automatic install of missing TypeScript packages, `next upgrade` and `next experimental-test`. They were not run.
+These runs were not interactive. The server runs covered the home page, an unknown page and the image optimizer.
+
+**Correction:** earlier versions of this report left out the first and last routes below. These routes were read in the Next.js source and were not run.
+
+| Route                                                | What it can start on Windows                                         |
+| ---------------------------------------------------- | -------------------------------------------------------------------- |
+| Security upgrade menu in `next dev` and `next build` | `next upgrade --agent`, and from there the programs in the next row  |
+| `next upgrade`                                       | Package runners such as `npx`, and coding agents such as `codex.cmd` |
+| Automatic install of missing TypeScript packages     | The package manager, with package names chosen by Next.js            |
+| `next experimental-test`                             | Playwright                                                           |
+| `next info`                                          | `dumpbin.exe` only, which is not a batch file                        |
+
+#### The security upgrade menu
+
+- **When it appears:** `experimental.agentUpgrade` is `security` by default. In an interactive terminal, `next dev` and `next build` check for advisories and can offer **Upgrade now** if one affects the installed version. `next start` does not check.
+- **What it does:** **Upgrade now** can start `codex.cmd`, which is installed on the development computer, through the vulnerable copy. The upgrade prompt is passed as an argument.
+- **Exposure:** low. A person has to choose the upgrade. The prompt is built from local paths and Next.js release information. No way for a web request to influence it was found.
+- **What to do:** choose **Skip**, and upgrade through a reviewed change instead. The menu skips by itself after ten seconds.
 
 An override cannot replace bundled code. Patching the Next.js package by hand was not justified for this exposure.
 
 ## Verification
 
-The follow-up checks ran on Windows with Node.js 26.14.0, after removing `node_modules` and reinstalling from the lockfile.
+The follow-up checks ran on Windows, after removing `node_modules` and reinstalling from the lockfile.
+
+**Correction:** an earlier version of this report gave Node.js 26.14.0 for every check. Two versions were used, because on this computer `pnpm` uses a different Node.js from the one that `node` starts directly.
+
+| Node.js | Checks                                                                                                |
+| ------- | ----------------------------------------------------------------------------------------------------- |
+| 26.14.0 | Checks run through `pnpm`: install, build, type checks, lint, audit and `eslint --env-info`           |
+| 26.13.1 | Checks run with `node` directly: injection tests, production and development servers, traced commands |
 
 | Check                                  | Result                                                         |
 | -------------------------------------- | -------------------------------------------------------------- |
@@ -153,31 +185,49 @@ A normal config path still worked with 7.1.2. This tests GHSA-ghv9-86vm-4v8m onl
 
 ## Independent review
 
-Codex reviewed `487b4ed` against `develop` on 2026-12-02, read-only, through OpenAI's `codex` plugin 1.0.6. It has not reviewed the follow-up commit.
+Codex reviewed both commits on 2026-12-02, read-only, through OpenAI's `codex` plugin 1.0.6. It has not reviewed the documentation-only commit that added this section.
+
+### First review: `487b4ed` against `develop`
 
 | Review                    | Codex verdict                                     |
 | ------------------------- | ------------------------------------------------- |
 | Standard                  | No actionable defect                              |
 | Focused, with a checklist | Needs attention: one critical and one low finding |
 
-### Finding 1: `cross-spawn` 7.0.6
+#### Finding 1: `cross-spawn` 7.0.6
 
 - **Codex, critical:** it is reachable through `eslint --inspect-config` and should block approval until upgraded or constrained.
 - **Claude, low exposure in this project:** the route is real, and the first version of this report did not name it. No script uses it, but the fix was small enough to make now.
 - **Outcome:** fixed with 7.1.2.
 
-### Finding 2: `semver` wording
+#### Finding 2: `semver` wording
 
 - **Codex, low:** the report overstated the change as a single move.
 - **Claude:** agreed.
 - **Outcome:** corrected above.
 
-### Other results
+#### Other results
 
 - Codex found React 19.2.8 compatible, and no unexpected registries or missing hashes in the lockfile.
 - Codex could not confirm the Next.js advisories, and did not rerun the checks or compare every hash with the registry.
 - Claude compared all 40 packages added in `487b4ed` with the npm registry, and every hash matched.
-- Claude found the second `cross-spawn` command injection advisory and the copy bundled in Next.js during the follow-up. Neither Codex review reported them.
+- Claude found the second `cross-spawn` command injection advisory and the copy bundled in Next.js during the follow-up. Neither Codex review of `487b4ed` reported them.
+
+### Final review: `6c4c44f` against `487b4ed`
+
+| Review                    | Codex verdict                                   |
+| ------------------------- | ----------------------------------------------- |
+| Standard                  | No actionable defect                            |
+| Focused, with a checklist | Needs attention: one medium and one low finding |
+
+| Codex finding                                                          | Codex  | Claude's assessment                                                              | Outcome         |
+| ---------------------------------------------------------------------- | ------ | -------------------------------------------------------------------------------- | --------------- |
+| The list of bundled `cross-spawn` callers leaves out `next info`       | Medium | Correct, but low. On Windows it starts only `dumpbin.exe`, with no outside input | Corrected above |
+| 7.1.2 is not in `node_modules`, so the test claims cannot be confirmed | Low    | Incorrect. ESLint resolves to 7.1.2, the only separately installed copy on disk  | No change       |
+
+- Claude found the security upgrade menu route. Codex did not report it.
+- Codex did not independently check the audit counts, the `semver` table or the remaining advisories. Claude checked them.
+- Neither reviewer found a critical or high-severity actionable defect in `6c4c44f`.
 
 ## Remaining advisories
 
@@ -193,12 +243,16 @@ Codex reviewed `487b4ed` against `develop` on 2026-12-02, read-only, through Ope
 | `minimatch`     | 10.2.6    | 2 moderate         | 11.0.8   | ESLint. The fix is outside the range ESLint 10.9.1 allows |
 | `@humanfs/node` | 0.16.7    | 1 moderate         | 0.16.8   | ESLint                                                    |
 
+No realistic way for outsiders to reach these in this repository was found. The patterns come from the project's own lint settings, the lint scripts do not use ESLint's cache, `zod` runs inside a lint plugin and not on user data, and no use of the affected `@humanfs/node` copy function was found in ESLint.
+
+Six of the 8 have fixes within the version ranges already allowed. The two `minimatch` fixes do not.
+
 Recommendation: update these in a separate change, once approved.
 
 ## Follow-up
 
 - Next.js has announced a scheduled security release for 15 December 2026. Check it then, and expect another upgrade.
-- At the same time, check whether Next.js has updated its bundled `cross-spawn`. Until it has, do not pass untrusted text to Next.js command-line tools on Windows.
+- At the same time, check whether Next.js has updated its bundled `cross-spawn`. Until it has, do not pass untrusted text to Next.js command-line tools on Windows, and choose **Skip** in the security upgrade menu.
 
 ## Sources
 
