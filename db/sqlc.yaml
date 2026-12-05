@@ -1,0 +1,8 @@
+# sqlc configuration (ADR-004). Queries live in db/queries, one file per module.
+# Go code generation is enabled in Prompt 07, when apps/api exists; until then
+# the queries are compiled against the migrations with `sqlc compile`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: queries

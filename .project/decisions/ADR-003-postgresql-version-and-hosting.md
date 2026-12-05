@@ -4,6 +4,10 @@
 - **Status:** Accepted by the project owner, 2026-12-05
 - **Deciders:** Project owner
 
+## Amendment, 2026-12-05
+
+The project owner decided that development uses **PostgreSQL 19** (19.0) installed on the local machine, without Docker. The schema therefore targets 19 from the start. Production must also run 19, so the chosen managed host must support PostgreSQL 19 before go-live; this is now a requirement on `BR-INFRA-001`. CI installs PostgreSQL 19 on the build machine instead of using containers. The original text is kept below.
+
 ## Context
 
 Supported PostgreSQL majors on 2026-12-05 are 15 to 19 ([versioning policy](https://www.postgresql.org/support/versioning/)): 19.0 was released on 2026-11-19 and 18.7 is the latest 18.x. Managed services usually offer a new major some weeks or months after release. Whether data must stay in India is an open legal question (`BR-DATA-001`). No paid service may be provisioned without the owner's approval.

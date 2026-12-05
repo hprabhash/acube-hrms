@@ -90,6 +90,7 @@ This is the default permission set for a new organization. Organization administ
 | Leave policy (Blocked)                             | V                            | V                        | V                        | V E a                           | V                           | —               | —                   | —                  |
 | Clients and projects (master)                      | —                            | —                        | V C E p (own) / V a      | V                               | —                           | —               | V C E a             | —                  |
 | Assignments                                        | V o                          | V t                      | V C E p                  | V a                             | —                           | —               | V C E a             | —                  |
+| Project billing rates and income (BR-PRJ-001)      | —                            | —                        | —                        | —                               | —                           | V a             | —                   | V E a              |
 | Resource planner                                   | —                            | —                        | V E p                    | V a                             | —                           | —               | —                   | —                  |
 | Timesheets                                         | V C E o                      | V t                      | V p                      | V a                             | —                           | —               | —                   | —                  |
 | Assets: own and requests                           | V C o (request, acknowledge) | V t                      | —                        | V                               | —                           | —               | V C E a             | —                  |
@@ -115,6 +116,8 @@ Notes:
 - HR sees payroll-sensitive fields only if the organization grants it; the design gives HR read/write on salary structures.
 - Whether a manager or HR approves a given step is `BR-APR-001`; conflicts X-16, X-17 and X-18 must be resolved first.
 - Delegation (APR-004) lets a delegate use the delegator's approve permission for a period, recorded "on behalf of".
+
+Billing rates and income are behind two permissions, `projects.billing.view` and `projects.billing.manage`, which any role can be granted. The defaults shown (finance viewer reads, org admin reads and sets) are a `RECOMMENDATION` awaiting the owner's confirmation; no other role sees rates unless granted.
 
 ## 5. Platform matrix
 

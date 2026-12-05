@@ -4,6 +4,10 @@
 - **Status:** Accepted by the project owner, 2026-12-05
 - **Deciders:** Project owner
 
+## Amendment, 2026-12-05
+
+Prompt 04 places queries in `db/queries/<module>.sql` instead of each module's `store/queries.sql`. sqlc still generates each module's code into its own package (Prompt 07). The CI check that every tenant query filters by `tenant_id` is `db/scripts/check-queries.mjs`.
+
 ## Context
 
 The schema is new (no stored procedures are carried over, per `prompts/04`). Money must use exact types. Every query must carry the tenant filter, and reviewers must be able to see the SQL.

@@ -1,0 +1,47 @@
+# Local Database
+
+The project owner decided on 2026-12-05 that development runs **without Docker**, on **PostgreSQL 19** installed on the local machine.
+
+## What is installed
+
+| Item                                                                                                                                | Location                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| PostgreSQL 19.0 binaries (EDB Windows zip `postgresql-19.0-3-windows-x64-binaries.zip`, SHA-256 checked against the published file) | `%LOCALAPPDATA%\Programs\PostgreSQL\19`                                                              |
+| Data directory                                                                                                                      | `%LOCALAPPDATA%\acube-hrms\pgdata19`                                                                 |
+| Log                                                                                                                                 | `%LOCALAPPDATA%\acube-hrms\pg19.log`                                                                 |
+| Superuser password                                                                                                                  | Random, stored only in `%APPDATA%\postgresql\pgpass.conf`, which `psql` and libpq read automatically |
+
+The server listens on `localhost` port **54329** only, uses `scram-sha-256` authentication, UTF-8 encoding and the built-in `C.UTF-8` locale. It is not a Windows service: start it after a reboot.
+
+## Daily use (Git Bash)
+
+```bash
+db/scripts/local-db.sh start
+db/scripts/local-db.sh status
+db/scripts/local-db.sh stop
+```
+
+Override paths with `ACUBE_PG_BIN`, `ACUBE_PG_DATA` and `ACUBE_PG_LOG`.
+
+## Set up on another machine
+
+1. Download the PostgreSQL 19 Windows binaries zip from the [EDB binaries page](https://www.enterprisedb.com/download-postgresql-binaries) and check its SHA-256 against the `.sha256` file published next to it.
+2. Extract the `pgsql` folder contents to `%LOCALAPPDATA%\Programs\PostgreSQL\19`.
+3. Create a password file, then initialise:
+   `initdb -D "%LOCALAPPDATA%\acube-hrms\pgdata19" -U postgres --pwfile=<file> --auth=scram-sha-256 --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8`, and delete the password file.
+4. Add `listen_addresses = 'localhost'` and `port = 54329` to `postgresql.conf`.
+5. Add `localhost:54329:*:postgres:<password>` to `%APPDATA%\postgresql\pgpass.conf`.
+6. `db/scripts/local-db.sh start`.
+
+## Database checks
+
+```bash
+db/scripts/test.sh                      # fresh acube_test database: migrations up, down, up; all db/tests; concurrency
+db/scripts/check-sqlc.sh                # type-check every query in db/queries
+node db/scripts/check-queries.mjs       # every tenant query filters by tenant_id
+db/scripts/generate-data-dictionary.sh  # rebuild docs/database/DATA_DICTIONARY.md
+```
+
+The first two download goose and sqlc at pinned versions through `go run`; nothing is added to the repository's dependencies.
+
+Use synthetic data only. Never load production data into a local database.

@@ -6,7 +6,7 @@ All records were accepted by the project owner on 2026-12-05. Business-rule deci
 | ---------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------- |
 | [ADR-001](ADR-001-modular-monolith.md)               | Go modular monolith; API and worker from one binary                                           | Accepted |
 | [ADR-002](ADR-002-http-router.md)                    | Chi v5 router on `net/http`                                                                   | Accepted |
-| [ADR-003](ADR-003-postgresql-version-and-hosting.md) | PostgreSQL 18 now, 19 before production; managed hosting, provider to be approved             | Accepted |
+| [ADR-003](ADR-003-postgresql-version-and-hosting.md) | PostgreSQL 19 locally and in production (amended); managed hosting, provider to be approved   | Accepted |
 | [ADR-004](ADR-004-pgx-and-sqlc.md)                   | pgx v5 and sqlc                                                                               | Accepted |
 | [ADR-005](ADR-005-migrations.md)                     | goose SQL migrations, expand and contract                                                     | Accepted |
 | [ADR-006](ADR-006-api-contract-and-codegen.md)       | OpenAPI 3.1 contract first; oapi-codegen, openapi-typescript, openapi-fetch, Redocly, oasdiff | Accepted |
@@ -15,7 +15,7 @@ All records were accepted by the project owner on 2026-12-05. Business-rule deci
 | [ADR-009](ADR-009-queue-and-background-jobs.md)      | River (PostgreSQL-backed queue), no Redis                                                     | Accepted |
 | [ADR-010](ADR-010-object-storage.md)                 | S3 behind `ObjectStorage`, filesystem adapter for tests                                       | Accepted |
 | [ADR-011](ADR-011-observability.md)                  | OpenTelemetry and `slog`, backend chosen later                                                | Accepted |
-| [ADR-012](ADR-012-deployment-topology.md)            | Containers; proposed AWS Mumbai, needs approval                                               | Accepted |
+| [ADR-012](ADR-012-deployment-topology.md)            | Local without Docker (amended); hosting and packaging with BR-INFRA-001                       | Accepted |
 | [ADR-013](ADR-013-monorepo-orchestration.md)         | Keep pnpm and Turborepo; Go tasks through `apps/api/package.json`                             | Accepted |
 
 Each record has context, options, decision, rationale, consequences, security, performance and a revisit trigger.

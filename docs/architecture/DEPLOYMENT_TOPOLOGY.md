@@ -34,12 +34,12 @@ flowchart TB
 
 ## 2. Environments
 
-| Environment | Purpose                               | Data                                                | Runs on                                                               |
-| ----------- | ------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------- |
-| Local       | Development                           | Seeded synthetic data                               | Docker Compose: PostgreSQL 18, filesystem storage adapter, email fake |
-| CI          | Automated tests                       | Synthetic, created per run                          | GitHub Actions service containers                                     |
-| Staging     | Manual testing and approval of slices | Synthetic or masked; never production personal data | Same images and layout as production, smaller                         |
-| Production  | Live use                              | Real data                                           | Proposed layout above                                                 |
+| Environment | Purpose                               | Data                                                | Runs on                                                                                                                                                          |
+| ----------- | ------------------------------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Local       | Development                           | Seeded synthetic data                               | No Docker: native PostgreSQL 19 ([LOCAL_DATABASE.md](../development/LOCAL_DATABASE.md)), Go API and Next.js run directly, filesystem storage adapter, email fake |
+| CI          | Automated tests                       | Synthetic, created per run                          | GitHub Actions with PostgreSQL 19 installed on the runner                                                                                                        |
+| Staging     | Manual testing and approval of slices | Synthetic or masked; never production personal data | Same images and layout as production, smaller                                                                                                                    |
+| Production  | Live use                              | Real data                                           | Proposed layout above                                                                                                                                            |
 
 ## 3. Release and rollback
 

@@ -14,7 +14,7 @@ ACUBE HRMS is a multi-tenant HR system. Each customer company is a tenant; each 
 flowchart LR
   U[Browser: employees, managers, HR, admins] -->|HTTPS| W[Next.js web app<br/>apps/web]
   W -->|/api/* forwarded, Server Component calls| A[Go API<br/>apps/api: api]
-  A --> P[(PostgreSQL 18)]
+  A --> P[(PostgreSQL 19)]
   A --> S[(Object storage<br/>S3)]
   K[Go worker<br/>apps/api: worker] --> P
   K --> S
@@ -29,7 +29,7 @@ flowchart LR
 | Web app           | Next.js 16 App Router, React 19, the approved design system | Renders screens. Server Components by default, Client Components only for interactive parts. Forwards API calls. Holds no business rules and makes no authorization decisions. |
 | API               | Go 1.27, Chi, pgx and sqlc                                  | All business logic, authentication, authorization, tenant isolation, audit. Serves the OpenAPI contract under `/api/v1`.                                                       |
 | Worker            | Same Go binary, `worker` command, River                     | Emails, reminders, scheduled jobs, exports.                                                                                                                                    |
-| Database          | PostgreSQL 18, managed                                      | System of record, including sessions, jobs, audit and notification intent.                                                                                                     |
+| Database          | PostgreSQL 19                                               | System of record, including sessions, jobs, audit and notification intent.                                                                                                     |
 | Object storage    | S3-compatible, private                                      | Documents, proofs, photos, exports.                                                                                                                                            |
 | Email provider    | SES first, Resend second, behind `EmailSender`              | Delivery of email notifications.                                                                                                                                               |
 | Identity provider | Google OpenID Connect behind `IdentityProvider`             | Proves who a user is. Grants nothing.                                                                                                                                          |

@@ -1,0 +1,259 @@
+### Q1 find_session body (pre-tenant, owner privileges)
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ Nested Loop (actual time=0.082..0.084 rows=1.00 loops=1)
+   Buffers: shared hit=9
+   ->  Nested Loop (actual time=0.067..0.069 rows=1.00 loops=1)
+         Buffers: shared hit=7
+         ->  Index Scan using sessions_token_hash_key on sessions s (actual time=0.031..0.032 rows=1.00 loops=1)
+               Index Cond: (token_hash = '\x8201d15b89fd1cb958a76d231c12bacf71d21acd96134d4e2d7a5798bfde7050'::bytea)
+               Filter: ((revoked_at IS NULL) AND (idle_expires_at > now()) AND (absolute_expires_at > now()))
+               Index Searches: 1
+               Buffers: shared hit=4
+         ->  Index Scan using users_tenant_id_id_key on users u (actual time=0.035..0.035 rows=1.00 loops=1)
+               Index Cond: ((tenant_id = s.tenant_id) AND (id = s.user_id))
+               Filter: (status = 'active'::text)
+               Index Searches: 1
+               Buffers: shared hit=3
+   ->  Index Scan using tenants_pkey on tenants t (actual time=0.014..0.014 rows=1.00 loops=1)
+         Index Cond: (id = u.tenant_id)
+         Filter: (status = 'active'::text)
+         Index Searches: 1
+         Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=272
+ Planning Time: 6.446 ms
+ Execution Time: 0.135 ms
+(23 rows)
+
+### Q2 find_sign_in_account by email and by employee ID
+                                     QUERY PLAN                                     
+------------------------------------------------------------------------------------
+ Function Scan on find_sign_in_account (actual time=3.368..3.429 rows=1.00 loops=1)
+   Buffers: shared hit=185
+ Planning Time: 0.023 ms
+ Execution Time: 3.442 ms
+(4 rows)
+
+                                                    QUERY PLAN                                                    
+------------------------------------------------------------------------------------------------------------------
+ Nested Loop (actual time=0.021..0.023 rows=1.00 loops=1)
+   Buffers: shared hit=8
+   ->  Nested Loop (actual time=0.017..0.018 rows=1.00 loops=1)
+         Buffers: shared hit=6
+         ->  Index Scan using employees_code_key on employees e (actual time=0.007..0.008 rows=1.00 loops=1)
+               Index Cond: (employee_code = 'P01-002500'::text)
+               Index Searches: 1
+               Buffers: shared hit=3
+         ->  Index Only Scan using users_tenant_id_id_key on users u (actual time=0.008..0.008 rows=1.00 loops=1)
+               Index Cond: ((tenant_id = e.tenant_id) AND (id = e.user_id))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared hit=3
+   ->  Index Scan using tenants_pkey on tenants t (actual time=0.004..0.004 rows=1.00 loops=1)
+         Index Cond: (id = u.tenant_id)
+         Filter: (status = 'active'::text)
+         Index Searches: 1
+         Buffers: shared hit=2
+ Planning:
+   Buffers: shared hit=15
+ Planning Time: 0.333 ms
+ Execution Time: 0.057 ms
+(22 rows)
+
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Hash Join (actual time=0.026..0.030 rows=1.00 loops=1)
+   Hash Cond: (t.id = u.tenant_id)
+   Buffers: shared hit=5
+   ->  Seq Scan on tenants t (actual time=0.006..0.009 rows=20.00 loops=1)
+         Filter: (status = 'active'::text)
+         Buffers: shared hit=1
+   ->  Hash (actual time=0.011..0.011 rows=1.00 loops=1)
+         Buckets: 1024  Batches: 1  Memory Usage: 9kB
+         Buffers: shared hit=4
+         ->  Index Scan using users_email_key on users u (actual time=0.007..0.008 rows=1.00 loops=1)
+               Index Cond: (lower(email) = 'p01.user2500@perf.example'::text)
+               Index Searches: 1
+               Buffers: shared hit=4
+ Planning:
+   Buffers: shared hit=4
+ Planning Time: 0.127 ms
+ Execution Time: 0.061 ms
+(17 rows)
+
+### Q3 ListEmployees, first page of 50
+                                                                                  QUERY PLAN                                                                                  
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=3.119..4.231 rows=50.00 loops=1)
+   Buffers: shared hit=224 read=92
+   ->  Incremental Sort (actual time=3.117..4.224 rows=50.00 loops=1)
+         Sort Key: (lower(e.last_name)), (lower(e.first_name)), e.id
+         Presorted Key: (lower(e.last_name)), (lower(e.first_name))
+         Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 29kB  Peak Memory: 29kB
+         Buffers: shared hit=224 read=92
+         ->  Result (actual time=1.660..4.134 rows=51.00 loops=1)
+               One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+               Buffers: shared hit=218 read=92
+               ->  Nested Loop Left Join (actual time=1.648..4.095 rows=51.00 loops=1)
+                     Buffers: shared hit=218 read=92
+                     ->  Index Scan using employees_name_idx on employees e (actual time=0.061..0.650 rows=51.00 loops=1)
+                           Index Cond: (tenant_id = '00000000-0000-7000-9000-000000000001'::uuid)
+                           Index Searches: 1
+                           Buffers: shared hit=23 read=30
+                     ->  Result (actual time=0.067..0.067 rows=1.00 loops=51)
+                           One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+                           Buffers: shared hit=195 read=62
+                           ->  Index Scan using employee_positions_tenant_id_employee_id_daterange_excl on employee_positions p (actual time=0.064..0.064 rows=1.00 loops=51)
+                                 Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (employee_id = e.id))
+                                 Filter: (effective_to IS NULL)
+                                 Index Searches: 51
+                                 Buffers: shared hit=195 read=62
+ Planning:
+   Buffers: shared hit=192 read=15
+ Planning Time: 7.214 ms
+ Execution Time: 4.285 ms
+(28 rows)
+
+### Q4 ListEmployees, keyset page
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.986..1.006 rows=50.00 loops=1)
+   Buffers: shared hit=1492 read=35
+   ->  Incremental Sort (actual time=0.985..1.002 rows=50.00 loops=1)
+         Sort Key: (lower(last_name)), (lower(first_name)), id
+         Presorted Key: (lower(last_name)), (lower(first_name))
+         Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 27kB  Peak Memory: 27kB
+         Buffers: shared hit=1492 read=35
+         ->  Result (actual time=0.938..0.977 rows=51.00 loops=1)
+               One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+               Buffers: shared hit=1492 read=35
+               ->  Index Scan using employees_name_idx on employees e (actual time=0.932..0.961 rows=51.00 loops=1)
+                     Index Cond: (tenant_id = '00000000-0000-7000-9000-000000000001'::uuid)
+                     Filter: (ROW(lower(last_name), lower(first_name), id) > ROW('last200'::text, 'first50'::text, '00000000-0000-0000-0000-000000000000'::uuid))
+                     Rows Removed by Filter: 1490
+                     Index Searches: 1
+                     Buffers: shared hit=1492 read=35
+ Planning Time: 0.180 ms
+ Execution Time: 1.043 ms
+(18 rows)
+
+### Q5 ListApprovalInbox for a manager
+                                                                                QUERY PLAN                                                                                
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.888..0.893 rows=50.00 loops=1)
+   Buffers: shared hit=660
+   ->  Sort (actual time=0.887..0.889 rows=50.00 loops=1)
+         Sort Key: r.submitted_at
+         Sort Method: top-N heapsort  Memory: 31kB
+         Buffers: shared hit=660
+         ->  Result (actual time=0.027..0.818 rows=255.00 loops=1)
+               One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+               Buffers: shared hit=657
+               ->  Nested Loop (actual time=0.019..0.791 rows=255.00 loops=1)
+                     Buffers: shared hit=657
+                     ->  Index Scan using approval_steps_inbox_idx on approval_steps s (actual time=0.012..0.241 rows=255.00 loops=1)
+                           Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (approver_user_id = '01a246c2-9e1c-76b7-9fc6-50feb76da08b'::uuid))
+                           Index Searches: 1
+                           Buffers: shared hit=72
+                     ->  Index Scan using approval_requests_pkey on approval_requests r (actual time=0.002..0.002 rows=1.00 loops=255)
+                           Index Cond: (id = s.approval_request_id)
+                           Filter: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (status = 'pending'::text))
+                           Index Searches: 255
+                           Buffers: shared hit=585
+ Planning:
+   Buffers: shared hit=270 dirtied=3
+ Planning Time: 14.884 ms
+ Execution Time: 0.931 ms
+(24 rows)
+
+### Q6 ListInbox and CountUnread
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.091..0.091 rows=1.00 loops=1)
+   Buffers: shared hit=1 read=3
+   ->  Result (actual time=0.090..0.091 rows=1.00 loops=1)
+         One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+         Buffers: shared hit=1 read=3
+         ->  Index Scan using notifications_inbox_idx on notifications (actual time=0.083..0.083 rows=1.00 loops=1)
+               Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (recipient_user_id = '01a246c2-9e23-7007-b3e4-01174b1da45b'::uuid))
+               Index Searches: 1
+               Buffers: shared hit=1 read=3
+ Planning:
+   Buffers: shared hit=120
+ Planning Time: 3.227 ms
+ Execution Time: 0.112 ms
+(13 rows)
+
+                                                                          QUERY PLAN                                                                           
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate (actual time=0.147..0.148 rows=1.00 loops=1)
+   Buffers: shared hit=1 read=2
+   ->  Result (actual time=0.139..0.140 rows=1.00 loops=1)
+         One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+         Buffers: shared hit=1 read=2
+         ->  Index Only Scan using notifications_unread_idx on notifications (actual time=0.132..0.133 rows=1.00 loops=1)
+               Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (recipient_user_id = '01a246c2-9e23-7007-b3e4-01174b1da45b'::uuid))
+               Heap Fetches: 0
+               Index Searches: 1
+               Buffers: shared hit=1 read=2
+ Planning:
+   Buffers: shared hit=6 read=1
+ Planning Time: 0.152 ms
+ Execution Time: 0.172 ms
+(14 rows)
+
+### Q7 ListAuditEvents for one employee, and latest page for the tenant
+                                                                                         QUERY PLAN                                                                                         
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.218..0.378 rows=21.00 loops=1)
+   Buffers: shared hit=22 read=2
+   ->  Result (actual time=0.217..0.373 rows=21.00 loops=1)
+         One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+         Buffers: shared hit=22 read=2
+         ->  Index Scan using audit_events_entity_idx on audit_events (actual time=0.205..0.356 rows=21.00 loops=1)
+               Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (entity_type = 'employee'::text) AND (entity_id = '01a246c2-9e23-7009-a989-72016a4e9ba1'::uuid))
+               Index Searches: 1
+               Buffers: shared hit=22 read=2
+ Planning:
+   Buffers: shared hit=124
+ Planning Time: 4.983 ms
+ Execution Time: 0.430 ms
+(13 rows)
+
+                                                                    QUERY PLAN                                                                    
+--------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit (actual time=0.121..0.162 rows=50.00 loops=1)
+   Buffers: shared hit=4
+   ->  Result (actual time=0.120..0.152 rows=50.00 loops=1)
+         One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+         Buffers: shared hit=4
+         ->  Index Scan using audit_events_time_idx on audit_events (actual time=0.104..0.119 rows=50.00 loops=1)
+               Index Cond: (tenant_id = '00000000-0000-7000-9000-000000000001'::uuid)
+               Index Searches: 1
+               Buffers: shared hit=4
+ Planning Time: 0.384 ms
+ Execution Time: 0.214 ms
+(11 rows)
+
+### Q8 ListDirectReports
+                                                                            QUERY PLAN                                                                            
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Result (actual time=0.090..0.091 rows=0.00 loops=1)
+   One-Time Filter: ((NULLIF(current_setting('app.tenant_id'::text, true), ''::text))::uuid = '00000000-0000-7000-9000-000000000001'::uuid)
+   Buffers: shared read=2
+   ->  Nested Loop (actual time=0.080..0.080 rows=0.00 loops=1)
+         Buffers: shared read=2
+         ->  Index Scan using employee_positions_manager_idx on employee_positions p (actual time=0.079..0.079 rows=0.00 loops=1)
+               Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (reporting_manager_id = '01a246c2-9e23-7009-a989-72016a4e9ba1'::uuid))
+               Index Searches: 1
+               Buffers: shared read=2
+         ->  Index Scan using employees_tenant_id_id_key on employees e (never executed)
+               Index Cond: ((tenant_id = '00000000-0000-7000-9000-000000000001'::uuid) AND (id = p.employee_id))
+               Index Searches: 0
+ Planning:
+   Buffers: shared hit=12
+ Planning Time: 0.902 ms
+ Execution Time: 0.126 ms
+(16 rows)
+
