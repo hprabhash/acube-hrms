@@ -55,3 +55,7 @@ Correction: an earlier check counted 14 stored procedures. The correct count is 
 - Committed on `db/schema-migrations` after the owner's approval; not merged.
 - Owner decisions: project statuses `active`, `on_hold`, `closed`; new projects default to `billable = false`; per-assignment billability with effective-dated hourly rates and permission-restricted income (BR-PRJ-001). Added `project_assignment_rates`, test 06, billing queries, and requirements PRJ-007 and PRJ-008.
 - The owner approved committing Prompt 04 and pushing only `db/schema-migrations`, without merging.
+
+## 2026-12-05: Risk register correction (owner approved)
+
+- Removed a malformed row (a stray regex backreference, backslash-1, in place of a table row) from `.project/RISK_REGISTER.md`, line 26, between R-19 and R-20. A faulty regex replacement added it in commit `ed884db` (Prompt 03). No risk entry was lost: R-19 and R-20 match their earlier text.
