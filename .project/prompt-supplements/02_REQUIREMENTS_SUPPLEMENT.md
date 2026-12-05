@@ -1,6 +1,6 @@
 # Prompt 02 Supplemental Instruction
 
-- **Status:** Proposed, awaiting the project owner's approval
+- **Status:** Approved by the project owner, 2026-12-05
 - **Applies to:** `prompts/02_REQUIREMENTS_AND_TRACEABILITY.md`, which is not edited
 - **Precedence:** the owner's direct instructions, then this supplement, then Prompt 02
 

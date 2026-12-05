@@ -1,6 +1,6 @@
 # Agent Skills and Tooling
 
-- **Status:** Installed on 2026-12-05. The ECC and Impeccable proposals await the project owner's approval.
+- **Status:** Approved by the project owner, 2026-12-05. ECC and Impeccable installed the same day.
 - **Covers:** the UI skills and tooling integration guide, and the ECC and Codex integration plan
 - **Related:** [Frontend UI engineering standard](../engineering/FRONTEND_UI_ENGINEERING_STANDARD.md), [Engineering quality and TDD policy](../engineering/ENGINEERING_QUALITY_AND_TDD_POLICY.md)
 
@@ -8,11 +8,13 @@
 
 All of these are developer tools. None is an application dependency, and none runs in CI.
 
-| Tool                      | Scope                                  | Location                                      | Source                                                                             | License    |
-| ------------------------- | -------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------- | ---------- |
-| Emil Kowalski skills (13) | This project, Claude Code only, copied | `.claude/skills/`                             | `emilkowalski/skills` at commit `f2a50de`                                          | MIT        |
-| Modern Web Guidance skill | This project, Claude Code only, copied | `.claude/skills/modern-web-guidance/`         | `GoogleChrome/modern-web-guidance`, CLI 1.0.3, skill version `2026_11_26-0b45137d` | Apache-2.0 |
-| Codex plugin              | User level, installed earlier          | Claude Code plugin `codex@openai-codex` 1.0.6 | `openai/codex-plugin-cc`                                                           | Apache-2.0 |
+| Tool                      | Scope                                  | Location                                        | Source                                                                             | License    |
+| ------------------------- | -------------------------------------- | ----------------------------------------------- | ---------------------------------------------------------------------------------- | ---------- |
+| Emil Kowalski skills (13) | This project, Claude Code only, copied | `.claude/skills/`                               | `emilkowalski/skills` at commit `f2a50de`                                          | MIT        |
+| Modern Web Guidance skill | This project, Claude Code only, copied | `.claude/skills/modern-web-guidance/`           | `GoogleChrome/modern-web-guidance`, CLI 1.0.3, skill version `2026_11_26-0b45137d` | Apache-2.0 |
+| Codex plugin              | User level, installed earlier          | Claude Code plugin `codex@openai-codex` 1.0.6   | `openai/codex-plugin-cc`                                                           | Apache-2.0 |
+| Impeccable skill          | This project, Claude Code only, copied | `.claude/skills/impeccable/`                    | `pbakaus/impeccable` at commit `fd00b34`, version 4.8.2                            | Apache-2.0 |
+| ECC plugin                | This project, hooks off                | `.claude/settings.json` enables `ecc@ecc` 2.2.3 | `affaan-m/ECC`, through `ecc-universal` 2.2.3 guided install                       | MIT        |
 
 `skills-lock.json` at the repository root records the source, commit and content hash of every project skill. Both it and `.claude/skills/` are excluded from Prettier, so the hashes stay valid.
 
@@ -52,7 +54,7 @@ npx -y modern-web-guidance@latest search "light dismiss dialog"
 npx -y modern-web-guidance@latest legacy-scan apps/web/app --json
 ```
 
-Expected: 14 project skills listed for Claude Code, search results returned, and a scan report. Start a new Claude Code session after installing or updating, so that it picks up the skills.
+Expected: 15 project skills listed for Claude Code, search results returned, and a scan report. Start a new Claude Code session after installing or updating, so that it picks up the skills.
 
 On 2026-12-05 all three checks passed. The scan of `apps/web/app` found no legacy patterns in 4 files.
 
@@ -71,23 +73,27 @@ Never install these globally or with `--all`. Never add the install commands to 
 
 ## 3. Impeccable
 
-Impeccable is **not installed** for ACUBE HRMS, at user or project level. A project-specific copy exists in another local project, CSI Payanam, but it is tuned to that product and is not reused here.
+Installed on 2026-12-05 for this project only, as a copied skill. How to use it is set in the [frontend UI engineering standard](../engineering/FRONTEND_UI_ENGINEERING_STANDARD.md): review commands only, and no `init`, `document`, `extract` or `live` without approval.
 
-**Proposal:** install Impeccable for this project only, from its official source, after the owner approves. Until then, design review uses the frontend standard's checklist, `review-animations` and `break-ui`, and records that Impeccable review was unavailable.
+Security notes:
+
+- The installer's assessments: Socket raised one "gptAnomaly" alert (critical), and Snyk rated it **critical risk** with 3 issues.
+- Its launcher, `scripts/impeccable`, runs a native engine binary. On first use it downloads the binary from the project's GitHub releases into a user-level cache, and checks it against `engine-checksums.txt`. The skill tells the agent to run `impeccable context` once per session.
+- `live` starts a local browser server on `localhost`, and `init` can install an edit hook. Neither has been run.
+- The copy in the CSI Payanam project is separate and was not reused.
 
 ## 4. ECC (Everything Claude Code)
 
 ### Current state
 
-- The `ecc-universal` 2.2.3 npm package is installed globally. It contains 68 agents, 293 skills, 94 commands and a hooks configuration.
-- **None of it is active in Claude Code.** The `ecc@ecc` plugin is not installed, and there are no ECC agents, skills, commands or hooks at user or project level.
-- ECC's own documentation says to install through either the guided setup or the native plugin, and never both.
+- Installed on 2026-12-05 through the guided installer: `npx ecc-universal@2.2.3 install --guided --harness claude --claude-scope project --claude-hooks off`. A dry run came first.
+- The native `ecc@ecc` plugin 2.2.3 is enabled at **project** scope in `.claude/settings.json`, with the `ecc` marketplace pointing at `https://github.com/affaan-m/ECC.git`. Its skills, agents and commands are available as `ecc:*`.
+- **Hooks are off.** The installer warned that even the `minimal` hook profile can modify source files automatically, rewrite commands and terminate processes, send conversation text to an external LLM, manage MCP processes, and deny or alter tool calls. Those conflict with gate control and data rules, so hooks stay off until each one is reviewed and approved. The installer stored `hooks_enabled: false` under `pluginConfigs` in the user-level `~/.claude/settings.json`.
+- Not installed: ECC rule packs, or a manual copy of ECC files.
+- Each team member's Claude Code asks to trust the project's marketplace and plugin the first time they open the repository.
+- The plugin is large: 72 agents and over 400 skills. Use it selectively, as mapped below. The record is in `.project/ECC_ADOPTION_REPORT.md`.
 
-### Proposal
-
-If the owner approves, install the native `ecc@ecc` plugin at **project** scope with a minimal hook profile, using a dry run first. Review every hook before enabling it. Do not copy ECC files into the repository by hand. Record the result in `.project/ECC_ADOPTION_REPORT.md`, as Prompt pack file `ECC_SKILL_ADOPTION.md` requires.
-
-### Mapping to reuse once active
+### Mapping to use
 
 | Area          | ECC agents                                                       | ECC skills                                                              |
 | ------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -117,8 +123,8 @@ Where an ECC skill overlaps an installed Emil or Modern Web Guidance skill, the 
 
 Prompt `00_AUTONOMOUS_CONTROLLER.md` is not active. Before it is used:
 
-1. The owner approves this tooling, the quality policy and the Definition of Done.
-2. ECC and Impeccable are installed or explicitly declined.
+1. Done: the owner approved this tooling, the quality policy and the Definition of Done, and ECC and Impeccable are installed.
+2. Any ECC hook is reviewed and approved before it is turned on.
 3. The controller works one vertical slice at a time and stops at every gate.
 4. It runs the quality gates and records evidence, and requests Codex review when available.
 5. It never merges, pushes, deploys, provisions paid services or approves a gate.

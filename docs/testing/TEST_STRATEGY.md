@@ -1,6 +1,6 @@
 # Test Strategy
 
-- **Status:** Proposed baseline, awaiting the project owner's approval
+- **Status:** Approved baseline, by the project owner, 2026-12-05
 - **Related:** [Engineering quality and TDD policy](../engineering/ENGINEERING_QUALITY_AND_TDD_POLICY.md)
 
 This is the baseline strategy. Prompts 10 and 18 extend it with exact tools, commands, fixtures and CI jobs once the backend and frontend exist. Tool versions are verified and recorded in `.project/technology-baseline.md` when each tool is added.

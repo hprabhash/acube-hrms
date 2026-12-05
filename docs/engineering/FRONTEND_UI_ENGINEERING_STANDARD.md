@@ -1,6 +1,6 @@
 # Frontend UI Engineering Standard
 
-- **Status:** Proposed, awaiting the project owner's approval
+- **Status:** Approved by the project owner, 2026-12-05
 - **Applies to:** `apps/web` and `packages/ui`
 - **Related:** [Agent skills and tooling](../development/AGENT_SKILLS.md), [Test strategy](../testing/TEST_STRATEGY.md), [Definition of Done](DEFINITION_OF_DONE.md)
 
@@ -29,7 +29,7 @@ The approved design handoff in `docs/reference/design/` is the source of truth. 
 11. Respect `prefers-reduced-motion`.
 12. Run component and interaction tests.
 13. Verify in a real browser with Playwright.
-14. Review against the design constraints with Impeccable, when it is installed for this project.
+14. Review against the design constraints with Impeccable (`critique` or `audit`).
 15. Review motion with `review-animations` where the module animates.
 16. Fix the issues found.
 17. Produce screenshots and a manual review checklist.
@@ -102,7 +102,11 @@ Treat findings as recommendations. Check each one against its `keepWhen` and `dr
 
 ### Impeccable
 
-Impeccable is **not installed for ACUBE HRMS**. Step 14 is skipped and recorded as unavailable until the owner approves installing it. See [Agent skills and tooling](../development/AGENT_SKILLS.md).
+Impeccable is installed for this project. Use it for review, not for restyling:
+
+- **Use:** `critique` and `audit` on a finished screen, and `polish`, `harden`, `clarify` and `adapt` for fixes within the approved design.
+- **Do not use without the owner's approval:** `init`, `document`, `extract`, `live`, or any redesign or "bolder" command. These write PRODUCT.md or DESIGN.md, install a hook, or change the visual direction. The approved handoff in `docs/reference/design/` already defines the design system.
+- When Impeccable's advice conflicts with the approved designs, the designs win.
 
 ## 5. Accessibility baseline
 
