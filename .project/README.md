@@ -21,6 +21,8 @@ Status, decisions, risks and evidence for ACUBE HRMS. Start with the project sta
 | [ROADMAP.md](ROADMAP.md)                                               | Phases and module slices                                       |
 | [module-dependency-map.md](module-dependency-map.md)                   | Module dependencies and blockers                               |
 | [LEGACY_MIGRATION_ASSESSMENT.md](LEGACY_MIGRATION_ASSESSMENT.md)       | SQL Server to PostgreSQL migration risks                       |
+| [ARCHITECTURE_BASELINE.md](ARCHITECTURE_BASELINE.md)                   | Architecture summary, stack and versions                       |
+| [decisions/](decisions/README.md)                                      | Architecture decision records                                  |
 | [ECC_ADOPTION_REPORT.md](ECC_ADOPTION_REPORT.md)                       | ECC installation record                                        |
 | [security/](security/)                                                 | Security remediation records                                   |
 | [prompt-supplements/](prompt-supplements/)                             | Approved supplements to the prompt pack                        |

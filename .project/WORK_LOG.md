@@ -32,3 +32,11 @@ Correction: an earlier check counted 14 stored procedures. The correct count is 
 - A subagent wrote `LEGACY_MIGRATION_ASSESSMENT.md` from the legacy schema. Its key claims were spot-checked against the script.
 - Updated project status, risk register and technology baseline.
 - No code, migrations, API endpoints or dependencies were added.
+
+## 2026-12-05: Gate 2 approved; Prompt 03, architecture
+
+- The owner approved Gate 2 and the recommendations: platform-unique sign-in identifiers (BR-AUTH-004), Google linking only through invitation or signed-in session (BR-AUTH-003), the admin split (X-14), the release split (BR-SCOPE-001, X-22) and part of BR-SEC-001. Recorded in the approval log. Merged into `develop` and `master` and pushed (512cc30).
+- Created `docs/architecture-adr` from `develop`.
+- Checked current versions directly from go.dev, postgresql.org, GitHub releases and the npm registry.
+- Wrote 13 ADRs, five architecture documents and the architecture baseline. Added BR-INFRA-001 (hosting), Q-27, and risks R-21 and R-22. Proposed the open BR-SEC-001 values in ADR-007.
+- No code, dependencies, migrations, API endpoints or infrastructure were added.

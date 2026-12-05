@@ -51,6 +51,32 @@ The starter app does not use `use cache`, Server Actions or user-supplied images
 
 PostgreSQL version and hosting, Go libraries, migration tool, queue, file storage, sign-in, test tools and deployment are all undecided. They belong to prompt 03 and need decision records.
 
+## Backend and tooling versions, checked 2026-12-05 (Prompt 03)
+
+`FACT` Read directly from the sources below on 2026-12-05. These are the proposals in [ARCHITECTURE_BASELINE.md](ARCHITECTURE_BASELINE.md); none is installed in the repository yet.
+
+| Item                                            | Current stable                                            | Source                                                                          |
+| ----------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Go                                              | 1.27.4 (1.26.11 also supported); 1.27.4 installed locally | [go.dev/dl JSON](https://go.dev/dl/?mode=json)                                  |
+| PostgreSQL                                      | 19.0 (released 2026-11-19); 18.7; 15 to 19 supported      | [versioning policy](https://www.postgresql.org/support/versioning/)             |
+| pgx                                             | v5.11.0 (2026-09-07)                                      | [GitHub releases](https://github.com/jackc/pgx/releases)                        |
+| sqlc                                            | v1.31.1 (2026-04-22)                                      | [GitHub releases](https://github.com/sqlc-dev/sqlc/releases)                    |
+| Chi                                             | v5.5.0 (2026-10-14)                                       | [GitHub releases](https://github.com/go-chi/chi/releases)                       |
+| goose                                           | v3.30.2 (2026-11-25)                                      | [GitHub releases](https://github.com/pressly/goose/releases)                    |
+| River                                           | v0.51.2 (2026-11-09), MPL-2.0                             | [GitHub releases](https://github.com/riverqueue/river/releases)                 |
+| oapi-codegen                                    | v2.9.0 (2026-11-21)                                       | [GitHub releases](https://github.com/oapi-codegen/oapi-codegen/releases)        |
+| OpenTelemetry Go                                | v1.48.0 (2026-12-03)                                      | [GitHub releases](https://github.com/open-telemetry/opentelemetry-go/releases)  |
+| coreos/go-oidc                                  | v3.22.0 (2026-12-03)                                      | [GitHub releases](https://github.com/coreos/go-oidc/releases)                   |
+| AWS SDK for Go v2                               | release-2026-12-04                                        | [GitHub releases](https://github.com/aws/aws-sdk-go-v2/releases)                |
+| golangci-lint                                   | v2.15.0 (2026-10-16)                                      | [GitHub releases](https://github.com/golangci/golangci-lint/releases)           |
+| oasdiff                                         | v1.42.0 (2026-12-04)                                      | [GitHub releases](https://github.com/oasdiff/oasdiff/releases)                  |
+| testcontainers-go                               | v0.45.0 (2026-11-05)                                      | [GitHub releases](https://github.com/testcontainers/testcontainers-go/releases) |
+| openapi-typescript, openapi-fetch, @redocly/cli | 7.13.0, 0.17.0, 2.87.0                                    | `npm view`, npm registry                                                        |
+| @playwright/test, vitest                        | 1.65.2, 5.1.2                                             | `npm view`, npm registry                                                        |
+| Docker (local)                                  | 29.9.3                                                    | `docker --version`                                                              |
+
+`FACT` The local `psql` client is 13.23, which is unsupported; use the containerised PostgreSQL 18 client for development.
+
 ## Sources
 
 - [Next.js support policy](https://nextjs.org/support-policy)

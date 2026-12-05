@@ -67,6 +67,7 @@ Each is `ASSUMPTION`. Each needs the owner's confirmation or correction before t
 | Q-24 | Will legacy data be migrated, how much, and who can profile it safely?                                    | BR-REF-003                                                   |
 | Q-25 | How do legacy roles map to the new roles?                                                                 | BR-MIG-001                                                   |
 | Q-26 | Was the legacy database's collation Unicode-capable? If not, Tamil names may already be lost.             | BR-REF-003 (profiling)                                       |
+| Q-27 | Which hosting provider, region and monthly budget should be used? Proposed: AWS Mumbai (ADR-012).         | BR-INFRA-001                                                 |
 
 [LEGACY_MIGRATION_ASSESSMENT.md](LEGACY_MIGRATION_ASSESSMENT.md) section 11 has the detailed migration questions.
 
