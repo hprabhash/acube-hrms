@@ -45,3 +45,13 @@ Correction: an earlier check counted 14 stored procedures. The correct count is 
 
 - The owner accepted ADR-001 to ADR-013, approved the session and lockout values as configurable per-organization defaults (BR-SEC-001), set the employee ID format to `ATS-000001` (BR-HR-001, part), and will provide hosting (BR-INFRA-001) and the email account (mostly SES) later.
 - Updated the ADRs, architecture documents, requirements (AUTH-008, AUTH-012, HR-002, HR-003), registers and status.
+
+## 2026-12-05: Prompt 04, database and migrations
+
+- The owner asked for no Docker and PostgreSQL 19 on the local machine. Installed PostgreSQL 19.0 from the EDB Windows zip (SHA-256 checked) into the user profile, listening on localhost:54329 only. Recorded as ADR-003 and ADR-012 amendments.
+- Wrote the database tests first and showed them failing on an empty database, then wrote 7 goose migrations (38 tables, row-level security, composite tenant keys, definer lookups, employee ID function) and 85 sqlc queries.
+- All database tests, the sqlc type check and the tenant-filter check pass. Query plans captured on synthetic volume.
+- Wrote the ERD, data dictionary (generated), legacy mapping, migration strategy and database review.
+- Committed on `db/schema-migrations` after the owner's approval; not merged.
+- Owner decisions: project statuses `active`, `on_hold`, `closed`; new projects default to `billable = false`; per-assignment billability with effective-dated hourly rates and permission-restricted income (BR-PRJ-001). Added `project_assignment_rates`, test 06, billing queries, and requirements PRJ-007 and PRJ-008.
+- The owner approved committing Prompt 04 and pushing only `db/schema-migrations`, without merging.

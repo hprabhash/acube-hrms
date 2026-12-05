@@ -5,8 +5,8 @@ Updated on 2026-12-05.
 | Item                    | Status                                                                                                                             |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Current phase           | 04 Database and migrations                                                                                                         |
-| Phase status            | Started 2026-12-05 after the owner accepted all 13 ADRs                                                                            |
-| Next phase              | 05 API-first OpenAPI, after approval of 04                                                                                         |
+| Phase status            | Complete. Committed and pushed on `db/schema-migrations` (not merged), awaiting the owner's decision to merge                      |
+| Next phase              | 05 API-first OpenAPI. **Not started and not approved.**                                                                            |
 | Earlier gates           | 01 discovery; Gate 1 (Next.js 16.4.6); engineering foundation; Gate 2 requirements; 03 architecture (all ADRs accepted 2026-12-05) |
 | Product modules         | None started                                                                                                                       |
 | Approved decisions      | BR-ORG-001, BR-AUTH-001 to BR-AUTH-004, BR-SEC-001, BR-SCOPE-001, X-14, part of BR-HR-001 (format ATS-000001), ADR-001 to ADR-013  |

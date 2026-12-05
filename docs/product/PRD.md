@@ -35,18 +35,18 @@ The approved design handoff in `docs/reference/design/` defines layout and behav
 
 | Measure                         | Count |
 | ------------------------------- | ----- |
-| Requirements                    | 162   |
-| Approved business decision      | 25    |
+| Requirements                    | 164   |
+| Approved business decision      | 27    |
 | Verified legacy behaviour       | 1     |
 | Design-derived requirement      | 70    |
 | Confirmed statutory requirement | 0     |
 | Proposed recommendation         | 19    |
 | Unverified assumption           | 1     |
 | Unresolved business decision    | 46    |
-| Status: Approved                | 23    |
+| Status: Approved                | 24    |
 | Status: Proposed                | 89    |
-| Status: Blocked                 | 46    |
-| Release: MVP                    | 114   |
+| Status: Blocked                 | 47    |
+| Release: MVP                    | 116   |
 | Release: Post-MVP               | 44    |
 | Release: Deferred               | 2     |
 | Release: Rejected               | 2     |
@@ -257,14 +257,16 @@ The SaaS foundation. Must exist before any business module.
 
 **Module acceptance:** master data is tenant-scoped with unique project codes; only active assignments feed timesheets; nothing resembling task management exists.
 
-| ID      | Requirement                                                                                                                                                                         | Class | Priority | Release  | Status   |
-| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------- | -------- | -------- |
-| PRJ-001 | **Clients.** Authorized users maintain clients: name, industry, address, phone, primary contact.                                                                                    | DDR   | Must     | MVP      | Proposed |
-| PRJ-002 | **Projects.** Authorized users maintain projects: code, name, client, project manager, billable flag, dates, estimated hours, status, description. Nothing else.                    | DDR   | Must     | MVP      | Proposed |
-| PRJ-003 | **Employee assignments.** Authorized users assign employees to projects with role, allocation percentage and dates, and end assignments.                                            | DDR   | Must     | MVP      | Proposed |
-| PRJ-004 | **My projects.** Employees see current and past projects with client, project manager, dates, billable flag and hours logged.                                                       | DDR   | Should   | MVP      | Proposed |
-| PRJ-005 | **Project manager dashboard.** Project managers see timesheet compliance, hours by project, utilisation, pending timesheet approvals and budget vs logged hours for their projects. | DDR   | Should   | Post-MVP | Proposed |
-| PRJ-006 | **Resource planner.** Project managers see allocation per person per month, with over- and under-allocation flagged, and can edit allocations.                                      | DDR   | Could    | Post-MVP | Proposed |
+| ID      | Requirement                                                                                                                                                                                                                                                                                                                                                                                                    | Class | Priority | Release  | Status   |
+| ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | -------- | -------- | -------- |
+| PRJ-001 | **Clients.** Authorized users maintain clients: name, industry, address, phone, primary contact.                                                                                                                                                                                                                                                                                                               | DDR   | Must     | MVP      | Proposed |
+| PRJ-002 | **Projects.** Authorized users maintain projects: code, name, client, project manager, billable flag, dates, estimated hours, status, description. Nothing else.                                                                                                                                                                                                                                               | DDR   | Must     | MVP      | Proposed |
+| PRJ-003 | **Employee assignments.** Authorized users assign employees to projects with role, allocation percentage and dates, and end assignments.                                                                                                                                                                                                                                                                       | DDR   | Must     | MVP      | Proposed |
+| PRJ-004 | **My projects.** Employees see current and past projects with client, project manager, dates, billable flag and hours logged.                                                                                                                                                                                                                                                                                  | DDR   | Should   | MVP      | Proposed |
+| PRJ-007 | **Billable projects, billable assignments and billing rates.** Each project and each employee assignment is marked billable or not. Billable assignments carry an hourly billing rate with a currency, effective-dated so that rate changes keep history. Rates are visible and editable only to users granted projects.billing.view or projects.billing.manage; no other screen, report or export shows them. | ABD   | Must     | MVP      | Approved |
+| PRJ-008 | **Project and overall income.** Users with projects.billing.view see income per project and for the whole organization: approved billable timesheet hours multiplied by the rate in force on each day, per currency.                                                                                                                                                                                           | ABD   | Must     | MVP      | Blocked  |
+| PRJ-005 | **Project manager dashboard.** Project managers see timesheet compliance, hours by project, utilisation, pending timesheet approvals and budget vs logged hours for their projects.                                                                                                                                                                                                                            | DDR   | Should   | Post-MVP | Proposed |
+| PRJ-006 | **Resource planner.** Project managers see allocation per person per month, with over- and under-allocation flagged, and can edit allocations.                                                                                                                                                                                                                                                                 | DDR   | Could    | Post-MVP | Proposed |
 
 ### 6.11 Timesheets
 

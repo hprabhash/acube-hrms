@@ -4,6 +4,10 @@
 - **Status:** Accepted by the project owner, 2026-12-05
 - **Deciders:** Project owner
 
+## Amendment, 2026-12-05
+
+The project owner decided that local development runs **without Docker**: PostgreSQL 19 installed natively ([LOCAL_DATABASE.md](../../docs/development/LOCAL_DATABASE.md)), with the Go API and Next.js run directly. Whether hosted environments use container images is not yet decided and stays with `BR-INFRA-001`; the single Go binary and the Next.js standalone build also run without containers. The original text is kept below.
+
 ## Context
 
 Nothing is deployed and no paid service may be provisioned without the owner's approval (`prompts/00`). Data residency is undecided (`BR-DATA-001`). The product has a Next.js web app, a Go API, a worker, PostgreSQL, file storage and an email provider.
