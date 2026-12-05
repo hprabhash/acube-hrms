@@ -19,7 +19,7 @@ This document builds on findings D-01 to D-12 in [DATABASE_INVENTORY.md](DATABAS
 Constraints set by the owner for this assessment (`SOURCE`: the assessment brief of 2026-12-05):
 
 - The target is PostgreSQL, multi-tenant SaaS. Each customer company is a tenant. A user belongs to exactly one company. Tenant isolation is enforced in the backend.
-- Employee IDs look like `ATS-00001`, with a prefix configurable per company, generated concurrency-safely and unique per tenant.
+- Employee IDs look like `ATS-000001` (six digits, approved 2026-12-05; this assessment originally said `ATS-00001`), with a prefix configurable per company, generated concurrency-safely and unique per tenant.
 - Stored procedures are not translated. Their behaviour is re-specified as tested application logic where it is still needed.
 - Payroll procedures are evidence of past behaviour, not approved rules.
 - Legacy passwords are not migrated.

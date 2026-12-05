@@ -29,18 +29,18 @@ Each is `ASSUMPTION`. Each needs the owner's confirmation or correction before t
 
 ### Needed before the foundation slice finishes
 
-| ID   | Question                                                                                                                                                                                                                                | Entry        |
-| ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| Q-01 | **Answered 2026-12-05: yes.** Employee ID prefixes and emails are unique across the platform.                                                                                                                                           | BR-AUTH-004  |
-| Q-02 | **Answered 2026-12-05:** a Google identity is linked only from an invitation or a signed-in session.                                                                                                                                    | BR-AUTH-003  |
-| Q-03 | **Partly answered 2026-12-05:** password policy, one-time-code limit and mandatory two-step verification for privileged roles approved. Still open: sign-in lockout, session and trusted-device lifetimes, to be proposed in Prompt 03. | BR-SEC-001   |
-| Q-04 | Employee ID details: number width, starting number, prefix changes after go-live, legacy codes.                                                                                                                                         | BR-HR-001    |
-| Q-05 | **Answered 2026-12-05:** the split into platform and organization administrator is approved.                                                                                                                                            | X-14         |
-| Q-06 | **Answered 2026-12-05:** the MVP and post-MVP split is approved; the project manager dashboard and resource planner stay post-MVP, limited (X-22).                                                                                      | BR-SCOPE-001 |
-| Q-07 | Trial and licence rules for organizations.                                                                                                                                                                                              | BR-PLAT-001  |
-| Q-08 | May platform staff ever access tenant data for support?                                                                                                                                                                                 | BR-PLAT-002  |
-| Q-09 | Is the "ISO 27001:2022 Certified" claim on the sign-in design true and current?                                                                                                                                                         | BR-ORG-003   |
-| Q-10 | What is the full registered legal name, and what registration identifiers should documents carry?                                                                                                                                       | BR-ORG-002   |
+| ID   | Question                                                                                                                                           | Entry        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| Q-01 | **Answered 2026-12-05: yes.** Employee ID prefixes and emails are unique across the platform.                                                      | BR-AUTH-004  |
+| Q-02 | **Answered 2026-12-05:** a Google identity is linked only from an invitation or a signed-in session.                                               | BR-AUTH-003  |
+| Q-03 | **Answered 2026-12-05:** all security values approved as configurable per-organization defaults (ADR-007).                                         | BR-SEC-001   |
+| Q-04 | **Partly answered 2026-12-05:** format `ATS-000001` (six digits from 000001). Still open: prefix changes after go-live, legacy codes.              | BR-HR-001    |
+| Q-05 | **Answered 2026-12-05:** the split into platform and organization administrator is approved.                                                       | X-14         |
+| Q-06 | **Answered 2026-12-05:** the MVP and post-MVP split is approved; the project manager dashboard and resource planner stay post-MVP, limited (X-22). | BR-SCOPE-001 |
+| Q-07 | Trial and licence rules for organizations.                                                                                                         | BR-PLAT-001  |
+| Q-08 | May platform staff ever access tenant data for support?                                                                                            | BR-PLAT-002  |
+| Q-09 | Is the "ISO 27001:2022 Certified" claim on the sign-in design true and current?                                                                    | BR-ORG-003   |
+| Q-10 | What is the full registered legal name, and what registration identifiers should documents carry?                                                  | BR-ORG-002   |
 
 ### Needed before the first business modules
 
@@ -58,15 +58,16 @@ Each is `ASSUMPTION`. Each needs the owner's confirmation or correction before t
 
 ### Needed before payroll and migration
 
-| ID   | Question                                                                                                  | Entry                                                        |
-| ---- | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Q-20 | Who is the qualified CA or payroll specialist who will sign off payroll and statutory rules, and by when? | BR-PAY-001 to BR-PAY-003, BR-TAX-001, BR-TAX-002, BR-GRT-001 |
-| Q-21 | Can the business supply verified sample payslips for testing?                                             | BR-PAY-003                                                   |
-| Q-22 | Exit, loan and reimbursement policies                                                                     | BR-EXT-001, BR-LOAN-001, BR-CLM-001                          |
-| Q-23 | Do legacy API documents or source code exist, and does anything depend on the legacy API?                 | BR-REF-001                                                   |
-| Q-24 | Will legacy data be migrated, how much, and who can profile it safely?                                    | BR-REF-003                                                   |
-| Q-25 | How do legacy roles map to the new roles?                                                                 | BR-MIG-001                                                   |
-| Q-26 | Was the legacy database's collation Unicode-capable? If not, Tamil names may already be lost.             | BR-REF-003 (profiling)                                       |
+| ID   | Question                                                                                                                                                       | Entry                                                        |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| Q-20 | Who is the qualified CA or payroll specialist who will sign off payroll and statutory rules, and by when?                                                      | BR-PAY-001 to BR-PAY-003, BR-TAX-001, BR-TAX-002, BR-GRT-001 |
+| Q-21 | Can the business supply verified sample payslips for testing?                                                                                                  | BR-PAY-003                                                   |
+| Q-22 | Exit, loan and reimbursement policies                                                                                                                          | BR-EXT-001, BR-LOAN-001, BR-CLM-001                          |
+| Q-23 | Do legacy API documents or source code exist, and does anything depend on the legacy API?                                                                      | BR-REF-001                                                   |
+| Q-24 | Will legacy data be migrated, how much, and who can profile it safely?                                                                                         | BR-REF-003                                                   |
+| Q-25 | How do legacy roles map to the new roles?                                                                                                                      | BR-MIG-001                                                   |
+| Q-26 | Was the legacy database's collation Unicode-capable? If not, Tamil names may already be lost.                                                                  | BR-REF-003 (profiling)                                       |
+| Q-27 | Which hosting provider, region and monthly budget should be used? Proposed: AWS Mumbai (ADR-012). **Owner, 2026-12-05: will provide later; email mostly SES.** | BR-INFRA-001                                                 |
 
 [LEGACY_MIGRATION_ASSESSMENT.md](LEGACY_MIGRATION_ASSESSMENT.md) section 11 has the detailed migration questions.
 
