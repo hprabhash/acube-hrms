@@ -1,6 +1,6 @@
 # Role and Permission Matrix
 
-- **Status:** Proposed, for the project owner's review (Gate 2)
+- **Status:** Approved by the project owner as the requirements baseline, 2026-12-05 (Gate 2). Individual items keep their own status.
 - **Date:** 2026-12-05
 - **Sources:** `docs/reference/design/05-interactions/navigation-flows.md` §2–4, the module specs and `screen-to-feature-mapping.csv`; owner decisions of 2026-12-02 (one company per user; platform and organization administration separate)
 - **Requirements:** RBAC-001 to RBAC-006, PLAT-004, SEC-001, SEC-002
@@ -21,24 +21,24 @@ This is the default permission set for a new organization. Organization administ
 
 ### Platform
 
-| Role             | Grants                                                                                    | Design name                  |
-| ---------------- | ----------------------------------------------------------------------------------------- | ---------------------------- |
-| `platform_admin` | Create, suspend and reactivate organizations; licences; platform overview; platform audit | Part of "Super admin" (X-14) |
+| Role             | Grants                                                                                    | Design name                                             |
+| ---------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `platform_admin` | Create, suspend and reactivate organizations; licences; platform overview; platform audit | Part of "Super admin" (X-14, split approved 2026-12-05) |
 
 `RECOMMENDATION` Platform administrators have no access to tenant HR, payroll, identity or file data. Support access, if ever needed, follows PLAT-005 (`BR-PLAT-002`).
 
 ### Tenant
 
-| Role              | Grants (summary)                                                                    | Design name                  |
-| ----------------- | ----------------------------------------------------------------------------------- | ---------------------------- |
-| `employee`        | Employee portal, own records and requests. Every user has it.                       | Employee                     |
-| `people_manager`  | Team views and approvals for direct reports                                         | Manager                      |
-| `project_manager` | Own projects: dashboard, assignments, resource planner; client and project master   | Manager (Projects)           |
-| `hr`              | People, organization, attendance and leave administration, HR insights              | HR                           |
-| `payroll`         | Payroll, salary data, statutory, declarations, claims verification                  | Payroll                      |
-| `finance_viewer`  | Read-only payroll reports, journals and gratuity liability (optional)               | —                            |
-| `it_admin`        | Assets, asset requests, IT help desk, learning platforms, client and project master | Admin                        |
-| `org_admin`       | Organization settings, users and roles, integrations, audit, sessions               | Part of "Super admin" (X-14) |
+| Role              | Grants (summary)                                                                    | Design name                                             |
+| ----------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `employee`        | Employee portal, own records and requests. Every user has it.                       | Employee                                                |
+| `people_manager`  | Team views and approvals for direct reports                                         | Manager                                                 |
+| `project_manager` | Own projects: dashboard, assignments, resource planner; client and project master   | Manager (Projects)                                      |
+| `hr`              | People, organization, attendance and leave administration, HR insights              | HR                                                      |
+| `payroll`         | Payroll, salary data, statutory, declarations, claims verification                  | Payroll                                                 |
+| `finance_viewer`  | Read-only payroll reports, journals and gratuity liability (optional)               | —                                                       |
+| `it_admin`        | Assets, asset requests, IT help desk, learning platforms, client and project master | Admin                                                   |
+| `org_admin`       | Organization settings, users and roles, integrations, audit, sessions               | Part of "Super admin" (X-14, split approved 2026-12-05) |
 
 ### Typical combinations (from the design)
 

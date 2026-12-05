@@ -1,7 +1,7 @@
 # Roadmap
 
 - **Date:** 2026-12-05
-- **Status:** Proposed, for the project owner's review (Gate 2). Every row needs the owner's approval to start.
+- **Status:** Approved by the project owner as the requirements baseline, 2026-12-05 (Gate 2). Individual items keep their own status.
 - **Rules:** one vertical slice at a time, each ending at "Ready for manual testing" and waiting for the owner's approval (`prompts/16_PROGRESSIVE_MODULE_DELIVERY.md`). No dates are given, because they depend on business decisions not yet made.
 
 ## 1. Engineering phases
@@ -11,8 +11,8 @@
 | 01         | Repository discovery                        | Inventory of repository, design, legacy schema                             | Approved                            | —                                                      |
 | —          | Gate 1: Next.js security remediation        | Patched Next.js 16.4.6                                                     | Approved with documented exceptions | —                                                      |
 | —          | Engineering foundation and UI tooling       | Quality, TDD and UI standards; skills; ECC; Impeccable                     | Approved                            | —                                                      |
-| 02         | Requirements and traceability               | This set of documents                                                      | Ready for review (Gate 2)           | Owner review                                           |
-| 03         | Architecture and ADRs                       | Modular monolith design, tenancy model, identity, queue, storage, versions | Not started                         | Gate 2 approval                                        |
+| 02         | Requirements and traceability               | This set of documents                                                      | Approved 2026-12-05                 | —                                                      |
+| 03         | Architecture and ADRs                       | Modular monolith design, tenancy model, identity, queue, storage, versions | In progress                         | —                                                      |
 | 04         | Database and migrations                     | PostgreSQL schema, migration tooling, legacy mapping                       | Not started                         | 03; uses LEGACY_MIGRATION_ASSESSMENT.md                |
 | 05         | API-first OpenAPI                           | Contract for the foundation slices                                         | Not started                         | 03, 04                                                 |
 | 06         | Security and threat model                   | Threat model and controls                                                  | Not started                         | 03                                                     |
@@ -34,8 +34,8 @@ Order follows `prompts/16`, adjusted for the dependencies in [module-dependency-
 | #   | Slice                                                                     | Release  | Requirements                                      | Blocked by                                          | Status      |
 | --- | ------------------------------------------------------------------------- | -------- | ------------------------------------------------- | --------------------------------------------------- | ----------- |
 | 1   | Platform foundation: tenants, platform admin, tenant isolation            | MVP      | PLAT, SEC-001, SEC-002                            | BR-PLAT-001 (licence rules only)                    | Not started |
-| 2   | Identity: sessions, Google OIDC, password sign-in, recovery, invitations  | MVP      | AUTH, HR-005                                      | BR-SEC-001, BR-AUTH-003, BR-AUTH-004                | Not started |
-| 3   | Roles and permissions, branch scope                                       | MVP      | RBAC, ORG-008                                     | X-14 confirmation                                   | Not started |
+| 2   | Identity: sessions, Google OIDC, password sign-in, recovery, invitations  | MVP      | AUTH, HR-005                                      | BR-SEC-001 (lockout and session lifetimes)          | Not started |
+| 3   | Roles and permissions, branch scope                                       | MVP      | RBAC, ORG-008                                     | —                                                   | Not started |
 | 4   | App shell, employee portal landing, notification centre, audit foundation | MVP      | PORT-001, PORT-005, NOTIF-001, AUD-001            | —                                                   | Not started |
 | 5   | Organization structure and settings                                       | MVP      | ORG                                               | BR-ORG-002 for documents only                       | Not started |
 | 6   | Employee records, employee IDs, provisioning, directory, profile          | MVP      | HR-001 to HR-009, HR-014, HR-016, PORT-002        | BR-HR-001, BR-DATA-002                              | Not started |

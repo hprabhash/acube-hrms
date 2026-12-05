@@ -1,6 +1,6 @@
 # Domain Glossary
 
-- **Status:** Proposed, for the project owner's review (Gate 2)
+- **Status:** Approved by the project owner as the requirements baseline, 2026-12-05 (Gate 2). Individual items keep their own status.
 - **Date:** 2026-12-05
 - **Rule:** use these terms in code, API, database and UI text. Source terms from the design are kept; where code needs a different name, both are listed.
 

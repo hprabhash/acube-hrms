@@ -1,6 +1,6 @@
 # Workflows
 
-- **Status:** Proposed, for the project owner's review (Gate 2)
+- **Status:** Approved by the project owner as the requirements baseline, 2026-12-05 (Gate 2). Individual items keep their own status.
 - **Date:** 2026-12-05
 - **Related:** [PRD](PRD.md), [role and permission matrix](ROLE_PERMISSION_MATRIX.md), [decision register](../../.project/BUSINESS_RULE_DECISIONS.md)
 
@@ -21,7 +21,7 @@ Rules for every workflow:
 - **Preconditions:** signed in with `platform_admin`.
 - **Main path:** Companies → Add company → name, employee ID prefix, city, licences, first org admin email, trial → save → the organization is created with default roles and settings → the first org admin is invited (WF-02).
 - **Alternate:** suspend or reactivate later. Suspension ends that tenant's sessions and blocks sign-in; data is kept.
-- **Failure:** a prefix already used by another organization is refused, if `BR-AUTH-004` adopts the recommendation that prefixes are unique across the platform (needed so employee-ID sign-in finds one account). A duplicate organization name gets a warning. Invalid email is refused.
+- **Failure:** a prefix already used by another organization is refused, because prefixes are unique across the platform (`BR-AUTH-004`, approved 2026-12-05). A duplicate organization name gets a warning. Invalid email is refused.
 - **Validation:** prefix letters only, length per `BR-HR-001`; licence count ≥ 0.
 - **Notifications:** invitation email to the first org admin.
 - **Requirements:** PLAT-001, PLAT-002, PLAT-003, PLAT-004. **Decisions:** `BR-PLAT-001` (trial and licence rules).
@@ -42,14 +42,14 @@ Rules for every workflow:
 
 - **Actors:** a provisioned user.
 - **Main path:** Sign in → Continue with Google → Google authenticates → callback with code, state and nonce → the backend validates them, checks the email is verified, finds the linked identity or an active user with that verified email in a provisioned state → creates a new session → portal.
-- **Alternate:** first Google sign-in for a provisioned user links the identity (`BR-AUTH-003` decides whether linking needs the invitation or an existing password session).
+- **Alternate:** a Google identity is linked only through a valid invitation link or from an already signed-in session (`BR-AUTH-003`, approved 2026-12-05). A matching email alone never links or creates an account.
 - **Failure:** unverified email, no provisioned account, disabled account or suspended organization → refused with a generic message, nothing created. Invalid, expired or replayed state or nonce → refused and logged.
 - **Audit:** sign-in success and failure with reason category (never tokens).
 - **Requirements:** AUTH-002, AUTH-003, AUTH-012.
 
 ### WF-04 Sign in with email or employee ID and password
 
-- **Main path:** enter email or employee ID, and password → the backend resolves either identifier to the same account, without any company chosen by the client (how the organization is found is `BR-AUTH-004`) → verifies the hash → (two-step verification if enrolled or required) → new session → portal.
+- **Main path:** enter email or employee ID, and password → the backend resolves either identifier to the same account, without any company chosen by the client; identifiers are unique across the platform (`BR-AUTH-004`) → verifies the hash → (two-step verification if enrolled or required) → new session → portal.
 - **Failure:** wrong identifier or password → one generic error. Repeated failures → lockout per `BR-SEC-001`, with retry time. Disabled account or suspended organization → refused.
 - **Validation:** identifier trimmed and matched case-insensitively.
 - **Audit:** success, failure, lockout.

@@ -1,6 +1,6 @@
 # Non-Functional Requirements
 
-- **Status:** Proposed, for the project owner's review (Gate 2)
+- **Status:** Approved by the project owner as the requirements baseline, 2026-12-05 (Gate 2). Individual items keep their own status.
 - **Date:** 2026-12-05
 - **Register:** NFR-001 to NFR-010 in [`.project/REQUIREMENTS_TRACEABILITY.csv`](../../.project/REQUIREMENTS_TRACEABILITY.csv). Functional security requirements are SEC-001 to SEC-007 in the [PRD](PRD.md).
 

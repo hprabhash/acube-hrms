@@ -1,7 +1,7 @@
 # Module Dependency Map
 
 - **Date:** 2026-12-05
-- **Status:** Proposed, for the project owner's review (Gate 2)
+- **Status:** Approved by the project owner as the requirements baseline, 2026-12-05 (Gate 2). Individual items keep their own status.
 - **Related:** [ROADMAP.md](ROADMAP.md), [BUSINESS_RULE_DECISIONS.md](BUSINESS_RULE_DECISIONS.md)
 
 A module can start only when the modules it depends on are approved and its blocking decisions are approved. Technical dependencies come from the requirements; decision dependencies come from the decision register.
@@ -44,9 +44,9 @@ flowchart TD
 | Module                                  | Depends on (technical)           | Blocking decisions                               | Unblocks                                             |
 | --------------------------------------- | -------------------------------- | ------------------------------------------------ | ---------------------------------------------------- |
 | Platform and tenancy                    | Architecture (03), database (04) | BR-PLAT-001 (licences only)                      | Everything                                           |
-| Identity and sessions                   | Platform                         | BR-SEC-001, BR-AUTH-003, BR-AUTH-004             | Roles, every signed-in feature                       |
+| Identity and sessions                   | Platform                         | BR-SEC-001 (lockout and session lifetimes)       | Roles, every signed-in feature                       |
 | Organization structure                  | Platform                         | —                                                | Roles (branch scope), employees, holidays            |
-| Roles and permissions                   | Identity, organization           | X-14 confirmation                                | App shell and all modules                            |
+| Roles and permissions                   | Identity, organization           | —                                                | App shell and all modules                            |
 | App shell, portal, notifications, audit | Roles                            | —                                                | Employees, reports                                   |
 | Employee records and provisioning       | App shell, organization          | BR-HR-001, BR-DATA-002                           | Approvals, projects, assets, payroll, migration      |
 | Approval engine                         | Employees (reporting lines)      | BR-APR-001 for routes                            | Attendance, leave, timesheets, assets, loans, claims |
