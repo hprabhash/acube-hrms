@@ -8,3 +8,16 @@ Read `docs/README.md` inside that installed package first, then read the relevan
 
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": true` in the root `turbo.json` or `turbo.jsonc` to opt in; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
 <!-- END:turborepo-agent-rules -->
+
+# ACUBE HRMS engineering rules
+
+These rules apply to every agent working in this repository. The linked documents hold the detail.
+
+- **Gates:** work in approved gates and stop at each one. Never merge, push, deploy or approve a gate without the owner's explicit instruction. Silence is not approval.
+- **Quality and TDD:** follow [the engineering quality and TDD policy](docs/engineering/ENGINEERING_QUALITY_AND_TDD_POLICY.md) and [the Definition of Done](docs/engineering/DEFINITION_OF_DONE.md). Critical logic is test-first. Never weaken a test to get a pass, and never claim a check passed unless it ran.
+- **Business rules:** never invent HR, attendance, leave, payroll, tax or statutory rules. Payroll stays blocked until rules are approved. Decisions live in `.project/BUSINESS_RULE_DECISIONS.md`.
+- **Tenancy:** every data path enforces tenant isolation in the backend. A user belongs to one company only.
+- **UI:** follow [the frontend UI engineering standard](docs/engineering/FRONTEND_UI_ENGINEERING_STANDARD.md). The approved designs in `docs/reference/design/` override any skill's suggestions.
+- **Tools:** project skills and their use are described in [agent skills and tooling](docs/development/AGENT_SKILLS.md). Do not install, update or remove skills, plugins or hooks without approval.
+- **Testing:** see [the test strategy](docs/testing/TEST_STRATEGY.md).
+- **Review:** request a read-only Codex review when it is available, and assess every finding. If it is unavailable, record that.
