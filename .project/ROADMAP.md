@@ -43,7 +43,7 @@ Order follows `prompts/16`, adjusted for the dependencies in [module-dependency-
 | 8   | Holiday calendar                                                          | MVP      | HR-015, PORT-003                                  | —                                                   | Not started |
 | 9   | Attendance                                                                | MVP      | ATT                                               | BR-ATT-001, BR-APR-001, BR-DATA-001                 | Blocked     |
 | 10  | Leave                                                                     | MVP      | LVE                                               | BR-LVE-001, BR-LVE-002, BR-APR-001                  | Blocked     |
-| 11  | Clients, projects and assignments                                         | MVP      | PRJ-001 to PRJ-005                                | —                                                   | Not started |
+| 11  | Clients, projects and assignments                                         | MVP      | PRJ-001 to PRJ-004                                | —                                                   | Not started |
 | 12  | Timesheets                                                                | MVP      | TIME                                              | BR-TIM-001, BR-APR-001                              | Blocked     |
 | 13  | Assets                                                                    | MVP      | AST-001 to AST-006                                | BR-AST-001, BR-APR-001                              | Blocked     |
 | 14  | Email notifications and reports                                           | MVP      | NOTIF-002 to NOTIF-005, RPT-001, RPT-003, RPT-004 | —                                                   | Not started |
@@ -53,7 +53,7 @@ Order follows `prompts/16`, adjusted for the dependencies in [module-dependency-
 | 18  | Reimbursements                                                            | Post-MVP | CLM                                               | BR-CLM-001, BR-APR-001                              | Blocked     |
 | 19  | Exits and full and final settlement                                       | Post-MVP | HR-010, HR-011                                    | BR-EXT-001, BR-GRT-001, payroll entries             | Blocked     |
 | 20  | Legacy data migration                                                     | Post-MVP | MIG                                               | BR-REF-003, BR-MIG-001, BR-DATA-002                 | Blocked     |
-| 21  | Org chart, resource planner, announcements, saved reports                 | Post-MVP | ORG-007, PRJ-006, HR-013, RPT-002                 | BR-SCOPE-001                                        | Not started |
+| 21  | Org chart, resource planner, announcements, saved reports                 | Post-MVP | ORG-007, PRJ-005, PRJ-006, HR-013, RPT-002        | BR-SCOPE-001                                        | Not started |
 | 22  | Help desk, appraisals, learning                                           | Post-MVP | HELP-001, PERF-001, LRN-001                       | BR-SCOPE-001, BR-LRN-001                            | Not started |
 
 Slices 1 to 8 and 11 can proceed once Gate 2 and the architecture are approved. Slices 9, 10, 12 and 13 complete the MVP and need HR, delivery and IT policies. The payroll family needs a qualified CA or payroll specialist.

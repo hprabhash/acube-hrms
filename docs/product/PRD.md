@@ -46,8 +46,8 @@ The approved design handoff in `docs/reference/design/` defines layout and behav
 | Status: Approved                | 17    |
 | Status: Proposed                | 94    |
 | Status: Blocked                 | 47    |
-| Release: MVP                    | 115   |
-| Release: Post-MVP               | 43    |
+| Release: MVP                    | 114   |
+| Release: Post-MVP               | 44    |
 | Release: Deferred               | 2     |
 | Release: Rejected               | 2     |
 
@@ -79,11 +79,11 @@ Platform administration and tenants; identity and sessions; organization, branch
 
 `RECOMMENDATION`, needs the owner's approval (`SCOPE-003`, `BR-SCOPE-001`).
 
-| Release      | Contents                                                                                                                                                                                                                                                | Why                                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| **MVP**      | Platform and tenants, sign-in, roles, organization, employee records and provisioning, employee portal, approvals, attendance, leave, holidays, clients, projects, assignments, timesheets, assets, in-app and email notifications, audit, core reports | Covers daily HR operations. Mostly needs attendance, leave, timesheet, asset and approval policies, not CA sign-off. |
-| **Post-MVP** | Salary structures, payroll runs, payslips, statutory filings, tax declarations, loans, gratuity, reimbursements, exits and settlement, legacy data migration, org chart, resource planner, announcements, help desk, appraisals, learning               | Blocked on CA and payroll sign-off, or lower priority                                                                |
-| **Deferred** | Microsoft 365 sign-in, Teams and Slack notifications                                                                                                                                                                                                    | Not approved for the first release                                                                                   |
+| Release      | Contents                                                                                                                                                                                                                                                                       | Why                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| **MVP**      | Platform and tenants, sign-in, roles, organization, employee records and provisioning, employee portal, approvals, attendance, leave, holidays, clients, projects, assignments, timesheets, assets, in-app and email notifications, audit, core reports                        | Covers daily HR operations. Mostly needs attendance, leave, timesheet, asset and approval policies, not CA sign-off. |
+| **Post-MVP** | Salary structures, payroll runs, payslips, statutory filings, tax declarations, loans, gratuity, reimbursements, exits and settlement, legacy data migration, org chart, project manager dashboard and resource planner (X-22), announcements, help desk, appraisals, learning | Blocked on CA and payroll sign-off, or lower priority                                                                |
+| **Deferred** | Microsoft 365 sign-in, Teams and Slack notifications                                                                                                                                                                                                                           | Not approved for the first release                                                                                   |
 
 Several MVP modules are still blocked on policy decisions. The MVP cannot ship until those are approved: see section 7 and the [roadmap](../../.project/ROADMAP.md).
 
@@ -258,7 +258,7 @@ The SaaS foundation. Must exist before any business module.
 | PRJ-002 | **Projects.** Authorized users maintain projects: code, name, client, project manager, billable flag, dates, estimated hours, status, description. Nothing else.                    | DDR   | Must     | MVP      | Proposed |
 | PRJ-003 | **Employee assignments.** Authorized users assign employees to projects with role, allocation percentage and dates, and end assignments.                                            | DDR   | Must     | MVP      | Proposed |
 | PRJ-004 | **My projects.** Employees see current and past projects with client, project manager, dates, billable flag and hours logged.                                                       | DDR   | Should   | MVP      | Proposed |
-| PRJ-005 | **Project manager dashboard.** Project managers see timesheet compliance, hours by project, utilisation, pending timesheet approvals and budget vs logged hours for their projects. | DDR   | Should   | MVP      | Proposed |
+| PRJ-005 | **Project manager dashboard.** Project managers see timesheet compliance, hours by project, utilisation, pending timesheet approvals and budget vs logged hours for their projects. | DDR   | Should   | Post-MVP | Proposed |
 | PRJ-006 | **Resource planner.** Project managers see allocation per person per month, with over- and under-allocation flagged, and can edit allocations.                                      | DDR   | Could    | Post-MVP | Proposed |
 
 ### 6.11 Timesheets

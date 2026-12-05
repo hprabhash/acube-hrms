@@ -1,7 +1,7 @@
 # Conflict Register
 
 - **Opened:** 2026-12-02 (X-01 to X-12, in [DISCOVERY_REPORT.md](DISCOVERY_REPORT.md))
-- **Extended:** 2026-12-05 by Prompt 02 (X-13 to X-21)
+- **Extended:** 2026-12-05 by Prompt 02 (X-13 to X-22)
 - **Rule:** no conflict is resolved by picking a value. Each is resolved by an approved decision in [BUSINESS_RULE_DECISIONS.md](BUSINESS_RULE_DECISIONS.md), or by the documented precedence of the design handoff (the documents win over the prototype, `KNOWN-GAPS.md` section B).
 
 "Handbook" means `docs/reference/design/08-prototype-source/Handbook.dc.html`, whose origin is unverified. Other prototype files are in the same folder. Module specs are in `docs/reference/design/06-modules/`. All values below are unapproved unless the status says otherwise.
@@ -38,6 +38,12 @@
 | X-16 | Attendance correction approval | `approvals.md`: reporting manager, then HR. `navigation-flows.md` §6: "corrections via Attendance → Request correction → HR approves", with no manager step. `attendance.md`: HR corrections queue.                                            | BR-APR-001             | ATT-005, APR-003   | Open   |
 | X-17 | Leave approval and balance     | `approvals.md`: HR is a second step "only if balance is exceeded or for special leave". `leave.md`: "No negative balances, except leave without pay". A request that exceeds the balance is either refused or escalated; the sources say both. | BR-LVE-001; BR-APR-001 | LVE-004, APR-003   | Open   |
 | X-18 | Who approves timesheets        | `approvals.md` and `timesheets.md`: the reporting manager. `clients-projects.md`: the project manager dashboard shows "timesheets waiting for approval". When the reporting manager is not the project manager, the approver is unclear.       | BR-APR-001             | TIME-005, RBAC-006 | Open   |
+
+## Scope conflicts
+
+| ID   | Subject                                        | Conflicting statements                                                                                                                                                                                                                                                                                                                                                                                                                                                | Decision     | Requirements     | Status                                                                                       |
+| ---- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------------- | -------------------------------------------------------------------------------------------- |
+| X-22 | Project manager dashboard and resource planner | The approved design includes a project manager dashboard (utilisation, budget hours against logged hours, pending timesheet approvals) and a resource planner that edits allocations (`clients-projects.md`, screens 12-04 and 12-05). `prompts/00` limits projects to "client/project records, manager, dates/status and employee assignments required for timesheets", and Prompt 02 excludes project management features. Found by the Codex review on 2026-12-05. | BR-SCOPE-001 | PRJ-005, PRJ-006 | Open: both kept as post-MVP, limited to assignment and timesheet data, until the owner rules |
 
 ## Design inconsistencies
 

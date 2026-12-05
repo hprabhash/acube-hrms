@@ -36,7 +36,7 @@ Each is `ASSUMPTION`. Each needs the owner's confirmation or correction before t
 | Q-03 | Approve the proposed security parameters: password policy, lockout, session lifetimes, two-step verification for privileged roles.                                   | BR-SEC-001   |
 | Q-04 | Employee ID details: number width, starting number, prefix changes after go-live, legacy codes.                                                                      | BR-HR-001    |
 | Q-05 | Confirm the split of the design's "Super admin" into platform administrator and organization administrator.                                                          | X-14         |
-| Q-06 | Approve the proposed MVP and post-MVP split.                                                                                                                         | BR-SCOPE-001 |
+| Q-06 | Approve the proposed MVP and post-MVP split, including whether the project manager dashboard and resource planner fit the project scope (X-22).                      | BR-SCOPE-001 |
 | Q-07 | Trial and licence rules for organizations.                                                                                                                           | BR-PLAT-001  |
 | Q-08 | May platform staff ever access tenant data for support?                                                                                                              | BR-PLAT-002  |
 | Q-09 | Is the "ISO 27001:2022 Certified" claim on the sign-in design true and current?                                                                                      | BR-ORG-003   |
