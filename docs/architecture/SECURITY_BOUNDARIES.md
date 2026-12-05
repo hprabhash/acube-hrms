@@ -1,7 +1,7 @@
 # Security Boundaries
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03), for the project owner's review. The threat model is Prompt 06.
+- **Status:** Accepted by the project owner, 2026-12-05. The threat model is Prompt 06.
 
 ## 1. Trust zones
 

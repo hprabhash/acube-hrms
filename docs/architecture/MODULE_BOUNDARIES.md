@@ -1,7 +1,7 @@
 # Module Boundaries
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03), for the project owner's review
+- **Status:** Accepted by the project owner, 2026-12-05
 - **Decision:** [ADR-001](../../.project/decisions/ADR-001-modular-monolith.md)
 
 ## 1. Layers inside a module

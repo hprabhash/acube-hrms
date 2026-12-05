@@ -40,3 +40,8 @@ Correction: an earlier check counted 14 stored procedures. The correct count is 
 - Checked current versions directly from go.dev, postgresql.org, GitHub releases and the npm registry.
 - Wrote 13 ADRs, five architecture documents and the architecture baseline. Added BR-INFRA-001 (hosting), Q-27, and risks R-21 and R-22. Proposed the open BR-SEC-001 values in ADR-007.
 - No code, dependencies, migrations, API endpoints or infrastructure were added.
+
+## 2026-12-05: Architecture gate approved
+
+- The owner accepted ADR-001 to ADR-013, approved the session and lockout values as configurable per-organization defaults (BR-SEC-001), set the employee ID format to `ATS-000001` (BR-HR-001, part), and will provide hosting (BR-INFRA-001) and the email account (mostly SES) later.
+- Updated the ADRs, architecture documents, requirements (AUTH-008, AUTH-012, HR-002, HR-003), registers and status.

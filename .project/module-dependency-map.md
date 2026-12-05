@@ -44,7 +44,7 @@ flowchart TD
 | Module                                  | Depends on (technical)           | Blocking decisions                               | Unblocks                                             |
 | --------------------------------------- | -------------------------------- | ------------------------------------------------ | ---------------------------------------------------- |
 | Platform and tenancy                    | Architecture (03), database (04) | BR-PLAT-001 (licences only)                      | Everything                                           |
-| Identity and sessions                   | Platform                         | BR-SEC-001 (lockout and session lifetimes)       | Roles, every signed-in feature                       |
+| Identity and sessions                   | Platform                         | —                                                | Roles, every signed-in feature                       |
 | Organization structure                  | Platform                         | —                                                | Roles (branch scope), employees, holidays            |
 | Roles and permissions                   | Identity, organization           | —                                                | App shell and all modules                            |
 | App shell, portal, notifications, audit | Roles                            | —                                                | Employees, reports                                   |

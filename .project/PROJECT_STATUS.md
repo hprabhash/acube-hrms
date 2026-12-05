@@ -2,16 +2,16 @@
 
 Updated on 2026-12-05.
 
-| Item                    | Status                                                                                                                                     |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Current phase           | 03 Architecture and ADRs                                                                                                                   |
-| Phase status            | Complete, at the architecture gate, awaiting the project owner's review                                                                    |
-| Next phase              | 04 Database and migrations (with 05, 06, 17 to follow). **Not started and not approved.**                                                  |
-| Earlier gates           | 01 discovery; Gate 1 (Next.js 16.4.6, with documented exceptions); engineering foundation and UI tooling; Gate 2 requirements (2026-12-05) |
-| Product modules         | None started                                                                                                                               |
-| Approved decisions      | BR-ORG-001, BR-AUTH-001 to BR-AUTH-004, BR-SCOPE-001, X-14, and parts of BR-HR-001 and BR-SEC-001                                          |
-| Approved business rules | None for HR, attendance, leave, payroll, tax or statutory matters                                                                          |
-| Repository              | Private GitHub remote `hprabhash/acube-hrms`; `master` and `develop` pushed                                                                |
+| Item                    | Status                                                                                                                             |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Current phase           | 04 Database and migrations                                                                                                         |
+| Phase status            | Started 2026-12-05 after the owner accepted all 13 ADRs                                                                            |
+| Next phase              | 05 API-first OpenAPI, after approval of 04                                                                                         |
+| Earlier gates           | 01 discovery; Gate 1 (Next.js 16.4.6); engineering foundation; Gate 2 requirements; 03 architecture (all ADRs accepted 2026-12-05) |
+| Product modules         | None started                                                                                                                       |
+| Approved decisions      | BR-ORG-001, BR-AUTH-001 to BR-AUTH-004, BR-SEC-001, BR-SCOPE-001, X-14, part of BR-HR-001 (format ATS-000001), ADR-001 to ADR-013  |
+| Approved business rules | None for HR, attendance, leave, payroll, tax or statutory matters                                                                  |
+| Repository              | Private GitHub remote `hprabhash/acube-hrms`; `master` and `develop` pushed                                                        |
 
 ## Prompt 03 deliverables
 
@@ -21,8 +21,8 @@ Updated on 2026-12-05.
 
 ## Waiting on the project owner
 
-1. Approval of the 13 ADRs, or the ones to change
-2. The remaining foundation answers: Q-03 (lockout and session lifetimes), Q-04 (employee ID width and start), Q-07 to Q-10 and Q-27 (hosting) in [ASSUMPTIONS_AND_OPEN_QUESTIONS.md](ASSUMPTIONS_AND_OPEN_QUESTIONS.md)
+1. Hosting provider, region and budget (BR-INFRA-001) and the email account (mostly SES): owner will provide later
+2. The remaining foundation answers: Q-04 (prefix changes and legacy codes), Q-07 to Q-10 and Q-27 (hosting) in [ASSUMPTIONS_AND_OPEN_QUESTIONS.md](ASSUMPTIONS_AND_OPEN_QUESTIONS.md)
 3. The original employee handbook, any legacy API documents and a named CA or payroll specialist
 4. HR, delivery and IT policies for approvals, attendance, leave, timesheets and assets
 

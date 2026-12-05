@@ -1,7 +1,7 @@
 # ADR-010: File storage
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03, awaiting the project owner's approval at the architecture gate)
+- **Status:** Accepted by the project owner, 2026-12-05
 - **Deciders:** Project owner
 
 ## Context

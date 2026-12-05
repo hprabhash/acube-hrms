@@ -1,7 +1,7 @@
 # ADR-007: Authentication and sessions
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03, awaiting the project owner's approval at the architecture gate)
+- **Status:** Accepted by the project owner, 2026-12-05
 - **Deciders:** Project owner
 
 ## Context
@@ -27,11 +27,11 @@ Option 1, owned by the Go API.
 - **Two-step verification:** time-based one-time codes (TOTP) with recovery codes. Mandatory for platform admin, org admin, HR and payroll.
 - **Mobile, later:** the same session table with a device-bound token sent in the `Authorization` header. That will need its own decision record when mobile is approved.
 
-### Proposed values still open under BR-SEC-001
+### Session and lockout defaults (BR-SEC-001)
 
-`RECOMMENDATION` for the owner's approval. These are not approved.
+Approved by the owner on 2026-12-05 as **defaults that each organization can configure** in its security settings (design screen 15-01). Every change is audited. Prompt 06 proposes platform minimums that an organization cannot go below, so configuration cannot switch protection off.
 
-| Setting                                  | Proposed value                                                                                                          |
+| Setting                                  | Default                                                                                                                 |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | Sign-in lockout                          | 5 failed attempts for one account in 15 minutes locks password sign-in for 15 minutes, plus a rate limit per IP address |
 | Idle timeout                             | 30 minutes for privileged roles, 8 hours for others                                                                     |

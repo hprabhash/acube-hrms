@@ -1,7 +1,7 @@
 # Deployment Topology
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03), for the project owner's review. **Nothing is provisioned. Provider, region and cost need the owner's approval.**
+- **Status:** Accepted by the project owner, 2026-12-05. **Nothing is provisioned. Provider, region and cost need the owner's approval.**
 - **Decision:** [ADR-012](../../.project/decisions/ADR-012-deployment-topology.md)
 
 ## 1. Proposed production layout

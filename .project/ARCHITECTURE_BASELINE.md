@@ -1,7 +1,7 @@
 # Architecture Baseline
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03), for the project owner's review
+- **Status:** Accepted by the project owner, 2026-12-05
 - **Versions checked:** 2026-12-05. Sources are in [technology-baseline.md](technology-baseline.md).
 
 ## Summary

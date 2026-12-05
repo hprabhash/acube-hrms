@@ -1,7 +1,7 @@
 # Data Flows
 
 - **Date:** 2026-12-05
-- **Status:** Proposed (Prompt 03), for the project owner's review
+- **Status:** Accepted by the project owner, 2026-12-05
 
 Each flow lists where personal data goes. Data classes (Public, Internal, Personal, Sensitive) are defined in [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
 
