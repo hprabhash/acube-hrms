@@ -1,6 +1,6 @@
 # Engineering Quality and TDD Policy
 
-- **Status:** Proposed, awaiting the project owner's approval
+- **Status:** Approved by the project owner, 2026-12-05
 - **Applies to:** all ACUBE HRMS code, tests and agent work
 - **Related:** [Definition of Done](DEFINITION_OF_DONE.md), [Test strategy](../testing/TEST_STRATEGY.md), [Frontend UI engineering standard](FRONTEND_UI_ENGINEERING_STANDARD.md)
 

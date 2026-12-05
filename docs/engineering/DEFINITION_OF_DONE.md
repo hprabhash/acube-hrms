@@ -1,6 +1,6 @@
 # Definition of Done
 
-- **Status:** Proposed, awaiting the project owner's approval
+- **Status:** Approved by the project owner, 2026-12-05
 - **Related:** [Engineering quality and TDD policy](ENGINEERING_QUALITY_AND_TDD_POLICY.md)
 
 A piece of work is done only when every applicable item below is true and recorded. If an item does not apply, say why.
