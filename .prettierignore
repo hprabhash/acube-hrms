@@ -1,0 +1,6 @@
+docs/reference/
+
+# Third-party agent skills, managed by the skills CLI.
+# Reformatting them would break the hashes in skills-lock.json.
+.claude/skills/
+skills-lock.json
