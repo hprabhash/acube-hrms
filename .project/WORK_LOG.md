@@ -14,3 +14,21 @@
 - Wrote the discovery records in `.project/`.
 
 Correction: an earlier check counted 14 stored procedures. The correct count is 17, because three are written with `CREATE` and `PROCEDURE` on separate lines.
+
+## 2026-12-02 to 2026-12-05: Gate 1, tooling and remote
+
+- Gate 1: upgraded Next.js to 16.4.6. Approved with documented security exceptions. See [security/2026-12-02-nextjs-remediation.md](security/2026-12-02-nextjs-remediation.md).
+- Added `.gitattributes` for LF line endings.
+- Configured the private GitHub remote and pushed `master` and `develop`.
+- Engineering foundation: quality, TDD, UI and testing standards; project-local UI skills; ECC plugin (hooks off); Impeccable. Approved by the owner.
+
+## 2026-12-05: Prompt 02, requirements and traceability
+
+- Created `docs/requirements-traceability` from `develop`.
+- Read Prompt 02, the approved supplement, the owner's Gate 2 instruction of 2026-12-02, the 15 module specs, navigation, validation, screen mapping, known gaps, the discovery records and Prompts 00, 06, 16 and 18.
+- Wrote 162 requirements in `.project/REQUIREMENTS_TRACEABILITY.csv`, generated the PRD tables from the same data, and wrote the glossary, workflows, role and permission matrix and non-functional requirements in `docs/product/`.
+- Renamed decision register entries with a `BR-` prefix, recorded the approved decisions in the approval log, and added 14 entries.
+- Created the conflict register (X-01 to X-21), assumptions and open questions (including 18 statutory uncertainties), roadmap and module dependency map.
+- A subagent wrote `LEGACY_MIGRATION_ASSESSMENT.md` from the legacy schema. Its key claims were spot-checked against the script.
+- Updated project status, risk register and technology baseline.
+- No code, migrations, API endpoints or dependencies were added.
