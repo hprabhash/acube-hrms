@@ -27,6 +27,8 @@ Prompt 02 remains a requirements and traceability exercise. Apply everything bel
 
 These answer ORG-001, AUTH-001 and AUTH-002 in `.project/BUSINESS_RULE_DECISIONS.md`. Update those entries and keep their history.
 
+> **Note, 2026-12-05:** Prompt 02 renamed decision register entries with a `BR-` prefix. These are now `BR-ORG-001`, `BR-AUTH-001` and `BR-AUTH-002`, recorded as approved.
+
 ## 3. Correct Prompt 18 for the tenancy decision
 
 Prompt 18's end-to-end journey 2 mentions organization switching. That conflicts with the one-company-per-user decision. Record the conflict and replace it with a test that a user cannot reach a second company.

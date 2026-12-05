@@ -1,5 +1,7 @@
 # Technology Baseline
 
+> **Update, 2026-12-05:** Gate 1 upgraded `next` from 16.3.8 to 16.4.6, approved on 2026-12-02 with documented security exceptions. The details, remaining advisories and accepted exceptions are in [security/2026-12-02-nextjs-remediation.md](security/2026-12-02-nextjs-remediation.md). The tables below are the discovery snapshot and are kept for history. Installed versions on 2026-12-05: `next` 16.4.6, `react` and `react-dom` 19.2.8, `typescript` 7.0.2, `eslint` 10.9.1, `prettier` 3.9.6, `turbo` 2.11.13. A private GitHub remote now exists, so the "No remote is configured" note below is out of date.
+
 Checked on 2026-12-02. "Latest" for npm packages comes from `pnpm outdated`. Nothing was installed or upgraded.
 
 ## Runtime and tools
