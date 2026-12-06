@@ -69,3 +69,7 @@ Correction: an earlier check counted 14 stored procedures. The correct count is 
 - Wrote the contract (95 operations), the example register and the API documents. The TypeScript 7 usage check found that the generator made defaulted request fields required; fixed with `defaultNonNullable: false`.
 - Verified the client in a temporary Next.js page (type check and production build), then removed it; `apps/web` and the lockfile are unchanged.
 - The owner approved the contract and asked to commit and push `api/openapi-contract`; not merged.
+
+## 2026-12-06: Billing permission defaults confirmed (owner approved)
+
+- Recorded the owner's approval of the default billing grants (BR-PRJ-001): `finance_viewer` views, `org_admin` views and manages; organizations can change them and authorization uses permission codes. Updated the decision register, role matrix, API README, data dictionary, database and API reviews, and added the Prompt 07 obligations to the roadmap.

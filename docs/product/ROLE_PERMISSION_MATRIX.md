@@ -117,7 +117,7 @@ Notes:
 - Whether a manager or HR approves a given step is `BR-APR-001`; conflicts X-16, X-17 and X-18 must be resolved first.
 - Delegation (APR-004) lets a delegate use the delegator's approve permission for a period, recorded "on behalf of".
 
-Billing rates and income are behind two permissions, `projects.billing.view` and `projects.billing.manage`, which any role can be granted. The defaults shown (finance viewer reads, org admin reads and sets) are a `RECOMMENDATION` awaiting the owner's confirmation; no other role sees rates unless granted.
+Billing rates and income are behind two permissions, `projects.billing.view` and `projects.billing.manage`, which any role can be granted. The defaults shown (finance viewer reads, org admin reads and sets) were approved by the owner on 2026-12-06 (BR-PRJ-001); no other role sees rates unless granted. Like every default in this matrix, each organization can change them (RBAC-003), so authorization checks the permission codes, never role names.
 
 ## 5. Platform matrix
 

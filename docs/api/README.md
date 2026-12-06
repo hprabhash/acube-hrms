@@ -92,7 +92,7 @@ Every operation declares, as OpenAPI extensions checked by `openapi/scripts/chec
 
 **Object-level authorization (BOLA/IDOR).** Every record in a path is looked up within the caller's company and scope. A record that does not exist, belongs to another company, or is outside the caller's scope returns the same `404`, so existence is never disclosed (ADR-008). Each handler gets a cross-tenant denial test in Prompt 07.
 
-**Permissions.** The codes in `x-acube-permission-catalogue` are derived from the rows of [ROLE_PERMISSION_MATRIX.md](../product/ROLE_PERMISSION_MATRIX.md); the matrix defines which roles get them by default. Default roles for the billing permissions remain a `RECOMMENDATION` awaiting the owner (BR-PRJ-001).
+**Permissions.** The codes in `x-acube-permission-catalogue` are derived from the rows of [ROLE_PERMISSION_MATRIX.md](../product/ROLE_PERMISSION_MATRIX.md); the matrix defines which roles get them by default. The approved billing defaults (BR-PRJ-001, 2026-12-06) give `finance_viewer` `projects.billing.view` and `org_admin` both billing permissions; each organization can change them (RBAC-003). The API authorizes by permission code, never by role name: the contract names permissions only. Nothing is enforced until the handlers exist (Prompt 07).
 
 **Sensitive data.** Passwords, codes, tokens and account numbers are `writeOnly`. Bank accounts return only the last four digits. Authenticator secrets and recovery codes are returned once. Pre-signed URLs are short-lived and must not be logged. Billing rates appear only on the Billing operations, which the contract check enforces; ordinary project and assignment responses never contain them.
 

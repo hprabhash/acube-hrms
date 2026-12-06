@@ -41,14 +41,14 @@ The OpenAPI 3.1.1 contract for the approved foundation and project functionality
 
 ## Risks and open items
 
-| ID    | Item                                                                                                                | Next step                                       |
-| ----- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| API-1 | No handler enforces anything yet; the contract is a specification                                                   | Prompt 07, with contract tests (Prompt 18)      |
-| API-2 | DB-10 stays open: the contract keeps the tenant out of requests, but the database still trusts the application role | Prompt 06                                       |
-| API-3 | DB-1 stays with Prompt 07 (query integration tests, including the billing filters)                                  | Prompt 07                                       |
-| API-4 | Notification preferences and background operations have no tables yet                                               | Prompt 07 or 09                                 |
-| API-5 | Example-only records must be created by the Prompt 07 seeders (`docs/api/EXAMPLES.md`)                              | Prompt 07                                       |
-| API-6 | Numeric rate limits, file limits, settings minimums and platform-admin two-step are undecided                       | Prompt 06                                       |
-| API-7 | Permission codes are derived from the matrix rows; default roles for the billing permissions are a recommendation   | Owner                                           |
-| API-8 | TypeScript 5.9.3 pinned for generation (R-23), with removal criteria                                                | When `openapi-typescript` supports TypeScript 7 |
-| API-9 | CI does not run the checks yet (R-14)                                                                               | Prompt 12                                       |
+| ID    | Item                                                                                                                                                                                                            | Next step                                               |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| API-1 | No handler enforces anything yet; the contract is a specification                                                                                                                                               | Prompt 07, with contract tests (Prompt 18)              |
+| API-2 | DB-10 stays open: the contract keeps the tenant out of requests, but the database still trusts the application role                                                                                             | Prompt 06                                               |
+| API-3 | DB-1 stays with Prompt 07 (query integration tests, including the billing filters)                                                                                                                              | Prompt 07                                               |
+| API-4 | Notification preferences and background operations have no tables yet                                                                                                                                           | Prompt 07 or 09                                         |
+| API-5 | Example-only records must be created by the Prompt 07 seeders (`docs/api/EXAMPLES.md`)                                                                                                                          | Prompt 07                                               |
+| API-6 | Numeric rate limits, file limits, settings minimums and platform-admin two-step are undecided                                                                                                                   | Prompt 06                                               |
+| API-7 | Billing defaults approved 2026-12-06 (BR-PRJ-001): `finance_viewer` views, `org_admin` views and manages; organizations can change them. The contract only names permission codes; no handler enforces them yet | Prompt 07 (see the obligations in ROADMAP.md section 4) |
+| API-8 | TypeScript 5.9.3 pinned for generation (R-23), with removal criteria                                                                                                                                            | When `openapi-typescript` supports TypeScript 7         |
+| API-9 | CI does not run the checks yet (R-14)                                                                                                                                                                           | Prompt 12                                               |
