@@ -1,0 +1,594 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+# The signed-in user's own records. Every operation acts on the caller only.
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own records; another user's IDs return 404.
+
+me-profile:
+  get:
+    operationId: getMyProfile
+    tags: [My account]
+    summary: My profile
+    description: The caller's account and employee directory record (PORT-002). Self-service edits wait for BR-APR-001 (HR-008).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Profile.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/MyProfile"
+            example:
+              user:
+                id: 00000000-0000-7000-8000-0000000000a1
+                email: asha@tenant-a.example
+                displayName: Asha A
+              employee:
+                id: 00000000-0000-7000-8000-0000000000a5
+                employeeCode: ATS-000001
+                firstName: Asha
+                lastName: A
+                preferredName: null
+                displayName: Asha A
+                workEmail: asha@tenant-a.example
+                status: active
+                position:
+                  branch:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000a2,
+                      name: Head office A,
+                    }
+                  department:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000a3,
+                      name: Engineering,
+                    }
+                  designation:
+                    { id: 00000000-0000-7000-8000-0000000000a4, name: Engineer }
+                  reportingManager: null
+
+me-password:
+  put:
+    operationId: changeMyPassword
+    tags: [My account]
+    summary: Change my password
+    description: Checks the current password, sets the new one, and revokes the caller's other sessions.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.password_changed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/ChangePasswordRequest"
+          example:
+            currentPassword: example-password
+            newPassword: a-long-new-password
+    responses:
+      <<: *self
+      "204": *r204
+      "422": *r422
+
+me-sessions:
+  get:
+    operationId: listMySessions
+    tags: [My account]
+    summary: My active sessions
+    description: Active sessions of the caller (AUTH-014).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Sessions.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/SessionList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000a6
+                  createdAt: "2026-12-06T04:00:00Z"
+                  lastSeenAt: "2026-12-06T07:55:00Z"
+                  keepSignedIn: false
+                  current: true
+                  userAgent: Mozilla/5.0
+
+me-session:
+  parameters:
+    - name: sessionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: revokeMySession
+    tags: [My account]
+    summary: Sign out one of my sessions
+    description: Revokes one of the caller's sessions immediately.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: auth.session_revoked
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+
+me-two-step-totp:
+  post:
+    operationId: startTotpEnrolment
+    tags: [My account]
+    summary: Start authenticator enrolment
+    description: Creates an unconfirmed authenticator secret (AUTH-011). Replaces any earlier unconfirmed one.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.totp_enrolment_started
+    responses:
+      <<: *self
+      "200":
+        description: Secret to add to an authenticator app.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/TotpEnrolment"
+            example:
+              secret: JBSWY3DPEHPK3PXP
+              otpauthUri: otpauth://totp/ACUBE%20HRMS:asha%40tenant-a.example?secret=JBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS
+      "409": *r409
+  delete:
+    operationId: removeTotp
+    tags: [My account]
+    summary: Turn off two-step verification
+    description: Removes the authenticator and recovery codes. Requires a session verified with two-step within the idle window.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.totp_removed
+    responses:
+      <<: *self
+      "204": *r204
+
+me-two-step-totp-confirm:
+  post:
+    operationId: confirmTotpEnrolment
+    tags: [My account]
+    summary: Confirm authenticator enrolment
+    description: Confirms the authenticator with a current code and returns recovery codes once.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.totp_enabled
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/TotpConfirmRequest"
+          example:
+            otp: "123456"
+    responses:
+      <<: *self
+      "200":
+        description: Enabled. Recovery codes are shown only now.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/RecoveryCodes"
+            example:
+              codes: [rc-example-0001, rc-example-0002]
+      "422": *r422
+
+me-two-step-recovery-codes:
+  post:
+    operationId: regenerateRecoveryCodes
+    tags: [My account]
+    summary: Generate new recovery codes
+    description: Replaces all recovery codes; old codes stop working.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.recovery_codes_regenerated
+    responses:
+      <<: *self
+      "200":
+        description: New codes, shown only now.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/RecoveryCodes"
+            example:
+              codes: [rc-example-0003, rc-example-0004]
+      "409": *r409
+
+me-trusted-devices:
+  get:
+    operationId: listMyTrustedDevices
+    tags: [My account]
+    summary: My trusted browsers
+    description: Browsers that skip two-step verification until they expire.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Trusted browsers.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/TrustedDeviceList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c1
+                  createdAt: "2026-12-01T04:00:00Z"
+                  expiresAt: "2026-12-31T04:00:00Z"
+
+me-trusted-device:
+  parameters:
+    - name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: forgetMyTrustedDevice
+    tags: [My account]
+    summary: Forget a trusted browser
+    description: The browser will ask for two-step verification again.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: auth.trusted_device_revoked
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+
+me-bank-accounts:
+  get:
+    operationId: listMyBankAccounts
+    tags: [My account]
+    summary: My bank accounts (masked)
+    description: The caller's bank accounts, masked. Changes go through a change request, which waits for BR-APR-001.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Masked accounts.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/BankAccountList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c2
+                  accountHolderName: Asha A
+                  accountNumberLast4: "4321"
+                  ifsc: TEST0000001
+                  isPrimary: true
+                  verifiedAt: null
+
+me-assignments:
+  get:
+    operationId: listMyAssignments
+    tags: [My account]
+    summary: My projects
+    description: >-
+      The caller's current and past project assignments (PRJ-004). Hours logged are added with
+      timesheets (BR-TIM-001).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Assignments.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/AssignmentPage"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000a9
+                  project:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000a8,
+                      code: P1,
+                      name: P,
+                    }
+                  employee:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000a5,
+                      employeeCode: ATS-000001,
+                      displayName: Asha A,
+                    }
+                  startDate: "2026-05-01"
+                  endDate: null
+                  allocationPercent: "50.00"
+                  billable: true
+                  roleOnProject: null
+              page: { limit: 25, nextCursor: null }
+
+me-holidays:
+  get:
+    operationId: listMyHolidays
+    tags: [My account]
+    summary: My holidays
+    description: Published holidays for the caller's branch and the organization-wide calendar (PORT-003).
+    x-acube-authorization:
+      permission: holidays.view
+      scopes: [own]
+      resourceCheck: Only published calendars for the caller's branch or the whole organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: year
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+    responses:
+      <<: *guarded
+      "200":
+        description: Holidays.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/organization.yaml#/HolidayList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c3
+                  date: "2026-01-26"
+                  name: Example holiday
+      "422": *r422
+
+me-notifications:
+  get:
+    operationId: listMyNotifications
+    tags: [Notifications]
+    summary: My notifications
+    description: In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: unreadOnly
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Notifications.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/notifications.yaml#/NotificationPage"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c4
+                  type: holiday_calendar.published
+                  title: 2026 holiday calendar published
+                  body: null
+                  linkPath: /holidays
+                  createdAt: "2026-12-06T05:00:00Z"
+                  readAt: null
+                  deliveries:
+                    - channel: email
+                      status: delivered
+              page: { limit: 25, nextCursor: null }
+
+me-notifications-unread-count:
+  get:
+    operationId: countMyUnreadNotifications
+    tags: [Notifications]
+    summary: Unread notification count
+    description: For the notification bell.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Count.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/notifications.yaml#/UnreadCount"
+            example:
+              unread: 1
+
+me-notification-read:
+  parameters:
+    - name: notificationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: markMyNotificationRead
+    tags: [Notifications]
+    summary: Mark a notification read
+    description: Idempotent; marking an already-read notification again changes nothing.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+
+me-notification-preferences:
+  get:
+    operationId: getMyNotificationPreferences
+    tags: [Notifications]
+    summary: My notification preferences
+    description: >-
+      Per notification type and channel (NOTIF-003). The list of notification types comes from the
+      server; it is not fixed in the contract because the event list (NOTIF-005) is still proposed.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Preferences.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/notifications.yaml#/PreferenceList"
+            example:
+              data:
+                - notificationType: holiday_calendar.published
+                  channel: email
+                  enabled: true
+                  mandatory: false
+  put:
+    operationId: updateMyNotificationPreferences
+    tags: [Notifications]
+    summary: Update my notification preferences
+    description: Changes the listed preferences. Turning off a mandatory notification returns 422.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: notification.preferences_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/notifications.yaml#/PreferenceUpdate"
+          example:
+            data:
+              - notificationType: holiday_calendar.published
+                channel: email
+                enabled: false
+    responses:
+      <<: *self
+      "200":
+        description: The full preference list after the change.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/notifications.yaml#/PreferenceList"
+            example:
+              data:
+                - notificationType: holiday_calendar.published
+                  channel: email
+                  enabled: false
+                  mandatory: false
+      "422": *r422

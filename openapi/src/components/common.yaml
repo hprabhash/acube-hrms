@@ -1,0 +1,331 @@
+# Shared conventions: errors (RFC 9457), paging, identifiers, concurrency,
+# idempotency, correlation and rate-limit headers. See docs/api/README.md.
+schemas:
+  Problem:
+    type: object
+    description: RFC 9457 problem details, extended with a stable machine code and the request ID.
+    required: [type, title, status, code, requestId]
+    properties:
+      type:
+        type: string
+        format: uri-reference
+        description: Stable URI naming the problem type, documented in docs/api/ERRORS.md.
+      title:
+        type: string
+        description: Short, human-readable summary of the problem type.
+      status:
+        type: integer
+        minimum: 400
+        maximum: 599
+      detail:
+        type: string
+        description: Explanation specific to this occurrence. Never contains secrets or another user's data.
+      instance:
+        type: string
+        format: uri-reference
+        description: The request path that produced the problem.
+      code:
+        type: string
+        pattern: "^[a-z][a-z0-9_]*$"
+        description: Stable machine-readable code, for example `validation_failed`.
+      requestId:
+        type: string
+        description: Same value as the `X-Request-Id` response header.
+      errors:
+        type: array
+        description: Field errors, present when `code` is `validation_failed`.
+        items:
+          $ref: "#/schemas/FieldError"
+  FieldError:
+    type: object
+    required: [pointer, code, message]
+    properties:
+      pointer:
+        type: string
+        description: JSON Pointer (RFC 6901) to the offending field in the request body, or the parameter name.
+      code:
+        type: string
+        pattern: "^[a-z][a-z0-9_]*$"
+      message:
+        type: string
+  PageInfo:
+    type: object
+    required: [limit, nextCursor]
+    properties:
+      limit:
+        type: integer
+        minimum: 1
+        maximum: 100
+      nextCursor:
+        type: [string, "null"]
+        description: Opaque cursor for the next page, or null on the last page.
+  Ref:
+    type: object
+    description: A reference to another record, with a display label.
+    required: [id, name]
+    properties:
+      id:
+        type: string
+        format: uuid
+      name:
+        type: string
+  PersonRef:
+    type: object
+    description: A reference to an employee, with display fields only.
+    required: [id, employeeCode, displayName]
+    properties:
+      id:
+        type: string
+        format: uuid
+      employeeCode:
+        $ref: "#/schemas/EmployeeCode"
+      displayName:
+        type: string
+  UserRef:
+    type: object
+    required: [id, displayName]
+    properties:
+      id:
+        type: string
+        format: uuid
+      displayName:
+        type: string
+  EmployeeCode:
+    type: string
+    pattern: "^[A-Z][A-Z0-9]{1,9}-[0-9]{6}$"
+    description: Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key.
+  Percent:
+    type: string
+    pattern: '^\d{1,3}(\.\d{1,2})?$'
+    description: Decimal percentage as a string, to avoid floating point (for example `"50.00"`).
+  Hours:
+    type: string
+    pattern: '^\d{1,8}(\.\d{1,2})?$'
+    description: Decimal hours as a string.
+  ActiveStatus:
+    type: string
+    enum: [active, inactive]
+parameters:
+  Cursor:
+    name: cursor
+    in: query
+    description: Opaque cursor from `page.nextCursor`.
+    schema:
+      type: string
+      maxLength: 500
+  Limit:
+    name: limit
+    in: query
+    description: Page size.
+    schema:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 25
+  IdempotencyKey:
+    name: Idempotency-Key
+    in: header
+    description: >-
+      Optional client-generated key (UUID recommended). A repeated request with the same key and body
+      returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
+    schema:
+      type: string
+      minLength: 8
+      maxLength: 100
+  IfMatch:
+    name: If-Match
+    in: header
+    required: true
+    description: The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+    schema:
+      type: string
+      maxLength: 100
+headers:
+  RequestId:
+    description: Server-generated correlation ID, also in problem bodies and audit events. Client-supplied values are not accepted.
+    schema:
+      type: string
+  ETag:
+    description: Version of the returned resource, for `If-Match` on the next update.
+    schema:
+      type: string
+  Location:
+    description: URL of the created resource or operation.
+    schema:
+      type: string
+      format: uri-reference
+  RetryAfter:
+    description: Seconds to wait before retrying.
+    schema:
+      type: integer
+      minimum: 0
+  RateLimit:
+    description: >-
+      Remaining quota for the policy that applied, in the IETF RateLimit header format.
+      Numeric limits are pending Prompt 06; until a limit is approved and enforced the header may be absent.
+    schema:
+      type: string
+  RateLimitPolicy:
+    description: The policy that applied, in the IETF RateLimit-Policy header format. Pending Prompt 06.
+    schema:
+      type: string
+  SetCookie:
+    description: Session or challenge cookie (`__Host-` prefix, `Secure`, `HttpOnly`, `SameSite=Lax`). See docs/api/AUTHENTICATION.md.
+    schema:
+      type: string
+responses:
+  NoContent:
+    description: Done.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+  Unauthorized:
+    description: No valid session, or the session has expired.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/unauthenticated
+          title: Sign-in required
+          status: 401
+          code: unauthenticated
+          requestId: 01JEXAMPLE0000000000000001
+  Forbidden:
+    description: The session lacks the permission or scope for this action.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/forbidden
+          title: Not allowed
+          status: 403
+          code: forbidden
+          requestId: 01JEXAMPLE0000000000000002
+  NotFound:
+    description: >-
+      The record does not exist, belongs to another company, or is outside the caller's scope.
+      All three return the same response, so record existence is never disclosed.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/not-found
+          title: Not found
+          status: 404
+          code: not_found
+          requestId: 01JEXAMPLE0000000000000003
+  Conflict:
+    description: The request conflicts with the current state (for example a duplicate code or an overlapping period).
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/conflict
+          title: Conflict
+          status: 409
+          code: duplicate_code
+          detail: A branch with code HQ already exists.
+          requestId: 01JEXAMPLE0000000000000004
+  PreconditionFailed:
+    description: The `If-Match` value is stale; reload and retry.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/precondition-failed
+          title: Changed by someone else
+          status: 412
+          code: stale_version
+          requestId: 01JEXAMPLE0000000000000005
+  PreconditionRequired:
+    description: The `If-Match` header is required.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/precondition-required
+          title: If-Match required
+          status: 428
+          code: if_match_required
+          requestId: 01JEXAMPLE0000000000000006
+  UnprocessableContent:
+    description: The body or parameters failed validation, or an idempotency key was reused with a different body.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/validation-failed
+          title: Some fields need attention
+          status: 422
+          code: validation_failed
+          requestId: 01JEXAMPLE0000000000000007
+          errors:
+            - pointer: /joiningDate
+              code: required
+              message: Joining date is required.
+  TooManyRequests:
+    description: >-
+      A rate limit or a sign-in lockout applied (BR-SEC-001). Numeric API rate limits are pending
+      Prompt 06 and are not yet enforced by any handler.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+      Retry-After:
+        $ref: "#/headers/RetryAfter"
+      RateLimit:
+        $ref: "#/headers/RateLimit"
+      RateLimit-Policy:
+        $ref: "#/headers/RateLimitPolicy"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/rate-limited
+          title: Too many attempts
+          status: 429
+          code: rate_limited
+          requestId: 01JEXAMPLE0000000000000008
+  Problem:
+    description: Unexpected error. The body never contains stack traces or internal details.
+    headers:
+      X-Request-Id:
+        $ref: "#/headers/RequestId"
+    content:
+      application/problem+json:
+        schema:
+          $ref: "#/schemas/Problem"
+        example:
+          type: /problems/internal
+          title: Something went wrong
+          status: 500
+          code: internal_error
+          requestId: 01JEXAMPLE0000000000000009

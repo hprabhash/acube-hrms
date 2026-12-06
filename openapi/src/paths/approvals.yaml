@@ -1,0 +1,216 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_requestExample: &requestExample
+  id: 00000000-0000-7000-8000-0000000000cc
+  requestType: example.request
+  subjectId: 00000000-0000-7000-8000-0000000000a5
+  status: pending
+  requestedBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+  submittedAt: "2026-12-06T05:00:00Z"
+  decidedAt: null
+  steps:
+    - id: 00000000-0000-7000-8000-0000000000cd
+      stepNumber: 1
+      approver:
+        {
+          id: 00000000-0000-7000-8000-0000000000ce,
+          displayName: Example approver,
+        }
+      status: pending
+      decidedAt: null
+      decidedBy: null
+      comment: null
+
+approvals-inbox:
+  get:
+    operationId: listApprovalInbox
+    tags: [Approvals]
+    summary: Approvals inbox
+    description: >-
+      Requests with a pending step assigned to the caller (APR-001). No request types exist yet: every
+      module that creates requests waits for its own decisions, and routes wait for BR-APR-001. The
+      example shows the shape only.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only requests where the caller is the approver of a pending step.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalRequestPage"
+            example:
+              data: [*requestExample]
+              page: { limit: 25, nextCursor: null }
+
+approval-request:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getApprovalRequest
+    tags: [Approvals]
+    summary: An approval request
+    description: Visible to the requester and to the approvers of its steps.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: The caller must be the requester or an approver of one of its steps; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalRequest"
+            example: *requestExample
+      "404": *r404
+
+approval-step-decision:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: stepId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: decideApprovalStep
+    tags: [Approvals]
+    summary: Approve or reject a step
+    description: >-
+      Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step
+      that is no longer pending returns 409. Rejecting closes the request.
+    security: *unsafe
+    x-acube-authorization:
+      permission: approvals.decide
+      scopes: [team, project, branch, all]
+      resourceCheck: The caller must be the step's approver and not the requester.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: approval.step_decided
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/approvals.yaml#/ApprovalDecision"
+          example:
+            decision: approve
+            comment: Looks fine.
+    responses:
+      <<: *guarded
+      "200":
+        description: The request after the decision.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/approvals.yaml#/ApprovalRequest"
+            example:
+              <<: *requestExample
+              status: approved
+              decidedAt: "2026-12-06T06:00:00Z"
+              steps:
+                - id: 00000000-0000-7000-8000-0000000000cd
+                  stepNumber: 1
+                  approver:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000ce,
+                      displayName: Example approver,
+                    }
+                  status: approved
+                  decidedAt: "2026-12-06T06:00:00Z"
+                  decidedBy:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000ce,
+                      displayName: Example approver,
+                    }
+                  comment: Looks fine.
+      "404": *r404
+      "409": *r409
+      "422": *r422

@@ -1,0 +1,327 @@
+# Identity, sessions and the signed-in user's own account (AUTH-001 to AUTH-016, ADR-007).
+SignInRequest:
+  type: object
+  additionalProperties: false
+  required: [identifier, password]
+  properties:
+    identifier:
+      type: string
+      minLength: 3
+      maxLength: 320
+      description: Registered email or employee ID (`ATS-000001`), both unique across the platform (BR-AUTH-004).
+    password:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 128
+    keepSignedIn:
+      type: boolean
+      default: false
+      description: Extends the session to the organization's "keep me signed in" period (BR-SEC-001).
+SignInResult:
+  oneOf:
+    - $ref: "#/SignedIn"
+    - $ref: "#/TwoStepRequired"
+  discriminator:
+    propertyName: outcome
+    mapping:
+      signed_in: "#/SignedIn"
+      two_step_required: "#/TwoStepRequired"
+SignedIn:
+  type: object
+  required: [outcome, session]
+  properties:
+    outcome:
+      type: string
+      const: signed_in
+    session:
+      $ref: "#/Session"
+TwoStepRequired:
+  type: object
+  required: [outcome, methods, expiresAt]
+  properties:
+    outcome:
+      type: string
+      const: two_step_required
+    methods:
+      type: array
+      items:
+        type: string
+        enum: [totp, recovery_code]
+    expiresAt:
+      type: string
+      format: date-time
+      description: When the two-step challenge cookie expires.
+TwoStepRequest:
+  type: object
+  additionalProperties: false
+  required: [method]
+  properties:
+    method:
+      type: string
+      enum: [totp, recovery_code]
+    otp:
+      type: string
+      writeOnly: true
+      pattern: "^[0-9]{6}$"
+      description: Required when `method` is `totp`. 3 attempts, then a 15-minute lock (BR-SEC-001).
+    recoveryCode:
+      type: string
+      writeOnly: true
+      minLength: 8
+      maxLength: 32
+      description: Required when `method` is `recovery_code`. Each code works once.
+    trustDevice:
+      type: boolean
+      default: false
+      description: Skip two-step on this browser for the organization's trusted-device period (BR-SEC-001).
+Session:
+  type: object
+  required:
+    [
+      user,
+      employee,
+      organization,
+      permissions,
+      twoStepEnabled,
+      idleExpiresAt,
+      absoluteExpiresAt,
+      csrfToken,
+    ]
+  properties:
+    user:
+      $ref: "#/AccountUser"
+    employee:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    organization:
+      type: object
+      description: The user's only organization (BR-AUTH-002). There is no organization switching.
+      required: [name, timezone]
+      properties:
+        name:
+          type: string
+        timezone:
+          type: string
+          description: IANA time zone used for business dates.
+    permissions:
+      type: array
+      description: Effective permissions, for menus only. Every API call checks again (RBAC-004).
+      items:
+        $ref: "#/PermissionGrant"
+    twoStepEnabled:
+      type: boolean
+    idleExpiresAt:
+      type: string
+      format: date-time
+    absoluteExpiresAt:
+      type: string
+      format: date-time
+    csrfToken:
+      type: string
+      description: Send as the `X-CSRF-Token` header on every request that changes data.
+PermissionGrant:
+  type: object
+  required: [code, scope, branchIds]
+  properties:
+    code:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    scope:
+      $ref: "#/Scope"
+    branchIds:
+      type: array
+      description: Branches for `branch` scope; empty otherwise.
+      items:
+        type: string
+        format: uuid
+Scope:
+  type: string
+  enum: [own, team, project, branch, all]
+AccountUser:
+  type: object
+  required: [id, email, displayName]
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    displayName:
+      type: string
+PasswordResetRequest:
+  type: object
+  additionalProperties: false
+  required: [identifier]
+  properties:
+    identifier:
+      type: string
+      minLength: 3
+      maxLength: 320
+      description: Email or employee ID. The response is the same whether or not an account exists.
+PasswordResetConfirm:
+  type: object
+  additionalProperties: false
+  required: [token, newPassword]
+  properties:
+    token:
+      type: string
+      writeOnly: true
+      minLength: 20
+      maxLength: 200
+    newPassword:
+      type: string
+      writeOnly: true
+      minLength: 12
+      maxLength: 128
+      description: At least the organization's minimum length (12 or more, BR-SEC-001).
+InvitationInspectRequest:
+  type: object
+  additionalProperties: false
+  required: [token]
+  properties:
+    token:
+      type: string
+      writeOnly: true
+      minLength: 20
+      maxLength: 200
+InvitationSummary:
+  type: object
+  required: [organizationName, email, displayName, expiresAt, methods]
+  properties:
+    organizationName:
+      type: string
+    email:
+      type: string
+      format: email
+    displayName:
+      type: string
+    expiresAt:
+      type: string
+      format: date-time
+    methods:
+      type: array
+      description: Ways to accept. Google links only through an invitation or a signed-in session (BR-AUTH-003).
+      items:
+        type: string
+        enum: [password, google]
+InvitationAcceptRequest:
+  type: object
+  additionalProperties: false
+  required: [token, newPassword]
+  properties:
+    token:
+      type: string
+      writeOnly: true
+      minLength: 20
+      maxLength: 200
+    newPassword:
+      type: string
+      writeOnly: true
+      minLength: 12
+      maxLength: 128
+ChangePasswordRequest:
+  type: object
+  additionalProperties: false
+  required: [currentPassword, newPassword]
+  properties:
+    currentPassword:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 128
+    newPassword:
+      type: string
+      writeOnly: true
+      minLength: 12
+      maxLength: 128
+MyProfile:
+  type: object
+  required: [user, employee]
+  properties:
+    user:
+      $ref: "#/AccountUser"
+    employee:
+      oneOf:
+        - $ref: "./people.yaml#/EmployeeSummary"
+        - type: "null"
+SessionSummary:
+  type: object
+  required: [id, createdAt, lastSeenAt, keepSignedIn, current]
+  properties:
+    id:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    lastSeenAt:
+      type: string
+      format: date-time
+    keepSignedIn:
+      type: boolean
+    current:
+      type: boolean
+      description: True for the session making this request.
+    userAgent:
+      type: [string, "null"]
+      maxLength: 512
+SessionList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/SessionSummary"
+TotpEnrolment:
+  type: object
+  required: [secret, otpauthUri]
+  properties:
+    secret:
+      type: string
+      description: Base32 secret, shown once while enrolling. Never returned again.
+    otpauthUri:
+      type: string
+      description: The `otpauth://` URI for a QR code.
+TotpConfirmRequest:
+  type: object
+  additionalProperties: false
+  required: [otp]
+  properties:
+    otp:
+      type: string
+      writeOnly: true
+      pattern: "^[0-9]{6}$"
+RecoveryCodes:
+  type: object
+  required: [codes]
+  properties:
+    codes:
+      type: array
+      description: Shown once. Generating new codes invalidates the old ones.
+      items:
+        type: string
+TrustedDevice:
+  type: object
+  required: [id, createdAt, expiresAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    createdAt:
+      type: string
+      format: date-time
+    expiresAt:
+      type: string
+      format: date-time
+TrustedDeviceList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TrustedDevice"

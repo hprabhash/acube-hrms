@@ -1,0 +1,329 @@
+# Organization settings and structure (ORG-003 to ORG-006, HR-015, PORT-003).
+OrganizationSettings:
+  type: object
+  description: >-
+    Per-organization security settings (BR-SEC-001, approved defaults shown in the example). Minimum
+    and maximum values an organization may choose are pending Prompt 06; the contract enforces only the
+    database limits.
+  required:
+    [
+      passwordMinLength,
+      lockoutThreshold,
+      lockoutWindowMinutes,
+      lockoutDurationMinutes,
+      otpMaxAttempts,
+      otpLockMinutes,
+      idleTimeoutPrivilegedMinutes,
+      idleTimeoutMinutes,
+      absoluteSessionHours,
+      keepSignedInDays,
+      trustedDeviceDays,
+      updatedAt,
+    ]
+  properties:
+    passwordMinLength:
+      type: integer
+      minimum: 12
+      maximum: 128
+    lockoutThreshold:
+      type: integer
+      minimum: 1
+    lockoutWindowMinutes:
+      type: integer
+      minimum: 1
+    lockoutDurationMinutes:
+      type: integer
+      minimum: 1
+    otpMaxAttempts:
+      type: integer
+      minimum: 1
+    otpLockMinutes:
+      type: integer
+      minimum: 1
+    idleTimeoutPrivilegedMinutes:
+      type: integer
+      minimum: 1
+    idleTimeoutMinutes:
+      type: integer
+      minimum: 1
+    absoluteSessionHours:
+      type: integer
+      minimum: 1
+    keepSignedInDays:
+      type: integer
+      minimum: 0
+    trustedDeviceDays:
+      type: integer
+      minimum: 0
+    updatedAt:
+      type: string
+      format: date-time
+OrganizationSettingsPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    passwordMinLength:
+      type: integer
+      minimum: 12
+      maximum: 128
+    lockoutThreshold:
+      type: integer
+      minimum: 1
+    lockoutWindowMinutes:
+      type: integer
+      minimum: 1
+    lockoutDurationMinutes:
+      type: integer
+      minimum: 1
+    otpMaxAttempts:
+      type: integer
+      minimum: 1
+    otpLockMinutes:
+      type: integer
+      minimum: 1
+    idleTimeoutPrivilegedMinutes:
+      type: integer
+      minimum: 1
+    idleTimeoutMinutes:
+      type: integer
+      minimum: 1
+    absoluteSessionHours:
+      type: integer
+      minimum: 1
+    keepSignedInDays:
+      type: integer
+      minimum: 0
+    trustedDeviceDays:
+      type: integer
+      minimum: 0
+OrgCode:
+  type: string
+  pattern: "^[A-Z0-9][A-Z0-9_-]{0,19}$"
+Branch:
+  type: object
+  required: [id, code, name, city, state, status]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      $ref: "#/OrgCode"
+    name:
+      type: string
+    city:
+      type: [string, "null"]
+    state:
+      type: [string, "null"]
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+BranchCreate:
+  type: object
+  additionalProperties: false
+  required: [code, name]
+  properties:
+    code:
+      $ref: "#/OrgCode"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    city:
+      type: string
+      maxLength: 100
+    state:
+      type: string
+      maxLength: 100
+BranchPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    city:
+      type: [string, "null"]
+      maxLength: 100
+    state:
+      type: [string, "null"]
+      maxLength: 100
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+BranchList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Branch"
+Department:
+  type: object
+  required: [id, name, parentDepartmentId, status]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    parentDepartmentId:
+      type: [string, "null"]
+      format: uuid
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+DepartmentCreate:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: Unique within the organization, ignoring case.
+    parentDepartmentId:
+      type: string
+      format: uuid
+DepartmentPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    parentDepartmentId:
+      type: [string, "null"]
+      format: uuid
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+DepartmentList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Department"
+Designation:
+  type: object
+  required: [id, name, status]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+DesignationCreate:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+DesignationPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+DesignationList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Designation"
+Holiday:
+  type: object
+  required: [id, date, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    date:
+      type: string
+      format: date
+    name:
+      type: string
+HolidayCalendar:
+  type: object
+  required: [id, branch, year, status, publishedAt, holidays]
+  properties:
+    id:
+      type: string
+      format: uuid
+    branch:
+      description: The branch, or null for the organization-wide calendar.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    year:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+    status:
+      type: string
+      enum: [draft, published]
+    publishedAt:
+      type: [string, "null"]
+      format: date-time
+    holidays:
+      type: array
+      items:
+        $ref: "#/Holiday"
+HolidayCalendarCreate:
+  type: object
+  additionalProperties: false
+  required: [year]
+  properties:
+    branchId:
+      type: [string, "null"]
+      format: uuid
+      description: Omit or null for the organization-wide calendar. One calendar per branch and year.
+    year:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+HolidayCalendarList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/HolidayCalendar"
+HolidayCreate:
+  type: object
+  additionalProperties: false
+  required: [date, name]
+  properties:
+    date:
+      type: string
+      format: date
+      description: Must fall in the calendar's year; one holiday per date.
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+HolidayList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Holiday"

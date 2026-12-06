@@ -1,0 +1,175 @@
+# Platform zone (PLAT-001, PLAT-002, PLAT-004, PLAT-006): platform admins
+# manage tenants as records. They never act inside a tenant's data; support
+# access (PLAT-005) waits for BR-PLAT-002. Licence rules wait for BR-PLAT-001.
+PlatformSignInRequest:
+  type: object
+  additionalProperties: false
+  required: [email, password]
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 320
+    password:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 128
+PlatformSession:
+  type: object
+  required: [admin, idleExpiresAt, absoluteExpiresAt, csrfToken]
+  properties:
+    admin:
+      type: object
+      required: [id, email, displayName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        displayName:
+          type: string
+    idleExpiresAt:
+      type: string
+      format: date-time
+    absoluteExpiresAt:
+      type: string
+      format: date-time
+    csrfToken:
+      type: string
+Tenant:
+  type: object
+  required:
+    [
+      id,
+      name,
+      legalName,
+      slug,
+      employeeIdPrefix,
+      status,
+      timezone,
+      suspendedAt,
+      createdAt,
+    ]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    legalName:
+      type: [string, "null"]
+    slug:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      maxLength: 63
+    employeeIdPrefix:
+      type: string
+      pattern: "^[A-Z][A-Z0-9]{1,9}$"
+      description: Unique across the platform (BR-AUTH-004); employee IDs are `PREFIX-000001` (BR-HR-001).
+    status:
+      type: string
+      enum: [active, suspended]
+    timezone:
+      type: string
+    suspendedAt:
+      type: [string, "null"]
+      format: date-time
+    createdAt:
+      type: string
+      format: date-time
+TenantCreate:
+  type: object
+  additionalProperties: false
+  required: [name, slug, employeeIdPrefix, timezone, firstAdmin]
+  description: Creates the organization with default settings and invites its first organization admin (ORG-001).
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    legalName:
+      type: string
+      minLength: 1
+      maxLength: 300
+    slug:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      maxLength: 63
+    employeeIdPrefix:
+      type: string
+      pattern: "^[A-Z][A-Z0-9]{1,9}$"
+    timezone:
+      type: string
+      minLength: 1
+      maxLength: 64
+      description: IANA time zone.
+    firstAdmin:
+      type: object
+      additionalProperties: false
+      required: [email, displayName]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 200
+TenantPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Tenant"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+TenantStatusChange:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Recorded in the platform audit log.
+PlatformAuditEvent:
+  type: object
+  required: [id, occurredAt, admin, action, targetTenantId, requestId, details]
+  properties:
+    id:
+      type: string
+      format: uuid
+    occurredAt:
+      type: string
+      format: date-time
+    admin:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/UserRef"
+        - type: "null"
+    action:
+      type: string
+      pattern: '^[a-z_]+(\.[a-z_]+)+$'
+    targetTenantId:
+      type: [string, "null"]
+      format: uuid
+    requestId:
+      type: [string, "null"]
+    details:
+      type: object
+PlatformAuditEventPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PlatformAuditEvent"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"

@@ -1,0 +1,450 @@
+openapi: 3.1.1
+info:
+  title: ACUBE HRMS API
+  version: 1.0.0-draft.1
+  summary: Contract for the ACUBE HRMS web app and future mobile clients.
+  description: >-
+    Canonical HTTP contract (ADR-006). The company always comes from the signed-in session: no URL,
+    header or body selects a company, and there is no organization switching, because a user belongs to
+    exactly one company (BR-AUTH-002, conflict X-13). Only approved foundation and project functionality
+    has operations; blocked modules are listed in `x-acube-reserved-modules` with the decision each waits
+    for. Conventions are in docs/api/README.md. Examples use the ATS and TBX test companies from
+    db/tests/_fixtures.sql.
+  contact:
+    name: ACUBE HRMS engineering
+servers:
+  - url: /api/v1
+    description: Same origin as the web app (ADR-007). The version is in the path.
+security:
+  - session: []
+tags:
+  - name: Authentication
+    description: Sign-in, two-step verification, Google sign-in, password reset and invitations (AUTH).
+  - name: My account
+    description: The signed-in user's own profile, sessions, two-step settings, projects and holidays.
+  - name: Notifications
+    description: In-app notifications, delivery state and preferences (NOTIF).
+  - name: Organization
+    description: Settings, branches, departments, designations and holiday calendars (ORG, HR-015).
+  - name: Access
+    description: Users, roles and role grants with branch scope (RBAC, AUTH-013).
+  - name: People
+    description: Employee records, positions, masked bank accounts, invitations and documents (HR).
+  - name: Files
+    description: Private uploads and downloads through short-lived pre-signed URLs (SEC-003).
+  - name: Approvals
+    description: Approval inbox and decisions, without routes (APR; routes wait for BR-APR-001).
+  - name: Projects
+    description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
+  - name: Billing
+    description: Assignment billing rates, behind projects.billing.view and projects.billing.manage (BR-PRJ-001).
+  - name: Audit
+    description: Append-only audit log, exports and background operation status (AUD-001).
+  - name: Platform
+    description: Platform administration of tenant organizations (PLAT). Separate accounts and session.
+paths:
+  /auth/sign-in:
+    $ref: paths/auth.yaml#/sign-in
+  /auth/sign-in/two-step:
+    $ref: paths/auth.yaml#/sign-in-two-step
+  /auth/sign-out:
+    $ref: paths/auth.yaml#/sign-out
+  /auth/session:
+    $ref: paths/auth.yaml#/session
+  /auth/oidc/google/authorize:
+    $ref: paths/auth.yaml#/oidc-google-authorize
+  /auth/oidc/google/callback:
+    $ref: paths/auth.yaml#/oidc-google-callback
+  /auth/password-reset:
+    $ref: paths/auth.yaml#/password-reset
+  /auth/password-reset/confirm:
+    $ref: paths/auth.yaml#/password-reset-confirm
+  /auth/invitations/inspect:
+    $ref: paths/auth.yaml#/invitations-inspect
+  /auth/invitations/accept:
+    $ref: paths/auth.yaml#/invitations-accept
+  /me/profile:
+    $ref: paths/me.yaml#/me-profile
+  /me/password:
+    $ref: paths/me.yaml#/me-password
+  /me/sessions:
+    $ref: paths/me.yaml#/me-sessions
+  /me/sessions/{sessionId}:
+    $ref: paths/me.yaml#/me-session
+  /me/two-step/totp:
+    $ref: paths/me.yaml#/me-two-step-totp
+  /me/two-step/totp/confirm:
+    $ref: paths/me.yaml#/me-two-step-totp-confirm
+  /me/two-step/recovery-codes:
+    $ref: paths/me.yaml#/me-two-step-recovery-codes
+  /me/trusted-devices:
+    $ref: paths/me.yaml#/me-trusted-devices
+  /me/trusted-devices/{deviceId}:
+    $ref: paths/me.yaml#/me-trusted-device
+  /me/bank-accounts:
+    $ref: paths/me.yaml#/me-bank-accounts
+  /me/assignments:
+    $ref: paths/me.yaml#/me-assignments
+  /me/holidays:
+    $ref: paths/me.yaml#/me-holidays
+  /me/notifications:
+    $ref: paths/me.yaml#/me-notifications
+  /me/notifications/unread-count:
+    $ref: paths/me.yaml#/me-notifications-unread-count
+  /me/notifications/{notificationId}/read:
+    $ref: paths/me.yaml#/me-notification-read
+  /me/notification-preferences:
+    $ref: paths/me.yaml#/me-notification-preferences
+  /organization/settings:
+    $ref: paths/organization.yaml#/settings
+  /branches:
+    $ref: paths/organization.yaml#/branches
+  /branches/{branchId}:
+    $ref: paths/organization.yaml#/branch
+  /departments:
+    $ref: paths/organization.yaml#/departments
+  /departments/{departmentId}:
+    $ref: paths/organization.yaml#/department
+  /designations:
+    $ref: paths/organization.yaml#/designations
+  /designations/{designationId}:
+    $ref: paths/organization.yaml#/designation
+  /holiday-calendars:
+    $ref: paths/organization.yaml#/holiday-calendars
+  /holiday-calendars/{calendarId}/holidays:
+    $ref: paths/organization.yaml#/holiday-calendar-holidays
+  /holiday-calendars/{calendarId}/publish:
+    $ref: paths/organization.yaml#/holiday-calendar-publish
+  /permissions:
+    $ref: paths/access.yaml#/permissions
+  /roles:
+    $ref: paths/access.yaml#/roles
+  /users:
+    $ref: paths/access.yaml#/users
+  /users/{userId}/disable:
+    $ref: paths/access.yaml#/user-disable
+  /users/{userId}/enable:
+    $ref: paths/access.yaml#/user-enable
+  /users/{userId}/sessions:
+    $ref: paths/access.yaml#/user-sessions
+  /users/{userId}/roles:
+    $ref: paths/access.yaml#/user-roles
+  /users/{userId}/roles/{userRoleId}:
+    $ref: paths/access.yaml#/user-role
+  /employees:
+    $ref: paths/people.yaml#/employees
+  /employees/{employeeId}:
+    $ref: paths/people.yaml#/employee
+  /employees/{employeeId}/positions:
+    $ref: paths/people.yaml#/employee-positions
+  /employees/{employeeId}/bank-accounts:
+    $ref: paths/people.yaml#/employee-bank-accounts
+  /employees/{employeeId}/invitation:
+    $ref: paths/people.yaml#/employee-invitation
+  /employees/{employeeId}/documents:
+    $ref: paths/people.yaml#/employee-documents
+  /files/uploads:
+    $ref: paths/files.yaml#/file-uploads
+  /files/{fileId}/complete:
+    $ref: paths/files.yaml#/file-complete
+  /files/{fileId}/download-link:
+    $ref: paths/files.yaml#/file-download
+  /approvals/inbox:
+    $ref: paths/approvals.yaml#/approvals-inbox
+  /approvals/requests/{requestId}:
+    $ref: paths/approvals.yaml#/approval-request
+  /approvals/requests/{requestId}/steps/{stepId}/decision:
+    $ref: paths/approvals.yaml#/approval-step-decision
+  /clients:
+    $ref: paths/projects.yaml#/clients
+  /clients/{clientId}:
+    $ref: paths/projects.yaml#/client
+  /projects:
+    $ref: paths/projects.yaml#/projects
+  /projects/{projectId}:
+    $ref: paths/projects.yaml#/project
+  /projects/{projectId}/assignments:
+    $ref: paths/projects.yaml#/project-assignments
+  /projects/{projectId}/assignments/{assignmentId}:
+    $ref: paths/projects.yaml#/project-assignment
+  /projects/{projectId}/billing/rates:
+    $ref: paths/billing.yaml#/project-billing-rates
+  /projects/{projectId}/assignments/{assignmentId}/billing/rates:
+    $ref: paths/billing.yaml#/assignment-billing-rates
+  /billing/assignments-without-rate:
+    $ref: paths/billing.yaml#/billing-missing-rates
+  /audit-events:
+    $ref: paths/audit.yaml#/audit-events
+  /audit-events/exports:
+    $ref: paths/audit.yaml#/audit-exports
+  /operations/{operationId}:
+    $ref: paths/audit.yaml#/operation
+  /platform/auth/sign-in:
+    $ref: paths/platform.yaml#/platform-sign-in
+  /platform/auth/sign-out:
+    $ref: paths/platform.yaml#/platform-sign-out
+  /platform/auth/session:
+    $ref: paths/platform.yaml#/platform-session
+  /platform/tenants:
+    $ref: paths/platform.yaml#/platform-tenants
+  /platform/tenants/{tenantId}:
+    $ref: paths/platform.yaml#/platform-tenant
+  /platform/tenants/{tenantId}/suspend:
+    $ref: paths/platform.yaml#/platform-tenant-suspend
+  /platform/tenants/{tenantId}/reactivate:
+    $ref: paths/platform.yaml#/platform-tenant-reactivate
+  /platform/audit-events:
+    $ref: paths/platform.yaml#/platform-audit-events
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-acube_session
+      description: Opaque server-side session token (ADR-007). `Secure`, `HttpOnly`, `SameSite=Lax`.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: The `csrfToken` from the session, required with the session on every request that changes data.
+    twoStepPending:
+      type: apiKey
+      in: cookie
+      name: __Host-acube_two_step
+      description: Short-lived challenge cookie between password sign-in and two-step verification.
+    platformSession:
+      type: apiKey
+      in: cookie
+      name: __Host-acube_platform_session
+      description: Platform admin session (ADR-008, X-14). Never valid on tenant routes, and tenant sessions are never valid on platform routes.
+x-acube-rate-limit-policies:
+  sign-in:
+    status: pending-prompt-06
+    description: Password and Google sign-in, per client address and per identifier. Account lockout itself is BR-SEC-001.
+  two-step:
+    status: pending-prompt-06
+    description: Two-step codes and enrolment. The 3-attempt lock is BR-SEC-001.
+  credential-recovery:
+    status: pending-prompt-06
+    description: Password reset, invitations and password changes.
+  standard-read:
+    status: pending-prompt-06
+    description: Ordinary reads, per session.
+  standard-write:
+    status: pending-prompt-06
+    description: Ordinary changes, per session.
+  upload:
+    status: pending-prompt-06
+    description: Starting and completing uploads.
+  export:
+    status: pending-prompt-06
+    description: Background exports.
+x-acube-permission-catalogue:
+  organization.settings.view:
+    {
+      description: See organization security settings.,
+      matrix: Organization settings (V),
+    }
+  organization.settings.manage:
+    {
+      description: Change organization security settings.,
+      matrix: Organization settings (E),
+    }
+  organization.structure.view:
+    {
+      description: See branches,
+      departments and designations.,
+      matrix: "Organization: branches, departments, grades, lists (V)",
+    }
+  organization.structure.manage:
+    {
+      description: Create and change branches,
+      departments and designations.,
+      matrix: "Organization: branches, departments, grades, lists (C E)",
+    }
+  holidays.view:
+    { description: See published holidays., matrix: Holiday calendar (V) }
+  holidays.calendar.manage:
+    {
+      description: Create,
+      change and publish holiday calendars.,
+      matrix: Holiday calendar (C E A),
+    }
+  access.roles.view:
+    {
+      description: See roles,
+      permissions and grants.,
+      matrix: Roles and permissions (V),
+    }
+  access.roles.assign:
+    {
+      description: Grant and remove roles.,
+      matrix: Roles and permissions (C E),
+    }
+  users.view:
+    {
+      description: See sign-in accounts.,
+      matrix: "Users: enable/disable sign-in, sessions (V)",
+    }
+  users.manage:
+    {
+      description: Disable and enable sign-in and revoke sessions.,
+      matrix: "Users: enable/disable sign-in, sessions (E)",
+    }
+  employees.directory.view:
+    {
+      description: See the employee directory.,
+      matrix: "Organization: ... (V, directory data)",
+    }
+  employees.records.view:
+    { description: See employee records., matrix: Employee records (V) }
+  employees.records.manage:
+    {
+      description: Create and change employee records and positions.,
+      matrix: Employee records (C E),
+    }
+  employees.bank.view:
+    {
+      description: See masked bank accounts of others.,
+      matrix: Sensitive identifiers of others,
+    }
+  employees.bank.manage:
+    {
+      description: Add bank accounts for others.,
+      matrix: Sensitive identifiers of others,
+    }
+  employees.invitations.create:
+    {
+      description: Invite employees to sign in.,
+      matrix: Employee IDs and invitations (C),
+    }
+  employees.documents.view:
+    { description: See employee documents., matrix: Employee records (V) }
+  employees.documents.manage:
+    {
+      description: Upload and attach employee documents.,
+      matrix: Employee records (C E),
+    }
+  approvals.decide:
+    {
+      description: Decide approval steps assigned to you.,
+      matrix: Approvals inbox (A),
+    }
+  projects.master.view:
+    { description: See clients and projects., matrix: Clients and projects (V) }
+  projects.master.manage:
+    {
+      description: Create and change clients and projects.,
+      matrix: Clients and projects (C E),
+    }
+  projects.assignments.view:
+    { description: See project assignments., matrix: Assignments (V) }
+  projects.assignments.manage:
+    { description: Create and change assignments., matrix: Assignments (C E) }
+  projects.billing.view:
+    {
+      description: See billing rates (BR-PRJ-001).,
+      matrix: Project billing rates and income (V),
+    }
+  projects.billing.manage:
+    {
+      description: Set billing rates (BR-PRJ-001).,
+      matrix: Project billing rates and income (E),
+    }
+  audit.view: { description: See the audit log., matrix: Audit log (V) }
+  audit.export: { description: Export the audit log., matrix: Audit log (X) }
+  platform.tenants.view:
+    { description: See tenant organizations., matrix: Platform overview (V) }
+  platform.tenants.manage:
+    {
+      description: Create,
+      suspend and reactivate organizations.,
+      matrix: "Create organization; Suspend or reactivate organization",
+    }
+  platform.audit.view:
+    { description: See the platform audit log., matrix: Platform audit (V) }
+x-acube-reserved-modules:
+  - {
+      module: Attendance and check-in,
+      requirements: ATT,
+      decision: BR-ATT-001; BR-APR-001; BR-DATA-001,
+    }
+  - {
+      module: Leave and work from home,
+      requirements: LVE,
+      decision: BR-LVE-001; BR-LVE-002; BR-APR-001,
+    }
+  - { module: Timesheets, requirements: TIME, decision: BR-TIM-001; BR-APR-001 }
+  - {
+      module: Project income,
+      requirements: PRJ-008,
+      decision: BR-TIM-001 (needs approved timesheet hours),
+    }
+  - {
+      module: Assets,
+      custody,
+      licences and maintenance,
+      requirements: AST,
+      decision: BR-AST-001; BR-APR-001,
+    }
+  - {
+      module: Payroll and statutory,
+      requirements: PAY,
+      decision: BR-PAY-001; BR-PAY-002; BR-PAY-003,
+    }
+  - {
+      module: Salary structures,
+      requirements: PAY,
+      decision: BR-PAY-002; BR-TAX-001,
+    }
+  - {
+      module: Tax declarations and proofs,
+      requirements: TAX,
+      decision: BR-TAX-001; BR-TAX-002,
+    }
+  - {
+      module: Loans and advances,
+      requirements: LOAN,
+      decision: BR-LOAN-001; BR-TAX-002,
+    }
+  - {
+      module: Reimbursements,
+      requirements: CLM,
+      decision: BR-CLM-001; BR-APR-001,
+    }
+  - {
+      module: Exits and full and final settlement,
+      requirements: HR-010; HR-011,
+      decision: BR-EXT-001; BR-GRT-001,
+    }
+  - {
+      module: Approval routes,
+      delegation and overdue handling,
+      requirements: APR-003 to APR-005,
+      decision: BR-APR-001,
+    }
+  - {
+      module: Self-service profile and bank change requests,
+      requirements: HR-008,
+      decision: BR-APR-001,
+    }
+  - {
+      module: Revealing masked identifiers,
+      requirements: HR-009,
+      decision: BR-DATA-001,
+    }
+  - {
+      module: Platform support access,
+      requirements: PLAT-005,
+      decision: BR-PLAT-002,
+    }
+  - {
+      module: Licences and trials,
+      requirements: PLAT-003,
+      decision: BR-PLAT-001,
+    }
+  - {
+      module: Reports and exports beyond the audit log,
+      requirements: RPT-001; RPT-003; RPT-004,
+      decision: BR-SCOPE-001 (report set and export limits not decided),
+    }

@@ -1,0 +1,474 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+# Example values come from the ATS test company in db/tests/_fixtures.sql.
+_examples:
+  session: &exampleSession
+    user:
+      id: 00000000-0000-7000-8000-0000000000a1
+      email: asha@tenant-a.example
+      displayName: Asha A
+    employee:
+      id: 00000000-0000-7000-8000-0000000000a5
+      employeeCode: ATS-000001
+      displayName: Asha A
+    organization:
+      name: Tenant A Pvt Ltd
+      timezone: Asia/Kolkata
+    permissions:
+      - code: employees.directory.view
+        scope: all
+        branchIds: []
+      - code: holidays.view
+        scope: own
+        branchIds: []
+    twoStepEnabled: false
+    idleExpiresAt: "2026-12-06T12:30:00Z"
+    absoluteExpiresAt: "2026-12-06T16:00:00Z"
+    csrfToken: csrf-example-a1
+
+sign-in:
+  post:
+    operationId: signIn
+    tags: [Authentication]
+    summary: Sign in with a password
+    description: >-
+      Signs in with the registered email or the employee ID and a password (AUTH-004). Failed attempts
+      count per identifier, whether or not an account exists, so responses never reveal which accounts
+      exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if
+      two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is
+      set instead. The `Origin` header must be the application's own origin.
+    security: []
+    x-acube-public:
+      reason: Establishes the session.
+    x-acube-rate-limit: sign-in
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.sign_in_succeeded / auth.sign_in_failed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/SignInRequest"
+          examples:
+            byEmployeeId:
+              summary: Employee ID
+              value:
+                identifier: ATS-000001
+                password: example-password
+                keepSignedIn: false
+            byEmail:
+              summary: Email
+              value:
+                identifier: asha@tenant-a.example
+                password: example-password
+    responses:
+      <<: *public
+      "200":
+        description: Signed in, or a second step is required.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/SignInResult"
+            examples:
+              signedIn:
+                value:
+                  outcome: signed_in
+                  session: *exampleSession
+              twoStep:
+                value:
+                  outcome: two_step_required
+                  methods: [totp, recovery_code]
+                  expiresAt: "2026-12-06T08:10:00Z"
+      "401":
+        description: The identifier or password is wrong (`invalid_credentials`), with no detail about which.
+        headers: *requestId
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../components/common.yaml#/schemas/Problem"
+            example:
+              type: /problems/invalid-credentials
+              title: Email, employee ID or password is incorrect
+              status: 401
+              code: invalid_credentials
+              requestId: 01JEXAMPLE0000000000000010
+      "422": *r422
+
+sign-in-two-step:
+  post:
+    operationId: verifyTwoStep
+    tags: [Authentication]
+    summary: Complete two-step verification
+    description: >-
+      Completes sign-in with a 6-digit authenticator code or a recovery code (AUTH-011). Requires the
+      challenge cookie set by sign-in. After 3 wrong codes the challenge locks for 15 minutes (BR-SEC-001).
+    security:
+      - twoStepPending: []
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: The challenge is bound to one user and expires; it cannot be used for another account.
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.two_step_succeeded / auth.two_step_failed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/TwoStepRequest"
+          example:
+            method: totp
+            otp: "123456"
+            trustDevice: true
+    responses:
+      <<: *self
+      "200":
+        description: Signed in.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/SignedIn"
+            example:
+              outcome: signed_in
+              session: *exampleSession
+      "422": *r422
+
+sign-out:
+  post:
+    operationId: signOut
+    tags: [Authentication]
+    summary: Sign out
+    description: Revokes the current session immediately and clears the cookie.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling session is revoked.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: auth.signed_out
+    responses:
+      <<: *self
+      "204": *r204
+
+session:
+  get:
+    operationId: getSession
+    tags: [Authentication]
+    summary: Current session
+    description: >-
+      Returns the signed-in user, their only organization and their effective permissions. The company
+      always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002).
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Returns only the calling session.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The session.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/Session"
+            example: *exampleSession
+
+oidc-google-authorize:
+  get:
+    operationId: startGoogleSignIn
+    tags: [Authentication]
+    summary: Start Google sign-in
+    description: >-
+      Redirects to Google with state, nonce and PKCE (ADR-007). `sign_in` signs in an already-linked
+      account; `accept_invitation` needs the invitation cookie set by inspecting an invitation;
+      `link_account` needs a signed-in session. Google never grants access by email domain (AUTH-003).
+    security: []
+    x-acube-public:
+      reason: Starts sign-in; the intent decides what the callback may do.
+    x-acube-rate-limit: sign-in
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: intent
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [sign_in, accept_invitation, link_account]
+      - name: returnTo
+        in: query
+        description: Application path to return to. Must be a relative path; anything else is ignored.
+        schema:
+          type: string
+          pattern: '^/[A-Za-z0-9/_\-?=&.]*$'
+          maxLength: 500
+    responses:
+      <<: *public
+      "302":
+        description: Redirect to Google.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Location:
+            $ref: "../components/common.yaml#/headers/Location"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+      "422": *r422
+
+oidc-google-callback:
+  get:
+    operationId: completeGoogleSignIn
+    tags: [Authentication]
+    summary: Google sign-in callback
+    description: >-
+      Validates state, nonce, PKCE, issuer, audience and a verified email, then redirects into the
+      application. An unknown Google account is never provisioned automatically (BR-AUTH-003); failures
+      redirect to the sign-in page with a generic error code.
+    security: []
+    x-acube-public:
+      reason: Called by the browser on return from Google.
+    x-acube-rate-limit: sign-in
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.oidc_sign_in_succeeded / auth.oidc_sign_in_failed / auth.identity_linked
+    parameters:
+      - name: code
+        in: query
+        schema:
+          type: string
+          maxLength: 2000
+      - name: state
+        in: query
+        required: true
+        schema:
+          type: string
+          maxLength: 500
+      - name: error
+        in: query
+        schema:
+          type: string
+          maxLength: 200
+    responses:
+      <<: *public
+      "302":
+        description: Redirect into the application, or to the sign-in page with an error code.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Location:
+            $ref: "../components/common.yaml#/headers/Location"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+
+password-reset:
+  post:
+    operationId: requestPasswordReset
+    tags: [Authentication]
+    summary: Request a password reset
+    description: >-
+      Emails a single-use reset link if an active account matches (AUTH-009). Always returns 202, so the
+      response never reveals whether an account exists.
+    security: []
+    x-acube-public:
+      reason: Account recovery for users who cannot sign in.
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: personal
+    x-acube-audit: auth.password_reset_requested
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/PasswordResetRequest"
+          example:
+            identifier: ATS-000001
+    responses:
+      <<: *public
+      "202":
+        description: Accepted. An email is sent only if an account matches.
+        headers: *requestId
+      "422": *r422
+
+password-reset-confirm:
+  post:
+    operationId: confirmPasswordReset
+    tags: [Authentication]
+    summary: Set a new password from a reset link
+    description: Uses the single-use token, sets the password, and revokes every existing session of the account.
+    security: []
+    x-acube-public:
+      reason: Account recovery for users who cannot sign in.
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.password_reset_completed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/PasswordResetConfirm"
+          example:
+            token: reset-token-example-0001
+            newPassword: a-long-new-password
+    responses:
+      <<: *public
+      "204": *r204
+      "422": *r422
+
+invitations-inspect:
+  post:
+    operationId: inspectInvitation
+    tags: [Authentication]
+    summary: Check an invitation
+    description: >-
+      Validates an invitation token from the email link and returns who it is for (HR-005). Sets a
+      short-lived cookie so that `accept_invitation` Google sign-in can find the invitation. The token is
+      sent in the body, not the URL, to keep it out of logs.
+    security: []
+    x-acube-public:
+      reason: The invitee has no account yet.
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/InvitationInspectRequest"
+          example:
+            token: invitation-token-example-0001
+    responses:
+      <<: *public
+      "200":
+        description: The invitation is valid.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/InvitationSummary"
+            example:
+              organizationName: Tenant A Pvt Ltd
+              email: asha@tenant-a.example
+              displayName: Asha A
+              expiresAt: "2026-12-13T08:00:00Z"
+              methods: [password, google]
+      "404": *r404
+      "422": *r422
+
+invitations-accept:
+  post:
+    operationId: acceptInvitation
+    tags: [Authentication]
+    summary: Accept an invitation with a password
+    description: Sets the first password, activates the account and signs in (AUTH-010). Google acceptance uses the `accept_invitation` intent instead.
+    security: []
+    x-acube-public:
+      reason: The invitee has no account yet.
+    x-acube-rate-limit: credential-recovery
+    x-acube-sensitivity: secret
+    x-acube-audit: auth.invitation_accepted
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/InvitationAcceptRequest"
+          example:
+            token: invitation-token-example-0001
+            newPassword: a-long-new-password
+    responses:
+      <<: *public
+      "200":
+        description: Accepted and signed in.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/SignedIn"
+            example:
+              outcome: signed_in
+              session: *exampleSession
+      "404": *r404
+      "422": *r422

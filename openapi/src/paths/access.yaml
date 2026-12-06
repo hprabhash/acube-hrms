@@ -1,0 +1,385 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_userA: &userA
+  id: 00000000-0000-7000-8000-0000000000a1
+  email: asha@tenant-a.example
+  displayName: Asha A
+  status: active
+  disabledAt: null
+  employee:
+    {
+      id: 00000000-0000-7000-8000-0000000000a5,
+      employeeCode: ATS-000001,
+      displayName: Asha A,
+    }
+  twoStepEnabled: false
+_userParam: &userParam
+  - name: userId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_usersManage: &usersManage
+  permission: users.manage
+  scopes: [branch, all]
+  resourceCheck: The user must be in the caller's organization and, for branch scope, linked to an employee in one of the caller's branches.
+
+permissions:
+  get:
+    operationId: listPermissions
+    tags: [Access]
+    summary: Permission catalogue
+    description: Every permission code with its allowed scopes (RBAC-003).
+    x-acube-authorization:
+      permission: access.roles.view
+      scopes: [all]
+      resourceCheck: The catalogue is the same for every organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Permissions.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/PermissionList"
+            example:
+              data:
+                - code: employees.directory.view
+                  description: See the employee directory.
+                  scopes: [all]
+
+roles:
+  get:
+    operationId: listRoles
+    tags: [Access]
+    summary: Roles
+    description: The organization's roles and their permissions. Roles cannot be created or edited yet (custom roles are a later decision, ADR-008).
+    x-acube-authorization:
+      permission: access.roles.view
+      scopes: [all]
+      resourceCheck: The caller's organization only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Roles.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/RoleList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c6
+                  key: employee
+                  name: Employee
+                  isSystem: true
+                  permissions:
+                    - code: employees.directory.view
+                      scope: all
+                      branchIds: []
+
+users:
+  get:
+    operationId: listUsers
+    tags: [Access]
+    summary: Sign-in accounts
+    description: Users of the organization (AUTH-013).
+    x-acube-authorization:
+      permission: users.view
+      scopes: [branch, all]
+      resourceCheck: Only users in the caller's organization, limited to the caller's branches for branch scope.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [invited, active, disabled]
+      - name: q
+        in: query
+        description: Matches name or email.
+        schema:
+          type: string
+          minLength: 2
+          maxLength: 100
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Users.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserAccountPage"
+            example:
+              data: [*userA]
+              page: { limit: 25, nextCursor: null }
+      "422": *r422
+
+user-disable:
+  parameters: *userParam
+  post:
+    operationId: disableUser
+    tags: [Access]
+    summary: Disable sign-in
+    description: Blocks sign-in and revokes every session at once (AUTH-013). A user cannot disable themselves.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: user.disabled
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/DisableUserRequest"
+          example:
+            reason: Left the organization.
+    responses:
+      <<: *guarded
+      "200":
+        description: Disabled.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserAccount"
+            example:
+              <<: *userA
+              status: disabled
+              disabledAt: "2026-12-06T06:00:00Z"
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+user-enable:
+  parameters: *userParam
+  post:
+    operationId: enableUser
+    tags: [Access]
+    summary: Enable sign-in
+    description: Allows sign-in again. Old sessions stay revoked.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: user.enabled
+    responses:
+      <<: *guarded
+      "200":
+        description: Enabled.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserAccount"
+            example: *userA
+      "404": *r404
+      "409": *r409
+
+user-sessions:
+  parameters: *userParam
+  delete:
+    operationId: revokeUserSessions
+    tags: [Access]
+    summary: Sign a user out everywhere
+    description: Revokes all of the user's sessions immediately.
+    security: *unsafe
+    x-acube-authorization: *usersManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: user.sessions_revoked
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+
+user-roles:
+  parameters: *userParam
+  get:
+    operationId: listUserRoles
+    tags: [Access]
+    summary: A user's roles
+    description: Role grants with branch scope (RBAC-001, ORG-008).
+    x-acube-authorization:
+      permission: access.roles.view
+      scopes: [all]
+      resourceCheck: The user must be in the caller's organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Grants.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserRoleList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000c7
+                  role:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000c6,
+                      key: employee,
+                      name: Employee,
+                    }
+                  allBranches: true
+                  branchIds: []
+      "404": *r404
+  post:
+    operationId: grantUserRole
+    tags: [Access]
+    summary: Grant a role
+    description: >-
+      Grants a role for all branches or listed branches. Platform roles cannot be granted here (X-14), and
+      a user cannot change their own roles.
+    security: *unsafe
+    x-acube-authorization:
+      permission: access.roles.assign
+      scopes: [all]
+      resourceCheck: The user, role and branches must all belong to the caller's organization.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: user.role_granted
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/access.yaml#/UserRoleCreate"
+          example:
+            roleId: 00000000-0000-7000-8000-0000000000c6
+            allBranches: false
+            branchIds: [00000000-0000-7000-8000-0000000000a2]
+    responses:
+      <<: *guarded
+      "201":
+        description: Granted.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/access.yaml#/UserRole"
+            example:
+              id: 00000000-0000-7000-8000-0000000000c7
+              role:
+                {
+                  id: 00000000-0000-7000-8000-0000000000c6,
+                  key: employee,
+                  name: Employee,
+                }
+              allBranches: false
+              branchIds: [00000000-0000-7000-8000-0000000000a2]
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+user-role:
+  parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: userRoleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  delete:
+    operationId: revokeUserRole
+    tags: [Access]
+    summary: Remove a role
+    description: The `employee` role cannot be removed, and a user cannot change their own roles.
+    security: *unsafe
+    x-acube-authorization:
+      permission: access.roles.assign
+      scopes: [all]
+      resourceCheck: The grant must belong to the user, in the caller's organization.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: user.role_revoked
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409

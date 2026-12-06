@@ -1,0 +1,87 @@
+# Private file uploads through short-lived pre-signed URLs (SEC-003, ADR-010).
+# Object keys and bucket details are never exposed.
+FilePurpose:
+  type: string
+  enum: [employee_document]
+  description: What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
+FileInfo:
+  type: object
+  required:
+    [id, purpose, originalName, contentType, sizeBytes, status, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    purpose:
+      $ref: "#/FilePurpose"
+    originalName:
+      type: string
+    contentType:
+      type: string
+    sizeBytes:
+      type: integer
+      minimum: 0
+    status:
+      type: string
+      enum: [pending, ready, rejected, deleted]
+    createdAt:
+      type: string
+      format: date-time
+UploadCreate:
+  type: object
+  additionalProperties: false
+  required: [purpose, originalName, contentType, sizeBytes]
+  properties:
+    purpose:
+      $ref: "#/FilePurpose"
+    originalName:
+      type: string
+      minLength: 1
+      maxLength: 255
+    contentType:
+      type: string
+      minLength: 3
+      maxLength: 255
+    sizeBytes:
+      type: integer
+      minimum: 1
+    checksumSha256:
+      type: string
+      pattern: "^[0-9a-f]{64}$"
+      description: Hex SHA-256 of the content, checked when the upload is completed.
+UploadTicket:
+  type: object
+  required: [file, upload]
+  properties:
+    file:
+      $ref: "#/FileInfo"
+    upload:
+      type: object
+      required: [method, url, headers, expiresAt]
+      properties:
+        method:
+          type: string
+          const: PUT
+        url:
+          type: string
+          format: uri
+          description: Short-lived pre-signed URL. Treat as a secret; do not log.
+        headers:
+          type: object
+          description: Headers the client must send with the upload.
+          additionalProperties:
+            type: string
+        expiresAt:
+          type: string
+          format: date-time
+DownloadLink:
+  type: object
+  required: [url, expiresAt]
+  properties:
+    url:
+      type: string
+      format: uri
+      description: Short-lived pre-signed URL. Treat as a secret; do not log.
+    expiresAt:
+      type: string
+      format: date-time

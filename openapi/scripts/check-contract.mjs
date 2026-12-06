@@ -1,0 +1,488 @@
+// ACUBE HRMS contract rules (Prompt 05). Reads the bundled contract as JSON
+// and fails on any rule breach. `--self-test` runs every rule against
+// fixtures/bad-contract.json and fails unless each rule reports a breach,
+// so a rule cannot silently stop working.
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+// Operations that may be called without a session (ADR-007). Anything else
+// public is a breach.
+const PUBLIC_ALLOWLIST = new Set([
+  "POST /auth/sign-in",
+  "GET /auth/oidc/google/authorize",
+  "GET /auth/oidc/google/callback",
+  "POST /auth/password-reset",
+  "POST /auth/password-reset/confirm",
+  "POST /auth/invitations/inspect",
+  "POST /auth/invitations/accept",
+  "POST /platform/auth/sign-in",
+]);
+const UNSAFE = new Set(["post", "put", "patch", "delete"]);
+// Modules whose business rules are not approved: no paths may exist for them.
+const RESERVED_SEGMENTS = [
+  "attendance",
+  "leave",
+  "leaves",
+  "timesheets",
+  "timesheet",
+  "assets",
+  "asset",
+  "payroll",
+  "payslips",
+  "salary",
+  "salary-structures",
+  "tax",
+  "tax-declarations",
+  "loans",
+  "advances",
+  "reimbursements",
+  "claims",
+  "exits",
+  "settlements",
+  "gratuity",
+  "income",
+  "licenses",
+  "custody",
+  "maintenance",
+  "organizations",
+  "switch-organization",
+];
+const METHODS = ["get", "put", "post", "patch", "delete"];
+const PERMISSION = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
+const SENSITIVITY = new Set([
+  "public",
+  "internal",
+  "personal",
+  "sensitive",
+  "secret",
+]);
+const TENANT_NAME =
+  /^(x-)?(tenant|company|organi[sz]ation|org)[-_]?id$|^x-(tenant|company|org)/i;
+const MONEY_PROP =
+  /^(hourlyRate|rate|rates|income|amount|currency|billingRate)$/;
+const WRITE_ONLY = new Set([
+  "password",
+  "currentPassword",
+  "newPassword",
+  "accountNumber",
+  "otp",
+  "recoveryCode",
+  "token",
+]);
+const EXAMPLE_EMAIL = /^[^@\s]+@(tenant-a|tenant-b|platform)\.example$/;
+const EMPLOYEE_CODE = /^[A-Z][A-Z0-9]{1,9}-[0-9]{6}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Example IDs must be test-fixture IDs or listed in the example register that
+// the Prompt 07 demo-data seeders must reproduce.
+export function exampleIds() {
+  const root = path.resolve(here, "../..");
+  const files = [
+    "db/tests/_fixtures.sql",
+    "db/tests/06_project_billing.sql",
+    "docs/api/EXAMPLES.md",
+  ];
+  const ids = new Set();
+  for (const f of files)
+    for (const m of readFileSync(path.join(root, f), "utf8").matchAll(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g,
+    ))
+      ids.add(m[0]);
+  return ids;
+}
+
+export function check(doc, allowedIds = exampleIds()) {
+  const errors = [];
+  const fail = (rule, where, msg) => errors.push(`${rule} ${where}: ${msg}`);
+  const resolve = (node) => {
+    let seen = 0;
+    while (node && node.$ref && seen++ < 20) {
+      const parts = node.$ref
+        .replace(/^#\//, "")
+        .split("/")
+        .map((p) => p.replace(/~1/g, "/").replace(/~0/g, "~"));
+      node = parts.reduce((n, p) => (n ? n[p] : undefined), doc);
+    }
+    return node;
+  };
+  // Collect every property name reachable from a schema, with writeOnly flags.
+  const walkSchema = (schema, visit, seen = new Set()) => {
+    const s = resolve(schema);
+    if (!s || typeof s !== "object" || seen.has(s)) return;
+    seen.add(s);
+    for (const [name, prop] of Object.entries(s.properties || {})) {
+      visit(name, resolve(prop) || {});
+      walkSchema(prop, visit, seen);
+    }
+    for (const key of ["items", "additionalProperties"])
+      if (typeof s[key] === "object") walkSchema(s[key], visit, seen);
+    for (const key of ["allOf", "oneOf", "anyOf"])
+      for (const sub of s[key] || []) walkSchema(sub, visit, seen);
+  };
+  const walkExamples = (value, where) => {
+    if (typeof value === "string") {
+      if (
+        value.includes("@") &&
+        /^[^\s]+@[^\s]+$/.test(value) &&
+        !EXAMPLE_EMAIL.test(value)
+      )
+        fail(
+          "examples-fixtures",
+          where,
+          `email ${value} is not from the ATS/TBX test companies`,
+        );
+      if (EMPLOYEE_CODE.test(value) && !/^(ATS|TBX)-/.test(value))
+        fail(
+          "examples-fixtures",
+          where,
+          `employee ID ${value} is not from the ATS/TBX test companies`,
+        );
+      if (UUID.test(value) && !allowedIds.has(value))
+        fail(
+          "example-ids",
+          where,
+          `${value} is neither a test-fixture ID nor in docs/api/EXAMPLES.md`,
+        );
+    } else if (Array.isArray(value))
+      value.forEach((v) => walkExamples(v, where));
+    else if (value && typeof value === "object")
+      Object.values(value).forEach((v) => walkExamples(v, where));
+  };
+  const mediaExamples = (media) => [
+    ...(media.example !== undefined ? [media.example] : []),
+    ...Object.values(media.examples || {}).map((e) => resolve(e)?.value),
+  ];
+
+  if (!String(doc.openapi || "").startsWith("3.1."))
+    fail("openapi-version", "root", `expected 3.1.x, got ${doc.openapi}`);
+  if (doc.servers?.[0]?.url !== "/api/v1")
+    fail("versioning", "servers", "first server url must be /api/v1");
+  const catalogue = doc["x-acube-permission-catalogue"] || {};
+  const policies = doc["x-acube-rate-limit-policies"] || {};
+  for (const [name, p] of Object.entries(policies)) {
+    if (p.status !== "pending-prompt-06")
+      fail(
+        "rate-limits",
+        `policy ${name}`,
+        "numeric limits are not approved: status must be pending-prompt-06",
+      );
+    for (const key of Object.keys(p))
+      if (/limit|window|requests|count|quota/i.test(key))
+        fail(
+          "rate-limits",
+          `policy ${name}`,
+          `numeric field ${key} is not allowed`,
+        );
+  }
+  const reserved = doc["x-acube-reserved-modules"] || [];
+  if (reserved.length === 0)
+    fail(
+      "reserved-modules",
+      "root",
+      "x-acube-reserved-modules must list the blocked modules",
+    );
+  for (const m of reserved)
+    if (!/BR-[A-Z]+-\d{3}/.test(m.decision || ""))
+      fail(
+        "reserved-modules",
+        m.module || "?",
+        "must reference the blocking BR- decision",
+      );
+  const problem = resolve(doc.components?.schemas?.Problem);
+  for (const f of [
+    "type",
+    "title",
+    "status",
+    "detail",
+    "instance",
+    "code",
+    "requestId",
+  ])
+    if (!problem?.properties?.[f])
+      fail("problem-details", "components.schemas.Problem", `missing ${f}`);
+
+  const opIds = new Set();
+  for (const [p, item] of Object.entries(doc.paths || {})) {
+    if (p.startsWith("/api/"))
+      fail("versioning", p, "paths are relative to /api/v1");
+    const segments = p.split("/").filter(Boolean);
+    for (const seg of segments)
+      if (RESERVED_SEGMENTS.includes(seg))
+        fail(
+          "reserved-modules",
+          p,
+          `"${seg}" belongs to a blocked or excluded module`,
+        );
+    const isPlatform = p.startsWith("/platform/");
+    for (const method of METHODS) {
+      const op = item[method];
+      if (!op) continue;
+      const key = `${method.toUpperCase()} ${p}`;
+      if (!op.operationId) fail("operation-id", key, "missing operationId");
+      else if (opIds.has(op.operationId))
+        fail("operation-id", key, `duplicate ${op.operationId}`);
+      opIds.add(op.operationId);
+      const params = [...(item.parameters || []), ...(op.parameters || [])].map(
+        resolve,
+      );
+      // Authorization
+      let carriesRates = false;
+      const isPublic = Array.isArray(op.security) && op.security.length === 0;
+      if (isPublic) {
+        if (!PUBLIC_ALLOWLIST.has(key))
+          fail("authorization", key, "public operation not on the allowlist");
+        if (!op["x-acube-public"]?.reason)
+          fail(
+            "authorization",
+            key,
+            "public operation needs x-acube-public.reason",
+          );
+      } else {
+        const auth = op["x-acube-authorization"];
+        if (!auth) fail("authorization", key, "missing x-acube-authorization");
+        else {
+          if (
+            auth.permission !== "self" &&
+            !PERMISSION.test(auth.permission || "")
+          )
+            fail("authorization", key, `bad permission ${auth.permission}`);
+          if (auth.permission !== "self" && !catalogue[auth.permission])
+            fail(
+              "authorization",
+              key,
+              `permission ${auth.permission} not in x-acube-permission-catalogue`,
+            );
+          if (!Array.isArray(auth.scopes) || auth.scopes.length === 0)
+            fail("authorization", key, "scopes required");
+          if (!auth.resourceCheck)
+            fail("authorization", key, "resourceCheck required (BOLA/IDOR)");
+        }
+        if (!op.responses?.["401"])
+          fail("responses", key, "secured operation must declare 401");
+        const schemes = (op.security || doc.security || []).flatMap((req) =>
+          Object.keys(req),
+        );
+        const challengeOnly =
+          schemes.length > 0 &&
+          schemes.every((n) => /twoStepPending$/i.test(n));
+        if (
+          UNSAFE.has(method) &&
+          !challengeOnly &&
+          !schemes.some((n) => /csrf/i.test(n))
+        )
+          fail(
+            "csrf",
+            key,
+            "signed-in unsafe operation must require the CSRF token",
+          );
+        if (auth && auth.permission !== "self" && !op.responses?.["403"])
+          fail(
+            "responses",
+            key,
+            "permission-checked operation must declare 403",
+          );
+      }
+      if (!policies[op["x-acube-rate-limit"]])
+        fail("rate-limits", key, "x-acube-rate-limit must name a policy");
+      if (!SENSITIVITY.has(op["x-acube-sensitivity"]))
+        fail("sensitivity", key, "x-acube-sensitivity missing or invalid");
+      if (typeof op["x-acube-audit"] !== "string")
+        fail("audit", key, "x-acube-audit must be an event name or none");
+      if (!op.responses?.["429"]) fail("responses", key, "must declare 429");
+      if (!op.responses?.default)
+        fail("responses", key, "must declare a default problem response");
+      if (params.some((x) => x.in === "path") && !op.responses?.["404"])
+        fail(
+          "responses",
+          key,
+          "operation with path parameters must declare 404",
+        );
+      if (op.requestBody && !op.responses?.["422"])
+        fail("responses", key, "operation with a body must declare 422");
+      for (const [status, r0] of Object.entries(op.responses || {})) {
+        const r = resolve(r0);
+        if (!r?.headers?.["X-Request-Id"])
+          fail(
+            "correlation",
+            `${key} ${status}`,
+            "response must declare X-Request-Id",
+          );
+        if (
+          (/^[45]/.test(status) || status === "default") &&
+          !r?.content?.["application/problem+json"]
+        )
+          fail(
+            "problem-details",
+            `${key} ${status}`,
+            "errors use application/problem+json",
+          );
+        for (const [type, media] of Object.entries(r?.content || {})) {
+          if (
+            /^2/.test(status) &&
+            type === "application/json" &&
+            mediaExamples(media).length === 0
+          )
+            fail(
+              "examples",
+              `${key} ${status}`,
+              "success response needs an example",
+            );
+          mediaExamples(media).forEach((v) =>
+            walkExamples(v, `${key} ${status}`),
+          );
+          walkSchema(media.schema, (name, prop) => {
+            if (WRITE_ONLY.has(name) && !prop.writeOnly)
+              fail(
+                "sensitive-data",
+                `${key} ${status}`,
+                `${name} must be writeOnly`,
+              );
+            if (MONEY_PROP.test(name)) carriesRates = true;
+            if (MONEY_PROP.test(name) && !p.includes("/billing"))
+              fail(
+                "billing",
+                `${key} ${status}`,
+                `${name} appears outside billing endpoints`,
+              );
+            if (TENANT_NAME.test(name) && !isPlatform)
+              fail(
+                "tenant-context",
+                `${key} ${status}`,
+                `${name} exposes company context outside the platform zone`,
+              );
+          });
+        }
+      }
+      if (op.requestBody) {
+        const body = resolve(op.requestBody);
+        for (const media of Object.values(body?.content || {})) {
+          if (mediaExamples(media).length === 0)
+            fail("examples", key, "request body needs an example");
+          mediaExamples(media).forEach((v) => walkExamples(v, key));
+          walkSchema(media.schema, (name) => {
+            if (TENANT_NAME.test(name) && !isPlatform)
+              fail(
+                "tenant-context",
+                key,
+                `request field ${name}: company comes from the session only`,
+              );
+            if (MONEY_PROP.test(name)) carriesRates = true;
+            if (MONEY_PROP.test(name) && !p.includes("/billing"))
+              fail("billing", key, `${name} appears outside billing endpoints`);
+          });
+        }
+      }
+      for (const x of params) {
+        if (
+          TENANT_NAME.test(x.name) &&
+          !(isPlatform && x.in === "path" && x.name === "tenantId")
+        )
+          fail(
+            "tenant-context",
+            key,
+            `${x.in} parameter ${x.name}: company comes from the session only`,
+          );
+        if (
+          x.in === "path" &&
+          /Id$/.test(x.name) &&
+          resolve(x.schema)?.format !== "uuid"
+        )
+          fail("identifiers", key, `${x.name} must be a uuid`);
+        if (x.in === "path" && /code/i.test(x.name))
+          fail(
+            "identifiers",
+            key,
+            `${x.name}: URLs use internal UUIDs, not codes`,
+          );
+      }
+      // Billing rates are guarded by the approved billing permissions only (BR-PRJ-001).
+      if (carriesRates || p.includes("/billing")) {
+        const allowed =
+          method === "get"
+            ? ["projects.billing.view", "projects.billing.manage"]
+            : ["projects.billing.manage"];
+        const permission = op["x-acube-authorization"]?.permission;
+        if (!allowed.includes(permission))
+          fail(
+            "billing-permission",
+            key,
+            `rate data needs ${allowed.join(" or ")}, not ${permission ?? "no permission"}`,
+          );
+      }
+      if (method === "patch") {
+        if (!params.some((x) => x.in === "header" && x.name === "If-Match"))
+          fail("concurrency", key, "PATCH requires If-Match");
+        for (const s of ["412", "428"])
+          if (!op.responses?.[s])
+            fail("concurrency", key, `PATCH must declare ${s}`);
+      }
+      if (
+        method === "post" &&
+        op.responses?.["201"] &&
+        !params.some((x) => x.in === "header" && x.name === "Idempotency-Key")
+      )
+        fail("idempotency", key, "creating POST must accept Idempotency-Key");
+    }
+  }
+  return errors;
+}
+
+const load = (file) => JSON.parse(readFileSync(file, "utf8"));
+if (process.argv.includes("--self-test")) {
+  const errors = check(load(path.join(here, "fixtures", "bad-contract.json")));
+  const expected = [
+    "openapi-version",
+    "versioning",
+    "rate-limits",
+    "reserved-modules",
+    "problem-details",
+    "operation-id",
+    "authorization",
+    "responses",
+    "sensitivity",
+    "audit",
+    "correlation",
+    "examples",
+    "examples-fixtures",
+    "sensitive-data",
+    "billing",
+    "tenant-context",
+    "identifiers",
+    "concurrency",
+    "idempotency",
+    "csrf",
+    "example-ids",
+    "billing-permission",
+  ];
+  const missed = expected.filter(
+    (rule) => !errors.some((e) => e.startsWith(rule + " ")),
+  );
+  if (missed.length) {
+    console.error(
+      `FAIL contract self-test: rules that did not fire on the bad fixture: ${missed.join(", ")}`,
+    );
+    process.exit(1);
+  }
+  console.log(
+    `PASS contract self-test: all ${expected.length} rules fire on the bad fixture (${errors.length} breaches)`,
+  );
+} else {
+  const file = process.argv[2];
+  if (!file) {
+    console.error("usage: check-contract.mjs <bundled.json> | --self-test");
+    process.exit(2);
+  }
+  const errors = check(load(file));
+  if (errors.length) {
+    for (const e of errors) console.error(e);
+    console.error(`FAIL contract rules: ${errors.length} breaches`);
+    process.exit(1);
+  }
+  const ops = Object.values(load(file).paths || {}).flatMap((i) =>
+    METHODS.filter((m) => i[m]),
+  ).length;
+  console.log(`PASS contract rules: ${ops} operations checked`);
+}

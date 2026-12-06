@@ -23,6 +23,8 @@ Status, decisions, risks and evidence for ACUBE HRMS. Start with the project sta
 | [LEGACY_MIGRATION_ASSESSMENT.md](LEGACY_MIGRATION_ASSESSMENT.md)       | SQL Server to PostgreSQL migration risks                       |
 | [ARCHITECTURE_BASELINE.md](ARCHITECTURE_BASELINE.md)                   | Architecture summary, stack and versions                       |
 | [DATABASE_REVIEW.md](DATABASE_REVIEW.md)                               | Database tests, query plans and risks (Prompt 04)              |
+| [../docs/api/README.md](../docs/api/README.md)                         | API contract, conventions and reserved modules (Prompt 05)     |
+| [API_REVIEW.md](API_REVIEW.md)                                         | API contract tests, Codex review and risks (Prompt 05)         |
 | [decisions/](decisions/README.md)                                      | Architecture decision records                                  |
 | [ECC_ADOPTION_REPORT.md](ECC_ADOPTION_REPORT.md)                       | ECC installation record                                        |
 | [security/](security/)                                                 | Security remediation records                                   |

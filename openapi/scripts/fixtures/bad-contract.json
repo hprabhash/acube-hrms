@@ -1,0 +1,271 @@
+{
+  "openapi": "3.0.3",
+  "servers": [
+    {
+      "url": "/v1"
+    }
+  ],
+  "x-acube-rate-limit-policies": {
+    "standard": {
+      "status": "approved",
+      "requestsPerMinute": 60
+    }
+  },
+  "x-acube-reserved-modules": [
+    {
+      "module": "payroll",
+      "decision": "later"
+    }
+  ],
+  "x-acube-permission-catalogue": {},
+  "components": {
+    "schemas": {
+      "Problem": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/payroll/runs": {
+      "get": {
+        "operationId": "dup",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/employees/{employeeCode}": {
+      "parameters": [
+        {
+          "name": "employeeCode",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "dup",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-acube-authorization": {
+          "permission": "Employees",
+          "scopes": []
+        },
+        "x-acube-rate-limit": "standard",
+        "x-acube-sensitivity": "personal",
+        "x-acube-audit": "none",
+        "parameters": [
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ok",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tenantId": {
+                      "type": "string"
+                    },
+                    "hourlyRate": {
+                      "type": "string"
+                    },
+                    "accountNumber": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "email": "someone@gmail.com",
+                  "employeeCode": "XYZ-000001",
+                  "id": "11111111-1111-7111-8111-111111111111"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "missing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchEmployee",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-acube-authorization": {
+          "permission": "employees.records.manage",
+          "scopes": ["branch"],
+          "resourceCheck": "branch scope"
+        },
+        "x-acube-rate-limit": "standard",
+        "x-acube-sensitivity": "personal",
+        "x-acube-audit": "employee.updated",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "companyId": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "ok"
+          }
+        }
+      }
+    },
+    "/projects": {
+      "post": {
+        "operationId": "createProject",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-acube-authorization": {
+          "permission": "self",
+          "scopes": ["own"],
+          "resourceCheck": "none"
+        },
+        "x-acube-rate-limit": "standard",
+        "x-acube-sensitivity": "internal",
+        "x-acube-audit": "project.created",
+        "responses": {
+          "201": {
+            "description": "created",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "x"
+          },
+          "429": {
+            "description": "x"
+          },
+          "default": {
+            "description": "x"
+          }
+        }
+      }
+    },
+    "/projects/{projectId}/billing/rates": {
+      "parameters": [
+        {
+          "name": "projectId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "weakRates",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-acube-authorization": {
+          "permission": "projects.master.view",
+          "scopes": ["all"],
+          "resourceCheck": "org"
+        },
+        "x-acube-rate-limit": "standard",
+        "x-acube-sensitivity": "sensitive",
+        "x-acube-audit": "none",
+        "responses": {
+          "200": {
+            "description": "ok",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "hourlyRate": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "hourlyRate": "1"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
