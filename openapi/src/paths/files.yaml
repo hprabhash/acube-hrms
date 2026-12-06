@@ -1,0 +1,179 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_fileParam: &fileParam
+  - name: fileId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_fileA: &fileA
+  id: 00000000-0000-7000-8000-0000000000cb
+  purpose: employee_document
+  originalName: example.pdf
+  contentType: application/pdf
+  sizeBytes: 1024
+  status: pending
+  createdAt: "2026-12-06T06:00:00Z"
+_filePermission: &filePermission
+  permission: employees.documents.manage
+  scopes: [branch, all]
+  resourceCheck: >-
+    The permission depends on the purpose; `employee_document` (the only purpose today) needs
+    employees.documents.manage. A file is visible only to its uploader until attached, then to whoever
+    may see the record it is attached to.
+
+file-uploads:
+  post:
+    operationId: createUpload
+    tags: [Files]
+    summary: Start an upload
+    description: >-
+      Registers a pending file and returns a short-lived pre-signed URL for a direct upload to private
+      storage (SEC-003, ADR-010). Allowed types and sizes are pending Prompt 06 and 17.
+    security: *unsafe
+    x-acube-authorization: *filePermission
+    x-acube-rate-limit: upload
+    x-acube-sensitivity: personal
+    x-acube-audit: file.upload_started
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/files.yaml#/UploadCreate"
+          example:
+            purpose: employee_document
+            originalName: example.pdf
+            contentType: application/pdf
+            sizeBytes: 1024
+    responses:
+      <<: *guarded
+      "201":
+        description: Upload ticket.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/files.yaml#/UploadTicket"
+            example:
+              file: *fileA
+              upload:
+                method: PUT
+                url: https://storage.invalid/upload-example
+                headers: { Content-Type: application/pdf }
+                expiresAt: "2026-12-06T06:15:00Z"
+      "422": *r422
+
+file-complete:
+  parameters: *fileParam
+  post:
+    operationId: completeUpload
+    tags: [Files]
+    summary: Finish an upload
+    description: Checks that the object exists with the declared size and checksum; the file becomes `ready` or `rejected`.
+    security: *unsafe
+    x-acube-authorization: *filePermission
+    x-acube-rate-limit: upload
+    x-acube-sensitivity: personal
+    x-acube-audit: file.upload_completed
+    responses:
+      <<: *guarded
+      "200":
+        description: The checked file.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/files.yaml#/FileInfo"
+            example:
+              <<: *fileA
+              status: ready
+      "404": *r404
+      "409": *r409
+
+file-download:
+  parameters: *fileParam
+  get:
+    operationId: getDownloadLink
+    tags: [Files]
+    summary: Get a download link
+    description: A short-lived pre-signed URL. Each request is audited.
+    x-acube-authorization: *filePermission
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: file.download_link_issued
+    responses:
+      <<: *guarded
+      "200":
+        description: Link.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/files.yaml#/DownloadLink"
+            example:
+              url: https://storage.invalid/download-example
+              expiresAt: "2026-12-06T06:05:00Z"
+      "404": *r404

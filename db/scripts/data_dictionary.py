@@ -59,7 +59,7 @@ HEADER = """# Data Dictionary
 
 | Column | Current values | Status |
 | --- | --- | --- |
-| Default roles for `projects.billing.view` and `projects.billing.manage` | Finance viewer reads; org admin reads and sets | `RECOMMENDATION` (BR-PRJ-001) |
+| Default roles for `projects.billing.view` and `projects.billing.manage` | Finance viewer reads; org admin reads and sets | Approved 2026-12-06 (BR-PRJ-001) as defaults for a new organization; each organization can change them (RBAC-003) |
 | `employees.status` | `probation`, `active`, `on_notice`, `exited` | From the design tabs (glossary); transitions are not approved rules |
 | `employees.employee_code` format (approved `ATS-000001` style) | `^[A-Z][A-Z0-9]{1,9}-[0-9]{6}$` | Approved format (BR-HR-001). Legacy codes that do not match need the open BR-HR-001 decision |
 | `organization_settings` minimums | Positive values only | Platform minimums to be set in Prompt 06 (BR-SEC-001) |

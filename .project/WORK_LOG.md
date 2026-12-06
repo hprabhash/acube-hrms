@@ -55,3 +55,21 @@ Correction: an earlier check counted 14 stored procedures. The correct count is 
 - Committed on `db/schema-migrations` after the owner's approval; not merged.
 - Owner decisions: project statuses `active`, `on_hold`, `closed`; new projects default to `billable = false`; per-assignment billability with effective-dated hourly rates and permission-restricted income (BR-PRJ-001). Added `project_assignment_rates`, test 06, billing queries, and requirements PRJ-007 and PRJ-008.
 - The owner approved committing Prompt 04 and pushing only `db/schema-migrations`, without merging.
+
+## 2026-12-05: Risk register correction (owner approved)
+
+- Removed a malformed row (a stray regex backreference, backslash-1, in place of a table row) from `.project/RISK_REGISTER.md`, line 26, between R-19 and R-20. A faulty regex replacement added it in commit `ed884db` (Prompt 03). No risk entry was lost: R-19 and R-20 match their earlier text.
+
+## 2026-12-05 to 2026-12-06: Prompt 05 API-first OpenAPI (owner approved the scope)
+
+- Merged Prompt 04 into `develop` (`cdad490`) and pushed `develop`; `master` unchanged. Created `api/openapi-contract`.
+- Verified tool versions against ADR-006. Found that `openapi-typescript` 7.13.0 cannot run on TypeScript 7; the owner approved pinning TypeScript 5.9.3 in `@acube/api-client` only, with isolation checks.
+- Test first: wrote the contract checks (21 ACUBE rules with a self-test fixture, TypeScript isolation, reproducible bundle, generated-type check, Go generation, breaking changes) and showed them failing with no contract; proved the isolation check fails on a leak.
+- Proved oapi-codegen v2.9.0 on an OpenAPI 3.1 test spec in a temporary Go module before writing the contract.
+- Wrote the contract (95 operations), the example register and the API documents. The TypeScript 7 usage check found that the generator made defaulted request fields required; fixed with `defaultNonNullable: false`.
+- Verified the client in a temporary Next.js page (type check and production build), then removed it; `apps/web` and the lockfile are unchanged.
+- The owner approved the contract and asked to commit and push `api/openapi-contract`; not merged.
+
+## 2026-12-06: Billing permission defaults confirmed (owner approved)
+
+- Recorded the owner's approval of the default billing grants (BR-PRJ-001): `finance_viewer` views, `org_admin` views and manages; organizations can change them and authorization uses permission codes. Updated the decision register, role matrix, API README, data dictionary, database and API reviews, and added the Prompt 07 obligations to the roadmap.

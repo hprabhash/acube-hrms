@@ -1,0 +1,144 @@
+# Users, roles and permission grants (RBAC-001 to RBAC-006, AUTH-013, AUTH-014).
+# Roles are the default set from ROLE_PERMISSION_MATRIX.md; custom roles are a
+# later decision (ADR-008), so roles cannot be created or edited here.
+Permission:
+  type: object
+  required: [code, description, scopes]
+  properties:
+    code:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    description:
+      type: string
+    scopes:
+      type: array
+      items:
+        $ref: "./identity.yaml#/Scope"
+PermissionList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Permission"
+Role:
+  type: object
+  required: [id, key, name, isSystem, permissions]
+  properties:
+    id:
+      type: string
+      format: uuid
+    key:
+      type: string
+      pattern: "^[a-z][a-z_]{1,49}$"
+    name:
+      type: string
+    isSystem:
+      type: boolean
+    permissions:
+      type: array
+      items:
+        $ref: "./identity.yaml#/PermissionGrant"
+RoleList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Role"
+UserAccount:
+  type: object
+  required:
+    [id, email, displayName, status, disabledAt, employee, twoStepEnabled]
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+      format: email
+    displayName:
+      type: string
+    status:
+      type: string
+      enum: [invited, active, disabled]
+    disabledAt:
+      type: [string, "null"]
+      format: date-time
+    employee:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    twoStepEnabled:
+      type: boolean
+UserAccountPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/UserAccount"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+DisableUserRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: Recorded in the audit log.
+UserRole:
+  type: object
+  required: [id, role, allBranches, branchIds]
+  properties:
+    id:
+      type: string
+      format: uuid
+    role:
+      type: object
+      required: [id, key, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+        name:
+          type: string
+    allBranches:
+      type: boolean
+    branchIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+UserRoleList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/UserRole"
+UserRoleCreate:
+  type: object
+  additionalProperties: false
+  required: [roleId, allBranches]
+  properties:
+    roleId:
+      type: string
+      format: uuid
+    allBranches:
+      type: boolean
+    branchIds:
+      type: array
+      description: Required and non-empty when `allBranches` is false.
+      items:
+        type: string
+        format: uuid

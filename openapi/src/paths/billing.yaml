@@ -1,0 +1,228 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+# Billing: only these operations return rates (BR-PRJ-001). Examples follow
+# db/tests/06_project_billing.sql (1500.00 INR from 2026-05-01, 1800 INR from 2026-10-01).
+_billingView: &billingView
+  permission: projects.billing.view
+  scopes: [all]
+  resourceCheck: Records of the caller's organization only. No other permission ever returns rates.
+_assignmentPath: &assignmentPath
+  - name: projectId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  - name: assignmentId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_onDate: &onDate
+  name: onDate
+  in: query
+  required: true
+  schema:
+    type: string
+    format: date
+
+project-billing-rates:
+  parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listProjectRatesOn
+    tags: [Billing]
+    summary: Rates on a project on a date
+    description: Each billable assignment on a billable project with the rate in force on the date; null where no rate is set.
+    x-acube-authorization: *billingView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - *onDate
+    responses:
+      <<: *guarded
+      "200":
+        description: Rates.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/billing.yaml#/ProjectRateList"
+            example:
+              onDate: "2026-06-01"
+              data:
+                - assignmentId: 00000000-0000-7000-8000-0000000000a9
+                  employee:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000a5,
+                      employeeCode: ATS-000001,
+                      displayName: Asha A,
+                    }
+                  hourlyRate: { amount: "1500.00", currency: INR }
+      "404": *r404
+      "422": *r422
+
+assignment-billing-rates:
+  parameters: *assignmentPath
+  get:
+    operationId: listAssignmentRates
+    tags: [Billing]
+    summary: Rate history of an assignment
+    description: Newest first.
+    x-acube-authorization: *billingView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Rates.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/billing.yaml#/AssignmentRateList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000d2
+                  effectiveFrom: "2026-10-01"
+                  effectiveTo: null
+                  hourlyRate: { amount: "1800.00", currency: INR }
+                - id: 00000000-0000-7000-8000-0000000000d1
+                  effectiveFrom: "2026-05-01"
+                  effectiveTo: "2026-10-01"
+                  hourlyRate: { amount: "1500.00", currency: INR }
+      "404": *r404
+  post:
+    operationId: setAssignmentRate
+    tags: [Billing]
+    summary: Set a rate from a date
+    description: Ends the open rate on the new rate's start date. Non-billable assignments and overlaps with later rates return 409.
+    security: *unsafe
+    x-acube-authorization:
+      permission: projects.billing.manage
+      scopes: [all]
+      resourceCheck: The assignment must belong to the project, in the caller's organization.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: project.billing_rate_set
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/billing.yaml#/AssignmentRateCreate"
+          example:
+            effectiveFrom: "2026-10-01"
+            hourlyRate: { amount: "1800.00", currency: INR }
+    responses:
+      <<: *guarded
+      "201":
+        description: The new rate.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/billing.yaml#/AssignmentRate"
+            example:
+              id: 00000000-0000-7000-8000-0000000000d2
+              effectiveFrom: "2026-10-01"
+              effectiveTo: null
+              hourlyRate: { amount: "1800.00", currency: INR }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+billing-missing-rates:
+  get:
+    operationId: listAssignmentsWithoutRate
+    tags: [Billing]
+    summary: Billable work without a rate
+    description: Billable assignments on billable projects with no rate on the date, which would earn nothing.
+    x-acube-authorization: *billingView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - *onDate
+    responses:
+      <<: *guarded
+      "200":
+        description: Assignments without a rate.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/billing.yaml#/MissingRateList"
+            example:
+              onDate: "2026-06-01"
+              data: []
+      "422": *r422

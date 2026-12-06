@@ -13,8 +13,8 @@
 | —          | Engineering foundation and UI tooling       | Quality, TDD and UI standards; skills; ECC; Impeccable                     | Approved                            | —                                                      |
 | 02         | Requirements and traceability               | This set of documents                                                      | Approved 2026-12-05                 | —                                                      |
 | 03         | Architecture and ADRs                       | Modular monolith design, tenancy model, identity, queue, storage, versions | Approved 2026-12-05                 | —                                                      |
-| 04         | Database and migrations                     | PostgreSQL schema, migration tooling, legacy mapping                       | Ready for review 2026-12-05         | 03; uses LEGACY_MIGRATION_ASSESSMENT.md                |
-| 05         | API-first OpenAPI                           | Contract for the foundation slices                                         | Not started                         | 03, 04                                                 |
+| 04         | Database and migrations                     | PostgreSQL schema, migration tooling, legacy mapping                       | Approved, merged 2026-12-05         | 03; uses LEGACY_MIGRATION_ASSESSMENT.md                |
+| 05         | API-first OpenAPI                           | Contract for the foundation slices                                         | Approved 2026-12-06                 | 03, 04                                                 |
 | 06         | Security and threat model                   | Threat model and controls                                                  | Not started                         | 03                                                     |
 | 17         | Provider contracts and adapters             | Identity, email, storage, queue contracts and fakes                        | Not started                         | 03                                                     |
 | 10, 18     | Testing and quality gates                   | Executable test suites and CI quality gates                                | Not started                         | 03                                                     |
@@ -67,3 +67,14 @@ Slices 1 to 8 and 11 can proceed once Gate 2 and the architecture are approved. 
 5. In parallel, HR supplies the approval, attendance, leave, timesheet and asset policies (BR-APR-001, BR-ATT-001, BR-LVE-001, BR-LVE-002, BR-TIM-001, BR-AST-001).
 6. Slices 9, 10, 12, 13 and 14.
 7. Release readiness (15).
+
+## 4. Obligations carried into Prompt 07
+
+Billing permissions (BR-PRJ-001, defaults approved 2026-12-06). Prompt 05 records these; Prompt 07 implements each with an automated test:
+
+1. A new organization receives the default billing grants: `finance_viewer` has `projects.billing.view`; `org_admin` has `projects.billing.view` and `projects.billing.manage`.
+2. An organization admin can grant and revoke the billing permissions through the authorized role-management workflow.
+3. A finance viewer gets `403` when trying to set or change billing rates.
+4. Authorization is evaluated on permission codes, never role names.
+5. An organization's customized role permissions are respected, for example a role granted `projects.billing.view` can read rates and a role whose grant was revoked cannot.
+6. Tenant isolation is verified for every billing operation: another company's projects, assignments and rates return `404`.

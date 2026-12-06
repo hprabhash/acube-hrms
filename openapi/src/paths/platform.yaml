@@ -1,0 +1,392 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - platformSession: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+# Platform zone. Separate accounts, cookie and database role (ADR-008, X-14).
+# Tenants are addressed as records here; the platform never acts inside a
+# tenant's data.
+_tenantA: &tenantA
+  id: 00000000-0000-7000-8000-00000000000a
+  name: Tenant A Pvt Ltd
+  legalName: null
+  slug: tenant-a
+  employeeIdPrefix: ATS
+  status: active
+  timezone: Asia/Kolkata
+  suspendedAt: null
+  createdAt: "2026-12-01T00:00:00Z"
+_platformSessionExample: &platformSessionExample
+  admin:
+    id: 00000000-0000-7000-8000-0000000000e1
+    email: admin@platform.example
+    displayName: Platform admin
+  idleExpiresAt: "2026-12-06T06:30:00Z"
+  absoluteExpiresAt: "2026-12-06T16:00:00Z"
+  csrfToken: csrf-example-p1
+_tenantParam: &tenantParam
+  - name: tenantId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_tenantsManage: &tenantsManage
+  permission: platform.tenants.manage
+  scopes: [all]
+  resourceCheck: Platform admins only; tenant users can never reach platform routes.
+
+platform-sign-in:
+  post:
+    operationId: platformSignIn
+    tags: [Platform]
+    summary: Platform admin sign-in
+    description: Separate from tenant sign-in. Two-step verification for platform admins is pending Prompt 06.
+    security: []
+    x-acube-public:
+      reason: Establishes the platform session.
+    x-acube-rate-limit: sign-in
+    x-acube-sensitivity: secret
+    x-acube-audit: platform.sign_in_succeeded / platform.sign_in_failed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/PlatformSignInRequest"
+          example:
+            email: admin@platform.example
+            password: example-password
+    responses:
+      <<: *public
+      "200":
+        description: Signed in.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/PlatformSession"
+            example: *platformSessionExample
+      "401": *r401
+      "422": *r422
+
+platform-sign-out:
+  post:
+    operationId: platformSignOut
+    tags: [Platform]
+    summary: Platform admin sign-out
+    description: Revokes the platform session.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling platform session.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.signed_out
+    responses:
+      <<: *self
+      "204": *r204
+
+platform-session:
+  get:
+    operationId: getPlatformSession
+    tags: [Platform]
+    summary: Current platform session
+    description: The signed-in platform admin.
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling platform session.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Session.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/PlatformSession"
+            example: *platformSessionExample
+
+platform-tenants:
+  get:
+    operationId: listTenants
+    tags: [Platform]
+    summary: Organizations
+    description: All tenant organizations (PLAT-006). No tenant HR, identity or file data.
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.tenants.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum: [active, suspended]
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Organizations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/TenantPage"
+            example:
+              data: [*tenantA]
+              page: { limit: 25, nextCursor: null }
+  post:
+    operationId: createTenant
+    tags: [Platform]
+    summary: Create an organization
+    description: >-
+      Creates the organization, its default settings and employee ID sequence, and invites the first
+      organization admin (ORG-001). Prefix and slug are unique across the platform (BR-AUTH-004).
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: platform.tenant_created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/TenantCreate"
+          example:
+            name: Tenant A Pvt Ltd
+            slug: tenant-a
+            employeeIdPrefix: ATS
+            timezone: Asia/Kolkata
+            firstAdmin:
+              email: asha@tenant-a.example
+              displayName: Asha A
+    responses:
+      <<: *guarded
+      "201":
+        description: Created.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/Tenant"
+            example: *tenantA
+      "409": *r409
+      "422": *r422
+
+platform-tenant:
+  parameters: *tenantParam
+  get:
+    operationId: getTenant
+    tags: [Platform]
+    summary: An organization
+    description: The organization record only.
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.tenants.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The organization.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/Tenant"
+            example: *tenantA
+      "404": *r404
+
+platform-tenant-suspend:
+  parameters: *tenantParam
+  post:
+    operationId: suspendTenant
+    tags: [Platform]
+    summary: Suspend an organization
+    description: Blocks sign-in for all its users and revokes their sessions; data is kept (PLAT-002). Tenants are never deleted.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.tenant_suspended
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/TenantStatusChange"
+          example:
+            reason: Requested by the customer.
+    responses:
+      <<: *guarded
+      "200":
+        description: Suspended.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/Tenant"
+            example:
+              <<: *tenantA
+              status: suspended
+              suspendedAt: "2026-12-06T06:00:00Z"
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+platform-tenant-reactivate:
+  parameters: *tenantParam
+  post:
+    operationId: reactivateTenant
+    tags: [Platform]
+    summary: Reactivate an organization
+    description: Allows sign-in again.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.tenant_reactivated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/TenantStatusChange"
+          example:
+            reason: Customer resumed.
+    responses:
+      <<: *guarded
+      "200":
+        description: Active.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/Tenant"
+            example: *tenantA
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+platform-audit-events:
+  get:
+    operationId: listPlatformAuditEvents
+    tags: [Platform]
+    summary: Platform audit log
+    description: Tenant lifecycle and platform sign-in events. Append-only.
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.audit.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Events.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/PlatformAuditEventPage"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000e2
+                  occurredAt: "2026-12-01T00:00:00Z"
+                  admin:
+                    {
+                      id: 00000000-0000-7000-8000-0000000000e1,
+                      displayName: Platform admin,
+                    }
+                  action: platform.tenant_created
+                  targetTenantId: 00000000-0000-7000-8000-00000000000a
+                  requestId: 01JEXAMPLE0000000000000012
+                  details: {}
+              page: { limit: 25, nextCursor: null }

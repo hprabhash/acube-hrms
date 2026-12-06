@@ -1,0 +1,49 @@
+# API examples and demo data
+
+- **Status:** Approved by the project owner, 2026-12-06
+- **Related:** [README.md](README.md), `db/tests/_fixtures.sql`, `db/tests/06_project_billing.sql`
+
+Every example in the contract uses the two synthetic test companies from the database tests: **Tenant A** (employee ID prefix `ATS`) and **Tenant B** (`TBX`). No production seeders exist yet. The contract check (`openapi/scripts/check-contract.mjs`) fails if an example uses an ID that is not in the database fixtures or in the register below, an email outside `tenant-a.example`, `tenant-b.example` or `platform.example`, or an employee ID outside `ATS-` and `TBX-`.
+
+## Records from the database fixtures
+
+| ID ending                          | Record                                                                  | Source                   |
+| ---------------------------------- | ----------------------------------------------------------------------- | ------------------------ |
+| `…00000000000a` / `…00000000000b`  | Tenant A Pvt Ltd (`ATS`), Tenant B Pvt Ltd (`TBX`)                      | `_fixtures.sql`          |
+| `…0000000000a1`                    | User Asha A, `asha@tenant-a.example`                                    | `_fixtures.sql`          |
+| `…0000000000a2` to `…0000000000a4` | Branch HQ "Head office A", department Engineering, designation Engineer | `_fixtures.sql`          |
+| `…0000000000a5`                    | Employee `ATS-000001` Asha A, joined 2026-01-05                         | `_fixtures.sql`          |
+| `…0000000000a6`                    | Asha's session                                                          | `_fixtures.sql`          |
+| `…0000000000a7` to `…0000000000a9` | Client CL1, billable project P1, Asha's billable 50% assignment         | `06_project_billing.sql` |
+
+Rates of 1500.00 INR from 2026-05-01 and 1800.00 INR from 2026-10-01 on that assignment also come from `06_project_billing.sql`; their IDs are registered below because the test lets the database generate them.
+
+## Example-only records
+
+These records appear in examples but not in the database fixtures. Values are deliberately synthetic (for example "Example holiday", IFSC `TEST0000001`). **Prompt 07's demo-data seeders must create each of them with these IDs and values**, so that examples, seeded data and API tests agree.
+
+| ID                                     | Record                              | Values used in examples                                          |
+| -------------------------------------- | ----------------------------------- | ---------------------------------------------------------------- |
+| `00000000-0000-7000-8000-0000000000c1` | Asha's trusted browser              | created 2026-12-01, expires 2026-12-31                           |
+| `00000000-0000-7000-8000-0000000000c2` | Asha's bank account                 | holder Asha A, last 4 digits `4321`, IFSC `TEST0000001`, primary |
+| `00000000-0000-7000-8000-0000000000c3` | Holiday                             | "Example holiday", 2026-01-26, in calendar `…c5`                 |
+| `00000000-0000-7000-8000-0000000000c4` | Notification to Asha                | type `holiday_calendar.published`, email delivered               |
+| `00000000-0000-7000-8000-0000000000c5` | Organization-wide holiday calendar  | year 2026                                                        |
+| `00000000-0000-7000-8000-0000000000c6` | System role `employee`              | from the default role set                                        |
+| `00000000-0000-7000-8000-0000000000c7` | Asha's grant of the `employee` role | all branches                                                     |
+| `00000000-0000-7000-8000-0000000000c8` | Asha's first position               | from 2026-01-05 at HQ, Engineering, Engineer                     |
+| `00000000-0000-7000-8000-0000000000c9` | Example position change             | from 2026-07-01                                                  |
+| `00000000-0000-7000-8000-0000000000ca` | Employee document                   | type `example_document`                                          |
+| `00000000-0000-7000-8000-0000000000cb` | File                                | `example.pdf`, 1024 bytes                                        |
+| `00000000-0000-7000-8000-0000000000cc` | Approval request                    | type `example.request` (no real request types exist yet)         |
+| `00000000-0000-7000-8000-0000000000cd` | Its first step                      |                                                                  |
+| `00000000-0000-7000-8000-0000000000ce` | User "Example approver" in Tenant A |                                                                  |
+| `00000000-0000-7000-8000-0000000000cf` | Audit export operation              |                                                                  |
+| `00000000-0000-7000-8000-0000000000d0` | Audit event                         | `employee.updated` on Asha's record                              |
+| `00000000-0000-7000-8000-0000000000d1` | Rate 1500.00 INR                    | 2026-05-01 to 2026-10-01                                         |
+| `00000000-0000-7000-8000-0000000000d2` | Rate 1800.00 INR                    | from 2026-10-01                                                  |
+| `00000000-0000-7000-8000-0000000000d3` | Export result file                  |                                                                  |
+| `00000000-0000-7000-8000-0000000000e1` | Platform admin                      | `admin@platform.example`                                         |
+| `00000000-0000-7000-8000-0000000000e2` | Platform audit event                | `platform.tenant_created` for Tenant A                           |
+
+Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

@@ -1,0 +1,101 @@
+# Billing rates (PRJ-007, BR-PRJ-001), behind projects.billing.view and
+# projects.billing.manage. Income (PRJ-008) is reserved until timesheets exist
+# (BR-TIM-001).
+Money:
+  type: object
+  required: [amount, currency]
+  properties:
+    amount:
+      type: string
+      pattern: '^\d{1,10}(\.\d{1,2})?$'
+      description: Exact decimal as a string. Must be greater than zero.
+    currency:
+      type: string
+      pattern: "^[A-Z]{3}$"
+      description: ISO 4217 code.
+AssignmentRate:
+  type: object
+  required: [id, effectiveFrom, effectiveTo, hourlyRate]
+  properties:
+    id:
+      type: string
+      format: uuid
+    effectiveFrom:
+      type: string
+      format: date
+    effectiveTo:
+      type: [string, "null"]
+      format: date
+      description: Exclusive end date, or null for the rate in force now.
+    hourlyRate:
+      $ref: "#/Money"
+AssignmentRateList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/AssignmentRate"
+AssignmentRateCreate:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, hourlyRate]
+  description: >-
+    Sets a rate from a date. The open rate, if any, ends on that date. A rate that would overlap a
+    later rate returns 409. Only billable assignments can have rates.
+  properties:
+    effectiveFrom:
+      type: string
+      format: date
+    hourlyRate:
+      $ref: "#/Money"
+ProjectRateLine:
+  type: object
+  required: [assignmentId, employee, hourlyRate]
+  properties:
+    assignmentId:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    hourlyRate:
+      description: Rate in force on the date, or null when a billable assignment has no rate.
+      oneOf:
+        - $ref: "#/Money"
+        - type: "null"
+ProjectRateList:
+  type: object
+  required: [onDate, data]
+  properties:
+    onDate:
+      type: string
+      format: date
+    data:
+      type: array
+      items:
+        $ref: "#/ProjectRateLine"
+MissingRate:
+  type: object
+  required: [assignmentId, projectId, employeeId]
+  properties:
+    assignmentId:
+      type: string
+      format: uuid
+    projectId:
+      type: string
+      format: uuid
+    employeeId:
+      type: string
+      format: uuid
+MissingRateList:
+  type: object
+  required: [onDate, data]
+  properties:
+    onDate:
+      type: string
+      format: date
+    data:
+      type: array
+      items:
+        $ref: "#/MissingRate"

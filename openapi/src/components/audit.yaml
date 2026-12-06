@@ -1,0 +1,100 @@
+# Append-only audit log (AUD-001): read and export only, never changed or
+# deleted through the API. Retention waits for BR-DATA-001 (AUD-002).
+AuditEvent:
+  type: object
+  required:
+    [id, occurredAt, actor, action, entityType, entityId, requestId, details]
+  properties:
+    id:
+      type: string
+      format: uuid
+    occurredAt:
+      type: string
+      format: date-time
+    actor:
+      type: object
+      required: [type, user]
+      properties:
+        type:
+          type: string
+          enum: [user, system, platform]
+        user:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/UserRef"
+            - type: "null"
+    action:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    entityType:
+      type: string
+      pattern: "^[a-z][a-z_]{1,49}$"
+    entityId:
+      type: [string, "null"]
+      format: uuid
+    requestId:
+      type: [string, "null"]
+    details:
+      type: object
+      description: Event-specific fields. Never contains passwords, tokens or full account numbers.
+AuditEventPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/AuditEvent"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+AuditExportRequest:
+  type: object
+  additionalProperties: false
+  required: [from, to]
+  description: Export limits (RPT-004) are not decided yet.
+  properties:
+    from:
+      type: string
+      format: date-time
+    to:
+      type: string
+      format: date-time
+    action:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    entityType:
+      type: string
+      pattern: "^[a-z][a-z_]{1,49}$"
+Operation:
+  type: object
+  description: A background job started by an API call (ADR-009), visible only to the user who started it.
+  required: [id, kind, status, createdAt, completedAt, result, error]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [audit_export]
+    status:
+      type: string
+      enum: [queued, running, succeeded, failed]
+    createdAt:
+      type: string
+      format: date-time
+    completedAt:
+      type: [string, "null"]
+      format: date-time
+    result:
+      description: For a successful export, the file to download.
+      oneOf:
+        - type: object
+          required: [fileId]
+          properties:
+            fileId:
+              type: string
+              format: uuid
+        - type: "null"
+    error:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Problem"
+        - type: "null"

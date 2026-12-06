@@ -4,3 +4,6 @@ docs/reference/
 # Reformatting them would break the hashes in skills-lock.json.
 .claude/skills/
 skills-lock.json
+
+# Generated from openapi/openapi.yaml; formatting it would break the reproducibility check.
+packages/api-client/src/generated/

@@ -1,0 +1,89 @@
+# Approval engine without routes (APR-001, APR-002, APR-006). Requests are
+# created by the modules that need approval; routes wait for BR-APR-001, and
+# every module that would create requests today is blocked, so request types
+# are open strings.
+ApprovalStep:
+  type: object
+  required: [id, stepNumber, approver, status, decidedAt, decidedBy, comment]
+  properties:
+    id:
+      type: string
+      format: uuid
+    stepNumber:
+      type: integer
+      minimum: 1
+      maximum: 20
+    approver:
+      $ref: "./common.yaml#/schemas/UserRef"
+    status:
+      type: string
+      enum: [pending, approved, rejected, skipped]
+    decidedAt:
+      type: [string, "null"]
+      format: date-time
+    decidedBy:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/UserRef"
+        - type: "null"
+    comment:
+      type: [string, "null"]
+ApprovalRequest:
+  type: object
+  required:
+    [
+      id,
+      requestType,
+      subjectId,
+      status,
+      requestedBy,
+      submittedAt,
+      decidedAt,
+      steps,
+    ]
+  properties:
+    id:
+      type: string
+      format: uuid
+    requestType:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    subjectId:
+      type: string
+      format: uuid
+      description: The record the request is about, in the module named by `requestType`.
+    status:
+      type: string
+      enum: [pending, approved, rejected, cancelled]
+    requestedBy:
+      $ref: "./common.yaml#/schemas/UserRef"
+    submittedAt:
+      type: string
+      format: date-time
+    decidedAt:
+      type: [string, "null"]
+      format: date-time
+    steps:
+      type: array
+      items:
+        $ref: "#/ApprovalStep"
+ApprovalRequestPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/ApprovalRequest"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+ApprovalDecision:
+  type: object
+  additionalProperties: false
+  required: [decision]
+  properties:
+    decision:
+      type: string
+      enum: [approve, reject]
+    comment:
+      type: string
+      maxLength: 2000

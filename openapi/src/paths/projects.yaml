@@ -1,0 +1,491 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+# Example records from db/tests/06_project_billing.sql (client CL1, project P1, assignment).
+_clientA: &clientA
+  id: 00000000-0000-7000-8000-0000000000a7
+  code: CL1
+  name: Client one
+  status: active
+_projectA: &projectA
+  id: 00000000-0000-7000-8000-0000000000a8
+  code: P1
+  name: P
+  description: null
+  client:
+    { id: 00000000-0000-7000-8000-0000000000a7, code: CL1, name: Client one }
+  manager: null
+  billable: true
+  estimatedHours: null
+  startDate: "2026-05-01"
+  endDate: null
+  status: active
+_assignmentA: &assignmentA
+  id: 00000000-0000-7000-8000-0000000000a9
+  project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: P }
+  employee:
+    {
+      id: 00000000-0000-7000-8000-0000000000a5,
+      employeeCode: ATS-000001,
+      displayName: Asha A,
+    }
+  startDate: "2026-05-01"
+  endDate: null
+  allocationPercent: "50.00"
+  billable: true
+  roleOnProject: null
+_projectParam: &projectParam
+  - name: projectId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_masterView: &masterView
+  permission: projects.master.view
+  scopes: [project, all]
+  resourceCheck: Projects of the caller's organization; with project scope, only projects the caller manages.
+_masterManage: &masterManage
+  permission: projects.master.manage
+  scopes: [project, all]
+  resourceCheck: With project scope, only projects the caller manages; clients need all scope to create or change.
+_assignView: &assignView
+  permission: projects.assignments.view
+  scopes: [team, project, all]
+  resourceCheck: Assignments of direct reports (team), of projects the caller manages (project), or all.
+_assignManage: &assignManage
+  permission: projects.assignments.manage
+  scopes: [project, all]
+  resourceCheck: The project must be managed by the caller (project) or any (all); the employee must be in the same organization.
+
+clients:
+  get:
+    operationId: listClients
+    tags: [Projects]
+    summary: Clients
+    description: Clients (PRJ-001).
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/common.yaml#/schemas/ActiveStatus"
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Clients.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/ClientPage"
+            example:
+              data: [*clientA]
+              page: { limit: 25, nextCursor: null }
+  post:
+    operationId: createClient
+    tags: [Projects]
+    summary: Create a client
+    description: Codes are unique within the organization.
+    security: *unsafe
+    x-acube-authorization: *masterManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: client.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/ClientCreate"
+          example:
+            code: CL1
+            name: Client one
+    responses:
+      <<: *guarded
+      "201":
+        description: Created.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Client"
+            example: *clientA
+      "409": *r409
+      "422": *r422
+
+client:
+  parameters:
+    - name: clientId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateClient
+    tags: [Projects]
+    summary: Change a client
+    description: The code cannot change.
+    security: *unsafe
+    x-acube-authorization: *masterManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: client.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/ClientPatch"
+          example:
+            name: Client one
+    responses:
+      <<: *guarded
+      "200":
+        description: Updated.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Client"
+            example: *clientA
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+projects:
+  get:
+    operationId: listProjects
+    tags: [Projects]
+    summary: Projects
+    description: Projects (PRJ-002). Never includes billing rates.
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/projects.yaml#/ProjectStatus"
+      - name: clientId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: billable
+        in: query
+        schema:
+          type: boolean
+      - name: sort
+        in: query
+        schema:
+          type: string
+          enum: [code, -code, startDate, -startDate]
+          default: code
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Projects.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/ProjectPage"
+            example:
+              data: [*projectA]
+              page: { limit: 25, nextCursor: null }
+      "422": *r422
+  post:
+    operationId: createProject
+    tags: [Projects]
+    summary: Create a project
+    description: New projects are not billable unless `billable` is true (owner decision, 2026-12-05).
+    security: *unsafe
+    x-acube-authorization: *masterManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: project.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/ProjectCreate"
+          example:
+            clientId: 00000000-0000-7000-8000-0000000000a7
+            code: P1
+            name: P
+            startDate: "2026-05-01"
+            billable: true
+    responses:
+      <<: *guarded
+      "201":
+        description: Created.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Project"
+            example: *projectA
+      "409": *r409
+      "422": *r422
+
+project:
+  parameters: *projectParam
+  get:
+    operationId: getProject
+    tags: [Projects]
+    summary: A project
+    description: Never includes billing rates.
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The project.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Project"
+            example: *projectA
+      "404": *r404
+  patch:
+    operationId: updateProject
+    tags: [Projects]
+    summary: Change a project
+    description: Status values are `active`, `on_hold` and `closed`. The code and client cannot change.
+    security: *unsafe
+    x-acube-authorization: *masterManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: project.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/ProjectPatch"
+          example:
+            status: on_hold
+    responses:
+      <<: *guarded
+      "200":
+        description: Updated.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Project"
+            example:
+              <<: *projectA
+              status: on_hold
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+project-assignments:
+  parameters: *projectParam
+  get:
+    operationId: listProjectAssignments
+    tags: [Projects]
+    summary: Project assignments
+    description: Who is assigned, with allocation and billability (PRJ-003). Never includes rates.
+    x-acube-authorization: *assignView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: onDate
+        in: query
+        description: Only assignments in force on this date.
+        schema:
+          type: string
+          format: date
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Assignments.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/AssignmentPage"
+            example:
+              data: [*assignmentA]
+              page: { limit: 25, nextCursor: null }
+      "404": *r404
+      "422": *r422
+  post:
+    operationId: createAssignment
+    tags: [Projects]
+    summary: Assign an employee
+    description: >-
+      `billable` is required (BR-PRJ-001). Overlapping assignments of the same employee to the same
+      project return 409. Total allocation across projects is not limited here.
+    security: *unsafe
+    x-acube-authorization: *assignManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: project.assignment_created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/AssignmentCreate"
+          example:
+            employeeId: 00000000-0000-7000-8000-0000000000a5
+            startDate: "2026-05-01"
+            allocationPercent: "50.00"
+            billable: true
+    responses:
+      <<: *guarded
+      "201":
+        description: Assigned.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Assignment"
+            example: *assignmentA
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+project-assignment:
+  parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: assignmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateAssignment
+    tags: [Projects]
+    summary: Change an assignment
+    description: End date, allocation, billability or role. Changing billability does not change existing rates.
+    security: *unsafe
+    x-acube-authorization: *assignManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: project.assignment_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/AssignmentPatch"
+          example:
+            endDate: "2026-12-31"
+    responses:
+      <<: *guarded
+      "200":
+        description: Updated.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/Assignment"
+            example:
+              <<: *assignmentA
+              endDate: "2026-12-31"
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428

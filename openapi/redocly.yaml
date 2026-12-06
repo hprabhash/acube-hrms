@@ -1,0 +1,25 @@
+# Redocly lint configuration for the ACUBE HRMS API contract (ADR-006).
+# ACUBE-specific rules (authorization, tenant context, billing, examples
+# from the test companies) are in scripts/check-contract.mjs.
+extends:
+  - recommended-strict
+rules:
+  info-license: off
+  operation-4xx-problem-details-rfc7807: error
+  no-invalid-media-type-examples:
+    severity: error
+    allowAdditionalProperties: false
+  no-invalid-parameter-examples: error
+  no-invalid-schema-examples: error
+  no-unused-components: error
+  no-required-schema-properties-undefined: error
+  no-schema-type-mismatch: error
+  no-enum-type-mismatch: error
+  component-name-unique: error
+  array-parameter-serialization:
+    severity: error
+    in: [query]
+  security-defined: error
+  tag-description: error
+  operation-description: error
+  paths-kebab-case: error

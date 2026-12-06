@@ -1,0 +1,222 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_operationA: &operationA
+  id: 00000000-0000-7000-8000-0000000000cf
+  kind: audit_export
+  status: queued
+  createdAt: "2026-12-06T06:00:00Z"
+  completedAt: null
+  result: null
+  error: null
+
+audit-events:
+  get:
+    operationId: listAuditEvents
+    tags: [Audit]
+    summary: Audit log
+    description: >-
+      Append-only; the API offers no way to change or delete events (AUD-001). Retention waits for
+      BR-DATA-001. Newest first.
+    x-acube-authorization:
+      permission: audit.view
+      scopes: [all]
+      resourceCheck: Events of the caller's organization only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: action
+        in: query
+        schema:
+          type: string
+          pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+      - name: entityType
+        in: query
+        schema:
+          type: string
+          pattern: "^[a-z][a-z_]{1,49}$"
+      - name: entityId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: actorUserId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Events.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/audit.yaml#/AuditEventPage"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000d0
+                  occurredAt: "2026-12-06T05:30:00Z"
+                  actor:
+                    type: user
+                    user:
+                      {
+                        id: 00000000-0000-7000-8000-0000000000a1,
+                        displayName: Asha A,
+                      }
+                  action: employee.updated
+                  entityType: employee
+                  entityId: 00000000-0000-7000-8000-0000000000a5
+                  requestId: 01JEXAMPLE0000000000000011
+                  details: { fields: [preferredName] }
+              page: { limit: 25, nextCursor: null }
+      "422": *r422
+
+audit-exports:
+  post:
+    operationId: startAuditExport
+    tags: [Audit]
+    summary: Export the audit log
+    description: Starts a background export to CSV (ADR-009). Poll the operation; the result is a file to download.
+    security: *unsafe
+    x-acube-authorization:
+      permission: audit.export
+      scopes: [all]
+      resourceCheck: Events of the caller's organization only.
+    x-acube-rate-limit: export
+    x-acube-sensitivity: personal
+    x-acube-audit: audit.export_started
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/audit.yaml#/AuditExportRequest"
+          example:
+            from: "2026-12-01T00:00:00Z"
+            to: "2026-12-06T00:00:00Z"
+    responses:
+      <<: *guarded
+      "202":
+        description: Started. `Location` points at the operation.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Location:
+            $ref: "../components/common.yaml#/headers/Location"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/audit.yaml#/Operation"
+            example: *operationA
+      "422": *r422
+
+operation:
+  parameters:
+    - name: operationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getOperation
+    tags: [Audit]
+    summary: Background operation status
+    description: Status of a background operation started by the caller.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only operations the caller started; others return 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Status.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/audit.yaml#/Operation"
+            example:
+              <<: *operationA
+              status: succeeded
+              completedAt: "2026-12-06T06:01:00Z"
+              result: { fileId: 00000000-0000-7000-8000-0000000000d3 }
+      "404": *r404

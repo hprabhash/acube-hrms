@@ -1,0 +1,267 @@
+# Clients, projects and assignments (PRJ-001 to PRJ-004, PRJ-007 flags only).
+# No billing rate or income ever appears here: rates are on the billing
+# endpoints only (BR-PRJ-001).
+Client:
+  type: object
+  required: [id, code, name, status]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      $ref: "./organization.yaml#/OrgCode"
+    name:
+      type: string
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+ClientCreate:
+  type: object
+  additionalProperties: false
+  required: [code, name]
+  properties:
+    code:
+      $ref: "./organization.yaml#/OrgCode"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+ClientPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+ClientPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Client"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+ProjectStatus:
+  type: string
+  enum: [active, on_hold, closed]
+  description: Approved by the owner on 2026-12-05.
+Project:
+  type: object
+  required:
+    [
+      id,
+      code,
+      name,
+      description,
+      client,
+      manager,
+      billable,
+      estimatedHours,
+      startDate,
+      endDate,
+      status,
+    ]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      $ref: "./organization.yaml#/OrgCode"
+    name:
+      type: string
+    description:
+      type: [string, "null"]
+    client:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    manager:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    billable:
+      type: boolean
+    estimatedHours:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Hours"
+        - type: "null"
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: [string, "null"]
+      format: date
+    status:
+      $ref: "#/ProjectStatus"
+ProjectCreate:
+  type: object
+  additionalProperties: false
+  required: [clientId, code, name, startDate]
+  properties:
+    clientId:
+      type: string
+      format: uuid
+    code:
+      $ref: "./organization.yaml#/OrgCode"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    description:
+      type: string
+      maxLength: 4000
+    managerEmployeeId:
+      type: string
+      format: uuid
+    billable:
+      type: boolean
+      default: false
+      description: New projects are not billable unless stated (owner decision, 2026-12-05).
+    estimatedHours:
+      $ref: "./common.yaml#/schemas/Hours"
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
+ProjectPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 200
+    description:
+      type: [string, "null"]
+      maxLength: 4000
+    managerEmployeeId:
+      type: [string, "null"]
+      format: uuid
+    billable:
+      type: boolean
+    estimatedHours:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Hours"
+        - type: "null"
+    endDate:
+      type: [string, "null"]
+      format: date
+    status:
+      $ref: "#/ProjectStatus"
+ProjectPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Project"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+Assignment:
+  type: object
+  required:
+    [
+      id,
+      project,
+      employee,
+      startDate,
+      endDate,
+      allocationPercent,
+      billable,
+      roleOnProject,
+    ]
+  properties:
+    id:
+      type: string
+      format: uuid
+    project:
+      type: object
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: [string, "null"]
+      format: date
+      description: Inclusive end date, or null if open-ended.
+    allocationPercent:
+      $ref: "./common.yaml#/schemas/Percent"
+    billable:
+      type: boolean
+      description: Per-assignment billability (BR-PRJ-001).
+    roleOnProject:
+      type: [string, "null"]
+AssignmentCreate:
+  type: object
+  additionalProperties: false
+  required: [employeeId, startDate, allocationPercent, billable]
+  description: One employee cannot have overlapping assignments on the same project.
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
+    allocationPercent:
+      $ref: "./common.yaml#/schemas/Percent"
+    billable:
+      type: boolean
+      description: Required; there is no default for assignments (BR-PRJ-001).
+    roleOnProject:
+      type: string
+      maxLength: 100
+AssignmentPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    endDate:
+      type: [string, "null"]
+      format: date
+    allocationPercent:
+      $ref: "./common.yaml#/schemas/Percent"
+    billable:
+      type: boolean
+    roleOnProject:
+      type: [string, "null"]
+      maxLength: 100
+AssignmentPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Assignment"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
