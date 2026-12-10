@@ -911,3 +911,20 @@ Interpretations and defaults:
 7. **The "keep me signed in" cookie lasts until the session's absolute expiry.** Otherwise the cookie is a browser-session cookie. DEFAULT.
 8. **The assertion lifetime is the approved `assertion_max_seconds` of 60 (A6).** The trusted-device cookie arrives with W4, so sign-in passes none yet.
 9. **Strict handlers get the request and writer through `httpx.Exchange`** (a strict middleware in `api.Routes`), because sign-in needs the client address and user agent and sets two cookies. DEFAULT.
+
+## IMP-049 — S2 W3: session middleware, getSession and signOut (2026-12-10); DEFAULT and INTERPRETATION
+
+`authn.withSession` is the session middleware the authenticated operations share. `getSession` and `signOut` are served.
+1. **Order:**
+   1. the cookie;
+   2. for an unsafe operation, the CSRF token: exactly one `X-CSRF-Token` equal to the session-derived HMAC, checked before any database work (`session.ValidCSRF`, shared with `RequireCSRF`);
+   3. the binding (`bind_session`);
+   4. the per-session rate limit, keyed on the bound session ID, so a forged cookie never creates counters;
+   5. the operation.
+
+   DEFAULT.
+2. **Refusals:** no cookie, or a cookie naming no valid session (unknown, revoked or expired, a disabled user, a suspended company), is the one 401 `unauthenticated`, and the stale cookie is cleared. A bad CSRF token is 403 `forbidden`. Database errors stay a generic 500, never a 401. INTERPRETATION of the contract.
+3. **Activity (sliding idle expiry):** the design calls `app_touch_session` "only when the expiry is older than half the idle window, and then commits". The API cannot see whether the user is privileged, so it compares the remaining idle time with half of the company's *longer* idle window. That touches at least as often as the design requires, never less, and `app_touch_session` applies the user's own window and caps the expiry at the absolute expiry. A write operation touches inside its own transaction. A read touches in a separate short committed transaction, and only when due; if that touch fails, the read still succeeds and a warning is logged. INTERPRETATION.
+4. **Sign-out** writes `auth.signed_out` (entity `session`) as the bound user, then revokes only the calling session, in one transaction, and clears the cookie. DEFAULT.
+5. **Location:** the middleware lives in `internal/authn` while every authenticated operation does; it moves to a shared package when a second module needs it. DEFAULT.
+

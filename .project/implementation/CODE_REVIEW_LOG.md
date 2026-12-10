@@ -139,3 +139,17 @@ A real Codex run (codex-rescue, read-only, foreground). It reported no critical 
 | 2 | Partially fixed: Go trimmed all Unicode whitespace, while `btrim` trims spaces only, and Go's and PostgreSQL's case tables can differ | **Valid** | Trim spaces only; fold case to one representative per Unicode fold orbit, a superset of what PostgreSQL equates (stricter is the safe direction). `TestIdentifierScopesMatchTheLookup` was red first (the tab case); the `ToLower` mutant is killed by the Greek sigma case |
 | 3 | Unchanged; Codex saw no better mitigation within the approved design (a non-tenant audit path would need a new design) | Agreed | KL-47 stays |
 
+## CX-S2W3-1: Codex read-only review of S2 W3 (sessions)
+
+A real Codex run. It reported no critical or high findings. It found these sound: binding before tenant data, the per-session limit scope, the touch cap at the absolute expiry, and audit and revocation in one transaction.
+
+| # | Severity | Finding | Assessment | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | CSRF was checked before the binding, so a dead session with a bad CSRF header got 403, not the one 401 | **Valid** | On a CSRF failure, a bind-only check: a dead session gets 401 with the cookie cleared, a live one 403, and nothing is changed. The test was red first, then green |
+| 2 | Low | An empty session cookie was not cleared | **Valid** | `session.Present`; the test was red first, then green |
+| — | Test gap | The race test ignored the racing reads' responses | **Valid** | Each racing read must be 200 or 401 |
+
+## CX-S2W3-2: Codex re-review of the W3 fixes
+
+Findings 1 and 2: **fixed** (confirmed by inspection). The interleaved timing test was confirmed by inspection: same 2x bounds, and it still fails if the dummy verification is skipped (the mutant was killed locally too). No new defects. Codex gave no explicit verdict on the strengthened race test; it is covered by the local run.
+

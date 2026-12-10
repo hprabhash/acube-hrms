@@ -93,3 +93,8 @@ Requirement → source → implementation → tests → review → status. A row
 | Database decides the session | ADR-007 amendment 1 | single-use assertion consumed by `auth_sign_in` | `TestACorrectPasswordSignsIn`; refusal tests |
 | Session cookie | ADR-007 | `__Host-`, Secure, HttpOnly, SameSite=Lax; challenge cookie only for two-step | cookie assertions in the integration tests |
 | Tenant isolation | ADR-008 | session body read under the new session's binding | `TestASessionBelongsToItsOwnCompany` |
+| Session authentication | ADR-007; contract | `authn.withSession`: cookie, then CSRF, then bind, then per-session limit | `TestNoValidSessionIsUnauthenticated`; `TestSignOutWithADeadSessionIsUnauthenticated` |
+| CSRF on unsafe operations | ADR-007 | `session.ValidCSRF`: exactly one header equal to the session-derived HMAC | `TestSignOut` |
+| Sliding idle expiry, capped at absolute | TENANT_CONTEXT_DESIGN §8 | `db.TouchDue` and `app_touch_session`, committed | `TestGetSessionReturnsTheCallersSession`; `TestAFreshSessionIsNotTouchedOnEveryRead` |
+| Sign-out revokes only the caller, audited | ADR-007; Gate 1 F2 | `auth.signed_out` and `app_sign_out` in one transaction | `TestSignOut`; `TestSignOutRacesReads` |
+| Per-session rate limits | D7 P4 (owner) | standard-read and standard-write, keyed on the bound session | `TestSessionReadsAreRateLimitedPerSession` |

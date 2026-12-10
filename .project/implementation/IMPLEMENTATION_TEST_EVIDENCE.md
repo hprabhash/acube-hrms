@@ -467,3 +467,14 @@ P09 review fixes (CX-P09-3):
 | Unit merge test | `go test ./internal/platform/db` | found a real defect: a branch-scoped grant with no branches produced `branchIds: null` (a contract violation); fixed |
 | Codex CX-S2W2 fixes | `TestTheIdentifierLimitCannotBeSidestepped` | red (identifier not counted while the address was blocked), then green; the employee-ID case mutant killed |
 | Gates | `bash db/scripts/test.sh`; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast` | all passed |
+
+## S2 W3 — session middleware, getSession and signOut (IMP-049), 2026-12-10
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | `go test -tags integration -run 'GetSession\|NoValidSession\|SignOut\|PerSession\|Outage' ./internal/authn` | 6 of 6 failed (operations unserved) |
+| Green | `go test -tags integration ./internal/authn` | 19 tests pass. W3 covers: the caller's session and CSRF token; activity extends a due session and leaves a fresh one alone; one 401 with the cookie cleared for no, malformed, unknown, revoked or expired sessions, a disabled user, a suspended company, a challenge cookie or an empty cookie; sign-out CSRF refusals, the revocation of only the calling session, audit and a dead token afterwards; standard-read 300 per minute per session; sign-out racing reads; an outage giving a generic 500 |
+| Mutants | targeted edits, test rerun | 10 of 10 killed: CSRF check, cookie clearing, the rate-limit check and its per-session scope, the read touch, the touch threshold both ways, sign-out audit, revocation and cookie clearing |
+| Codex CX-S2W3 fixes | `TestSignOutWithADeadSessionIsUnauthenticated` | red (403 for dead sessions; empty cookie not cleared), then green |
+| Flake fix | `go test ./...` (full parallelism) | `TestRefusalsCostAVerification` failed once under load (60 ms against 147 ms). It now interleaves samples with the same 2x bounds; 3 full runs pass, and the skipped-dummy mutant is still killed |
+| Gates | `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast` | all passed. The database suite was not rerun because no migration changed |

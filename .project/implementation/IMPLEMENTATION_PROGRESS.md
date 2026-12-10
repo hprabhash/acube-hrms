@@ -35,3 +35,4 @@
 
 - The owner accepted 64 MiB / 3 passes as the provisional Argon2id default; the 100 ms target is unverified (IMP-047 addendum, KL-45).
 - W2 password sign-in is served end to end (IMP-048): rate limits, timing-equal refusals, one generic 401, lockout and audit, a session or two-step challenge, and the session body under the company's binding. Codex found three issues: two were fixed test-first, one is an accepted residual (KL-47). Next: W3 (session middleware, `getSession`, sign-out).
+- W3 is served (IMP-049): session middleware, `getSession` and `signOut`. Codex found a 403 for dead sessions and an uncleared empty cookie; both were fixed test-first. A timing-test flake was fixed without loosening its bounds. Next: W4 (two-step and the trusted-device cookie).
