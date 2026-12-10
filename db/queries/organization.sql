@@ -1,9 +1,21 @@
 -- Branches, departments, designations and holiday calendars (ORG, HR-015).
 
 -- name: CreateBranch :one
-INSERT INTO branches (tenant_id, code, name, city, state)
-VALUES (@tenant_id, @code, @name, sqlc.narg(city), sqlc.narg(state))
-RETURNING *;
+-- Gate 1 F3: the only branch creation path (contract createBranch). The database checks the
+-- binding and organization.structure.manage (scope all, two-step rule), takes the company
+-- from the binding, always starts the branch active, maps an invalid code to 22023 and a
+-- duplicate code to 23505 (409), and audits branch.created. acube_app has no INSERT.
+SELECT * FROM app.app_create_branch(@code::text, @name::text, sqlc.narg(city)::text, sqlc.narg(state)::text);
+
+-- name: UpdateBranch :one
+-- R3-F1: the only branch change path (contract updateBranch). Pass the branch's name,
+-- city, state and status after merging the PATCH body, and the version read with it
+-- (updated_at, the If-Match value). The database checks the binding and
+-- organization.structure.manage, keeps the branch in the bound company, allows only active
+-- and inactive, maps a stale version to ACB06 (412) and audits branch.updated. acube_app
+-- has no INSERT, UPDATE or DELETE on branches.
+SELECT * FROM app.app_update_branch(@id::uuid, @expected_updated_at::timestamptz, @name::text,
+                                    sqlc.narg(city)::text, sqlc.narg(state)::text, @status::text);
 
 -- name: ListBranches :many
 SELECT * FROM branches WHERE tenant_id = @tenant_id ORDER BY name;

@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Two-connection checks (design section 14: P7 concurrent replay, P19 concurrency, and
+# the 11.17 lock order: sign-in against a concurrent password change), and the Gate 1
+# final corrections: concurrent position changes, a stale update, and branch closure
+# against employee creation.
+# Called by db/scripts/test.sh with a freshly created, guarded test database copy that
+# already holds the committed fixtures. Each check starts two connections that use the
+# same assertion or the same challenge at the same moment; exactly one may succeed.
+# Synthetic data only.
+set -euo pipefail
+RUN_DB="$1"
+: "${PSQL_BIN:=${ACUBE_PG_BIN:-$LOCALAPPDATA/Programs/PostgreSQL/19/bin}/psql}"
+Q=("$PSQL_BIN" -X -q -v ON_ERROR_STOP=1 -h "${PGHOST:-localhost}" -p "${PGPORT:-54329}" -U "${PGUSER:-postgres}" -d "$RUN_DB")
+
+# Setup: parameters, key, an enrolled user b1, and pre-signed assertions in a table
+# acube_auth may read (the signing service's output, handed to both connections).
+{ cat db/tests/_assertions.sql; cat <<'SQL'
+INSERT INTO mfa_totp_factors (user_id, tenant_id, secret_ciphertext, confirmed_at)
+  VALUES ('00000000-0000-7000-8000-0000000000b1', '00000000-0000-7000-8000-00000000000b', decode(repeat('5c', 32), 'hex'), now());
+CREATE TABLE tc (name text PRIMARY KEY, a app.assertion, token text);
+-- Long-lived enough for the rounds below (the maximum lifetime is 120 seconds).
+INSERT INTO tc (name, a) SELECT 'replay' || n, pg_temp.asrt('00000000-0000-7000-8000-0000000000a1', 'password', pg_temp.pw_cv('00000000-0000-7000-8000-0000000000a1'), 'sign_in', '-', 'test1', 0, 110)
+  FROM generate_series(1, 5) n;
+-- For the race check: user a1 (not enrolled) signs in with the password version current now.
+INSERT INTO tc (name, a) SELECT 'race' || n, pg_temp.asrt('00000000-0000-7000-8000-0000000000a1', 'password', pg_temp.pw_cv('00000000-0000-7000-8000-0000000000a1'), 'sign_in', '-', 'test1', 0, 110)
+  FROM generate_series(1, 1) n;
+GRANT SELECT ON tc TO acube_auth;
+SQL
+} | "${Q[@]}" >/dev/null
+
+OUT=$(mktemp -d)
+trap 'rm -rf "$OUT"' EXIT
+failed=0
+for n in 1 2 3 4 5; do
+  # P7: the same assertion presented on two connections at once.
+  for c in 1 2; do
+    PGOPTIONS="-c role=acube_auth" "${Q[@]}" -At \
+      -c "BEGIN" \
+      -c "SELECT count(*) FROM app.auth_sign_in((SELECT a FROM tc WHERE name = 'replay$n'), false, NULL, NULL, NULL)" \
+      -c "SELECT pg_sleep(0.5)" -c "COMMIT" > "$OUT/$n.$c.out" &
+  done
+  wait
+  total=$(cat "$OUT/$n".*.out | grep -E '^[0-9]+$' | awk '{s+=$1} END {print s+0}')
+  rm -f "$OUT/$n".*.out
+  if [ "$total" != 1 ]; then echo "     FAIL concurrent replay round $n: $total sessions"; failed=1; fi
+
+  # P19: two connections complete one challenge, each with its own valid assertion.
+  "${Q[@]}" -At <<SQL >/dev/null
+\i db/tests/_assertions_fns.sql
+SET ROLE acube_auth;
+SELECT challenge_token AS ct FROM app.auth_sign_in(pg_temp.asrt('00000000-0000-7000-8000-0000000000b1', 'password', pg_temp.pw_cv('00000000-0000-7000-8000-0000000000b1'), 'sign_in', '-'), false, NULL, NULL, NULL) \gset
+SELECT challenge_id AS cid FROM app.auth_two_step_context(:'ct') \gset
+RESET ROLE;
+INSERT INTO tc (name, token, a) VALUES
+  ('chal${n}a', :'ct', pg_temp.asrt('00000000-0000-7000-8000-0000000000b1', 'totp', pg_temp.totp_cv('00000000-0000-7000-8000-0000000000b1'), 'two_step', :'cid' || ':' || (6000 + 2 * $n), 'test1', 0, 110)),
+  ('chal${n}b', :'ct', pg_temp.asrt('00000000-0000-7000-8000-0000000000b1', 'totp', pg_temp.totp_cv('00000000-0000-7000-8000-0000000000b1'), 'two_step', :'cid' || ':' || (6001 + 2 * $n), 'test1', 0, 110));
+SQL
+  for c in a b; do
+    PGOPTIONS="-c role=acube_auth" "${Q[@]}" -At \
+      -c "BEGIN" \
+      -c "SELECT count(*) FROM app.auth_complete_two_step((SELECT token FROM tc WHERE name = 'chal$n$c'), (SELECT a FROM tc WHERE name = 'chal$n$c'), false, NULL, NULL)" \
+      -c "SELECT pg_sleep(0.5)" -c "COMMIT" > "$OUT/$n.$c.out" &
+  done
+  wait
+  total=$(cat "$OUT/$n".*.out | grep -E '^[0-9]+$' | awk '{s+=$1} END {print s+0}')
+  rm -f "$OUT/$n".*.out
+  if [ "$total" != 1 ]; then echo "     FAIL concurrent challenge completion round $n: $total sessions"; failed=1; fi
+done
+
+# 11.17: connection 2 changes a1's password under the company lock and holds the
+# transaction open; connection 1 signs in with an assertion for the old password while it
+# waits. After connection 2 commits, connection 1 must see the new version: no session.
+cat > "$OUT/change.sql" <<'SQL'
+BEGIN;
+SELECT app.lock_company('00000000-0000-7000-8000-00000000000a');
+UPDATE password_credentials SET password_hash = '$argon2id$v=19$m=65536,t=3,p=4$cmFjZXNhbHRyYWNlc2FsdA$cmFjZWhhc2hyYWNlaGFzaHJhY2VoYXNo'
+ WHERE user_id = '00000000-0000-7000-8000-0000000000a1';
+SELECT pg_sleep(1.5);
+COMMIT;
+SQL
+"${Q[@]}" -At -f "$OUT/change.sql" > "$OUT/change.out" &
+sleep 0.4
+PGOPTIONS="-c role=acube_auth" "${Q[@]}" -At   -c "BEGIN"   -c "SELECT count(*) FROM app.auth_sign_in((SELECT a FROM tc WHERE name = 'race1'), false, NULL, NULL, NULL)"   -c "COMMIT" > "$OUT/race.out"
+wait
+race=$(grep -E '^[0-9]+$' "$OUT/race.out" | awk '{s+=$1} END {print s+0}')
+live=$("${Q[@]}" -At -c "SELECT count(*) FROM sessions WHERE user_id = '00000000-0000-7000-8000-0000000000a1' AND revoked_at IS NULL AND created_at > now() - interval '1 minute'")
+if [ "$race" != 0 ] || [ "$live" != 0 ]; then
+  echo "     FAIL sign-in during a password change: $race sessions returned, $live live sessions"; failed=1
+fi
+# Gate 1 final corrections (G1R-F1, G1R-F6). HR user h1 of company A manages records in
+# every branch; employee a5 holds a position in head office; branch BR2 is open.
+"${Q[@]}" <<'SQL' >/dev/null
+INSERT INTO branches (id, tenant_id, code, name) VALUES ('00000000-0000-7000-8000-000000000a12', '00000000-0000-7000-8000-00000000000a', 'BR2', 'Branch two A');
+INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', '2026-01-05',
+   '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4');
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-000000000a21', '00000000-0000-7000-8000-00000000000a', 'hr@tenant-a.example', 'HR A', 'active');
+INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES ('00000000-0000-7000-8000-000000000a27', '00000000-0000-7000-8000-00000000000a', 'hr', 'HR', false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a27', 'employees.records.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a21', '00000000-0000-7000-8000-000000000a27', true, '00000000-0000-7000-8000-000000000a21');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a21', sha256(convert_to(repeat('1', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
+UPDATE employee_id_sequences SET next_value = 2 WHERE tenant_id = '00000000-0000-7000-8000-00000000000a';
+-- Organization admin o1 (organization.structure.manage) closes branches through app_update_branch.
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-000000000a61', '00000000-0000-7000-8000-00000000000a', 'orgadmin@tenant-a.example', 'Org admin A', 'active');
+INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES ('00000000-0000-7000-8000-000000000a65', '00000000-0000-7000-8000-00000000000a', 'structure', 'Structure', false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a65', 'organization.structure.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a61', '00000000-0000-7000-8000-000000000a65', true, '00000000-0000-7000-8000-000000000a61');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a61', sha256(convert_to(repeat('6', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
+SQL
+ADMIN=(-c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('6', 64))")
+CLOSE="SELECT count(*) FROM app.app_update_branch('%s', (SELECT updated_at FROM branches WHERE id = '%s'), '%s', NULL, NULL, 'inactive')"
+HR=(-c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('1', 64))")
+EMP=00000000-0000-7000-8000-0000000000a5
+MOVE="SELECT count(*) FROM app.app_change_employee_position('$EMP', '%s', '00000000-0000-7000-8000-000000000a12', '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4', NULL)"
+
+# Two position changes for one employee at once: the second waits for the first (employee
+# lock) and then builds on it, so both succeed and the history stays one unbroken chain.
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${HR[@]}" -c "$(printf "$MOVE" 2026-07-01)" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/pos1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${HR[@]}" -c "$(printf "$MOVE" 2026-08-01)" -c "COMMIT" > "$OUT/pos2.out" 2>&1 || true
+wait
+chain=$("${Q[@]}" -At -c "SELECT string_agg(effective_from || '..' || coalesce(effective_to::text, 'now'), ',' ORDER BY effective_from) FROM employee_positions WHERE employee_id = '$EMP'")
+if [ "$chain" != "2026-01-05..2026-07-01,2026-07-01..2026-08-01,2026-08-01..now" ]; then
+  echo "     FAIL concurrent position changes: history '$chain'"; sed 's/^/       /' "$OUT"/pos*.out | head -6; failed=1
+fi
+
+# Two updates with the same version (If-Match) at once: exactly one succeeds, the other is
+# refused as stale once the first commits.
+V=$("${Q[@]}" -At -c "SELECT updated_at FROM employees WHERE id = '$EMP'")
+UPD="SELECT count(*) FROM app.app_update_employee('$EMP', '$V', '%s', NULL, 'A', NULL, 'asha@tenant-a.example', NULL, NULL, '2026-01-05')"
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${HR[@]}" -c "$(printf "$UPD" First)" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/upd1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${HR[@]}" -c "$(printf "$UPD" Second)" -c "COMMIT" > "$OUT/upd2.out" 2>&1 || true
+wait
+name=$("${Q[@]}" -At -c "SELECT first_name FROM employees WHERE id = '$EMP'")
+if [ "$name" != First ] || ! grep -q "stale" "$OUT/upd2.out"; then
+  echo "     FAIL concurrent stale update: name '$name'"; sed 's/^/       /' "$OUT"/upd*.out | head -6; failed=1
+fi
+
+# Branch closure against employee creation: connection 2 (the organization admin, through
+# app_update_branch) closes BR2 and holds the transaction open; connection 1 creates an
+# employee in BR2 meanwhile. Once connection 2 commits, connection 1 must see the closed
+# branch and create nothing.
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" -c "$(printf "$CLOSE" 00000000-0000-7000-8000-000000000a12 00000000-0000-7000-8000-000000000a12 'Branch two A')" -c "SELECT pg_sleep(1.5)" -c "COMMIT" > "$OUT/close.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${HR[@]}" -c "SELECT count(*) FROM app.app_create_employee('Race', NULL, 'Joiner', NULL, NULL, NULL, NULL, '2026-04-01', 'active', '00000000-0000-7000-8000-000000000a12', '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4', NULL)" -c "COMMIT" > "$OUT/create.out" 2>&1 || true
+wait
+created=$("${Q[@]}" -At -c "SELECT count(*) FROM employees WHERE first_name = 'Race'")
+closed=$("${Q[@]}" -At -c "SELECT status FROM branches WHERE id = '00000000-0000-7000-8000-000000000a12'")
+if [ "$created" != 0 ] || [ "$closed" != inactive ] || ! grep -q "not active" "$OUT/create.out"; then
+  echo "     FAIL employee created in a branch closed concurrently: $created created, branch $closed"; sed 's/^/       /' "$OUT/create.out" | head -4; failed=1
+fi
+# Branch closure against a position change (third review round): connection 2 (the
+# organization admin, through app_update_branch) closes head office and holds the
+# transaction open; connection 1 moves employee a5 into it meanwhile. Once connection 2
+# commits, connection 1 must see the closed branch and add no position.
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" -c "$(printf "$CLOSE" 00000000-0000-7000-8000-0000000000a2 00000000-0000-7000-8000-0000000000a2 'Head office A')" -c "SELECT pg_sleep(1.5)" -c "COMMIT" > "$OUT/close2.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${HR[@]}" -c "SELECT count(*) FROM app.app_change_employee_position('$EMP', '2026-10-01', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4', NULL)" -c "COMMIT" > "$OUT/move.out" 2>&1 || true
+wait
+moved=$("${Q[@]}" -At -c "SELECT count(*) FROM employee_positions WHERE employee_id = '$EMP' AND effective_from = '2026-10-01'")
+closed=$("${Q[@]}" -At -c "SELECT status FROM branches WHERE id = '00000000-0000-7000-8000-0000000000a2'")
+if [ "$moved" != 0 ] || [ "$closed" != inactive ] || ! grep -q "not active" "$OUT/move.out"; then
+  echo "     FAIL position added in a branch closed concurrently: $moved added, branch $closed"; sed 's/^/       /' "$OUT/move.out" | head -4; failed=1
+fi
+# Two branch updates with the same version (If-Match) at once (final branch correction):
+# exactly one succeeds, the other is refused as stale once the first commits.
+BV=$("${Q[@]}" -At -c "SELECT updated_at FROM branches WHERE id = '00000000-0000-7000-8000-0000000000a2'")
+BUPD="SELECT count(*) FROM app.app_update_branch('00000000-0000-7000-8000-0000000000a2', '$BV', '%s', NULL, NULL, 'inactive')"
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" -c "$(printf "$BUPD" 'First name')" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/bupd1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" -c "$(printf "$BUPD" 'Second name')" -c "COMMIT" > "$OUT/bupd2.out" 2>&1 || true
+wait
+bname=$("${Q[@]}" -At -c "SELECT name FROM branches WHERE id = '00000000-0000-7000-8000-0000000000a2'")
+if [ "$bname" != "First name" ] || ! grep -q "stale" "$OUT/bupd2.out"; then
+  echo "     FAIL concurrent stale branch update: name '$bname'"; sed 's/^/       /' "$OUT"/bupd*.out | head -6; failed=1
+fi
+# Gate 1 F3: two branch creations with the same code at once. The unique key makes the
+# second wait for the first: exactly one branch is created and the other is refused with
+# unique_violation (23505, the contract's 409); only one branch.created is audited.
+CRT="SELECT count(*) FROM app.app_create_branch('DUP', '%s', NULL, NULL)"
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" -c "$(printf "$CRT" 'First DUP')" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/dup1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" -c "$(printf "$CRT" 'Second DUP')" -c "COMMIT" > "$OUT/dup2.out" 2>&1 || true
+wait
+dups=$("${Q[@]}" -At -c "SELECT count(*) || ' ' || min(name) || ' ' || (SELECT count(*) FROM audit_events a JOIN branches x ON x.id = a.entity_id WHERE a.action = 'branch.created' AND x.code = 'DUP') FROM branches WHERE code = 'DUP'")
+if [ "$dups" != "1 First DUP 1" ] || ! grep -q "duplicate key" "$OUT/dup2.out"; then
+  echo "     FAIL concurrent duplicate branch code: $dups"; sed 's/^/       /' "$OUT"/dup*.out | head -6; failed=1
+fi
+# Gate 1 F3: COPY FROM STDIN as acube_app cannot create a branch.
+printf '00000000-0000-7000-8000-00000000000a\tCOPY\tCopied\n' | PGOPTIONS="-c role=acube_app" "${Q[@]}" -At "${ADMIN[@]}" \
+  -c "COPY branches (tenant_id, code, name) FROM STDIN" > "$OUT/copy.out" 2>&1 || true
+copied=$("${Q[@]}" -At -c "SELECT count(*) FROM branches WHERE code = 'COPY'")
+if [ "$copied" != 0 ] || ! grep -q "permission denied" "$OUT/copy.out"; then
+  echo "     FAIL COPY created a branch: $copied"; sed 's/^/       /' "$OUT/copy.out" | head -3; failed=1
+fi
+# 00009 D2, D-5 and D-3 (design 11.5): the only two admin-equivalent users of company B
+# disable each other at the same moment. The company lock serializes them; the second
+# re-checks committed state after the lock and cannot act (its actor is now disabled), so
+# exactly one stays active.
+"${Q[@]}" <<'SQL' >/dev/null
+INSERT INTO roles (id, tenant_id, key, name) VALUES ('00000000-0000-7000-8000-0000000000f1', '00000000-0000-7000-8000-00000000000b', 'race_admin', 'Race admin');
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
+  SELECT '00000000-0000-7000-8000-00000000000b'::uuid, '00000000-0000-7000-8000-0000000000f1'::uuid, code, 'may_assign' FROM app.permission_codes WHERE scope = 'tenant'
+  UNION ALL SELECT '00000000-0000-7000-8000-00000000000b'::uuid, '00000000-0000-7000-8000-0000000000f1'::uuid, c, 'use' FROM unnest(ARRAY['users.manage', 'access.roles.assign']) c;
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-0000000000f2', '00000000-0000-7000-8000-00000000000b', 'race1@tenant-b.example', 'Race one', 'active'),
+  ('00000000-0000-7000-8000-0000000000f3', '00000000-0000-7000-8000-00000000000b', 'race2@tenant-b.example', 'Race two', 'active');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f2', '00000000-0000-7000-8000-0000000000f1', true, '00000000-0000-7000-8000-0000000000f2'),
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f3', '00000000-0000-7000-8000-0000000000f1', true, '00000000-0000-7000-8000-0000000000f2');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f2', sha256(convert_to(repeat('c', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours'),
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f3', sha256(convert_to(repeat('d', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
+SQL
+DIS="SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') FROM (SELECT app.admin_set_user_status('%s', 'disabled') AS r) s"
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('c', 64))" \
+  -c "$(printf "$DIS" 00000000-0000-7000-8000-0000000000f3)" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/d3a.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('d', 64))" \
+  -c "$(printf "$DIS" 00000000-0000-7000-8000-0000000000f2)" -c "COMMIT" > "$OUT/d3b.out" 2>&1 || true
+wait
+race=$("${Q[@]}" -At -c "SELECT string_agg(email || '=' || status, ',' ORDER BY email) FROM users WHERE id IN ('00000000-0000-7000-8000-0000000000f2', '00000000-0000-7000-8000-0000000000f3')")
+if [ "$race" != "race1@tenant-b.example=active,race2@tenant-b.example=disabled" ] || ! grep -q "^done/-$" "$OUT/d3a.out" || grep -q "^done" "$OUT/d3b.out"; then
+  echo "     FAIL concurrent mutual disable of the last two admins: $race"; sed 's/^/       /' "$OUT"/d3*.out | head -6; failed=1
+fi
+# 00009 D4, r5 A4-5: two open change requests for one role of company B are approved at the
+# same moment. The company lock serializes them; the second sees its request invalidated by
+# the first approval, so exactly one set is applied.
+"${Q[@]}" <<'SQL' >/dev/null
+INSERT INTO roles (id, tenant_id, key, name) VALUES ('00000000-0000-7000-8000-0000000000f5', '00000000-0000-7000-8000-00000000000b', 'race_edit', 'Race edit');
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
+  VALUES ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f5', 'employees.directory.view', 'use');
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-0000000000f4', '00000000-0000-7000-8000-00000000000b', 'race3@tenant-b.example', 'Race three', 'active');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f4', '00000000-0000-7000-8000-0000000000f1', true, '00000000-0000-7000-8000-0000000000f2');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at, mfa_verified_at) VALUES
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f4', sha256(convert_to(repeat('e', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours', now()),
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f4', sha256(convert_to(repeat('f', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours', now());
+INSERT INTO role_change_requests (id, tenant_id, role_id, base_permission_version, proposed, added, removed, triggers, requested_by)
+SELECT x.id::uuid, '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000f5', r.permission_version,
+       jsonb_build_array(jsonb_build_object('code', 'employees.directory.view', 'kind', 'use'), x.pair), jsonb_build_array(x.pair), '[]', ARRAY[x.trg],
+       '00000000-0000-7000-8000-0000000000f2'
+  FROM roles r, (VALUES ('00000000-0000-7000-8000-0000000000f6', jsonb_build_object('code', 'employees.records.view', 'kind', 'use'), 'C'),
+                        ('00000000-0000-7000-8000-0000000000f7', jsonb_build_object('code', 'employees.records.view', 'kind', 'may_assign'), 'B')) x (id, pair, trg)
+ WHERE r.id = '00000000-0000-7000-8000-0000000000f5';
+SQL
+V=$("${Q[@]}" -At -c "SELECT permission_version FROM roles WHERE id = '00000000-0000-7000-8000-0000000000f5'")
+APR="SELECT (r).outcome || '/' || coalesce((r).reason_code, '-') FROM (SELECT app.admin_approve_role_change('%s', $V) AS r) s"
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('e', 64))" \
+  -c "$(printf "$APR" 00000000-0000-7000-8000-0000000000f6)" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/d4a.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('f', 64))" \
+  -c "$(printf "$APR" 00000000-0000-7000-8000-0000000000f7)" -c "COMMIT" > "$OUT/d4b.out" 2>&1 || true
+wait
+edit=$("${Q[@]}" -At -c "SELECT string_agg(permission_code || ':' || grant_kind, ',' ORDER BY permission_code, grant_kind) FROM role_permissions WHERE role_id = '00000000-0000-7000-8000-0000000000f5'")
+if [ "$edit" != "employees.directory.view:use,employees.records.view:use" ] || ! grep -q "^done/-$" "$OUT/d4a.out" || ! grep -q "^conflict/request_invalidated$" "$OUT/d4b.out"; then
+  echo "     FAIL concurrent approvals of two requests for one role: $edit"; sed 's/^/       /' "$OUT"/d4*.out | head -6; failed=1
+fi
+exit $failed

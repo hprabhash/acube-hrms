@@ -1,0 +1,57 @@
+// Fails if app.permission_codes, as seeded by the migrations, differs from the
+// contract's x-acube-permission-catalogue (Prompt 06, design 11.3 and 11.7).
+// Checks: the same set of codes; scope = platform exactly for platform.* codes; every
+// seeded row states sensitive explicitly (true or false); the sensitive set equals the
+// design's list. Usage: node db/scripts/check-permission-codes.mjs
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = new URL("../../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+
+// The contract catalogue: top-level keys of x-acube-permission-catalogue.
+const contract = readFileSync(join(root, "openapi/src/openapi.yaml"), "utf8");
+const start = contract.indexOf("\nx-acube-permission-catalogue:");
+if (start < 0) throw new Error("x-acube-permission-catalogue not found in the contract");
+const contractCodes = new Set();
+for (const line of contract.slice(start + 1).split("\n").slice(1)) {
+  if (/^\S/.test(line)) break;
+  const m = line.match(/^ {2}([a-z][a-z_]*(?:\.[a-z][a-z_]*)+):/);
+  if (m) contractCodes.add(m[1]);
+}
+
+// The seeded rows: every (code, scope, delegation_policy, sensitive) tuple inserted into
+// app.permission_codes by an Up section, in migration order.
+const seeded = new Map();
+const migrations = join(root, "db/migrations");
+for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) {
+  const up = readFileSync(join(migrations, file), "utf8").split("-- +goose Down")[0];
+  for (const block of up.matchAll(/INSERT INTO app\.permission_codes\s*\(([^)]*)\)\s*VALUES([\s\S]*?);/g)) {
+    const columns = block[1].split(",").map((c) => c.trim());
+    if (columns.join(",") !== "code,scope,delegation_policy,sensitive")
+      throw new Error(`${file}: app.permission_codes insert must name (code, scope, delegation_policy, sensitive)`);
+    for (const row of block[2].matchAll(/\(\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*'([^']+)'\s*,\s*(true|false)\s*\)/g)) {
+      seeded.set(row[1], { scope: row[2], policy: row[3], sensitive: row[4] === "true", file });
+    }
+  }
+}
+
+const designSensitive = new Set([
+  "employees.bank.view", "employees.bank.manage",
+  "employees.records.view", "employees.records.manage",
+  "employees.documents.view", "employees.documents.manage",
+  "projects.billing.view", "projects.billing.manage",
+]);
+
+const failures = [];
+for (const code of contractCodes) if (!seeded.has(code)) failures.push(`in the contract but not seeded: ${code}`);
+for (const [code, row] of seeded) {
+  if (!contractCodes.has(code)) failures.push(`seeded (${row.file}) but not in the contract: ${code}`);
+  const expectedScope = code.startsWith("platform.") ? "platform" : "tenant";
+  if (row.scope !== expectedScope) failures.push(`${code}: scope ${row.scope}, expected ${expectedScope}`);
+  if (row.sensitive !== designSensitive.has(code)) failures.push(`${code}: sensitive ${row.sensitive}, design says ${designSensitive.has(code)}`);
+}
+if (failures.length) {
+  console.error("Permission catalogue mismatch:\n  " + failures.join("\n  "));
+  process.exit(1);
+}
+console.log(`PASS permission codes: ${seeded.size} seeded codes equal the contract catalogue (${designSensitive.size} sensitive)`);

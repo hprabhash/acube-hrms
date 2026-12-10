@@ -1,0 +1,310 @@
+-- Prompt 06 design sections 3, 6, 8, 11.3, 11.4: platform functions (P18), the
+-- function catalogue and privileges (P11), no shadowing by temporary tables (P12).
+-- The catalogue is checked against the functions 00008 is allowed to grant; 00009
+-- extends the expected lists.
+-- Fixtures are loaded and committed by db/scripts/test.sh into this file's own database copy.
+\i db/tests/_assertions.sql
+
+\set hash1 '''$argon2id$v=19$m=65536,t=3,p=4$c2FsdHNhbHRzYWx0$aGFzaGhhc2hoYXNoaGFzaGhhc2gx'''
+
+-- P18: the operator creates a platform admin; enrolment needs the one-time token.
+SET ROLE acube_owner;
+SELECT app.create_platform_admin('ops@acube.example', 'Ops One', :hash1) AS enrol \gset
+RESET ROLE;
+SELECT id AS p1 FROM platform_users WHERE email = 'ops@acube.example' \gset
+SELECT pg_temp.assert_true(:'enrol' ~ '^[0-9a-f]{64}$', 'enrolment token returned to the operator');
+SET ROLE acube_platform;
+SELECT pg_temp.assert_eq((SELECT admin_id FROM app.platform_find_account('OPS@acube.example')), :'p1'::uuid, 'platform account lookup');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_sign_in(pg_temp.asrt(:'p1', 'password', '-', 'sign_in', '-'), NULL, NULL)), 0::bigint, 'tenant sign-in assertion on the platform');
+SELECT session_token AS pt1 FROM app.platform_sign_in(pg_temp.asrt(:'p1', 'password', '-', 'platform_sign_in', '-'), NULL, NULL) \gset
+SELECT pg_temp.assert_eq((SELECT two_step_verified::text || ' ' || authenticator_confirmed::text FROM app.platform_session(:'pt1')), 'false false', 'first platform session is unverified');
+-- Every verified-only function refuses an unverified session.
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt1', NULL, NULL, 10)), 0::bigint, 'list tenants with an unverified session');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_audit_events(:'pt1', NULL, 10)), 0::bigint, 'list audit with an unverified session');
+SELECT pg_temp.assert_eq(app.platform_regenerate_recovery_codes(:'pt1'), NULL::text[], 'regenerate codes with an unverified session');
+-- Enrolment without, or with a wrong, enrolment token.
+SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt1', NULL, decode(repeat('7a', 32), 'hex')), false, 'enrolment without the enrolment token');
+SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt1', repeat('0', 64), decode(repeat('7a', 32), 'hex')), false, 'enrolment with a wrong enrolment token');
+SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt1', :'enrol', decode(repeat('7a', 32), 'hex')), true, 'enrolment with the enrolment token');
+SELECT session_token AS pt2, cardinality(codes) AS ncodes FROM app.platform_confirm_totp_enrolment(:'pt1',
+  pg_temp.asrt(:'p1', 'totp', '-', 'platform_totp_enrol', encode(sha256(decode(repeat('7a', 32), 'hex')), 'hex') || ':3000')) \gset
+SELECT pg_temp.assert_eq(:'ncodes'::int, 10, 'platform recovery codes issued');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_session(:'pt1')), 0::bigint, 'pre-enrolment session revoked');
+SELECT pg_temp.assert_eq((SELECT two_step_verified FROM app.platform_session(:'pt2')), true, 'enrolment gives a verified session');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt2', NULL, NULL, 10)), 2::bigint, 'verified session lists tenants');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt2', 'bogus', NULL, 10)), 0::bigint, 'invalid status filter');
+SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt2', :'enrol', decode(repeat('7b', 32), 'hex')), false, 'enrolment token reused after confirmation');
+-- Next sign-in: two-step with step reuse refused, then completed.
+SELECT session_token AS pt3 FROM app.platform_sign_in(pg_temp.asrt(:'p1', 'password', '-', 'platform_sign_in', '-'), NULL, NULL) \gset
+SELECT session_id AS pt3id FROM app.platform_session(:'pt3') \gset
+SELECT pg_temp.assert_eq(app.platform_complete_two_step(:'pt3', pg_temp.asrt(:'p1', 'totp', '-', 'platform_two_step', :'pt3id' || ':3000')), NULL::text, 'platform TOTP step reuse');
+SELECT pg_temp.assert_eq(app.platform_complete_two_step(:'pt3', pg_temp.asrt(:'p1', 'totp', '-', 'platform_two_step', :'pt2' || ':3001')), NULL::text, 'platform two-step for another session');
+SELECT app.platform_complete_two_step(:'pt3', pg_temp.asrt(:'p1', 'totp', '-', 'platform_two_step', :'pt3id' || ':3001')) AS pt4 \gset
+SELECT pg_temp.assert_eq((SELECT two_step_verified FROM app.platform_session(:'pt4')), true, 'platform two-step completed');
+-- Recovery code path, and the OTP lock (approved D22: 3 attempts, 15 minutes).
+SELECT session_token AS pt5 FROM app.platform_sign_in(pg_temp.asrt(:'p1', 'password', '-', 'platform_sign_in', '-'), NULL, NULL) \gset
+SELECT app.platform_complete_two_step_recovery(:'pt5', 'ffffffffffffffff') FROM generate_series(1, 3);
+SELECT pg_temp.assert_eq((SELECT locked_until > now() FROM app.platform_two_step_context(:'pt5')), true, 'platform OTP lock after 3 failures');
+RESET ROLE;
+-- Forging a verified session is impossible: no table privileges.
+SET ROLE acube_platform;
+SELECT pg_temp.assert_fails('UPDATE platform_sessions SET mfa_verified_at = now()', '42501', 'platform role writes its own two-step state');
+SELECT pg_temp.assert_fails('SELECT password_hash FROM password_credentials', '42501', 'platform role reads a tenant password hash');
+SELECT pg_temp.assert_fails('SELECT * FROM platform_users', '42501', 'platform role reads platform_users');
+SELECT pg_temp.assert_fails($$UPDATE employees SET first_name = 'x'$$, '42501', 'platform role updates employees');
+-- No session, a revoked session, an expired session, a disabled admin.
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(NULL, NULL, NULL, 10)), 0::bigint, 'list tenants with no session');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(repeat('0', 64), NULL, NULL, 10)), 0::bigint, 'list tenants with an unknown session');
+RESET ROLE;
+UPDATE platform_sessions SET idle_expires_at = now() - interval '1 second' WHERE token_hash = sha256(convert_to(:'pt4', 'UTF8'));
+SET ROLE acube_platform;
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt4', NULL, NULL, 10)), 0::bigint, 'list tenants with an expired session');
+SELECT app.platform_sign_out(:'pt2');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt2', NULL, NULL, 10)), 0::bigint, 'list tenants with a revoked session');
+RESET ROLE;
+SET ROLE acube_owner;
+SELECT app.reset_platform_admin_password(:'p1', :hash1) AS enrol2 \gset
+SELECT app.set_platform_admin_status(:'p1', 'disabled');
+RESET ROLE;
+SET ROLE acube_platform;
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_sign_in(pg_temp.asrt(:'p1', 'password', '-', 'platform_sign_in', '-'), NULL, NULL)), 0::bigint, 'disabled admin signs in');
+RESET ROLE;
+SELECT pg_temp.assert_true((SELECT count(*) FROM platform_audit_events WHERE platform_user_id = :'p1') >= 5, 'platform actions audited');
+SELECT pg_temp.assert_eq((SELECT totp_confirmed_at IS NULL AND enrolment_token_hash IS NOT NULL FROM platform_users WHERE id = :'p1'), true, 'password reset requires re-enrolment');
+
+-- P11: the catalogue (design section 6). Every function in app is owned by acube_owner
+-- and has no PUBLIC execute; every SECURITY DEFINER function pins a search_path ending
+-- in pg_temp. The only invoker functions are the ones section 11 lists as invoker.
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND pg_get_userbyid(p.proowner) <> 'acube_owner'),
+  NULL::text, 'app functions not owned by acube_owner');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND p.prosecdef
+      AND NOT EXISTS (SELECT 1 FROM unnest(coalesce(p.proconfig, '{}')) c WHERE c = 'search_path=pg_catalog, pg_temp')),
+  NULL::text, 'definer functions without search_path = pg_catalog, pg_temp');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND NOT p.prosecdef),
+  'apply_tenant_policy,company_today,next_employee_code,records_manage_covers,reject_change,require_active_branch,set_updated_at,structure_manage_all', 'invoker functions in app');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
+  NULL::text, 'app functions executable by PUBLIC');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND (SELECT count(*) FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r
+                                  WHERE has_function_privilege(r, p.oid, 'EXECUTE')) > 1),
+  NULL::text, 'app functions granted to more than one runtime role');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND has_function_privilege('acube_app', p.oid, 'EXECUTE')),
+  -- 00009 D2 (reviewed 2026-12-09): admin_revoke_user_role and admin_set_user_status added.
+  -- 00009 D3 (reviewed 2026-12-09): admin_grant_user_role and the grant-request decisions added.
+  -- 00009 D4 (reviewed 2026-12-09): admin_request_role_change and the role-change decisions added.
+  -- 00009 D5a (reviewed 2026-12-09): admin_revoke_invitation added.
+  -- 00009 D5b (reviewed 2026-12-09): admin_issue_invitation added.
+  -- 00009 D5c (reviewed 2026-12-09): no new acube_app or acube_auth function; acceptance re-checks grants.
+  -- 00009 D7e: app_cancel_clearance_attempt added.
+  -- 00009 D7f: app_request_email_confirmation, app_confirm_email, app_request_email_change and
+  -- app_confirm_email_change added.
+  -- 00009 D8b: admin_request_company_suspension and admin_cancel_company_suspension_request added.
+  'admin_approve_account_action,admin_approve_role_change,admin_approve_role_grant,admin_cancel_account_action,admin_cancel_company_suspension_request,admin_cancel_role_change,admin_cancel_role_grant,admin_cancel_second_admin_request,admin_grant_user_role,admin_issue_invitation,admin_reject_account_action,admin_reject_role_change,admin_reject_role_grant,admin_request_account_action,admin_request_company_suspension,admin_request_role_change,admin_request_second_admin,admin_revoke_invitation,admin_revoke_user_role,admin_revoke_user_sessions,admin_set_user_status,app_cancel_clearance_attempt,app_change_employee_position,app_change_password,app_confirm_email,app_confirm_email_change,app_confirm_totp_enrolment,app_create_branch,app_create_employee,app_forget_trusted_device,app_link_google,app_regenerate_recovery_codes,app_remove_totp,app_request_email_change,app_request_email_confirmation,app_revoke_my_session,app_rotate_session,app_sign_out,app_start_totp_enrolment,app_touch_session,app_update_branch,app_update_employee,bind_session,current_binding,current_tenant_id,current_user_has_permission,current_user_id',
+  'functions granted to acube_app');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND has_function_privilege('acube_auth', p.oid, 'EXECUTE')),
+  'auth_accept_invitation,auth_accept_invitation_google,auth_complete_two_step,auth_complete_two_step_recovery,auth_confirm_password_reset,auth_inspect_invitation,auth_record_sign_in_failure,auth_record_two_step_failure,auth_record_unauthenticated_event,auth_sign_in,auth_two_step_context,find_external_identity,find_sign_in_account,rate_limit_hit,rate_limit_peek',
+  'functions granted to acube_auth');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+    WHERE n.nspname = 'app' AND has_function_privilege('acube_platform', p.oid, 'EXECUTE')),
+  'platform_action_suspension_request,platform_complete_two_step,platform_complete_two_step_recovery,platform_confirm_totp_enrolment,platform_create_tenant,platform_dismiss_suspension_request,platform_find_account,platform_fulfil_second_admin_request,platform_list_audit_events,platform_list_second_admin_requests,platform_list_suspension_requests,platform_list_tenants,platform_reactivate_tenant,platform_record_sign_in_failure,platform_record_two_step_failure,platform_regenerate_recovery_codes,platform_reissue_first_admin_invitation,platform_session,platform_sign_in,platform_sign_out,platform_start_totp_enrolment,platform_suspend_tenant,platform_two_step_context',
+  -- 00009 D8a: platform_suspend_tenant and platform_reactivate_tenant added.
+  -- 00009 D8b: platform_list_suspension_requests, platform_action_suspension_request and
+  -- platform_dismiss_suspension_request added.
+  'functions granted to acube_platform');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname IN ('app', 'public') AND p.proname IN ('find_session', 'find_invitation', 'find_password_reset')), 0::bigint, 'hash-accepting lookups remain');
+-- P11: the whole catalogue (design section 6 rule 2): every app function's signature,
+-- security mode, settings and grants, as one fingerprint. It is taken from the reviewed
+-- migration; any change to a function, its arguments or its grants changes it and must be
+-- reviewed. To see the list, run the inner query without md5().
+SELECT pg_temp.assert_eq(
+  (SELECT count(*) || ' ' || md5(string_agg(p.oid::regprocedure::text || ' ' || CASE WHEN p.prosecdef THEN 'definer' ELSE 'invoker' END
+       || ' ' || coalesce(array_to_string(p.proconfig, ';'), '-') || ' ' || coalesce(array_to_string(p.proacl::text[], ';'), '-'),
+       ' | ' ORDER BY p.oid::regprocedure::text))
+     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app'),
+  -- 00009 D1 (reviewed 2026-12-09): +7 owner-only definer functions with no runtime grant
+  -- (guard_permission_version, bump_permission_version_ins/del/upd, guard_granted_by,
+  -- is_admin_equivalent, current_user_may_assign); the three readers keep their grants.
+  -- 00009 D2 (reviewed 2026-12-09): +10 = admin_equivalent_without (the shared admin-equivalence
+  -- definition), seven owner-only helpers (lock_company_for_change, current_user_may_assign_role,
+  -- current_user_dominates, active_admin_remains, is_protected_target, notify_admins,
+  -- record_refusal) and the acube_app functions admin_revoke_user_role, admin_set_user_status;
+  -- admin_revoke_user_sessions was replaced (typed result), not added.
+  -- 00009 D3 (reviewed 2026-12-09): +19. admin_equivalent_without became
+  -- admin_equivalent_change (same definition, plus an optional hypothetical grant for
+  -- Trigger A); is_protected_target replaced (pending requests count). Owner-only, no runtime
+  -- grant: guard_role_grant_request, invalidate_grant_requests and its _new/_old/_both
+  -- triggers, user_has_use, user_may_assign_role, user_assignment_covers,
+  -- grant_gains_sensitive, grant_approval_triggers, create_grant, grant_audit_details,
+  -- notify_users, current_session_verified, current_user_may_decide_grant. acube_app:
+  -- admin_grant_user_role, admin_approve_role_grant, admin_reject_role_grant,
+  -- admin_cancel_role_grant.
+  -- 00009 D4 (reviewed 2026-12-09): +16. admin_equivalent_change gains the hypothetical-edit
+  -- arguments (same single definition). Owner-only, no runtime grant: valid_decision_reason (shared
+  -- with grant rejection), guard_role_change_request, invalidate_change_requests (the D3 trigger
+  -- functions now call it too), role_pairs, pairs_minus, normalize_role_set,
+  -- active_admin_remains_after_edit, role_change_triggers, user_may_assign_code,
+  -- current_user_may_decide_change, apply_role_change, invalidate_change_request. acube_app:
+  -- admin_request_role_change, admin_approve_role_change, admin_reject_role_change,
+  -- admin_cancel_role_change.
+  -- 00009 D5a (reviewed 2026-12-09): +3. Owner-only, no runtime grant: user_employee_branch,
+  -- current_user_code_covers. acube_app: admin_revoke_invitation.
+  -- 00009 D5b (reviewed 2026-12-09): +4. Owner-only, no runtime grant: install_mailer_key,
+  -- retire_mailer_key, mailer_encrypt. acube_app: admin_issue_invitation.
+  -- 00009 D5c (reviewed 2026-12-09): +1 owner-only recheck_invitee_grants; grant_gains_sensitive and
+  -- grant_approval_triggers gain a skip-grant argument; both acceptance functions re-check grants.
+  -- 00009 D6a (reviewed 2026-12-09): +1. acube_platform: platform_create_tenant.
+  -- 00009 D6b (reviewed 2026-12-09): +1. acube_platform: platform_reissue_first_admin_invitation.
+  -- 00009 D6c (reviewed 2026-12-09): +11 (two triggers, five internal helpers, two acube_app and two
+  -- acube_platform functions); recheck_invitee_grants gains the invitation argument; the pending-account
+  -- helper gains the request email (CX-D6c-2).
+  -- 00009 D7a: +6 internal (guard_recovery_protected, rights_protected, mark_recovery_protected and three
+  -- statement-level trigger functions); is_protected_target replaced in place.
+  -- 00009 D7b: +15 (eleven internal; four acube_app: admin_request, approve, reject and cancel_account_action);
+  -- admin_set_user_status replaced in place.
+  -- 00009 D7c: +1 internal (restricted_for_role); the restricted-actor bars amend existing bodies.
+  -- 00009 D7d: +4 internal (guard_clearance_record, has_pending_clearance,
+  -- has_eligible_containment_approver, start_containment); no new runtime grant (the audit policy
+  -- expression is inline).
+  -- 00009 D7e: +8 (seven internal: close_clearance_attempt, expire_clearance_attempts,
+  -- invalidate_clearance_attempts, three trigger functions, start_clearance; acube_app:
+  -- app_cancel_clearance_attempt); auth_complete_two_step and app_rotate_session replaced in place.
+  -- 00009 D7f: +10 (six internal: guard_email_verification_token, bound_clearance_attempt,
+  -- issue_clearance_token, use_clearance_token, complete_clearance, clearance_email_ok; four acube_app:
+  -- app_request_email_confirmation, app_confirm_email, app_request_email_change, app_confirm_email_change).
+  -- 00009 D8a: +4 (two internal: clearance_close_tokens, platform_status_change_start; two
+  -- acube_platform: platform_suspend_tenant, platform_reactivate_tenant); start_clearance takes the
+  -- company lock and checks the company is active.
+  -- 00009 D8b: +8 (internal: suspend_company, split out of platform_suspend_tenant;
+  -- guard_company_suspension_request; platform_suspension_decision_start. acube_app:
+  -- admin_request_company_suspension, admin_cancel_company_suspension_request. acube_platform:
+  -- platform_list_suspension_requests, platform_action_suspension_request,
+  -- platform_dismiss_suspension_request).
+  -- 00010 (Prompt 07, IMP-038): +2 definer functions. rate_limit_hit(bytea, integer), EXECUTE
+  -- for acube_auth only; rate_limit_purge(integer), owner only. Verified: the fingerprint
+  -- without these two equals the previous value 223 c04d71b371a3e8534674f50fd7c01bde.
+  -- 00011 (Prompt 07, IMP-041): +1 definer function, rate_limit_peek(bytea), EXECUTE for
+  -- acube_auth only. Verified: the suite asserted 225 03089909ca4246e63cf22ca8e4da146b before 00011.
+  '226 d2c2263a3702385a5d06896469168f4d', 'app function catalogue fingerprint');
+-- P12 for every definer function, statically: no definer function names a public or app
+-- relation without its schema, so a pg_temp object can never shadow one of its references.
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(DISTINCT p.proname || ':' || c.relname, ', ')
+     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'app' AND p.prosecdef
+     CROSS JOIN pg_class c JOIN pg_namespace cn ON cn.oid = c.relnamespace AND cn.nspname IN ('public', 'app')
+    WHERE c.relkind IN ('r', 'v', 'p', 'S') AND p.prosrc ~* ('\m(from|join|update|into|table)\s+' || c.relname || '\M')),
+  NULL::text, 'definer functions with unqualified relation references');
+-- Runtime roles: no ownership, membership, CREATE or TEMPORARY.
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(r || ':' || o, ', ') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r,
+     LATERAL (SELECT 'database TEMPORARY' AS o WHERE has_database_privilege(r, current_database(), 'TEMPORARY')
+              UNION ALL SELECT 'CREATE on ' || s FROM unnest(ARRAY['public', 'app', 'ext']) s WHERE has_schema_privilege(r, s, 'CREATE')
+              UNION ALL SELECT 'USAGE on ext' WHERE has_schema_privilege(r, 'ext', 'USAGE')
+              UNION ALL SELECT 'owns ' || c.relname FROM pg_class c WHERE pg_get_userbyid(c.relowner) = r
+              UNION ALL SELECT 'owns function ' || p.proname FROM pg_proc p WHERE pg_get_userbyid(p.proowner) = r) x),
+  NULL::text, 'runtime roles with ownership, CREATE, TEMPORARY or ext access');
+-- A new function and a new table get no privileges.
+BEGIN;
+SET LOCAL ROLE acube_owner;
+CREATE FUNCTION app.zz_new_function() RETURNS int LANGUAGE sql AS 'SELECT 1';
+CREATE TABLE public.zz_new_table (id int);
+SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['public', 'acube_app', 'acube_auth', 'acube_platform']) r
+  WHERE has_function_privilege(r, 'app.zz_new_function()', 'EXECUTE')), NULL::text, 'roles that can execute a new function');
+SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r
+  WHERE has_table_privilege(r, 'public.zz_new_table', 'SELECT, INSERT, UPDATE, DELETE')), NULL::text, 'roles with privileges on a new table');
+ROLLBACK;
+-- Section 8: table privileges.
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname IN ('public', 'app') AND c.relkind = 'r'
+      AND (has_table_privilege('acube_platform', c.oid, 'SELECT, INSERT, UPDATE, DELETE')
+           OR has_any_column_privilege('acube_platform', c.oid, 'SELECT, INSERT, UPDATE'))),
+  NULL::text, 'tables acube_platform can access');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(c.relname, ', ' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname IN ('public', 'app') AND c.relkind = 'r' AND c.relname <> 'oidc_sign_in_flows'
+      AND (has_table_privilege('acube_auth', c.oid, 'SELECT, INSERT, UPDATE, DELETE')
+           OR has_any_column_privilege('acube_auth', c.oid, 'SELECT, INSERT, UPDATE'))),
+  NULL::text, 'tables acube_auth can access');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(t, ', ' ORDER BY t) FROM unnest(ARRAY['password_credentials', 'password_reset_tokens', 'two_step_challenges', 'oidc_sign_in_flows',
+     'platform_users', 'platform_sessions', 'platform_audit_events', 'platform_recovery_codes',
+     'app.tenant_bindings', 'app.assertion_keys', 'app.consumed_assertions', 'app.security_parameters',
+     'app.permission_codes', 'app.auth_email_outbox', 'app.mailer_keys']) t
+    WHERE has_any_column_privilege('acube_app', t, 'SELECT, INSERT, UPDATE') OR has_table_privilege('acube_app', t, 'DELETE')),
+  NULL::text, 'section 8 "none" tables acube_app can access');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(t || '.' || c, ', ') FROM (VALUES ('sessions', 'token_hash'), ('trusted_devices', 'token_hash'), ('mfa_totp_factors', 'secret_ciphertext'),
+     ('mfa_recovery_codes', 'code_hash'), ('invitations', 'token_hash')) v(t, c) WHERE has_column_privilege('acube_app', t, c, 'SELECT')),
+  NULL::text, 'secret columns acube_app can read');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(t, ', ' ORDER BY t) FROM unnest(ARRAY['sessions', 'trusted_devices', 'external_identities', 'mfa_totp_factors', 'mfa_recovery_codes',
+     'invitations', 'users', 'roles', 'role_permissions', 'user_roles', 'user_role_branches', 'tenants']) t
+    WHERE has_table_privilege('acube_app', t, 'INSERT, DELETE, TRUNCATE') OR has_any_column_privilege('acube_app', t, 'INSERT')),
+  NULL::text, 'identity tables acube_app can insert into or delete from');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(a.attname, ',' ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid = 'users'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+     AND has_column_privilege('acube_app', 'users', a.attname, 'UPDATE')), 'display_name', 'users columns acube_app can update');
+-- G1R-F1 (owner decision, 2026-12-07): no employee column is directly updatable; edits go
+-- through app.app_update_employee (db/tests/14).
+SELECT pg_temp.assert_true(NOT has_any_column_privilege('acube_app', 'employees', 'UPDATE'), 'employees update columns');
+SELECT pg_temp.assert_true(has_table_privilege('acube_app', 'audit_events', 'SELECT, INSERT') AND NOT has_table_privilege('acube_app', 'audit_events', 'UPDATE, DELETE'), 'audit_events privileges');
+-- The tenant policies use only the authoritative context, never the app.tenant_id setting.
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(tablename || '.' || policyname, ', ') FROM pg_policies
+    WHERE coalesce(qual, '') || coalesce(with_check, '') LIKE '%tenant_id%' AND coalesce(qual, '') || coalesce(with_check, '') LIKE '%current_setting%'),
+  NULL::text, 'policies reading a setting');
+SELECT pg_temp.assert_eq(
+  (SELECT string_agg(DISTINCT tablename || ':' || array_to_string(roles, '+'), ', ') FROM pg_policies WHERE roles <> '{acube_app}'),
+  NULL::text, 'policies for roles other than acube_app');
+SELECT pg_temp.assert_true(position('current_setting' IN pg_get_functiondef('app.current_tenant_id()'::regprocedure)) = 0, 'current_tenant_id reads a setting');
+
+-- The permission catalogue (11.3, 11.7): 27 tenant and 3 platform codes, 8 sensitive.
+SELECT pg_temp.assert_eq((SELECT count(*) FILTER (WHERE scope = 'tenant') || ' ' || count(*) FILTER (WHERE scope = 'platform') || ' ' || count(*) FILTER (WHERE sensitive)
+  FROM app.permission_codes), '27 3 8', 'permission catalogue counts');
+SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes (code, scope, delegation_policy) VALUES ('x.y', 'tenant', 'admin_assignable')$$, '23502', 'a code without sensitive');
+SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes VALUES ('x.y', 'tenant', 'not_assignable', false)$$, '23514', 'not_assignable tenant code');
+SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r
+  WHERE has_table_privilege(r, 'app.auth_email_outbox', 'SELECT, INSERT, UPDATE, DELETE')), NULL::text, 'roles with access to the mailer outbox');
+
+-- P12: temporary tables cannot shadow what definer functions read, even if a runtime
+-- role were wrongly given TEMPORARY.
+SELECT format('GRANT TEMPORARY ON DATABASE %I TO acube_app', current_database()) \gexec
+BEGIN; SET LOCAL ROLE acube_app;
+CREATE TEMP TABLE sessions (id uuid, tenant_id uuid, user_id uuid, token_hash bytea, idle_expires_at timestamptz,
+                            absolute_expires_at timestamptz, keep_signed_in boolean, mfa_verified_at timestamptz, revoked_at timestamptz);
+CREATE TEMP TABLE tenant_bindings (backend_pid int, postmaster_start timestamptz, xact_id xid8, tenant_id uuid, user_id uuid, session_id uuid, bound_at timestamptz);
+CREATE TEMP TABLE users (id uuid, tenant_id uuid, status text);
+CREATE TEMP TABLE tenants (id uuid, status text);
+INSERT INTO pg_temp.sessions VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1',
+  sha256(convert_to(repeat('d', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours', false, now(), NULL);
+INSERT INTO pg_temp.tenant_bindings VALUES (pg_backend_pid(), pg_postmaster_start_time(), pg_current_xact_id(), '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1', gen_random_uuid(), now());
+GRANT SELECT ON pg_temp.sessions, pg_temp.tenant_bindings, pg_temp.users, pg_temp.tenants TO acube_owner;
+SELECT pg_temp.assert_eq(app.current_tenant_id(), NULL::uuid, 'temporary binding table shadows the context');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM employees), 0::bigint, 'temporary binding table exposes data');
+ROLLBACK;
+BEGIN; SET LOCAL ROLE acube_app;
+CREATE TEMP TABLE sessions (id uuid, tenant_id uuid, user_id uuid, token_hash bytea, idle_expires_at timestamptz,
+                            absolute_expires_at timestamptz, keep_signed_in boolean, mfa_verified_at timestamptz, revoked_at timestamptz);
+INSERT INTO pg_temp.sessions VALUES (gen_random_uuid(), '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1',
+  sha256(convert_to(repeat('d', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours', false, now(), NULL);
+GRANT SELECT ON pg_temp.sessions TO acube_owner;
+COMMIT;
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.bind_session(repeat('d', 64))), 0::bigint, 'temporary sessions table forges a binding');
+ROLLBACK;
+SELECT format('REVOKE TEMPORARY ON DATABASE %I FROM acube_app', current_database()) \gexec

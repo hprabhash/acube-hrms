@@ -1,0 +1,37 @@
+-- Synthetic mailer public key for tests (r5 E.3; owner decision 2026-12-07: app.mailer_keys
+-- ships empty, synthetic key in tests). Generated once with gpg for testing only; the
+-- private half was never kept, so nothing can decrypt these payloads. Included with \i.
+SET ROLE acube_owner;
+SELECT app.install_mailer_key('test1', $key$
+-----BEGIN PGP PUBLIC KEY BLOCK-----
+
+mQENBGsZMOcBCAC0FfziH5EyiemSPCt51ANZxZiuBrc8+huukMl3OyfCs8NN+oCF
+OxpEOqrcDim7ZJSHdNCskCQqAqvBmLugAIRPtiKTn6oSpaEpinJ3MS8B9l2zHI3Y
+V4eqkpqkNnx3MzC4/XkrhYBqWoZnZ3QMk7zfHHLC5vX7/tOxZfIGPQ3/U/cMMHYP
+vSN/HhdhiLZKcINcZjVLBSNidx25zJOx1VWFUAGw8lL8B1zqbkXOdn4OcBSTRR6+
+CIA2gIX/TAcnzeSCF4WzbxETsk3n/MNl/jtu7myZ9nbLCAmvvbyRMI+FJHlv1TJT
+xSgT6tpMY9BM+iZaUriqBPEieH08P8g0bcoJABEBAAG0MUFDVUJFIHN5bnRoZXRp
+YyB0ZXN0IG1haWxlciA8bWFpbGVyQHRlc3QuaW52YWxpZD6JAU4EEwEKADgWIQSA
+XSYdXQrbt3Jm9ABFWNrRC0Mz9wUCaxkw5wIbAQULCQgHAgYVCgkICwIEFgIDAQIe
+AQIXgAAKCRBFWNrRC0Mz90ymB/9Qrnbg+7k/mHKKHxdB8h1vXoAJjkRnSNN4lBZ1
+x8cdMqzQlOitoCt0RHpinmfHQokBwnrZTFNbfBMtC+k/QJL8yS7QU7TWjabWo9sq
+EgDxtFvY5cPMV5qJnVrbmcSg9PO5XQU4Ofk+atHPyuBCApkVVM474Ooyj1GKp0kz
+JB9PrSiWnmuQl3zLKiSgdKy09gzaYZbMkk2A5hlnEEJznVHR00iU6DhGnrsWRGmd
+KiH8hF4D467/35Fowf7PGZQ+e4yyO+clVVHU15JBlXkir+y+R9bcP0xKWK/6WUkI
+ddsn6ky2PPM/UM+Ah1dn0/4XUfqrtcDh6XC4VHofGHKNcbCiuQENBGsZMOcBCAC0
+UcCH9sSArujLZKPKAPH/8rHEXvQfLt1npcQ1LFFRHTr1RLeP07rFDyGPKOYtOFxz
+XO0pkXSGNx21PpIINk+KpzT9/JIn+3Q9o7buy+qFcsefo5tJ6Ya6Mt/R8YT3Ib2u
+lr2QDm52Tsy+RqnZnTh5yvCRuuKsCarR8D8JW31RX+K/Vrz5hv1aBu/i6KuIa9lx
+Yg2fdQoSLx3o/K6jqfUgEe/vh1kh1RAAyP8lW1HOA6uJGUjya2r/RPUpC7eVtv4M
+/gAveHEHJpiiO+vBbSqoU4JzG8fW8CfV7qYxdkCSfFaLqwMFaf34A2FrMaKCiG2b
+gwO7pQV3f/C0pQr2/V+vABEBAAGJATYEGAEKACAWIQSAXSYdXQrbt3Jm9ABFWNrR
+C0Mz9wUCaxkw5wIbDAAKCRBFWNrRC0Mz9xdbB/4kXy8AFiOn5q7wt73uBdc+jGYu
+hytCMfs2QPpdd2I8LVf5lHcWCYoCpMQU+iVAaNCyinsoyIJiXeu/O8G9BVR5FAwd
+vuzTALPp4QoCRCnDx9gpE+9z17TNAed2TNK10Zz/6e74qE6E8Fi08++AXRZOmwzo
+XEFddHU1/toemA2lLsfP9Bb3elnUbPZ0Ac0wGOB4Q4pqsLi3L5BBge/xR4BoMcJG
+nX5vsx5ONVUU3D+R2r/7qFvoLQWog3RZxKCFDLUwjND+OkAwduD0iBCZPIU5EBPM
+1AGUWNtz0dC+pUDsUnfoe+KjNRv60lrr481Bq6VTZnrIrWSJQ+/QsJQPfen0
+=FvMj
+-----END PGP PUBLIC KEY BLOCK-----
+$key$);
+RESET ROLE;

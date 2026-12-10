@@ -1,0 +1,121 @@
+-- Gate 1 final correction (owner decision 5, 2026-12-07): exact audit event names.
+-- Names written by database functions are reserved (app.database_audit_actions).
+-- acube_app may write only the names in app.application_audit_actions: the contract's
+-- x-acube-audit tenant names that no database function writes, exactly as spelled there
+-- (db/scripts/check-audit-actions.mjs compares both lists with the contract). Database
+-- writers use the contract names: user.sessions_revoked, auth.totp_enabled,
+-- auth.identity_linked, auth.password_reset_completed, and on the platform log
+-- platform.sign_in_succeeded, platform.signed_out, platform.totp_enabled and
+-- platform.two_step_succeeded. Actor and database-set metadata stay protected (G1-6).
+-- Fixtures are committed by db/scripts/test.sh.
+\set A '''00000000-0000-7000-8000-00000000000a'''
+\set a1 '''00000000-0000-7000-8000-0000000000a1'''
+
+SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.database_audit_actions),
+  'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,'
+  'auth.identity_linked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_reset_completed,'
+  'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.sign_in_failed,auth.totp_enabled,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,employee.created,employee.position_changed,'
+  -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
+  -- user.action_refused is database-only.
+  -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.
+  -- D6b: first_admin.invitation_reissued (r5 D.3 #30). D6c: second_admin.* (r5 D.3 #24-#29).
+  -- D7b: account_action.* and user.recovery_restricted (r5 D.3 #11-#15, #21).
+  -- D7e: clearance.started, .invalidated, .expired, .cancelled (r5 D.3 #31, #34-#36).
+  -- D7f: clearance.email_requested, clearance.completed, user.email_changed (r5 D.3 #16, #32, #33).
+  -- D8b: company_suspension.requested, .cancelled, .actioned, .dismissed (r5 D.3 #37-#40).
+  -- D9a: user.protection_cleared, user.trusted_devices_revoked (r5 D.3 #19, #20).
+  'employee.updated,first_admin.invitation_reissued,role_change.applied,role_change.cancelled,role_change.invalidated,role_change.rejected,role_change.requested,'
+  'role_grant.approved,role_grant.cancelled,role_grant.invalidated,role_grant.rejected,role_grant.requested,'
+  'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
+  'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved database event names');
+SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.application_audit_actions),
+  'approval.step_decided,audit.export_started,auth.oidc_sign_in_succeeded,'
+  'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
+  'auth.two_step_succeeded,client.created,client.updated,department.created,department.updated,'
+  'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,'
+  'file.download_link_issued,file.upload_completed,file.upload_started,holiday.added,holiday_calendar.created,holiday_calendar.published,'
+  'notification.preferences_updated,organization.settings_updated,project.assignment_created,project.assignment_updated,'
+  'project.billing_rate_set,project.created,project.updated',
+  'application event names (contract-derived allowlist)');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions a JOIN app.database_audit_actions d USING (action)), 0::bigint, 'a name both allowed and reserved');
+-- Every name a database function writes is reserved, and no function still writes an old name.
+SELECT pg_temp.assert_eq((SELECT string_agg(DISTINCT m[1], ',') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'app',
+    regexp_matches(p.prosrc, 'app\.write_(unauthenticated_)?audit\([^;]*?''([a-z_]+(\.[a-z_]+)+)''', 'g') AS rx, LATERAL (SELECT ARRAY[rx[2]] AS m) mm
+   WHERE NOT EXISTS (SELECT 1 FROM app.database_audit_actions r WHERE r.action = m[1])), NULL::text, 'database-written names not reserved');
+SELECT pg_temp.assert_eq((SELECT string_agg(p.proname, ',' ORDER BY p.proname COLLATE "C") FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace AND n.nspname = 'app'
+   WHERE p.prosrc ~ '''(users\.sessions_revoked|auth\.totp_confirmed|auth\.google_linked|auth\.password_reset|platform\.sign_in|platform\.sign_out|platform\.totp_enrolment_confirmed|platform\.two_step_completed)'''),
+  NULL::text, 'functions still writing a name the contract does not use');
+-- Only write_audit and write_unauthenticated_audit insert audit events themselves, so every
+-- database-written name is seen above (independent review F4). Owner-run functions and
+-- triggers included.
+SELECT pg_temp.assert_eq((SELECT string_agg(n.nspname || '.' || p.proname, ',') FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+   WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND p.prosrc ~* 'insert\s+into\s+(public\.)?audit_events\M'
+     AND p.oid NOT IN ('app.write_audit(uuid,text,uuid,text,text,uuid,jsonb)'::regprocedure,
+                       'app.write_unauthenticated_audit(uuid,text,uuid,text)'::regprocedure)), NULL::text, 'functions inserting audit events directly');
+-- Both name policies (and the 11.6 actor policy) restrict every acube_app insert.
+SELECT pg_temp.assert_eq((SELECT string_agg(policyname, ',' ORDER BY policyname COLLATE "C") FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'audit_events' AND permissive = 'RESTRICTIVE' AND cmd = 'INSERT' AND roles = '{acube_app}'),
+  'audit_actor,audit_application_actions,audit_reserved_actions', 'restrictive insert policies on audit_events');
+SELECT pg_temp.assert_true(NOT has_table_privilege('acube_app', 'app.application_audit_actions', 'INSERT, UPDATE, DELETE, TRUNCATE')
+  AND NOT has_table_privilege('acube_auth', 'app.application_audit_actions', 'INSERT, UPDATE, DELETE, TRUNCATE')
+  AND NOT has_table_privilege('acube_platform', 'app.application_audit_actions', 'INSERT, UPDATE, DELETE, TRUNCATE'), 'no runtime role can change the allowlist');
+
+-- As the bound employee a1: every allowlisted name is accepted, every other name refused.
+CREATE FUNCTION pg_temp.app_writes(act text) RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+  BEGIN
+    INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type)
+      VALUES ('00000000-0000-7000-8000-00000000000a', 'user', '00000000-0000-7000-8000-0000000000a1', act, 'test');
+    RAISE EXCEPTION USING ERRCODE = 'ZZ001', MESSAGE = 'accepted';
+  EXCEPTION
+    WHEN SQLSTATE 'ZZ001' THEN RETURN 'accepted';
+    WHEN OTHERS THEN RETURN SQLSTATE;
+  END;
+END $$;
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset
+SELECT pg_temp.assert_eq((SELECT string_agg(action || '=' || r, ',') FROM (SELECT action, pg_temp.app_writes(action) AS r FROM app.application_audit_actions) x WHERE r <> 'accepted'),
+  NULL::text, 'allowlisted names the application cannot write');
+SELECT pg_temp.assert_eq((SELECT string_agg(action || '=' || r, ',') FROM (SELECT action, pg_temp.app_writes(action) AS r FROM app.database_audit_actions) x WHERE r <> '42501'),
+  NULL::text, 'reserved names not refused');
+-- Lookalikes, old database names, unknown names, platform names and wrong casing.
+SELECT pg_temp.assert_eq((SELECT string_agg(n || '=' || pg_temp.app_writes(n), ',' ORDER BY n COLLATE "C") FROM unnest(ARRAY[
+    'employee.updated_', 'employee.updated.x', 'employees.updated', 'auth.password_changed_', 'users.sessions_revoked',
+    'user.session_revoked', 'auth.totp_confirmed', 'auth.google_linked', 'auth.password_reset', 'employee.viewed',
+    'audit.forged', 'made.up', 'branch.created_', 'branchs.created', 'platform.tenant_created', 'platform.sign_in_succeeded']) n),
+  'audit.forged=42501,auth.google_linked=42501,auth.password_changed_=42501,auth.password_reset=42501,auth.totp_confirmed=42501,'
+  'branch.created_=42501,branchs.created=42501,employee.updated.x=42501,employee.updated_=42501,employee.viewed=42501,employees.updated=42501,'
+  'made.up=42501,platform.sign_in_succeeded=42501,platform.tenant_created=42501,user.session_revoked=42501,users.sessions_revoked=42501',
+  'lookalike, old, unknown and platform names refused');
+SELECT pg_temp.assert_eq((SELECT string_agg(n || '=' || pg_temp.app_writes(n), ',' ORDER BY n COLLATE "C") FROM unnest(ARRAY['Branch.created', 'BRANCH.CREATED', 'branch.Created', ' branch.created', 'branch.created ']) n),
+  ' branch.created=42501,BRANCH.CREATED=42501,Branch.created=42501,branch.Created=42501,branch.created =42501', 'case and spacing variants refused');
+COMMIT;
+-- The 00007 action format also refuses them for every writer (checked without RLS).
+SELECT pg_temp.assert_fails($$INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type)
+  VALUES ('00000000-0000-7000-8000-00000000000a', 'user', '00000000-0000-7000-8000-0000000000a1', 'Branch.created', 'branch')$$, '23514', 'action format constraint');
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset
+-- A valid application event keeps the bound actor and database metadata.
+INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, request_id) VALUES (:A, 'user', :a1, 'department.created', 'department', 'req-allow');
+COMMIT;
+SELECT pg_temp.assert_eq((SELECT actor_type || ' ' || actor_user_id || ' ' || (occurred_at IS NOT NULL AND id IS NOT NULL)::text FROM audit_events WHERE request_id = 'req-allow'),
+  'user ' || :a1 || ' true', 'valid application event: bound actor, database ID and time');
+-- An allowlisted name still cannot carry another actor.
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset
+SELECT pg_temp.assert_fails($$INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type)
+  VALUES ('00000000-0000-7000-8000-00000000000a', 'user', '00000000-0000-7000-8000-0000000000b1', 'department.created', 'department')$$, '42501', 'allowlisted name with another actor');
+COMMIT;
+
+-- Database-originated events still work, under the canonical name user.sessions_revoked.
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES ('00000000-0000-7000-8000-0000000000a8', :A, 'other@tenant-a.example', 'Other A', 'active');
+INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES ('00000000-0000-7000-8000-0000000000a7', :A, 'users_admin', 'Users admin', false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES (:A, '00000000-0000-7000-8000-0000000000a7', 'users.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES (:A, :a1, '00000000-0000-7000-8000-0000000000a7', true, :a1);
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset
+SELECT app.admin_revoke_user_sessions('00000000-0000-7000-8000-0000000000a8') AS revoked \gset
+COMMIT;
+SELECT pg_temp.assert_eq((SELECT string_agg(action || ' ' || actor_user_id, ',') FROM audit_events WHERE entity_id = '00000000-0000-7000-8000-0000000000a8'),
+  'user.sessions_revoked ' || :a1, 'database writes user.sessions_revoked under the bound actor');

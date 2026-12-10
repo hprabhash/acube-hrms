@@ -83,24 +83,24 @@ SELECT pg_temp.assert_true(NOT has_table_privilege('acube_app', 'audit_events', 
 SELECT pg_temp.assert_true(NOT has_table_privilege('acube_app', 'goose_db_version', 'INSERT'), 'acube_app can write migration history');
 SELECT pg_temp.assert_true(NOT has_table_privilege('acube_app', 'tenants', 'INSERT'), 'acube_app can create tenants');
 
--- The three roles never bypass row-level security and are not superusers.
+-- The four roles never bypass row-level security and are not superusers.
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles
-    WHERE rolname IN ('acube_owner', 'acube_app', 'acube_platform') AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb)),
+    WHERE rolname IN ('acube_owner', 'acube_app', 'acube_platform', 'acube_auth') AND (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb)),
   NULL::text,
   'application roles with SUPERUSER, BYPASSRLS, CREATEROLE or CREATEDB');
 SELECT pg_temp.assert_eq(
-  (SELECT count(*) FROM pg_roles WHERE rolname IN ('acube_owner', 'acube_app', 'acube_platform')), 3::bigint,
+  (SELECT count(*) FROM pg_roles WHERE rolname IN ('acube_owner', 'acube_app', 'acube_platform', 'acube_auth')), 4::bigint,
   'application roles present');
 
--- The three roles are members of no other role, so none can SET ROLE into the
+-- The four roles are members of no other role, so none can SET ROLE into the
 -- owner (which bypasses row-level security as table owner) or anything else.
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(r.rolname || ' in ' || g.rolname, ', ' ORDER BY r.rolname)
      FROM pg_auth_members m
      JOIN pg_roles r ON r.oid = m.member
      JOIN pg_roles g ON g.oid = m.roleid
-    WHERE r.rolname IN ('acube_owner', 'acube_app', 'acube_platform')),
+    WHERE r.rolname IN ('acube_owner', 'acube_app', 'acube_platform', 'acube_auth')),
   NULL::text,
   'application roles that are members of another role');
 

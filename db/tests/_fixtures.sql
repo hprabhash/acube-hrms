@@ -1,5 +1,7 @@
--- Two synthetic tenants used by the behaviour tests. Inserted by the superuser,
--- which bypasses row-level security, inside the test transaction.
+-- Two synthetic tenants used by the behaviour tests. Inserted and committed by the
+-- superuser (which bypasses row-level security) into each test file's own copy of
+-- the database. Session tokens are known synthetic raw tokens, stored as sha256
+-- like real ones: tenant A user a1 = 64 x 'a', tenant B user b1 = 64 x 'b'.
 
 INSERT INTO tenants (id, name, slug, employee_id_prefix, status, timezone) VALUES
   ('00000000-0000-7000-8000-00000000000a', 'Tenant A Pvt Ltd', 'tenant-a', 'ATS', 'active', 'Asia/Kolkata'),
@@ -33,8 +35,8 @@ INSERT INTO employees (id, tenant_id, user_id, employee_code, first_name, last_n
   ('00000000-0000-7000-8000-0000000000b5', '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1', 'TBX-000001', 'Bala', 'B', 'bala@tenant-b.example', '2026-02-02', 'active');
 
 INSERT INTO sessions (id, tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
-  ('00000000-0000-7000-8000-0000000000a6', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a1', '\x0a0a', now() + interval '8 hours', now() + interval '12 hours'),
-  ('00000000-0000-7000-8000-0000000000b6', '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1', '\x0b0b', now() + interval '8 hours', now() + interval '12 hours');
+  ('00000000-0000-7000-8000-0000000000a6', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a1', sha256(convert_to(repeat('a', 64), 'UTF8')), now() + interval '8 hours', now() + interval '12 hours'),
+  ('00000000-0000-7000-8000-0000000000b6', '00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1', sha256(convert_to(repeat('b', 64), 'UTF8')), now() + interval '8 hours', now() + interval '12 hours');
 
 INSERT INTO external_identities (tenant_id, user_id, issuer, subject) VALUES
   ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b1', 'https://accounts.google.com', 'google-subject-b');

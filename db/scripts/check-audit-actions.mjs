@@ -1,0 +1,149 @@
+// Fails if the audit event names in the migrations disagree with the API contract
+// (Prompt 06 Gate 1, G1R-F5 and the final branch correction; design 11.19).
+// The contract's tenant event names are every name in an x-acube-audit value (values may
+// list several names separated by " / "), except "none" and the platform.* names, which
+// go to platform_audit_events and are never written by acube_app.
+// Checks:
+//   1. app.application_audit_actions (the acube_app allowlist) and
+//      app.database_audit_actions (names reserved for database functions) are disjoint;
+//   2. together they cover every contract tenant name;
+//   3. every allowlisted name is a contract name, exactly (no lookalikes);
+//   4. every reserved name is a contract name, or one of the documented database-only
+//      names that have no contract operation;
+//   5. every name a database function writes (app.write_audit) is reserved, and every name
+//      written to the platform log (app.write_platform_audit) is a contract platform name
+//      or a documented database-only name;
+//   6. no migration inserts into audit_events directly except app.write_audit and
+//      app.write_unauthenticated_audit (Gate 1 F2), so every database-written name passes
+//      through check 5 (independent review F4).
+// Usage: node db/scripts/check-audit-actions.mjs
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const root = new URL("../../", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
+const NAME = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
+// Written by the database with no contract counterpart (design 11.19): recovery-code
+// sign-in completions. Renaming them would change their meaning, which is not decided.
+// 00009 adds the Stage D database-only names (r5 D.3, D.4) unit by unit, as their writers
+// are added.
+const DATABASE_ONLY = new Set([
+  "auth.recovery_code_used",
+  "platform.recovery_code_used",
+  "user.action_refused", // r5 D.3 #22: a Part F refusal
+  // r5 D.3 #1-#5: sensitive-role grant requests (unit D3)
+  "role_grant.requested",
+  "role_grant.approved",
+  "role_grant.rejected",
+  "role_grant.cancelled",
+  "role_grant.invalidated",
+  // r5 D.3 #6-#10: role-change requests (unit D4)
+  "role_change.requested",
+  "role_change.applied",
+  "role_change.rejected",
+  "role_change.cancelled",
+  "role_change.invalidated",
+  "user.invitation_revoked", // r5 D.3 #23 (D1 widened: reissue, admin_revoke; unit D5)
+  "first_admin.invitation_reissued", // r5 D.3 #30 (unit D6b)
+  "platform.first_admin_invitation_reissued", // r5 platform log #1 (unit D6b)
+  // r5 D.3 #24-#29 and platform log #2 (unit D6c)
+  "second_admin.requested",
+  "second_admin.cancelled",
+  "second_admin.expired",
+  "second_admin.fulfilled",
+  "second_admin.completed",
+  "second_admin.voided",
+  "platform.second_admin_fulfilled",
+  // r5 D.3 #11-#15 and #21 (unit D7b)
+  "account_action.requested",
+  "account_action.approved",
+  "account_action.rejected",
+  "account_action.cancelled",
+  "account_action.invalidated",
+  "user.recovery_restricted",
+  // r5 D.3 #31 and #34-#36 (unit D7e)
+  "clearance.started",
+  "clearance.invalidated",
+  "clearance.expired",
+  "clearance.cancelled",
+  // r5 D.3 #16, #32 and #33 (unit D7f)
+  "clearance.email_requested",
+  "clearance.completed",
+  "user.email_changed",
+  // r5 D.3 #37-#40 and platform log #3-#4 (unit D8b)
+  "company_suspension.requested",
+  "company_suspension.cancelled",
+  "company_suspension.actioned",
+  "company_suspension.dismissed",
+  "platform.suspension_request_actioned",
+  "platform.suspension_request_dismissed",
+  // r5 D.3 #19 and #20 (unit D9a)
+  "user.protection_cleared",
+  "user.trusted_devices_revoked",
+]);
+
+const contractNames = new Set();
+const pathsDir = join(root, "openapi/src/paths");
+for (const file of readdirSync(pathsDir).filter((f) => f.endsWith(".yaml"))) {
+  for (const m of readFileSync(join(pathsDir, file), "utf8").matchAll(/^\s*x-acube-audit:\s*(.+?)\s*$/gm)) {
+    for (const name of m[1].split("/").map((n) => n.trim())) {
+      if (name === "none") continue;
+      if (!NAME.test(name)) throw new Error(`${file}: malformed audit name '${name}'`);
+      contractNames.add(name);
+    }
+  }
+}
+const contractTenant = new Set([...contractNames].filter((n) => !n.startsWith("platform.")));
+const contractPlatform = new Set([...contractNames].filter((n) => n.startsWith("platform.")));
+
+const seeded = { application: new Set(), database: new Set() };
+const written = { tenant: new Set(), platform: new Set() };
+const directInserts = [];
+const migrations = join(root, "db/migrations");
+for (const file of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) {
+  const up = readFileSync(join(migrations, file), "utf8").split("-- +goose Down")[0];
+  for (const [table, key] of [["application_audit_actions", "application"], ["database_audit_actions", "database"]]) {
+    for (const block of up.matchAll(new RegExp(`INSERT INTO app\\.${table}\\s*\\(action\\)\\s*VALUES([\\s\\S]*?);`, "g"))) {
+      for (const row of block[1].matchAll(/\(\s*'([^']+)'\s*\)/g)) seeded[key].add(row[1]);
+    }
+    // A later migration may move a name between the lists (00009, r5 D.2).
+    for (const block of up.matchAll(new RegExp(`DELETE FROM app\\.${table}\\s+WHERE action IN \\(([^)]*)\\);`, "g"))) {
+      for (const row of block[1].matchAll(/'([^']+)'/g)) seeded[key].delete(row[1]);
+    }
+  }
+  for (const call of up.matchAll(/app\.write_(?:unauthenticated_)?audit\(([^;]*?)\);/g)) {
+    const m = call[1].match(/'([a-z_]+(?:\.[a-z_]+)+)'/);
+    if (m) written.tenant.add(m[1]);
+  }
+  for (const fn of up.split(/CREATE (?:OR REPLACE )?FUNCTION /i).slice(1)) {
+    const name = fn.match(/^[\w.]+/)?.[0] ?? "?";
+    if (/INSERT\s+INTO\s+(?:public\.)?audit_events\b/i.test(fn) && !["app.write_audit", "app.write_unauthenticated_audit"].includes(name)) directInserts.push(`${file}: ${name}`);
+  }
+  for (const call of up.matchAll(/app\.write_platform_audit\(([^;]*?)\);/g)) {
+    const m = call[1].match(/'([a-z_]+(?:\.[a-z_]+)+)'/);
+    if (m) written.platform.add(m[1]);
+  }
+}
+
+const problems = [];
+const sorted = (s) => [...s].sort().join(", ");
+const both = [...seeded.application].filter((n) => seeded.database.has(n));
+if (both.length) problems.push(`allowlisted and reserved at once: ${sorted(both)}`);
+const uncovered = [...contractTenant].filter((n) => !seeded.application.has(n) && !seeded.database.has(n));
+if (uncovered.length) problems.push(`contract tenant names in neither list: ${sorted(uncovered)}`);
+const notContract = [...seeded.application].filter((n) => !contractTenant.has(n));
+if (notContract.length) problems.push(`allowlisted names not in the contract: ${sorted(notContract)}`);
+const reservedOdd = [...seeded.database].filter((n) => !contractTenant.has(n) && !DATABASE_ONLY.has(n));
+if (reservedOdd.length) problems.push(`reserved names neither in the contract nor documented as database-only: ${sorted(reservedOdd)}`);
+const unreserved = [...written.tenant].filter((n) => !seeded.database.has(n));
+if (unreserved.length) problems.push(`names written by database functions but not reserved: ${sorted(unreserved)}`);
+const reservedUnwritten = [...seeded.database].filter((n) => !written.tenant.has(n));
+if (reservedUnwritten.length) problems.push(`reserved names no database function writes: ${sorted(reservedUnwritten)}`);
+const platformOdd = [...written.platform].filter((n) => !contractPlatform.has(n) && !DATABASE_ONLY.has(n));
+if (platformOdd.length) problems.push(`platform log names not in the contract: ${sorted(platformOdd)}`);
+if (directInserts.length) problems.push(`functions inserting into audit_events other than app.write_audit: ${directInserts.join(", ")}`);
+
+if (problems.length) {
+  for (const p of problems) console.error(`FAIL audit actions: ${p}`);
+  process.exit(1);
+}
+console.log(`PASS audit actions: ${seeded.application.size} application names and ${seeded.database.size} reserved database names match the contract's ${contractTenant.size} tenant names (${DATABASE_ONLY.size} documented database-only names); ${written.platform.size} platform log names checked`);

@@ -1,13 +1,13 @@
 -- Audit records are append-only; settings defaults match BR-SEC-001; key invariants hold.
-\i db/tests/_fixtures.sql
+-- Fixtures are loaded and committed by db/scripts/test.sh into this file's own database copy.
 
-SET ROLE acube_app;
-SET app.tenant_id = '00000000-0000-7000-8000-00000000000a';
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT pg_temp.assert_true(EXISTS (SELECT 1 FROM app.bind_session(repeat('a', 64))), 'bind tenant A');
 INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, entity_id)
-  VALUES ('00000000-0000-7000-8000-00000000000a', 'user', '00000000-0000-7000-8000-0000000000a1', 'employee.updated', 'employee', '00000000-0000-7000-8000-0000000000a5');
+  VALUES ('00000000-0000-7000-8000-00000000000a', 'user', '00000000-0000-7000-8000-0000000000a1', 'employee.bank_accounts_viewed', 'employee', '00000000-0000-7000-8000-0000000000a5');
 SELECT pg_temp.assert_fails($$UPDATE audit_events SET action = 'x'$$, '42501', 'app role updates audit');
 SELECT pg_temp.assert_fails($$DELETE FROM audit_events$$, '42501', 'app role deletes audit');
-RESET ROLE;
+COMMIT;
 -- Even the owner path cannot rewrite history: a trigger blocks it.
 SELECT pg_temp.assert_fails($$UPDATE audit_events SET action = 'x'$$, 'P0001', 'superuser updates audit');
 SELECT pg_temp.assert_fails($$DELETE FROM audit_events$$, 'P0001', 'superuser deletes audit');

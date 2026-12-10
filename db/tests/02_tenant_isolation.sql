@@ -1,16 +1,19 @@
--- ADR-008: the tenant comes from app.tenant_id; row-level security hides every
--- other tenant's rows and refuses writes into another tenant.
-\i db/tests/_fixtures.sql
+-- ADR-008 and Prompt 06 (P5, P9): the tenant comes only from a bound session
+-- (app.bind_session); row-level security hides every other tenant's rows and refuses
+-- writes into another tenant.
+-- Fixtures are loaded and committed by db/scripts/test.sh into this file's own database copy.
 
+-- Not bound: nothing is visible.
 SET ROLE acube_app;
+SELECT pg_temp.assert_eq((SELECT count(*) FROM users), 0::bigint, 'users visible without a binding');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM employees), 0::bigint, 'employees visible without a binding');
+SELECT pg_temp.assert_eq((SELECT count(*) FROM tenants), 0::bigint, 'tenants visible without a binding');
+RESET ROLE;
 
--- No tenant set: nothing is visible.
-SELECT pg_temp.assert_eq((SELECT count(*) FROM users), 0::bigint, 'users visible without a tenant');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM employees), 0::bigint, 'employees visible without a tenant');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM tenants), 0::bigint, 'tenants visible without a tenant');
-
--- Tenant A sees only tenant A.
-SET app.tenant_id = '00000000-0000-7000-8000-00000000000a';
+-- Bound to tenant A: only tenant A is visible.
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT pg_temp.assert_eq((SELECT tenant_id FROM app.bind_session(repeat('a', 64))),
+  '00000000-0000-7000-8000-00000000000a'::uuid, 'bind tenant A');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM users), 1::bigint, 'tenant A user count');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM employees WHERE id = '00000000-0000-7000-8000-0000000000b5'), 0::bigint, 'tenant A reads tenant B employee by id');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM sessions), 1::bigint, 'tenant A session count');
@@ -24,24 +27,30 @@ SELECT pg_temp.assert_fails(
   $$UPDATE departments SET tenant_id = '00000000-0000-7000-8000-00000000000b' WHERE id = '00000000-0000-7000-8000-0000000000a3'$$,
   '42501', 'move a row to another tenant');
 
--- Updates and deletes of tenant B rows affect nothing.
-UPDATE employees SET first_name = 'Changed' WHERE id = '00000000-0000-7000-8000-0000000000b5';
+-- Updates and deletes of tenant B rows affect nothing. (Employees and positions are not
+-- directly writable by acube_app at all since G1R-F1: db/tests/14.)
+SELECT pg_temp.assert_fails($$UPDATE employees SET first_name = 'Changed' WHERE id = '00000000-0000-7000-8000-0000000000b5'$$, '42501', 'direct employee update');
+UPDATE departments SET name = 'Changed' WHERE id = '00000000-0000-7000-8000-0000000000b3';
 DELETE FROM departments WHERE id = '00000000-0000-7000-8000-0000000000b3';
+
+-- Reads and writes in the own company work.
+INSERT INTO departments (tenant_id, name) VALUES ('00000000-0000-7000-8000-00000000000a', 'Finance');
+UPDATE departments SET name = 'Engineering and design' WHERE id = '00000000-0000-7000-8000-0000000000a3';
+SELECT pg_temp.assert_eq((SELECT name FROM departments WHERE id = '00000000-0000-7000-8000-0000000000a3'), 'Engineering and design', 'own-company update');
 
 -- A tenant A row cannot reference a tenant B row (composite foreign key).
 SELECT pg_temp.assert_fails(
-  $$INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
-    VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', '2026-01-05',
-            '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-0000000000b3', '00000000-0000-7000-8000-0000000000a4')$$,
-  '23503', 'reference another tenant''s department');
+  $$INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc)
+    VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000b5', 'Bala B', '\x00', '1234', 'ABCD0123456')$$,
+  '23503', 'reference another tenant''s employee');
+COMMIT;
 
-RESET ROLE;
-RESET app.tenant_id;
 SELECT pg_temp.assert_eq((SELECT first_name FROM employees WHERE id = '00000000-0000-7000-8000-0000000000b5'), 'Bala', 'tenant B employee was changed by tenant A');
+SELECT pg_temp.assert_eq((SELECT name FROM departments WHERE id = '00000000-0000-7000-8000-0000000000b3'), 'Engineering', 'tenant B department was changed by tenant A');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM departments WHERE id = '00000000-0000-7000-8000-0000000000b3'), 1::bigint, 'tenant B department was deleted by tenant A');
 
--- The platform role also sees nothing of a tenant until it sets the tenant explicitly.
+-- The platform role has no table privileges at all (design section 8).
 SET ROLE acube_platform;
-SELECT pg_temp.assert_eq((SELECT count(*) FROM employees), 0::bigint, 'platform role sees employees without a tenant');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM tenants), 2::bigint, 'platform role sees all tenants');
+SELECT pg_temp.assert_fails('SELECT count(*) FROM employees', '42501', 'platform role reads employees');
+SELECT pg_temp.assert_fails('SELECT count(*) FROM tenants', '42501', 'platform role reads tenants directly');
 RESET ROLE;

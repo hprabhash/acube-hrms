@@ -1,14 +1,26 @@
 -- Employee records and history (HR, PORT).
 
--- name: NextEmployeeCode :one
-SELECT app.next_employee_code()::text AS employee_code;
-
 -- name: CreateEmployee :one
-INSERT INTO employees (tenant_id, user_id, employee_code, first_name, middle_name, last_name, preferred_name,
-                       work_email, mobile_phone, birth_date, joining_date, status)
-VALUES (@tenant_id, sqlc.narg(user_id), @employee_code, @first_name, sqlc.narg(middle_name), @last_name, sqlc.narg(preferred_name),
-        sqlc.narg(work_email), sqlc.narg(mobile_phone), sqlc.narg(birth_date), @joining_date, @status)
-RETURNING *;
+-- G1-1 (Prompt 06 Gate 1): the only creation path. The database checks the binding,
+-- employees.records.manage for the branch and the initial status, issues the employee ID
+-- in the company's prefix, creates the first position from the joining date and writes
+-- the employee.created audit event. acube_app has no INSERT or DELETE on employees, and
+-- NextEmployeeCode was removed (IDs are issued only inside this function).
+SELECT * FROM app.app_create_employee(@first_name::text, sqlc.narg(middle_name)::text, @last_name::text,
+                                      sqlc.narg(preferred_name)::text, sqlc.narg(work_email)::text,
+                                      sqlc.narg(mobile_phone)::text, sqlc.narg(birth_date)::date, @joining_date::date,
+                                      @status::text, @branch_id::uuid, @department_id::uuid, @designation_id::uuid,
+                                      sqlc.narg(reporting_manager_id)::uuid);
+
+-- name: UpdateEmployee :one
+-- G1R-F1: the only edit path (contract updateEmployee). Pass the record's eight editable
+-- fields after merging the PATCH body, and the version read with it (updated_at, the
+-- If-Match value). The database checks the binding, employees.records.manage for the
+-- employee's branch and the version (ACB06 maps to 412), and audits employee.updated.
+SELECT * FROM app.app_update_employee(@id::uuid, @expected_updated_at::timestamptz, @first_name::text,
+                                      sqlc.narg(middle_name)::text, @last_name::text, sqlc.narg(preferred_name)::text,
+                                      sqlc.narg(work_email)::text, sqlc.narg(mobile_phone)::text,
+                                      sqlc.narg(birth_date)::date, @joining_date::date);
 
 -- name: GetEmployee :one
 SELECT * FROM employees WHERE tenant_id = @tenant_id AND id = @id;
@@ -34,14 +46,14 @@ JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id
 WHERE p.tenant_id = @tenant_id AND p.reporting_manager_id = @manager_id AND p.effective_to IS NULL
 ORDER BY lower(e.last_name), lower(e.first_name);
 
--- name: CloseCurrentPosition :exec
-UPDATE employee_positions SET effective_to = @effective_to
-WHERE tenant_id = @tenant_id AND employee_id = @employee_id AND effective_to IS NULL;
-
--- name: AddPosition :one
-INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id, reporting_manager_id)
-VALUES (@tenant_id, @employee_id, @effective_from, @branch_id, @department_id, @designation_id, sqlc.narg(reporting_manager_id))
-RETURNING *;
+-- name: ChangeEmployeePosition :one
+-- G1R-F1 and G1R-F6: the only position write (contract changeEmployeePosition). The
+-- database closes the current position at the new start date and adds the new one, checks
+-- employees.records.manage for both branches, that the new branch is active and in the
+-- company, and audits employee.position_changed. Positions are never edited or deleted.
+SELECT * FROM app.app_change_employee_position(@employee_id::uuid, @effective_from::date, @branch_id::uuid,
+                                               @department_id::uuid, @designation_id::uuid,
+                                               sqlc.narg(reporting_manager_id)::uuid);
 
 -- name: ListPositions :many
 SELECT * FROM employee_positions WHERE tenant_id = @tenant_id AND employee_id = @employee_id ORDER BY effective_from DESC;

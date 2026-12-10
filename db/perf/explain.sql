@@ -1,5 +1,6 @@
 -- Query plans on the synthetic volume from db/perf/seed.sql (Prompt 04).
--- Tenant queries run as acube_app with the tenant set, so row-level security is included.
+-- Tenant queries run as acube_app bound to a session through app.bind_session (Prompt 06),
+-- so row-level security and the binding lookup are included in the plans.
 \set ON_ERROR_STOP on
 \pset pager off
 SELECT id AS t1 FROM tenants WHERE slug = 'perf-1' \gset
@@ -7,12 +8,12 @@ SELECT user_id AS mgr FROM employees e WHERE e.tenant_id = :'t1' AND e.employee_
 SELECT id AS emp FROM employees e WHERE e.tenant_id = :'t1' AND e.employee_code = 'P01-002500' \gset
 SELECT user_id AS u FROM employees e WHERE e.tenant_id = :'t1' AND e.employee_code = 'P01-002500' \gset
 
-\echo '### Q1 find_session body (pre-tenant, owner privileges)'
+\echo '### Q1 bind_session lookup body (pre-tenant, owner privileges)'
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)
 SELECT s.id FROM sessions s
 JOIN users u ON u.tenant_id = s.tenant_id AND u.id = s.user_id AND u.status = 'active'
 JOIN tenants t ON t.id = s.tenant_id AND t.status = 'active'
-WHERE s.token_hash = sha256(:'u'::text::bytea) AND s.revoked_at IS NULL AND s.idle_expires_at > now() AND s.absolute_expires_at > now();
+WHERE s.token_hash = sha256(convert_to(repeat('e', 64), 'UTF8')) AND s.revoked_at IS NULL AND s.idle_expires_at > now() AND s.absolute_expires_at > now();
 
 \echo '### Q2 find_sign_in_account by email and by employee ID'
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON) SELECT * FROM app.find_sign_in_account('P01.USER2500@perf.example');
@@ -22,9 +23,13 @@ JOIN tenants t ON t.id = u.tenant_id AND t.status = 'active' WHERE e.employee_co
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)
 SELECT u.id FROM users u JOIN tenants t ON t.id = u.tenant_id AND t.status = 'active' WHERE lower(u.email) = lower('P01.USER2500@perf.example');
 
+-- A synthetic session for user :u, bound as the first statement of the transaction.
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at)
+VALUES (:'t1', :'u', sha256(convert_to(repeat('e', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours')
+ON CONFLICT (token_hash) DO NOTHING;
 BEGIN;
 SET LOCAL ROLE acube_app;
-SET LOCAL app.tenant_id = :'t1';
+SELECT tenant_id AS bound_tenant FROM app.bind_session(repeat('e', 64)) \gset
 
 \echo '### Q3 ListEmployees, first page of 50'
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)

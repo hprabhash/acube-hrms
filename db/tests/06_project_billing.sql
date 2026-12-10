@@ -1,7 +1,7 @@
 -- BR-PRJ-001 (owner, 2026-12-05): projects and individual assignments are billable
 -- or not; billable assignments carry effective-dated hourly rates, kept apart from
 -- ordinary project data so only users with billing permissions see them.
-\i db/tests/_fixtures.sql
+-- Fixtures are loaded and committed by db/scripts/test.sh into this file's own database copy.
 
 INSERT INTO clients (id, tenant_id, code, name) VALUES
   ('00000000-0000-7000-8000-0000000000a7', '00000000-0000-7000-8000-00000000000a', 'CL1', 'Client one'),
@@ -50,12 +50,14 @@ SELECT pg_temp.assert_fails(
   '23503', 'rate for another tenant''s assignment');
 
 -- Rates are invisible across tenants.
-SET ROLE acube_app;
-SET app.tenant_id = '00000000-0000-7000-8000-00000000000b';
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT pg_temp.assert_true(EXISTS (SELECT 1 FROM app.bind_session(repeat('b', 64))), 'bind tenant B');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM project_assignment_rates), 0::bigint, 'tenant B sees tenant A rates');
-SET app.tenant_id = '00000000-0000-7000-8000-00000000000a';
+COMMIT;
+BEGIN; SET LOCAL ROLE acube_app;
+SELECT pg_temp.assert_true(EXISTS (SELECT 1 FROM app.bind_session(repeat('a', 64))), 'bind tenant A');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM project_assignment_rates), 2::bigint, 'tenant A rates');
-RESET ROLE;
+COMMIT;
 
 -- Ordinary project tables carry no money columns: rates live only in project_assignment_rates.
 SELECT pg_temp.assert_eq(
