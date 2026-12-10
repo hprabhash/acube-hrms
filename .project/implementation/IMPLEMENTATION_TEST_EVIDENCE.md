@@ -517,3 +517,16 @@ P09 review fixes (CX-P09-3):
 | BR-SEC-001 on both routes (CX-S2W5-R1 #1) | same tests, extended | red: reset accepted a 15-character password under a 16 minimum, and change accepted `aaaa…`; then green after 00015 and `newPasswordProblem` |
 | DB | `bash db/scripts/test.sh` with `db/tests/45_password_reset_context.sql` | green. Test 10 fingerprint verified: without the new function it equals `238 1e89b681…`; now `239 e88bc658…`. The 00015 Down guard check passes |
 | Gates | DB suite; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast`; attack baselines | all passed; attacks 0 of 15, 0 of 23 and 0 of 15 |
+
+## S2 W6: web sign-in, two-step, password reset and sign-out (IMP-054), 2026-12-10
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Auth client, red then green | `npx vitest run features/auth` | red: module missing; then 13 of 13 |
+| Sign-in form, reset forms and sign-out, red then green | `npx vitest run` | red: components missing, then a failed sign-out test; then green. One test was corrected: it pressed Enter on the switch, which never submits, and now presses it in the password field |
+| Forward mapping | `features/session/api-forward.test.ts` | written with the code; a mutant without the `/api/v1/` check fails the test |
+| Review fixes (CX-S2W6-R1 #1, #2, #3, #5) | `npx vitest run` | 6 new tests red, then green; 70 of 70 |
+| Signed-out screens in 6 viewports and themes | `npx playwright test` | 54 passed, 12 skipped (existing narrow-viewport skips): no console errors, no sideways scroll, no clipped content, no axe WCAG 2.2 AA violations. Screenshots in `evidence/s2w6/` |
+| Journeys against the real Go API (KL-37) | `npx playwright test -c playwright.real-api.config.ts` | 8 of 8 (desktop-light and mobile-dark): sign-in by employee ID and by email, HttpOnly Secure session cookie that page script cannot read, signed-in redirect from sign-in, sign-out, generic refusal, generic reset confirmation, dead reset link with the fragment removed. The test database count was the same before and after (9 leftovers from earlier interrupted runs, untouched) |
+| API | `go test ./...`; `go test -tags integration -p 1 ./internal/authn` | passed |
+| Gates | `bash scripts/quality.sh fast`; `pnpm lint`; `pnpm check-types` | passed |

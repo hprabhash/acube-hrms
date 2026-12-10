@@ -117,3 +117,9 @@ Requirement → source → implementation → tests → review → status. A row
 | Password change needs re-authentication | ADR-007 #4; SC-CRED-3 | `changeMyPassword`; `reauth` assertion; `app_change_password` | `TestChangeMyPassword`; `TestChangeMyPasswordRefusals` |
 | Password-change failures limited | owner rule (D7) | `password-change-failed-per-session`, 5 per 15 minutes | `TestChangeMyPasswordRefusals`; residual KL-54 |
 | Own sessions only | AUTH-014; tenancy | `listMySessions`, `revokeMySession` | `TestListMySessions`; `TestRevokeMySession` |
+| The browser talks only to the web origin | ADR-007 | `apps/web/proxy.ts`, `features/session/api-forward.ts` | `api-forward.test.ts`; real-API journeys |
+| Sign-in screens never reveal an account | BR-AUTH-004; AUTH-004 | `features/auth/auth-client.ts`, `sign-in-form.tsx`, `password-reset-forms.tsx` | `auth-client.test.ts`; `sign-in-form.test.tsx`; `e2e/real-api/auth.spec.ts` |
+| Session cookie is out of reach of page script | ADR-007 | API cookie; web never reads it | `e2e/real-api/auth.spec.ts` (HttpOnly, Secure, not in `document.cookie`) |
+| Reset token kept out of logs, Referer and history | AUTH-009 | fragment link; read once; `no-referrer` | `password-reset-forms.test.tsx`; `password-reset-client.test.tsx`; real-API journey |
+| No open redirect after sign-in | ASVS 5.1.5 | fixed `/` destination | `sign-in-form.test.tsx` |
+| Sign-out uses the session's CSRF token | ADR-007 CSRF | `user-menu.tsx` | `app-sidebar.test.tsx`; `auth-client.test.ts` |

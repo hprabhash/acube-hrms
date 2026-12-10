@@ -213,3 +213,23 @@ A read-only Claude subagent (security reviewer), not an independent Codex review
 | 5 | Low | A NULL from `app_change_password` is counted as a wrong current password | Accepted: the hash is always made by our Argon2id code; a race refusal counting once is harmless | No change |
 
 Test gaps: added keep-signed-in cookie lifetime and trusted-browser revocation on change. Concurrency tests for the limits were not added (KL-54).
+
+## CX-S2W6-1: Codex review of S2 W6: NOT PERFORMED
+
+Codex is unavailable (usage limit until 2026-12-12). Re-run when available.
+
+## CX-S2W6-R1: supplementary Claude subagent review of S2 W6 (not Codex)
+
+A read-only Claude subagent (security reviewer), not an independent Codex review. It reported these areas clean: proxy path mapping and host smuggling, open redirects, reset-token handling, account enumeration, CSRF, outcome mapping against the contract, double submit and labelling.
+
+| # | Severity | Finding | Assessment | Action |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | The reset page re-read the fragment when React ran its effect twice (StrictMode in development), after stripping it, so valid links showed as dead in development | Valid | Fixed test-first: read-once guard; StrictMode test red, then green |
+| 2 | Medium | Focus after a wrong two-step code went to a still-disabled input and was lost | Valid | Fixed test-first: `useFocusAfter` moves focus once the form is enabled; red, then green |
+| 3 | Low | Focus was lost after a refused sign-in, a failed reset request or a refused new password | Valid | Same fix: focus returns to the cleared password, the identifier, the new password or the first invalid field; tests red, then green |
+| 4 | Low | An expired two-step challenge looks like a wrong code | Valid; a contract limit | KL-60 |
+| 5 | Low | A limited reset request said "Something went wrong" | Valid; the limit applies with or without an account, so the wait reveals nothing | Fixed test-first: `limited` outcome and message |
+| 6 | Low | `POST /__e2e/shutdown` on the test server had no secret, so any local page could stop it | Valid (nuisance) | Fixed: per-run random secret from the Playwright config, checked in constant time |
+| 7 | Low | The proxy 404s other `/api` paths and gives no sign when `ACUBE_API_INTERNAL_URL` is unset | Valid (documentation) | Comment added, and a server log line when unset |
+
+Operations note from the review: `ACUBE_TRUSTED_PROXY_CIDRS` must list the web server, or every user shares the web server's address for per-address limits. Recorded for deployment.
