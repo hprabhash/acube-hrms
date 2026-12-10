@@ -478,3 +478,19 @@ P09 review fixes (CX-P09-3):
 | Codex CX-S2W3 fixes | `TestSignOutWithADeadSessionIsUnauthenticated` | red (403 for dead sessions; empty cookie not cleared), then green |
 | Flake fix | `go test ./...` (full parallelism) | `TestRefusalsCostAVerification` failed once under load (60 ms against 147 ms). It now interleaves samples with the same 2x bounds; 3 full runs pass, and the skipped-dummy mutant is still killed |
 | Gates | `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast` | all passed. The database suite was not rerun because no migration changed |
+
+## S2 W4a — two-step completion, field encryption, trusted browsers (IMP-050, IMP-051), 2026-12-10
+
+| Step | Command | Result |
+| --- | --- | --- |
+| DB red, then green | `bash db/scripts/test.sh` with `db/tests/43_two_step_context.sql` | red: no `user_id` column; then red: no 6-argument recovery function; then green after 00013. The catalogue fingerprint changed by one signature (diff between versions 12 and 13); the 00013 Down guard check passes |
+| sqlc | `bash db/scripts/check-sqlc.sh` | 134 queries type-check |
+| Field encryption | `go test ./internal/platform/fieldcrypt` | round trip, unique ciphertexts, context binding, every flipped byte and truncation refused, KEK rotation, key validation, no key in formatted output |
+| TOTP | `go test ./internal/identity/totp` | RFC 6238 SHA-1 vectors; window of exactly ±1; malformed codes; empty secret; floor division (red, then green) |
+| Two-step assertion | `go test ./internal/identity` | red (undefined), then green |
+| KEK config | `go test ./internal/platform/config` | 6 new refusal cases red, then green |
+| Handler red, then green | `go test -tags integration ./internal/authn` | 500s until the Go template was rebuilt at version 13. Then 3 failures: two tests counted sessions "created in the last minute" and missed fixtures (fixed with baseline counts), and an expired-challenge setup broke a constraint. Finally all 28 tests pass |
+| Mutants | targeted edits | 17 of 19 killed. Survivors: TOTP "first match" (equivalent: adjacent steps sharing a code, about 1 in 10^6, harmless) and the empty-secret guard, killed after the test was strengthened. The serialisation lock was killed; its re-read survived as equivalent, because `auth_complete_two_step` refuses under its own row lock |
+| Codex CX-S2W4 fixes | `TestParallelGuessesCannotOutrunTheLock`; `TestStepsUseFloorDivision` | red (a right code completed while another connection held the user's lock), then green; floor division red, then green |
+| Gates | DB suite; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast`; `bash db/security/run-attack-baseline.sh latest` | all passed; attacks 0 of 15, 0 of 23 and 0 of 15 |
+| CX-S2W4-3 try-lock | `TestParallelGuessesCannotOutrunTheLock` (rewritten) | red: the attempt waited for the user's lock; then green. Gates rerun: unit, integration and fast quality pass |

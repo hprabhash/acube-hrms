@@ -98,3 +98,10 @@ Requirement → source → implementation → tests → review → status. A row
 | Sliding idle expiry, capped at absolute | TENANT_CONTEXT_DESIGN §8 | `db.TouchDue` and `app_touch_session`, committed | `TestGetSessionReturnsTheCallersSession`; `TestAFreshSessionIsNotTouchedOnEveryRead` |
 | Sign-out revokes only the caller, audited | ADR-007; Gate 1 F2 | `auth.signed_out` and `app_sign_out` in one transaction | `TestSignOut`; `TestSignOutRacesReads` |
 | Per-session rate limits | D7 P4 (owner) | standard-read and standard-write, keyed on the bound session | `TestSessionReadsAreRateLimitedPerSession` |
+| TOTP verification | BR-SEC-TOTP (owner) | `identity/totp`; `VerifyTwoStepCode` | RFC vectors; drift test |
+| 3 wrong codes lock, under concurrency | BR-SEC-001; CX-S2W4-1 | `db.TwoStepAttempt`: per-user advisory lock, then re-read, verify, count or complete | `TestThreeWrongCodesLock`; `TestParallelGuessesCannotOutrunTheLock` |
+| One use per TOTP step | design 11.6 | `auth_complete_two_step` `last_totp_step` | `TestATOTPCodeCompletesSignIn`; concurrency test |
+| Recovery codes once, failures audited | AUTH-011; Gate 1 F2 | 00013 recovery function | `db/tests/43`; `TestARecoveryCodeCompletesSignInOnce` |
+| TOTP secrets encrypted (D4) | D4 (owner) | `fieldcrypt` AES-256-GCM envelope; per-user context | fieldcrypt tests; `copied secret` refusal |
+| Two-step rate limit | D7 P3 (owner) | failures per address | `TestTwoStepRateLimit`; residual KL-50 |
+| Trusted browser for one user | BR-SEC-001; ADR-007 | `__Host-acube_trusted_device`, 30 days; database checks the user | `TestTrustThisBrowser` |

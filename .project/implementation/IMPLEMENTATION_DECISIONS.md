@@ -928,3 +928,29 @@ Interpretations and defaults:
 4. **Sign-out** writes `auth.signed_out` (entity `session`) as the bound user, then revokes only the calling session, in one transaction, and clears the cookie. DEFAULT.
 5. **Location:** the middleware lives in `internal/authn` while every authenticated operation does; it moves to a shared package when a second module needs it. DEFAULT.
 
+## IMP-050 — TOTP parameters (2026-12-10); OWNER
+
+RFC 6238 with HMAC-SHA-1, a 30-second period and 6 digits, accepting the current step and one either side. Recorded as BR-SEC-TOTP in `.project/BUSINESS_RULE_DECISIONS.md`. Nothing covered these before W4, so the question went to the owner instead of being settled as a default.
+
+## IMP-051 — S2 W4a: two-step completion, field encryption and trusted browsers (2026-12-10); DEFAULT and INTERPRETATION
+
+`verifyTwoStep` is served. W4 is split: W4a is completion and the trusted-device cookie; W4b is enrolment, removal, recovery-code regeneration and trusted-device management.
+1. **Migration 00013** (fix-forward; design addendum below):
+   - `auth_two_step_context` also returns the challenge's user and the authenticator's `confirmed_epoch`. `auth_complete_two_step` requires the assertion's `cv` to equal that epoch (11.17), but no function exposed it.
+   - `auth_complete_two_step_recovery` takes the request ID and audits a wrong recovery code as `auth.two_step_failed` (Gate 1 F2). It counted the failure but did not audit it, and calling the failure function as well would have counted it twice.
+
+   The catalogue fingerprint changes by that one signature (verified by diff). INTERPRETATION of the frozen design's intent.
+2. **Field encryption (D4)**, `internal/platform/fieldcrypt`:
+   - AES-256-GCM with a fresh 256-bit data key per value, wrapped by a versioned KEK.
+   - A version-1 header (KEK ID, wrapped key) bound into the associated data, plus the caller's context.
+   - One opaque `ErrOpen` for every failure.
+   - Older KEK versions still open values; the current version alone wraps.
+   - Development KEK from `ACUBE_FIELD_KEK_ID` and `ACUBE_FIELD_KEK_HEX`: exactly 32 bytes, distinct from every other key.
+
+   DEFAULT within D4.
+3. **TOTP secret context:** `acube-totp-secret-v1 <user id>`, so a secret copied to another user's row does not decrypt. An undecryptable secret is logged by type and refused like a wrong code, without counting against the user. DEFAULT.
+4. **TOTP:** BR-SEC-TOTP (IMP-050). All three candidate steps are compared in constant time. The database enforces one use per step.
+5. **Refusals:** a wrong, stale or missing code, a wrong recovery code, no, unknown, expired or consumed challenge, a lock, or a used step are all the one 401 `invalid_credentials`, and each counts against the client address (two-step failed-per-address, 30 per 15 minutes, D7 P3). A wrong TOTP code also calls `auth_record_two_step_failure` (counted and audited); a wrong recovery code is counted and audited inside the database. INTERPRETATION.
+6. **Trusted-device cookie:** `__Host-acube_trusted_device` (Secure, HttpOnly, SameSite=Lax, Path /). It lasts 30 days, the approved trusted-browser maximum: companies may only shorten it (D6), and the database enforces each device's real expiry. Sign-in sends it to `auth_sign_in`, which honours it only for its own user. DEFAULT; the name is not in the contract, because it is not an authentication scheme.
+7. **Success:** `auth.two_step_succeeded` is written as the new session's user. The session cookie is a browser-session cookie, because `finish_challenge` never keeps sessions; the challenge cookie is cleared.
+8. **Origin:** the two-step POST is covered by the API-wide `RequireOrigin`. There is no CSRF token, because there is no session yet; the challenge cookie is SameSite=Lax and the endpoint accepts JSON only.

@@ -153,3 +153,26 @@ A real Codex run. It reported no critical or high findings. It found these sound
 
 Findings 1 and 2: **fixed** (confirmed by inspection). The interleaved timing test was confirmed by inspection: same 2x bounds, and it still fails if the dummy verification is skipped (the mutant was killed locally too). No new defects. Codex gave no explicit verdict on the strengthened race test; it is covered by the local run.
 
+## CX-S2W4-1: Codex read-only review of S2 W4a (two-step)
+
+A real Codex run. It reported no critical or informational findings. It confirmed: fresh keys and nonces in field encryption, an authenticated header and context, constant-time TOTP comparison, the recovery path locking, the trusted-device scoping and cookie, Origin coverage, error mapping, and the 00013 Down migration.
+
+| # | Severity | Finding | Assessment | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | High | Concurrent requests overrun the 30-failure address limit | **Valid, and worse:** parallel TOTP guesses on one challenge could outrun the 3-attempt lock, because Go verified against a context read before concurrent failures committed | `db.TwoStepAttempt` serialises a user's attempts (advisory lock, then re-read, verify, count or complete, in one transaction). `TestParallelGuessesCannotOutrunTheLock` was red, then green. The address-limit overrun itself is KL-50 |
+| 2 | Medium | Inconclusive; no defect confirmed | Agreed: unknown methods and early refusals are counted | none |
+| 3 | Low | Truncating division before 1970 | **Valid** | `totp.Step` floor division; the test was red, then green |
+
+## CX-S2W4-2: Codex re-review of the W4a fixes
+
+Finding 1 (parallel guesses against the 3-attempt lock): **fixed**. No lock-order cycle with `lock_company` and `FOR UPDATE`; `hashtext` collisions only add contention. The address limit is partly fixed, as documented (KL-50). Finding 3 (floor division): **fixed**. Recovery path: no equivalent race.
+
+New, Medium: waiting on the per-user lock held an auth-pool connection, so a burst could fill the pool. **Valid.** Fix: `pg_try_advisory_xact_lock`. An attempt that finds the lock held is refused at once and counted against the address, not the user. `TestParallelGuessesCannotOutrunTheLock` was rewritten: red (the attempt waited), then green.
+
+## CX-S2W4-3: Codex re-review of the try-lock fix: NOT PERFORMED
+
+**Codex review unavailable (usage limit until 2026-12-12).** The re-review of the `TwoStepAttempt` try-lock fix was not performed. In its place, the implementer's own assessment, which is not an independent review:
+- The 3-attempt lock still holds: an attempt refused as busy never reaches verification.
+- A busy refusal gives an attacker no new capability: holding a challenge needs the password, and that already allows locking the authenticator with 3 wrong codes. A refused legitimate user retries, and the refusal never counts against their own lock.
+
+Re-run the Codex review of this change when it is available.

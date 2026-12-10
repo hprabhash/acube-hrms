@@ -146,3 +146,4 @@ Every entry now has a `BR-` prefix (for example `ATT-001` became `BR-ATT-001`), 
 R-DB10-1 is **not accepted for production**. Acceptance is deferred until the Prompt 07 signing controls are implemented and independently verified, and an incident response plan exists and has been tested. Details: `.project/security/PROMPT06_DECISION_STATUS.md`.
 
 Apart from the branch-status rule G1R-F6, which governs where employees may be placed, no HR, attendance, leave, payroll, tax or statutory rule has been approved.
+| BR-SEC-TOTP (2026-12-10): approved | TOTP verification follows RFC 6238: HMAC-SHA-1, a 30-second period, 6 digits, accepting the current time step and one step either side (about 30 s of clock drift). The approved lock rules (3 wrong codes, 15 minutes) and one-use-per-step replay protection apply. Asked during S2 W4; the owner chose the recommended option | Project owner |
