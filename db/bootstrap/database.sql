@@ -8,5 +8,5 @@
 REVOKE ALL ON SCHEMA public FROM PUBLIC;
 ALTER SCHEMA public OWNER TO acube_owner;
 SELECT format('REVOKE TEMPORARY, CONNECT ON DATABASE %I FROM PUBLIC', current_database()) \gexec
-SELECT format('GRANT CONNECT ON DATABASE %I TO acube_app, acube_platform, acube_auth', current_database()) \gexec
+SELECT format('GRANT CONNECT ON DATABASE %I TO acube_app, acube_platform, acube_auth, acube_worker, acube_mailer', current_database()) \gexec
 GRANT USAGE ON SCHEMA public TO acube_app, acube_platform, acube_auth;

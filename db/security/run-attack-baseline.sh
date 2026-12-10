@@ -3,6 +3,7 @@
 # db/security/attack-baseline.sql and prints, for each of the 15 attacks, whether it
 # succeeds. Usage: run-attack-baseline.sh [7|latest] (default 7, the pre-00008 schema
 # where every attack is expected to succeed; at latest every attack must be blocked,
+# 11 runs the P09 attacks against the pre-P09 schema,
 # and the script exits non-zero if any succeeds). Targets only the scratch database
 # acube_attack_baseline on the local PostgreSQL 19 (docs/development/LOCAL_DATABASE.md),
 # behind db/scripts/test-db-guard.sh, and drops it afterwards. Synthetic data only.
@@ -53,5 +54,31 @@ if [ "$VERSION" -ge 8 ]; then
   if echo "$g1" | grep -q '^CONTROL FAILED'; then echo "== a control failed: results are not valid evidence"; exit 2; fi
   echo "== $(echo "$g1" | grep -c '^ATTACK SUCCEEDS') of $(echo "$g1" | grep -c '^ATTACK') Gate 1 correction attacks succeed"
   if [ "$TARGET" = latest ] && echo "$g1" | grep -q '^ATTACK SUCCEEDS'; then result=1; fi
+fi
+
+# P09 attacks (db/security/attack-p09.sql), on a fresh copy, at 00011 or later. Before 00012
+# River is installed the way the pre-P09 design implies: River's own v0.51.2 migrations in schema
+# river, every privilege to acube_app, which is both enqueuer and worker (db/bootstrap/roles.sql).
+if [ "$VERSION" -ge 11 ]; then
+  "${PSQL[@]}" -d postgres -c "CREATE DATABASE $DB OWNER acube_owner"
+  "${PSQL[@]}" -d "$DB" -f db/bootstrap/database.sql >/dev/null
+  goose up-to "$VERSION" >/dev/null 2>&1 || { goose up-to "$VERSION"; exit 1; }
+  if [ "$VERSION" -ge 12 ]; then P09=true; WORKER=acube_worker; else
+    P09=false; WORKER=acube_app
+    RIVER_DIR="$(cd apps/api && go env GOMODCACHE)/github.com/riverqueue/river/riverdriver/riverpgxv5@v0.51.2/migration/main"
+    [ -d "$RIVER_DIR" ] || (cd apps/api && go mod download github.com/riverqueue/river/riverdriver/riverpgxv5@v0.51.2)
+    { echo "SET ROLE acube_owner; CREATE SCHEMA river;"
+      for f in "$RIVER_DIR"/00[1-8]_*.up.sql; do sed 's#/\* TEMPLATE: schema \*/#river.#g' "$f"; echo ";"; done
+      echo "GRANT USAGE ON SCHEMA river TO acube_app; GRANT ALL ON ALL TABLES IN SCHEMA river TO acube_app;"
+      echo "GRANT ALL ON ALL SEQUENCES IN SCHEMA river TO acube_app;"
+    } | "${PSQL[@]}" -d "$DB" >/dev/null
+  fi
+  echo "== P09 attacks at migration version $VERSION (worker role $WORKER)"
+  p9=$("${PSQL[@]}" -d "$DB" -At -v p09="$P09" -v worker="$WORKER" -f db/security/attack-p09.sql)
+  echo "$p9" | grep '^ATTACK\|^CONTROL'
+  "${PSQL[@]}" -d postgres -c "DROP DATABASE $DB WITH (FORCE)"
+  if echo "$p9" | grep -q '^CONTROL FAILED'; then echo "== a control failed: results are not valid evidence"; exit 2; fi
+  echo "== $(echo "$p9" | grep -c '^ATTACK SUCCEEDS') of $(echo "$p9" | grep -c '^ATTACK SUCCEEDS\|^ATTACK BLOCKED') P09 attacks succeed"
+  if [ "$TARGET" = latest ] && echo "$p9" | grep -q '^ATTACK SUCCEEDS\|^ATTACK NOT REPRODUCIBLE'; then result=1; fi
 fi
 exit $result

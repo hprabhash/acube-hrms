@@ -42,10 +42,10 @@ INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, join
   ('00000000-0000-7000-8000-000000000a10', '00000000-0000-7000-8000-00000000000a', 'ATS-000002', 'Second', 'A', '2026-01-05', 'active');
 INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES
   ('00000000-0000-7000-8000-0000000000b7', '00000000-0000-7000-8000-00000000000b', 'hr', 'HR', false);
-INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES
-  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b7', 'employees.records.manage');
-INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches) VALUES
-  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b9', '00000000-0000-7000-8000-0000000000b7', true);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b7', 'employees.records.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b9', '00000000-0000-7000-8000-0000000000b7', true, '00000000-0000-7000-8000-0000000000b9');
 INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at, ip) VALUES
   ('00000000-0000-7000-8000-00000000000b', '00000000-0000-7000-8000-0000000000b9',
    sha256(convert_to(repeat('e', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours', '198.51.100.20');
@@ -148,10 +148,10 @@ INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
   ('00000000-0000-7000-8000-000000000a21', '00000000-0000-7000-8000-00000000000a', 'hr@tenant-a.example', 'HR A', 'active');
 INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES
   ('00000000-0000-7000-8000-000000000a27', '00000000-0000-7000-8000-00000000000a', 'hr', 'HR', false);
-INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES
-  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a27', 'employees.records.manage');
-INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches) VALUES
-  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a21', '00000000-0000-7000-8000-000000000a27', true);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a27', 'employees.records.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a21', '00000000-0000-7000-8000-000000000a27', true, '00000000-0000-7000-8000-000000000a21');
 INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
   ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a21',
    sha256(convert_to(repeat('1', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
@@ -230,10 +230,10 @@ INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
   ('00000000-0000-7000-8000-000000000a61', '00000000-0000-7000-8000-00000000000a', 'orgadmin@tenant-a.example', 'Org admin A', 'active');
 INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES
   ('00000000-0000-7000-8000-000000000a65', '00000000-0000-7000-8000-00000000000a', 'structure', 'Structure', false);
-INSERT INTO role_permissions (tenant_id, role_id, permission_code) VALUES
-  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a65', 'organization.structure.manage');
-INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches) VALUES
-  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a61', '00000000-0000-7000-8000-000000000a65', true);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a65', 'organization.structure.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a61', '00000000-0000-7000-8000-000000000a65', true, '00000000-0000-7000-8000-000000000a61');
 INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
   ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a61',
    sha256(convert_to(repeat('6', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');

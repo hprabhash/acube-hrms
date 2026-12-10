@@ -43,12 +43,12 @@ echo "== recreate $DB"
 echo "== migrations: up, down to zero, up"
 migrate_up >/dev/null 2>&1 || { migrate_up; exit 1; }
 goose reset >/dev/null 2>&1 || { goose reset; exit 1; }
-leftover=$("${PSQL[@]}" -d "$DB" -Atc "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname <> 'goose_db_version' AND c.relname NOT LIKE 'goose_db_version%') + (SELECT count(*) FROM pg_namespace WHERE nspname IN ('app', 'ext')) + (SELECT count(*) FROM pg_extension WHERE extname IN ('btree_gist', 'pgcrypto'))")
+leftover=$("${PSQL[@]}" -d "$DB" -Atc "SELECT (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relname <> 'goose_db_version' AND c.relname NOT LIKE 'goose_db_version%') + (SELECT count(*) FROM pg_namespace WHERE nspname IN ('app', 'ext', 'river')) + (SELECT count(*) FROM pg_extension WHERE extname IN ('btree_gist', 'pgcrypto'))")
 [ "$leftover" = 0 ] || { echo "FAIL down migrations left $leftover objects behind"; exit 1; }
 echo "PASS down migrations remove every object"
 # The 00008 teardown guard refuses a database without an approved test name. Its DO block
 # only raises, so running it against the maintenance database "postgres" changes nothing.
-for mig in db/migrations/00008_tenant_binding_credentials.sql db/migrations/00009_delegation_approval.sql db/migrations/00010_rate_limit_counters.sql db/migrations/00011_rate_limit_peek.sql; do
+for mig in db/migrations/00008_tenant_binding_credentials.sql db/migrations/00009_delegation_approval.sql db/migrations/00010_rate_limit_counters.sql db/migrations/00011_rate_limit_peek.sql db/migrations/00012_background_jobs.sql; do
   v=$(basename "$mig" | cut -c1-5)
   down_guard=$(awk '/^-- \+goose Down/{d=1} d&&/^-- \+goose StatementBegin/{p=1;next} p&&/^-- \+goose StatementEnd/{exit} p' "$mig")
   [ -n "$down_guard" ] || { echo "FAIL could not read the $v Down guard"; exit 1; }

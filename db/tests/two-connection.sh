@@ -2,7 +2,7 @@
 # Two-connection checks (design section 14: P7 concurrent replay, P19 concurrency, and
 # the 11.17 lock order: sign-in against a concurrent password change), and the Gate 1
 # final corrections: concurrent position changes, a stale update, and branch closure
-# against employee creation.
+# against employee creation. P09: concurrent mailer claims and concurrent job-token binds.
 # Called by db/scripts/test.sh with a freshly created, guarded test database copy that
 # already holds the committed fixtures. Each check starts two connections that use the
 # same assertion or the same challenge at the same moment; exactly one may succeed.
@@ -264,4 +264,38 @@ edit=$("${Q[@]}" -At -c "SELECT string_agg(permission_code || ':' || grant_kind,
 if [ "$edit" != "employees.directory.view:use,employees.records.view:use" ] || ! grep -q "^done/-$" "$OUT/d4a.out" || ! grep -q "^conflict/request_invalidated$" "$OUT/d4b.out"; then
   echo "     FAIL concurrent approvals of two requests for one role: $edit"; sed 's/^/       /' "$OUT"/d4*.out | head -6; failed=1
 fi
+# P09 (00012): two mailers claim at the same moment and must get different rows (SKIP LOCKED);
+# two workers bind one job token at the same moment and exactly one may succeed.
+"${Q[@]}" <<'SQL' >/dev/null
+INSERT INTO app.security_parameters (key, value, approved_on, approval) VALUES ('job_token_seconds', 3600, '2026-12-10', 'test copy')
+  ON CONFLICT (key) DO NOTHING;
+INSERT INTO app.auth_email_outbox (tenant_id, user_id, kind, payload_ciphertext, source_kind, source_id)
+SELECT '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a1', 'password_reset', '\x01', 'password_reset_token', gen_random_uuid()
+  FROM generate_series(1, 2);
+INSERT INTO app.job_kinds (kind, purpose, permission_code, description) VALUES ('p09_probe', 'probe', 'employees.directory.view', 'test');
+INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES ('00000000-0000-7000-8000-0000000000c1', '00000000-0000-7000-8000-00000000000a', 'directory_viewer', 'Directory viewer', false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000c1', 'employees.directory.view', 'use');
+-- Its own user and session: earlier checks change a1's password, which revokes a1's sessions.
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-0000000000c2', '00000000-0000-7000-8000-00000000000a', 'jobs@tenant-a.example', 'Jobs A', 'active');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000c2', sha256(convert_to(repeat('7', 64), 'UTF8')),
+   now() + interval '1 hour', now() + interval '2 hours');
+INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000c2', '00000000-0000-7000-8000-0000000000c1', '00000000-0000-7000-8000-0000000000c2');
+SQL
+for c in 1 2; do
+  PGOPTIONS="-c role=acube_mailer" "${Q[@]}" -At -c "BEGIN" -c "SELECT id FROM app.mailer_claim_next()" -c "SELECT pg_sleep(0.5)" -c "COMMIT" > "$OUT/m$c.out" &
+done
+wait
+claimed=$(cat "$OUT"/m[12].out | grep -E '^[0-9a-f-]{36}$' | sort -u | wc -l)
+if [ "$claimed" != 2 ]; then echo "     FAIL concurrent mailer claims: $claimed distinct rows"; failed=1; fi
+TOK=$(PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('7', 64))" -c "SELECT app.issue_job_token('p09_probe', 'probe')" -c "COMMIT" | grep -E '^[0-9a-f]{64}$')
+for c in 1 2; do
+  PGOPTIONS="-c role=acube_worker" "${Q[@]}" -At -c "BEGIN" \
+    -c "SELECT count(*) FROM app.bind_job('$TOK', 'p09_probe', 'probe', '00000000-0000-7000-8000-00000000000a')" \
+    -c "SELECT pg_sleep(0.5)" -c "COMMIT" > "$OUT/j$c.out" 2>&1 &
+done
+wait
+bound=$(cat "$OUT"/j[12].out | grep -E '^[0-9]+$' | awk '{s+=$1} END {print s+0}')
+if [ "$bound" != 1 ] || ! grep -q "not permitted" "$OUT"/j[12].out; then echo "     FAIL concurrent bind_job: $bound bindings"; sed 's/^/       /' "$OUT"/j*.out | head -4; failed=1; fi
 exit $failed

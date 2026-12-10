@@ -46,8 +46,9 @@ INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES
   ('00000000-0000-7000-8000-0000000000a7', '00000000-0000-7000-8000-00000000000a', 'org_admin', 'Organization admin', true);
 INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
   ('00000000-0000-7000-8000-0000000000a8', '00000000-0000-7000-8000-00000000000a', 'admin@tenant-a.example', 'Admin A', 'active');
-INSERT INTO user_roles (tenant_id, user_id, role_id) VALUES
-  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a8', '00000000-0000-7000-8000-0000000000a7');
+INSERT INTO user_roles (tenant_id, user_id, role_id, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a8', '00000000-0000-7000-8000-0000000000a7',
+   '00000000-0000-7000-8000-0000000000a8');
 INSERT INTO password_credentials (user_id, tenant_id, password_hash) VALUES
   ('00000000-0000-7000-8000-0000000000a8', '00000000-0000-7000-8000-00000000000a', '$argon2id$synthetic-admin');
 INSERT INTO sessions (id, tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
