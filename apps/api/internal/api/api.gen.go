@@ -268,16 +268,16 @@ func (e HolidayCalendarStatus) Valid() bool {
 
 // Defines values for InvitationSummaryMethods.
 const (
-	Google   InvitationSummaryMethods = "google"
-	Password InvitationSummaryMethods = "password"
+	InvitationSummaryMethodsGoogle   InvitationSummaryMethods = "google"
+	InvitationSummaryMethodsPassword InvitationSummaryMethods = "password"
 )
 
 // Valid indicates whether the value is a known member of the InvitationSummaryMethods enum.
 func (e InvitationSummaryMethods) Valid() bool {
 	switch e {
-	case Google:
+	case InvitationSummaryMethodsGoogle:
 		return true
-	case Password:
+	case InvitationSummaryMethodsPassword:
 		return true
 	default:
 		return false
@@ -392,6 +392,24 @@ func (e ProjectStatus) Valid() bool {
 	case ProjectStatusClosed:
 		return true
 	case ProjectStatusOnHold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReauthRequestMethod.
+const (
+	ReauthRequestMethodPassword ReauthRequestMethod = "password"
+	ReauthRequestMethodTotp     ReauthRequestMethod = "totp"
+)
+
+// Valid indicates whether the value is a known member of the ReauthRequestMethod enum.
+func (e ReauthRequestMethod) Valid() bool {
+	switch e {
+	case ReauthRequestMethodPassword:
+		return true
+	case ReauthRequestMethodTotp:
 		return true
 	default:
 		return false
@@ -1598,6 +1616,19 @@ type ProjectRateList struct {
 // ProjectStatus Approved by the owner on 2026-12-05.
 type ProjectStatus string
 
+// ReauthRequest Proves the caller again before a sensitive change (ADR-007 re-authentication).
+type ReauthRequest struct {
+	// CurrentPassword Required when `method` is `password`.
+	CurrentPassword *string             `json:"currentPassword,omitempty"`
+	Method          ReauthRequestMethod `json:"method"`
+
+	// Otp Required when `method` is `totp`. A code already used cannot be used again.
+	Otp *string `json:"otp,omitempty"`
+}
+
+// ReauthRequestMethod defines model for ReauthRequest.Method.
+type ReauthRequestMethod string
+
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
 	// Codes Shown once. Generating new codes invalidates the old ones.
@@ -2332,6 +2363,9 @@ type UpdateMyNotificationPreferencesJSONRequestBody = PreferenceUpdate
 
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = ChangePasswordRequest
+
+// RemoveTotpJSONRequestBody defines body for RemoveTotp for application/json ContentType.
+type RemoveTotpJSONRequestBody = ReauthRequest
 
 // ConfirmTotpEnrolmentJSONRequestBody defines body for ConfirmTotpEnrolment for application/json ContentType.
 type ConfirmTotpEnrolmentJSONRequestBody = TotpConfirmRequest
@@ -19031,6 +19065,7 @@ func (response RegenerateRecoveryCodesdefaultApplicationProblemPlusJSONResponse)
 }
 
 type RemoveTotpRequestObject struct {
+	Body *RemoveTotpJSONRequestBody
 }
 
 type RemoveTotpResponseObject interface {
@@ -19074,6 +19109,56 @@ func (response RemoveTotp401ApplicationProblemPlusJSONResponse) VisitRemoveTotpR
 		}
 	}
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveTotp403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveTotp403ApplicationProblemPlusJSONResponse) VisitRemoveTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemoveTotp422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RemoveTotp422ApplicationProblemPlusJSONResponse) VisitRemoveTotpResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -28849,6 +28934,13 @@ func (sh *strictHandler) RegenerateRecoveryCodes(w http.ResponseWriter, r *http.
 // RemoveTotp operation middleware
 func (sh *strictHandler) RemoveTotp(w http.ResponseWriter, r *http.Request) {
 	var request RemoveTotpRequestObject
+
+	var body RemoveTotpJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.RemoveTotp(ctx, request.(RemoveTotpRequestObject))

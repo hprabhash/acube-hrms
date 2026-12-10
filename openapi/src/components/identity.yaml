@@ -75,6 +75,26 @@ TwoStepRequest:
       type: boolean
       default: false
       description: Skip two-step on this browser for the organization's trusted-device period (BR-SEC-001).
+ReauthRequest:
+  type: object
+  additionalProperties: false
+  required: [method]
+  description: Proves the caller again before a sensitive change (ADR-007 re-authentication).
+  properties:
+    method:
+      type: string
+      enum: [password, totp]
+    currentPassword:
+      type: string
+      writeOnly: true
+      minLength: 1
+      maxLength: 128
+      description: Required when `method` is `password`.
+    otp:
+      type: string
+      writeOnly: true
+      pattern: "^[0-9]{6}$"
+      description: Required when `method` is `totp`. A code already used cannot be used again.
 Session:
   type: object
   required:

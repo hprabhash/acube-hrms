@@ -217,15 +217,30 @@ me-two-step-totp:
     operationId: removeTotp
     tags: [My account]
     summary: Turn off two-step verification
-    description: Removes the authenticator and recovery codes. Requires a session verified with two-step within the idle window.
+    description: >-
+      Removes the authenticator and recovery codes. Requires a session verified with two-step
+      within the privileged idle window (otherwise 403 `recent_two_step_required`), and
+      re-authentication with the current password or a current authenticator code (ADR-007;
+      IMP-052); wrong credentials are 422.
     security: *unsafe
     x-acube-authorization: *own
     x-acube-rate-limit: two-step
     x-acube-sensitivity: secret
     x-acube-audit: auth.totp_removed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/ReauthRequest"
+          example:
+            method: password
+            currentPassword: example-password
     responses:
       <<: *self
       "204": *r204
+      "403": *r403
+      "422": *r422
 
 me-two-step-totp-confirm:
   post:

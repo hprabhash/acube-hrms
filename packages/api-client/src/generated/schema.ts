@@ -1099,7 +1099,7 @@ export type paths = {
         readonly post: operations["startTotpEnrolment"];
         /**
          * Turn off two-step verification
-         * @description Removes the authenticator and recovery codes. Requires a session verified with two-step within the idle window.
+         * @description Removes the authenticator and recovery codes. Requires a session verified with two-step within the privileged idle window (otherwise 403 `recent_two_step_required`), and re-authentication with the current password or a current authenticator code (ADR-007; IMP-052); wrong credentials are 422.
          */
         readonly delete: operations["removeTotp"];
         readonly options?: never;
@@ -2557,6 +2557,15 @@ export type components = {
          * @enum {string}
          */
         readonly ProjectStatus: "active" | "on_hold" | "closed";
+        /** @description Proves the caller again before a sensitive change (ADR-007 re-authentication). */
+        readonly ReauthRequest: {
+            /** @description Required when `method` is `password`. */
+            readonly currentPassword?: string;
+            /** @enum {string} */
+            readonly method: "password" | "totp";
+            /** @description Required when `method` is `totp`. A code already used cannot be used again. */
+            readonly otp?: string;
+        };
         readonly RecoveryCodes: {
             /** @description Shown once. Generating new codes invalidates the old ones. */
             readonly codes: readonly string[];
@@ -5952,10 +5961,22 @@ export interface operations {
             readonly path?: never;
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "method": "password",
+                 *       "currentPassword": "example-password"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ReauthRequest"];
+            };
+        };
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

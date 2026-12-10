@@ -771,7 +771,7 @@ paths:
       tags:
         - My account
       summary: Turn off two-step verification
-      description: Removes the authenticator and recovery codes. Requires a session verified with two-step within the idle window.
+      description: Removes the authenticator and recovery codes. Requires a session verified with two-step within the privileged idle window (otherwise 403 `recent_two_step_required`), and re-authentication with the current password or a current authenticator code (ADR-007; IMP-052); wrong credentials are 422.
       security:
         - session: []
           csrfToken: []
@@ -783,11 +783,24 @@ paths:
       x-acube-rate-limit: two-step
       x-acube-sensitivity: secret
       x-acube-audit: auth.totp_removed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReauthRequest"
+            example:
+              method: password
+              currentPassword: example-password
       responses:
         "204":
           $ref: "#/components/responses/NoContent"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -6137,6 +6150,29 @@ components:
         otpauthUri:
           type: string
           description: The `otpauth://` URI for a QR code.
+    ReauthRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+      description: Proves the caller again before a sensitive change (ADR-007 re-authentication).
+      properties:
+        method:
+          type: string
+          enum:
+            - password
+            - totp
+        currentPassword:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 128
+          description: Required when `method` is `password`.
+        otp:
+          type: string
+          writeOnly: true
+          pattern: ^[0-9]{6}$
+          description: Required when `method` is `totp`. A code already used cannot be used again.
     TotpConfirmRequest:
       type: object
       additionalProperties: false
