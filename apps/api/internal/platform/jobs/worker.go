@@ -1,0 +1,123 @@
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/queue"
+)
+
+const (
+	// PurgeInterval is how often the maintenance purge runs. An operational DEFAULT
+	// (IMP-046), not a business rule: the purges only remove rows that can never be used again.
+	PurgeInterval = 15 * time.Minute
+	// purgeBatch bounds one purge call (the functions accept 1 to 100000).
+	purgeBatch = 10000
+	// DefaultConcurrency and maintenanceConcurrency are the per-queue limits (D-6), DEFAULTs.
+	DefaultConcurrency     = 4
+	maintenanceConcurrency = 1
+)
+
+// purgeArgs is the maintenance job (D-3). It takes no company and binds nothing.
+type purgeArgs struct{}
+
+func (purgeArgs) Kind() string { return "maintenance.purge" }
+
+func (purgeArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type purgeWorker struct {
+	river.WorkerDefaults[purgeArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+// The owner-defined purges granted to acube_worker alone (00010, 00012).
+var purges = []string{"app.rate_limit_purge", "app.assertion_purge", "app.job_token_purge"}
+
+func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[purgeArgs]) error {
+	counts, err := Purge(ctx, w.pool)
+	if err != nil {
+		return err
+	}
+	w.log.Info("maintenance purge", "rate_limit_windows", counts[0], "consumed_assertions", counts[1], "job_tokens", counts[2])
+	return nil
+}
+
+// Purge runs each purge until a call removes less than a full batch, and returns how many
+// rows each removed.
+func Purge(ctx context.Context, pool *pgxpool.Pool) ([3]int, error) {
+	var counts [3]int
+	for i, fn := range purges {
+		for {
+			var n int
+			if err := pool.QueryRow(ctx, "SELECT "+fn+"($1)", purgeBatch).Scan(&n); err != nil {
+				return counts, fmt.Errorf("jobs: %s failed: %w", fn, err)
+			}
+			counts[i] += n
+			if n < purgeBatch {
+				break
+			}
+		}
+	}
+	return counts, nil
+}
+
+// NewWorkerClient builds the River client for the worker command, over an acube_worker pool.
+func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Handler) (*river.Client[pgx.Tx], error) {
+	cfg := BaseConfig(log)
+	workers := river.NewWorkers()
+	for _, h := range handlers {
+		Register(workers, h)
+	}
+	river.AddWorker(workers, &purgeWorker{pool: pool, log: log})
+	cfg.Workers = workers
+	cfg.Queues = map[string]river.QueueConfig{
+		DefaultQueue: {MaxWorkers: DefaultConcurrency},
+		Maintenance:  {MaxWorkers: maintenanceConcurrency},
+	}
+	cfg.PeriodicJobs = []*river.PeriodicJob{river.NewPeriodicJob(river.PeriodicInterval(PurgeInterval),
+		func() (river.JobArgs, *river.InsertOpts) { return purgeArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true})}
+	return river.NewClient(riverpgxv5.New(pool), cfg)
+}
+
+// Stats is the queue's health (D-6, ADR-011): jobs per state, the oldest due job's wait,
+// and jobs that will not run again.
+type Stats struct {
+	Available, Scheduled, Retryable, Running, Discarded, Cancelled int64
+	// OldestDueWait is how long the oldest available job has waited (queue lag).
+	OldestDueWait time.Duration
+}
+
+// ReadStats reads the statistics as acube_worker.
+func ReadStats(ctx context.Context, pool *pgxpool.Pool) (Stats, error) {
+	var s Stats
+	var lag float64
+	err := pool.QueryRow(ctx, `SELECT
+  count(*) FILTER (WHERE state = 'available'), count(*) FILTER (WHERE state = 'scheduled'),
+  count(*) FILTER (WHERE state = 'retryable'), count(*) FILTER (WHERE state = 'running'),
+  count(*) FILTER (WHERE state = 'discarded'), count(*) FILTER (WHERE state = 'cancelled'),
+  coalesce(extract(epoch FROM now() - min(scheduled_at) FILTER (WHERE state = 'available')), 0)
+FROM river.river_job`).Scan(&s.Available, &s.Scheduled, &s.Retryable, &s.Running, &s.Discarded, &s.Cancelled, &lag)
+	if err != nil {
+		return Stats{}, fmt.Errorf("jobs: cannot read queue statistics: %w", err)
+	}
+	if lag > 0 {
+		s.OldestDueWait = time.Duration(lag * float64(time.Second))
+	}
+	return s, nil
+}
+
+// LogStats writes the statistics as one structured line (counts and lag only).
+func LogStats(log *slog.Logger, s Stats) {
+	log.Info("queue stats", "available", s.Available, "scheduled", s.Scheduled, "retryable", s.Retryable,
+		"running", s.Running, "discarded", s.Discarded, "cancelled", s.Cancelled, "oldest_due_wait_seconds", int64(s.OldestDueWait.Seconds()))
+}

@@ -235,7 +235,9 @@ func Run[Tx any](t *testing.T, newQueue Factory[Tx]) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !b.Duplicate || b.ID != a.ID {
+		// A duplicate names the pending job, or no job at all when the adapter's role may not
+		// read the queue (P09 D-2: acube_app holds INSERT only; IMP-046). Never another job.
+		if !b.Duplicate || (b.ID != "" && b.ID != a.ID) {
 			t.Fatalf("second enqueue = %+v, want a duplicate of %s", b, a.ID)
 		}
 		_ = r.RunDue(ctx, t0)

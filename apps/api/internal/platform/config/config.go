@@ -95,26 +95,7 @@ func Load(get Lookup) (Config, error) {
 		bad("ACUBE_HTTP_ADDR", "must be host:port")
 	}
 
-	dbURL := func(name, role string) Secret {
-		v := required(name)
-		if v == "" {
-			return Secret{}
-		}
-		u, err := url.Parse(v)
-		switch {
-		case err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "":
-			bad(name, "must be a postgres:// URL") // the value itself is never echoed
-		case u.User.Username() != role:
-			bad(name, "must connect as "+role+" (never the owner or a superuser)")
-		case len(u.Query()["sslmode"]) > 1:
-			bad(name, "sslmode is given more than once")
-		case prod && u.Query().Get("sslmode") != "verify-full":
-			bad(name, "production requires sslmode=verify-full")
-		case prod && !verifiedTLS(v):
-			bad(name, "production requires verified TLS with no fallback")
-		}
-		return Secret{v}
-	}
+	dbURL := func(name, role string) Secret { return checkDBURL(required(name), name, role, prod, bad) }
 	c.DBAppURL = dbURL("ACUBE_DB_APP_URL", "acube_app")
 	c.DBAuthURL = dbURL("ACUBE_DB_AUTH_URL", "acube_auth")
 	c.DBPlatformURL = dbURL("ACUBE_DB_PLATFORM_URL", "acube_platform")
@@ -193,6 +174,27 @@ func Load(get Lookup) (Config, error) {
 		return Config{}, fmt.Errorf("%w:\n  %s", ErrInvalid, strings.Join(problems, "\n  "))
 	}
 	return c, nil
+}
+
+// checkDBURL validates a runtime role's connection URL; the value is never echoed.
+func checkDBURL(v, name, role string, prod bool, bad func(string, string)) Secret {
+	if v == "" {
+		return Secret{}
+	}
+	u, err := url.Parse(v)
+	switch {
+	case err != nil || (u.Scheme != "postgres" && u.Scheme != "postgresql") || u.Host == "":
+		bad(name, "must be a postgres:// URL")
+	case u.User.Username() != role:
+		bad(name, "must connect as "+role+" (never the owner or a superuser)")
+	case len(u.Query()["sslmode"]) > 1:
+		bad(name, "sslmode is given more than once")
+	case prod && u.Query().Get("sslmode") != "verify-full":
+		bad(name, "production requires sslmode=verify-full")
+	case prod && !verifiedTLS(v):
+		bad(name, "production requires verified TLS with no fallback")
+	}
+	return Secret{v}
 }
 
 // hexKey decodes a key of at least 32 bytes; the value is never echoed.

@@ -26,6 +26,9 @@ const (
 	Platform
 	Auth
 	OwnerRole
+	// Worker and Mailer are the P09 roles (migration 00012).
+	Worker
+	Mailer
 )
 
 func (r Role) String() string {
@@ -38,6 +41,10 @@ func (r Role) String() string {
 		return "acube_auth"
 	case OwnerRole:
 		return "acube_owner"
+	case Worker:
+		return "acube_worker"
+	case Mailer:
+		return "acube_mailer"
 	}
 	return "role(" + strconv.Itoa(int(r)) + ")"
 }
@@ -219,7 +226,7 @@ func New(t testing.TB) *DB {
 // on every new connection, so a test can never run as the superuser by mistake.
 func (d *DB) Pool(t testing.TB, role Role) *pgxpool.Pool {
 	t.Helper()
-	if role < App || role > OwnerRole {
+	if role < App || role > Mailer {
 		t.Fatalf("testdb: unknown role %v", role)
 	}
 	d.mu.Lock()
@@ -241,7 +248,7 @@ func (d *DB) Pool(t testing.TB, role Role) *pgxpool.Pool {
 // an AfterConnect they set must call the one returned here.
 func (d *DB) PoolConfig(t testing.TB, role Role) *pgxpool.Config {
 	t.Helper()
-	if role < App || role > OwnerRole {
+	if role < App || role > Mailer {
 		t.Fatalf("testdb: unknown role %v", role)
 	}
 	pc, err := pgxpool.ParseConfig(d.cfg.connString(d.name, role.String()))

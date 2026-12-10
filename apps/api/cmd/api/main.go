@@ -1,4 +1,5 @@
-// Command api runs the ACUBE HRMS API server.
+// Command api runs the ACUBE HRMS API server, or with the argument "worker" the background
+// worker (ADR-001: one binary; P09 D-6).
 //
 // It validates the configuration before any network work, opens one pool per
 // runtime role (never the owner), serves until SIGINT or SIGTERM, and then
@@ -23,18 +24,95 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/config"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
 )
 
-const shutdownGrace = 20 * time.Second
+const (
+	shutdownGrace = 20 * time.Second
+	// workerGrace lets running jobs finish before River cancels them (D-6).
+	workerGrace   = 30 * time.Second
+	statsInterval = time.Minute
+)
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := run(ctx, os.LookupEnv, os.Stderr); err != nil {
+	cmd, err := command(os.Args[1:])
+	if err == nil {
+		if cmd == "worker" {
+			err = runWorker(ctx, os.LookupEnv, os.Stderr)
+		} else {
+			err = run(ctx, os.LookupEnv, os.Stderr)
+		}
+	}
+	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// command picks the process kind: no argument runs the API, "worker" the background worker.
+func command(args []string) (string, error) {
+	switch {
+	case len(args) == 0:
+		return "api", nil
+	case len(args) == 1 && args[0] == "worker":
+		return "worker", nil
+	}
+	return "", errors.New("usage: api [worker]")
+}
+
+// runWorker runs River as acube_worker until SIGINT or SIGTERM, then stops: no new jobs,
+// running jobs get workerGrace to finish, then they are cancelled.
+func runWorker(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
+	cfg, err := config.LoadWorker(getenv) // never echoes a value
+	if err != nil {
+		return err
+	}
+	log := slog.New(slog.NewJSONHandler(stderr, nil)).With("service", "worker", "env", string(cfg.Env))
+	pc, err := pgxpool.ParseConfig(cfg.DBWorkerURL.Reveal())
+	if err != nil {
+		return errors.New("ACUBE_DB_WORKER_URL: invalid connection settings")
+	}
+	db.Configure(pc)
+	pool, err := pgxpool.NewWithConfig(ctx, pc)
+	if err != nil {
+		return errors.New("ACUBE_DB_WORKER_URL: cannot create the pool")
+	}
+	defer pool.Close()
+	client, err := jobs.NewWorkerClient(pool, log)
+	if err != nil {
+		return fmt.Errorf("worker: %w", err)
+	}
+	if err := client.Start(ctx); err != nil {
+		return fmt.Errorf("worker: cannot start: %w", err)
+	}
+	log.Info("worker started")
+	tick := time.NewTicker(statsInterval)
+	defer tick.Stop()
+	for done := false; !done; {
+		select {
+		case <-ctx.Done():
+			done = true
+		case <-tick.C:
+			if st, err := jobs.ReadStats(ctx, pool); err != nil {
+				log.Warn("queue stats unavailable")
+			} else {
+				jobs.LogStats(log, st)
+			}
+		}
+	}
+	stopCtx, cancel := context.WithTimeout(context.Background(), workerGrace)
+	defer cancel()
+	err = client.Stop(stopCtx)
+	if err != nil {
+		hard, cancelHard := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancelHard()
+		err = errors.Join(err, client.StopAndCancel(hard))
+	}
+	log.Info("worker stopped", "clean", err == nil)
+	return err
 }
 
 func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {

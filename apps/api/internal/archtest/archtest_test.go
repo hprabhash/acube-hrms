@@ -65,20 +65,22 @@ func allowed(path string, prefixes ...string) bool {
 
 // Only the data-access layer, the test harness and the binaries' wiring may hold
 // a pgx pool or connection. Everything else reaches tenant data through db.Tenant
-// (design section 7; ROADMAP §4 item 1).
+// (design section 7; ROADMAP §4 item 1). The queue adapter (internal/platform/jobs) is
+// the one other data-access layer: River's driver takes a *pgxpool.Pool, and the adapter
+// touches only schema river and the purge functions, never tenant tables (IMP-046).
 func TestOnlyTheDataAccessLayerUsesPgxDirectly(t *testing.T) {
 	restricted := map[string]bool{
 		"github.com/jackc/pgx/v5/pgxpool": true,
 		"github.com/jackc/pgx/v5/stdlib":  true,
 	}
 	for _, f := range parseTree(t) {
-		if allowed(f.path, "internal/platform/db/", "internal/testdb/", "cmd/") {
+		if allowed(f.path, "internal/platform/db/", "internal/platform/jobs/", "internal/testdb/", "cmd/") {
 			continue
 		}
 		for _, imp := range f.ast.Imports {
 			p, _ := strconv.Unquote(imp.Path.Value)
 			if restricted[p] {
-				t.Errorf("%s imports %s; only internal/platform/db, internal/testdb and cmd/ may", f.path, p)
+				t.Errorf("%s imports %s; only internal/platform/db, internal/platform/jobs, internal/testdb and cmd/ may", f.path, p)
 			}
 		}
 	}
