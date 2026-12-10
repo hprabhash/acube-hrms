@@ -507,3 +507,13 @@ P09 review fixes (CX-P09-3):
 | Removal red, then green | `go test -tags integration ./internal/authn -run TestRemoveTotp` | red: 404; then a test-side fix (a no-CSRF request with no body is refused 415 first by the body boundary, IMP-039, so the test now sends a body); then green. Covers password and TOTP re-authentication, six 422 refusals including a reused step, and 403 for a stale or missing verification |
 | Contract | `bash openapi/scripts/check.sh` | every check passes except the breaking-change check against `origin/develop`: `request-body-added-required` on `DELETE /me/two-step/totp`. Expected; awaiting the owner (IMP-052 item 2, KL-52) |
 | Gates | DB suite; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast` (includes sqlc); `bash db/security/run-attack-baseline.sh latest` | all passed; attacks 0 of 15, 0 of 23 and 0 of 15 |
+
+## S2 W5: password reset, password change and my sessions (IMP-053), 2026-12-10
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Password handlers red, then green | `go test -tags integration ./internal/authn -run 'PasswordReset\|ChangeMyPassword'` | red: all 404 (unserved); then green |
+| Session list and revoke | `TestListMySessions`, `TestRevokeMySession` | written after the handlers. Targeted mutants: 11 of 11 killed (user filter, expiry filter, revoke detection, current flag, current-cookie clearing, both reset limits, both failure counters, company minimum, new cookie) |
+| BR-SEC-001 on both routes (CX-S2W5-R1 #1) | same tests, extended | red: reset accepted a 15-character password under a 16 minimum, and change accepted `aaaa…`; then green after 00015 and `newPasswordProblem` |
+| DB | `bash db/scripts/test.sh` with `db/tests/45_password_reset_context.sql` | green. Test 10 fingerprint verified: without the new function it equals `238 1e89b681…`; now `239 e88bc658…`. The 00015 Down guard check passes |
+| Gates | DB suite; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast`; attack baselines | all passed; attacks 0 of 15, 0 of 23 and 0 of 15 |

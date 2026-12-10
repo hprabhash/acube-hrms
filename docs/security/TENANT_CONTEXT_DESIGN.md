@@ -1656,3 +1656,10 @@ This addendum records an addition made in implementation; it does not edit the f
 - Both use the conditions of `bind_session` (section 7) through the owner-only `find_live_session`, write nothing, and leave the `acube_app` grants of section 8 unchanged.
 
 Decision record: IMP-052.
+
+## Addendum A-2026-12-10-W5 (migration 00015)
+
+This addendum records an addition made in implementation; it does not edit the frozen text above.
+- `auth_password_reset_context(token)` (`acube_auth`, read-only): for a live reset token (unused, unexpired, active user and company, as in `auth_confirm_password_reset`), the company's `password_min_length` and the account's email. The API applies BR-SEC-001 before hashing; `auth_confirm_password_reset` is unchanged.
+
+Decision record: IMP-053.

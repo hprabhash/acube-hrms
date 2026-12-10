@@ -195,3 +195,21 @@ A read-only Claude subagent (security reviewer), not an independent Codex review
 | 6 | Low | A user without a password gets the generic 422 for the password method | Acceptable for signed-in users; Google sign-in is not served yet | No change |
 
 Test gaps named: the reused-step case is covered (`reused code` in `TestRemoveTotpRefusals`). Concurrency of confirm, restart and remove rests on the database's company lock, which DB tests 09 and 13 exercise; no API-level race test was added.
+
+## CX-S2W5-1: Codex review of S2 W5: NOT PERFORMED
+
+Codex is unavailable (usage limit until 2026-12-12). Re-run when available.
+
+## CX-S2W5-R1: supplementary Claude subagent review of S2 W5 (not Codex)
+
+A read-only Claude subagent (security reviewer), not an independent Codex review. It reported enumeration, CSRF, tenancy and cookie handling as clean.
+
+| # | Severity | Finding | Assessment | Action |
+| --- | --- | --- | --- | --- |
+| 1 | Medium-High | Reset confirm ignored the company minimum length, and neither route applied BR-SEC-001's classes or email rule (`password.Check` was unused) | Valid | Fixed test-first: migration 00015, `newPasswordProblem` on both routes; tests red (204 for weak passwords), then green |
+| 2 | Low-Medium | Failures-only limits are read-then-count; concurrent requests overrun | Valid, same shape as KL-50 | KL-54 |
+| 3 | Low | The per-identifier reset limit lets anyone block a victim's resets | Valid; inherent in the approved rule | KL-55 |
+| 4 | Low | Reset-request timing differs for existing accounts | Valid | KL-56 |
+| 5 | Low | A NULL from `app_change_password` is counted as a wrong current password | Accepted: the hash is always made by our Argon2id code; a race refusal counting once is harmless | No change |
+
+Test gaps: added keep-signed-in cookie lifetime and trusted-browser revocation on change. Concurrency tests for the limits were not added (KL-54).

@@ -111,3 +111,9 @@ Requirement → source → implementation → tests → review → status. A row
 | Recovery codes replaced, old ones dead | AUTH-011; design 11.19 | `regenerateRecoveryCodes` | `TestRegenerateRecoveryCodes`; `TestRegenerateRecoveryCodesNeedsAVerifiedAuthenticator` |
 | Own trusted browsers only | BR-SEC-001; tenancy | `listMyTrustedDevices`, `forgetMyTrustedDevice` | `TestListMyTrustedDevices`; `TestForgetMyTrustedDevice` |
 | Two-step settings rate limit | D7 P3 (owner) | enrolment-per-session, 10 per hour | `TestTwoStepSettingsAreRateLimitedPerSession`; residual KL-51 |
+| Reset never reveals an account | AUTH-009; D7 P3 | `requestPasswordReset`: 202 always; limits before any database work | `TestRequestPasswordReset`; both limit tests; residuals KL-55, KL-56 |
+| Reset token single use; revokes sessions and browsers | AUTH-009; D10 | `auth_confirm_password_reset` | `TestConfirmPasswordReset` |
+| New passwords meet BR-SEC-001 | BR-SEC-001 | `newPasswordProblem`; `auth_password_reset_context` (00015) | `TestConfirmPasswordReset`; `TestChangeMyPasswordRefusals`; `db/tests/45` |
+| Password change needs re-authentication | ADR-007 #4; SC-CRED-3 | `changeMyPassword`; `reauth` assertion; `app_change_password` | `TestChangeMyPassword`; `TestChangeMyPasswordRefusals` |
+| Password-change failures limited | owner rule (D7) | `password-change-failed-per-session`, 5 per 15 minutes | `TestChangeMyPasswordRefusals`; residual KL-54 |
+| Own sessions only | AUTH-014; tenancy | `listMySessions`, `revokeMySession` | `TestListMySessions`; `TestRevokeMySession` |
