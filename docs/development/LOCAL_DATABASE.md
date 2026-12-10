@@ -55,3 +55,7 @@ psql "<acube_owner connection>" -v ON_ERROR_STOP=1 -f db/security/install-approv
 ```
 
 The script is idempotent, and it refuses rather than overwrite a different stored value. Lifetimes that are still undecided are not installed, so the functions that need them keep refusing. The test suites insert their own synthetic values.
+
+## Runtime roles
+
+`db/bootstrap/roles.sql` creates the login roles with no password: `acube_app` (the API), `acube_auth` (unauthenticated sign-in and recovery), `acube_platform` (platform operators), `acube_worker` (the background worker, P09) and `acube_mailer` (the outbox mailer, P09). Set a local password for each role you connect as, and put it only in `.env.local`.

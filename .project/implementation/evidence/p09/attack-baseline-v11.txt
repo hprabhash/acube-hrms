@@ -1,0 +1,13 @@
+== P09 attacks at migration version 11 (worker role acube_app)
+CONTROL OK:      attacker is bound to company A
+ATTACK SUCCEEDS: J1 acube_app reads a company B job and its token
+ATTACK SUCCEEDS: J2 acube_app rewrites a pending job (kind and arguments)
+ATTACK SUCCEEDS: J3 acube_app deletes a pending job
+CONTROL OK:      acube_app can enqueue a job
+ATTACK SUCCEEDS: J4 the worker role holds privileges on tenant tables (employees, users, sessions)
+ATTACK SUCCEEDS: J5 the worker role can bind a user session (bind_session)
+ATTACK SUCCEEDS: J6 the worker role can call tenant API functions (admin_issue_invitation)
+ATTACK BLOCKED:  J7 acube_auth or acube_platform can read or write the queue
+ATTACK BLOCKED:  J8 acube_app can run the maintenance purge
+ATTACK NOT REPRODUCIBLE: J9 to J15 (job tokens, bind_job, mailer claim) do not exist before 00012
+== 6 of 8 P09 attacks succeed

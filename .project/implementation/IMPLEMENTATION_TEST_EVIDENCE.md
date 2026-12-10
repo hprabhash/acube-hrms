@@ -414,3 +414,43 @@ Test 10 fingerprint `130 40d2233e…` → `146 8c401253…` (16 functions, liste
 | browser, first run | `E2E_SKIP_BUILD=1 CI=1 playwright test` | 14 failed: an ambiguous selector, label-in-name (WCAG 2.5.3) on the account button, and the logo link losing its name when collapsed. All fixed |
 | browser | same | 32 passed, 4 skipped (desktop-only test on narrow viewports) |
 | gate | `bash scripts/quality.sh fast` | `ALL FAST CHECKS PASSED` |
+
+## P09 — background jobs, worker least privilege, outbox mailer (IMP-046), 2026-12-10
+
+Red/green sequence, in the order the work was done:
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Baseline attacks, schema before 00012 | `bash db/security/run-attack-baseline.sh` at version 11 (River's own migrations, ALL granted to `acube_app`) | 6 of 8 reproducible attacks succeed (J1–J6); J7, J8 blocked; J9–J15 not reproducible (objects absent). `evidence/p09/attack-baseline-v11.txt` |
+| Regression tests red | `bash db/scripts/test.sh` with tests 39–42 before 00012 | 39–42 FAIL on missing roles and objects. `evidence/p09/red-before-00012.txt` |
+| Migration 00012, green | `bash db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`, including the two-connection checks (distinct claims; one binding per token) and up/down/up |
+| Enqueue grant gap found by the River contract | `go test -tags integration ./internal/platform/jobs` | red: `permission denied for function river_job_state_in_bitmask`; fixed by granting EXECUTE to `acube_app`, with a DB test for the grant and for a unique insert as `acube_app` |
+| Queue contract against River | same | 15 subtests; one red on the duplicate ID (D-2 conflict), resolved by the IMP-046 item 8 contract change; then green |
+| River schema fidelity | same | red on historical artefacts of River's migrator (renamed constraint names, fractional enum sort keys), normalised; then green with River's `Validate` OK as `acube_worker` |
+| Worker end to end | same | retry after backoff, purge on start, statistics, no secret in logs: green |
+| Worker config and command | `go test ./internal/platform/config ./cmd/api` | red (undefined `LoadWorker`, `command`); then green |
+| Mailer | `go test ./internal/mailer`; `-tags integration` | red (undefined); then 6 unit tests and the end-to-end reset (pgcrypto encrypt, go-crypto decrypt, token resets once) green |
+| Mutation checks | targeted edits, test rerun | 7 of 7 killed: send-error check, idempotency key, `ON CONFLICT DO NOTHING`, and the safe logger's `token`, `err` and `metadata` filters (the `token` mutant first survived; the test was strengthened) |
+| Architecture rule | `go test ./internal/archtest` | red: pgx pools outside the data-access layer. The mailer store now takes a query interface; `internal/platform/jobs` is named as the queue's data-access layer (IMP-046) |
+| Codex CX-P09-1 follow-up | DB test 39 | the adapter's unique mask is asserted to cover exactly the unfinished states |
+
+Final gates, run one at a time on the LF-normalised tree:
+
+| Gate | Result |
+| --- | --- |
+| `bash db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` |
+| `bash db/security/run-attack-baseline.sh latest` | 0 of 15, 0 of 23 and 0 of 15 attacks succeed; exit 0. `evidence/p09/attack-baseline-latest.txt` |
+| `go test ./...` | all packages pass |
+| `go test -tags integration -p 1 ./...` | 23 packages pass |
+| `bash scripts/quality.sh fast` | `ALL FAST CHECKS PASSED` |
+| Frontend | not touched by P09; not rerun |
+
+An earlier full gate run was stopped by the session for low system memory after the database suite; the gates above were rerun individually afterwards.
+
+P09 review fixes (CX-P09-3):
+
+| Step | Command | Result |
+| --- | --- | --- |
+| red | `bash db/scripts/test.sh` with the new assertions in tests 40 and 42 | 40: token issued for a company suspended after binding; 42: only req-10 audited |
+| green | same, after the 00012 fixes | `ALL DATABASE TESTS PASSED` |
+| regression | attack baselines; Go integration for `mailer`, `jobs`, `db`; `scripts/quality.sh fast` | 0 of 15, 0 of 23 and 0 of 15 attacks succeed; packages pass; `ALL FAST CHECKS PASSED` |

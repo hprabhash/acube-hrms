@@ -99,3 +99,24 @@ A real Codex run (codex-rescue, read-only, high effort). Codex checked cookie fo
 | # | Severity | Finding | Assessment |
 | --- | --- | --- | --- |
 | 1 | High | The "Approvals" item exposes a reserved module | **Not valid; rejected with evidence.** The contract serves the approvals inbox: `listApprovalInbox`, `getApprovalRequest` and `decideApprovalStep`, under the catalogued code `approvals.decide` (matrix "Approvals inbox (A)"). The reserved entry is "Approval routes, delegation and overdue handling" (APR-003 to APR-005), which the menu does not expose. No change made |
+
+## CX-P09-1: Codex read-only review of P09, first pass
+
+A real Codex run (codex-rescue, read-only). It reported one finding and made a single tool call, so its silence on the other requested areas is **not** treated as clearance. A second, deeper pass was requested (CX-P09-2).
+
+| # | Severity | Finding | Assessment | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | `jobs.uniqueStates` (`0b11110001`) would cover cancelled, completed and discarded and leave out pending, retryable and running | **Not valid; rejected with evidence.** `river_job_state_in_bitmask` uses `get_bit`, which counts from the leftmost bit. Evaluated in PostgreSQL, `B'11110001'` is true for exactly available, pending, retryable, running and scheduled. The concern that nothing pins the mapping is valid | DB test 39 now asserts the exact state set for the adapter's mask |
+
+## CX-P09-2: Codex read-only review of P09, second pass (incomplete)
+
+Requested with a line-by-line brief covering 00012, its dependencies, the tests and the attack script. Codex read the migration and tests, then its process was killed before it reported anything, at the same time the session's gate run was stopped for low system memory. **No findings were returned, so this pass is not a review and clears nothing.** It is to be rerun.
+
+## CX-P09-3: Codex read-only review of P09, deep pass (rerun of CX-P09-2)
+
+A real Codex run (codex-rescue, read-only, foreground, completed). It examined all nine SECURITY DEFINER functions in 00012 and the dependency functions, and reported no critical, high or informational findings. It confirmed: search paths are pinned and names qualified; PUBLIC is revoked; `SKIP LOCKED` is used in the claim; token consumption is atomic; `bind_job` checks first; and the Down guard is present. Timing-based enumeration was raised as a hypothesis only, with no supported difference.
+
+| # | Severity | Finding | Assessment | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | `issue_job_token` does not re-check that the user and company are active | **Valid, as defence in depth.** `bind_session` checks both when it binds, and `bind_job` re-checks before consuming, so a token for an inactive account could never be used. A suspension committed inside a bound transaction still let a token be issued | Active user and company check added. DB test 40 was red first (suspended company, disabled user after binding), then green |
+| 2 | Low | Reset requests that match no eligible account are not audited | **Partly valid.** An unknown identifier recording nothing is the reviewed 00008 design: audit events belong to a company, and an unknown identifier has none. But the 00008 recorder audited any existing account, while 00012 audited only eligible ones | When no eligible account matches but exactly one existing account does (disabled, invited, or suspended company), the request is audited and nothing is issued. Eligible matching is unchanged, so a disabled duplicate never blocks an active account. DB test 42 was red first, then green |

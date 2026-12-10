@@ -1,0 +1,10 @@
+FAIL db/tests/39_background_jobs.sql
+     ERROR:  ASSERTION FAILED: acube_worker and acube_mailer are plain login roles (expected acube_mailer,acube_worker, got <NULL>)
+     CONTEXT:  PL/pgSQL function pg_temp_7.assert_eq(anyelement,anyelement,text) line 4 at RAISE
+FAIL db/tests/40_job_tokens.sql
+     ERROR:  relation "app.job_kinds" does not exist
+FAIL db/tests/41_mailer_outbox.sql
+     ERROR:  role "acube_mailer" does not exist
+FAIL db/tests/42_password_reset_request.sql
+     ERROR:  function "app.auth_request_password_reset(text, text)" does not exist
+DATABASE TESTS FAILED

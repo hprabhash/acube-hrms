@@ -847,3 +847,24 @@ Applied later, with the work they govern:
 - D11 (audit export, needs P09).
 
 R-DEL-1 to R-DEL-4 are accepted. **Commits** are authorised locally only: no push and no merge (KL-33 stays open).
+
+## IMP-046 — P09 background jobs, worker least privilege and the outbox mailer (2026-12-10); DEFAULT and INTERPRETATION
+
+Implements the approved P09 proposal (D-1 to D-7, IMP-045) and the U-1 outbox protocol and U-14 password-reset kind. Order of work: baseline attacks against the schema before 00012 (6 of 8 reproducible attacks succeeded), red database tests, migration 00012, green, then the Go adapter, worker and mailer, each test-first (`IMPLEMENTATION_TEST_EVIDENCE.md`, P09).
+
+What was built:
+- Roles `acube_worker` and `acube_mailer` (no replication, no members, CONNECT only) and migration 00012: schema `river` owned by `acube_owner`; job tokens and job bindings; purge functions; outbox lease, attempts and source columns; mailer claim and mark-sent; `app.auth_request_password_reset`.
+- `internal/platform/jobs` (the River adapter, worker client, maintenance purge, safe logging, queue statistics), the `api worker` command with `LoadWorker`, and `internal/mailer` (store, OpenPGP decrypter, delivery step).
+
+Interpretations, each where the proposal left the mechanism open:
+1. **A separate `app.job_bindings` table.** Tenant policies read `app.tenant_bindings` only, so a worker connection is never seen by them. `app.bind_job` records the job's tenant and user for later functions. INTERPRETATION.
+2. **`bind_job` takes the job's claimed company** (`p_tenant`) and refuses a token issued for another company, so a forged or mixed-up job cannot run against another tenant. INTERPRETATION.
+3. **A token is consumed only when the job's transaction commits.** A failed job keeps its token for its retry. The token stays single-use, because the consuming UPDATE is atomic: tested with two connections. INTERPRETATION.
+4. **`mailer_mark_sent` takes the lease ID.** A row reclaimed after its lease expired cannot be marked by the earlier holder. INTERPRETATION.
+5. **The reset request writes its own audit** (`auth.password_reset_requested`) inside the function. The API must not also call `auth_record_unauthenticated_event` for it (KL-43). Recovery suppression mirrors `start_clearance`'s email-change rule. INTERPRETATION.
+6. **Legacy outbox writers get source attribution from a trigger** (`a_outbox_source`), so the reviewed 00009 function bodies are not copied into a new migration. INTERPRETATION.
+7. **River's schema is written by hand in its final v0.51.2 form**, so the migration is reviewable and owner-owned. A fidelity test compares it with River's own migrator, object by object, and runs River's `Validate`. INTERPRETATION.
+8. **The API enqueues with its own INSERT** (an ID from the sequence, `ON CONFLICT DO NOTHING`), because `acube_app` holds INSERT only (D-2). A duplicate unique enqueue therefore reports `Duplicate: true` with no ID, and the provider contract was relaxed to allow that (never another job's ID). INTERPRETATION.
+9. **River's reindexer is disabled**, because `acube_worker` may not REINDEX. River's default retention for finished jobs is kept. DEFAULT.
+10. **Operating values:** purge every 15 minutes (and at start) in batches of 10,000; queue concurrency 4 (default) and 1 (maintenance); 30-second shutdown grace; statistics every minute; locale `en` for mail. These are engineering values, not business rules. DEFAULT.
+11. **`internal/platform/jobs` is the one other package allowed to hold a pgx pool** (archtest): River's driver takes a `*pgxpool.Pool`, and the adapter touches only schema `river` and the purge functions. The mailer store takes a narrow query interface instead. INTERPRETATION.

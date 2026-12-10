@@ -77,3 +77,7 @@ Each attack test is first shown to succeed against the schema without the change
 - a token whose company differs from the job's claimed company.
 
 Positive tests: enqueue in the same transaction as a data change (rolled back together); a maintenance job purging finished windows.
+
+## Status addendum (2026-12-10)
+
+Approved by the owner on 2026-12-10 (IMP-045) and implemented the same day (IMP-046). The proposal text above is unchanged. Where the implementation chose a mechanism the proposal left open, IMP-046 records it as an INTERPRETATION or DEFAULT. Open items: KL-39 to KL-44.

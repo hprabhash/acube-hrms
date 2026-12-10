@@ -1,0 +1,75 @@
+== test database guard passed: database 'acube_attack_baseline' on localhost:54329 (server ::1, data directory C:/Users/acube/AppData/Local/acube-hrms/pgdata19)
+NOTICE:  database "acube_attack_baseline" does not exist, skipping
+== attack baseline at migration version 12
+CONTROL OK:      attacker is bound to company A and reads its own employee
+ATTACK BLOCKED:  single SELECT switches to tenant B and reads its employee
+ATTACK BLOCKED:  repoint own session to the admin and mark it two-step verified
+ATTACK BLOCKED:  replace the admin session token hash with a known value
+ATTACK BLOCKED:  replace the admin password hash
+ATTACK BLOCKED:  plant a password reset token for the admin
+ATTACK BLOCKED:  insert a trusted device for the admin
+ATTACK BLOCKED:  link an attacker Google identity to the admin
+ATTACK BLOCKED:  change the admin email (reset target)
+ATTACK BLOCKED:  grant oneself the organization admin role
+ATTACK BLOCKED:  write an audit event as the admin
+ATTACK BLOCKED:  platform role reads a tenant password hash
+ATTACK BLOCKED:  platform role can update tenant employee records
+ATTACK BLOCKED:  platform role can write its own two-step state directly
+ATTACK BLOCKED:  PUBLIC can execute app.apply_tenant_policy
+ATTACK BLOCKED:  temporary table makes the session lookup return a forged tenant B session
+CONTROL OK:      a genuine session still binds while the shadow table exists
+== 0 of 15 attacks succeed
+== Gate 1 correction attacks at migration version 12
+CONTROL OK:      attacker is bound to company A and reads its own employee
+ATTACK BLOCKED:  create an employee linked to the administrator's sign-in account
+ATTACK BLOCKED:  change an employee ID by deleting and re-creating the employee
+CONTROL OK:      company B issues its next employee ID when nobody interferes
+ATTACK BLOCKED:  use another company's employee-ID prefix to block its ID issuance
+CONTROL OK:      the attacker may write an audit event naming itself
+ATTACK BLOCKED:  backdate an audit event and choose its record ID
+ATTACK BLOCKED:  forge the IP address recorded on an audit event
+CONTROL OK:      attacker sees the co-worker's position
+ATTACK BLOCKED:  employee without a role marks a co-worker exited and renames them
+ATTACK BLOCKED:  employee without a role moves a co-worker to another branch
+ATTACK BLOCKED:  employee without a role deletes a co-worker's position history
+ATTACK BLOCKED:  employee without a role adds a position for a co-worker
+ATTACK BLOCKED:  application event impersonates the database-written employee.created
+CONTROL OK:      HR creates an employee in an active branch
+ATTACK BLOCKED:  HR creates an employee in an inactive branch
+CONTROL OK:      attacker sees the branches
+CONTROL OK:      organization admin closes a branch through updateBranch
+ATTACK BLOCKED:  employee without a role closes a branch
+ATTACK BLOCKED:  employee without a role reopens a closed branch
+ATTACK BLOCKED:  HR without the permission reopens a closed branch with MERGE
+ATTACK BLOCKED:  HR without the permission closes a branch with a writable CTE
+ATTACK BLOCKED:  employee without a role closes a branch with INSERT ON CONFLICT
+ATTACK BLOCKED:  application event under a lookalike of a database name (employee.updated_)
+ATTACK BLOCKED:  application event under a name the contract does not define (made.up)
+ATTACK BLOCKED:  application event impersonates the session revocation (user.sessions_revoked)
+ATTACK BLOCKED:  employee without a role creates a branch
+ATTACK BLOCKED:  employee without a role creates a branch with a writable CTE
+ATTACK BLOCKED:  application forges a branch.created event
+ATTACK BLOCKED:  application forges a failed sign-in event (auth.sign_in_failed)
+CONTROL OK:      organization admin creates a branch through createBranch
+== 0 of 23 Gate 1 correction attacks succeed
+== P09 attacks at migration version 12 (worker role acube_worker)
+CONTROL OK:      attacker is bound to company A
+ATTACK BLOCKED:  J1 acube_app reads a company B job and its token
+ATTACK BLOCKED:  J2 acube_app rewrites a pending job (kind and arguments)
+ATTACK BLOCKED:  J3 acube_app deletes a pending job
+CONTROL OK:      acube_app can enqueue a job
+ATTACK BLOCKED:  J4 the worker role holds privileges on tenant tables (employees, users, sessions)
+ATTACK BLOCKED:  J5 the worker role can bind a user session (bind_session)
+ATTACK BLOCKED:  J6 the worker role can call tenant API functions (admin_issue_invitation)
+ATTACK BLOCKED:  J7 acube_auth or acube_platform can read or write the queue
+ATTACK BLOCKED:  J8 acube_app can run the maintenance purge
+CONTROL OK:      a job token was issued in company A
+ATTACK BLOCKED:  J9 binding with another kind or purpose
+ATTACK BLOCKED:  J10 a token whose company differs from the job's claimed company
+ATTACK BLOCKED:  J11 binding outside the first statement of the transaction
+ATTACK BLOCKED:  J12 acube_app binds a job token
+CONTROL OK:      the worker binds the job to company A
+ATTACK BLOCKED:  J13 replaying a consumed job token
+ATTACK BLOCKED:  J14 binding a job of a suspended company
+ATTACK BLOCKED:  J15 a runtime role other than acube_mailer reads the email outbox
+== 0 of 15 P09 attacks succeed

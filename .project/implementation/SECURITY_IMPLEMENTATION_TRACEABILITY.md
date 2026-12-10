@@ -67,3 +67,16 @@ Requirement → source → implementation → tests → review → status. A row
 
 | D7 P3 identity limits (A8) | Decisions package §3.3; owner, 2026-12-10 | `ratelimit` approved rules; `Blocked` and `Fail`; migration 00011 | limiter tests; R1–R10; DB test 37; cross-server failure-only integration test |
 | Approved parameters installed (G10) | TENANT_CONTEXT_DESIGN §10; A1, A3, A6, A7 | `db/security/install-approved-parameters.sql` | DB test 38; P1–P4 |
+
+| P09 control | Source | Implementation | Evidence |
+| --- | --- | --- | --- |
+| Worker least privilege (D-1) | P09 proposal §2; IMP-046 | `acube_worker`: River tables and three purge functions only; no company table, policy, binding or DDL | DB test 39 (J4–J6, exact privilege lists); attack J1–J6 blocked |
+| Enqueue-only API role (D-2) | P09 proposal §2 | `acube_app`: INSERT on `river_job`, sequence and predicate function; adapter `ON CONFLICT DO NOTHING` | DB test 39; queue contract against River; attack J1–J3 blocked |
+| Schema owned by the owner role (D-3) | P09 proposal §2 | migration 00012 schema `river` owned by `acube_owner`, PUBLIC revoked | DB test 39; River fidelity and `Validate` integration test |
+| Job execution authorization | v16 §13; IMP-046 items 1–3 | `issue_job_token` (permission, catalogued kind), `bind_job` (single use, kind, purpose, company, live user and permission) | DB test 40 (J9–J14); two-connection single binding; attack J9–J15 blocked |
+| Tenant isolation for jobs | ADR-008 | `app.job_bindings` separate from tenant bindings; `bind_job` refuses another company's token | DB test 40; attack J12 |
+| Retry, idempotency, attempts (D-5) | P09 proposal §2 | 5 attempts, 60-second timeout, River backoff; unique states; permanent errors cancel | queue contract against River; worker end-to-end retry test |
+| No secrets in logs | SECURITY_CONTROLS §9, §13 | `jobs.SafeLogger`, error handler without error text; mailer logs ID, kind, attempt | unit tests and log mutants; end-to-end log assertions (worker and mailer) |
+| Scheduled purges | v16 §13 | `maintenance.purge` (rate limits, job tokens, assertions) | DB test 39 purge tests; worker end-to-end purge |
+| Encrypted outbox delivery (U-1, D-7) | owner A16 | `mailer_claim_next` (SKIP LOCKED, lease, attempts), `mailer_mark_sent` under the lease; `internal/mailer` | DB test 41; two-connection distinct claims; mailer unit and end-to-end tests |
+| Password-reset request (U-14) | owner A17 | `auth_request_password_reset`: exact single match, suppression, audit, encrypted token | DB test 42; mailer end-to-end reset with the mailed token |

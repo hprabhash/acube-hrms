@@ -45,3 +45,11 @@
 - Approved values: `assertion_max_seconds` = 60; `second_admin_invitation_seconds` = 259,200; the D7 limits for `sign-in`, `two-step` and `credential-recovery`; the dev-dependency exception expiry 2027-03-06.
 - Added: migration 00011 (`app.rate_limit_peek`); DB tests 37 and 38; `db/security/install-approved-parameters.sql`.
 - Changed: `ratelimit` (approved rules; failure-only counting); contract policies `status: approved`; the `rate-limits` rule; `docs/api/README.md` §4.
+
+## 2026-12-10 — P09 background jobs and outbox mailer (IMP-046)
+
+- Added: roles `acube_worker` and `acube_mailer`; migration 00012 (schema `river`, job tokens and bindings, purges, outbox lease and source, mailer claim and mark-sent, `auth_request_password_reset`); DB tests 39 to 42; two-connection checks for claims and bindings; `db/security/attack-p09.sql` (J1–J15).
+- Added: `internal/platform/jobs` (River adapter, worker client, maintenance purge, safe logging, statistics), `internal/mailer`, `config.LoadWorker`, the `api worker` command.
+- Changed: the queue contract accepts a duplicate enqueue without an ID; the platform catalogue fingerprint; both earlier attack baselines repaired for fixtures that changed in 00009 (`granted_by`, `grant_kind`).
+- Dependencies, from the module cache: River v0.51.2 (river, riverpgxv5, rivertype, rivermigrate, rivertest, riversharedtest), ProtonMail/go-crypto v1.4.1.
+- Config: `ACUBE_DB_WORKER_URL` (`.env.example`).

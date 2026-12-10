@@ -26,3 +26,7 @@
 
 - The owner answered A10 to A23 one by one, each time choosing the recommended option (IMP-045). The values are applied and tested; P09 is approved and comes next.
 - The owner authorised local commits only. Seven commits on `security/threat-model`, by area: design reference, database and security, contract, Go backend, web shell, CI and gates, and these records. **Not pushed and not merged**; CI has still never run on GitHub (KL-33).
+
+## 2026-12-10: P09 implemented
+
+- P09 is built test-first (IMP-046): roles `acube_worker` and `acube_mailer`, migration 00012, DB tests 39 to 42, P09 attacks J1–J15 (6 of 8 succeeded before, 0 of 15 after), the River adapter and worker command, and the outbox mailer with an end-to-end password reset. All gates pass (`IMPLEMENTATION_TEST_EVIDENCE.md`, P09). Open items: KL-39 to KL-44. Codex reviews CX-P09-1 (rejected with evidence) and CX-P09-3 (two findings fixed test-first) are assessed; CX-P09-2 was killed before it reported.
