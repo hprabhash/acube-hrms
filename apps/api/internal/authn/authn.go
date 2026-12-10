@@ -24,6 +24,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/session"
@@ -42,6 +43,7 @@ type Handlers struct {
 	Signer         *identity.Service
 	Limiter        *ratelimit.Limiter
 	CSRFKey        []byte
+	Fields         *fieldcrypt.Cipher // TOTP secrets (D4)
 	TrustedProxies []netip.Prefix
 	PasswordParams password.Params
 	Log            *slog.Logger
@@ -112,7 +114,7 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 	// function lets acube_auth replace a hash (KL-46).
 
 	keep := req.Body.KeepSignedIn != nil && *req.Body.KeepSignedIn
-	out, err := h.Auth.SignIn(ctx, assertion, keep, "", client, r.UserAgent())
+	out, err := h.Auth.SignIn(ctx, assertion, keep, session.Token(r, session.TrustedDevice), client, r.UserAgent())
 	if errors.Is(err, db.ErrSignInRefused) {
 		// The database's re-check refused (a change since the lookup, or "keep me signed in"
 		// for a privileged user). The password was right, so the account is not penalised.
@@ -135,7 +137,7 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 		return api.SignIn200JSONResponse{Body: res}, nil
 	}
 
-	body, err := h.openSession(ctx, out.SessionToken, reqID)
+	body, err := h.openSession(ctx, out.SessionToken, "auth.sign_in_succeeded", reqID)
 	if err != nil {
 		return nil, err
 	}
@@ -152,12 +154,12 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 	return api.SignIn200JSONResponse{Body: res}, nil
 }
 
-// openSession writes auth.sign_in_succeeded as the new session's user and reads its body, in
+// openSession writes the success audit (action) as the new session's user and reads its body, in
 // one transaction bound to that session.
-func (h *Handlers) openSession(ctx context.Context, token, reqID string) (api.Session, error) {
+func (h *Handlers) openSession(ctx context.Context, token, action, reqID string) (api.Session, error) {
 	var out api.Session
 	err := h.Tenant.Do(ctx, token, db.Write, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := db.RecordAudit(ctx, tx, b, "auth.sign_in_succeeded", "user", b.UserID, reqID); err != nil {
+		if err := db.RecordAudit(ctx, tx, b, action, "user", b.UserID, reqID); err != nil {
 			return err
 		}
 		v, err := db.LoadSession(ctx, tx, b)
@@ -207,7 +209,7 @@ func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string
 	return problemResponse{r, httpx.InvalidCredentials()}, nil
 }
 
-func (h *Handlers) limited(r *http.Request, w http.ResponseWriter, d ratelimit.Decision) api.SignInResponseObject {
+func (h *Handlers) limited(r *http.Request, w http.ResponseWriter, d ratelimit.Decision) problemResponse {
 	ratelimit.SetHeaders(w, d)
 	w.Header().Set("Retry-After", strconv.Itoa(max(1, d.RetryAfter)))
 	return problemResponse{r, httpx.RateLimited()}

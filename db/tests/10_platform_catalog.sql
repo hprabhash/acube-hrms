@@ -206,7 +206,11 @@ SELECT pg_temp.assert_eq(
   -- EXECUTE on the existing rate_limit_purge). acube_mailer: mailer_claim_next, mailer_mark_sent.
   -- Internal: current_job, outbox_source. Verified: without the nine and the acube_worker entry
   -- on rate_limit_purge, the fingerprint equals the previous value 226 d2c2263a3702385a5d06896469168f4d.
-  '235 d8996821db952f080c5381825ba28eb6', 'app function catalogue fingerprint');
+  -- 00013 (S2 W4, IMP-051): auth_complete_two_step_recovery gains p_request_id (6 arguments);
+  -- auth_two_step_context gains return columns (not part of the signature). Verified by diffing
+  -- the inner query at versions 12 and 13: that one signature is the only difference; count,
+  -- security mode, settings and grants unchanged.
+  '235 fc03322e94b5244474fa5a1ffb820088', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

@@ -23,6 +23,8 @@ const (
 	Tenant Zone = iota
 	Platform
 	TwoStep
+	// TrustedDevice marks a browser trusted to skip two-step ("trust this browser").
+	TrustedDevice
 )
 
 // Cookie names: the __Host- prefix makes browsers require Secure, Path=/ and no Domain.
@@ -34,6 +36,8 @@ func (z Zone) cookie() string {
 		return "__Host-acube_platform_session"
 	case TwoStep:
 		return "__Host-acube_two_step"
+	case TrustedDevice:
+		return "__Host-acube_trusted_device"
 	}
 	panic("session: unknown zone")
 }

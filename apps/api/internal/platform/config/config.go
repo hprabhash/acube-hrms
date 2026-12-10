@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -45,6 +46,8 @@ type Config struct {
 	AssertionKey           SecretBytes
 	CSRFKey                SecretBytes
 	RateLimitKey           SecretBytes
+	FieldKEKID             string
+	FieldKEK               SecretBytes // D4: development KEK; production uses key management (BR-INFRA-001)
 	PublicOrigin           string
 	HSTSMaxAge             int
 	TrustedProxies         []netip.Prefix
@@ -122,6 +125,19 @@ func Load(get Lookup) (Config, error) {
 	if k := string(c.RateLimitKey.Reveal()); k != "" && (k == string(c.AssertionKey.Reveal()) || k == string(c.CSRFKey.Reveal())) {
 		bad("ACUBE_RATE_LIMIT_KEY_HEX", "must differ from the assertion and CSRF keys")
 	}
+	c.FieldKEKID = required("ACUBE_FIELD_KEK_ID")
+	if c.FieldKEKID != "" && !kekIDRE.MatchString(c.FieldKEKID) {
+		bad("ACUBE_FIELD_KEK_ID", "must be 1 to 64 letters, digits, '.', '_' or '-'")
+	}
+	c.FieldKEK = hexKey(str("ACUBE_FIELD_KEK_HEX"), "ACUBE_FIELD_KEK_HEX", bad)
+	if k := string(c.FieldKEK.Reveal()); k != "" {
+		switch {
+		case len(k) != 32:
+			bad("ACUBE_FIELD_KEK_HEX", "must be exactly 64 hex characters (32 bytes, AES-256)")
+		case k == string(c.AssertionKey.Reveal()) || k == string(c.CSRFKey.Reveal()) || k == string(c.RateLimitKey.Reveal()):
+			bad("ACUBE_FIELD_KEK_HEX", "must differ from the assertion, CSRF and rate-limit keys")
+		}
+	}
 
 	c.PublicOrigin = required("ACUBE_PUBLIC_ORIGIN")
 	if c.PublicOrigin != "" {
@@ -196,6 +212,8 @@ func checkDBURL(v, name, role string, prod bool, bad func(string, string)) Secre
 	}
 	return Secret{v}
 }
+
+var kekIDRE = regexp.MustCompile(`\A[A-Za-z0-9._-]{1,64}\z`)
 
 // hexKey decodes a key of at least 32 bytes; the value is never echoed.
 func hexKey(v, name string, bad func(string, string)) SecretBytes {

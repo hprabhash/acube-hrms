@@ -21,6 +21,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/session"
@@ -43,6 +44,7 @@ type env struct {
 	d       *testdb.DB
 	h       http.Handler
 	csrfKey []byte
+	fields  *fieldcrypt.Cipher
 	mu      sync.Mutex
 	logs    bytes.Buffer
 }
@@ -78,6 +80,11 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	kek, err := fieldcrypt.NewLocal("test-kek", bytes.Repeat([]byte{0x34}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.fields = fieldcrypt.New(kek)
 	log := slog.New(slog.NewJSONHandler(e, nil))
 	auth := e.d.Pool(t, testdb.Auth)
 	h := &Handlers{
@@ -86,6 +93,7 @@ func newEnv(t *testing.T) *env {
 		Signer:         signer,
 		Limiter:        ratelimit.New(bytes.Repeat([]byte{0x12}, 32), db.NewRateLimitCounter(auth)),
 		CSRFKey:        e.csrfKey,
+		Fields:         e.fields,
 		PasswordParams: fastParams,
 		Log:            log,
 	}
@@ -225,6 +233,7 @@ func TestACorrectPasswordSignsIn(t *testing.T) {
 // nothing of the other company.
 func TestASessionBelongsToItsOwnCompany(t *testing.T) {
 	e := newEnv(t)
+	beforeA := e.count(`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND user_id = $2`, tenantA, userA1) // fixtures may hold sessions
 	w := e.signIn("bala@tenant-b.example", goodPass)
 	if w.Code != 200 {
 		t.Fatalf("status %d", w.Code)
@@ -237,7 +246,7 @@ func TestASessionBelongsToItsOwnCompany(t *testing.T) {
 		t.Fatalf("company A leaked into B's session: %s", w.Body.String())
 	}
 	// The same password does not cross companies: B's identifier never opens A.
-	if n := e.count(`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND user_id = $2 AND created_at > now() - interval '1 minute'`, tenantA, userA1); n != 0 {
+	if n := e.count(`SELECT count(*) FROM sessions WHERE tenant_id = $1 AND user_id = $2`, tenantA, userA1); n != beforeA {
 		t.Fatal("a session was created for company A")
 	}
 }
@@ -246,6 +255,7 @@ func TestASessionBelongsToItsOwnCompany(t *testing.T) {
 // ADR-007: responses never reveal which accounts exist).
 func TestEveryRefusalLooksTheSame(t *testing.T) {
 	e := newEnv(t)
+	before := e.count(`SELECT count(*) FROM sessions`) // fixtures may hold sessions
 	want := problem(t, e.signIn("asha@tenant-a.example", "Wrong-Horse-Battery-9"))
 	if !strings.HasPrefix(want, "401 ") || !strings.Contains(want, `"code":"invalid_credentials"`) {
 		t.Fatalf("wrong password: %s", want)
@@ -283,8 +293,8 @@ func TestEveryRefusalLooksTheSame(t *testing.T) {
 			t.Errorf("%s:\n got %s\nwant %s", name, got, want)
 		}
 	}
-	if n := e.count(`SELECT count(*) FROM sessions WHERE created_at > now() - interval '1 minute'`); n != 0 {
-		t.Fatalf("%d sessions created by refused sign-ins", n)
+	if n := e.count(`SELECT count(*) FROM sessions`); n != before {
+		t.Fatalf("%d sessions created by refused sign-ins", n-before)
 	}
 	if !strings.Contains(e.logText(), "password hash unusable") {
 		t.Fatalf("a malformed hash is not visible to operators: %s", e.logText())
@@ -347,6 +357,7 @@ func TestRateLimits(t *testing.T) {
 func TestAnEnrolledUserGetsATwoStepChallenge(t *testing.T) {
 	e := newEnv(t)
 	e.exec(`INSERT INTO mfa_totp_factors (user_id, tenant_id, secret_ciphertext, confirmed_at) VALUES ($1, $2, decode(repeat('5a', 32), 'hex'), now())`, userA1, tenantA)
+	before := e.count(`SELECT count(*) FROM sessions WHERE user_id = $1`, userA1) // fixtures may hold sessions
 	w := e.signIn("asha@tenant-a.example", goodPass)
 	if w.Code != 200 {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
@@ -367,7 +378,7 @@ func TestAnEnrolledUserGetsATwoStepChallenge(t *testing.T) {
 	if c := cookie(w, "__Host-acube_two_step"); c == nil || len(c.Value) != 64 || !c.HttpOnly || !c.Secure {
 		t.Fatalf("challenge cookie %+v", c)
 	}
-	if n := e.count(`SELECT count(*) FROM sessions WHERE user_id = $1 AND created_at > now() - interval '1 minute'`, userA1); n != 0 {
+	if n := e.count(`SELECT count(*) FROM sessions WHERE user_id = $1`, userA1); n != before {
 		t.Fatal("a session row exists before the second step")
 	}
 }

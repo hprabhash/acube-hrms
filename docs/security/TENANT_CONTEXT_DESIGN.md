@@ -1639,3 +1639,12 @@ A job never takes its tenant from its arguments alone. Before any worker exists:
   - `pgcrypto` installed by the database owner into schema `ext`. It is listed as supported on Amazon RDS and Aurora, Google Cloud SQL and Azure Flexible Server. Confirming this on the chosen host is a BR-INFRA-001 requirement.
   - Per-request cost (one row write and one transaction ID per request) is measured in Prompt 11, as a gate before production.
   - Read replicas cannot serve tenant queries.
+
+## Addendum A-2026-12-10-W4 (migration 00013)
+
+This addendum records two corrections made in implementation; it does not edit the frozen text above.
+- `auth_two_step_context(challenge_token)` also returns the challenge's `user_id` and the authenticator's `confirmed_epoch`. Section 11.17 requires the `two_step` assertion's `cv` to equal `confirmed_epoch`, and D4 encrypts the TOTP secret under the user's ID as associated data; the API had neither value.
+- `auth_complete_two_step_recovery` takes `p_request_id` and records `auth.two_step_failed` for a wrong recovery code (Gate 1 F2), as `auth_record_two_step_failure` does for a wrong TOTP code.
+
+Decision record: IMP-051.
+

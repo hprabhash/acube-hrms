@@ -49,8 +49,10 @@ SELECT * FROM app.auth_complete_two_step(@challenge_token, @assertion::app.asser
                                          sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text);
 
 -- name: CompleteTwoStepWithRecoveryCode :one
+-- A wrong code is counted and audited as auth.two_step_failed with the request ID (00013).
 SELECT * FROM app.auth_complete_two_step_recovery(@challenge_token, @recovery_code, @trust_device,
-                                                  sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text);
+                                                  sqlc.narg(ip)::inet, sqlc.narg(user_agent)::text,
+                                                  sqlc.narg(request_id)::text);
 
 -- name: InspectInvitation :one
 SELECT * FROM app.auth_inspect_invitation(@token);

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
@@ -249,4 +250,140 @@ func SignOut(ctx context.Context, tx Tx) error {
 		return fmt.Errorf("db: sign out: %w", err)
 	}
 	return nil
+}
+
+// TwoStepContext is a live challenge's authenticator, from app.auth_two_step_context.
+type TwoStepContext struct {
+	ChallengeID      string
+	UserID           string
+	SecretCiphertext []byte
+	LockedUntil      *time.Time
+	ConfirmedEpoch   int64
+}
+
+// TwoStepDone is a completed challenge: a two-step-verified session, and a trusted-device
+// token when one was asked for and the company allows it.
+type TwoStepDone struct {
+	SessionToken       string
+	TrustedDeviceToken string
+}
+
+// CompleteTwoStepRecovery completes a challenge with a recovery code
+// (auth_complete_two_step_recovery). A wrong code is counted and audited by the database.
+func (a *Auth) CompleteTwoStepRecovery(ctx context.Context, challenge, code string, trust bool, ip netip.Addr, userAgent, requestID string) (TwoStepDone, error) {
+	return a.complete(ctx, `SELECT session_token, coalesce(trusted_device_token, '') FROM app.auth_complete_two_step_recovery($1, $2, $3, $4, $5, $6)`,
+		[]any{challenge, code, trust, addr(ip), nullable(userAgent), nullable(requestID)})
+}
+
+func (a *Auth) complete(ctx context.Context, sql string, args []any) (TwoStepDone, error) {
+	var d TwoStepDone
+	err := a.pool.QueryRow(ctx, sql, args...).Scan(&d.SessionToken, &d.TrustedDeviceToken)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TwoStepDone{}, ErrSignInRefused
+	}
+	if err != nil {
+		return TwoStepDone{}, fmt.Errorf("db: complete two-step: %w", err)
+	}
+	return d, nil
+}
+
+// TwoStepLockClass is the advisory-lock class serialising one user's TOTP attempts
+// (pg_advisory_xact_lock(TwoStepLockClass, hashtext(user_id))). No other advisory lock exists.
+const TwoStepLockClass int32 = 0x2f51
+
+// TwoStepVerdict is the caller's judgement of a code against a challenge's authenticator.
+type TwoStepVerdict int
+
+const (
+	// CodeValid: the assertion is signed; the database consumes it.
+	CodeValid TwoStepVerdict = iota
+	// CodeWrong: counted and audited (auth_record_two_step_failure).
+	CodeWrong
+	// SecretUnusable: refused without counting against the user.
+	SecretUnusable
+)
+
+type querier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+}
+
+func twoStepContext(ctx context.Context, q querier, challenge string) (*TwoStepContext, error) {
+	var c TwoStepContext
+	err := q.QueryRow(ctx, `SELECT challenge_id::text, user_id::text, secret_ciphertext, locked_until, confirmed_epoch
+		FROM app.auth_two_step_context($1)`, challenge).Scan(&c.ChallengeID, &c.UserID, &c.SecretCiphertext, &c.LockedUntil, &c.ConfirmedEpoch)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("db: two-step context: %w", err)
+	}
+	return &c, nil
+}
+
+// TwoStepAttempt runs one TOTP attempt serialised per user (CX-S2W4-1). In one transaction on
+// the acube_auth pool it tries the user's advisory lock (refusing at once if another attempt
+// holds it), re-reads the challenge's authenticator
+// under it (so failures committed by parallel attempts, and a lock they set, are seen), lets
+// check judge the code, then records a failure or has the database consume the assertion
+// (auth_complete_two_step). Parallel guesses therefore cannot outrun the 3-attempt lock.
+// ErrSignInRefused covers every refusal.
+func (a *Auth) TwoStepAttempt(ctx context.Context, challenge, requestID string, trust bool, ip netip.Addr, userAgent string,
+	check func(*TwoStepContext) (identity.Assertion, TwoStepVerdict)) (TwoStepDone, error) {
+	tx, err := a.pool.Begin(ctx)
+	if err != nil {
+		return TwoStepDone{}, fmt.Errorf("db: begin two-step: %w", err)
+	}
+	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+
+	c, err := twoStepContext(ctx, tx, challenge)
+	if err != nil || c == nil {
+		return TwoStepDone{}, refusedOr(err)
+	}
+	// Try, never wait: an attempt that finds the user's lock held is refused at once, so
+	// parallel submissions cannot queue up holding pool connections (CX-S2W4-3).
+	var locked bool
+	if err := tx.QueryRow(ctx, `SELECT pg_try_advisory_xact_lock($1, hashtext($2))`, TwoStepLockClass, c.UserID).Scan(&locked); err != nil {
+		return TwoStepDone{}, fmt.Errorf("db: two-step lock: %w", err)
+	}
+	if !locked {
+		return TwoStepDone{}, ErrSignInRefused
+	}
+	if c, err = twoStepContext(ctx, tx, challenge); err != nil || c == nil {
+		return TwoStepDone{}, refusedOr(err)
+	}
+	x, verdict := check(c)
+	switch verdict {
+	case CodeWrong:
+		if _, err := tx.Exec(ctx, `SELECT app.auth_record_two_step_failure($1, $2)`, challenge, nullable(requestID)); err != nil {
+			return TwoStepDone{}, fmt.Errorf("db: record two-step failure: %w", err)
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return TwoStepDone{}, fmt.Errorf("db: commit two-step failure: %w", err)
+		}
+		return TwoStepDone{}, ErrSignInRefused
+	case SecretUnusable:
+		return TwoStepDone{}, ErrSignInRefused
+	}
+	args := append(assertionArgs(x), challenge, trust, addr(ip), nullable(userAgent))
+	var d TwoStepDone
+	err = tx.QueryRow(ctx, `SELECT session_token, coalesce(trusted_device_token, '') FROM app.auth_complete_two_step($13, `+assertionRow+`, $14, $15, $16)`,
+		args...).Scan(&d.SessionToken, &d.TrustedDeviceToken)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return TwoStepDone{}, ErrSignInRefused
+	}
+	if err != nil {
+		return TwoStepDone{}, fmt.Errorf("db: complete two-step: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return TwoStepDone{}, fmt.Errorf("db: commit two-step: %w", err)
+	}
+	return d, nil
+}
+
+func refusedOr(err error) error {
+	if err != nil {
+		return err
+	}
+	return ErrSignInRefused
 }

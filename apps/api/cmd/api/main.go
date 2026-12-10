@@ -27,6 +27,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/config"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
@@ -170,12 +171,19 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		return err
 	}
 
+	// D4: development KEK from the environment; production key management is blocked
+	// (BR-INFRA-001).
+	kek, err := fieldcrypt.NewLocal(cfg.FieldKEKID, cfg.FieldKEK.Reveal())
+	if err != nil {
+		return err
+	}
 	handlers := &authn.Handlers{
 		Auth:           db.NewAuth(auth),
 		Tenant:         db.NewTenant(app),
 		Signer:         signer,
 		Limiter:        ratelimit.New(cfg.RateLimitKey.Reveal(), db.NewRateLimitCounter(auth)),
 		CSRFKey:        cfg.CSRFKey.Reveal(),
+		Fields:         fieldcrypt.New(kek),
 		TrustedProxies: cfg.TrustedProxies,
 		PasswordParams: password.Default, // provisional, owner-accepted (IMP-047, KL-45)
 		Log:            log,
