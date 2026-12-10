@@ -1,0 +1,10 @@
+# oapi-codegen v2.9.0 (ADR-006). Regenerate with `go generate ./internal/api/`;
+# openapi/scripts/check-go-codegen.sh fails if api.gen.go is stale.
+package: api
+output: api.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  skip-prune: false

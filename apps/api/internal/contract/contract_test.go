@@ -1,0 +1,229 @@
+package contract
+
+import (
+	"encoding/json"
+	"io"
+
+	"github.com/go-chi/chi/v5"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+func load(t *testing.T) *Contract {
+	t.Helper()
+	c, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+func decode(t *testing.T, c *Contract, op, body string, v any) *httpx.Problem {
+	t.Helper()
+	s, ok := c.Body(op)
+	if !ok {
+		t.Fatalf("no body schema for %s", op)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	return httpx.DecodeJSON(httptest.NewRecorder(), req, s, v)
+}
+
+func TestEveryJSONRequestBodyHasASchema(t *testing.T) {
+	c := load(t)
+	var doc struct {
+		Paths map[string]map[string]json.RawMessage `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	methods := map[string]bool{"get": true, "put": true, "post": true, "delete": true, "patch": true, "head": true, "options": true, "trace": true}
+	n := 0
+	for _, item := range doc.Paths {
+		for method, rawOp := range item {
+			if !methods[method] {
+				continue // path-level parameters, summary and so on
+			}
+			var op struct {
+				OperationID string          `json:"operationId"`
+				RequestBody json.RawMessage `json:"requestBody"`
+			}
+			if err := json.Unmarshal(rawOp, &op); err != nil {
+				t.Fatal(err)
+			}
+			if len(op.RequestBody) == 0 {
+				if _, ok := c.Body(op.OperationID); ok {
+					t.Errorf("%s has no body but a schema", op.OperationID)
+				}
+				continue
+			}
+			n++
+			if _, ok := c.Body(op.OperationID); !ok {
+				t.Errorf("%s has a request body but no compiled schema", op.OperationID)
+			}
+		}
+	}
+	if n < 40 {
+		t.Fatalf("only %d request bodies found; the contract walk is broken", n)
+	}
+	if _, ok := c.Body("noSuchOperation"); ok {
+		t.Fatal("an unknown operation has a schema")
+	}
+}
+
+type fieldErr struct {
+	status                   int
+	code, pointer, fieldCode string
+}
+
+func expect(t *testing.T, name string, p *httpx.Problem, want fieldErr) {
+	t.Helper()
+	switch {
+	case want.status == 0 && p != nil:
+		t.Errorf("%s: refused: %+v", name, p)
+	case want.status == 0:
+	case p == nil:
+		t.Errorf("%s: accepted, want %d %s", name, want.status, want.code)
+	case p.Status != want.status || p.Code != want.code:
+		t.Errorf("%s: %d %s, want %d %s", name, p.Status, p.Code, want.status, want.code)
+	case want.pointer != "" && !hasField(p, want.pointer, want.fieldCode):
+		t.Errorf("%s: errors %+v lack %s %s", name, p.Errors, want.pointer, want.fieldCode)
+	}
+}
+
+func hasField(p *httpx.Problem, ptr, code string) bool {
+	for _, e := range p.Errors {
+		if e.Pointer == ptr && e.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+// The r5 §C.2a validation-boundary table, on a real contract schema
+// (TotpConfirmRequest: exactly one property, otp, a six-digit string).
+func TestTheR5ValidationBoundary(t *testing.T) {
+	c := load(t)
+	v422 := func(ptr, code string) fieldErr { return fieldErr{422, "validation_failed", ptr, code} }
+	m400 := fieldErr{400, "malformed_request", "", ""}
+	for _, tc := range []struct {
+		name, body string
+		want       fieldErr
+	}{
+		{"valid", `{"otp":"123456"}`, fieldErr{}},
+		{"1 invalid JSON", `{"otp":`, m400},
+		{"2 array at top level", `[{"otp":"123456"}]`, v422("", "type")},
+		{"2 string at top level", `"123456"`, v422("", "type")},
+		{"2 number at top level", `123456`, v422("", "type")},
+		{"2 boolean at top level", `true`, v422("", "type")},
+		{"2 null at top level", `null`, v422("", "type")},
+		{"4 missing property", `{}`, v422("/otp", "required")},
+		{"5 null value", `{"otp":null}`, v422("/otp", "type")},
+		{"5 number value", `{"otp":123456}`, v422("/otp", "type")},
+		{"6 value breaks the pattern", `{"otp":"1234567"}`, v422("/otp", "pattern")},
+		{"7 additional property", `{"otp":"123456","tenantId":"x"}`, v422("/tenantId", "unknown_property")},
+		{"8 duplicate property", `{"otp":"123456","otp":"654321"}`, m400},
+		{"8 duplicate with the same value", `{"otp":"123456","otp":"123456"}`, m400},
+	} {
+		var got struct {
+			OTP string `json:"otp"`
+		}
+		expect(t, tc.name, decode(t, c, "confirmPlatformTotpEnrolment", tc.body, &got), tc.want)
+	}
+}
+
+// Rows 9 and 10: one parse feeds both validation and the handler, and nothing
+// that fails reaches the handler's value.
+func TestTheHandlerGetsExactlyTheValidatedValue(t *testing.T) {
+	c := load(t)
+	var got struct {
+		OTP string `json:"otp"`
+	}
+	if p := decode(t, c, "confirmPlatformTotpEnrolment", `{"otp":"123456"}`, &got); p != nil || got.OTP != "123456" {
+		t.Fatalf("%+v %q", p, got.OTP)
+	}
+	var untouched struct {
+		OTP string `json:"otp"`
+	}
+	decode(t, c, "confirmPlatformTotpEnrolment", `{"otp":"12","extra":1}`, &untouched)
+	if untouched.OTP != "" {
+		t.Fatal("a refused body reached the handler's value")
+	}
+}
+
+func TestNestedObjectsAndFormats(t *testing.T) {
+	c := load(t)
+	ok := `{"effectiveFrom":"2026-10-01","hourlyRate":{"amount":"1800.00","currency":"INR"}}`
+	var v map[string]any
+	expect(t, "valid", decode(t, c, "setAssignmentRate", ok, &v), fieldErr{})
+	for _, tc := range []struct {
+		name, body string
+		want       fieldErr
+	}{
+		{"nested pattern", `{"effectiveFrom":"2026-10-01","hourlyRate":{"amount":"1800.00","currency":"inr"}}`, fieldErr{422, "validation_failed", "/hourlyRate/currency", "pattern"}},
+		{"nested unknown property", `{"effectiveFrom":"2026-10-01","hourlyRate":{"amount":"1","currency":"INR","fx":1}}`, fieldErr{422, "validation_failed", "/hourlyRate/fx", "unknown_property"}},
+		{"nested missing", `{"effectiveFrom":"2026-10-01","hourlyRate":{"amount":"1"}}`, fieldErr{422, "validation_failed", "/hourlyRate/currency", "required"}},
+		{"date format asserted", `{"effectiveFrom":"2026-13-45","hourlyRate":{"amount":"1","currency":"INR"}}`, fieldErr{422, "validation_failed", "/effectiveFrom", "format"}},
+		{"nested duplicate", `{"effectiveFrom":"2026-10-01","hourlyRate":{"amount":"1","currency":"INR","currency":"USD"}}`, fieldErr{400, "malformed_request", "", ""}},
+	} {
+		var v map[string]any
+		expect(t, tc.name, decode(t, c, "setAssignmentRate", tc.body, &v), tc.want)
+	}
+}
+
+func TestFieldErrorsNeverEchoTheValue(t *testing.T) {
+	c := load(t)
+	var v map[string]any
+	p := decode(t, c, "confirmPlatformTotpEnrolment", `{"otp":"SECRET-guess-99","SECRET-name":1}`, &v)
+	if p == nil {
+		t.Fatal("accepted")
+	}
+	js, _ := json.Marshal(p)
+	if strings.Contains(string(js), "SECRET-guess-99") {
+		t.Fatalf("the problem echoes a submitted value: %s", js)
+	}
+	for _, e := range p.Errors {
+		if e.Message == "" || e.Code == "" || strings.Contains(e.Message, "SECRET") {
+			t.Fatalf("field error %+v", e)
+		}
+	}
+}
+
+// The generated decoder binds from the validated value (oapi-codegen runtime's
+// ValidatedValue), so the body is parsed once; the bytes are still replayed
+// for any fallback.
+func TestTheMiddlewareHandsOnTheValidatedValue(t *testing.T) {
+	c := load(t)
+	r := chi.NewRouter()
+	var value any
+	var replay []byte
+	ran := false
+	r.Route("/api/v1", func(r chi.Router) {
+		r.With(c.BodyMiddleware).Post("/me/two-step/totp/confirm", func(w http.ResponseWriter, req *http.Request) {
+			ran = true
+			vb, ok := req.Body.(interface{ ValidatedValue() any })
+			if !ok {
+				t.Error("the body does not carry the validated value")
+				return
+			}
+			value = vb.ValidatedValue()
+			replay, _ = io.ReadAll(req.Body)
+		})
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/me/two-step/totp/confirm", strings.NewReader(`{"otp":"123456"}`))
+	req.Header.Set("Content-Type", "application/json")
+	r.ServeHTTP(httptest.NewRecorder(), req)
+	if !ran {
+		t.Fatal("the handler did not run")
+	}
+	if m, ok := value.(map[string]any); !ok || m["otp"] != "123456" || len(m) != 1 {
+		t.Fatalf("validated value %#v", value)
+	}
+	if string(replay) != `{"otp":"123456"}` {
+		t.Fatalf("replayed bytes %q", replay)
+	}
+}
