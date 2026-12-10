@@ -1,0 +1,143 @@
+# Security checks (Prompt 06; owner decisions D16 and D17, 2026-12-06).
+#
+# Scope: only the security checks. The full quality pipeline (tests, lint, build,
+# database tests) is Prompt 12 and is not here.
+#
+# Rules this workflow keeps:
+#   * Every action is pinned to a full commit SHA, and every container image to a
+#     digest. Versions were verified on 2026-12-09 against the upstream releases.
+#   * Least privilege: the token can only read the repository. No job uses a
+#     repository secret, and checkout does not keep the token.
+#   * The repository is mounted read-only into every scanner container. Gitleaks
+#     runs with no network.
+#   * No deployment, no cloud credentials, no production access, no DAST.
+#   * Gitleaks redacts secret values, so a finding never prints the secret in the log.
+#
+# Pass/fail thresholds (a job fails on any of these):
+#   secrets       - any gitleaks finding in the full Git history that is not in
+#                   .gitleaksignore.
+#   dependencies  - any OSV advisory, of any severity, in any lockfile, unless
+#                   osv-scanner.toml lists it with an unexpired ignoreUntil. The
+#                   current exceptions are F-11 (dev-only, expiry proposed, not
+#                   approved: D20).
+#   sast          - any Semgrep finding of severity ERROR from the pinned rulesets.
+#   go            - any vulnerability that govulncheck reports as reachable from
+#                   the code. Runs only once a go.mod exists (Prompt 07). Until
+#                   then the job passes with a notice.
+#
+# Activates later: govulncheck (with Go code, Prompt 07); container image and IaC
+# scanning (with Dockerfiles and infrastructure code, Prompts 12 and 13); DAST
+# against a non-production environment we own (Prompt 13). Each needs its own
+# review before it is added.
+
+name: security
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+  schedule:
+    - cron: "17 3 * * 1" # weekly, so that new advisories surface without a code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secrets:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan the full history
+        run: |
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git /repo --redact --no-banner --exit-code 1 \
+            --gitleaks-ignore-path /repo/.gitleaksignore
+
+  dependencies:
+    name: Dependency advisories (OSV-Scanner)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan every lockfile
+        # Needs the network to query osv.dev. Only package names and versions from
+        # the lockfiles are sent; no source code or secrets.
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/google/osv-scanner@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde \
+            scan source --recursive --config=/repo/osv-scanner.toml /repo
+
+  sast:
+    name: Static analysis (Semgrep)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan TypeScript, JavaScript and Go sources
+        # Rules are fetched from the Semgrep registry. Metrics are off, and no code
+        # leaves the runner. Excluded: the design reference prototypes
+        # (docs/reference, not shipped), third-party agent skills (.claude), and the
+        # generated API client.
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
+            semgrep/semgrep@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8 \
+            semgrep scan --metrics=off --disable-version-check \
+            --config p/javascript --config p/typescript --config p/react \
+            --config p/golang --config p/owasp-top-ten --config p/secrets \
+            --exclude docs/reference --exclude .claude \
+            --exclude packages/api-client/src/generated \
+            --severity ERROR --error .
+
+  go:
+    name: Go vulnerabilities (govulncheck)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Find Go modules
+        id: modules
+        run: |
+          if [ -n "$(git ls-files -- '*go.mod')" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No go.mod yet; govulncheck activates with the Go backend (Prompt 07)."
+          fi
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.modules.outputs.found == 'true'
+        with:
+          go-version: "1.27.4"
+          cache: false
+      - name: govulncheck
+        if: steps.modules.outputs.found == 'true'
+        # NUL-separated paths, so a module directory with spaces is scanned whole
+        # (CX-P06E-1). Every module is scanned; any finding fails the job.
+        shell: bash
+        run: |
+          status=0
+          while IFS= read -r -d '' mod; do
+            dir="$(dirname -- "$mod")"
+            echo "::group::govulncheck $dir"
+            (cd -- "$dir" && go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...) || status=1
+            echo "::endgroup::"
+          done < <(git ls-files -z -- '*go.mod')
+          exit "$status"

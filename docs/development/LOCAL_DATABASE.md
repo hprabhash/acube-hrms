@@ -21,7 +21,7 @@ db/scripts/local-db.sh status
 db/scripts/local-db.sh stop
 ```
 
-Override paths with `ACUBE_PG_BIN`, `ACUBE_PG_DATA` and `ACUBE_PG_LOG`.
+Override paths with `ACUBE_PG_BIN`, `ACUBE_PG_DATA` and `ACUBE_PG_LOG`. The test-database guard (`db/scripts/test-db-guard.sh`) ignores `ACUBE_PG_DATA` and accepts only the default data directory, so destructive tests refuse a cluster started from any other path.
 
 ## Set up on another machine
 
@@ -45,3 +45,13 @@ db/scripts/generate-data-dictionary.sh  # rebuild docs/database/DATA_DICTIONARY.
 The first two download goose and sqlc at pinned versions through `go run`; nothing is added to the repository's dependencies.
 
 Use synthetic data only. Never load production data into a local database.
+
+## Approved security parameters
+
+The migrations ship `app.security_parameters` empty (G10). After migrating a database that the API will use, install the owner-approved values as `acube_owner`:
+
+```sh
+psql "<acube_owner connection>" -v ON_ERROR_STOP=1 -f db/security/install-approved-parameters.sql
+```
+
+The script is idempotent, and it refuses rather than overwrite a different stored value. Lifetimes that are still undecided are not installed, so the functions that need them keep refusing. The test suites insert their own synthetic values.

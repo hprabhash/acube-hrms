@@ -1,0 +1,265 @@
+# Quality pipeline (Prompt 12; tiers in docs/testing/TEST_STRATEGY.md).
+#
+# Rules this workflow keeps (the same as security.yml):
+#   * Every action is pinned to a full commit SHA (verified 2026-12-10).
+#   * The token can only read the repository; checkout does not keep it. No job
+#     uses a repository secret, so pull requests from forks get nothing extra.
+#   * Frozen lockfile installs; Go and pnpm caches are keyed on their lockfiles.
+#   * No deployment, no cloud credentials, no production access. Deployment
+#     workflows are Prompt 13 and need the owner's protected environments.
+#   * Synthetic data only. The database job builds its own throwaway PostgreSQL 19
+#     cluster on the runner (owner decision 2026-12-05: native PostgreSQL, no
+#     Docker), so every check of db/scripts/test-db-guard.sh still holds: a
+#     loopback server on port 54329 running from a fixed data directory under
+#     RUNNER_TEMP (KL-31).
+#
+# Path awareness: the "changes" job compares the pull request with its base and
+# skips jobs whose inputs did not change. Pushes to develop and master, the
+# weekly run and manual runs always run every job. A skipped job counts as
+# passed for required checks, so only the always-running "gate" job should be
+# made required (docs/development/CI_CD.md).
+
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+  schedule:
+    - cron: "41 2 * * 1" # weekly, to catch drift in toolchains and dependencies
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "26"
+  FORCE_COLOR: "1"
+
+jobs:
+  changes:
+    name: Changed areas
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.areas.outputs.go }}
+      web: ${{ steps.areas.outputs.web }}
+      db: ${{ steps.areas.outputs.db }}
+      api: ${{ steps.areas.outputs.api }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != "pull_request" ]; then
+            for a in go web db api; do echo "$a=true" >> "$GITHUB_OUTPUT"; done
+            exit 0
+          fi
+          files=$(git diff --name-only "$BASE_SHA"...HEAD)
+          printf '%s\n' "$files"
+          has() { printf '%s\n' "$files" | grep -Eq "$1" && echo true || echo false; }
+          # Workflow, lockfile and root tooling changes run everything.
+          all='^(\.github/workflows/|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|package\.json|turbo\.json|scripts/|packages/(typescript|eslint)-config/)'
+          a=$(has "$all")
+          echo "go=$([ "$a" = true ] && echo true || has '^(apps/api/|db/)')" >> "$GITHUB_OUTPUT"
+          echo "web=$([ "$a" = true ] && echo true || has '^(apps/web/|packages/)')" >> "$GITHUB_OUTPUT"
+          echo "db=$([ "$a" = true ] && echo true || has '^(db/|apps/api/)')" >> "$GITHUB_OUTPUT"
+          echo "api=$([ "$a" = true ] && echo true || has '^(openapi/|packages/api-client/)')" >> "$GITHUB_OUTPUT"
+
+  web:
+    name: Web lint, types and unit tests
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm check-types
+      - run: pnpm test
+
+  go:
+    name: Go format, vet, tests and race detector
+    needs: changes
+    if: needs.changes.outputs.go == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - name: gofmt
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then echo "gofmt would change:"; echo "$out"; exit 1; fi
+      - run: go vet ./... && go vet -tags integration ./...
+      - run: go test -count=1 ./...
+      # Linux runners have cgo, so the race detector runs here (KL-29).
+      - run: go test -count=1 -race ./...
+      - run: go build ./...
+
+  database:
+    name: PostgreSQL suite, SQL checks and Go integration
+    needs: changes
+    if: needs.changes.outputs.db == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      ACUBE_PG_BIN: /usr/lib/postgresql/19/bin
+      PGHOST: localhost
+      PGPORT: "54329"
+      PGUSER: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/api/go.mod
+          cache-dependency-path: apps/api/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: Install PostgreSQL 19 (PGDG), without a default cluster
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/postgresql-common/createcluster.d
+          echo "create_main_cluster = false" | sudo tee /etc/postgresql-common/createcluster.d/no-main.conf
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-19
+          "$ACUBE_PG_BIN/postgres" --version
+      - name: Start a throwaway cluster on localhost:54329
+        run: |
+          set -euo pipefail
+          data="$RUNNER_TEMP/acube-hrms/pgdata19"
+          mkdir -p "$RUNNER_TEMP/acube-hrms" "$RUNNER_TEMP/pgsock"
+          pw=$(openssl rand -hex 24)
+          echo "::add-mask::$pw"
+          pwfile=$(mktemp); printf '%s' "$pw" > "$pwfile"
+          "$ACUBE_PG_BIN/initdb" -D "$data" -U postgres --pwfile="$pwfile" --auth=scram-sha-256 \
+            --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8 >/dev/null
+          rm -f "$pwfile"
+          {
+            echo "listen_addresses = 'localhost'"
+            echo "port = 54329"
+            echo "unix_socket_directories = '$RUNNER_TEMP/pgsock'"
+          } >> "$data/postgresql.conf"
+          printf 'localhost:54329:*:postgres:%s\n' "$pw" > ~/.pgpass
+          chmod 600 ~/.pgpass
+          "$ACUBE_PG_BIN/pg_ctl" -D "$data" -l "$RUNNER_TEMP/pg19.log" -w start
+      - name: Guard self-test
+        run: bash db/scripts/test-db-guard-selftest.sh
+      - name: Database suite (migrations up, down, up; 35 test files; races; concurrency)
+        run: bash db/scripts/test.sh
+      - run: node db/scripts/check-queries.mjs
+      - run: node db/scripts/check-audit-actions.mjs
+      - run: node db/scripts/check-permission-codes.mjs
+      - run: bash db/scripts/check-sqlc.sh
+      - name: Go integration tests (with the race detector)
+        run: |
+          bash db/scripts/go-test-template.sh
+          cd apps/api && go test -count=1 -race -tags integration ./...
+      - name: Server log on failure
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/pg19.log" || true
+
+  contract:
+    name: OpenAPI contract and breaking-change check
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the breaking-change check compares with the base branch
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Contract checks
+        env:
+          BASE_REF: origin/${{ github.base_ref || 'develop' }}
+        run: bash openapi/scripts/check.sh
+
+  e2e:
+    name: Production build and Playwright
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - name: Playwright browsers
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Playwright
+        working-directory: apps/web
+        env:
+          CI: "true"
+          E2E_SKIP_BUILD: "1"
+        run: pnpm exec playwright test
+      - name: Keep the report, traces and videos on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+          retention-days: 14
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [changes, web, go, database, contract, e2e]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped as unchanged
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "a required job ended as: $r"; exit 1 ;; esac
+          done

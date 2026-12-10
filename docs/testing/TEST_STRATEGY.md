@@ -7,14 +7,28 @@ This is the baseline strategy. Prompts 10 and 18 extend it with exact tools, com
 
 ## Current state
 
-There are no automated tests yet. `apps/web` is still the starter app, and there is no Go backend or database. Nothing below has been installed.
+Updated 2026-12-10 (P10/18, IMP-031). The tools below are installed. Their last recorded runs, with commands, environment and results, are in `.project/implementation/IMPLEMENTATION_TEST_EVIDENCE.md` (P10/18 section). Module tests are added slice by slice, test first.
+
+| Area | Tool and version | Where | Command |
+| --- | --- | --- | --- |
+| SQL behaviour and security | pgTAP-style SQL files, two-connection and concurrency scripts | `db/tests/` | `bash db/scripts/test.sh` |
+| Static SQL checks | Node scripts | `db/scripts/check-*.mjs` | `node db/scripts/check-queries.mjs` and the two others |
+| Go unit, contract and fuzz-ready tests | `go test` (Go 1.27.4) | `apps/api` | `go test ./...` |
+| Go PostgreSQL integration | `go test -tags integration`, pgx v5.11.0, harness `internal/testdb` | `apps/api` | `bash db/scripts/go-test-template.sh`, then `go test -tags integration ./...` |
+| Provider contracts | Shared suites (`*/…test` packages) run by every fake and adapter | `apps/api/internal/providers` | part of `go test ./...` |
+| Web unit and component | Vitest 5.1.2, Testing Library (React 16.3.3, user-event 14.6.14), jsdom 31.0.1, axe-core 4.14.1 | `apps/web/test`, `packages/api-client/test` | `pnpm test` |
+| Browser | Playwright 1.65.2, @axe-core/playwright 4.14.1, Chromium | `apps/web/e2e` | `pnpm --filter web test:e2e` |
+| API contract | Redocly, contract scripts, breaking-change check | `openapi/` | `bash openapi/scripts/check.sh` |
+| Everything, by tier | `scripts/quality.sh` | repository root | `bash scripts/quality.sh fast` or `bash scripts/quality.sh pr` |
+
+The race detector needs cgo, and this machine has no C compiler, so it runs in CI only (KL-29). The CI workflows that run these tiers come in P12.
 
 ## Go backend
 
 | Layer         | Approach                                                                            |
 | ------------- | ----------------------------------------------------------------------------------- |
 | Unit          | Table-driven tests for domain rules, validation, policy decisions and error mapping |
-| Integration   | Real PostgreSQL in a disposable container. SQL behaviour is not mocked.             |
+| Integration   | Real PostgreSQL: a fresh database per test on the local PostgreSQL 19 cluster (owner decision 2026-12-05, no Docker). SQL behaviour is not mocked. |
 | HTTP and API  | Routing, middleware, sessions, permissions, validation and error contracts          |
 | Race detector | `go test -race` on packages with concurrency                                        |
 | Static checks | `go vet` on every run                                                               |
@@ -36,7 +50,7 @@ There are no automated tests yet. `apps/web` is still the starter app, and there
 | ------------------------ | -------------------------------------------------------------------- |
 | Type checks              | TypeScript, already in use                                           |
 | Lint                     | ESLint, already in use                                               |
-| Unit and component tests | Vitest with React Testing Library                                    |
+| Unit and component tests | Vitest with React Testing Library (installed 2026-12-10)             |
 | Interaction tests        | React Testing Library user events, using accessible queries          |
 | Accessibility            | Automated axe checks plus a manual keyboard and screen reader review |
 | Build                    | `pnpm build`                                                         |
@@ -71,6 +85,23 @@ The detailed journey list is in Prompt 18.
 | Pull request           | Fast tier, plus integration, contract, migration, security scans and critical Playwright workflows |
 | Nightly or pre-release | Full Playwright suite, race detector, longer fuzzing, wider accessibility checks, benchmarks       |
 | Release                | Every required suite passing, with no unreviewed skips                                             |
+
+## Browser test conventions
+
+- The suite runs against a production build in six projects: desktop (1440 × 900), tablet (834 × 1112) and mobile (390 × 844), each in light and dark.
+- Every page check asserts no console errors, no sideways scrolling, no element past the viewport edge outside an intentional scroll container, and no axe violations for WCAG 2.0, 2.1 and 2.2 A and AA tags.
+- jsdom has no layout, so colour contrast is checked in the browser suite only.
+- Retries are 0. Trace, screenshot and video are kept on failure, in `apps/web/test-results` and `apps/web/playwright-report` (both ignored by Git).
+- Selectors use roles and labels; a test ID only when nothing accessible fits. No arbitrary sleeps.
+
+## Journey coverage
+
+Prompt 18 lists 15 critical journeys. Each is added with the slice that makes it possible.
+
+- Journeys 1–5 and 12–15 need the API (P07) and the web foundation (P08).
+- Journeys 6, 7, 9, 10 and 11, and the timesheet part of journey 8, belong to slices blocked on business rules (IMP-007), so they are blocked too.
+
+Status is tracked in `.project/QUALITY_DASHBOARD.md`.
 
 ## Rules
 

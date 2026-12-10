@@ -1,0 +1,5 @@
+# Confirmed false positives (Prompt 06, 2026-12-06). Each entry is a commit:file:rule:line
+# fingerprint. Both lines are prose naming Web Crypto API methods in a vendored
+# skill guide, not credentials. Review: .project/security/SECURITY_FINDINGS.md (F-12).
+9ad2df0cdcf9f20523114a7c07bda01cbf08d458:.claude/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
+9ad2df0cdcf9f20523114a7c07bda01cbf08d458:.claude/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201

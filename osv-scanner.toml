@@ -1,0 +1,45 @@
+# Accepted development-toolchain advisories (Gate 1 exception 2, 2026-12-02).
+# All come from the ESLint toolchain (devDependencies only); none is in a
+# production dependency. ignoreUntil is the review date, approved by the owner on
+# 2026-12-10 (D20, P7; A9); after it, the security workflow fails until each advisory is
+# fixed or re-accepted. See .project/security/SECURITY_FINDINGS.md (F-11).
+
+[[IgnoredVulns]]
+id = "GHSA-rf6f-7fwh-wjgh"
+ignoreUntil = 2027-03-06
+reason = "flatted 3.3.3, high, dev-only (ESLint cache). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-25h7-pfq9-p65f"
+ignoreUntil = 2027-03-06
+reason = "flatted 3.3.3, high, dev-only (ESLint cache). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-mrhx-c7xc-m3w5"
+ignoreUntil = 2027-03-06
+reason = "zod 4.4.3, high, dev-only (eslint-plugin-react-hooks). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-c2c7-rcm5-vvqj"
+ignoreUntil = 2027-03-06
+reason = "picomatch 2.3.1, high, dev-only (ESLint toolchain). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-3v7f-55p6-f55p"
+ignoreUntil = 2027-03-06
+reason = "picomatch 2.3.1, moderate, dev-only (ESLint toolchain). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-g3hv-75wg-m249"
+ignoreUntil = 2027-03-06
+reason = "minimatch 10.2.6, moderate, dev-only (ESLint toolchain). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-c859-jr93-m5j4"
+ignoreUntil = 2027-03-06
+reason = "minimatch 10.2.6, moderate, dev-only (ESLint toolchain). Gate 1 exception 2."
+
+[[IgnoredVulns]]
+id = "GHSA-p498-v437-472g"
+ignoreUntil = 2027-03-06
+reason = "@humanfs/node 0.16.7, moderate, dev-only (ESLint). Gate 1 exception 2."
