@@ -1,0 +1,125 @@
+// The sidebar renders the permission-union menu with the current page marked,
+// and is usable by keyboard (component spec §22; frontend standard §5).
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import { buildMenu } from "@/features/shell/navigation";
+import { axeViolations } from "@/test/axe";
+import { AppSidebar, isActive } from "./app-sidebar";
+import { initials } from "./user-menu";
+
+let pathname = "/";
+vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+vi.mock("next-themes", () => ({
+  useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
+}));
+
+beforeEach(() => {
+  pathname = "/";
+  Object.defineProperty(window, "matchMedia", {
+    configurable: true,
+    value: (q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    }),
+  });
+});
+
+const user = { name: "Divya Natarajan", email: "divya@ats.example" };
+const grants = (codes: string[]) =>
+  codes.map((code) => ({ code, scope: "all" as const, branchIds: [] }));
+const renderSidebar = (codes: string[]) =>
+  render(
+    <SidebarProvider>
+      <AppSidebar
+        menu={buildMenu(grants(codes))}
+        user={user}
+        organization="ATS Technologies"
+      />
+    </SidebarProvider>,
+  );
+
+describe("AppSidebar", () => {
+  it("shows the employee portal to everyone and admin sections only with their codes", () => {
+    renderSidebar([]);
+    const nav =
+      screen.getByRole("navigation", { name: "Main" }) ?? document.body;
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).toBeTruthy();
+    expect(within(nav).queryByText("People")).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Employees" })).toBeNull();
+  });
+
+  it("adds the sections a user's codes allow", () => {
+    renderSidebar(["employees.directory.view", "audit.view"]);
+    expect(
+      screen.getByRole("link", { name: "Employees" }).getAttribute("href"),
+    ).toBe("/hr/employees");
+    expect(screen.getByRole("link", { name: "Audit log" })).toBeTruthy();
+  });
+
+  it("marks the current page, including its sub-pages", () => {
+    pathname = "/hr/employees/0190a0a0-0000-7000-8000-000000000001";
+    renderSidebar(["employees.directory.view"]);
+    expect(
+      screen
+        .getByRole("link", { name: "Employees" })
+        .getAttribute("aria-current"),
+    ).toBe("page");
+    expect(
+      screen
+        .getByRole("link", { name: "Dashboard" })
+        .getAttribute("aria-current"),
+    ).toBeNull();
+  });
+
+  it("reaches every item by keyboard", async () => {
+    renderSidebar(["approvals.decide"]);
+    const u = userEvent.setup();
+    const seen: string[] = [];
+    for (let i = 0; i < 8; i++) {
+      await u.tab();
+      seen.push(document.activeElement?.textContent ?? "");
+    }
+    for (const label of [
+      "Dashboard",
+      "My projects",
+      "Holidays",
+      "My profile",
+      "Approvals",
+    ])
+      expect(
+        seen.some((t) => t.includes(label)),
+        label,
+      ).toBe(true);
+  });
+
+  it("has no accessibility violations", async () => {
+    const { container } = renderSidebar([
+      "employees.directory.view",
+      "organization.settings.view",
+    ]);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("isActive", () => {
+  it("matches the dashboard exactly and other items by prefix", () => {
+    expect(isActive("/", "/")).toBe(true);
+    expect(isActive("/holidays", "/")).toBe(false);
+    expect(isActive("/hr/employees/x", "/hr/employees")).toBe(true);
+    expect(isActive("/hr/employeesx", "/hr/employees")).toBe(false);
+  });
+});
+
+describe("initials", () => {
+  it("uses the first and last names", () => {
+    expect(initials("Divya Natarajan")).toBe("DN");
+    expect(initials("  Karthik  Raman Iyer ")).toBe("KI");
+    expect(initials("Prabhash")).toBe("P");
+    expect(initials("அருண் குமார்")).toBe("அக");
+    expect(initials("")).toBe("?");
+  });
+});

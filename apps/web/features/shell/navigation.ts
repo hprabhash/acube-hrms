@@ -1,0 +1,182 @@
+// The sidebar menu (navigation-flows.md §4, candidate r1; icons from
+// 04-components/nav-icons.csv). Only modules that are approved and in the
+// contract are listed (IMP-042). Reserved modules (attendance, leave,
+// timesheets, payroll, assets, claims, reports and the rest) are absent until
+// their business rules are approved. Platform administration is a separate
+// zone with its own shell.
+//
+// The menu is a convenience, never authorization: the API checks every call.
+import type { Schemas } from "@acube/api-client";
+
+export type IconName =
+  | "LayoutDashboard"
+  | "FolderKanban"
+  | "TreePalm"
+  | "CircleUser"
+  | "ListChecks"
+  | "Briefcase"
+  | "Users"
+  | "Network"
+  | "CalendarDays"
+  | "ScrollText"
+  | "ShieldUser"
+  | "Settings";
+
+export interface MenuItem {
+  id: string;
+  label: string;
+  href: string;
+  icon: IconName;
+  /** Permission codes, any of which shows the item. Absent: every signed-in user. */
+  anyOf?: string[];
+}
+
+export interface MenuSection {
+  id: string;
+  label: string;
+  items: MenuItem[];
+}
+
+export const MENU: MenuSection[] = [
+  {
+    id: "my-workspace",
+    label: "My workspace",
+    items: [
+      {
+        id: "dashboard",
+        label: "Dashboard",
+        href: "/",
+        icon: "LayoutDashboard",
+      },
+      {
+        id: "my-projects",
+        label: "My projects",
+        href: "/me/projects",
+        icon: "FolderKanban",
+      },
+      {
+        id: "holidays",
+        label: "Holidays",
+        href: "/holidays",
+        icon: "TreePalm",
+      },
+    ],
+  },
+  {
+    id: "my-records",
+    label: "My records",
+    items: [
+      {
+        id: "my-profile",
+        label: "My profile",
+        href: "/me/profile",
+        icon: "CircleUser",
+      },
+    ],
+  },
+  {
+    id: "team",
+    label: "Team",
+    items: [
+      {
+        id: "approvals",
+        label: "Approvals",
+        href: "/team/approvals",
+        icon: "ListChecks",
+        anyOf: ["approvals.decide"],
+      },
+      {
+        id: "projects",
+        label: "Projects",
+        href: "/projects",
+        icon: "Briefcase",
+        anyOf: ["projects.master.view"],
+      },
+    ],
+  },
+  {
+    id: "people",
+    label: "People",
+    items: [
+      {
+        id: "employees",
+        label: "Employees",
+        href: "/hr/employees",
+        icon: "Users",
+        anyOf: ["employees.directory.view", "employees.records.view"],
+      },
+    ],
+  },
+  {
+    id: "organisation",
+    label: "Organisation",
+    items: [
+      {
+        id: "branches",
+        label: "Branches & departments",
+        href: "/organisation/structure",
+        icon: "Network",
+        anyOf: ["organization.structure.view"],
+      },
+      {
+        id: "holiday-calendar",
+        label: "Holiday calendar",
+        href: "/organisation/holidays",
+        icon: "CalendarDays",
+        anyOf: ["holidays.calendar.manage"],
+      },
+    ],
+  },
+  {
+    id: "insights",
+    label: "Insights",
+    items: [
+      {
+        id: "audit-log",
+        label: "Audit log",
+        href: "/audit",
+        icon: "ScrollText",
+        anyOf: ["audit.view"],
+      },
+    ],
+  },
+  {
+    id: "administration",
+    label: "Administration",
+    items: [
+      {
+        id: "users-roles",
+        label: "Users & roles",
+        href: "/admin/users",
+        icon: "ShieldUser",
+        anyOf: ["access.roles.view", "users.view"],
+      },
+      {
+        id: "settings",
+        label: "Settings",
+        href: "/admin/settings",
+        icon: "Settings",
+        anyOf: ["organization.settings.view"],
+      },
+    ],
+  },
+];
+
+/** The menu for a user's effective grants: sections in order, empty ones dropped. */
+export function buildMenu(
+  grants: readonly Schemas["PermissionGrant"][],
+): MenuSection[] {
+  const codes = new Set(grants.map((g) => g.code));
+  const seen = new Set<string>();
+  const out: MenuSection[] = [];
+  for (const section of MENU) {
+    const items = section.items.filter((i) => {
+      if (seen.has(i.href)) return false;
+      const allowed = !i.anyOf || i.anyOf.some((c) => codes.has(c));
+      if (allowed) seen.add(i.href);
+      return allowed;
+    });
+    if (items.length) out.push({ ...section, items });
+  }
+  return out;
+}

@@ -1,0 +1,101 @@
+// The sidebar menu is the union of the user's permission codes
+// (navigation-flows.md §2 and §4, candidate r1), limited to modules that are
+// approved and in the contract (IMP-042). Menus never authorize: every API
+// call checks again (Session.permissions, RBAC-004).
+import { describe, expect, it } from "vitest";
+import type { Schemas } from "@acube/api-client";
+import { buildMenu, MENU } from "./navigation";
+
+type Grant = Schemas["PermissionGrant"];
+const grant = (code: string): Grant =>
+  ({ code, scope: "all", branchIds: [] }) as Grant;
+const shape = (codes: string[]) =>
+  buildMenu(codes.map(grant)).map((s) => [s.id, s.items.map((i) => i.id)]);
+
+describe("buildMenu", () => {
+  it("gives every user the employee portal, dashboard first", () => {
+    expect(shape([])).toEqual([
+      ["my-workspace", ["dashboard", "my-projects", "holidays"]],
+      ["my-records", ["my-profile"]],
+    ]);
+  });
+
+  it("adds a section only when the user may use one of its items", () => {
+    expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([
+      "my-workspace",
+      "my-records",
+      "team",
+    ]);
+    expect(shape(["projects.master.view"])).toContainEqual([
+      "team",
+      ["projects"],
+    ]);
+  });
+
+  it("is the union of all grants, in the specified section order", () => {
+    const all = MENU.flatMap((s) => s.items.flatMap((i) => i.anyOf ?? []));
+    expect(shape(all).map(([id]) => id)).toEqual([
+      "my-workspace",
+      "my-records",
+      "team",
+      "people",
+      "organisation",
+      "insights",
+      "administration",
+    ]);
+  });
+
+  it("shows an item once, in the first section it belongs to", () => {
+    const ids = buildMenu(
+      MENU.flatMap((s) => s.items.flatMap((i) => i.anyOf ?? [])).map(grant),
+    ).flatMap((s) => s.items.map((i) => i.href));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("counts a branch-scoped grant like any other", () => {
+    const g = {
+      code: "employees.directory.view",
+      scope: "branch",
+      branchIds: ["0190a0a0-0000-7000-8000-000000000001"],
+    } as Grant;
+    expect(buildMenu([g]).map((s) => s.id)).toContain("people");
+  });
+
+  it("ignores codes it does not know", () => {
+    expect(shape(["payroll.runs.manage", "nonsense.code"])).toEqual(shape([]));
+  });
+
+  it("lists no reserved or unapproved module", () => {
+    const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
+    for (const blocked of [
+      "/attendance",
+      "/leave",
+      "/timesheets",
+      "/payroll",
+      "/me/payroll",
+      "/assets",
+      "/reimbursements",
+      "/reports",
+    ])
+      expect(
+        hrefs.some((h) => h === blocked || h.startsWith(blocked + "/")),
+      ).toBe(false);
+  });
+
+  it("uses only permission codes from the contract catalogue, and a unique icon per item", async () => {
+    const { readFileSync } = await import("node:fs");
+    const contract = JSON.parse(
+      readFileSync(
+        `${process.cwd()}/../api/internal/contract/openapi.json`,
+        "utf8",
+      ), // vitest runs in apps/web
+    ) as { "x-acube-permission-catalogue": Record<string, unknown> };
+    const catalogue = new Set(
+      Object.keys(contract["x-acube-permission-catalogue"]),
+    );
+    const items = MENU.flatMap((s) => s.items);
+    for (const i of items)
+      for (const c of i.anyOf ?? []) expect(catalogue.has(c), c).toBe(true);
+    expect(new Set(items.map((i) => i.icon)).size).toBe(items.length);
+  });
+});
