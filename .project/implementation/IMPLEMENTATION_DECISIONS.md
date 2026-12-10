@@ -868,3 +868,15 @@ Interpretations, each where the proposal left the mechanism open:
 9. **River's reindexer is disabled**, because `acube_worker` may not REINDEX. River's default retention for finished jobs is kept. DEFAULT.
 10. **Operating values:** purge every 15 minutes (and at start) in batches of 10,000; queue concurrency 4 (default) and 1 (maintenance); 30-second shutdown grace; statistics every minute; locale `en` for mail. These are engineering values, not business rules. DEFAULT.
 11. **`internal/platform/jobs` is the one other package allowed to hold a pgx pool** (archtest): River's driver takes a `*pgxpool.Pool`, and the adapter touches only schema `river` and the purge functions. The mailer store takes a narrow query interface instead. INTERPRETATION.
+
+## IMP-047 — S2 identity slice, unit W1: password hashing and policy (2026-12-10); DEFAULT
+
+Slice 2 (identity) is split into units: W1 password hashing; W2 password sign-in; W3 session middleware, `getSession` and sign-out; W4 two-step verification; W5 reset, change password and my sessions; W6 the web sign-in screen (KL-37). The database functions already exist (00008, 00012); the slice is the Go and web side.
+
+W1, `internal/identity/password`:
+- Argon2id in PHC form, with the parameters stored in each hash (ADR-007). `Verify` reports when a hash is weaker than the current parameters, so sign-in can rehash it.
+- **Default parameters: 64 MiB, 3 passes, 4 lanes** (RFC 9106 §4, second recommended option). ADR-007 asks for about 100 ms on production hardware, which is not chosen yet (BR-INFRA-001). Re-measure there. DEFAULT.
+- **Stored hashes are parsed strictly and bounded** (at most 1 GiB, 20 passes and 64 lanes; salt 8 to 64 bytes; key 16 to 64 bytes), so a corrupted row cannot exhaust the server. These are engineering limits. DEFAULT.
+- `VerifyDummy` does the same work when no account matches, so timing does not reveal which accounts exist.
+- `Check` applies BR-SEC-001 as approved: 12 to 128 characters (128 is the contract's maxLength), 3 of 4 classes, and not the email address. Caseless letters count with lower-case letters. INTERPRETATION.
+- Tests and mutants: 12 of 13 killed. The survivor is equivalent: a dummy run with an empty password does the same Argon2id work.
