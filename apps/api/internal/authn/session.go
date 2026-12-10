@@ -64,7 +64,12 @@ func (h *Handlers) withSession(ctx context.Context, mode db.Mode, limit ratelimi
 	}
 	touch := false
 	err := h.Tenant.Do(ctx, tok, mode, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		d, err := h.Limiter.Check(ctx, limit, b.SessionID)
+		// A failures-only rule is only read here; the handler counts its failures (Fail).
+		check := h.Limiter.Check
+		if limit.Counting == ratelimit.FailuresOnly {
+			check = h.Limiter.Blocked
+		}
+		d, err := check(ctx, limit, b.SessionID)
 		if err != nil {
 			return err
 		}

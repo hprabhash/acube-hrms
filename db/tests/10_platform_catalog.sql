@@ -116,7 +116,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND has_function_privilege('acube_auth', p.oid, 'EXECUTE')),
-  'auth_accept_invitation,auth_accept_invitation_google,auth_complete_two_step,auth_complete_two_step_recovery,auth_confirm_password_reset,auth_inspect_invitation,auth_pending_totp,auth_reauth_context,auth_record_sign_in_failure,auth_record_two_step_failure,auth_record_unauthenticated_event,auth_request_password_reset,auth_sign_in,auth_two_step_context,find_external_identity,find_sign_in_account,rate_limit_hit,rate_limit_peek',
+  'auth_accept_invitation,auth_accept_invitation_google,auth_complete_two_step,auth_complete_two_step_recovery,auth_confirm_password_reset,auth_inspect_invitation,auth_password_reset_context,auth_pending_totp,auth_reauth_context,auth_record_sign_in_failure,auth_record_two_step_failure,auth_record_unauthenticated_event,auth_request_password_reset,auth_sign_in,auth_two_step_context,find_external_identity,find_sign_in_account,rate_limit_hit,rate_limit_peek',
   -- 00012 (P09, IMP-046): auth_request_password_reset added.
   'functions granted to acube_auth');
 SELECT pg_temp.assert_eq(
@@ -213,7 +213,10 @@ SELECT pg_temp.assert_eq(
   -- 00014 (S2 W4b, IMP-052): +3 definer functions. acube_auth: auth_pending_totp(text),
   -- auth_reauth_context(text). Internal, owner only: find_live_session(text). Verified: without
   -- the three, the fingerprint equals the previous value 235 fc03322e94b5244474fa5a1ffb820088.
-  '238 1e89b681a4b04c8145fc2215fe1f4009', 'app function catalogue fingerprint');
+  -- 00015 (S2 W5, IMP-053): +1 definer function, auth_password_reset_context(text), EXECUTE for
+  -- acube_auth only. Verified: without it, the fingerprint equals the previous value
+  -- 238 1e89b681a4b04c8145fc2215fe1f4009.
+  '239 e88bc65821699406a28e62335940ed28', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

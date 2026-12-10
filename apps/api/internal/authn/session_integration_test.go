@@ -15,9 +15,9 @@ import (
 )
 
 // signedIn signs a user in and returns the session token.
-func (e *env) signedIn(identifier string) string {
+func (e *env) signedIn(identifier string, opts ...func(*http.Request)) string {
 	e.t.Helper()
-	w := e.signIn(identifier, goodPass)
+	w := e.signIn(identifier, goodPass, opts...)
 	c := cookie(w, "__Host-acube_session")
 	if w.Code != 200 || c == nil {
 		e.t.Fatalf("sign-in for the test failed: %d %s", w.Code, w.Body.String())
@@ -226,7 +226,7 @@ func TestSessionOutage(t *testing.T) {
 	}
 }
 
-// A session well inside its idle window is not written on every read (design §8).
+// A session well inside its idle window is not written on every read (design Â§8).
 func TestAFreshSessionIsNotTouchedOnEveryRead(t *testing.T) {
 	e := newEnv(t)
 	tok := e.signedIn("asha@tenant-a.example")
