@@ -219,3 +219,34 @@ func RecordAudit(ctx context.Context, tx Tx, b Binding, action, entityType, enti
 	}
 	return nil
 }
+
+// TouchDue reports whether the bound session's idle expiry should be extended: more than half
+// of the company's longer idle window has passed. app_touch_session picks the user's own
+// window, which is never longer, so this touches at least as often as the design asks
+// (TENANT_CONTEXT_DESIGN §8, `app_touch_session`; IMP-049).
+func TouchDue(ctx context.Context, tx Tx, b Binding) (bool, error) {
+	var due bool
+	err := tx.QueryRow(ctx, `SELECT $2::timestamptz - now() <
+		make_interval(mins => greatest(idle_timeout_minutes, idle_timeout_privileged_minutes)) / 2
+		FROM organization_settings WHERE tenant_id = $1::uuid`, b.TenantID, b.IdleExpiresAt).Scan(&due)
+	if err != nil {
+		return false, fmt.Errorf("db: touch due: %w", err)
+	}
+	return due, nil
+}
+
+// TouchSession extends the bound session's idle expiry (app_touch_session); the caller commits.
+func TouchSession(ctx context.Context, tx Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT app.app_touch_session()`); err != nil {
+		return fmt.Errorf("db: touch session: %w", err)
+	}
+	return nil
+}
+
+// SignOut revokes the bound session (app_sign_out); the caller commits.
+func SignOut(ctx context.Context, tx Tx) error {
+	if _, err := tx.Exec(ctx, `SELECT app.app_sign_out()`); err != nil {
+		return fmt.Errorf("db: sign out: %w", err)
+	}
+	return nil
+}

@@ -116,20 +116,17 @@ func TestRefusalsCostAVerification(t *testing.T) {
 	locked.LockedUntil = &future
 	disabled := *real
 	disabled.Status = "disabled"
-	best := func(f func()) time.Duration {
-		m := time.Hour
-		for i := 0; i < 5; i++ {
-			st := time.Now()
-			f()
-			if d := time.Since(st); d < m {
-				m = d
-			}
-		}
-		return m
-	}
-	base := best(func() { _, _, _ = s.SignInWithPassword(real, "Wrong-Horse-9", p) })
+	// Best of interleaved runs: the baseline and the candidate are timed alternately, so load
+	// from parallel test packages affects both alike. A skipped verification is orders of
+	// magnitude faster and still fails the bound.
+	timed := func(f func()) time.Duration { st := time.Now(); f(); return time.Since(st) }
+	wrong := func() { _, _, _ = s.SignInWithPassword(real, "Wrong-Horse-9", p) }
 	for name, acct := range map[string]*PasswordAccount{"unknown": nil, "locked": &locked, "disabled": &disabled} {
-		d := best(func() { _, _, _ = s.SignInWithPassword(acct, "Wrong-Horse-9", p) })
+		base, d := time.Hour, time.Hour
+		for i := 0; i < 7; i++ {
+			base = min(base, timed(wrong))
+			d = min(d, timed(func() { _, _, _ = s.SignInWithPassword(acct, "Wrong-Horse-9", p) }))
+		}
 		if d < base/2 || d > base*2 {
 			t.Errorf("%s: %s versus a wrong password's %s", name, d, base)
 		}

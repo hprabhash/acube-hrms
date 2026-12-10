@@ -56,6 +56,12 @@ func Clear(w http.ResponseWriter, z Zone) {
 }
 
 // Token returns the zone's cookie value, or "".
+// Present reports whether the request carries the zone's cookie at all, even an empty one.
+func Present(r *http.Request, z Zone) bool {
+	_, err := r.Cookie(z.cookie())
+	return err == nil
+}
+
 func Token(r *http.Request, z Zone) string {
 	c, err := r.Cookie(z.cookie())
 	if err != nil {
@@ -98,6 +104,13 @@ func RequireOrigin(publicOrigin string) func(http.Handler) http.Handler {
 	}
 }
 
+// ValidCSRF reports whether r carries exactly one X-CSRF-Token header equal to the token
+// derived from sessionToken.
+func ValidCSRF(key []byte, r *http.Request, sessionToken string) bool {
+	got := r.Header.Values("X-CSRF-Token")
+	return len(got) == 1 && hmac.Equal([]byte(got[0]), []byte(CSRFToken(key, sessionToken)))
+}
+
 // RequireCSRF refuses an unsafe request without the session's X-CSRF-Token.
 // Without the zone's cookie the caller is not signed in, so it answers 401.
 func RequireCSRF(key []byte, z Zone) func(http.Handler) http.Handler {
@@ -109,8 +122,7 @@ func RequireCSRF(key []byte, z Zone) func(http.Handler) http.Handler {
 					httpx.WriteProblem(w, r, httpx.Unauthenticated())
 					return
 				}
-				got := r.Header.Values("X-CSRF-Token")
-				if len(got) != 1 || !hmac.Equal([]byte(got[0]), []byte(CSRFToken(key, tok))) {
+				if !ValidCSRF(key, r, tok) {
 					httpx.WriteProblem(w, r, httpx.Forbidden())
 					return
 				}
