@@ -454,3 +454,16 @@ P09 review fixes (CX-P09-3):
 | red | `bash db/scripts/test.sh` with the new assertions in tests 40 and 42 | 40: token issued for a company suspended after binding; 42: only req-10 audited |
 | green | same, after the 00012 fixes | `ALL DATABASE TESTS PASSED` |
 | regression | attack baselines; Go integration for `mailer`, `jobs`, `db`; `scripts/quality.sh fast` | 0 of 15, 0 of 23 and 0 of 15 attacks succeed; packages pass; `ALL FAST CHECKS PASSED` |
+
+## S2 W1 and W2 — password hashing and password sign-in (IMP-047, IMP-048), 2026-12-10
+
+| Step | Command | Result |
+| --- | --- | --- |
+| W1 password package | `go test ./internal/identity/password` | green; mutants 12 of 13 killed (the survivor, a dummy run with an empty password, is equivalent: same Argon2id work) |
+| W2 verifier red, then green | `go test ./internal/identity` | build failed (undefined `SignInWithPassword`); then green, including the timing check (unknown, locked and disabled accounts cost a verification) |
+| W2 handler red | `go vet -tags integration ./internal/authn` | undefined `Handlers` |
+| W2 handler green | `go test -tags integration ./internal/authn` | 10 tests: sign-in by email and employee ID; refusals byte-identical for wrong password, unknown accounts, disabled, invited, suspended, malformed hash and no credential; failures audited, counted and locking after 5; rate limits per identifier and per address; two-step challenge without a session; keep signed in; concurrency (5 parallel failures lock; 3 parallel sign-ins give 3 sessions); origin refusal; database outage gives a generic 500; challenge lifetime equals the approved parameter |
+| Mutants | targeted edits, test rerun | 11 of 11 killed: both limit checks, failure recording, success audit, cookie lifetime, two-step cookie, address failure counting, malformed-hash log, challenge constant, the `use` grant filter, display name |
+| Unit merge test | `go test ./internal/platform/db` | found a real defect: a branch-scoped grant with no branches produced `branchIds: null` (a contract violation); fixed |
+| Codex CX-S2W2 fixes | `TestTheIdentifierLimitCannotBeSidestepped` | red (identifier not counted while the address was blocked), then green; the employee-ID case mutant killed |
+| Gates | `bash db/scripts/test.sh`; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast` | all passed |

@@ -120,3 +120,22 @@ A real Codex run (codex-rescue, read-only, foreground, completed). It examined a
 | --- | --- | --- | --- | --- |
 | 1 | Medium | `issue_job_token` does not re-check that the user and company are active | **Valid, as defence in depth.** `bind_session` checks both when it binds, and `bind_job` re-checks before consuming, so a token for an inactive account could never be used. A suspension committed inside a bound transaction still let a token be issued | Active user and company check added. DB test 40 was red first (suspended company, disabled user after binding), then green |
 | 2 | Low | Reset requests that match no eligible account are not audited | **Partly valid.** An unknown identifier recording nothing is the reviewed 00008 design: audit events belong to a company, and an unknown identifier has none. But the 00008 recorder audited any existing account, while 00012 audited only eligible ones | When no eligible account matches but exactly one existing account does (disabled, invited, or suspended company), the request is audited and nothing is issued. Eligible matching is unchanged, so a disabled duplicate never blocks an active account. DB test 42 was red first, then green |
+
+## CX-S2W2-1: Codex read-only review of S2 W2 (password sign-in)
+
+A real Codex run (codex-rescue, read-only, foreground). It reported no critical or low findings. It confirmed the cookie attributes and the keep-signed-in lifetime. Areas it did not comment on (races, assertion misuse, X-Forwarded-For, the session body's company) are covered by tests, not by this review.
+
+| # | Severity | Finding | Assessment | Fix |
+| --- | --- | --- | --- | --- |
+| 1 | High | The per-identifier limit was not counted when the address limit refused the request | **Valid.** The contract says every request counts | The identifier is counted first, then the address checked, both before any lookup. `TestTheIdentifierLimitCannotBeSidestepped` was red first, then green |
+| 2 | Medium | The identifier key (trimmed, lower-cased) did not match the lookup, which upper-cases employee IDs | **Valid** | Fixed (see the re-review); the employee-ID case mutant is killed |
+| 3 | Medium | An existing account does an extra failure write, a timing signal | **Valid as a residual.** Per-account lockout and audit are the approved design (00008, Gate 1 F2); an unknown account has no company to audit | Accepted residual KL-47, bounded by the rate limits |
+
+## CX-S2W2-2: Codex re-review of the W2 fixes
+
+| # | Result | Assessment | Fix |
+| --- | --- | --- | --- |
+| 1 | Fixed | Agreed | none needed |
+| 2 | Partially fixed: Go trimmed all Unicode whitespace, while `btrim` trims spaces only, and Go's and PostgreSQL's case tables can differ | **Valid** | Trim spaces only; fold case to one representative per Unicode fold orbit, a superset of what PostgreSQL equates (stricter is the safe direction). `TestIdentifierScopesMatchTheLookup` was red first (the tab case); the `ToLower` mutant is killed by the Greek sigma case |
+| 3 | Unchanged; Codex saw no better mitigation within the approved design (a non-tenant audit path would need a new design) | Agreed | KL-47 stays |
+

@@ -80,3 +80,16 @@ Requirement → source → implementation → tests → review → status. A row
 | Scheduled purges | v16 §13 | `maintenance.purge` (rate limits, job tokens, assertions) | DB test 39 purge tests; worker end-to-end purge |
 | Encrypted outbox delivery (U-1, D-7) | owner A16 | `mailer_claim_next` (SKIP LOCKED, lease, attempts), `mailer_mark_sent` under the lease; `internal/mailer` | DB test 41; two-connection distinct claims; mailer unit and end-to-end tests |
 | Password-reset request (U-14) | owner A17 | `auth_request_password_reset`: exact single match, suppression, audit, encrypted token | DB test 42; mailer end-to-end reset with the mailed token |
+
+| S2 control | Source | Implementation | Evidence |
+| --- | --- | --- | --- |
+| Argon2id with stored parameters; provisional cost | ADR-007; IMP-047 (owner addendum); KL-45 | `identity/password` | unit tests; mutants |
+| Password policy | BR-SEC-001 (owner) | `password.Check` | `TestThePasswordPolicy` |
+| No account enumeration (body, status, cookies) | contract signIn; ADR-007 | one 401 via `httpx.WriteProblem`; `SignInWithPassword` refusals all `ErrInvalid` | `TestEveryRefusalLooksTheSame` |
+| No enumeration by timing (verification) | ADR-007 | dummy verification; status and lockout checked after the hash | `TestRefusalsCostAVerification`; residual KL-47 |
+| Sign-in rate limits | D7 P3 (owner) | identifier first (every request), then address (failures only), before any lookup | `TestRateLimits`; `TestTheIdentifierLimitCannotBeSidestepped` |
+| Lockout | BR-SEC-001; 00008 | `auth_record_sign_in_failure` for an existing account | `TestFailuresAreAuditedCountedAndLockTheAccount`; concurrency test |
+| Audit of sign-in | Gate 1 F2; application audit catalogue | database `auth.sign_in_failed`; API `auth.sign_in_succeeded` as the bound user | integration tests |
+| Database decides the session | ADR-007 amendment 1 | single-use assertion consumed by `auth_sign_in` | `TestACorrectPasswordSignsIn`; refusal tests |
+| Session cookie | ADR-007 | `__Host-`, Secure, HttpOnly, SameSite=Lax; challenge cookie only for two-step | cookie assertions in the integration tests |
+| Tenant isolation | ADR-008 | session body read under the new session's binding | `TestASessionBelongsToItsOwnCompany` |

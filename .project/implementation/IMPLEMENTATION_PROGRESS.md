@@ -30,3 +30,8 @@
 ## 2026-12-10: P09 implemented
 
 - P09 is built test-first (IMP-046): roles `acube_worker` and `acube_mailer`, migration 00012, DB tests 39 to 42, P09 attacks J1–J15 (6 of 8 succeeded before, 0 of 15 after), the River adapter and worker command, and the outbox mailer with an end-to-end password reset. All gates pass (`IMPLEMENTATION_TEST_EVIDENCE.md`, P09). Open items: KL-39 to KL-44. Codex reviews CX-P09-1 (rejected with evidence) and CX-P09-3 (two findings fixed test-first) are assessed; CX-P09-2 was killed before it reported.
+
+## 2026-12-10: slice 2, units W1 and W2
+
+- The owner accepted 64 MiB / 3 passes as the provisional Argon2id default; the 100 ms target is unverified (IMP-047 addendum, KL-45).
+- W2 password sign-in is served end to end (IMP-048): rate limits, timing-equal refusals, one generic 401, lockout and audit, a session or two-step challenge, and the session body under the company's binding. Codex found three issues: two were fixed test-first, one is an accepted residual (KL-47). Next: W3 (session middleware, `getSession`, sign-out).

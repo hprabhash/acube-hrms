@@ -875,8 +875,39 @@ Slice 2 (identity) is split into units: W1 password hashing; W2 password sign-in
 
 W1, `internal/identity/password`:
 - Argon2id in PHC form, with the parameters stored in each hash (ADR-007). `Verify` reports when a hash is weaker than the current parameters, so sign-in can rehash it.
-- **Default parameters: 64 MiB, 3 passes, 4 lanes** (RFC 9106 §4, second recommended option). ADR-007 asks for about 100 ms on production hardware, which is not chosen yet (BR-INFRA-001). Re-measure there. DEFAULT.
+- **Parameters: 64 MiB, 3 passes, 4 lanes** (RFC 9106 §4, second recommended option). Accepted by the owner on 2026-12-10 as a provisional default (addendum below). OWNER.
 - **Stored hashes are parsed strictly and bounded** (at most 1 GiB, 20 passes and 64 lanes; salt 8 to 64 bytes; key 16 to 64 bytes), so a corrupted row cannot exhaust the server. These are engineering limits. DEFAULT.
 - `VerifyDummy` does the same work when no account matches, so timing does not reveal which accounts exist.
 - `Check` applies BR-SEC-001 as approved: 12 to 128 characters (128 is the contract's maxLength), 3 of 4 classes, and not the email address. Caseless letters count with lower-case letters. INTERPRETATION.
 - Tests and mutants: 12 of 13 killed. The survivor is equivalent: a dummy run with an empty password does the same Argon2id work.
+
+**Owner decision addendum (2026-12-10).** The owner accepted Argon2id with 64 MiB memory and 3 passes as the **provisional implementation default**, and chose not to block slice 2 or W2 on the choice of production hardware. Recorded as decided:
+- This is an accepted provisional engineering default.
+- ADR-007's target of about 100 ms is **not verified**. Nothing in this repository claims it is met.
+- Production acceptance requires benchmarks on production-class hardware, covering:
+  - the latency of a single verification;
+  - concurrent authentication throughput, including memory pressure (each verification holds 64 MiB).
+- The cost parameters stay stored in each hash, and sign-in keeps the ability to rehash on success.
+- The parameters are revisited when hosting hardware is selected (BR-INFRA-001). Tracked as KL-45.
+
+## IMP-048 — S2 W2: password sign-in (2026-12-10); DEFAULT and INTERPRETATION
+
+`signIn` is served by `internal/authn`, with `identity.SignInWithPassword`, `db.Auth` (acube_auth), `db.LoadSession` and `db.RecordAudit` (acube_app, under the new session's binding), and `cmd/api` wiring. The flow, in order:
+1. The rate limits (D7 P3): failures per address (read first, counted on failure) and attempts per identifier (counted on every request). A refused request does no verification and touches no account.
+2. The account lookup: exactly one row, or no account (BR-AUTH-004).
+3. Argon2id verification, or the dummy verification for no account.
+4. The status and lockout checks, done after the hash so they cost the same time.
+5. The assertion; then `auth_sign_in`, which re-checks everything.
+6. A session cookie, or a challenge cookie for two-step.
+7. `auth.sign_in_succeeded` and the session body, in one bound transaction.
+
+Interpretations and defaults:
+1. **Every refusal is one 401 `invalid_credentials`**, written by `httpx.WriteProblem`. This covers a wrong password, unknown accounts, disabled, invited and suspended accounts, a malformed hash, no credential, and a lockout. A malformed stored hash is logged by type for operators. INTERPRETATION of the contract and ADR-007.
+2. **`auth_sign_in` refusing after a correct password** (a change since the lookup, or "keep me signed in" for a privileged user) counts against the client address but not the account. INTERPRETATION.
+3. **The per-identifier limit keys on the trimmed, lower-cased identifier**, so case changes do not reset it. INTERPRETATION.
+4. **Scopes:** the database records only "all branches" or a branch list, so grants map to `all` or `branch`, and one permission held through several roles merges (all wins, branches combine). The `own`, `team` and `project` scopes have no data model yet. INTERPRETATION.
+5. **Employee display name:** the preferred name, otherwise first and last name. INTERPRETATION.
+6. **The challenge `expiresAt` comes from a Go constant** equal to the approved `two_step_challenge_seconds` (300). A test keeps the two equal; the database sets the real expiry. DEFAULT.
+7. **The "keep me signed in" cookie lasts until the session's absolute expiry.** Otherwise the cookie is a browser-session cookie. DEFAULT.
+8. **The assertion lifetime is the approved `assertion_max_seconds` of 60 (A6).** The trusted-device cookie arrives with W4, so sign-in passes none yet.
+9. **Strict handlers get the request and writer through `httpx.Exchange`** (a strict middleware in `api.Routes`), because sign-in needs the client address and user agent and sets two cookies. DEFAULT.
