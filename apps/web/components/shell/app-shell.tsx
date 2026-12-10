@@ -24,6 +24,7 @@ export async function AppShell({
         menu={buildMenu(session.permissions)}
         user={{ name: session.user.displayName, email: session.user.email }}
         organization={session.organization.name}
+        csrfToken={session.csrfToken}
       />
       <SidebarInset className="acube-panel">{children}</SidebarInset>
     </SidebarProvider>

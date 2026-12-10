@@ -15,6 +15,7 @@ const viewports = {
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "real-api/**", // playwright.real-api.config.ts runs those
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0, // a flaky test is fixed at the root, never retried into a pass

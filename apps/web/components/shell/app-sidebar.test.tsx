@@ -11,6 +11,8 @@ import { initials } from "./user-menu";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
+const signOut = vi.fn(async (_api: unknown) => true);
+vi.mock("@/features/auth/auth-client", () => ({ signOut: (api: unknown) => signOut(api) }));
 vi.mock("next-themes", () => ({
   useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
 }));
@@ -38,6 +40,7 @@ const renderSidebar = (codes: string[]) =>
         menu={buildMenu(grants(codes))}
         user={user}
         organization="ATS Technologies"
+        csrfToken="csrf-1"
       />
     </SidebarProvider>,
   );
@@ -102,6 +105,41 @@ describe("AppSidebar", () => {
       "organization.settings.view",
     ]);
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("sign-out", () => {
+  it("signs out from the user menu and goes to sign-in", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    try {
+      renderSidebar([]);
+      const u = userEvent.setup();
+      await u.click(screen.getByRole("button", { name: /Divya Natarajan/ }));
+      await u.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+      expect(signOut).toHaveBeenCalledOnce();
+      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in"));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("failed sign-out", () => {
+  it("stays signed in and says so when the API did not sign out", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    signOut.mockResolvedValueOnce(false);
+    try {
+      renderSidebar([]);
+      const u = userEvent.setup();
+      await u.click(screen.getByRole("button", { name: /Divya Natarajan/ }));
+      await u.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+      expect(await screen.findByRole("menuitem", { name: "Couldn't sign out. Try again" })).toBeTruthy();
+      expect(assign).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

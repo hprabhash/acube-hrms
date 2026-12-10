@@ -31,10 +31,12 @@ export function AppSidebar({
   menu,
   user,
   organization,
+  csrfToken,
 }: {
   menu: MenuSection[];
   user: { name: string; email: string };
   organization: string;
+  csrfToken: string;
 }) {
   const pathname = usePathname();
   const { setOpen } = useSidebar();
@@ -123,7 +125,7 @@ export function AppSidebar({
         </nav>
       </SidebarContent>
       <SidebarFooter className="border-t border-sidebar-border p-0">
-        <UserMenu user={user} organization={organization} />
+        <UserMenu user={user} organization={organization} csrfToken={csrfToken} />
       </SidebarFooter>
     </Sidebar>
   );

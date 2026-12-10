@@ -55,6 +55,13 @@ func (e *env) logText() string { e.mu.Lock(); defer e.mu.Unlock(); return e.logs
 
 func newEnv(t *testing.T) *env {
 	t.Helper()
+	return newEnvFor(t, origin)
+}
+
+// newEnvFor is newEnv for another public origin, such as the web app's in
+// browser tests (browser_serve_integration_test.go).
+func newEnvFor(t *testing.T, origin string) *env {
+	t.Helper()
 	e := &env{t: t, d: testdb.New(t), csrfKey: bytes.Repeat([]byte{0xef}, 32)}
 	ctx := context.Background()
 	owner := e.d.Owner(t)

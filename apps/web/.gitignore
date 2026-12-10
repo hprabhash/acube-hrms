@@ -38,4 +38,6 @@ next-env.d.ts
 # Playwright
 /test-results/
 /playwright-report/
+/test-results-real-api/
+/playwright-report-real-api/
 /blob-report/

@@ -1,10 +1,13 @@
 "use client";
 // Sidebar footer (navigation-flows.md §5): the user and company context, and a
 // menu with My profile and the theme (design-implementation-guide §1.4).
-// Sign-out arrives with the identity slice (S2), with the API operation.
+// Sign out ends the session at the API (AUTH-011), then goes to sign-in.
 import Link from "next/link";
+import { useState } from "react";
 import { useTheme } from "next-themes";
-import { ChevronsUpDown, CircleUser, Monitor, Moon, Sun } from "lucide-react";
+import { ChevronsUpDown, CircleUser, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { createApiClient } from "@acube/api-client";
+import { signOut } from "@/features/auth/auth-client";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -33,11 +36,24 @@ export function initials(name: string): string {
 export function UserMenu({
   user,
   organization,
+  csrfToken,
 }: {
   user: { name: string; email: string };
   organization: string;
+  csrfToken: string;
 }) {
   const { theme, setTheme } = useTheme();
+  const [leaving, setLeaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function leave() {
+    if (leaving) return;
+    setLeaving(true);
+    setFailed(false);
+    if (await signOut(createApiClient({ getCsrfToken: () => csrfToken })))
+      return window.location.assign("/sign-in");
+    setLeaving(false); // the session is still live: say so rather than pretend
+    setFailed(true);
+  }
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -105,6 +121,17 @@ export function UserMenu({
                 System
               </DropdownMenuRadioItem>
             </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              disabled={leaving}
+              onSelect={(e) => {
+                e.preventDefault();
+                void leave();
+              }}
+            >
+              <LogOut aria-hidden="true" size={16} strokeWidth={1.75} />
+              {leaving ? "Signing out…" : failed ? "Couldn't sign out. Try again" : "Sign out"}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
