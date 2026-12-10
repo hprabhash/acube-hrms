@@ -1,0 +1,244 @@
+// Package authn serves the tenant authentication operations of the contract (slice 2): password
+// sign-in first (W2), then the session, two-step and recovery operations.
+//
+// The Go side verifies the password (Argon2id) and signs a single-use assertion; the database
+// consumes it and decides (ADR-007 amendment 1; TENANT_CONTEXT_DESIGN §9 to §11). Every refusal
+// is one generic 401, and refused paths cost the same verification work, so nothing reveals
+// which accounts exist.
+package authn
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/session"
+)
+
+// TwoStepChallengeSeconds is the owner-approved two_step_challenge_seconds (A? of 2026-12-10,
+// db/security/install-approved-parameters.sql). The database sets the real expiry; this value
+// only fills the response's expiresAt, and an integration test keeps the two equal.
+const TwoStepChallengeSeconds = 300
+
+// Handlers serves the authentication operations; every other operation stays unserved.
+type Handlers struct {
+	api.Unserved
+	Auth           *db.Auth
+	Tenant         *db.Tenant
+	Signer         *identity.Service
+	Limiter        *ratelimit.Limiter
+	CSRFKey        []byte
+	TrustedProxies []netip.Prefix
+	PasswordParams password.Params
+	Log            *slog.Logger
+}
+
+var _ api.StrictServerInterface = (*Handlers)(nil)
+
+// problemResponse writes a problem through httpx, so every refusal has one exact form.
+type problemResponse struct {
+	r *http.Request
+	p httpx.Problem
+}
+
+func (x problemResponse) VisitSignInResponse(w http.ResponseWriter) error {
+	httpx.WriteProblem(w, x.r, x.p)
+	return nil
+}
+
+// SignIn implements signIn (AUTH-004).
+func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api.SignInResponseObject, error) {
+	w, r, ok := httpx.Exchange(ctx)
+	if !ok || req.Body == nil {
+		return nil, errors.New("authn: no request exchange")
+	}
+	reqID := httpx.RequestIDFrom(ctx)
+	client := ratelimit.ClientAddr(r.RemoteAddr, r.Header.Values("X-Forwarded-For"), h.TrustedProxies)
+	addrScope := client.String()
+	identScope := identifierScope(req.Body.Identifier)
+
+	// Limits first: a refused request does no verification and touches no account. The
+	// identifier is counted on every request, before the address check, so requests refused
+	// for their address still count (CX-S2W2-1).
+	d, err := h.Limiter.Check(ctx, ratelimit.SignInPerIdentifier, identScope)
+	if err != nil {
+		return nil, err
+	}
+	if !d.Allowed {
+		return h.limited(r, w, d), nil
+	}
+	if d, err = h.Limiter.Blocked(ctx, ratelimit.SignInFailedPerAddress, addrScope); err != nil {
+		return nil, err
+	}
+	if !d.Allowed {
+		return h.limited(r, w, d), nil
+	}
+
+	accts, err := h.Auth.FindSignInAccounts(ctx, req.Body.Identifier)
+	if err != nil {
+		return nil, err
+	}
+	var acct *identity.PasswordAccount
+	if len(accts) == 1 { // identifiers are unique (BR-AUTH-004); anything else is no account
+		acct = &accts[0]
+	}
+	assertion, _, verr := h.Signer.SignInWithPassword(acct, deref(req.Body.Password), h.PasswordParams)
+	if verr != nil {
+		if errors.Is(verr, password.ErrMalformed) {
+			h.Log.ErrorContext(ctx, "stored password hash unusable", "request_id", reqID)
+		}
+		if acct != nil {
+			if err := h.Auth.RecordSignInFailure(ctx, acct.UserID, reqID); err != nil {
+				return nil, err
+			}
+		}
+		return h.refuse(ctx, r, addrScope)
+	}
+	// Rehash on success is reported by SignInWithPassword but not stored yet: no database
+	// function lets acube_auth replace a hash (KL-46).
+
+	keep := req.Body.KeepSignedIn != nil && *req.Body.KeepSignedIn
+	out, err := h.Auth.SignIn(ctx, assertion, keep, "", client, r.UserAgent())
+	if errors.Is(err, db.ErrSignInRefused) {
+		// The database's re-check refused (a change since the lookup, or "keep me signed in"
+		// for a privileged user). The password was right, so the account is not penalised.
+		return h.refuse(ctx, r, addrScope)
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if !out.Session {
+		session.Set(w, session.TwoStep, out.ChallengeToken, TwoStepChallengeSeconds)
+		var res api.SignInResult
+		if err := res.FromTwoStepRequired(api.TwoStepRequired{
+			Outcome:   api.TwoStepRequiredOutcome("two_step_required"),
+			Methods:   []api.TwoStepRequiredMethods{"totp", "recovery_code"},
+			ExpiresAt: time.Now().Add(TwoStepChallengeSeconds * time.Second).UTC(),
+		}); err != nil {
+			return nil, err
+		}
+		return api.SignIn200JSONResponse{Body: res}, nil
+	}
+
+	body, err := h.openSession(ctx, out.SessionToken, reqID)
+	if err != nil {
+		return nil, err
+	}
+	maxAge := 0
+	if keep {
+		maxAge = int(time.Until(body.AbsoluteExpiresAt).Seconds())
+	}
+	session.Set(w, session.Tenant, out.SessionToken, maxAge)
+	session.Clear(w, session.TwoStep)
+	var res api.SignInResult
+	if err := res.FromSignedIn(api.SignedIn{Outcome: api.SignedInOutcome("signed_in"), Session: body}); err != nil {
+		return nil, err
+	}
+	return api.SignIn200JSONResponse{Body: res}, nil
+}
+
+// openSession writes auth.sign_in_succeeded as the new session's user and reads its body, in
+// one transaction bound to that session.
+func (h *Handlers) openSession(ctx context.Context, token, reqID string) (api.Session, error) {
+	var out api.Session
+	err := h.Tenant.Do(ctx, token, db.Write, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := db.RecordAudit(ctx, tx, b, "auth.sign_in_succeeded", "user", b.UserID, reqID); err != nil {
+			return err
+		}
+		v, err := db.LoadSession(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		out = sessionBody(v, session.CSRFToken(h.CSRFKey, token))
+		return nil
+	})
+	return out, err
+}
+
+func sessionBody(v db.SessionView, csrf string) api.Session {
+	s := api.Session{
+		User:              api.AccountUser{Id: uuid(v.UserID), Email: openapi_types.Email(v.Email), DisplayName: v.DisplayName},
+		Permissions:       make([]api.PermissionGrant, 0, len(v.Permissions)),
+		TwoStepEnabled:    v.TwoStepEnabled,
+		IdleExpiresAt:     v.IdleExpiresAt.UTC(),
+		AbsoluteExpiresAt: v.AbsoluteExpiresAt.UTC(),
+		CsrfToken:         csrf,
+	}
+	s.Organization.Name, s.Organization.Timezone = v.OrganizationName, v.Timezone
+	if v.Employee != nil {
+		s.Employee = &api.PersonRef{Id: uuid(v.Employee.ID), EmployeeCode: api.EmployeeCode(v.Employee.EmployeeCode), DisplayName: v.Employee.DisplayName}
+	}
+	for _, g := range v.Permissions {
+		ids := make([]openapi_types.UUID, 0, len(g.BranchIDs))
+		for _, b := range g.BranchIDs {
+			ids = append(ids, uuid(b))
+		}
+		s.Permissions = append(s.Permissions, api.PermissionGrant{Code: g.Code, Scope: api.Scope(g.Scope), BranchIds: ids})
+	}
+	return s
+}
+
+func uuid(s string) openapi_types.UUID {
+	var u openapi_types.UUID
+	_ = u.UnmarshalText([]byte(s)) // values come from the database's uuid columns
+	return u
+}
+
+// refuse counts a failure against the client address and answers the one generic 401.
+func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string) (api.SignInResponseObject, error) {
+	if err := h.Limiter.Fail(ctx, ratelimit.SignInFailedPerAddress, addrScope); err != nil {
+		return nil, err
+	}
+	return problemResponse{r, httpx.InvalidCredentials()}, nil
+}
+
+func (h *Handlers) limited(r *http.Request, w http.ResponseWriter, d ratelimit.Decision) api.SignInResponseObject {
+	ratelimit.SetHeaders(w, d)
+	w.Header().Set("Retry-After", strconv.Itoa(max(1, d.RetryAfter)))
+	return problemResponse{r, httpx.RateLimited()}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// identifierScope keys the per-identifier limit so that every identifier
+// app.find_sign_in_account treats as one account shares one counter (CX-S2W2-2). Like
+// btrim, it trims only spaces; case is folded to one representative per Unicode fold orbit,
+// a superset of what PostgreSQL's lower and upper equate. Folding more than the database
+// only makes the limit stricter.
+func identifierScope(identifier string) string {
+	v := strings.Trim(identifier, " ")
+	kind := "employee:"
+	if strings.Contains(v, "@") {
+		kind = "email:"
+	}
+	return kind + strings.Map(foldOrbit, v)
+}
+
+// foldOrbit maps a rune to the smallest rune of its case-fold orbit.
+func foldOrbit(r rune) rune {
+	m := r
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		m = min(m, f)
+	}
+	return m
+}

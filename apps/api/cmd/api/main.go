@@ -20,11 +20,16 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/config"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
 )
 
@@ -123,7 +128,13 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 	log := slog.New(slog.NewJSONHandler(stderr, nil)).With("service", "api", "env", string(cfg.Env))
 	// The contract validates every request body (r5 §C.2a); a schema that does
 	// not compile stops the server before it listens.
-	if _, err := contract.Load(); err != nil {
+	spec, err := contract.Load()
+	if err != nil {
+		return err
+	}
+	// assertion_max_seconds is the owner-approved 60 (A6); the database refuses longer ones.
+	signer, err := identity.New(cfg.AssertionKeyID, cfg.AssertionKey.Reveal(), 60*time.Second)
+	if err != nil {
 		return err
 	}
 
@@ -159,6 +170,17 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		return err
 	}
 
+	handlers := &authn.Handlers{
+		Auth:           db.NewAuth(auth),
+		Tenant:         db.NewTenant(app),
+		Signer:         signer,
+		Limiter:        ratelimit.New(cfg.RateLimitKey.Reveal(), db.NewRateLimitCounter(auth)),
+		CSRFKey:        cfg.CSRFKey.Reveal(),
+		TrustedProxies: cfg.TrustedProxies,
+		PasswordParams: password.Default, // provisional, owner-accepted (IMP-047, KL-45)
+		Log:            log,
+	}
+
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
@@ -170,8 +192,8 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		Ready: func(ctx context.Context) error {
 			return errors.Join(app.Ping(ctx), auth.Ping(ctx), platform.Ping(ctx))
 		},
-		// Modules mount their routes here as they are built (P07-F onward).
-		API: nil,
+		// Modules mount their routes here as they are built; unserved operations answer 404.
+		API: api.Routes(handlers, spec, log),
 	})
 	log.Info("listening", "addr", ln.Addr().String())
 	err = server.Run(ctx, srv, ln, shutdownGrace)

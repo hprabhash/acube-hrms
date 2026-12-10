@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -20,7 +21,7 @@ var ErrNotImplemented = errors.New("api: operation not served")
 // errors), then the contract body middleware, then the strict handler.
 func Routes(ssi StrictServerInterface, c *contract.Contract, log *slog.Logger) func(chi.Router) {
 	return func(r chi.Router) {
-		strict := NewStrictHandlerWithOptions(ssi, nil, StrictHTTPServerOptions{
+		strict := NewStrictHandlerWithOptions(ssi, []StrictMiddlewareFunc{withExchange}, StrictHTTPServerOptions{
 			// The body was validated, so a binding failure is a contract/type mismatch.
 			RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 				log.ErrorContext(r.Context(), "request_bind_error", "request_id", httpx.RequestIDFrom(r.Context()), "error_type", fmt.Sprintf("%T", errors.Unwrap(err)))
@@ -75,5 +76,12 @@ func paramError(w http.ResponseWriter, r *http.Request, err error) {
 		field(cookie.ParamName, "invalid", "This value is not valid")
 	default:
 		httpx.WriteProblem(w, r, httpx.MalformedRequest())
+	}
+}
+
+// withExchange gives every strict handler its request and response writer (httpx.Exchange).
+func withExchange(f StrictHandlerFunc, _ string) StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return f(httpx.WithExchange(ctx, w, r), w, r, request)
 	}
 }
