@@ -1,0 +1,849 @@
+# Implementation decisions
+
+- **Started:** 2026-12-09.
+- **Purpose:** every material implementation decision: owner decisions, defaults adopted under the owner's implementation instruction, interpretations and assumptions.
+- **Kinds:** `OWNER` (the owner's explicit decision), `DEFAULT` (a recommended default adopted under IMP-001, not an owner decision), `INTERPRETATION` (reading of an existing source), `CHANGE` (changes an existing requirement; needs a versioned addendum).
+- **Frozen sources are not edited.** v16, r1–r5 and the owner review package stay unchanged; changes go to addenda in `.project/implementation/addenda/`.
+
+## IMP-001 — Owner implementation instruction (OWNER)
+
+- **Date:** 2026-12-09.
+- **Source:** the owner's message "ACUBE HRMS — Autonomous Phase-by-Phase Implementation, TDD, Review and Completion".
+- **Decision (owner's words):** "The owner now authorizes you to proceed with implementation across the documented phases, using recommended defaults for unresolved routine decisions. This instruction supersedes earlier `Implementation authorized: NO` restrictions for the implementation scope covered by this task."
+- **Boundaries kept (owner's words):** "Do not interpret this instruction as permission to deploy to production, destroy data, change production infrastructure, or perform irreversible operations." No merge into `master` or `develop`; no production migrations; no force-push.
+- **Re-issued 2026-12-10:** the owner sent the same instruction again, unchanged, after the 2026-12-09 reboot, and approved starting P10/18. Nothing in authority or boundaries changes; it confirms that phases continue without a stop between them (IMP-006).
+- **Consequence:** the r5 "Implementation authorized: NO" lines are superseded for this scope by this instruction. r5 itself is not edited; its §G.8 checklist stays as it is, because the owner did not tick it.
+
+## IMP-002 — U-18 containment visibility
+
+| Part | Kind | Decision |
+| --- | --- | --- |
+| Q1 | OWNER (given in IMP-001's message) | "Option B — the target of a pending containment request receives no `security.approval_requested` notification, cannot list or retrieve that request, and is excluded from relevant `account_action.requested` audit rows through `listAuditEvents`." |
+| Q2 | OWNER (given in IMP-001's message) | "Apply the same Option B visibility rule to `contain_disable`, `contain_revoke_sessions` and `contain_revoke_devices`." |
+| Q3 | OWNER (recorded 2026-12-09 during the owner review) | "Refuse filing a containment request when no eligible approver exists." Clear refusal; direct the actor to the v16 §11.17 alternatives; no invented code without documenting and resolving the requirement |
+| Q4 | **DEFAULT** (adopted under IMP-001; not an owner decision) | Treat hostile/restricted and legitimate targets the same. Reason: no reliable, documented way to classify a target as hostile at filing time |
+
+- **Open design item (IMP-002a):** the Q3 refusal's classification, reason code, HTTP response, audit and notification behaviour. r5 §F.2 limits recorded refusals to its table and §F.6's `reason` enum is closed; neither covers "no eligible approver". Resolved in an addendum before the account-action functions are written: `.project/security/PROMPT06_IMP002A_CONTAINMENT_ADDENDUM.md` v1 (a DEFAULT, not an owner decision; implemented in unit D7d, IMP-023).
+- **Tests:** to be listed in `SECURITY_IMPLEMENTATION_TRACEABILITY.md` when the account-action functions are built.
+
+## IMP-003 — Stage D decisions A1–F5 (DEFAULT)
+
+- **Decision:** the 29 decisions are implemented according to the **recommended dispositions in r5 §G.1**, including their "must change" amendments, as defaults under IMP-001.
+- **They are not recorded as owner approvals.** The r5 §G.8 checklist stays blank.
+- **A9 (Defer):** stays out of the Stage D database scope as r5 says. The grant-request decision operations are a ROADMAP §4 item 5 obligation for Prompt 07 and will get their own addendum there.
+- **B7 (Unresolved):** handled with U-1 (IMP-004).
+
+## IMP-004 — Unresolved questions U-1 to U-17 (DEFAULT, decided per unit)
+
+Each default is recorded with its reasoning when the unit that needs it is implemented. Where r5 gives a recommendation, that recommendation is the starting default.
+
+| ID | Starting default | Basis |
+| --- | --- | --- |
+| U-4 | No session revocation at enrolment lockout | r5 §C.5 recommendation |
+| U-9 | Reject uses approver eligibility (stricter) | r5 A4-2 |
+| U-10 | Commit `invalidated`, `invalid_code` and `locked` as the closed list | r5 §F.3 proposal |
+| U-11 | Send `Retry-After` on the enrolment-lock 429 | r5 recommendation; `ERRORS.md` |
+| U-12 | Accept the documented acceptance-time actor exception | r5 §D.6; 00008 existing behaviour |
+| U-17 | Option B: exclude the refusal's target(s) | r5 §E.2a recommendation |
+| U-1, U-2, U-3, U-5, U-6, U-7, U-8, U-13, U-14, U-15, U-16 | Decided when their unit is built | No r5 recommendation; each will be recorded as its own IMP entry |
+
+## IMP-005 — Values that have no defensible default (INTERPRETATION)
+
+- D21 lifetimes (decision status P1, P2) and D7 rate-limit numbers (P3, P4) are **not invented**.
+- v16 §10 already defines the safe behaviour: `app.security_parameters` ships empty, and a function needing a missing key refuses to run (P20). Tests insert synthetic values.
+- ROADMAP §4 item 9: "No numeric limit is enforced until the owner approves values." The rate-limit mechanism (shared counters, trusted-proxy client address) is built and tested with synthetic values; no production numbers are configured.
+- HR, attendance, leave, payroll, tax and statutory rules are **business decisions with no defensible default** (AGENTS.md). Slices that need them stay **Blocked** (IMP-007).
+
+## IMP-006 — Phase gates (INTERPRETATION)
+
+- `prompts/16` and the ROADMAP require owner approval after manual testing of each slice.
+- Under IMP-001, slices continue without waiting. Each completed slice is marked **"Ready for manual testing"**, never "Approved".
+
+## IMP-007 — Business-rule-blocked slices (INTERPRETATION)
+
+- ROADMAP slices 9 (attendance), 10 (leave), 12 (timesheets), 13 (assets), 15–20 (payroll family, tax, loans, reimbursements, exits, legacy migration) stay **Blocked**: each depends on BR-* decisions that are open in `.project/BUSINESS_RULE_DECISIONS.md`.
+- This is a "legal, compliance or business decision that has no defensible default" under IMP-001 §10, and AGENTS.md forbids inventing those rules.
+
+## IMP-008 — Git handling (DEFAULT)
+
+- **Branch:** work continues on `security/threat-model`. It already holds the uncommitted Prompt 06 Stage A–C work (migration 00008, its tests and documents); switching branches would carry those changes along without benefit.
+- **Commits:** none for now. IMP-001 allows commits only if "no user changes would be included unexpectedly". The working tree holds 38 modified and many untracked pre-existing files whose commit was never authorized at the Prompt 06 gates, and new work depends on them. Committing only new files would leave commits that do not build on their own.
+- **Owner action requested (non-blocking):** authorize committing the existing Prompt 06 Stage A–C baseline, after which implementation commits can be layered on it per unit.
+
+## IMP-009 — Unit D1 design choices (DEFAULT)
+
+- **`user_roles.provenance`:** NULL for an ordinary delegated or approved grant; otherwise only `bootstrap_first_admin` or `bootstrap_second_admin`, the two values v16 names (§11.12 C). No other value is invented.
+- **`approved_by` / `approved_role_version`:** both NULL or both set (CHECK), because §11.7 creates them together on approval.
+- **NULL `granted_by`:** §11.5 allows it "only inside `platform_create_tenant`". Implemented with an owner-only marker table `app.tenant_creations (tenant_id, xact_id)`; the guard trigger accepts NULL only when the marker row exists for that company in the current transaction. `platform_create_tenant` (unit D6) inserts and removes the marker. Refusal is `ACB04`.
+- **`permission_version`:** raised by three statement-level `AFTER` triggers on `role_permissions` (insert, delete, update; transition tables), once per affected role per statement (§11.12 H). A guard trigger on `roles` refuses any other change with `ACB04`, including the owner's. After Codex finding CX-D1-1 the guard requires both the transaction flag and `pg_trigger_depth() >= 2`, so a session cannot forge a bump by setting the flag. A new role always starts at version 1.
+- **Already done in 00008 (verified, no change):** `acube_app` holds only SELECT on `roles`, `role_permissions`, `user_roles`, `user_role_branches`; the sqlc writes listed in §11.5 do not exist in `db/queries/`; `app.permission_codes.delegation_policy` and `sensitive` exist.
+
+## IMP-010 — Unit order inside P06-D (DEFAULT)
+
+`admin_grant_user_role` can only be implemented with its approval path, because a grant of a sensitive role must create a `pending` request (§11.7). It therefore moves from D2 to D3, together with `role_grant_requests` and `app.approval_required`. D2 keeps the outcome type, refusal recording, `admin_revoke_user_role`, `admin_set_user_status` and dominance for `admin_revoke_user_sessions`.
+
+## IMP-011 — Unit D2 design choices (DEFAULT)
+
+- **Isolation refusal:** a rights-changing function called outside read committed (D-5) raises SQLSTATE `0A000`. It is a server defect, so it maps to 500 under r5 F.3's "unknown SQLSTATE" rule; no existing ACB code has that meaning.
+- **Post-lock actor re-check:** after the company lock, `lock_company_for_change` requires the bound session to be unrevoked and the actor `active`, otherwise `ACB04`. D-5 exists so that checks after the lock see committed data. Without this, an actor disabled by a transaction that committed first could still act, which a test showed (red, then green). The two-connection race was mutation-tested: without the lock both admins end up disabled.
+- **Invited targets:** `admin_set_user_status` on an `invited` user raises `ACB04`. v16 §11.1 says it "cannot change users in status invited"; r5's closed conflict list has no code for it.
+- **Interim protected reactivation:** reactivating a protected target (§11.13) raises `ACB04` until unit D7 adds the request workflow, which then returns `pending`. The function never reactivates a protected target directly.
+- **`user.action_refused` entity:** `entity_type = 'user'`, `entity_id` = target when a target exists; otherwise `entity_type = 'role'`, `entity_id` = role (r5 D.8 requires one of the two).
+- **Notification recipients:** `security.action_refused` goes to active admin-equivalent users other than the actor and the target (U-17 default Option B, IMP-004). `security.access_removed` goes to every active admin-equivalent user, as r5 E.2 states; the actor is not excluded, because r5 does not exclude them. Recipient sets are computed after the change, under the company lock.
+- **`user.disabled` / `user.enabled` details:** `{}`. r5 D.8 says these keep the contract operations' behaviour; the contract's free-text `reason` on `disableUser` is not stored by the database (v16 §11.1 signature has no reason, and D.8 prohibits free text). Recorded as KL-6.
+- **D-3 with no admin at all:** read literally ("refuses any change that would leave no active admin-equivalent user, without exception", §11.14), so a company that somehow has no active admin-equivalent user cannot revoke or disable anyone through these functions.
+- **Typed-result queries:** sqlc cannot expand a composite-returning function in `FROM`, so the queries select `(o).field` from a subquery fenced with `OFFSET 0`, which guarantees one execution.
+- **Audit names:** each name moves to the reserved list in the unit that adds its database writer (`check-audit-actions.mjs` fails on a reserved name with no writer): D2 moves `user.role_revoked`, `user.disabled`, `user.enabled`; D3 `user.role_granted`; D5 `user.invited`.
+- **Security notification catalogue:** `app.security_notification_types` holds r5 E.2's 11 types and fixed titles, so writers cannot invent a type or title.
+
+## IMP-012 — Unit D3 design choices (DEFAULT unless stated)
+
+- **One admin-equivalence definition:** `app.admin_equivalent_without` became `app.admin_equivalent_change(user, skip_grant, add_role, add_all_branches)`. It answers the same question with one grant removed (D-3) or one role added (Trigger A), so there is still a single definition.
+- **Grant triggers (11.12 A, grant case):** `app.grant_approval_triggers` returns the sorted list of triggers that apply. A: the target is not admin-equivalent now and would be. B and C: the target would gain a sensitive `may_assign` or `use` code in a scope its current grants do not cover. Approved-but-inactive grants count as held (11.14), and widening to another branch or to all branches counts as a gain (test added after CX-D3-1). The role-edit case of v16's `app.approval_required` belongs to unit D4.
+- **Requests:** `role_grant_requests` stores a snapshot: target email, role version, sorted `use` codes, sorted branches and triggers. It is immutable apart from its single decision (`ACB05`); RLS applies, and the runtime role has `SELECT` only. `user_role_id` is a historical reference with no foreign key, because the grant may later be revoked. `invalidation_cause` uses r5 D.8's enum.
+- **Gated grant needs a verified session:** a request that would be pending from a session without two-step verification raises `ACB04`. v16 §11.7 lists "session two-step verified" as a condition; r5's closed refusal list has no code for it.
+- **Approver and rejecter:** an active admin-equivalent user with a verified session, neither the requester nor the target, gets refused `approver_ineligible`. For rejection this is the U-9 default (IMP-004): v16's "any active admin-equivalent user other than the requester" is tightened to match approval.
+- **Cancel:** the requester only. Anyone else gets `ACB04`, not a recorded refusal, because r5 F has no refusal code for it.
+- **Order at approval:** lock → request `FOR UPDATE` and permission (`ACB04`) → approver rules (refused) → state (conflict `request_invalidated` / `already_decided`) → caller version (`ACB06`). Then come the re-checks (role version, requester active plus `use` of `access.roles.assign` plus D-1 plus D-12, target `active`/`invited`, branches). A failed re-check returns `invalidated`, with the request id and the cause, and is committed (U-10 default). After that, a target that already holds the role gets conflict `no_change`.
+- **Requester re-check without session state (CX-D3-2, not applied):** the requester's entitlement is re-checked from stored grants only. v16 §11.7 lists the approval re-checks exactly (active, D-1, D-12, `use` of `access.roles.assign`). The requester is not acting at approval, so no requester session is in play; the verified-session requirement applied when they made the request.
+- **Role change invalidates at once:** statement triggers on `role_permissions` (INSERT, DELETE, UPDATE, using old and new role ids) mark that role's pending requests `invalidated:role_changed`, with actor `system` (r5 D.3 #5).
+- **Notifications:** `security.approval_requested` goes to admin-equivalent users other than the requester (v16 §11.7 "Admin-equivalent users are notified"). On approval, `security.approval_decided` goes to the requester, the target **and** the other active admin-equivalent users, as v16 §11.7 says; the approver is excluded as the actor. r5 E.2 #2 lists only the requester and the target. The union satisfies both, and R-DEL-1 names admin notifications as the detective control for one person holding two admin accounts. Recorded as KL-8 for owner confirmation. On rejection, only the requester and the target are notified (r5 E.2 #2; v16's reject row names no recipients).
+- **Protected target (11.13):** a pending grant request for the user now counts. D7 adds the other pending request kinds.
+- **Reason length:** 1–500 characters after trimming (U-6 default), else `22023`.
+- **Audit names:** `user.role_granted` moves to the reserved list; `role_grant.requested/approved/rejected/cancelled/invalidated` are database-only (`DATABASE_ONLY` in `check-audit-actions.mjs`). On approval, `user.role_granted` names the approver as actor and carries the request id; `granted_by` on the grant stays the requester.
+
+## IMP-013 — Unit D4 design choices (DEFAULT unless stated)
+
+- **Signature:** `admin_request_role_change(role_id, expected_version, proposed)`. v16 §11.12 B names `(role_id, proposed)`. The expected version is added because r5 A5-2 requires the parsed `If-Match` version to be passed to the database and compared under the company lock (`ACB06`). A missing version is `ACB06` too; the handler answers 428 before calling.
+- **Order on request:** binding → set validation (`22023`) → company lock → role in company and `use` of `access.roles.assign` (`ACB04`) → expected version (`ACB06`). Then the recorded refusals: D-2 (holds the role, any grant), D-12/A2 (no all-branch assignment scope), D-8 (effective `may_assign`, two-step rule included, for every added or removed pair's code), D-3 (no active admin-equivalent user would remain). Then conflict `no_change`, then gating.
+- **Gating (11.12 A, edit case):** A if any holder, including an approved-but-inactive one, would become admin-equivalent. This is judged by the single definition `admin_equivalent_change`, which now takes a hypothetical edit (`p_edit_role`, `p_edit_set`). B and C if the edit adds any sensitive `may_assign` or `use` pair; these need approval even with no holders, because "the role definition itself" is affected. A mixed edit is one all-or-nothing request, and the old set stays in force while it is pending (r5 A3).
+- **Validation of `proposed`:** a JSON array of objects with exactly `code` and `kind`, `kind` `use` or `may_assign`, and a tenant `admin_assignable` code, with no duplicates; otherwise `22023` (422). It is stored sorted by code then kind (r5 D.8 "pairs"), with `added` and `removed` stored alongside.
+- **Version step:** an edit that both removes and adds runs a DELETE and an INSERT, and each statement-level trigger raises `permission_version` by one, so a single edit can raise it by 2. MERGE fires both statement triggers too; this was checked on PostgreSQL 19. r5 requires only that the version increases; `old_version` and `new_version` record the actual values.
+- **Approval order:** lock → request `FOR UPDATE` and permission (`ACB04`) → role row read (r5 A4-4) → approver rules (refused `approver_ineligible`: not the requester, admin-equivalent, verified session, no grant of the role) → state conflicts → caller version (`ACB06`, request stays pending) → A8 safety net (role version differs from base: `invalidated`, cause `version_changed`, committed, actor the approver, U-10 default) → requester inactive or without `use` of `access.roles.assign` (`invalidated`, `requester_not_entitled`) → requester's D-12 and D-8 (recorded refusals, as r5 F.2 lists them; the request stays pending) → D-3 → apply.
+- **Not re-checked at approval:** D-2 for the requester. v16 §11.12 B lists the approval re-checks as "D-3, D-8 and the requester's rights"; D-2 is a request-time rule, and the approver is a second person who does not hold the role.
+- **D-3 at approval is unreachable** while the approver rules hold: the approver is an active admin-equivalent user who holds no grant of the role, so the edit cannot remove their admin-equivalence. The check is kept as written in v16.
+- **Applying:** under the lock, other open change requests for the role are invalidated by the actor before the write (cause `other_request_approved` on approval, `version_changed` when applied at once). The `role_permissions` statement triggers then raise the version and invalidate open grant requests (actor `system`, as D3). `invalidated_request_ids` lists both kinds, sorted. A direct change (a migration, 11.12 H) invalidates open change requests with cause `version_changed` and actor `system`.
+- **Decided-by:** set for approved and rejected requests only. Cancelled and invalidated requests have none (r5 A5-4). D3 grant requests record the invalidating approver, and their contract is deferred (r5 A9).
+- **Rejection reason (U-6 default):** 1–500 characters after trimming, with no control character other than a line feed. It is stored as given. The same rule now applies to grant-request rejection (shared `app.valid_decision_reason`; test 20 updated).
+- **Notifications:** `security.approval_requested` goes to admins other than the requester. `security.approval_decided` goes to the requester on approve or reject (r5 E.2 #2). `security.access_removed` goes to the active admin-equivalent users whenever an applied edit removes a pair (r5 E.2 #3, "rights removed"), whether at once or on approval.
+- **Results:** applied at once → `done` with the role id; pending → `pending` with the request id; approve, reject and cancel → `done` with the request id.
+- **Invalidation helpers filter by tenant (CX-D4-1):** the D3 and D4 trigger helpers take `[tenant_id, role_id]` pairs. Role ids are globally unique, so this is defence in depth.
+
+## IMP-014 — Unit D5a design choices (DEFAULT unless stated)
+
+- **Split of D5:** D5a (revocation and the open-invitation index, fully specified by r5 Part B), D5b (issue and re-issue), D5c (acceptance re-checks).
+- **Branch scope of the invitee (r5 B2-1 step 3):** the branch of the invitee's employee record on the company's business date, the rule `app_update_employee` uses (`app.user_employee_branch`). An invitee with no employee record, or no position in effect, has no branch, and only a caller holding `use` of `employees.invitations.create` for all branches covers it. Otherwise `ACB04`, identical to "absent".
+- **Order:** company lock → user in company, permission, branch scope (`ACB04`) → not self (`delegation_self`) → dominance (`not_dominant`, effective and latent rights; approved-but-inactive grants are `user_roles` rows) → bootstrap provenance (conflict `bootstrap_invitation`) → open invitations `FOR UPDATE` (conflict `invitation_not_open`). Refusals come before any invitation state is read (r5 B2-2).
+- **Expired invitations (CX-D5a-1):** revocation answers `invitation_not_open` for an expired invitation and changes nothing, as r5 B5 states. Such an invitation still occupies the one-open-invitation slot, because expiry cannot be part of the partial index predicate. Issuing a new invitation (D5b) must therefore revoke every unaccepted, unrevoked invitation, expired ones included, before inserting; D5b carries a test for this.
+- **Result:** `done` with no result id (the operation answers 204).
+- **Migration on existing data:** if a database already holds two unaccepted, unrevoked invitations for one user, creating `invitations_one_open_idx` fails and the migration stops. No data is changed automatically; an operator must resolve the duplicates. 00009 is unreleased and runs only on local test databases.
+
+## IMP-015 — Unit D5b design choices (DEFAULT unless stated)
+
+- **Mailer key store (OWNER decision 2026-12-07, `.project/BUSINESS_RULE_DECISIONS.md`):** `app.mailer_keys` is owner-only, ships empty, and every token writer fails closed with `ACB02` while no key is active; tests install a synthetic key. *Defaults within it:* columns modelled on `app.assertion_keys` (`kid`, `public_key` in binary form, `active`/`retired`, at most one active); owner-only `install_mailer_key(kid, armored)` accepts only an ASCII-armored PGP **public** key that pgcrypto can parse and encrypt to, and refuses any text containing "PRIVATE KEY" (`22023`); `retire_mailer_key(kid)`; internal `mailer_encrypt(plain)`. No runtime role can read the table or call these functions.
+- **Synthetic test key:** generated once with `gpg` for tests; only the public half was kept (`db/tests/_mailer_key.sql`), so no private key is stored in the repository and no test payload can be decrypted. The tests prove the payload's key id equals the active key's, and observe the plaintext handed to the encryption helper through a test-only wrapper that keeps only its hash (CX-D5b-2).
+- **Payload:** the plaintext is the token alone (r5 E.3 #1: "Invitation token (encrypted)"). Kind `invitation`. The recipient address is not in the payload; the mailer will read it with the row (Prompt 07, U-1).
+- **Signature and result:** v16 §6 exactly, `admin_issue_invitation(user_id, email, display_name, expires_at) returns uuid` (the invitation ID). r5 F lists no typed result for this function, so every failure raises, and dominance and bootstrap failures on re-issue are the generic `ACB04` (r5 F.1: "every other failure keeps the existing generic error behaviour"). No `user.action_refused` row is written for it, because r5 D.8 fixes that row's `operation` list.
+- **Order:** company lock → permission (`ACB04`) → expiry present, in the future and within `invitation_max_seconds` (`22023`; `ACB02` while the parameter is unapproved, KL-3) → active mailer key (`ACB02`). New account: all-branch scope (`ACB04`), then email and name shape (`22023`), then the insert; a duplicate email in any company (global `lower(email)` index) is caught and raised as `ACB04`, the same error as every other failure (v16 §6 line 344). Re-issue: the user in the company, `invited`, and in the caller's branch scope (`ACB04`) → same email (case-insensitive) and name when given (`22023`; after the scope check so unscoped callers learn nothing) → dominance over effective and latent rights and no bootstrap grant (`ACB04`).
+- **Email and name rules:** trimmed; email at most 320 characters, one `@`, no whitespace or control characters; display name 1–200 characters without control characters (the `users` table's own limits).
+- **New account scope:** v16's signature has no employee parameter, so a new account has no employee record and only a caller with all-branch `use` of `employees.invitations.create` can create one (KL-10).
+- **Re-issue revokes every unaccepted, unrevoked invitation, expired ones included** (CX-D5a-1 obligation), writing `user.invitation_revoked` with `cause reissue` when there was one.
+- **`user.invited`** moves to the database-reserved list. Details (D.8 says only "existing behaviour"; the contract defines none): `invitation_id`, `expires_at`, `account_created`. No email or token.
+- **No notification** for issuing an invitation (r5 E.2 lists none).
+
+## IMP-016 — Unit D5c design choices (DEFAULT unless stated)
+
+- **Where:** `app.recheck_invitee_grants(tenant, user)`, called by both acceptance functions under the company lock, after the invitation is re-read and locked (company row, then invitation row, v16 §11.12 D) and before activation. Both functions are otherwise unchanged from 00008; the 00009 teardown restores the 00008 bodies verbatim.
+- **Scope:** every grant of the invitee except bootstrap-provenance grants, which v16 §11.11 handles with its own acceptance checks (unit D6).
+- **Checks per grant (v16 D-4, D-12, §11.7, §11.12 A and C):**
+  - D-4 for the granter: active, not the invitee, `use` of `access.roles.assign` with D-12 scope for the grant's branches, `may_assign` for every code of the role. Read for the named granter, without the bound-session two-step rule, which concerns a live session.
+  - §11.12 A: the approval triggers the grant would raise now, judged against the user's other current grants without this one (`grant_approval_triggers(…, p_skip_grant)`; `grant_gains_sensitive` gained the same argument). Two grants that are admin-equivalent only together therefore both raise Trigger A (CX-D5c-1 assessed; test added).
+  - For an approved grant: the role's version equals the approved version, the approver is still an active admin-equivalent user, and the approved request names this user, email (case-insensitive), role, requester and branch scope.
+- **Outcome:** a grant is kept when D-4 holds and it raises no trigger now or holds a valid approval. Otherwise it is deleted (`user.role_revoked`, D-6 fields plus `reason: acceptance_check_failed` and the approved request's ID when there was one). If the grant needs approval now and was approved, or passed D-4, a new `pending` request from the original requester replaces it (`role_grant.requested`; `security.approval_requested` to active admin-equivalent users other than the requester and the invitee). Otherwise the admins receive `security.grant_removed_at_acceptance` (r5 E.2 #4).
+- **Approved grant that fails D-4 and needs no approval now (CX-D5c-3):** removed with the ordinary outcome and notification. It no longer needs an approval, and its granter is no longer entitled.
+- **Replacement request for an ineligible requester (CX-D5c-4):** v16 §11.12 D says a failed gated grant "is replaced by a new pending request", so it is created even when the original requester is now disabled or no longer entitled; `admin_approve_role_grant` then invalidates it (`requester_not_entitled`). It is created by the system at acceptance, without the requester's two-step session.
+- **Order and stability (CX-D5c-2):** grants are checked in ID order, and the pass repeats until it removes nothing, so no kept grant relies on a grant removed after it was checked. Each grant is removed, audited and notified at most once.
+- **Actor:** every event written during acceptance names the invitee (U-12).
+
+## IMP-017 — Unit D6a: company creation and the default role set (DEFAULT; owner confirmation pending, KL-11)
+
+- **Default role set:** no owner-approved, code-level mapping of the matrix roles to permission codes existed (00008 created `app.default_roles` neither as a table nor as data, although v16 §11.10 names it). The seed is derived conservatively from `docs/product/ROLE_PERMISSION_MATRIX.md` §4 and §5a:
+  - Eight roles (employee, people_manager, project_manager, hr, payroll, finance_viewer, it_admin, org_admin), all created as system roles.
+  - `requires_two_step` for org_admin, hr and payroll, as BR-SEC-001 states (finance_viewer is not on that list; CX-D6a-3 assessed).
+  - Sensitive `use` rights only for hr, org_admin and finance_viewer, the three roles the matrix's "second approver" text says need approval with the defaults.
+  - `may_assign`: org_admin holds every tenant code (matrix §5a); no other role holds any. Sensitive assignments still raise D3's approval triggers, and self-grants are refused (CX-D6a-1 assessed).
+  - Billing view/manage for org_admin and view for finance_viewer (BR-PRJ-001).
+  - The exact contents are pinned in test 25, as v16 §11.10 requires.
+- **`platform_create_tenant(token, name, legal_name, slug, prefix, timezone, admin_email, admin_display_name)` returns the company ID.** The checks and steps run in this order:
+  1. A verified platform session (ACB04).
+  2. The input shape (22023).
+  3. `invitation_max_seconds` and an active mailer key (ACB02).
+  4. The company is created. A slug or prefix already in use raises the database's 23505; this reveals only platform-level names.
+  5. Default settings, the employee ID sequence and the default roles.
+  6. The first admin, created as `invited`. An email already in use in any company gives the generic ACB04.
+  7. The first admin is recorded in `tenants.first_admin_user_id` and `first_admin_email`.
+  8. `org_admin` is granted with `granted_by` NULL under the `app.tenant_creations` marker (current transaction and company only; deleted straight after) and provenance `bootstrap_first_admin`.
+  9. The invitation, whose token is written only to the encrypted outbox (kind `first_admin_invitation`).
+- **Audit:** the tenant log gets `user.invited` and `user.role_granted` with actor P (`actor_type platform`, `details.platform_admin_id`). The platform log gets `platform.tenant_created`.
+- **First-admin acceptance:** `recheck_invitee_grants` keeps a `bootstrap_first_admin` grant only when all of these hold:
+  - the user is the company's recorded first admin;
+  - the current email equals `first_admin_email` (case-insensitive);
+  - `granted_by` is NULL;
+  - the role is the system org_admin role.
+  Any other bootstrap-first-admin grant is removed and audited, and the admins are notified. A changed email is refused, failing closed (CX-D6a-2 assessed); recovery goes through the platform re-issue rules.
+
+## IMP-018 — Unit D6b: first-admin re-issue (DEFAULT unless stated)
+
+- **`platform_reissue_first_admin_invitation(token, tenant_id)` follows v16 §11.10.** Order:
+  1. A verified session (ACB04).
+  2. `first_admin_reissue_min_seconds` (D21) and `invitation_max_seconds`. Both raise ACB02 until the owner approves them; no value is invented.
+  3. An active mailer key (ACB02).
+  4. Lock the company row, then the first admin's user row.
+  5. Every condition of v16 §11.10. Any failure gives the generic ACB04, so the platform learns nothing about the company's state.
+- **The interval** is measured from the last re-issue. Before the first re-issue there is no wait, because v16 measures only "since the last re-issue".
+- **Revocation** covers every unaccepted, unrevoked invitation of the first admin, including expired ones (the same rule as D5b, CX-D5a-1).
+- **The notice:** `first_admin_notice` carries no token (E1). Its content is undecided (U-13), so the outbox row holds only a fixed marker, `{"notice":"first_admin_invitation_reissued"}`, encrypted to the mailer key (KL-12).
+- **Audit names (r5 D.3 #30, platform log #1):** `first_admin.invitation_reissued` is reserved as a database-only name, and `platform.first_admin_invitation_reissued` is listed as database-only in the audit check. Neither name is in the contract.
+- **Audit details:** the r5 D.8 keys only. No separate `user.invitation_revoked` row is written; the re-issue event lists the revoked invitations.
+
+## IMP-019 — Unit D6c: the second administrator (v16 §11.11, §11.12 G); DEFAULT unless stated
+
+- **Tables.**
+  - `second_admin_requests` follows v16, plus two columns:
+    - `recipient_user_id`, set at the request for a reused pending account and otherwise at fulfilment;
+    - `closed_at`, the time a request reached a final status.
+  - A partial unique index allows one `open` or `fulfilled` request per company.
+  - A trigger keeps the email, display name and times immutable, allows only v16's status moves, and refuses deletion (ACB05).
+  - `acube_app` may only read the table, under company RLS.
+  - `app.bootstrap_authorizations` is owner-only and is used or voided exactly once.
+- **Platform log (U-2, U-3 defaults; no owner decision; KL-15).**
+  - The platform row for fulfilment (`platform.second_admin_fulfilled`) records only the request ID and the company. r5 §D.4/§D.5 keeps this stricter rule against v16's "both logs" sentence.
+  - No platform names are added for request, cancellation, expiry, acceptance or void.
+- **Request and cancellation.**
+  - The caller is the sole active admin-equivalent user with a two-step-verified session, and the company is active.
+  - The parameter `second_admin_request_seconds` must be set (ACB02 otherwise).
+  - Every refusal is the generic ACB04. These functions are not in r5 F.2's refusal-record list.
+  - A taken email is accepted only for an eligible pending account. The request then stores that account's own email.
+  - Cancellation applies only to an `open` request. A `fulfilled` request is governed by its invitation's expiry; v16 does not say what cancelling it would do to the grant and invitation (KL-13).
+- **Fulfilment.**
+  - Every v16 re-check runs under the company lock.
+  - In addition, fulfilment refuses when `org_admin` no longer equals the seeded default. Acceptance would fail on the same check, so refusing early avoids a cycle that cannot complete. This is stricter than v16, not a new right.
+  - The grant records the requester as `granted_by` (the guard trigger requires a granter). The invitation records the requester as `invited_by_user_id`.
+  - The tenant log gets `second_admin.fulfilled` and `user.role_granted`, both with actor P, so the grant has the same trail as D6a's. No `user.invited` row is written.
+  - The requester is notified (r5 E.2 #6).
+- **Acceptance (`recheck_invitee_grants` now takes the invitation ID).** All seven v16 checks are applied to the request, invitation and authorization exactly:
+  - the company is active;
+  - the requester is active and is the only active admin-equivalent user;
+  - the invitee is the recipient, with the same email;
+  - the request is `fulfilled`, for this invitation;
+  - `org_admin` equals the seeded default at the recorded `permission_version`;
+  - the platform admin who fulfilled it is still active;
+  - the authorization is unused and not void.
+  - **On success:** the authorization is marked used, and the request becomes `completed` (`second_admin.completed`, actor the invitee, U-12).
+  - **On failure:**
+    1. The grant is deleted (`user.role_revoked`, `reason acceptance_check_failed`).
+    2. A `pending` role-grant request from the requester replaces it, with the triggers computed now. Admins get `security.approval_requested`.
+    3. The request becomes `void` (`second_admin.voided`, actor S, cause `acceptance_check_failed`), and the account still activates.
+- **Lazy expiry.**
+  - `app.expire_second_admin_requests` runs under the company lock in request, cancellation and fulfilment.
+  - An `open` request past `expires_at` becomes `expired`. A `fulfilled` request whose invitation passed its expiry unaccepted becomes `void`.
+  - When the calling function refuses, its expiry step is rolled back with it. The platform list filters out expired requests, so a refused fulfilment hides nothing. A Prompt 09 job may run the same step.
+- **Void on invitation expiry.** These steps run together:
+  - The request and its authorization are voided.
+  - The grant is deleted (`user.role_revoked`, `reason invitation_expired`, actor S).
+  - The expired invitation is kept but given `revoked_at`. The one-open-invitation index (D5a) would otherwise stop the next cycle's invitation, although v16 says the row "stays as it is" (KL-14).
+  - No `user.invitation_revoked` row is written, because r5's cause list has no value for this; `second_admin.voided` names the invitation.
+- **Pending account.** Reuse requires every v16 condition: the same company; status `invited`; no credential, authenticator, Google link, grant or open invitation; and an earlier request of this company, now `void` or `expired`, that named the account. Fulfilment re-checks all of these.
+- **D5b amendment.** The ordinary re-issue (`admin_issue_invitation`) refuses any user who was a second-admin recipient. v16 §11.11 says that invitation is never re-issued.
+
+## IMP-020 — Unit D7a: the sticky `recovery_protected` flag (v16 §11.16 A, §11.13); DEFAULT unless stated
+
+- **Column.** `users.recovery_protected boolean NOT NULL DEFAULT false`. No runtime role may write it; the column is changed only by owner functions and triggers.
+- **Setting (v16 §11.16 A).** The flag is set whenever the user's effective rights make them protected: admin-equivalent, or any sensitive `use` or `may_assign` right, through an active grant or an approved grant not yet active (an invited user). A pending request never sets it.
+  - Statement-level `AFTER INSERT` and `AFTER UPDATE` triggers on `user_roles` and `role_permissions` mark the holders affected by the statement.
+  - A statement-level trigger on `app.permission_codes` re-marks every user, because reclassifying a code as sensitive can protect anyone.
+  - Deletes need no trigger: removing rights never sets the flag, and the flag is not cleared by removal.
+  - 00009 backfills the flag for every user protected at migration time.
+- **Never cleared,** not even by the owner role, except under the owner-only marker `app.protection_clearings` for the current transaction. Only the approved `clear_protection` action (unit D7b) inserts the marker, the same pattern as `app.tenant_creations` (IMP-017).
+- **`is_protected_target`** (v16 §11.13): protected by rights now, a pending gated request for the target, or the flag. `app.rights_protected` keeps the rights-only test for `clear_protection`'s precondition.
+
+## IMP-021 — Unit D7b: account actions, recovery restrictions and canonical digests (v16 §11.13, §11.16 B–E, §11.17); DEFAULT unless stated
+
+- **Digest encoding (§11.16 E).** One field is a one-byte tag, a 4-byte big-endian length, then the bytes; a null is tag `0x00` with length 0. Tags defined here:
+  - `0x01` UTF-8 text;
+  - `0x02` binary;
+  - `0x03` signed 8-byte big-endian integer;
+  - `0x04` boolean (one byte).
+  Counts precede the triple list and the Google-link list, so variable-length lists cannot run into the next field. Text sorts use the `C` collation. The test vector for the field encoding is in test 29; the Go side (Prompt 07) must reproduce it.
+- **Two digests.** Version byte `0x01` is the §11.13 target digest: the triples, status, lowercase email, authenticator state and factor identity, the Google links, the password and authenticator locked-until times (Unix seconds, as §11.16 E states; two values within one second encode the same, CX-D7-2), and `recovery_protected`. Version byte `0x02` is the grant-approval account digest.
+  - §11.16 B lists the account digest's fields as status, email, authenticator state and Google link. §11.16 E's ordered list starts with the triples for both digests. The account digest follows B and omits the triples, because a grant approval creates its grant before it records the decision, so a digest with triples would always differ at approval.
+  - The factor table has no ID column; the factor's creation time (Unix microseconds) identifies it. A re-enrolment creates a new row and so a new identity.
+- **Grant approvals bind the account digest (§11.16 B).** A trigger on `role_grant_requests` computes `account_digest` when a row is written, whatever the writer supplies, and refuses any change to it. Approval of a request whose target's account digest changed is refused with ACB04 and writes nothing. r5's cause list (D.8) has no value for this, so the request stays pending until it is rejected or cancelled (KL-17).
+- **Permission codes (§11.13 "the action's permission code").** `reactivate` and `clear_protection` use `users.manage`, the code of the status change. `change_email`, `reset_authenticator` and `unlink_google` have no approved code: v16 §11.13 makes Prompt 07 add them with the owner. Until then they fail closed with ACB02 (KL-18). The containment actions are unit D7d.
+- **Request (`admin_request_account_action`).** Under the company lock: the target and permission (ACB04), then the recorded refusals `delegation_self`, `not_dominant` and `restricted_actor` (§11.17). A no-op is `conflict no_change` (§11.17: refused). `clear_protection` while the target is protected now is refused with ACB04. An unprotected target is executed in the same transaction; a protected one gets a pending request with the §11.13 digest, `account_action.requested`, and `security.approval_requested` to active admin-equivalent users other than the actor and the target (U-18 Option B, owner decision, for every action).
+- **Approval.** Order: company lock, request `FOR UPDATE`, the permission (ACB04), the approver (`approver_ineligible`), a restricted approver (`restricted_actor`), status (`conflict`), the supplied digest equal to the stored one (ACB06, a stale view), the current digest equal to the stored one (otherwise the request is invalidated with `digest_changed` and the outcome commits). Then the requester must still be active, hold the code, dominate the target and not be restricted for it, and for `clear_protection` the target must not be protected now; otherwise ACB04. r5 has no invalidation cause for these. The action executes in the same transaction and the requester is told (`security.approval_decided`, r5 E.2 #2).
+- **Rejection** follows the role-change reason rule (U-6 default, 1–500 characters) and is audited with the reason. **Cancellation** is for the requester only.
+- **Execution.** A recovery action adds the actor's restriction row before it changes anything. The baseline is the target's `credential_epoch` at the first row of the active set, copied by later rows. Every other open gated request for the target is then invalidated with cause `recovery` (§11.16 B): role-grant requests and account-action requests. `clear_protection` clears the flag under D7a's marker and is not a recovery action.
+- **`admin_set_user_status`.** Reactivation always goes through the workflow (§11.13 "No other path"). For an unprotected target it executes at once and adds a restriction row (§11.17: every successful recovery counts). This replaces D2's interim refusal (IMP-011).
+
+## IMP-022 — Unit D7c: restricted-actor bars (v16 §11.17); DEFAULT unless stated
+
+- **Where the bars are.** Each bar runs under the company lock in the function it guards, and refuses with the recorded refusal `restricted_actor` (r5 F.2): one `user.action_refused` row and `security.action_refused` to active admin-equivalent users other than the actor and the target (U-17 default B).
+  - `admin_set_user_status`: disabling the target. Reactivation goes through the account-action workflow, which has its own bar (D7b).
+  - `admin_revoke_user_sessions`.
+  - `admin_grant_user_role`: a gated grant (Triggers A–C) for the target. A non-gated grant stays allowed: §11.17 bars "a gated change".
+  - `admin_approve_role_grant`: a restricted approver.
+  - `admin_request_role_change` and `admin_approve_role_change`: a gated edit of a role that a target the caller is restricted for holds, active or approved-but-inactive (§11.17 "role edits affecting the target"). The record names the role, because an edit has no single target.
+  - The account actions: request, approval and `clear_protection` (D7b).
+- **At approval, a restricted requester.** A requester who became restricted for the target (or for a holder of the role) after filing invalidates the request with cause `requester_not_entitled`, alongside the other entitlement checks. This uses r5's existing cause.
+- **Not barred, because §11.17 does not list them:** revoking roles and revoking invitations. Both remove access.
+- **Bars with no code path:**
+  - Invitations and their acceptance: only a user in status `invited` is invited, and no function returns a user to `invited`. Restriction rows arise only from recovering a disabled or active account. So an invitee is never the target of a restriction row.
+  - Trusted-device revocation by an administrator: no such function exists yet. The design's Prompt 07 handler must apply the bar when it is added (KL-19).
+- **Tests.** In test 19, `op`'s earlier reactivation of `emp` now makes `op` restricted for `emp` (D7b). The test asserts the row exists, then clears it as the owner in place of the D7e clearance, so its remaining D2 checks still run.
+
+## IMP-023 — Unit D7d: containment by a restricted actor (v16 §11.17; U-18); DEFAULT unless stated
+
+- **Owner decisions applied:** U-18 Q1 and Q2 (Option B for all three actions) and Q3 (refuse filing when no eligible approver exists). Q4 (treat targets the same) is a DEFAULT (IMP-002).
+- **Q3 reporting:** the IMP-002a addendum v1 (DEFAULT): a recorded refusal with the new reason value `no_eligible_approver`, added to `app.record_refusal`'s closed list. No event, notification or permission code is added.
+- **Who files.** Only a restricted actor may file `contain_disable`, `contain_revoke_sessions` or `contain_revoke_devices`; anyone else is refused with ACB04, because they may act directly. The usual request checks run first: lock, `users.manage`, self, dominance.
+- **Permission code.** The containment actions use `users.manage`, the code of the direct disable and session-revocation functions they replace. No new code.
+- **Always pending.** A containment request always needs approval, whether or not the target is protected (v16 §11.17 "approved by another user"). It is bound to the full 11.13 digest, like the other account actions.
+- **Pending clearance.** Filing and approval are refused with ACB04 while the target has a pending clearance attempt whose window has not ended; r5 has no code for this. An attempt past its `expires_at` no longer counts, even before the lazy expiry of unit D7e marks it `expired`.
+- **Clearance tables created early.** `authentication_events` and `clearance_attempts` are created in this unit, because containment reads them. They are owner-only, guarded (immutable; an attempt only closes once), and have composite tenant foreign keys. Unit D7e adds their writers. The authentication-event columns (`session_id`, `method`, `qualifies_for_clearance`, `occurred_at`) are this decision's reading of v16 §11.17 Step A.
+- **Approval.** The D7b approval path applies: the approver must have `users.manage`, pass `current_user_may_decide_grant` (active, all-branch admin-equivalent, verified session, neither requester nor target) and not be restricted for the target (`restricted_actor`, the D7c bar). The requester's own restriction is expected, so it does not invalidate a containment request. `contain_disable` keeps D-3 (`delegation_last_admin`).
+- **Execution.** It is attributed to the requester, like the other account actions:
+  - `contain_disable`: disables the user and revokes its sessions and trusted devices, with `user.disabled` and `security.access_removed`, like the direct path;
+  - `contain_revoke_sessions`: `user.sessions_revoked` with the count;
+  - `contain_revoke_devices`: audited by `account_action.approved`, because the device event names are application-only.
+- **Disabling a user who is not active:** conflict `no_change` at filing; at approval the action does nothing.
+- **Option B for audit reads.** A restrictive `SELECT` policy on `audit_events` hides from the bound user:
+  - the user's own containment `account_action.requested` rows, permanently rather than only while pending, so that the policy reads no table and cannot be used to learn whether a request is pending;
+  - the user's own `no_eligible_approver` refusals.
+  The expression is inline, so `acube_app` gains no function grant. Listing and detail functions for requests do not exist yet (KL-21).
+- **Tests:** `db/tests/31_containment.sql`; mutations M1–M12.
+
+## IMP-024 — Unit D7e: recovery clearance Step A (v16 §11.17); DEFAULT unless stated
+
+- **Where Step A runs.** `auth_complete_two_step` (TOTP) calls `app.start_clearance` after its checks 1 and 2 and after the session exists, under the company lock it already holds. The recovery-code path and trusted-device sign-in never qualify: v16 check 2 needs the TOTP assertion's `cv`, and a trusted device skips the challenge.
+- **Check 3.** The sign-in `cv` and the factor's `confirmed_epoch` must both be at most the active set's `baseline_epoch` (`add_recovery_restriction` gives every row of a set the same baseline).
+- **Missing `email_verification_seconds` (D21, owner value pending).** Step A records nothing and the sign-in succeeds. Clearance fails closed, without locking a restricted user out. Unit D7f refuses Step B with ACB02 for the same reason.
+- **The attempt.** It holds the active set, `email_changed_by_recovery` (a `change_email` restriction is in the active set), the user's `credential_epoch` and the qualifying session. Its window ends at the earlier of that session's absolute expiry and now + `email_verification_seconds` (v16 "Clearance-window stability"). No function shortens a session's stored absolute expiry, so a settings change cannot cut the window.
+- **One pending attempt.** A newer Step A supersedes a pending attempt by closing it as `cancelled` (`clearance.cancelled`, actor the user). r5 has no "superseded" cause; `cancelled` is the nearest closed status, and the user started the new attempt.
+- **Repeat notice.** `security.clearance_repeated` goes to active admin-equivalent users other than the target for every attempt after the first since the active set began. That is the earliest active restriction, which is "since their last clearance". There is no numeric threshold (v16).
+- **Invalidation (U-15, DEFAULT):**
+  - the qualifying session ends (sign-out, revocation, a disable, an admin's session revocation): `check_failed`, because Step B can no longer run from that session. This answers U-15 ("does a direct disable count?") with yes, through the session;
+  - a further recovery: `recovery` (trigger on `recovery_restrictions` insert);
+  - a credential change: `credential_changed` (trigger on `users.credential_epoch`);
+  - `company_suspended` is written by unit D8 (KL-23).
+  The actor is the bound user when there is one, otherwise the system.
+- **Rotation.** `app_rotate_session` now creates the new session first, moves a pending attempt to it, and only then revokes the old one. The guard allows that one change: same user, an unrevoked replacement session with the same absolute expiry, nothing else changed. Otherwise rotation would end the attempt.
+- **Lazy expiry.** `app.expire_clearance_attempts` runs under the company lock in Step A, `app_cancel_clearance_attempt`, containment filing and containment approval. As with KL-16, it rolls back when the calling function then refuses; readers ignore attempts past `expires_at` regardless.
+- **Cancel.** `app_cancel_clearance_attempt()` (acube_app) cancels the bound user's pending attempt from any of their sessions: `done` with the attempt ID, or conflict `no_change`.
+- **Audit and notifications** follow r5 D.3 #31 and #34–#36, D.8 keys, and E.2 #7–#8. The four `clearance.*` names written here are reserved as database-only.
+- **Tests:** `db/tests/32_clearance_step_a.sql`; mutations M1–M16.
+
+## IMP-025 — Unit D7f: recovery clearance Step B (v16 §11.17); DEFAULT unless stated
+
+- **Only the qualifying session.** Every Step B function finds the pending attempt whose `session_id` is the bound session, under the company lock and after lazy expiry. Any other session, including another session of the same user, is refused with ACB04. As a second line behind the D7e triggers, a changed `credential_epoch` or active restriction set is also refused with ACB04.
+- **Tokens.** `email_verification_tokens` stores a hash only, generated by `app.new_token()`, single use, with a lifetime of `email_verification_seconds`. A new request revokes the attempt's earlier live tokens. Without the parameter, requests fail with ACB02 (D21 pending; IMP-021). Every unusable token is refused with ACB04 without saying why: unknown, used, revoked, expired, another attempt or kind.
+- **Outbox.** Kinds `email_confirmation` and `email_change_confirmation` (r5 E.3 #4–#5). The confirmation payload is the token, as for invitations. The change payload is JSON `{"token", "email"}`, because the mailer must send to the new address, which is not yet in `users`. This payload shape is a DEFAULT.
+- **No recovery email change.** `app_request_email_confirmation` sends to the current address; `app_confirm_email` requires that address to be unchanged. The change functions are refused (ACB04).
+- **After a recovery email change.** Confirming the current address is refused (ACB04). `app_request_email_change(new)` trims the address and refuses all of the following with one generic 22023, so a taken address is not disclosed:
+  - an invalid address;
+  - the current address, or an address any user holds (`users.email` is unique across companies);
+  - an address a recovery set. Here that is the `change ->> 'email'` of the approved `change_email` requests behind the attempt's restrictions. The key is this decision's reading, because `change_email` itself is not yet available (KL-18, KL-24).
+  `app_confirm_email_change` checks the address again, sets it, writes `user.email_changed` with `request_id` null and no address (r5 D.8), then clears.
+- **Clearance.** Every restriction in the attempt's set is cleared with `cleared_by_auth_event_id` = the qualifying authentication event. The attempt is completed, live tokens are revoked, `clearance.completed` records the cleared IDs, and `security.clearance_completed` goes to the target and the admins (r5 E.2 #9).
+- **Reserved names:** `clearance.email_requested`, `clearance.completed`, `user.email_changed` (database-only).
+- **Hardening (CX-D7f):** `complete_clearance` is all or nothing (every restriction cleared and exactly one attempt completed, else ACB04 and rollback); every address comparison uses `lower(btrim())` on both sides.
+- **Tests:** `db/tests/33_clearance_step_b.sql`; mutations M1–M14. Untested defensive branches: the all-or-nothing check in `complete_clearance`; the credential and restriction-set re-check in `app.bound_clearance_attempt`, and the unchanged-address check in `app_confirm_email`. The D7e triggers close the attempt before either can be reached.
+
+## IMP-026 — Unit D8a: company suspension and reactivation (v16 §11.17; contract suspendTenant, reactivateTenant); DEFAULT unless stated
+
+- **Functions.** `platform_suspend_tenant(token, tenant_id, reason)` and `platform_reactivate_tenant(token, tenant_id, reason)`, `acube_platform` only.
+  - They require a verified platform session (ACB04).
+  - The reason is trimmed and must be 1–500 characters, as in the contract's `TenantStatusChange` (22023).
+  - They take the company lock (`FOR NO KEY UPDATE`, the same mode as every other function, as v16 requires).
+  - An unknown company gets ACB04. The API maps it to the contract's 404; for a platform admin this discloses nothing, because they can list every company.
+- **Result.** Both return `app.action_outcome`. A company already in the requested state gets `conflict / no_change` (the contract's 409) and nothing is written. The API reads the company afterwards for the `Tenant` body. This mirrors the r5 F.3 typed results.
+- **Suspension,** in one transaction (v16, owner decision 2026-12-07):
+  - the company becomes `suspended`;
+  - each `pending` clearance attempt is invalidated with cause `company_suspended`. The tenant row is `clearance.invalidated` with actor P, `actor_user_id` null and `details.platform_admin_id` (r5 D.3 #34, D.8). An attempt already past its window is recorded as `expired` instead, which is the truth;
+  - every session of the company is revoked (contract: "revokes their sessions"). The attempts are closed first, so the session trigger finds nothing pending and writes no `check_failed`;
+  - restrictions are never touched;
+  - `platform.tenant_suspended` records `reason` (the contract: "Recorded in the platform audit log"), `invalidated_attempt_ids` and `outcome` `suspended`, with no tenant user (r5 platform log pairs). The key names are this decision's;
+  - nobody is notified at suspension. r5 E.2 #10 sends the restart notice on reactivation.
+- **Tokens.** A new trigger revokes the live Step B tokens of any attempt that leaves `pending`, for any reason. v16 requires this explicitly for suspension ("invalidates their email tokens"), and it holds generally.
+- **Reactivation** restores nothing. `security.clearance_restart_required` goes to every target whose attempt this suspension invalidated and who is still restricted, and to the active admins (r5 E.2 #10). "This suspension's" attempts are found as `closed_at = suspended_at`: both are set in the suspending transaction. An attempt invalidated for any other reason does not count. `platform.tenant_reactivated` records `reason` and `outcome` `reactivated`. There is no tenant row: r5 pairs none with reactivation.
+- **Racing clearance.** `start_clearance` now takes the company lock (re-entrant; `auth_complete_two_step` already holds it) and starts nothing unless the company is `active`. Step B needs a pending attempt, found under the lock, and suspension leaves none. Whichever transaction commits first wins (v16).
+- **Tests:** `db/tests/34_company_suspension.sql`; mutations M1–M14. Untested defensive branch: the still-restricted condition in the reactivation recipients. Nothing but clearance clears a restriction, and clearance cannot run while the company is suspended.
+
+## IMP-027 — Unit D8b: company suspension requests (v16 §11.17, owner decision 2026-12-07); DEFAULT unless stated
+
+- **Owner decision.** v16 §11.17 fixes the following. They are implemented as written:
+  - the table's columns;
+  - the two reason codes and no free text;
+  - the filing conditions and the single `has_eligible_containment_approver` predicate, which is shared with containment;
+  - one open request per company, also enforced by a partial unique index;
+  - the four statuses and their trigger-enforced transitions;
+  - the re-check before actioning, with `no_longer_eligible`;
+  - serialized decisions: company lock, then request lock, then the `open` re-check, with `already_decided`;
+  - immutable rows;
+  - target exclusion, notification of every active admin except the target, and generic errors.
+- **Results.** Every function returns `app.action_outcome`:
+  - filing gives `pending` with the request ID;
+  - a decision on a request that is no longer open gives `conflict / already_decided` (the r5 conflict code) and writes nothing;
+  - a re-check failure gives `conflict / no_longer_eligible`. The request is then dismissed and audited, and nothing is suspended.
+- **Refusals.** Every filing or cancellation refusal is a generic ACB04: unknown target or request, unverified session, a requester who is not admin-equivalent, a requester outside the restricted set, an eligible approver existing, an open request, or a company that is not active. An unknown reason code gets 22023. On the platform side, an unverified session or an unknown request gets ACB04.
+- **No tenant listing.** The contract has no tenant operation for these requests, and v16 forbids showing one to the target. `acube_app` therefore gets no privilege on `company_suspension_requests`. The D7d audit policy is extended so that the target never reads a `company_suspension.*` row about themselves. The rows stay permanently hidden, as in IMP-023. Filing notifies `notify_admins` excluding the target, which includes the requester.
+- **Cancelling** is open to the requester or another restricted-set member, never the target. It does not need a verified session, because v16 requires one only for filing and approving. Nobody is notified: r5 E.2 has no notice for it.
+- **Actioning** uses the D8a behaviour through the shared internal `app.suspend_company`. `platform.tenant_suspended` then carries `reason` `company suspension request` and the `request_id` instead of free text (DEFAULT key use). The tenant row `company_suspension.actioned` (actor P) is paired with `platform.suspension_request_actioned`. A system dismissal names no platform admin on the request or the tenant row (r5). The platform row still records the admin whose call found it.
+- **Platform listing** shows request ID, company ID and name, reason code, time and status, never a user. It covers every status, paged by ID. The owner decision names the fields; the statuses shown are this decision's.
+- **Reserved names:**
+  - tenant: `company_suspension.requested`, `.cancelled`, `.actioned`, `.dismissed`;
+  - platform: `platform.suspension_request_actioned` and `platform.suspension_request_dismissed`.
+  All are database-only, because they are not in the contract.
+- **Guard (CX-D8b-1):** besides immutability and the allowed transitions, a transition must stamp `decided_at = now()`, and a named platform admin must be active.
+- **Tests:** `db/tests/35_suspension_requests.sql`; mutations M1–M23. Untested defensive branches:
+  - the company-active check at filing (binding already refuses a suspended company);
+  - the explicit never-the-target check at cancellation (a target is never in their own restricted set);
+  - the target row lock.
+
+## IMP-028 — Unit D9: E10 blocked; Stage D catalogue completed (D9a); INTERPRETATION and DEFAULT
+
+- **E10 (r5 Part C) is not implemented: Blocked (INTERPRETATION of a frozen prerequisite).** r5 §C.2a says: "E10 must not be implemented until the `two-step` policy has approved values (P3), enforced before the database call with the shared counters required by A4." P3 is pending (KL-3, IMP-005), and rate-limit numbers are never invented. Without that bound, each locked attempt would commit a durable `platform.totp_enrolment_failed` row with no limit. The following therefore stay as they are in 00008:
+  - the start function's boolean result;
+  - the session binding and the lock checks;
+  - the contract body;
+  - `platform.totp_enrolment_failed`.
+  The owner must first approve P3. KL-25.
+- **Catalogue check (D9).** Every name in r5 D.3 (40), D.4 (5), E.2 (11) and E.3 (6) was compared with migration 00009 (`catalogue_check.py`, a local script).
+  - **Missing before D9a:** `user.authenticator_reset`, `user.identity_unlinked`, `user.trusted_devices_revoked`, `user.protection_cleared` and `platform.totp_enrolment_failed`.
+  - All E.2 notification types and E.3 outbox kinds were present. The D.2 moves were made in units D2, D3 and D5.
+- **D9a (DEFAULT):**
+  - `clear_protection` now writes `user.protection_cleared {request_id}` (r5 D.3 #20, D.8).
+  - `contain_revoke_devices` writes `user.trusted_devices_revoked {request_id, revoked_count}` (#19). Before this, the D7d comment said the device names were application-only. That was wrong: the contract name is `auth.trusted_device_revoked`, a different event.
+  - Both are reserved database-only names.
+  - As for `user.enabled` after an approved reactivation, the actor is the request's requester. The approver is recorded by `account_action.approved`.
+- **Not reserved yet:** `user.authenticator_reset` and `user.identity_unlinked` (#17, #18). Their actions have no approved permission code (KL-18), so no function writes them, and the audit-name check rightly rejects reserved names with no writer. No application role can write them meanwhile, because neither is an application name. They are reserved with their writers.
+- **Tests:** tests 29 and 31 assert both events. Before the writers existed, each assertion failed (`got <NULL>`).
+
+## IMP-029 — P06-E: the remaining Prompt 06 documents; DEFAULTS and owner-instruction records
+
+**Sources.** The owner's Prompt 06 decisions D1 to D20 (2026-12-06), taken verbatim from the owner message "Prompt 06: Owner Decisions and Implementation Authorization", and the execution plan §10. Frozen sources (v16, r1–r5, the owner review package) are not edited.
+
+**Delivered:**
+- `docs/security/THREAT_MODEL.md`: statuses taken from the test evidence, and new sections on identity flows (ASVS 5.0 V6–V10), the API (OWASP API Top 10 2023), operations, and a verification summary.
+- `docs/security/SECURITY_CONTROLS.md`: statuses, the ASVS 5.0 and API Top 10 maps, and sections for D6, D9, D10, D19, D22, D4, D5, D7, D14, D8, D11, D16, D17, D20, headers and CSP, D13 and D12.
+- `docs/security/INCIDENT_RESPONSE.md` (D15).
+- `.github/workflows/security.yml` (D16, D17).
+- `.env.example` (D5).
+- ADR-007 Amendment 1.
+- Corrections to `docs/api/AUTHENTICATION.md`: DB-10 is now closed by 00008, platform two-step is in the contract, and reset revokes trusted devices.
+- `SECURITY_FINDINGS.md` P06-E status section.
+- Risk register: R-05, R-11 and R-14 updated; R-24 added.
+- Decision register: the D1–D20 records.
+
+**Defaults (Claude's, for the owner's review):**
+1. **Environment variable names** in `.env.example` (`ACUBE_*`) are proposals that Prompt 07 may rename. Every value is a placeholder.
+2. **Workflow design.**
+   - Scanners run as digest-pinned containers with the repository mounted read-only, as D17 requires. Gitleaks runs with no network.
+   - govulncheck runs through `go run` at a pinned version, because D17 allows existing Go tooling.
+   - Semgrep uses the registry rulesets `p/javascript`, `p/typescript`, `p/react`, `p/golang`, `p/owasp-top-ten` and `p/secrets`, each confirmed to exist on 2026-12-09. It fails on ERROR severity and excludes `docs/reference`, `.claude` and the generated client.
+   - OSV-Scanner fails on any advisory not excepted in `osv-scanner.toml`.
+   - Versions were the latest releases on 2026-12-09: gitleaks v8.30.1, OSV-Scanner v2.7.1, Semgrep 1.188.0, govulncheck v1.10.0, checkout v7.0.1, setup-go v7.1.0. The SHAs and digests were resolved with `gh api` and `docker buildx imagetools inspect`.
+3. **D8, D11 and D14 are proposals, not decisions.** The owner asked for proposals before enforcement, so the D8 file limits, the D11 export limits and the D14 event names are written as proposals, and nothing enforces them. The D7 values stay in the decisions package (P3, P4) and are not repeated.
+4. **D4 format detail.** One data key per value, and additional authenticated data binding the company, table, column and row. This refines the approved D4 design for Prompt 07, which may adjust it with review.
+5. **Incident severity levels** are proposals. The plan states no legal obligation or deadline (D15).
+6. **Decision register.** The 2026-12-06 decisions are recorded under the same message's requirement 6. Approvals and instructions are kept apart, and no value is added that the owner did not approve.
+
+**Test coverage gap found while writing SC-DEL-24 (DEFAULT: closed test-first).** No test covered second-admin requests during a suspension. Three assertions were added to test 27:
+- a request filed before the suspension is fulfilled during it;
+- a request filed after the suspension began is refused (`ACB04`);
+- acceptance is refused while the company is suspended, and succeeds after reactivation.
+
+The behaviour was already in the code, so the new assertions passed at once. Their strength was shown by mutation instead (`mut_p06e.py`), and all three mutants were detected:
+- **S1**, never fulfil during a suspension: the test fails with `not permitted`;
+- **S2**, fulfil any request during a suspension: the `ACB04` assertion fails;
+- **S3**, acceptance ignores the company status: the refusal assertion fails.
+
+**Not done:**
+- The container scanners were not run locally, because Docker Desktop was not running. Starting it is a heavy change to the machine, and earlier runs here were killed for low memory, so it was not started (KL-26).
+- The workflow has not run in CI, because nothing is pushed.
+
+## IMP-030 — P17: provider contracts, CI adapters and documents; DEFAULTS
+
+**Sources.** `prompts/17_PROVIDER_CONTRACTS_AND_ADAPTERS.md`; ADR-007, ADR-009, ADR-010 (accepted 2026-12-05); BR-AUTH-003; the owner's D8 and D16 instructions. No ADR is changed.
+
+**Delivered (test-first; every package started red):**
+- Go module `apps/api` (`github.com/hprabhash/acube-hrms/apps/api`, Go 1.27.4, standard library only), so no dependency was added (D20).
+- `internal/providers/identity`: `Provider`, `NewSecret`, `PKCEChallenge`, `RedirectAllowlist`; suite `identitytest`; fake `identityfake`.
+- `internal/providers/email`: `Sender`, `Message.Validate`, `DeliveryState` and `Advance`; suite `emailtest`; fake `emailfake`.
+- `internal/providers/notify`: `Channel`, `Notification.Validate`; suite `notifytest`; memory in-app channel `notify/inapp`.
+- `internal/providers/queue`: `JobQueue[Tx]` with `EnqueueTx` (ADR-009 transactional enqueue), `Job.Validate`, `Permanent`; suite `queuetest`; fake `queuefake` with transactions and claimed runs.
+- `internal/providers/storage`: `Storage`, ADR-010 keys (`tenants/{company}/{purpose}/{file}`), `ParseKey`, `CheckCopy`, `ContentDisposition`; suite `storagetest`; filesystem adapter `storagelocal` with HMAC-SHA256 signed URLs and an HTTP handler (ADR-010's local adapter).
+- `internal/providers/scan`: `Scanner`, `ReadExactly`; suite `scantest`; fake `scanfake` (EICAR only).
+- Documents: `docs/architecture/` PROVIDER_CONTRACTS, AUTHENTICATION_AND_GOOGLE_LOGIN, EMAIL_PROVIDERS, NOTIFICATIONS, QUEUE_AND_WORKERS, OBJECT_STORAGE; `.project/provider-matrix.md`; a providers block in `.env.example` (placeholders only).
+
+**DEFAULTS (Claude's, routine; the owner may change any):**
+1. Module path `github.com/hprabhash/acube-hrms/apps/api`, after the Git user name. Prompt 07 may rename it.
+2. Quarantine prefix `quarantine/` in front of the ADR-010 key, so unscanned files are separable by prefix (lifecycle and access rules).
+3. Purpose is a free identifier (`[a-z][a-z0-9_]{0,31}`) chosen by the calling module; no list of purposes is invented.
+4. No email attachments: documents are sent as links behind authorization.
+5. Engineering timeouts proposed in PROVIDER_CONTRACTS (10 s provider call, 30 s scan) and the fake's backoff (1, 2, 4 … minutes, capped at one hour) are engineering defaults, not business rules, and are not enforced anywhere yet.
+6. Email delivery transitions allow `delivered` and `bounced` straight from `queued`, because a provider event can overtake the send call.
+7. No per-company provider configuration (the brief's default).
+
+**Not done, and why (KL-28):** the Google OIDC, SES, Resend, S3 and River adapters, and a ClamAV-type scanner. They need vendor SDKs (new dependencies), sandbox accounts or the hosting decision (BR-INFRA-001), and the brief requires each to pass its suite before use. Live Google credentials are optional for CI. The configuration loader that refuses fakes in production belongs to Prompt 07.
+
+**Equivalent mutants (no behaviour distinguishes them):** B05 (the size check in `storagelocal.write` is implied by the SHA-256 check), B10 (a wrong HTTP method still fails the signature or `Content-Type` check), B18 (the in-app memory map is idempotent by key).
+
+**Environment note:** `go test -race` needs cgo, and no C compiler is installed, so the race detector did not run. A deterministic concurrency test covers the queue fake's claim instead.
+
+## IMP-031 — P10/18: test infrastructure; DEFAULTS
+
+**Sources.** `prompts/10`, `prompts/18`; `docs/testing/TEST_STRATEGY.md` (approved baseline 2026-12-05); ARCHITECTURE_BASELINE (Vitest 5.1.2, Playwright 1.65.2; native PostgreSQL 19 for Go integration, owner decision 2026-12-05); ADR-004 (pgx); AGENTS.md (Turborepo docs read: `guides/tools/vitest.mdx`).
+
+**Delivered (test-first where the code is new; characterization plus mutation where it already existed):**
+- `apps/api/internal/testdb`: a guard that mirrors `db/scripts/test-db-guard.sh`, and a harness that gives each test a fresh copy of `acube_test_go_template`, re-applies the database privileges a template copy loses, gives pools per role that check `current_user` on every connection, and drops the copy afterwards. `db/scripts/go-test-template.sh` builds the template.
+- Vitest in `packages/api-client` (13 tests: CSRF on POST, PATCH and DELETE only; empty and missing token; token read per request; same-origin credentials; `isProblem`) and `apps/web` (harness tests: keyboard interaction, accessible queries, the axe helper on a clean and a broken form).
+- Playwright in `apps/web`: production build, 6 projects (3 viewports × light and dark), axe for WCAG A and AA, console errors, sideways scroll, and elements past the viewport edge.
+- `turbo.json` `test` task (per-package, with `transit`, as the installed docs recommend); root `pnpm test`; `scripts/quality.sh fast|pr`.
+- `docs/testing/TEST_DATA.md`; TEST_STRATEGY "Current state", browser conventions and journey coverage; `.project/QUALITY_DASHBOARD.md`.
+
+**DEFAULTS (Claude's, routine; the owner may change any):**
+1. Go integration tests sit behind the build tag `integration`. A missing template fails with instructions; it is never a skip.
+2. Go tests own the `acube_test_go_` prefix, separate from `test.sh`'s `acube_test` and `acube_test_run`, so neither runner can drop the other's databases.
+3. Sessions log in as the local superuser and run as the role (`options=-c role=`), exactly as the SQL suite does. The runtime roles have no local passwords (roles.sql), so this is the only way without changing the bootstrap. `current_user` is checked on every new connection. The residual risk is recorded as KL-30.
+4. The template holds the fixtures, so integration tests start from the same synthetic companies as the SQL suite. `quality.sh pr` always rebuilds it.
+5. axe-core is called directly through a 10-line helper instead of adding `jest-axe` or `vitest-axe`, and `@testing-library/jest-dom` is not added: fewer dependencies (D20).
+6. Colour contrast is checked only in the browser, because jsdom has no layout.
+7. Playwright runs against a production build with 0 retries. The overflow check is element-based, because the starter CSS sets `overflow-x: hidden` on `body`, which clips content without scrolling (found by mutation, see the test evidence).
+8. The starter UI components are not tested: P08 replaces them. The web harness tests prove the tooling instead.
+9. The 15 Prompt 18 journeys are added with the slices that make them possible. Those of blocked slices stay blocked (IMP-007); `.project/QUALITY_DASHBOARD.md` tracks them.
+
+**New dependencies (documented reason):** pgx v5.11.0 (ADR-004; with puddle, pgpassfile, pgservicefile, x/sync, x/text); Vitest, @vitejs/plugin-react, jsdom, Testing Library (react, dom, user-event), axe-core, Playwright, @axe-core/playwright, all named by the test strategy and the architecture baseline.
+
+**Not done, and why:** CI wiring is P12. Both database guards accept only the Windows data directory, so CI on Linux needs an adapted guard (KL-31). The race detector still needs cgo (KL-29).
+
+## IMP-032 — P12: CI on GitHub Actions; DEFAULTS
+
+**Sources.** `prompts/12`; `prompts/10` and `18` (pull-request checks); SECURITY_CONTROLS §12 (D16, D17); owner decision 2026-12-05 (native PostgreSQL, no Docker); repository branch conventions (`master` production, `develop` integration).
+
+**Delivered:** `.github/workflows/ci.yml` (jobs `changes`, `web`, `go` with the race detector, `database`, `contract`, `e2e`, `gate`); a runner rule in both database guards, tested (`guard_test.go`, `db/scripts/test-db-guard-selftest.sh`); `scripts/quality.sh` gains the guard self-test and the sqlc step; `E2E_SKIP_BUILD` in the Playwright config; `docs/development/CI_CD.md`, with the flow, required-check recommendations and the workflow security review.
+
+**DEFAULTS (Claude's, routine; the owner may change any):**
+1. The database job installs PostgreSQL 19 natively from PGDG rather than using a service container. A container reports a non-loopback server address, so it would need the guard weakened; native install keeps every guard check and matches the owner's no-Docker decision.
+2. Runner rule for both guards (narrowed after CX-P12-1): with no `LOCALAPPDATA`, the expected directory is the constant `/home/runner/work/_temp/acube-hrms/pgdata19`, and only when `GITHUB_ACTIONS` is exactly `true`, `RUNNER_ENVIRONMENT` exactly `github-hosted` and `RUNNER_TEMP` exactly `/home/runner/work/_temp`. No variable chooses the path, and `ACUBE_PG_DATA` is still ignored. A self-hosted runner is refused; one would need its own reviewed rule.
+3. Path awareness through a `git diff` job instead of a third-party filter action (fewer dependencies). The single `CI gate` job is the recommended required check, because a skipped job counts as passed.
+4. Change areas: Go also runs on database changes, and the database job also on Go changes (the Go integration tests read the migrations). Workflows, lockfile, workspace manifest, `.npmrc`, root package and turbo files, `scripts/` and the shared TypeScript and ESLint configs run everything (CX-P12-2). A docs-only pull request runs no quality job; `security.yml` still runs.
+5. Node 26 (the active LTS, matching this machine); Go from `go.mod`; pnpm from `packageManager`.
+6. SBOM, provenance, image scanning and deployment environments are Prompt 13.
+
+**Not verified:** neither workflow has run on GitHub (nothing pushed, KL-33). actionlint was not run: this session's permission settings refused it. The workflows were parsed with js-yaml and checked by script for SHA pinning, permissions, `persist-credentials` and the gate's dependencies. The `changes` logic was exercised locally with six file lists. Branch protection could not be read: the GitHub CLI is signed in to another account, and the API answers 404.
+
+## IMP-033 — P07-F unit F2: the tenant data-access layer; DEFAULTS
+
+**Sources.** TENANT_CONTEXT_DESIGN §2 (G3–G5), §7 (request lifecycle); ROADMAP §4 item 1; ADR-004; MODULE_BOUNDARIES §1–2.
+
+**Delivered (test-first):**
+- `internal/platform/db`: `Tenant.Do(ctx, token, Read|Write, fn)` opens a read-write transaction and runs `app.bind_session($1)` as its first statement, with the raw cookie bound as a parameter. It then runs `fn` with a narrow `Tx` (Exec, Query, QueryRow: sqlc's DBTX, so no commit, rollback or connection access).
+  - `Read` always rolls back; `Write` commits on success.
+  - An error or panic rolls back; the panic propagates.
+  - Malformed tokens are refused without a database call.
+  - `ErrNoSession` covers every unbound case.
+- `Configure(pool)`: describe-exec mode with no statement or description cache; `DISCARD ALL` in `PrepareConn` before each hand-out; a connection released inside a transaction is destroyed.
+- `internal/archtest`: only `internal/platform/db`, `internal/testdb` and `cmd/` may import `pgxpool` or `pgx/stdlib`, and only `internal/platform/db` may contain `bind_session` outside tests. A vacuity guard checks that the walk sees the tree.
+- `internal/testdb`: fixture constants; every copy refreshes the two fixture sessions' expiries; `PoolConfig` for callers that add their own hooks.
+
+**DEFAULTS:**
+1. `MODULE_BOUNDARIES.md` describes `internal/platform/tenancy` as a helper "that sets `app.tenant_id`". That predates 00008, where the binding comes only from `app.bind_session`. The binding lives in `internal/platform/db` and `Binding` is its result; no code sets `app.tenant_id`. **INTERPRETATION** of a superseded line; MODULE_BOUNDARIES itself is not edited here.
+2. `DISCARD ALL` runs on acquire rather than on release, because pgx's `AfterRelease` cannot run queries. That costs one round trip per request, accepted for G4. Describe-exec mode avoids a statement cache that `DISCARD ALL` would invalidate. Mutant D8 (cache on) fails the tests, which confirms the coupling.
+3. The binding is read as text UUIDs and timestamps. Typed IDs come with the shared `ids` package when a slice needs them.
+
+**Tests:** 9 integration tests, 1 unit test, 3 architecture tests; mutants D1–D9 all detected; an architecture probe (pgxpool import plus `bind_session` in a module) fails both rules.
+
+**Untested by design:** `AfterRelease`'s destroy path. `Do` always ends its transaction, so no connection reaches it in a transaction; it is defence in depth.
+
+## IMP-034 — P07-F units F1 and F3: configuration and HTTP foundation; DEFAULTS
+
+**Sources.** `prompts/07` (validated config; slog; bounded timeouts; no secret or PII leakage); docs/api/ERRORS.md and README §2; SECURITY_CONTROLS §7 and §13; `.env.example`; IMP-030 (the loader must refuse fakes in production).
+
+**Delivered (test-first):**
+- `internal/platform/config`: `Load(lookup)`, which reports every problem at once and never echoes a value. It checks:
+  - environment `development`, `test` or `production`;
+  - listen address;
+  - one database URL per runtime role, and the URL must name that role (never the owner or a superuser);
+  - assertion key ID, and a key of at least 32 bytes;
+  - public origin (a bare origin);
+  - trusted proxy CIDRs;
+  - email and storage providers from known lists, with the local storage root and signing key.
+  - **Production refuses** fake or local adapters, plain HTTP origins, and database URLs without `sslmode=verify-full`.
+  - `Secret` and `SecretBytes` print, marshal and log as `[REDACTED]`.
+- `internal/platform/httpx`:
+  - `RequestID`: a server-generated ULID; any client-sent value is ignored.
+  - `Problem` and the named problems; `WriteProblem` adds `requestId`, the path without its query as `instance`, and `no-store`. 401, 403 and 404 never carry a `detail`.
+  - `Recover`: a generic 500; the panic goes to the log with the request ID; `http.ErrAbortHandler` propagates.
+  - `APIHeaders`: no-store, nosniff, referrer policy, COOP, CORP, a deny-all CSP for JSON, and never a CORS header.
+  - `AccessLog`: method, path without query, status, size, duration and request ID only.
+  - `DecodeJSON`: `application/json` only, 1 MiB cap, unknown fields refused, one value only.
+
+**DEFAULTS:**
+1. The API's CSP is `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`, because API responses are JSON. The page CSP in SECURITY_CONTROLS §13 belongs to Next.js (Prompt 08). `Cross-Origin-Resource-Policy: same-origin` is added for the same reason.
+2. New problem codes `payload_too_large` (413) and `unsupported_media_type` (415), added to ERRORS.md. A new code is a compatible change (VERSIONING.md); they are served under every operation's default problem response.
+3. `MaxBodyBytes` is 1 MiB for JSON. This is an engineering default for well-formed JSON bodies, not a business limit; upload limits wait for D8 (KL-27).
+4. Unknown JSON fields are refused, so a client cannot add fields such as a company ID. The contract's schemas define the accepted fields.
+5. Request IDs are ULIDs, as in the contract's examples.
+6. Field encryption, mailer and Google settings join the loader with their units. They are not required before the code that uses them exists.
+
+**Tests:** config 6 tests, httpx 9 tests. Mutants: config C1–C9 and the secret-leak family C6–C6g (C6c, C6f and C6g first survived; the test now checks raw bytes and requires the `[REDACTED]` marker); httpx H1–H13. All are detected.
+
+## IMP-035 — P07-F unit F4: session cookies, the Origin check and CSRF; DEFAULTS
+
+**Sources.** ADR-007 (`__Host-` cookie, Secure, HttpOnly, SameSite=Lax; an Origin check on every unsafe method; a per-session CSRF token); docs/api/AUTHENTICATION.md §1 (three cookies; platform and tenant cookies never cross; `X-CSRF-Token` holds the `csrfToken` from `GET /auth/session`; public sign-in relies on the Origin check).
+
+**Delivered (test-first)** in `internal/platform/session`:
+- Zones `Tenant`, `Platform` and `TwoStep`. Each reads only its own `__Host-` cookie, so a cookie without the prefix is ignored.
+- `Set` writes a browser-session cookie, or a cookie with a max-age for "keep me signed in". `Clear` expires the cookie.
+- `RequireOrigin`: every unsafe method needs exactly one `Origin` header, equal to the configured public origin. A missing header, `null`, a scheme downgrade, a suffix trick, another port or two headers all get 403.
+- `RequireCSRF`: an unsafe method needs exactly one `X-CSRF-Token` header that matches the session (constant-time compare). Without a session cookie the answer is 401 `unauthenticated`.
+
+**DEFAULTS:**
+1. The CSRF token is HMAC-SHA256 with a dedicated key (`ACUBE_CSRF_KEY_HEX`, which must differ from the assertion key) over SHA-256 of the session token. It needs no storage, changes whenever the session rotates (ADR-007 rotation points), can be checked before any database work, and does not reveal the session token.
+2. A missing `Origin` header on an unsafe request is refused. Browsers send it, and server-side callers (Next.js) must set it.
+3. Safe methods (GET, HEAD, OPTIONS, TRACE) are not checked; they must never change data (a contract rule).
+
+**Tests:** session 6 tests. Mutants S1–S10 (S6 redone as a compiling prefix-match mutant): all detected. CSRF-key config: 3 new cases.
+
+## IMP-036 — P07-F unit F5: HTTP server, health endpoints and the entry point; DEFAULTS
+
+**Sources.** `prompts/07` (bounded timeouts, graceful shutdown, health); ADR-002 (Chi v5.5.0; route groups per security zone); ADR-007 (Next.js forwards only `/api/*`); SECURITY_CONTROLS §11 and §13.
+
+**Delivered (test-first):**
+- `internal/platform/server`:
+  - `Handler` chains the middleware in this order: request ID, access log, recover, headers. Unknown routes and wrong methods return a 404 problem. `/api/v1` sits behind `RequireOrigin`.
+  - `/healthz/live` and `/healthz/ready`. Readiness runs with a deadline; on failure it returns 503 `unavailable` without naming the cause, and the log records only an error class.
+  - `New` returns a server with bounded timeouts, and net/http errors go to slog. `Run` shuts down gracefully, with a grace period.
+- `cmd/api`: validates the config before any network work, opens one pool per runtime role with `db.Configure`, serves, and stops on SIGINT or SIGTERM.
+- Dependency `github.com/go-chi/chi/v5 v5.5.0`, the version ADR-002 approved, added offline from the module cache.
+
+**DEFAULTS:**
+1. Health endpoints are `/healthz/live` and `/healthz/ready`, outside `/api/v1` and outside the contract. Next.js forwards only `/api/*`, so they are reachable only on the private network.
+2. Timeouts: read-header 5 s, read 15 s, write 30 s, idle 60 s, header bytes 64 KiB, readiness 2 s, shutdown grace 20 s. These are engineering defaults; the hosting decision may tune them (BR-INFRA-001).
+3. A wrong method returns 404 `not_found`; the contract defines no 405.
+4. New problem code `unavailable` (503), added to ERRORS.md.
+5. The default listen address is `127.0.0.1:8080`: the API is never exposed publicly (ADR-007).
+
+**Tests:** server 10 tests (3 runs, stable), cmd 1 test. Mutants V1–V9 are detected (V2 and V7 redone as compiling mutants). V10 survived because Chi sub-routers inherit the NotFound handler; the redundant code was removed. Local smoke run of the binary: live 200, ready 503 (the local runtime roles have no passwords, KL-30), problem format and headers correct, no key in the log.
+
+## IMP-037 — P07-F unit F6: the identity package's assertion signer and its boundary; DEFAULT and INTERPRETATION
+
+**Sources.** TENANT_CONTEXT_DESIGN §9.1–9.4; ROADMAP §4 item 2 ("Only the identity package signs assertions. A Go test and a static analyser enforce the boundary. Go and SQL share the assertion and digest test vectors"); migration 00008 (`app.verify_assertion`, `app.google_ctx`); db/tests/08_assertions.sql vectors.
+
+**Delivered (test-first)** in `internal/identity`:
+- `principal` (unexported), made only by `newPrincipal`, which checks:
+  - the purpose and `amr` pairs;
+  - `cv`: digits (1–18) where it is required, exactly `-` elsewhere;
+  - the closed `ctx` formats for each purpose and `amr`, including `<ctx>:<step>` for TOTP;
+  - a lowercase UUID subject.
+  The formats are a strict subset of what `app.verify_assertion` accepts.
+- `sign` (unexported): a fresh v4 UUID `aid` from `crypto/rand` (fails closed when no randomness is available), `iat` and `exp`, and the HMAC-SHA-256 over the §9.2 message. The audience is fixed.
+- `New(kid, key, lifetime)`: refuses a `kid` outside the SQL pattern, a key under 32 bytes, or a lifetime under one second; it copies the key. `GoogleCtx(issuer, subject)` counts lengths in bytes, like SQL `octet_length`.
+
+**Boundary (static analyser):** `internal/archtest` `TestOnlyTheIdentityPackageSignsAssertions` fails if:
+1. identity exports a `Sign*`, `*principal*` or `*mac*` identifier;
+2. any other package contains the MAC prefix literal;
+3. any package other than config and cmd reads `AssertionKey`.
+It has a vacuity check. The compiler adds the rest: `principal` and `sign` are unexported.
+
+**Shared vectors:**
+- The SQL MAC vector (`ddacef…bbd9`) and the `link_google` context vector (`03714c…e4f8`) match in Go.
+- Two new non-ASCII context vectors were computed independently in Python and with `app.google_ctx` on PostgreSQL 19, and pinned in Go.
+- Integration test `TestTheDatabaseAcceptsWhatGoSigns`, on a throwaway database copy with a synthetic key and parameter: the database accepts a Go-signed assertion once, refuses a replay, a tampered MAC, another purpose and another subject, parses the TOTP step, and accepts a Go `link_google` context. It refuses a lifetime above `assertion_max_seconds`.
+- Digest vectors (`app.account_digest`, 11.16 E) are shared when the account-action slice builds the Go side.
+
+**DEFAULT:** the signer takes its lifetime as a required argument with no built-in value. `assertion_max_seconds` is an undecided owner value (D21 P2, "60 proposed"), and the database refuses every assertion while it is unset, so **sign-in cannot work in any environment until the owner approves D21 P2**. Tests use synthetic values only (G10).
+
+**INTERPRETATION:** "a static analyser" is met by the AST-based architecture test, which runs with `go test` and in CI, rather than a separate `go vet` analyser binary. It checks the same properties without adding a dependency (`golang.org/x/tools`).
+
+**Tests:** 8 unit tests and 1 integration test. Mutants I1–I13: all detected after two test strengthenings (I8: a vector with a non-ASCII issuer; I11: the service keeps its own copy of the key). I12 and I13 were redone as compiling mutants. An integration mutant (a Go audience change) is detected.
+
+## IMP-038 — P07-F unit F7: the rate-limit mechanism (D7 A4, A5); DEFAULTS
+
+**Sources.**
+- SECURITY_CONTROLS §8: seven policies; 429 with `Retry-After` and the contract's RateLimit headers; "No limit is enforced until the owner approves its values".
+- PROMPT06_DECISION_STATUS A4 (shared counters, none per process) and A5 (Prompt 07 defines trusted-proxy handling; client headers are never trusted blindly). P3 and P4: no values are approved.
+- ROADMAP §4 item 9; contract `common.yaml` `RateLimit` and `RateLimit-Policy` headers.
+
+**Delivered (test-first):**
+- Migration **00010** `app.rate_limit_counters`:
+  - 32-byte HMAC keys; no personal data.
+  - `app.rate_limit_hit(key, window_seconds)`: a one-statement atomic fixed-window upsert; checks the key length and a 1–86,400 s window; EXECUTE for `acube_auth` only.
+  - `app.rate_limit_purge(limit)`: owner-only, for the Prompt 09 job.
+  - Down section with the local-teardown guard; added to the guard loop in `db/scripts/test.sh`.
+  - DB test `36_rate_limit.sql`. The catalogue grant list and fingerprint in `10_platform_catalog.sql` were updated. The fingerprint was verified: without the two new functions it equals the previous value `223 c04d71b371a3e8534674f50fd7c01bde`.
+- Query `RateLimitHit` in db/queries/identity.sql: checked by the tenant filter and type-checked by sqlc.
+- `internal/platform/db.RateLimitCounter` on the `acube_auth` pool. A test keeps its SQL identical to the query file until sqlc generates it.
+- `internal/platform/ratelimit`:
+  - `ClientAddr(remote, xff, trusted)`; see DEFAULT 1.
+  - `Limiter.Check`: HMAC counter keys, length-prefixed, policy-separated; fails closed when the counter fails.
+  - `SetHeaders` and `WriteRefusal`: 429 `rate_limited`, `Retry-After`, `RateLimit: "<policy>";r=<remaining>;t=<seconds>` and `RateLimit-Policy: "<policy>";q=<limit>;w=<window>`.
+  - The seven policies are defined with **Limit 0**, and a policy with Limit 0 never touches the counters.
+- Config `ACUBE_RATE_LIMIT_KEY_HEX`, which must differ from the assertion and CSRF keys.
+
+**DEFAULTS:**
+1. Trusted-proxy handling (A5):
+   - Only `X-Forwarded-For` is read, and only when the TCP peer is inside `ACUBE_TRUSTED_PROXY_CIDRS`. `Forwarded` and `X-Real-IP` are never read.
+   - The chain is walked from the right, skipping trusted hops; the first untrusted address is the client.
+   - An unparsable or empty entry stops the walk at the last trusted hop.
+   - IPv4-mapped addresses are unmapped. An empty CIDR list means headers are never trusted.
+2. The counter is PostgreSQL. The approved stack already has it, it is shared by every API server, and the hosting decision is open (BR-INFRA-001). Fixed windows are used for simplicity; the window algorithm can change behind `Counter`.
+3. Failing closed: if the counter is unreachable, the request is refused (the caller logs the error). Sign-in cannot work without the database anyway.
+4. The counter role is `acube_auth`. It is never bound, so anonymous sign-in can be counted before any session exists, and it holds no table privileges.
+5. The header syntax follows the IETF RateLimit structured-field form that the contract's descriptions name.
+
+**Not enforced:** no handler applies a limit. Each slice calls `Limiter.Check` with its policy, which passes until the owner approves values (D7 P3, P4) and configuration carries them. Purging finished windows is a Prompt 09 job.
+
+**Tests:**
+- DB test 36 (14 assertions); SQL mutants R1 (no window reset) and R2 (no key-length check) are detected.
+- ratelimit: 8 tests, mutants L1–L13 all detected.
+- Integration (`TestSharedCountersAcrossServers`): two pools count one row; no key contains the identifier. `TestOnlyTheAuthRoleCanCount`.
+- SQL-sync test; config: 3 new cases.
+
+## IMP-039 — P07-F unit F8: the request-validation boundary (r5 §C.2a); DEFAULTS and INTERPRETATION
+
+**Sources.** r5 §C.2a "[r4] Validation-boundary requirements", rows 1–10 ("This proposal selects no library or framework. Whatever Prompt 07 uses must show this observable behaviour"); docs/api/ERRORS.md; ADR-006 (the contract is the source).
+
+**Delivered (test-first):**
+- `httpx.DecodeJSON(w, r, schema, v)`, the one body boundary. A schema is required: it panics without one.
+  - Order: media type (415), then 1 MiB (413), then a token scan that refuses invalid JSON, trailing data, **duplicate member names at any depth (compared after unescaping)** and nesting over 64 (400), then contract-schema validation of the parsed value with numbers kept exact (422), and only then filling `v`.
+  - A mismatch between the contract and the handler's Go type is a 500, never a silent pass.
+- `internal/contract`: embeds the bundled contract (`openapi.json`, generated by `openapi/scripts/bundle.sh`; `check.sh` fails if stale) and compiles every operation's JSON body schema with **`github.com/santhosh-tekuri/jsonschema/v6` v6.0.3** (JSON Schema 2020-12, the dialect of OpenAPI 3.1; formats asserted).
+  - Field errors carry an RFC 6901 pointer, a code from a fixed list and a fixed message; values are never echoed.
+  - `cmd/api` loads the contract before listening.
+- Contract rule `closed-request-bodies` in `check-contract.mjs`, with a self-test: every object reachable from a request body declares `additionalProperties: false`. The one open object, `Money`, was closed. oasdiff reports no breaking change against `develop`.
+
+**DEFAULTS:**
+1. Duplicates, syntax errors, trailing data and excessive nesting are 400 `malformed_request`; everything the schema rejects is 422 `validation_failed`. r5 row 8 asked Prompt 07 to choose and record this, applied to every operation; it is in ERRORS.md.
+2. Library: santhosh-tekuri/jsonschema v6.0.3 (Apache-2.0), chosen because it implements JSON Schema 2020-12 fully. It was already in the module cache, so it was added offline. kin-openapi was not chosen because its OpenAPI 3.1 support is partial.
+3. Formats such as `date` are asserted, not just annotated, because the contract uses them as constraints.
+4. Field-error codes: `required`, `unknown_property`, `type`, `pattern`, `format`, `too_long`, `too_short`, `not_allowed`, `out_of_range`, `too_few`, `too_many`, `duplicate_items`, `invalid`. They are listed in ERRORS.md.
+
+**INTERPRETATION of r5 row 9 ("one canonical parse"):** validation and the handler's value both come from `encoding/json`, over the same bytes. Duplicates are refused first, and they are the only way the same parser could produce two different values from one document, so the validated value and the handler's value are equal. The handler never sees the raw body.
+
+**Coverage:** rows 1–10 are tested on real contract schemas (`TotpConfirmRequest`; `AssignmentRateCreate` for nesting and formats). E10's own operation (`enrolmentCode`) is not in the contract yet: E10 is blocked on D7 (KL-25), and it will use this boundary unchanged.
+
+**Tests:** httpx decode tests (21 table cases, plus validate-before-decode, type mismatch and schema required) and contract tests (5). Mutants: B1b, B2 and B4–B7, and K1–K4 and K6 are detected. B3 and K5 survived because their code was dead (a redundant trailing check; a `$ref` request-body branch no operation uses); both were removed. K2 and K3 were redone as compiling mutants with Git Bash path conversion turned off.
+
+## IMP-040 — P07-F unit F9: generated strict-server types and the body path; DEFAULTS
+
+**Sources.** ADR-006 (oapi-codegen v2.9.0, strict server, Chi; the contract is the source); r5 §C.2a rows 9 and 10; docs/api/ERRORS.md (428 for a missing `If-Match`; a field error's pointer may be a parameter name).
+
+**Delivered (test-first):**
+- `internal/api/api.gen.go`, generated by oapi-codegen v2.9.0 from the embedded contract (models, strict-server interface, Chi wiring).
+- `internal/api/stub.gen.go`: `Unserved`, written by `internal/api/internal/genstub`, with all 99 operations returning `ErrNotImplemented`, which is served as **404**. Modules embed it and implement operations one at a time.
+- `go generate ./internal/api/` regenerates both files. `openapi/scripts/check-go-codegen.sh` now regenerates into a temporary directory and fails if either committed file differs, then builds `apps/api` and checks that the operation count equals the contract's.
+- `api.Routes(impl, contract, log)` mounts every operation on the `/api/v1` router. Within an operation:
+  1. Chi routing;
+  2. parameters: failures are 422 field errors with the parameter name as the pointer, and a missing `If-Match` is 428 `if_match_required`;
+  3. `contract.BodyMiddleware`: the F8 boundary, keyed by method and Chi route pattern;
+  4. the strict handler.
+  A handler error is a generic 500, and the log records only the error type. A binding failure after validation is a 500, because it means the contract and the type disagree.
+- **One parse (r5 row 9):** the middleware gives the generated decoder a body that carries the validated value. oapi-codegen runtime v1.9.1 `BindJSONBody` binds from `ValidatedValue()`, matching names exactly, and never re-reads the bytes. The bytes are replayed only for its fallback path.
+- Dependency `github.com/oapi-codegen/runtime v1.9.1` (ADR-006 runtime), added offline through a local file `GOPROXY`.
+
+**DEFAULTS:**
+1. An unimplemented operation answers 404, the same as a route that does not exist. ERRORS.md has no 501.
+2. Parameter-error codes: `format`, `required`, `too_many`, `invalid`.
+3. `cmd/api` does not mount `api.Routes` yet; the first slice mounts it with its implementation.
+
+**Tests:** 7 API wiring tests (valid body bound exactly; 8 invalid bodies that never reach the handler, including a case-variant member name; a bad path parameter; 428; unserved 404; a handler error neither leaked nor logged as text) and the contract validated-value test. Mutants W1–W4 and M1–M4 are all detected (M3 redone as a compiling mutant).
+
+**Found on the way:** oapi-codegen honours the config's `output` over `-o`. The first freshness-check run therefore wrote a stray `apps/api/api.gen.go`, and, because of the MSYS temp path, a directory under `C:	mp`. Both were inspected and removed. The check now writes a temporary config whose output path is converted to a native path.
+
+## IMP-041 — Owner approval of recommended defaults applied (2026-12-10); OWNER, with DEFAULTS for the mechanism
+
+**OWNER (2026-12-10):** "i approve with all the recommended defaults." **INTERPRETATION:** this covers each pending item with a written recommended value: A6 `assertion_max_seconds` = 60; A7 `second_admin_invitation_seconds` = 259,200; A8 the D7 P3 limits (decisions package §3.3); A9 the 2027-03-06 expiry. Items with no recommendation stay pending: the other D21 lifetimes, D7 P4, R-DEL-1 to 4, and R-DB10-1, which the owner directed stays unaccepted. The approval does not authorise commits, pushes or merges; those still need explicit instruction (IMP-008, KL-33).
+
+**Delivered (test-first):**
+- **Migration 00011:** `app.rate_limit_peek(bytea)`, a definer function, read-only, EXECUTE for acube_auth only, with a guarded Down. DB test 37; catalogue grant list and fingerprint updated (226 functions).
+- **`ratelimit`:**
+  - `Policy` gains `Rule` and `Counting`;
+  - the eight approved rules are defined, the four P4 policies stay at Limit 0;
+  - `Check` handles every-request rules; `Blocked` reads a failure-only rule before any work, and `Fail` counts a failure;
+  - using a rule in the wrong mode is refused without touching the counters;
+  - every counter failure fails closed;
+  - the counter key includes the rule.
+- **`db.RateLimitCounter.Peek`:** the `RateLimitPeek` query; a compile-time interface assertion; a SQL-sync test; a cross-server integration test.
+- **Contract:** the three identity policies now have `status: approved` and a `decision` reference; numbers stay out of the contract. The `rate-limits` rule now accepts an approved status only with a D7 decision and date. The self-test asserts both new messages (fixture policy `draft`). No breaking change against `develop`.
+- **`db/security/install-approved-parameters.sql`:** owner-run and idempotent. It installs the 10 approved parameters (A1, A3, A6 and A7) with their dates and references. It never overwrites a different stored value: it refuses and changes nothing, and the message names the key but not the value. DB test 38 covers this.
+
+**DEFAULTS:**
+1. Failure-only rules refuse when the failures in the window reach the limit: the next attempt after the 30th failure is refused.
+2. A blocked check reports `Retry-After` until the window resets.
+3. The install script is not run automatically by migrations. G10 says values are installed by an owner step in each environment.
+
+**Tests:** limiter (5 new tests); mutants R1–R10 all detected (R9 redone as a compiling mutant). Contract mutants C1 and C2 detected (C1 redone after an invalid first mutant). Install-script mutants P1–P4 detected.
+
+## IMP-042 — P08-F unit W1: design-system wiring and the application shell; DEFAULTS and INTERPRETATIONS
+
+**Sources.** Frontend standard (approved 2026-12-05); candidate r1 design (navigation-flows §1–5, component spec §22–23, design-implementation-guide §1 and §3, breakpoints, responsive behaviour); Session schema (`permissions` "for menus only"); `x-acube-reserved-modules`.
+
+**Delivered (test-first where logic):**
+- **Dependencies (exact versions):** tailwindcss and @tailwindcss/postcss 4.3.5, next-themes 0.4.6, lucide-react 1.89.0, radix-ui 1.8.4, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.3; the web app also depends on `@acube/api-client`.
+- **shadcn/ui:** `components.json` was written by hand, so no colour theme was applied. `shadcn add` then generated sidebar, sheet, tooltip, button, separator, dropdown-menu, avatar, skeleton and input. The CLI also did three things that were reverted:
+  - it injected an off-brand `hsl()` sidebar palette into `globals.css` (removed);
+  - it rewrote the `@/lib/utils` import to point at an unrelated npm package named `cn`, which it installed (removed);
+  - it did not create `lib/utils.ts` (now written: the standard clsx and tailwind-merge helper).
+- **Tokens:** `app/tokens.css` is a byte-for-byte copy of the approved candidate r1 `variables.css`. A test compares the bytes, and another fails if the global stylesheet contains a colour literal. It is excluded from Prettier, and that test caught one accidental reformat.
+- **Theme and type:** `globals.css` maps Tailwind utilities onto the tokens only, with the approved radii and breakpoints. Inter comes through `next/font`. Body type is 13/20, with a `num` tabular-numerals utility, focus-visible rings, and a reduced-motion rule. next-themes uses the class attribute with the system default.
+- **Menu:** `features/shell/navigation.ts` builds the menu from the union of permission codes: sections in the specified order, empty sections dropped, an item only in its first section, unknown codes ignored. It lists only items whose module is approved and whose permission codes are in the contract catalogue. Tests check that every listed code exists in the contract and that every icon is unique.
+- **Session:** `features/session/read-session.ts` forwards only the `__Host-acube_session` cookie to `GET /api/v1/auth/session`, uncached. Cookie values are restricted to URL-safe characters. A 401 means signed out. Any other answer throws without echoing the cookie.
+- **Shell:** the `(app)` layout gates every page on the session (no session redirects to `/sign-in`). It renders:
+  - a floating sidebar: 256px visible, 64px collapsed, a remembered collapse state, the spec §22 item states (with a `<nav aria-label="Main">` landmark), and a footer account menu with My profile and the theme;
+  - a 56px translucent header;
+  - the floating content panel;
+  - a left sheet below 900px.
+- **Pages:** a minimal dashboard. `/sign-in` states that sign-in is not available yet; the form arrives in S2.
+- **Browser tests:** `e2e/mock-api.mjs` is test infrastructure only. It serves contract-shaped Session fixtures for synthetic `@ats.example` users until S2 serves sessions; production code talks to `ACUBE_API_INTERNAL_URL`.
+
+**INTERPRETATIONS:**
+1. Menu items need an approved module plus either a contract operation or an approved code. These items are absent: Attendance, Leave & WFH, Timesheets, Payroll, Loans, Reimbursements, My assets (all reserved); Employee handbook, Help desk, Appraisal and Learning (no contract operation); My team and Reports (no code, or reserved).
+2. The tenant system-admin section is labelled "Administration" (Users & roles, Settings). Platform administration is a separate zone and gets its own shell.
+3. The theme control is in the sidebar footer menu, as the implementation guide states, not in the header as the prototype screenshot shows; written docs win over the prototype.
+
+**DEFAULTS:**
+1. Holiday calendar uses the `CalendarDays` icon; nav-icons.csv has no entry for it, and icons must be unique.
+2. A grant with any scope shows its item.
+
+**Tests:** vitest 25 (menu 8, session 5, sidebar 7 including axe and keyboard, tokens 2, harness 3). Playwright 32 passed and 4 skipped across 6 viewport and theme projects: session gate, employee and admin menus, collapse and persistence, theme switch, axe WCAG 2.2 AA, no sideways overflow. Screenshots are in `.project/implementation/evidence/p08f/`.
+
+## IMP-043 — Owner approval of the P08-F shell (2026-12-10); OWNER
+
+**OWNER (2026-12-10):** "go ahead", given in reply to the shell screenshot review. **INTERPRETATION:** it approves the P08-F W1 shell, with the KL-36 gaps as listed, and instructs work to continue. It does not authorise commits, pushes or actionlint; those were asked separately and need explicit words (IMP-008, KL-33).
+
+## IMP-044 — P09 waits for the owner's approval of a worker design; INTERPRETATION
+
+**Finding.** v16 §13 requires job tokens and a separate worker role before any worker exists, but specifies no mechanism. Every tenant policy is `TO acube_app`, and bindings require a user and a session. A worker binding therefore changes the tenant boundary, and this project changes that boundary only through reviewed proposals the owner approves. The mailer's outbox claim protocol is undecided (U-1), and so is a password-reset outbox kind (U-14).
+
+**Done.** `.project/security/P09_BACKGROUND_JOBS_PROPOSAL.md` sets out recommended defaults D-1 to D-7: an `acube_worker` role; River in its own schema, where the app may only insert jobs; owner-defined maintenance functions; tenant jobs bound through single-use job tokens via `bind_job`; the retry policy; the worker process; notifications. It also lists the decisions needed: approval of the defaults, `job_token_seconds`, U-1 and U-14.
+
+**Not done until approved.** The River dependency, the worker role, migrations and the worker command. Nothing approved needs a worker yet: email waits for U-1, exports for D11, and every other job belongs to a reserved module.
+
+**Order.** The module slices do not depend on P09 (roadmap dependency column), so work continues with them.
+
+## IMP-045 — Owner answers A10 to A23 (2026-12-10); OWNER
+
+The owner asked to be questioned one at a time with recommendations, and chose the recommended option for each (table in the decision status addendum 2). Applied now, test-first:
+- `db/security/install-approved-parameters.sql` installs 16 values. Every lifetime a migration requires is now installed. DB test 38 was red first; it checks that every required key is present.
+- `ratelimit`: the four D7 P4 policies and `PasswordChangeFailedPerSession` (failures only). The test was red first (undefined), then green.
+- The contract marks all seven policies `status: approved`; `docs/api/README.md` §4 has the tables.
+
+Applied later, with the work they govern:
+- P09 (D-1 to D-7; IMP-044 is lifted);
+- the U-1 outbox protocol and the U-14 kind (mailer, with P09);
+- D8 (uploads slice);
+- D11 (audit export, needs P09).
+
+R-DEL-1 to R-DEL-4 are accepted. **Commits** are authorised locally only: no push and no merge (KL-33 stays open).

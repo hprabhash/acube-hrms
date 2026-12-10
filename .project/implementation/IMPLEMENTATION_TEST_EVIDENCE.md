@@ -1,0 +1,416 @@
+# Implementation test evidence
+
+Only commands that actually ran are recorded, with their real result.
+
+## 2026-12-09 — Baseline (before any change)
+
+| Command | Result |
+| --- | --- |
+| `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`: up/down/up, `PASS down migrations remove every object`, `PASS 00008 Down refuses a non-test database`, 17 test files PASS, `PASS two-connection checks`, `PASS concurrency (100 100 CON-000001 CON-000100)` |
+| `node db/scripts/check-queries.mjs` | `PASS tenant filter check (50 queries checked, 31 definer-function calls, 3 exempt by name, 1 file exempt)` |
+| `node db/scripts/check-audit-actions.mjs` | `PASS audit actions: 36 application names and 18 reserved database names match the contract's 53 tenant names (2 documented database-only names); 7 platform log names checked` |
+| `node db/scripts/check-permission-codes.mjs` | `PASS permission codes: 30 seeded codes equal the contract catalogue (8 sensitive)` |
+| `bash openapi/scripts/check.sh` | `ALL CONTRACT CHECKS PASSED` (includes breaking-change check against `origin/develop`) |
+
+## 2026-12-09 — P06-D unit D1
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/18_delegation_catalogue.sql` against version 8 | `FAIL`: `grant_kind is NOT NULL with no default (expected true no-default, got <NULL>)` |
+| Red | `node db/scripts/check-queries.mjs` with the new rule, before the query fix | exit 1: `access.sql: ListUserGrants` reads `role_permissions` without `grant_kind = 'use'` |
+| Green | `node db/scripts/check-queries.mjs` | `PASS tenant filter check (50 queries checked, 31 definer-function calls, 3 exempt by name, 1 file exempt)` |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`; migrated to version 9; up/down/up; `PASS 00008 Down refuses a non-test database`; `PASS 00009 Down refuses a non-test database` (new check); 18 test files PASS; two-connection and 100-way concurrency PASS |
+| Green | `db/scripts/check-sqlc.sh`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 98 queries type-check against the migrations`; audit names PASS; 30 permission codes PASS |
+| Red (CX-D1-1) | test 18 with the forged-flag case | `FAIL`: `owner forges the bump flag and raises the version by one (statement succeeded, expected SQLSTATE ACB04)` |
+| Green | `db/scripts/test.sh` after the fix | `ALL DATABASE TESTS PASSED` (18 files, both Down guards, two-connection, concurrency) |
+
+Test 10's reviewed fingerprint changed from `94 a1e11fe…` to `101 e6e0b948…`: seven new owner-only definer functions with no runtime grant (listed in the test comment).
+
+## 2026-12-09 — P06-D unit D2
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/19_delegation_actions.sql` on D1-only 00009 | `FAIL`: `relation "app.action_outcome" does not exist` |
+| Guard caught | `db/scripts/test.sh` | test 18's catalogue guard flagged `current_user_dominates`, `current_user_may_assign_role`, `is_protected_target` (both-kind readers); resolved with a reviewed allowlist plus a no-runtime-grant assertion. Test 10's static check flagged `INTO branches` as an unqualified relation; variable renamed |
+| Red | `db/scripts/check-sqlc.sh` | `identity.sql:121:8: column "outcome" does not exist`; query shape changed |
+| Red (actor re-check) | test 19 post-lock cases | `FAIL`: `an actor whose session was revoked after binding (statement succeeded, expected SQLSTATE ACB04)` |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`: 19 files; both Down guards; two-connection checks incl. the new mutual-disable race; 100-way concurrency |
+| Green | `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 100 queries`; `PASS tenant filter check (50 queries checked, 33 definer-function calls …)`; `PASS audit actions: 33 application names and 22 reserved database names … (3 documented database-only names)`; 30 codes PASS |
+| Mutation | scratch DB `acube_test_mut` with `lock_company_for_change` emptied; `two-connection.sh` | `FAIL concurrent mutual disable of the last two admins: race1…=disabled,race2…=disabled`, so the race check depends on the lock. Scratch DB dropped |
+
+Test 10 fingerprint `101 e6e0b948…` → `111 556400bc…` (ten functions, listed in the test comment); acube_app grant list gains `admin_revoke_user_role`, `admin_set_user_status`.
+
+## 2026-12-09 — P06-D unit D3
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/20_role_grants.sql` on D1+D2 00009 | `FAIL`: `role_grant_requests columns (expected id uuid NO,… got <NULL>)` |
+| Red (test data) | `db/scripts/test.sh` after the D3 section | test 20 `request snapshot (expected … 1 …, got … 2 …)`: inserting a role's permissions raises its version (D1), so the test now reads the version instead of assuming 1 (a test-data correction, not a weaker check) |
+| Guards caught | `db/scripts/test.sh` | tests 10, 14 and 16 failed on the pinned grant list, fingerprint and reserved names; updated for the intended D3 changes (comments in test 10) |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`: 20 files; both Down guards; up/down/up; two-connection; 100-way concurrency |
+| Green | `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 104 queries`; `PASS tenant filter check (50 queries checked, 37 definer-function calls …)`; `PASS audit actions: 32 application names and 28 reserved database names … (8 documented database-only names)`; 30 codes PASS |
+| Mutation | requester exclusion removed from `app.current_user_may_decide_grant`; `db/scripts/test.sh` | `FAIL db/tests/20_role_grants.sql`: the requester's own approval succeeded, so the next call met a decided request (`approval with a stale role version (statement succeeded …)`). Migration restored from a byte copy (verified) |
+| Green (after CX-D3) | `db/scripts/test.sh` with the branch-widening and approval-recipient tests | `ALL DATABASE TESTS PASSED` |
+
+Test 10 fingerprint `111 556400bc…` → `130 40d2233e…` (19 functions, listed in the test comment). The acube_app grant list gains `admin_grant_user_role`, `admin_approve_role_grant`, `admin_reject_role_grant` and `admin_cancel_role_grant`.
+
+## 2026-12-09 — P06-D unit D4
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/21_role_changes.sql` on D1–D3 00009 | `FAIL`: `role_change_requests columns (expected id uuid NO,… got <NULL>)` |
+| Test fixes before green | single-file runs | Non-hex session tokens never bound (`app.token_hash` accepts hex only); a catalogue lookup ran as `acube_app`; a double-quoted psql variable; a missing `bigint` cast. Test-data corrections, not weaker checks |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`: 21 files; both Down guards; up/down/up; two-connection checks, including the new concurrent-approval race; 100-way concurrency |
+| Green | `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 108 queries`; `PASS tenant filter check (50 queries checked, 41 definer-function calls …)`; `PASS audit actions: 32 application names and 33 reserved database names … (13 documented database-only names)`; 30 codes PASS |
+| Mutation M1 | approver-holds-the-role clause removed | `FAIL db/tests/21_role_changes.sql`: a holder of the role approved (`… done/-/id …`) |
+| Mutation M2 | Trigger A removed for edits | `FAIL db/tests/21_role_changes.sql`: the edit making t2 admin-equivalent applied at once (`… done/-/id …`) |
+| Mutation M3 | company row lock removed | `FAIL concurrent mutual disable …` and `FAIL concurrent approvals of two requests for one role` |
+| Restore | `cmp` against the byte copy, then `db/scripts/test.sh` | byte-identical; `ALL DATABASE TESTS PASSED` |
+| Green (after CX-D4-1) | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` |
+
+Test 10 fingerprint `130 40d2233e…` → `146 8c401253…` (16 functions, listed in the test comment). The acube_app grant list gains the four role-change functions. Tests 14 and 16 reserve the five `role_change.*` names.
+
+## 2026-12-09 — P06-D unit D5a
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/22_invitation_revocation.sql` on D1–D4 00009 | `FAIL`: `one unaccepted, unrevoked invitation per user (expected CREATE UNIQUE INDEX invitations_one_open_idx …, got <NULL>)` |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` (22 files, both Down guards, two-connection, concurrency) after the test 10 fingerprint update (`146 8c401253…` → `149 c016a040…`: `user_employee_branch`, `current_user_code_covers`, `admin_revoke_invitation`) |
+| Green | `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 109 queries`; `PASS tenant filter check (50 queries checked, 42 definer-function calls …)`; `PASS audit actions: 32 application names and 34 reserved database names … (14 documented database-only names)`; 30 codes PASS |
+| Mutation | branch-scope check removed from `admin_revoke_invitation` | `FAIL db/tests/22_invitation_revocation.sql`: `an invitee outside the caller's branch scope (statement succeeded, expected SQLSTATE ACB04)`. Restored (byte-identical); suite green |
+| Green (after CX-D5a) | single-file run with the no-current-position case | `PASS db/tests/22_invitation_revocation.sql` |
+
+## 2026-12-09 — P06-D unit D5b
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Synthetic key | `gpg --quick-gen-key` in a throwaway home; public key exported; home deleted | `db/tests/_mailer_key.sql`; pgcrypto encrypts to it (key id `791825CA6FE1AC75`) |
+| Red | single-file run of `db/tests/23_invitation_issue.sql` on D1–D5a 00009 | `ERROR: relation "app.mailer_keys" does not exist` |
+| Fixes before green | full runs | A re-issue refusal used `record_refusal`, whose operation list (r5 D.8) excludes this function (`invalid refusal record`): changed to v16's `returns uuid` and generic `ACB04` (IMP-015); a boolean expected as `true` where psql prints `t`; the audit check needs the `WHERE action IN (...)` form to see the move of `user.invited` |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` (23 files, both Down guards, two-connection, concurrency); test 10 fingerprint `149 c016a040…` → `153 67bb03e0…` |
+| Green | `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 110 queries`; `PASS tenant filter check (50 queries checked, 43 definer-function calls …)`; `PASS audit actions: 31 application names and 35 reserved database names … (14 documented database-only names)`; 30 codes PASS |
+| Mutation M1 | re-issue dominance check removed | `FAIL db/tests/23_invitation_issue.sql`: `no dominance over latent rights (statement succeeded, expected SQLSTATE ACB04)` |
+| Mutation M2 | re-issue revokes only unexpired invitations | `FAIL db/tests/23_invitation_issue.sql`: `duplicate key value violates unique constraint "invitations_one_open_idx"` |
+| Restore | `cmp`, then `db/scripts/test.sh` | byte-identical; `ALL DATABASE TESTS PASSED` |
+| Green (after CX-D5b-2) | single-file run with the token-free seam | `PASS db/tests/23_invitation_issue.sql` |
+
+## 2026-12-09 — P06-D unit D5c
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/24_invitation_acceptance.sql` on D1–D5b 00009 (after test-data fixes: role keys, column order, `disabled_at`, append-only audit marked rather than deleted) | `FAIL`: `only grants that pass every check activate (expected i1:directory,i5:sensitive, got i1:…,i2:…,…,i9:sensitive_two)` |
+| Fix before green | full run | `record "q" is not assigned yet` on the ordinary path; the request ID moved to its own variable |
+| Green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` (24 files, both Down guards, two-connection, concurrency); test 10 fingerprint `153 67bb03e0…` → `154 20c800f6…` |
+| Green | `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `PASS sqlc: 110 queries`; `PASS tenant filter check (50 queries checked, 43 definer-function calls …)`; `PASS audit actions: 31 application names and 35 reserved database names …`; 30 codes PASS |
+| Mutation M1 | re-check removed from the password acceptance path | `FAIL`: every stale grant activated |
+| Mutation M2 | approver-still-active check removed | `FAIL`: `… got i1:directory,i5:sensitive,i6:sensitive` |
+| Mutation M3 | skip-grant argument ignored (NULL) | `FAIL`: `… got i1,i5,i6,i7,i8,i9 …` (a grant judged with itself never raises a trigger) |
+| Restore | `cmp`, then `db/scripts/test.sh` | byte-identical; `ALL DATABASE TESTS PASSED` |
+| After CX-D5c | multi-grant phase added (i10 ordering, i11 combined admin-equivalence); fixed-point loop | `ALL DATABASE TESTS PASSED` |
+| Mutation M4 | fixed-point loop reduced to one pass | `FAIL`: `… expected i11:half_b, got i10:sensitive_b,i11:half_b`. Restored; suite green |
+
+## 2026-12-09 — P06-D units D6a and D6b
+
+| Step | Command | Result |
+| --- | --- | --- |
+| D6a red | single-file run of `db/tests/25_tenant_creation.sql` on D1–D5 00009 | `FAIL`: `relation "app.default_roles" does not exist` |
+| D6a fixes before green | single-file runs | test data: tokens must be hex; `acube_platform` cannot read `tenants` (slug and prefix read beforehand); an unquoted `\gset` alias is folded to lower case |
+| D6a green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`; test 10 fingerprint `154 20c800f6…` → `155 626552f5…`; acube_platform list gains `platform_create_tenant` |
+| D6a mutation M1 | first-admin keep rule always true | `FAIL`: `… got Gita G:active:org_admin,Other:active:org_admin` |
+| D6a mutation M2 | unverified platform session accepted | `FAIL`: `an unverified platform session (statement succeeded, expected SQLSTATE ACB04)` |
+| D6b red | not run separately: `db/tests/26_first_admin_reissue.sql` was written before the function existed and first ran with the implementation in place. The mutations below show each check is needed | — |
+| D6b green | `db/scripts/test.sh`; `check-sqlc.sh`; `check-queries.mjs`; `check-audit-actions.mjs`; `check-permission-codes.mjs` | `ALL DATABASE TESTS PASSED` (26 files); fingerprint → `156 9e39fdc6…`; `PASS sqlc: 112 queries`; `PASS tenant filter check (50 queries …)`; `PASS audit actions: 31 application names and 36 reserved database names … (16 documented database-only names); 9 platform log names checked`; 30 codes PASS |
+| D6b mutation M1 | active admin-equivalent check removed | `FAIL`: `an active admin-equivalent user exists (statement succeeded …)` |
+| D6b mutation M2 | re-issue interval check removed | `FAIL`: `within first_admin_reissue_min_seconds (statement succeeded …)` |
+| D6b mutation M3 | recorded-email check removed | `FAIL`: `the first admin's email changed (statement succeeded …)` |
+| Restore | `cmp` | byte-identical |
+
+## 2026-12-09 — P06-D unit D6c
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/27_second_admin.sql` before the D6c section existed | `FAIL`: `relation "second_admin_requests" does not exist` |
+| Fixes before green | single-file runs; `check-sqlc.sh` | the test's cleanup `DELETE` also removed org_admin's `may_assign` row (scoped to `grant_kind = 'use'`); sqlc could not type the list query's columns (`SELECT *` form) |
+| Green | `db/scripts/test.sh` and the four static checks | `ALL DATABASE TESTS PASSED` (27 files); fingerprint → `167`; `PASS sqlc: 116 queries`; `PASS tenant filter check (50 queries …)`; `PASS audit actions: 31 application names and 42 reserved database names … (23 documented database-only names); 10 platform log names checked`; 30 codes PASS |
+| Mutation M1 | acceptance check 5 (org_admin equals the default) removed | first run: **survived**, masked by the version check. A check-5-only scenario was added (company Mu: the default set changes, the role does not). Rerun: `FAIL`: `org_admin no longer equal to the default … (expected void\|active\|0, got completed\|active\|1)` |
+| Mutation M2 | fulfilment: requester-is-the-only-admin check removed | `FAIL`: `the requester is no longer the only admin (statement succeeded …)` |
+| Mutation M3 | request: pending-account eligibility removed | `FAIL`: `an email taken by an active user (statement succeeded …)` |
+| Mutation M4 | request: lazy expiry removed | `FAIL`: `not permitted` |
+| Mutation M5 | acceptance check 7 (authorization unused and not void) removed | first run: **survived**. A scenario with a voided authorization was added. Rerun: `FAIL`: `a bootstrap authorization is used or voided once` (the guard trigger refuses, so acceptance fails as a whole) |
+| CX-D6c-2 fix | `test.sh` after the helper gained the request email | `ALL DATABASE TESTS PASSED`; fingerprint → `167 d128c7cc…`; static checks PASS as above |
+| Restore | `cmp` after each mutation run | byte-identical |
+
+## 2026-12-09 — P06-D units D7a and D7b
+
+| Step | Command | Result |
+| --- | --- | --- |
+| D7a red | single-file run of `db/tests/28_recovery_protected.sql` before the D7a section existed | `FAIL`: `column "recovery_protected" does not exist` |
+| D7a green | `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` (28 files) after test 18 exempts `rights_protected` (reads both grant kinds, no runtime grant) and test 10's fingerprint moves to `173 99096c25…` |
+| D7a mutations M1–M3 | guard allows clearing without the marker; the `role_permissions` trigger marks nobody; `is_protected_target` ignores the flag | each `FAIL` in test 28: `clearing outside clear_protection (statement succeeded …)`; `a sensitive may_assign added to a held role (expected t, got f)`; `sticky after the grant is removed (expected true\|false\|true, got true\|false\|false)` |
+| D7a mutation M4 | the `app.permission_codes` trigger marks nobody | the first run was stopped by Claude Code for low system memory and left the mutation applied; the migration was restored from its backup (`cmp` identical). Rerun: `FAIL`: `a code reclassified as sensitive (expected t, got f)` |
+| D7b red | not run separately: `db/tests/29_account_actions.sql` first ran with the implementation in place. The mutations below show each check is needed | — |
+| D7b green | `db/scripts/test.sh` and the four static checks | `ALL DATABASE TESTS PASSED` (29 files); test 19's protected reactivation now expects `pending`; fingerprint `188 1e0f8b64…`; `PASS sqlc: 120 queries`; `PASS tenant filter check (50 queries checked, 49 definer-function calls …)`; `PASS audit actions: 31 application names and 48 reserved database names … (29 documented database-only names); 10 platform log names checked`; 30 codes PASS |
+| D7b mutations M1–M6 | approval's current-digest check; the request's restricted-actor check; invalidation on execution; the grant account-digest check; the restricted approver; `clear_protection`'s rights check | each `FAIL` in test 29: `a changed target invalidates the request …`; `a repeat recovery by a restricted actor (11.17) (expected refused/restricted_actor/-, got done/-/id)`; `the pending grant request for the recovered target is invalidated …`; `the target's email changed after the request (statement succeeded …)`; `a restricted actor cannot approve a recovery of the target …`; `refused while protected by rights (statement succeeded …)` |
+| Runner note | first D7b mutation attempt | Python's `bash` was not Git Bash, so the first three runs executed nothing; they printed no result and were not counted. The runner now calls Git Bash explicitly and flags empty output |
+| Restore | `cmp` after each run | byte-identical |
+
+## 2026-12-09 — P06-D unit D7c
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/30_restricted_actor.sql` before the D7c amendment | `FAIL`: `a restricted actor can neither disable nor revoke sessions (expected refused/restricted_actor refused/restricted_actor, got done/- done/-)` |
+| First suite | `db/scripts/test.sh` | test 10 fingerprint (`+1`); test 19 `op revokes emp's sessions (expected done, got refused)`: `op` reactivated `emp` earlier, which since D7b is a recovery. The test now asserts the restriction row and clears it as the owner before its D2 checks |
+| Green | `db/scripts/test.sh` and the four static checks | `ALL DATABASE TESTS PASSED` (30 files); fingerprint `189 48dd076e…`; sqlc 120 queries; tenant filter 50 queries, 49 definer calls; audit 31/48/29/10; 30 codes PASS |
+| Mutations M1–M8 | each bar's refusal neutralised (sessions, disable, gated grant request, grant approval, role-change request, role-change approval); a restricted requester not invalidated (grant, role change) | each `FAIL` in test 30, for example `… (expected refused/restricted_actor refused/restricted_actor, got refused/restricted_actor done/-)`, `… (expected refused/restricted_actor done/-, got pending/- done/-)`, `the grant request of a now-restricted requester (expected invalidated/- requester_not_entitled, got <NULL>)` |
+| Restore | `filecmp` after each batch | byte-identical |
+
+## 2026-12-09 — P06-D unit D7d
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/31_containment.sql` before D7d | `FAIL`: `an unrestricted admin acts directly instead (expected SQLSTATE ACB04, got ACB02)` |
+| First suite | `db/scripts/test.sh` and the four static checks | test 01 `cross-table foreign keys that do not include tenant_id` (the two session keys; made composite); test 10 a new runtime grant (the policy helper; the expression was put inline instead) |
+| Second suite | same | test 10 fingerprint (`+4`, updated); test 31 `authentication events are immutable (expected ACB05, got 42703)`: the guard read `OLD.status` on a table without it; split the check |
+| Green | same | `ALL DATABASE TESTS PASSED` (31 files); fingerprint `193 b4935344…`; sqlc 120 queries; tenant filter 50 queries, 49 definer calls; audit 31/48/29/10; 30 codes PASS |
+| Added cases | test 31: disabling a disabled target; device revocation; a restricted approver | `PASS` (a restricted approver is refused `restricted_actor`, the D7c bar) |
+| Not covered | the D-3 `delegation_last_admin` refusal when approving `contain_disable` | defensive; no realistic fixture leaves the requester active with `users.manage` but no other active admin. Recorded, not claimed |
+| Mutations M1–M12 | unrestricted filer; filing or approval ignoring pending clearance; no eligibility check; eligibility ignoring the restricted set; the target notified; an expired attempt still blocking; either audit row visible to the target; a non-active user filed for disabling; no dispatch; device revocation doing nothing | each `FAIL` in test 31 |
+| Restore | `filecmp` after each batch | byte-identical |
+
+## 2026-12-09 — P06-D unit D7e
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | single-file run of `db/tests/32_clearance_step_a.sql` before D7e | `FAIL`: `no rows returned for \gset` (no attempt after a qualifying sign-in); the two "not qualifying" assertions before it passed |
+| First suite | `db/scripts/test.sh` and the four static checks | tests 10 and 14 and the audit-name check (new function grant and reserved names; updated with comments) |
+| Second suite | same | test 31 `invalid parameter`: `close_clearance_attempt` treated a NULL cause as a mismatch; fixed with `coalesce` |
+| Third suite | same | test 10 fingerprint (`+8`, updated); test 32 ordered attempts by the `created_at` it backdates; it now orders by the time-ordered id |
+| Green | same | `ALL DATABASE TESTS PASSED` (32 files); fingerprint `201 67fc9107…`; audit 31/52/33/10; 30 codes PASS; sqlc 121 queries and tenant filter 50 queries, 50 definer calls after adding `CancelClearanceAttempt` |
+| Test strengthened | the window assertion was equivalent under a 3600-second lifetime (sessions last at least an hour); the synthetic lifetime is now 86400 seconds, so the session's absolute expiry decides | `PASS` |
+| Mutations M1–M14 | baseline check removed; missing lifetime not checked; no supersede; repeat notice late; target told of the repeat; rotation not moving the attempt; session end, credential change or recovery ignored; lazy expiry doing nothing; window ignoring the session; Step A not called; cancel skipping expiry; target not told | each `FAIL` in test 32. M1's first run printed no test summary and was not counted; its rerun failed as expected |
+| Restore | `filecmp` after each batch | byte-identical |
+| After CX-D7e-2 | test 32 gains the TOTP-newer-than-baseline case and two guard refusals; full suite and the four static checks | `ALL DATABASE TESTS PASSED` (32 files); static checks unchanged. A single-file run before it failed because the single-file template still held the M1 mutant from the last mutation run; the full run rebuilt it |
+| Mutations M15–M16 | only the TOTP half of check 3 removed; the guard's replacement-session condition removed | each `FAIL` in test 32 |
+
+## 2026-12-09 — P06-D unit D7f
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | full suite with `db/tests/33_clearance_step_b.sql` before D7f | test 33 `FAIL`: `another session of the user cannot act (expected SQLSTATE ACB04, got 42883)`, the functions not existing; every other file passed |
+| First suite | full suite and the four static checks | tests 10 and 14 and the audit-name check (new grants and reserved names; updated with comments) |
+| Second suite | same | test 10 fingerprint (`+10`, updated); test 33 `function max(uuid) does not exist` in its helper (fixed) |
+| Single file | test 33 | the success path was refused: the test's tokens were not in the real format (64 lowercase hex, `app.token_hash`); the test now uses real-format values |
+| Green | full suite and the four static checks | `ALL DATABASE TESTS PASSED` (33 files); fingerprint `211 8fd58e02…`; sqlc 125 queries; tenant filter 50 queries, 54 definer calls; audit 31/55/36/10; 30 codes PASS |
+| Test strengthened | marking the token used was masked by clearance revoking live tokens; test 33 now asserts the superseded token is revoked and the confirming one used | `PASS` |
+| Mutations M1–M13 | any session acting; either path allowed against `email_changed_by_recovery`; earlier tokens left live; token kind unchecked; token not marked used; restrictions not cleared; recovery-set or taken addresses allowed; email not changed; lifetime not required; target not told; attempt not completed | each `FAIL` in test 33 |
+| Restore | `filecmp` after each batch | byte-identical |
+| After CX-D7f | `complete_clearance` all-or-nothing; trimmed comparisons; test 33 whitespace case; full suite and the four static checks | `ALL DATABASE TESTS PASSED` (33 files); static checks unchanged |
+| Mutation M14 | the stored address compared untrimmed | `FAIL` in test 33 (`an address held with surrounding spaces`) |
+
+## 2026-12-09 — P06-D unit D8a
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | test 34 before D8a | `FAIL`: `suspend: no platform session (expected SQLSTATE ACB04, got 42883)`, the functions not existing. A setup error before that (an expired attempt must also be backdated: `expires_at > created_at`) was fixed in the test |
+| First suite | full suite and the four static checks | test 10 (new `acube_platform` grants); test 34 assumed the other company had one session, but invitation acceptance had created one (the test now compares with a count taken before) |
+| Green | full suite and the four static checks | `ALL DATABASE TESTS PASSED` (34 files); fingerprint `215 4a173605…`; sqlc 127 queries; tenant filter 50 queries, 54 definer calls; audit 31/55/36, 12 platform names; 30 codes PASS |
+| Test strengthened | the reactivation recipient filter (`closed_at = suspended_at`) had no test that depended on it; n2 now also has an earlier attempt invalidated by the end of its session | `PASS` |
+| Mutations M1–M14 | unverified session; reason length or trim; double suspension or reactivation; attempts not invalidated; passed windows invalidated; sessions not revoked; tokens of closed attempts live; clearance starting in a suspended company; restart notice missing for targets or admins; any invalidated attempt counted; unknown company accepted | each `FAIL` in test 34 |
+| Restore | `filecmp` after each batch; full run afterwards | byte-identical; `ALL DATABASE TESTS PASSED` |
+
+## 2026-12-09 — P06-D unit D8b
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Red | test 35 before D8b | `FAIL`: `relation "public.company_suspension_requests" does not exist`. Setup errors before that were fixed in the test: the mailer key and `invitation_max_seconds` for company creation; `disabled_at` for a disabled fixture user |
+| First suite | full suite and the four static checks | test 35 passed; tests 10 and 14 and the audit-name check failed on new grants and reserved names (updated with comments) |
+| Second suite | same | test 10 ordering of the platform grant list, then the fingerprint (`+8`, updated) |
+| Green | full suite and the four static checks | `ALL DATABASE TESTS PASSED` (35 files); fingerprint `223 c04d71b3…`; sqlc 132 queries; tenant filter 50 queries, 56 definer calls; audit 31/59/42, 14 platform names; 30 codes PASS |
+| Test strengthened | before mutation testing, four checks had no test that depended on them; added: a restricted requester who is not an admin; a requester outside the restricted set with no eligible approver; a requester's restriction removed before actioning; each guard column on an otherwise allowed transition | `PASS` |
+| Mutations M1–M21 | reason code; verified session; admin-equivalent; restricted set; eligible approver; open request; target notified; who may cancel (2); target-hidden audit; the four re-checks; actioning without suspending; dismissal without the admin; listing without verification; three guard columns and decided rows; a decision on a closed request | each `FAIL` in test 35 |
+| Restore | `filecmp` after each batch; full run afterwards | byte-identical; `ALL DATABASE TESTS PASSED` |
+| After CX-D8b | guard stamps the transaction time and requires an active named platform admin; test 35 gains both cases; full suite and the four static checks | `ALL DATABASE TESTS PASSED` (35 files); static checks unchanged |
+| Mutations M22–M23 | either new guard condition removed | each `FAIL` in test 35 |
+
+## 2026-12-09 — P06-D unit D9a
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Catalogue check | `python -I catalogue_check.py` (r5 D.3, D.4, E.2, E.3 against the 00009 up section) | missing: four D.3 names and `platform.totp_enrolment_failed`; E.2 and E.3 complete |
+| Red | tests 29 and 31 with the new assertions | `FAIL`: `user.protection_cleared names the request (… got <NULL>)`; `user.trusted_devices_revoked names the request and the count (… got <NULL>)` |
+| First suite | full suite and the four static checks | tests 14 and 16 (reserved lists); audit check: `reserved names no database function writes: user.authenticator_reset, user.identity_unlinked` (those two are no longer reserved, IMP-028) |
+| Test corrected | the assertions expected the approver as actor; the convention (as for `user.enabled`) is the requester, with the approver in `account_action.approved` | `PASS` |
+| Green | full suite and the four static checks | `ALL DATABASE TESTS PASSED` (35 files); sqlc 132; tenant filter 50/56; audit 31/61/44, 14 platform names; 30 codes PASS |
+
+## 2026-12-09 — P06-E
+
+| Step | Command | Result |
+| --- | --- | --- |
+| Coverage added | test 27, suspension section (IMP-029) | First run: one assertion compared `true` with psql's `t`. The expected strings were corrected (the behaviour was right); then `PASS db/tests/27_second_admin.sql` |
+| Mutation | `python -I mut_p06e.py run` (full suite per mutant; files restored and compared) | S1 → `FAIL db/tests/27_second_admin.sql` / `ERROR: not permitted`; S2 → `a request filed after the suspension began is not fulfilled during it (statement succeeded, expected SQLSTATE ACB04)`; S3 → `acceptance is refused while the company is suspended (expected t|fulfilled|invited|true, got f|void|active|false)`; each `restored` |
+| Green | full suite and the four static checks | `ALL DATABASE TESTS PASSED` (35 files); sqlc 132; tenant filter 50/56; audit 31/61/44, 14 platform names; 30 codes PASS |
+| Dependencies | `pnpm audit --prod`; `pnpm audit` | `No known vulnerabilities found`; `8 vulnerabilities found — 4 moderate, 4 high` (F-11, unchanged) |
+| Workflow | js-yaml parse and pin check (`yamlcheck.cjs`) | jobs secrets, dependencies, sast, go; permissions `contents: read`; every `uses` pinned to 40 hex characters; every image pinned by digest; no `secrets.` use |
+| Semgrep rulesets | GET `https://semgrep.dev/c/p/<name>` | javascript, typescript, react, golang, owasp-top-ten, secrets: all 200 |
+| Container scanners | `docker run …` | **Not run**: Docker Desktop not running (KL-26) |
+
+| Step (P06-E, Codex fixes) | Command | Result |
+| --- | --- | --- |
+| CX-P06E-1 | `loopcheck.sh` (the workflow loop on `apps/my api/go.mod`, `tools/go.mod`, `bad/go.mod`) | `[apps/my api]`, `[tools]`, `[bad]`, `status=1` |
+| CX-P06E-2 | test 27 with the during-suspension filing attempt | `PASS db/tests/27_second_admin.sql` |
+| Green | full suite and the four static checks | `ALL DATABASE TESTS PASSED` (35 files); sqlc 132; tenant filter 50/56; audit 31/61/44, 14 platform names; 30 codes PASS |
+
+| Step (P17) | Command | Result |
+| --- | --- | --- |
+| Red | `go test ./...` in `apps/api` before any implementation | setup failed: the contract packages did not exist |
+| Green | `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...` | no files listed; vet clean; 9 packages `ok` |
+| Mutation round 1 | `mut_p17.py` (18 mutants: PKCE, nonce, single-use code, audience, redirect allowlist, header injection, personal correlation, idempotency, checksum, expiry, same-company copy, control characters, backoff, permanent failure, company ID, size, cancellation) | first run: 3 survivors (stolen code without verifier, phone-number correlation, retry backoff) and 3 compile errors; tests strengthened and mutants fixed; second run 18/18 detected |
+| Mutation round 2 | `mut_p17b.py` (20 mutants on `storagelocal`, `ParseKey`, transactional enqueue, delivery states, notifications) | 17 detected, 3 equivalent (B05, B10, B18; IMP-030) |
+| Concurrency | `TestConcurrentRunnersNeverWorkAJobTwice`; mutant without the claim | passes; the mutant gives "20 handler calls for 5 jobs" |
+| Race detector | `go test -race` | not run: needs cgo (KL-29) |
+
+| Step (P17, after reboot and Codex) | Command | Result |
+| --- | --- | --- |
+| Re-check after the 2026-12-09 reboot | `gofmt -l .`, `go vet ./...`, `go test -count=1 ./...` | no files; vet clean; 9 packages `ok` |
+| CX-P17-1 hardening | new suite test "an enqueue into a finished transaction is refused" | passes against the fake |
+| Mutation | fake without the `tx.done` guard in `enqueue` | detected: the new contract test and `TestFinishedTransactionsRefuseJobs` fail; restored, 9 packages `ok` |
+| Database re-check after the reboot | `db/scripts/local-db.sh start`; `db/scripts/test.sh` | `ALL DATABASE TESTS PASSED` (35 files, up/down/up, 100-way concurrency) |
+
+| Step (P10/18) | Command | Result |
+| --- | --- | --- |
+| Environment | Windows 11, Go 1.27.4, Node 26.13.1, pnpm 11.25.0, PostgreSQL 19 on `localhost:54329` (`db/scripts/local-db.sh start`), Chromium from Playwright 1.65.2 | — |
+| Guard red | `go test ./internal/testdb/` before `guard.go` | build failed: `CheckName`, `ErrRefused`, `CheckEndpoint`, `Server` undefined |
+| Guard green | `go test -count=1 ./internal/testdb/` | `ok` |
+| Harness red | `go vet -tags integration ./internal/testdb/` before `testdb.go` | `undefined: testdb.New` |
+| Template | `bash db/scripts/go-test-template.sh` (run twice to prove it can rerun) | `PASS acube_test_go_template ready (version 9)` both times; the first version could not rerun (a template database cannot be dropped), fixed by clearing `IS_TEMPLATE` first |
+| Harness first run | `go test -count=1 -tags integration ./internal/testdb/` | 1 failure: the test assumed FORCE row-level security; the schema enables RLS without FORCE by design (owner functions rely on owner bypass). Test corrected to count fixtures as the owner and expect 0 as unbound `acube_app`; then `ok` |
+| Harness mutation | `mut_testdb.py` M1–M6 plus a compiling M1 | all detected: no privilege re-apply (temporary table allowed), no drop, template name unchecked, loopback check skipped, data-directory prefix match, unanchored name |
+| API client | `pnpm test` in `packages/api-client` | 11 tests pass. Mutation: 5 of 6 detected; C6 (empty-string token sends a header) survived, and DELETE was covered only through PATCH. Tests added for both; C3b and C6 then detected; 13 tests pass. Note: C5 failed at runtime, not on behaviour, and the rotated-token test covers that behaviour |
+| Web harness | `pnpm test` in `apps/web` | 3 tests pass (keyboard form, axe clean, axe catches `label` and `button-name`) |
+| Playwright | `pnpm exec playwright test` | 6 passed (desktop, tablet, mobile × light, dark) |
+| Playwright mutation | unlabelled input and a 3000 px element added to `app/page.tsx`, `--project=mobile-light` | axe caught `label`; the document-width check missed the wide element, because the starter CSS clips with `overflow-x: hidden`. Element-level check added; the mutant then fails with `div [32, 3032]`; page restored, 6 passed |
+| Lint and types | `pnpm lint`, `pnpm check-types`, `check-types` in `packages/api-client` (now including tests) | pass, after ignoring generated Playwright reports in ESLint |
+| Fast tier | `bash scripts/quality.sh fast` | first run: gofmt flagged two files rewritten with CRLF by the mutation script's restore; `gofmt -w`, CRLF scan of every new file clean; then `ALL FAST CHECKS PASSED` |
+| PR tier | `bash scripts/quality.sh pr` | `ALL PR CHECKS PASSED`, exit 0: database suite (`ALL DATABASE TESTS PASSED`), three static SQL checks, Go template and integration tests, `ALL CONTRACT CHECKS PASSED`, production build, Playwright |
+| CX-P1018-1 red | `go test ./internal/testdb/` with the new `LoopbackOnly` table | build failed: `LookupFunc` undefined |
+| CX-P1018-1 green | unit and integration tests, including `TestEveryConnectionUsesTheLoopbackOnlyResolver` | `ok` |
+| CX-P1018-1 mutation | L1–L5: admin connection not pinned, pool not pinned, resolved addresses unchecked, literal resolved, empty answer accepted | all detected |
+| After the fix | `bash scripts/quality.sh fast`; `go test -count=1 -tags integration ./...` | `ALL FAST CHECKS PASSED`; 10 packages `ok`, 0 failures |
+
+| Step (P12) | Command | Result |
+| --- | --- | --- |
+| Guard red (Go) | `go test ./internal/testdb/` with `TestExpectedDataDirOnAGitHubRunner` | FAIL: `ExpectedDataDir() on a runner = "", want "/home/runner/work/_temp/acube-hrms/pgdata19"` |
+| Guard green (Go) | unit and integration tests | `ok` both |
+| Guard red (shell) | self-test before `guard_expected_data_dir` | `command not found`; 2 FAIL |
+| Guard green (shell) | `bash db/scripts/test-db-guard-selftest.sh` | 6 ok, `PASS guard data-directory rule` |
+| Workflow parse and policy | js-yaml load of both workflows, plus a script | both parse; 7 jobs in `ci.yml`; 16 action references, 0 unpinned; `contents: read`; `persist-credentials: false` on every checkout; `gate` needs every job |
+| Change detection | the `changes` logic in bash with 6 file lists | docs-only: none; web page: web; migration: go and db; contract: api; lockfile: all; `apps/web/package.json`: web only |
+| sqlc (new quality step) | `bash db/scripts/check-sqlc.sh` | `PASS sqlc: 132 queries type-check against the migrations` |
+| Fast tier | `bash scripts/quality.sh fast` | `ALL FAST CHECKS PASSED` |
+| actionlint | `go run github.com/rhysd/actionlint/cmd/actionlint@<latest>` | **Not run**: refused by this session's permission settings (KL-33) |
+| CI on GitHub | — | **Not run**: nothing pushed (KL-33) |
+| Codex re-review of P10/18 fixes | read-only | CX-P1018-1 and -2 confirmed fixed; CX-P1018-3 (Low): the resolver-swap test would race with parallel tests; none exist; the test is now marked never-parallel |
+| CX-P12-1 red | `go test ./internal/testdb/` with the narrowed runner table | FAIL: caller-chosen path, trailing slash, self-hosted and missing runner environment were all accepted |
+| CX-P12-1 green | Go unit and integration tests; `bash db/scripts/test-db-guard-selftest.sh` (8 cases) | `ok`; `PASS guard data-directory rule` |
+| After CX-P12 fixes | `bash scripts/quality.sh fast` | `ALL FAST CHECKS PASSED` |
+
+| Step (P07-F F2) | Command | Result |
+| --- | --- | --- |
+| Harness red | `go vet -tags integration ./internal/testdb/` with the fresh-session and `PoolConfig` tests | `undefined: testdb.SessionA` |
+| Harness green | `go test -count=1 -tags integration ./internal/testdb/` | `ok` |
+| Layer red | `go vet ./internal/platform/db/` | `undefined: Tenant` |
+| Layer green | `go test -count=1 ./internal/platform/db/` and `-tags integration` | `ok` both (1 unit, 9 integration tests) |
+| Mutation | D1 no `DISCARD ALL`, D2 Read commits, D3 Write never commits, D4 error commits, D5 panic commits, D6 uppercase token, D7 unknown session runs fn, D8 statement cache on, D9 bind with a literal | 9/9 detected |
+| Architecture | `go test ./internal/archtest/`; probe module importing `pgxpool` and naming `bind_session` | pass; probe fails both rules; probe removed, pass |
+
+| Step (P07-F F1, F3) | Command | Result |
+| --- | --- | --- |
+| httpx red | `go vet ./internal/platform/httpx/` | `undefined: Problem` |
+| httpx green | `go test -count=1 ./internal/platform/httpx/` | `ok` (9 tests) |
+| httpx mutation | H1–H13 (H3 and H12 redone as compiling mutants) | 13/13 detected |
+| config red | `go vet ./internal/platform/config/` | `undefined: Lookup` |
+| config green | `go test -count=1 ./internal/platform/config/` | `ok` (6 tests) |
+| config mutation | C1–C9; C6, C6b–C6g | all detected after two test strengthenings: C6c (raw key bytes were not searched) and C6f and C6g (slog escapes raw bytes, so the test now requires `[REDACTED]`). A mutation-script bug that restored the test file over an edit was found and fixed |
+
+| Step (CX-P07F-1 fixes, F4) | Command | Result |
+| --- | --- | --- |
+| Review fixes red | `go test ./internal/platform/httpx/ ./internal/platform/config/` | httpx: `undefined: HeaderOptions`; config: 5 expected failures (duplicate sslmode, HSTS) |
+| Review fixes green | `go test -count=1 ./internal/platform/...` | all `ok` |
+| Fix mutants | F1–F5 | 5/5 detected |
+| session red | `go vet ./internal/platform/session/` | `undefined: Set` |
+| session green | `go test -count=1 ./internal/platform/session/` | `ok` (6 tests) |
+| session mutation | S1–S10 | 10/10 detected |
+| CSRF key config | red `c.CSRFKey undefined`, then green | `ok` |
+
+| Step (P07-F F5) | Command | Result |
+| --- | --- | --- |
+| server red | `go vet ./internal/platform/server/` | `undefined: Options` |
+| server green | `go test -count=3 ./internal/platform/server/` | `ok` (10 tests, 3 runs). `-race` needs cgo, which is not available locally; CI runs `-race` (not yet run, KL-33) |
+| server mutation | V1–V10 | 9 detected; V10 survived (redundant code, removed) |
+| cmd red, then green | `go test ./cmd/api/` | `ok` |
+| binary smoke | built `cmd/api`, ran on 127.0.0.1:18080 with throwaway keys | live 200; ready 503 `unavailable`; unknown route 404 problem; CSP and Permissions-Policy present; HSTS absent on local HTTP; 0 key occurrences in the log |
+| fast gate | `bash scripts/quality.sh fast` | `ALL FAST CHECKS PASSED` |
+
+| Step (P07-F F6) | Command | Result |
+| --- | --- | --- |
+| identity red | `go vet ./internal/identity/` | `undefined: Service` |
+| identity green | `go test -count=1 ./internal/identity/` | `ok`; SQL MAC and context vectors match on the first run |
+| non-ASCII vectors | Python `hashlib`, and `SELECT app.google_ctx(...)` on PostgreSQL 19 (read-only, test template, UTF-8 file input) | identical: `81c858…5a9e` and `fd3655…4506` |
+| archtest | `go test ./internal/archtest/` | `ok`. The rule first flagged its own search literal; the literal is now split |
+| unit mutation | I1–I13 | all detected after strengthening I8 and I11 |
+| Go to SQL | `go test -tags integration -run TestTheDatabaseAcceptsWhatGoSigns ./internal/identity/` | `ok`; the audience-change mutant fails with "the database refused a Go-signed assertion" |
+
+| Step (P07-F F7) | Command | Result |
+| --- | --- | --- |
+| DB red | `bash db/scripts/test.sh` | test 36: `expected SQLSTATE 42501, got 42883` (function missing) |
+| DB green | `bash db/scripts/test.sh` | `ALL DATABASE TESTS PASSED`, including `PASS 00010 Down refuses a non-test database` and two-connection |
+| test fixes found on the way | a manual run on a throwaway copy `acube_test_dbg`, dropped afterwards | `(f()).*` called the function once per column (test bug); temp tables are refused to runtime roles in suite databases (test now uses `\gset`) |
+| fingerprint | recomputed without the new functions | equals the old pin `223 c04d71b371a3e8534674f50fd7c01bde` |
+| SQL mutants | R1, R2 | both fail test 36 |
+| query checks | `node db/scripts/check-queries.mjs`; `bash db/scripts/check-sqlc.sh` | PASS (50 checked); PASS (133 queries type-check) |
+| Go red, then green | `go test ./internal/platform/ratelimit/` | build failure, then `ok` |
+| Go mutation | L1–L13 | 13/13 detected |
+| template | `bash db/scripts/go-test-template.sh` | `acube_test_go_template ready (version 10)` |
+| integration | `go test -tags integration ./internal/...` | all `ok`. The archtest flagged `pgxpool` in the identity integration test; fixed with an interface, the rule unchanged |
+
+| Step (P07-F F8) | Command | Result |
+| --- | --- | --- |
+| contract rule red | `node openapi/scripts/check-contract.mjs --self-test` | `rules that did not fire on the bad fixture: closed-request-bodies` |
+| contract rule green | self-test; then the real bundle | `all 24 rules fire`; real contract: 1 breach (`Money`), then 0 after closing it |
+| contract suite | `BASE_REF=develop bash openapi/scripts/check.sh` | `ALL CONTRACT CHECKS PASSED`, including oasdiff `PASS breaking-change check against develop` and the new embedded-contract freshness check |
+| boundary red | `go vet ./internal/platform/httpx/ ./internal/contract/` | `undefined: SchemaFunc`, `undefined: Contract` |
+| boundary green | `go test -count=1 ./internal/contract/ ./internal/platform/httpx/` | `ok`. Two test bugs fixed on the way (path-level `parameters`; the stub test's struct target) |
+| mutation | B1b–B7, K1–K6 | all detected except B3 and K5 (dead code, removed) |
+
+| Step (P07-F F9) | Command | Result |
+| --- | --- | --- |
+| generate | `go generate ./internal/api/` (local file GOPROXY, offline) | `api.gen.go` (29,925 lines); `stub.gen.go` (99 stubs) |
+| wiring red | `go vet ./internal/api/` | `undefined: ErrNotImplemented`, `Routes` |
+| wiring green | `go test -count=1 ./internal/api/ ./internal/contract/` | `ok`. The If-Match test was red (422) before the 428 mapping |
+| mutation | W1–W4, M1–M4 | 8/8 detected |
+| freshness | `bash openapi/scripts/check-go-codegen.sh` | `PASS go codegen: api.gen.go and stub.gen.go are current; 99 strict-server operations build in apps/api` |
+| suites | `bash scripts/quality.sh fast`; `BASE_REF=develop bash openapi/scripts/check.sh` | `ALL FAST CHECKS PASSED`; `ALL CONTRACT CHECKS PASSED` |
+
+| Step (IMP-041) | Command | Result |
+| --- | --- | --- |
+| DB red | `bash db/scripts/test.sh` with test 37 | `acube_app cannot read a counter (expected SQLSTATE 42501, got 42883)`: the function did not exist |
+| DB green | `bash db/scripts/test.sh` | `PASS 00011 Down refuses a non-test database`; catalogue fingerprint `226 d2c2263a3702385a5d06896469168f4d`; `ALL DATABASE TESTS PASSED` |
+| install red, then green | test 38 | `No such file or directory`, then `PASS db/tests/38_approved_parameters.sql` |
+| install mutants | P1 overwrite, P2 value, P3 extra key, P4 value in message | 4/4 detected |
+| Go red | `go vet ./internal/platform/ratelimit/` | `undefined: SignInFailedPerAddress`; then `undefined: rateLimitPeekSQL` |
+| Go green | `go test -count=1 ./internal/platform/...`; `go test -count=1 -tags integration ./...` (template v11) | all `ok` |
+| Go mutants | R1–R10 | 10/10 detected |
+| sqlc | `bash db/scripts/check-sqlc.sh` | `PASS sqlc: 134 queries type-check against the migrations` |
+| contract | `BASE_REF=develop bash openapi/scripts/check.sh` | self-test 24 rules (89 breaches); `ALL CONTRACT CHECKS PASSED`; contract mutants C1 and C2 detected |
+
+| Step (P08-F W1) | Command | Result |
+| --- | --- | --- |
+| menu red, then green | `pnpm vitest run features` | import failed; then 8 passed (one test fixture fixed to the real `Scope` enum) |
+| session red, then green | `pnpm vitest run features/session` | import failed; then 5 passed |
+| sidebar | `pnpm vitest run components` | 2 red: no `nav` landmark (a real gap, fixed) and the jsdom ResizeObserver; then green |
+| token drift | `features/theme/tokens.test.ts` | caught an accidental Prettier reformat of `tokens.css`; restored |
+| all unit | `pnpm vitest run` | 25 passed |
+| build | `pnpm build` | routes `/` (dynamic), `/sign-in` (static) |
+| browser, first run | `E2E_SKIP_BUILD=1 CI=1 playwright test` | 14 failed: an ambiguous selector, label-in-name (WCAG 2.5.3) on the account button, and the logo link losing its name when collapsed. All fixed |
+| browser | same | 32 passed, 4 skipped (desktop-only test on narrow viewports) |
+| gate | `bash scripts/quality.sh fast` | `ALL FAST CHECKS PASSED` |

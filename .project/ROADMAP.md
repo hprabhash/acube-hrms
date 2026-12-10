@@ -78,3 +78,34 @@ Billing permissions (BR-PRJ-001, defaults approved 2026-12-06). Prompt 05 record
 4. Authorization is evaluated on permission codes, never role names.
 5. An organization's customized role permissions are respected, for example a role granted `projects.billing.view` can read rates and a role whose grant was revoked cannot.
 6. Tenant isolation is verified for every billing operation: another company's projects, assignments and rates return `404`.
+
+Security foundation (Prompt 06, owner decisions D1 and D2, and the role-delegation decisions of 2026-12-06 and 2026-12-07; design in `docs/security/TENANT_CONTEXT_DESIGN.md`). Prompt 06 builds the database layer. Prompt 07 builds on it, with automated tests:
+
+1. **Tenant requests.** Every tenant request opens a read-write transaction and calls `app.bind_session` first. The data-access layer offers no other way to reach tenant data. The pgx pool resets connections with `DISCARD ALL` and clears its statement cache, or uses describe-exec mode; pool reuse is tested in Go.
+2. **Identity package.** Only the identity package signs assertions. A Go test and a static analyser enforce the boundary. Go and SQL share the assertion and digest test vectors.
+3. **No direct writes.** Credential, role-grant and approval changes go only through the named database functions. No handler is given a table grant.
+4. **Mailer and outbox.** The mailer and the encrypted outbox deliver invitation and reset tokens. No API response contains an invitation or reset token.
+5. **Missing operations.** Contract operations, permission codes and handlers are added for:
+   - role-permission editing;
+   - grant, role-change and account-action approvals;
+   - email change, authenticator reset, unlock and Google unlinking;
+   - invitation revocation;
+   - listing another user's sessions;
+   - the second-admin request.
+
+   Each code is classified as sensitive or not, and given a delegation policy, in its migration. Each needs owner confirmation where the matrix does not cover it.
+6. **Approval screens** show the target's recovery history (actor, action, time, outcome) and the current restricted set. `find_sign_in_account` returns the credential version, and the signer includes it as the `cv` claim. Sign-in and two-step handlers pass the credential versions through unchanged.
+7. **No other paths.** All recovery handlers call `admin_request_account_action`. No alternative recovery or re-invitation path exists. The self-service email confirmation and email-change screens (clearance Step B) use `app_request_email_confirmation`, `app_confirm_email`, `app_request_email_change` and `app_confirm_email_change`, and their contract operations are confirmed with the owner. The final step collects a re-authentication (password or TOTP) and sends it as a `reauth` assertion. Disable and revoke handlers, including bulk handlers and Prompt 09 jobs, pass the initiating actor so that the restricted-actor bar applies. Contract operations are added for containment requests and approvals, company suspension requests (coded reason, internal target reference), the platform suspension-request list and its action and dismiss operations, and clearance-attempt cancellation, each confirmed with the owner.
+8. **Delegation and recovery tests.** Every rule from the delegation and recovery decisions has an HTTP-level test in addition to the database tests:
+   - may-assign subset;
+   - no self-assignment;
+   - last admin;
+   - second approver;
+   - dominance;
+   - branch scope;
+   - recovery approval;
+   - recovery-actor separation;
+   - bootstrap.
+9. **Rate limiting (D7, architecture approved 2026-12-07).** Counters are shared across all API servers; no per-process in-memory counters. Prompt 07 defines the trusted proxy infrastructure explicitly, and derives the client IP only from forwarding headers set by that infrastructure. It never blindly trusts client-supplied forwarding headers. No numeric limit is enforced until the owner approves values. Reads, writes, uploads and exports wait for usage figures, bulk-operation sizes, D8 and D11.
+10. **Approved security parameters.** An owner-run step after the migration inserts the approved values into `app.security_parameters`: `second_admin_request_seconds` 604,800, `second_admin_invitation_seconds` 259,200, and the D22 platform values. Pending keys stay absent. The second-admin invitation and expiry lifecycle (design 11.11, "Expired invitation and the pending account") gets HTTP-level tests alongside P38.
+11. **R-DB10-1.** It is not accepted for production. Acceptance waits for the identity-package signing controls (item 2) to be implemented and independently verified, and for a tested incident response plan.

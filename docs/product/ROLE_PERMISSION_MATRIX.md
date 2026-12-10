@@ -119,6 +119,38 @@ Notes:
 
 Billing rates and income are behind two permissions, `projects.billing.view` and `projects.billing.manage`, which any role can be granted. The defaults shown (finance viewer reads, org admin reads and sets) were approved by the owner on 2026-12-06 (BR-PRJ-001); no other role sees rates unless granted. Like every default in this matrix, each organization can change them (RBAC-003), so authorization checks the permission codes, never role names.
 
+## 5a. Delegation: who may assign roles (approved 2026-12-06)
+
+The matrix above lists **use** permissions: what each role may see and do. Assigning roles is governed separately by **may-assign** rights (ADR-008 amendment 1, `docs/security/TENANT_CONTEXT_DESIGN.md` section 11.5). Both are enforced in PostgreSQL.
+
+- A may-assign right never lets anyone see data or perform an operation.
+- An assigner may grant a role only if they hold may-assign for every permission in it. Otherwise the whole assignment is refused.
+- Nobody changes their own roles.
+- Each organization always keeps at least one active organization-admin-equivalent user. That means `use` of `users.manage` and `access.roles.assign` for **all branches**, plus may-assign for every tenant permission. Branch-limited holders do not count.
+
+| Role            | May-assign rights (default)                     | Use rights                       |
+| --------------- | ----------------------------------------------- | -------------------------------- |
+| `org_admin`     | Every tenant permission                         | Unchanged: the matrix above only |
+| All other roles | None                                            | Unchanged                        |
+
+So a default organization admin can assign the `hr`, `payroll` and `it_admin` roles without being able to see employee records, salary, bank or identity data. Each future tenant permission is added to `org_admin`'s may-assign rights by the migration that introduces it.
+
+
+### Second approver for sensitive roles (approved 2026-12-07)
+
+These permissions are **sensitive**:
+
+- `employees.bank.view`, `employees.bank.manage`;
+- `employees.records.view`, `employees.records.manage`;
+- `employees.documents.view`, `employees.documents.manage`;
+- `projects.billing.view`, `projects.billing.manage`.
+
+Granting a role whose use rights include any of them needs approval from a second organization admin, who is neither the requester nor the person receiving the role. With the defaults above, that means granting `hr`, `org_admin` or `finance_viewer`. Approval is also needed for any change that would make someone an organization admin in effect, or give them may-assign rights for a sensitive permission, whether by a grant, a role edit, combining roles or a bulk change. A company with one admin gains a second only through the platform request process below, which it may repeat whenever it is down to one admin.
+
+A company with one admin cannot approve these grants until it has a second admin. The sole admin can request one, and a platform admin fulfils the request. The person and the role (default `org_admin`) are fixed by the request, and the platform admin cannot see the invitation or any company data.
+
+Role holders can also act only on users whose rights their own may-assign rights cover, and never on themselves. For an admin, or anyone holding sensitive rights, reactivating the account, changing its email, resetting its authenticator or unlinking Google also needs a second admin's approval. Disabling the account and signing it out are immediate. Branch-limited assigners grant only within their own branches.
+
 ## 5. Platform matrix
 
 | Function                                 | platform_admin                 | org_admin         | Others            |

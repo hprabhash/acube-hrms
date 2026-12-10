@@ -25,6 +25,42 @@ Rules for every workflow:
 - **Validation:** prefix letters only, length per `BR-HR-001`; licence count ≥ 0.
 - **Notifications:** invitation email to the first org admin.
 - **Requirements:** PLAT-001, PLAT-002, PLAT-003, PLAT-004. **Decisions:** `BR-PLAT-001` (trial and licence rules).
+- **Security rules (Prompt 06, approved 2026-12-07; ADR-008 amendments 2 and 3):**
+  - The organization gets only the default role set; the platform cannot define roles or permissions.
+  - The invitation link is sent by the mailer and is never shown to the platform administrator.
+  - If the first admin's invitation expires or is lost, a platform administrator can re-issue it, only to the same person, and only while the organization has no active admin. Re-issues are audited and rate limited.
+
+### WF-01a Add a second organization admin to a single-admin organization
+
+- **Actors:** the organization's only admin; a platform administrator; the invited person.
+- **Why:** granting roles that carry sensitive permissions, or making someone an admin, needs a second admin's approval. An organization with one admin cannot give that approval itself.
+- **Main path:**
+  1. The sole admin requests a second admin, giving the person's email and name.
+  2. A platform administrator fulfils the request. They cannot change the person, the role (default org admin) or the organization, and they never see the invitation link or any company data.
+  3. The person accepts the invitation and becomes an org admin, after the system re-checks that the request still holds.
+- **Rules:**
+  - One active request per organization at a time.
+  - The request expires after the approved lifetime (pending, D21).
+  - It can be used again whenever the organization is back to one admin.
+- **Failure:** if anything changed before acceptance (another admin was added, the requester left, or the org admin role was edited), the person's account is activated, but the admin role waits for the normal approval.
+- **Audit:** request, fulfilment, expiry, cancellation and acceptance, in both the platform and the organization audit logs.
+- **Notifications:** the requester and the invited person.
+
+### WF-01b Ask the platform to suspend a company (security containment)
+
+- **Actors:** an organization admin with all-branch admin rights who is restricted for a specific user, after recovering that user's account; a platform administrator.
+- **When it is allowed:** only when the admin cannot contain a hostile or compromised account themselves, and no other organization admin is available to approve the containment. One open request per organization.
+- **Other routes first:** if two or more legitimate admins are all restricted for the affected user, one invites a new admin and another approves; the new admin can disable the affected user. No suspension is needed.
+- **Main path:**
+  1. The admin files the request, choosing the affected user (kept inside the organization) and a reason: "hostile or compromised account" or "other". There is no free text.
+  2. Every organization admin is notified, except the affected user.
+  3. A platform administrator sees only the organization, the reason, the time and the status, and either suspends the organization or dismisses the request. The affected user and the requester never appear in anything the platform sees: lists, audit, notifications or error messages. Before suspending, the system re-checks that the request still qualifies; if it doesn't, the request is dismissed automatically.
+  4. The requester, or another all-branch organization admin who is restricted for the same user, can cancel the request while it is open. The affected user is not notified, cannot see the request and cannot cancel it.
+  5. If the affected user is themselves an admin, the requester first removes that user's roles (immediate), becoming the only admin, and then files a second-admin request (WF-01a) before the suspension request.
+  6. If a second-admin request (WF-01a) was already open before the suspension, the platform may fulfil it during the suspension. Its expiry keeps running during the suspension. The new admin can accept only after reactivation, and can then disable the hostile user.
+- **Effect of suspension:** sign-in is blocked, and any account-recovery clearance in progress must restart after reactivation. Recovery restrictions are kept.
+- **Audit:** in the organization log (requester, affected user, reason) and the platform log (organization, reason, outcome only).
+- **Decision:** ADR-008 amendment 10 (2026-12-07).
 
 ### WF-02 Provision a user and invite
 

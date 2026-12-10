@@ -83,7 +83,7 @@ Every field, file, log and export is classified. The CSV gives each requirement'
 
 | ID      | Requirement                                                                                                                                                                  |
 | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| NFR-001 | WCAG 2.2 AA on every screen in both themes (`docs/reference/design/07-developer-handoff/accessibility.md`). Input border contrast fix needs design sign-off (KNOWN-GAPS C1). |
+| NFR-001 | WCAG 2.2 AA on every screen in both themes (`docs/reference/design-2026-12-08-candidate/07-developer-handoff/accessibility.md`). The input border contrast fix is approved (2026-12-08: `--ac-input` aliases `--ac-muted`). Screen-reader, device, 200% zoom and High Contrast testing are still to be done. |
 | NFR-002 | Responsive layouts per `responsive-behavior.md`: navigation sheet below 900px, cards instead of tables, full-screen drawers on phones.                                       |
 | NFR-003 | Light and dark themes using the approved tokens.                                                                                                                             |
 | NFU-01  | Browser support: the current and previous major versions of Chrome, Edge, Firefox and Safari, including mobile Safari and Chrome on Android (`RECOMMENDATION`).              |

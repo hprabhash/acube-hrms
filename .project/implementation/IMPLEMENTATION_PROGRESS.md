@@ -1,0 +1,28 @@
+# Implementation progress
+
+| Date | Phase / unit | Work | Status | Next |
+| --- | --- | --- | --- | --- |
+| 2026-12-09 | R0 | Baseline inspection; baseline tests run (all pass); records created; roadmap; decisions IMP-001–IMP-008 | Implemented | P06-D unit D1 |
+| 2026-12-09 | P06-D / D1 | Catalogue changes for delegation (test-first); Codex review; findings fixed | Independently reviewed | D2 |
+| 2026-12-09 | P06-D / D2 | Outcome type, refusal recording, revoke, status, sessions dominance, post-lock actor re-check (IMP-010, IMP-011); Codex review (no findings) | Independently reviewed | D3 |
+| 2026-12-09 | P06-D / D3 | Grant with approval: `admin_grant_user_role`, trigger computation, `role_grant_requests`, approve/reject/cancel, invalidation (IMP-012); Codex review assessed | Independently reviewed | D4 |
+| 2026-12-09 | P06-D / D4 | Role-change requests (E8): request/approve/reject/cancel, gating, A8 safety net, invalidation (IMP-013); mutation-tested; Codex review assessed (CX-D4-1 hardened) | Independently reviewed | D5 |
+| 2026-12-09 | P06-D / D5 | Invitations (E9): D5a revocation and the open-invitation index (IMP-014); D5b issue, re-issue and the mailer key store (IMP-015); D5c acceptance re-checks (IMP-016); mutation-tested; Codex reviews assessed | Independently reviewed | D6 |
+| 2026-12-09 | P06-D / D6 | Company creation and bootstrap: D6a company creation and default roles (IMP-017); D6b first-admin re-issue (IMP-018); D6c second administrator (IMP-019); mutation-tested; Codex reviews assessed | Independently reviewed | D7 |
+| 2026-12-09 | P06-D / D7 | Recovery and containment: D7a recovery protection flag (IMP-020); D7b account actions, digests and restrictions (IMP-021); D7c restricted-actor bars (IMP-022); D7d containment with the U-18 decisions and the IMP-002a addendum (IMP-023); D7e clearance Step A (IMP-024); D7f clearance Step B (IMP-025); mutation-tested; Codex reviews assessed | Independently reviewed | D8 |
+| 2026-12-09 | P06-D / D8 | Company suspension: D8a suspend and reactivate with clearance invalidation (IMP-026); D8b suspension requests (IMP-027); mutation-tested; Codex reviews assessed | Independently reviewed | D9 |
+| 2026-12-09 | P06-D / D9 | E10 blocked on P3 (IMP-028, KL-25); D9a completes the Stage D audit catalogue; Codex: no findings | Independently reviewed; E10 Blocked | P06-E |
+| 2026-12-09 | P06-D | Migration 00009 complete for every unblocked item: 35 database test files, every unit mutation-tested and reviewed by Codex | Implemented, tested, independently reviewed (E10 Blocked) | P06-E |
+| 2026-12-09 | P06-E | Prompt 06 documents completed; security workflow written; test 27 coverage added and mutation-tested (IMP-029) | Implemented; independently reviewed (CX-P06E-1 and -2 fixed) | P17 |
+| 2026-12-10 | P17 | Provider contracts, suites, fakes, `storagelocal`, documents (IMP-030); mutation-tested; Codex review assessed (CX-P17-1 hardened); vendor adapters deferred (KL-28) | Independently reviewed | P10/18 |
+| 2026-12-10 | P10/18 | Go integration harness, Vitest (api-client, web), Playwright with axe, turbo test task, `quality.sh`, TEST_DATA, TEST_STRATEGY, QUALITY_DASHBOARD (IMP-031); mutation-tested; PR tier passed; Codex CX-P1018-1 and -2 fixed | Independently reviewed | P12 |
+| 2026-12-10 | P12 | `ci.yml` (7 jobs, SHA-pinned, read-only token, race detector, native PostgreSQL 19), runner rule in both guards, CI_CD.md (IMP-032); Codex CX-P12-1 and -2 fixed | Independently reviewed; **not run on GitHub** (KL-33) | P07-F |
+
+| 2026-12-10 | P07-F | Tenant data layer, config, httpx, session/CSRF, server and `cmd/api`, identity signer and archtest boundary, rate-limit mechanism (migration 00010), r5 §C.2a body boundary with the contract executed at runtime, generated strict-server wiring (IMP-033 to IMP-040) | Test-first with mutation rounds; Codex CX-P07F-1 (3 findings fixed) and CX-P07F-2 (none); fast, DB, integration and contract suites pass | P08-F |
+
+**Current phase:** P08-F (Next.js foundation).
+
+## 2026-12-10: owner answers and the first local commits
+
+- The owner answered A10 to A23 one by one, each time choosing the recommended option (IMP-045). The values are applied and tested; P09 is approved and comes next.
+- The owner authorised local commits only. Seven commits on `security/threat-model`, by area: design reference, database and security, contract, Go backend, web shell, CI and gates, and these records. **Not pushed and not merged**; CI has still never run on GitHub (KL-33).
