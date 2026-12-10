@@ -6,7 +6,7 @@
 
 ## 1. The design system is authoritative
 
-The approved design handoff in `docs/reference/design/` is the source of truth. No installed skill, scanner or agent suggestion overrides it.
+The approved design reference in `docs/reference/design-2026-12-08-candidate/` is the source of truth (candidate r1, approved 2026-12-08, with limitations: `.project/design-handoff-2026-12-08/CANDIDATE_R1_APPROVAL.md`). It is an overlay: a file missing there is inherited from `docs/reference/design-2026-12-08/`. The 2026-12-02 handoff in `docs/reference/design/` is history. No installed skill, scanner or agent suggestion overrides it.
 
 - **Stack:** Next.js App Router, React, Tailwind CSS, shadcn/ui, ReUI, lucide-react and next-themes.
 - **Tokens:** use the semantic `--ac-*` tokens and the shadcn variables mapped onto them in `02-design-system/variables.css`. ACUBE's `--ac-muted` is secondary **text**; shadcn's `--muted` is a **surface**. Never mix them.
@@ -110,7 +110,7 @@ Impeccable is installed for this project. Use it for review, not for restyling:
 
 ## 5. Accessibility baseline
 
-- Meet WCAG 2.2 AA, as set in `docs/reference/design/07-developer-handoff/accessibility.md`.
+- Meet WCAG 2.2 AA, as set in `docs/reference/design-2026-12-08-candidate/07-developer-handoff/accessibility.md`. Focus trapping, focus return and first-error focus must be implemented; the prototypes do not show them.
 - Every control is reachable and usable by keyboard, with a visible focus indicator.
 - Use accessible names, correct roles and announced status changes.
 - Text meets contrast requirements. `--ac-faint` is never used for placeholders.

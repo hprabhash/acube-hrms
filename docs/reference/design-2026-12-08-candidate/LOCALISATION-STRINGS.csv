@@ -1,0 +1,900 @@
+id,screens,kind,english,tamil
+s0001,01-05 01-10 01-11 02-07 02-08 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03 15-06 16-06,UI text,Skip to content,not approved
+s0002,01-05 01-10 01-11 02-07 02-08 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03 15-06 16-06,UI text,ACUBE,not approved
+s0003,01-05 01-10 01-11 02-07 02-08 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03 15-06 16-06,UI text,Employee portal,not approved
+s0004,01-05 01-10 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Workspace,not approved
+s0005,01-05 01-10 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Home,not approved
+s0006,01-05 01-10 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,My profile,not approved
+s0007,01-05 01-10 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Notifications,not approved
+s0008,01-05 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Administration,not approved
+s0009,01-05 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Users & roles,not approved
+s0010,01-05 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Organisation,not approved
+s0011,01-05 01-11 02-08 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Settings,not approved
+s0012,01-05 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Governance,not approved
+s0013,01-05 01-11 02-07 02-08 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03 15-06 16-06,UI text,Audit log,not approved
+s0014,01-05 01-11 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,Reports,not approved
+s0015,01-05 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,sample data,DN,n/a
+s0016,01-05 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,UI text,All branches,not approved
+s0017,01-05 04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-01 15-03,sample data,Divya Natarajan · Org admin,n/a
+s0018,01-05,UI text,Updates that need you or concern you.,not approved
+s0019,01-05 04-04,UI text,All,not approved
+s0020,01-05,UI text,Unread · 3,not approved
+s0021,01-05,UI text,Mark all read,not approved
+s0022,01-05,UI text,A security change needs approval,not approved
+s0023,01-05 04-04,sample data,Grant Payroll to Karthik Raman,n/a
+s0024,01-05,sample data,10:12,n/a
+s0025,01-05,UI text,Unread,not approved
+s0026,01-05,UI text,A security request was decided,not approved
+s0027,01-05,sample data,Finance viewer for Meera Srinivasan was rejected,n/a
+s0028,01-05,UI text,Yesterday,not approved
+s0029,01-05,UI text,A restricted security action was refused,not approved
+s0030,01-05,UI text,An attempt on a recovery-protected account,not approved
+s0031,01-05,sample data,6 Dec,n/a
+s0032,01-05,UI text,Leave approved,not approved
+s0033,01-05,UI text,Your leave on 24 Dec was approved,not approved
+s0034,01-05,sample data,5 Dec,n/a
+s0035,01-05,UI text,Notification preferences,not approved
+s0036,01-05,UI text,Types come from the server; security types await approval,not approved
+s0037,01-05,UI text,Type,not approved
+s0038,01-05,UI text,In app,not approved
+s0039,01-05 16-05,UI text,Email,not approved
+s0040,01-05,UI text,Security alerts,not approved
+s0041,01-05,UI text,Illustrative,not approved
+s0042,01-05,UI text,Leave and approvals,not approved
+s0043,01-05,UI text,State: Empty,not approved
+s0044,01-05,UI text,No notifications yet,not approved
+s0045,01-05,UI text,"Approvals, decisions and security alerts appear here.",not approved
+s0046,01-05,UI text,State: Security titles,not approved
+s0047,01-05,UI text,Illustrative titles,not approved
+s0048,01-05,UI text,"Security notification types and titles are pending the owner's approval (Stage D proposal, section 3).",not approved
+s0049,01-10 04-04,sample data,AJ,n/a
+s0050,01-10 01-11 04-02 04-03 04-08 04-09,sample data,Chennai HQ,n/a
+s0051,01-10,sample data,Anitha Joseph · Employee,n/a
+s0052,01-10,sample data,"Good morning, Anitha",n/a
+s0053,01-10,UI text,Here's what needs you today.,not approved
+s0054,01-10,UI text,Recovery protection is still on,not approved
+s0055,01-10,UI text,"An administrator recovered your account. To finish, verify your email from this session. Until then the administrators who recovered it can't change your account.",not approved
+s0056,01-10,UI text,State: Step 1 complete: attempt started,not approved
+s0057,01-10,UI text,Clearance started,not approved
+s0058,01-10,UI text,"You signed in with a sign-in method you had before the recovery, so a clearance attempt started. You and your company's administrators were told. If this wasn't you, contact an administrator.",not approved
+s0059,01-10,UI text,State: Email unchanged: confirm current address,not approved
+s0060,01-10,UI text,Verify your email,not approved
+s0061,01-10,UI text,Step 2 of 2 · from this signed-in session,not approved
+s0062,01-10,UI text,We'll send a link to,not approved
+s0063,01-10,sample data,anitha.j@ats.example,n/a
+s0064,01-10,UI text,Send verification link,not approved
+s0065,01-10,UI text,Cancel clearance,not approved
+s0066,01-10,UI text,State: Email changed by recovery: new address,not approved
+s0067,01-10,UI text,Choose a new email address,not approved
+s0068,01-10,UI text,Your email was changed during recovery,not approved
+s0069,01-10,UI text,New email address,not approved
+s0070,01-10,UI text,It can't be an address set during recovery.,not approved
+s0071,01-10,UI text,State: Re-authenticate to finish,not approved
+s0072,01-10,UI text,Confirm it's you,not approved
+s0073,01-10,UI text,Opened from the verification link,not approved
+s0074,01-10 01-11 16-05,UI text,Password,not approved
+s0075,01-10,UI text,Your current password,not approved
+s0076,01-10 16-05,UI text,Authenticator code,not approved
+s0077,01-10,UI text,A new 6-digit code,not approved
+s0078,01-10,UI text,Finish clearance,not approved
+s0079,01-10,UI text,State: Cleared,not approved
+s0080,01-10,UI text,Recovery protection cleared,not approved
+s0081,01-10,UI text,Your account is back to normal. The administrators were told.,not approved
+s0082,01-10,UI text,State: Attempt ended,not approved
+s0083,01-10,UI text,This clearance attempt ended,not approved
+s0084,01-10,UI text,"It expired, was cancelled, or something changed, such as a sign-out or a suspension. Sign in again to start a new one.",not approved
+s0085,01-10,UI text,State: Wrong session,not approved
+s0086,01-10,UI text,Finish on the device where you signed in,not approved
+s0087,01-10,UI text,Verification only works from the session that started it.,not approved
+s0088,01-10,UI text,State: No original sign-in methods left,not approved
+s0089,01-10,UI text,Recovery protection can't be cleared with your current sign-in methods,not approved
+s0090,01-10,UI text,Clearing needs a password or Google link and an authenticator you had before the recovery. There is no expiry and no administrator override; your administrators can still help you in other ways.,not approved
+s0091,01-11 04-02 04-08,sample data,KR,n/a
+s0092,01-11,sample data,Karthik Raman · HR,n/a
+s0093,01-11 02-08 04-02 15-01,UI text,Security,not approved
+s0094,01-11,sample data,Karthik Raman · HR executive · Chennai HQ,n/a
+s0095,01-11 02-07 02-08 15-06 16-06,UI text,Overview,not approved
+s0096,01-11,UI text,Bank & IDs,not approved
+s0097,01-11,UI text,Signed-in sessions,not approved
+s0098,01-11,UI text,Device,not approved
+s0099,01-11,UI text,Signed in,not approved
+s0100,01-11,UI text,Last active,not approved
+s0101,01-11,sample data,WC,n/a
+s0102,01-11,sample data,Chrome on Windows,n/a
+s0103,01-11,UI text,This device,not approved
+s0104,01-11,sample data,"8 Dec 2026, 09:02",n/a
+s0105,01-11,UI text,Now,not approved
+s0106,01-11,UI text,Current,not approved
+s0107,01-11,sample data,SA,n/a
+s0108,01-11,sample data,Safari on iPhone,n/a
+s0109,01-11,UI text,Kept signed in,not approved
+s0110,01-11,sample data,"1 Dec 2026, 20:15",n/a
+s0111,01-11,sample data,"7 Dec 2026, 21:40",n/a
+s0112,01-11 16-05,UI text,Sign out,not approved
+s0113,01-11,UI text,Signing out a session ends it at once,not approved
+s0114,01-11 15-01,UI text,Trusted devices,not approved
+s0115,01-11,UI text,Trusted device,not approved
+s0116,01-11,UI text,Trusted on,not approved
+s0117,01-11 02-07,UI text,Expires,not approved
+s0118,01-11,UI text,Skips two-step on this device,not approved
+s0119,01-11,sample data,1 Dec 2026,n/a
+s0120,01-11,sample data,31 Dec 2026,n/a
+s0121,01-11,UI text,Forget,not approved
+s0122,01-11,UI text,State: Admin view of another person's sessions,not approved
+s0123,01-11,UI text,Pending a contract operation,not approved
+s0124,01-11,UI text,Listing someone else's sessions needs an operation and permission the owner hasn't confirmed. Signing them out everywhere already exists.,not approved
+s0125,01-11,sample data,Last changed 4 Nov 2026,n/a
+s0126,01-11,UI text,Change password,not approved
+s0127,01-11,UI text,Changing it signs out your other sessions.,not approved
+s0128,01-11 15-01 16-05,UI text,Two-step verification,not approved
+s0129,01-11,UI text,Required for your role,not approved
+s0130,01-11 02-07 02-08 04-02 04-04 04-07 04-08 04-09,UI text,Status,not approved
+s0131,01-11,UI text,On,not approved
+s0132,01-11,UI text,Authenticator,not approved
+s0133,01-11,sample data,Added 12 Nov 2026,n/a
+s0134,01-11,UI text,Recovery codes,not approved
+s0135,01-11,sample data,8 left,n/a
+s0136,01-11 16-05,UI text,Regenerate recovery codes,not approved
+s0137,01-11,UI text,Remove authenticator,not approved
+s0138,02-07 02-08 15-06 16-06,UI text,Platform,not approved
+s0139,02-07 02-08 15-06 16-06,UI text,Companies,not approved
+s0140,02-07 02-08 15-06 16-06,sample data,RS,n/a
+s0141,02-07 02-08 15-06 16-06,sample data,Ravi Shankar · Platform admin,n/a
+s0142,02-07,UI text,Requests,not approved
+s0143,02-07,UI text,Companies on the platform and the requests that need you. The platform never opens a company's data.,not approved
+s0144,02-07 02-08,UI text,Add company,not approved
+s0145,02-07 02-08,UI text,All companies,not approved
+s0146,02-07 02-08,sample data,24,n/a
+s0147,02-07 02-08,UI text,Second-admin requests,not approved
+s0148,02-07 02-08,UI text,Suspension requests,not approved
+s0149,02-07,UI text,Second-administrator requests,not approved
+s0150,02-07 04-04,UI text,Request,not approved
+s0151,02-07 15-06,UI text,Company,not approved
+s0152,02-07 04-04 04-06,UI text,Requested,not approved
+s0153,02-07,sample data,req-0193a7,n/a
+s0154,02-07 02-08,sample data,TB,n/a
+s0155,02-07 02-08,sample data,Tamil Bytes,n/a
+s0156,02-07,sample data,TBX,n/a
+s0157,02-07,sample data,"5 Dec 2026, 09:30",n/a
+s0158,02-07,sample data,"12 Dec 2026, 09:30",n/a
+s0159,02-07,UI text,Fulfil,not approved
+s0160,02-07,sample data,req-0193a2,n/a
+s0161,02-07,sample data,NS,n/a
+s0162,02-07,sample data,Northstar Labs,n/a
+s0163,02-07,sample data,NSL,n/a
+s0164,02-07,sample data,"2 Dec 2026, 17:05",n/a
+s0165,02-07,sample data,"9 Dec 2026, 17:05",n/a
+s0166,02-07,UI text,Showing 2 of 2 open requests · recipients are never shown,not approved
+s0167,02-07 04-07,UI text,Reason,not approved
+s0168,02-07 04-07,UI text,Hostile or compromised account,not approved
+s0169,02-07,sample data,"7 Dec 2026, 18:20",n/a
+s0170,02-07 04-07,UI text,Open,not approved
+s0171,02-07,UI text,Dismiss,not approved
+s0172,02-07 02-08,UI text,Suspend company,not approved
+s0173,02-07 04-07,UI text,Other,not approved
+s0174,02-07,sample data,"1 Dec 2026, 11:00",n/a
+s0175,02-07,UI text,Dismissed,not approved
+s0176,02-07,UI text,The platform never sees who filed a request or whom it concerns,not approved
+s0177,02-07,UI text,State: Fulfil,not approved
+s0178,02-07,sample data,Fulfil the request for Tamil Bytes?,n/a
+s0179,02-07,UI text,"The company's single administrator asked for a second one. The default org admin role is granted and an invitation, valid for 72 hours, is emailed to the recipient. You won't see the address or the token.",not approved
+s0180,02-07 02-08 04-03 04-04 04-05 04-07 04-08 04-09,UI text,Cancel,not approved
+s0181,02-07,UI text,Fulfil request,not approved
+s0182,02-07,UI text,State: Can't be fulfilled,not approved
+s0183,02-07,UI text,This request can't be fulfilled,not approved
+s0184,02-07,UI text,"It may have expired, the company's administrators may have changed, or you may not be eligible to fulfil it.",not approved
+s0185,02-07,UI text,State: Suspend from a request,not approved
+s0186,02-07,sample data,Suspend Tamil Bytes?,n/a
+s0187,02-07,UI text,Everyone in the company is signed out and can't sign in. Pending recovery clearances are invalidated; recovery restrictions are kept.,not approved
+s0188,02-07,UI text,State: No longer eligible,not approved
+s0189,02-07,UI text,Request dismissed: no longer eligible,not approved
+s0190,02-07,UI text,The conditions changed after it was filed. Nothing was suspended.,not approved
+s0191,02-07,UI text,State: Already decided,not approved
+s0192,02-07 04-04,UI text,This request was already decided,not approved
+s0193,02-07,UI text,Nothing was changed.,not approved
+s0194,02-08,UI text,Companies on the platform. Billing and branding are deferred and not shown.,not approved
+s0195,02-08,UI text,State: Company sheet: security tab,not approved
+s0196,02-08,sample data,TBX · created 28 Nov 2026 · Asia/Kolkata,n/a
+s0197,02-08 04-02,UI text,Active,not approved
+s0198,02-08,UI text,First administrator,not approved
+s0199,02-08,UI text,Invited · not yet accepted,not approved
+s0200,02-08,UI text,Last re-issue,not approved
+s0201,02-08,sample data,"1 Dec 2026, 09:00",n/a
+s0202,02-08,UI text,Re-issue the first administrator's invitation,not approved
+s0203,02-08,UI text,Revokes the open invitation and emails a new one to the same address. Allowed only while no administrator is active.,not approved
+s0204,02-08,UI text,Re-issue invitation,not approved
+s0205,02-08,UI text,State: Too soon to re-issue,not approved
+s0206,02-08,UI text,Re-issue not available yet,not approved
+s0207,02-08,sample data,"Available after 8 Dec 2026, 09:00 (shown from the server; the minimum interval is not decided).",n/a
+s0208,02-08,UI text,State: Re-issue not allowed,not approved
+s0209,02-08,UI text,Re-issue not available,not approved
+s0210,02-08,UI text,"An administrator has already activated their account, so the first administrator's invitation can't be re-issued.",not approved
+s0211,02-08,UI text,State: Suspended company,not approved
+s0212,02-08,UI text,Suspended,not approved
+s0213,02-08,UI text,Since,not approved
+s0214,02-08,sample data,"7 Dec 2026, 19:02",n/a
+s0215,02-08,UI text,Reactivation restores sign-in only,not approved
+s0216,02-08,UI text,Recovery restrictions stay. People who were clearing recovery start again. A second-admin request filed before the suspension can still be fulfilled.,not approved
+s0217,02-08,UI text,Reactivate company,not approved
+s0218,02-08,UI text,State: Add company (no roles chosen here),not approved
+s0219,02-08,UI text,Default roles are copied from the approved set,not approved
+s0220,02-08,UI text,Company name,not approved
+s0221,02-08,UI text,Employee code prefix,not approved
+s0222,02-08,UI text,Time zone,not approved
+s0223,02-08,UI text,First administrator email,not approved
+s0224,02-08,UI text,First administrator name,not approved
+s0225,02-08,UI text,The invitation is emailed. You never see its token.,not approved
+s0226,04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-09,UI text,Grant roles and review security requests. The database checks every change; this screen only shows what you may do.,not approved
+s0227,04-01 04-02 04-03,UI text,Grant role,not approved
+s0228,04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09,UI text,Roles & permissions,not approved
+s0229,04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09,UI text,People,not approved
+s0230,04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09,UI text,Security requests,not approved
+s0231,04-01 04-02 04-03 04-04 04-05 04-06 04-07 04-08 04-09 15-03,UI text,Signed in now,not approved
+s0232,04-01,UI text,Roles,not approved
+s0233,04-01,UI text,Pick a role to see its permissions,not approved
+s0234,04-01,sample data,OA,n/a
+s0235,04-01,sample data,Org admin,n/a
+s0236,04-01,sample data,2 holders · version 3,n/a
+s0237,04-01,UI text,Default,not approved
+s0238,04-01 04-02 04-04 04-08,sample data,HR,n/a
+s0239,04-01,sample data,3 holders · version 4,n/a
+s0240,04-01 04-02 04-04,sample data,PY,n/a
+s0241,04-01 04-02 04-09,sample data,Payroll,n/a
+s0242,04-01,sample data,2 holders · version 2,n/a
+s0243,04-01 04-02,sample data,IT,n/a
+s0244,04-01 04-02,sample data,IT admin,n/a
+s0245,04-01 04-02 04-04,sample data,FV,n/a
+s0246,04-01 04-02,sample data,Finance viewer,n/a
+s0247,04-01,sample data,1 holder · version 1,n/a
+s0248,04-01 04-02,sample data,EM,n/a
+s0249,04-01 04-02,sample data,Employee,n/a
+s0250,04-01,sample data,205 holders · version 1,n/a
+s0251,04-01,UI text,Sensitive role,not approved
+s0252,04-01,sample data,Version 4 · changed 2 Dec 2026 by Divya Natarajan · illustrative composition,n/a
+s0253,04-01 04-08,UI text,Edit permissions,not approved
+s0254,04-01 04-08,UI text,Use and may assign are separate rights,not approved
+s0255,04-01 04-02 04-08,UI text,Use,not approved
+s0256,04-01,UI text,lets holders do the action.,not approved
+s0257,04-01 04-02 04-08,UI text,May assign,not approved
+s0258,04-01,UI text,"lets holders give that permission to others; it never lets them use it. Branch scope belongs to each grant, not to the role.",not approved
+s0259,04-01 04-02 04-08,UI text,Permission code,not approved
+s0260,04-01 04-08,UI text,What it allows,not approved
+s0261,04-01 04-08,UI text,Sensitivity,not approved
+s0262,04-01 04-08,code,employees.directory.view,n/a
+s0263,04-01 04-08,UI text,See the employee directory,not approved
+s0264,04-01 04-02 04-08,code,employees.records.view,n/a
+s0265,04-01 04-08,UI text,View employee records,not approved
+s0266,04-01 04-02 04-08,UI text,Sensitive,not approved
+s0267,04-01 04-02,code,employees.records.manage,n/a
+s0268,04-01,UI text,Edit employee records,not approved
+s0269,04-01 04-02 04-08,code,employees.invitations.create,n/a
+s0270,04-01 04-08,UI text,Invite employees to sign in,not approved
+s0271,04-01,code,organization.structure.view,n/a
+s0272,04-01,UI text,View branches and departments,not approved
+s0273,04-01 04-02 04-08,code,holidays.view,n/a
+s0274,04-01 04-08,UI text,View holiday calendars,not approved
+s0275,04-01 04-02,code,projects.assignments.view,n/a
+s0276,04-01,UI text,View project assignments,not approved
+s0277,04-01,sample data,7 permission codes · sensitive codes need a second approval when granted,n/a
+s0278,04-01,UI text,Codes come from the permission catalogue,not approved
+s0279,04-01,UI text,Changes to this role need approval,not approved
+s0280,04-01,UI text,"Adding a sensitive code, or may assign for a sensitive code, creates a role-change request. Another organization administrator, who holds neither this role nor an approved grant of it waiting for acceptance, must approve it. Removing a code needs no second approval, but still needs may assign for that code and is refused if no active administrator would remain.",not approved
+s0281,04-02 04-04 04-08 15-03,sample data,Karthik Raman,n/a
+s0282,04-02,UI text,Recovery protected,not approved
+s0283,04-02,sample data,ATS-000087 · karthik.r@ats.example · HR executive · Chennai HQ,n/a
+s0284,04-02 04-05,UI text,Sign out everywhere,not approved
+s0285,04-02 04-05,UI text,Disable sign-in,not approved
+s0286,04-02,UI text,Recovery…,not approved
+s0287,04-02,UI text,Access,not approved
+s0288,04-02,UI text,History,not approved
+s0289,04-02,UI text,Effective permissions,not approved
+s0290,04-02,UI text,"Combined from every grant, active or approved but waiting for invitation acceptance. Pending requests give no access.",not approved
+s0291,04-02,UI text,Right,not approved
+s0292,04-02,UI text,Branch scope,not approved
+s0293,04-02,UI text,From,not approved
+s0294,04-02 04-03 04-08 04-09,sample data,Coimbatore,n/a
+s0295,04-02,sample data,"HR, Employee",n/a
+s0296,04-02 04-09,UI text,Grants,not approved
+s0297,04-02,UI text,"Revoking removes access at once and never needs a second approval. It still needs may assign for every code in the role, and is refused if no active administrator would remain.",not approved
+s0298,04-02 04-03 04-04 15-03,UI text,Role,not approved
+s0299,04-02 04-03 04-04 15-03,UI text,Branches,not approved
+s0300,04-02,UI text,Granted or requested,not approved
+s0301,04-02,UI text,Version 4,not approved
+s0302,04-02,sample data,Granted by Divya Natarajan · 12 Nov 2026,n/a
+s0303,04-02 04-09,UI text,Revoke,not approved
+s0304,04-02,UI text,Version 1,not approved
+s0305,04-02,sample data,Granted at activation · 4 Jan 2026,n/a
+s0306,04-02,UI text,Version 2 · sensitive,not approved
+s0307,04-02,UI text,Pending second approval,not approved
+s0308,04-02,sample data,Requested by Divya Natarajan · 7 Dec 2026,n/a
+s0309,04-02,UI text,View request,not approved
+s0310,04-02 04-04,UI text,Rejected,not approved
+s0311,04-02,sample data,Rejected by Arun Prakash · 3 Dec 2026,n/a
+s0312,04-02,UI text,Version 2,not approved
+s0313,04-02,UI text,Revoked,not approved
+s0314,04-02,sample data,Revoked by Divya Natarajan · 1 Dec 2026 (from audit history),n/a
+s0315,04-02,UI text,State: You may act on this person,not approved
+s0316,04-02,UI text,Actions available,not approved
+s0317,04-02,sample data,"You hold may assign for every right Karthik has, across his branches, so you can disable, sign out or revoke.",n/a
+s0318,04-02,UI text,State: Your rights are narrower,not approved
+s0319,04-02,UI text,You can't act on this person,not approved
+s0320,04-02,UI text,You can only act on people whose rights you can assign in full. Ask an administrator with broader rights.,not approved
+s0321,04-02,UI text,State: Viewing your own access,not approved
+s0322,04-02,UI text,You can't change your own access,not approved
+s0323,04-02,UI text,Ask another administrator to grant or revoke your roles.,not approved
+s0324,04-02,UI text,State: Last organization administrator,not approved
+s0325,04-02,sample data,Disable Divya Natarajan's sign-in?,n/a
+s0326,04-02,UI text,This can't be done,not approved
+s0327,04-02,UI text,At least one active organization administrator must remain. Add or approve another administrator first.,not approved
+s0328,04-02,UI text,Close,not approved
+s0329,04-03,UI text,Grant a role,not approved
+s0330,04-03,UI text,"State: Assignable, branch-limited assigner",not approved
+s0331,04-03,sample data,To Karthik Raman · HR executive,n/a
+s0332,04-03,sample data,Not available: your assignment scope is Chennai HQ and Coimbatore,n/a
+s0333,04-03,UI text,Selected branches,not approved
+s0334,04-03,UI text,Only branches inside your assignment scope,not approved
+s0335,04-03,sample data,Madurai is outside your scope,n/a
+s0336,04-03,UI text,Granted immediately,not approved
+s0337,04-03,UI text,"You may assign every permission in this role, and none of them is sensitive.",not approved
+s0338,04-03,UI text,Audited as user.role_granted,not approved
+s0339,04-03,UI text,State: Role contains a code you can't assign,not approved
+s0340,04-03,UI text,This role can't be granted by you.,not approved
+s0341,04-03,UI text,You can't assign this role,not approved
+s0342,04-03,UI text,It includes,not approved
+s0343,04-03 04-08,code,projects.billing.view,n/a
+s0344,04-03,UI text,", which you may not assign. The whole grant is refused; roles are never granted in part.",not approved
+s0345,04-03,UI text,Nothing is saved,not approved
+s0346,04-03,UI text,State: Sensitive role: second approval,not approved
+s0347,04-03,UI text,Your assignment scope is all branches,not approved
+s0348,04-03,UI text,Needs a second approval,not approved
+s0349,04-03,sample data,"This role includes sensitive permissions. Another organization administrator, who is neither you nor Karthik, must approve. Karthik gets no access until then.",n/a
+s0350,04-03,UI text,The request records role version 2,not approved
+s0351,04-03 04-05 04-08,UI text,Request approval,not approved
+s0352,04-03,UI text,"State: Would create an administrator, single-admin company",not approved
+s0353,04-03,sample data,Would make Karthik an organization administrator,n/a
+s0354,04-03,UI text,This needs approval by another organization administrator.,not approved
+s0355,04-03,UI text,No one can approve yet,not approved
+s0356,04-03,UI text,"You are the only active organization administrator, so the request will stay pending until a second administrator exists. See Add a second administrator.",not approved
+s0357,04-03,UI text,No time limit; no bypass,not approved
+s0358,04-03,UI text,State: After requesting,not approved
+s0359,04-03,UI text,Request sent for approval,not approved
+s0360,04-03,sample data,Payroll for Karthik Raman is waiting for a second administrator. You can cancel it from Security requests.,n/a
+s0361,04-04,UI text,Filter,not approved
+s0362,04-04 04-08,UI text,Pending,not approved
+s0363,04-04,UI text,For,not approved
+s0364,04-04 04-08,UI text,Requested by,not approved
+s0365,04-04,sample data,Grant Payroll,n/a
+s0366,04-04,UI text,All branches · version 2 · sensitive,not approved
+s0367,04-04 04-09 15-03,sample data,Divya Natarajan,n/a
+s0368,04-04,sample data,"7 Dec 2026, 10:12",n/a
+s0369,04-04,UI text,Change HR,not approved
+s0370,04-04,UI text,Adds employees.bank.view (use),not approved
+s0371,04-04,UI text,Role: HR,not approved
+s0372,04-04 04-09 15-03,sample data,Arun Prakash,n/a
+s0373,04-04,sample data,"6 Dec 2026, 16:40",n/a
+s0374,04-04,UI text,Reset authenticator,not approved
+s0375,04-04,UI text,Recovery protected · needs approval,not approved
+s0376,04-04 04-05,sample data,அனிதா ஜோசப்,n/a
+s0377,04-04,sample data,(Anitha Joseph),n/a
+s0378,04-04,sample data,"6 Dec 2026, 09:05",n/a
+s0379,04-04,sample data,Grant Finance viewer,n/a
+s0380,04-04,UI text,All branches · version 1,not approved
+s0381,04-04,sample data,Meera Srinivasan,n/a
+s0382,04-04,sample data,"3 Dec 2026, 11:20",n/a
+s0383,04-04,UI text,Grant HR,not approved
+s0384,04-04,UI text,Role changed to version 4,not approved
+s0385,04-04 15-03,sample data,Sanjay Kumar,n/a
+s0386,04-04,sample data,"1 Dec 2026, 15:02",n/a
+s0387,04-04,UI text,Invalidated,not approved
+s0388,04-04,UI text,Showing 1–5 of 5,not approved
+s0389,04-04,UI text,Grant · role change · account action,not approved
+s0390,04-04,UI text,State: You may approve,not approved
+s0391,04-04,sample data,"Requested by Divya Natarajan · 7 Dec 2026, 10:12",n/a
+s0392,04-04 04-09,UI text,Person,not approved
+s0393,04-04,sample data,Karthik Raman · karthik.r@ats.example,n/a
+s0394,04-04,sample data,Payroll · version 2 · sensitive,n/a
+s0395,04-04,UI text,Why approval,not approved
+s0396,04-04,UI text,Gives sensitive use rights,not approved
+s0397,04-04,UI text,Account since request,not approved
+s0398,04-04,UI text,Unchanged,not approved
+s0399,04-04,UI text,Recovery restrictions,not approved
+s0400,04-04,UI text,None,not approved
+s0401,04-04,UI text,Recovery history,not approved
+s0402,04-04,sample data,Email changed by Arun Prakash,n/a
+s0403,04-04,sample data,Approved by Divya Natarajan · 14 Oct 2026,n/a
+s0404,04-04,UI text,Recovery clearance completed,not approved
+s0405,04-04,sample data,By Karthik Raman · 2 Nov 2026,n/a
+s0406,04-04,UI text,Approval binds role version 2,not approved
+s0407,04-04 04-08,UI text,Reject,not approved
+s0408,04-04 04-08,UI text,Approve,not approved
+s0409,04-04,UI text,State: You requested it,not approved
+s0410,04-04,UI text,Waiting for another administrator,not approved
+s0411,04-04,UI text,"You requested this, so you can't approve it. You can cancel it.",not approved
+s0412,04-04 04-06 04-07 04-08,UI text,Cancel request,not approved
+s0413,04-04,UI text,State: You are the person concerned,not approved
+s0414,04-04,UI text,No actions,not approved
+s0415,04-04,UI text,Requests about your own access are decided by other administrators.,not approved
+s0416,04-04,UI text,State: Role changed after the request,not approved
+s0417,04-04,UI text,Request invalidated,not approved
+s0418,04-04,UI text,HR changed from version 3 to version 4 after this request. Ask for a new request if it's still needed.,not approved
+s0419,04-04,UI text,State: Branch-limited administrator,not approved
+s0420,04-04,UI text,You can't approve security requests,not approved
+s0421,04-04,UI text,Only organization administrators with all-branch access can approve.,not approved
+s0422,04-04,UI text,State: Reject,not approved
+s0423,04-04,UI text,Reject this request?,not approved
+s0424,04-04,UI text,Reason (required),not approved
+s0425,04-04,sample data,Payroll access isn't needed for this role,n/a
+s0426,04-04,sample data,41 / 500,n/a
+s0427,04-04,UI text,The reason is required and recorded in the audit log.,not approved
+s0428,04-04,UI text,Reject request,not approved
+s0429,04-04,UI text,State: Already decided by someone else,not approved
+s0430,04-04,UI text,Refresh to see the outcome. Nothing was changed.,not approved
+s0431,04-05,UI text,Recovery,not approved
+s0432,04-05,UI text,State: Protected target: approval needed,not approved
+s0433,04-05,sample data,Recovery for Anitha Joseph,n/a
+s0434,04-05,sample data,· ATS-000112 · Recovery protected,n/a
+s0435,04-05 15-03 15-06,UI text,Action,not approved
+s0436,04-05,UI text,Reactivate sign-in,not approved
+s0437,04-05,UI text,Only for a disabled account,not approved
+s0438,04-05,UI text,Change email address,not approved
+s0439,04-05,UI text,Sets a new address; she verifies it later,not approved
+s0440,04-05,UI text,Reset two-step verification,not approved
+s0441,04-05,UI text,Removes her authenticator and signs her out everywhere,not approved
+s0442,04-05,UI text,Unlink Google account,not approved
+s0443,04-05,UI text,She signs in with a password instead,not approved
+s0444,04-05,UI text,Clear recovery protection,not approved
+s0445,04-05,UI text,"Not available while she is protected now: she holds administrator or sensitive rights, or a request for them is pending. Clearing always needs a second approval",not approved
+s0446,04-05,UI text,Needs approval,not approved
+s0447,04-05,sample data,"Anitha is recovery protected. Another organization administrator, who is neither you nor Anitha, must approve. The approval is bound to her current account state.",n/a
+s0448,04-05,UI text,You become restricted for this account once it runs,not approved
+s0449,04-05,UI text,State: Unprotected target,not approved
+s0450,04-05,UI text,Applies immediately,not approved
+s0451,04-05,sample data,"Sanjay Kumar isn't recovery protected, so this runs now. It's recorded in the audit log, and you become restricted for his account.",n/a
+s0452,04-05,UI text,State: Restricted actor tries a protected action,not approved
+s0453,04-05,sample data,You can't do this for Anitha Joseph,n/a
+s0454,04-05,UI text,"You recovered this account earlier. Until she completes recovery clearance you can't recover it again, approve changes to it, disable it, sign it out or revoke its trusted devices. This attempt was recorded and other administrators were told.",not approved
+s0455,04-05,UI text,State: Restricted actor: containment request,not approved
+s0456,04-05,UI text,Request containment,not approved
+s0457,04-05,sample data,For Anitha Joseph · needs another administrator,n/a
+s0458,04-05,UI text,Actions to request,not approved
+s0459,04-05,UI text,Revoke trusted devices,not approved
+s0460,04-05,UI text,Who can approve,not approved
+s0461,04-05,sample data,"An all-branch organization administrator who is not you, not Anitha and not restricted for her account. Approval runs the actions at once.",n/a
+s0462,04-05,UI text,State: Clearance attempt pending,not approved
+s0463,04-05,UI text,Containment is paused,not approved
+s0464,04-05,sample data,Anitha is completing recovery clearance from a fresh sign-in. Containment requests can't be filed or approved until that attempt ends.,n/a
+s0465,04-05,UI text,State: No eligible approver,not approved
+s0466,04-05,UI text,No other administrator can approve,not approved
+s0467,04-05,UI text,"You can still revoke roles now, add a second administrator, or request a company suspension. There's no bypass.",not approved
+s0468,04-06,UI text,Second administrator,not approved
+s0469,04-06,UI text,Add a second administrator,not approved
+s0470,04-06,UI text,You're the only active organization administrator,not approved
+s0471,04-06,UI text,Why this exists,not approved
+s0472,04-06,UI text,Approvals and recoveries need a second administrator. The platform team checks the request and sends the invitation; they never see the token.,not approved
+s0473,04-06,UI text,Email address,not approved
+s0474,04-06,UI text,Display name,not approved
+s0475,04-06,UI text,"The request expires after 7 days if the platform team hasn't fulfilled it. Once fulfilled, the invitation is valid for 72 hours and can't be extended or re-sent.",not approved
+s0476,04-06 04-07,UI text,Send request,not approved
+s0477,04-06,UI text,Request status,not approved
+s0478,04-06,sample data,"Request opened 2 Dec 2026, 10:00",n/a
+s0479,04-06,sample data,"By Divya Natarajan · 2 Dec 2026, 10:00",n/a
+s0480,04-06,UI text,Fulfilled by the platform team,not approved
+s0481,04-06,sample data,"Invitation sent · 3 Dec 2026, 14:00",n/a
+s0482,04-06,sample data,Waiting for Arun to accept,n/a
+s0483,04-06,sample data,"Invitation expires 6 Dec 2026, 14:00",n/a
+s0484,04-06,sample data,Arun becomes an organization administrator,n/a
+s0485,04-06,UI text,Checked again when he accepts,not approved
+s0486,04-06,UI text,State: Expired before fulfilment,not approved
+s0487,04-06,UI text,Request expired,not approved
+s0488,04-06,UI text,The platform team didn't fulfil it within 7 days. You can send a new request.,not approved
+s0489,04-06,UI text,State: Invitation expired (request void),not approved
+s0490,04-06,UI text,Invitation expired,not approved
+s0491,04-06,sample data,"Arun didn't accept within 72 hours. His pending account can't sign in. You can send a new request, and the same email can be used again.",n/a
+s0492,04-06,UI text,State: Checks failed at acceptance,not approved
+s0493,04-06,sample data,"Arun's account is active, but not as administrator yet",n/a
+s0494,04-06,UI text,"Something changed after the request, so his administrator role became an ordinary request that needs approval.",not approved
+s0495,04-06,UI text,State: Completed,not approved
+s0496,04-06,sample data,Arun Prakash is now an organization administrator,n/a
+s0497,04-06,UI text,The request is complete.,not approved
+s0498,04-06,UI text,State: Not available,not approved
+s0499,04-06,UI text,Only for a single-administrator company,not approved
+s0500,04-06,UI text,"There's already another active organization administrator, or a request is open. Requests can't be filed while the company is suspended.",not approved
+s0501,04-07,UI text,Suspension request,not approved
+s0502,04-07,UI text,State: Request form,not approved
+s0503,04-07,UI text,Request a company suspension?,not approved
+s0504,04-07,sample data,Use this only when no other administrator can approve containment for Anitha Joseph. The platform team decides. Anitha is not told and can't see this request.,n/a
+s0505,04-07,UI text,No other details are collected.,not approved
+s0506,04-07,UI text,State: Open request,not approved
+s0507,04-07,sample data,"Filed 7 Dec 2026, 18:20",n/a
+s0508,04-07,UI text,Concerns,not approved
+s0509,04-07 15-03,sample data,Anitha Joseph,n/a
+s0510,04-07,sample data,"You, or another all-branch administrator restricted for Anitha, can cancel it. Anitha never can.",n/a
+s0511,04-07,UI text,State: Not available: an approver exists,not approved
+s0512,04-07,UI text,Ask an administrator instead,not approved
+s0513,04-07,UI text,"Another all-branch administrator can approve containment, so a suspension request isn't available.",not approved
+s0514,04-07,UI text,State: Already open,not approved
+s0515,04-07,UI text,A request is already open,not approved
+s0516,04-07,UI text,Only one suspension request can be open for the company.,not approved
+s0517,04-07,UI text,State: Decided,not approved
+s0518,04-07,UI text,The platform team decided this request,not approved
+s0519,04-07,UI text,Outcome: dismissed. Nothing was suspended.,not approved
+s0520,04-08,UI text,Edit permissions · HR,not approved
+s0521,04-08,UI text,Default role · 3 holders · version 4,not approved
+s0522,04-08,UI text,"Candidate design. The contract has no role-editing operation and the catalogue has no role-editing permission code (Prompt 07, owner decision). Existing roles only; custom roles are a later decision (ADR-008, D18).",not approved
+s0523,04-08,UI text,Use lets holders do the action. May assign lets holders give that code to others and never lets them use it.,not approved
+s0524,04-08,UI text,This change needs a second approval,not approved
+s0525,04-08,UI text,"It adds a sensitive use right. Another organization administrator must approve: not you, and not anyone who holds HR or has an approved HR grant waiting for acceptance. Until then every holder keeps version 4.",not approved
+s0526,04-08,UI text,HR · permissions,not approved
+s0527,04-08,UI text,"Editing version 4. The request records this version; if the role changes first, it is refused.",not approved
+s0528,04-08,UI text,Permissions in the HR role,not approved
+s0529,04-08,UI text,Change,not approved
+s0530,04-08,UI text,Use: employees.directory.view,not approved
+s0531,04-08,UI text,May assign: employees.directory.view,not approved
+s0532,04-08,UI text,Use: employees.records.view,not approved
+s0533,04-08,UI text,May assign: employees.records.view,not approved
+s0534,04-08,code,employees.bank.view,n/a
+s0535,04-08,UI text,View bank details,not approved
+s0536,04-08,UI text,Use: employees.bank.view,not approved
+s0537,04-08,UI text,May assign: employees.bank.view,not approved
+s0538,04-08,UI text,Added: use,not approved
+s0539,04-08,UI text,Use: employees.invitations.create,not approved
+s0540,04-08,UI text,May assign: employees.invitations.create,not approved
+s0541,04-08,UI text,Use: holidays.view,not approved
+s0542,04-08,UI text,May assign: holidays.view,not approved
+s0543,04-08,UI text,Removed: may assign,not approved
+s0544,04-08,UI text,View project billing,not approved
+s0545,04-08,UI text,Use: projects.billing.view,not approved
+s0546,04-08,UI text,May assign: projects.billing.view,not approved
+s0547,04-08,UI text,You may not assign it,not approved
+s0548,04-08,sample data,2 changes · 1 adds a sensitive use right,n/a
+s0549,04-08,UI text,Codes come from the permission catalogue; new codes can't be typed in,not approved
+s0550,04-08,UI text,Who this affects,not approved
+s0551,04-08,UI text,"Effective permissions after approval, by holder and branch",not approved
+s0552,04-08,UI text,Holders affected by the change,not approved
+s0553,04-08,UI text,Holder,not approved
+s0554,04-08,UI text,Branches (from each grant),not approved
+s0555,04-08,UI text,Gains,not approved
+s0556,04-08,UI text,Loses,not approved
+s0557,04-08,UI text,Active grant,not approved
+s0558,04-08,UI text,use,not approved
+s0559,04-08,UI text,may assign,not approved
+s0560,04-08,sample data,PV,n/a
+s0561,04-08,sample data,Priya Venkatesh,n/a
+s0562,04-08 04-09,sample data,SM,n/a
+s0563,04-08 04-09,sample data,Senthil Murugan,n/a
+s0564,04-08,UI text,"Approved, waiting for invitation acceptance",not approved
+s0565,04-08 04-09,sample data,Madurai,n/a
+s0566,04-08,UI text,Branch scope isn't part of a role,not approved
+s0567,04-08,UI text,Each grant carries its own branches. Editing a role changes what holders can do inside the branches they already have.,not approved
+s0568,04-08,UI text,States,not approved
+s0569,04-08,UI text,"State: Requested, pending approval",not approved
+s0570,04-08,UI text,Change requested,not approved
+s0571,04-08,UI text,"Request for HR version 4 → adds employees.bank.view (use), removes holidays.view (may assign). Holders keep version 4 until it's approved.",not approved
+s0572,04-08,sample data,"Divya Natarajan · 8 Dec 2026, 10:40",n/a
+s0573,04-08,UI text,Bound to,not approved
+s0574,04-08,UI text,HR version 4,not approved
+s0575,04-08,UI text,Can approve,not approved
+s0576,04-08,sample data,Meera Srinivasan (holds neither HR nor an approved HR grant),n/a
+s0577,04-08,UI text,State: Approved and applied,not approved
+s0578,04-08,UI text,Change approved and applied,not approved
+s0579,04-08,UI text,HR is now version 5. Holders got the new permissions at once. Other open requests bound to HR version 4 were invalidated.,not approved
+s0580,04-08,UI text,Approved,not approved
+s0581,04-08,UI text,Approved by,not approved
+s0582,04-08,sample data,"Meera Srinivasan · 8 Dec 2026, 11:05",n/a
+s0583,04-08,UI text,Audit,not approved
+s0584,04-08,UI text,Recorded in the audit log,not approved
+s0585,04-08,UI text,State: Removal only: applied at once,not approved
+s0586,04-08,UI text,Code removed,not approved
+s0587,04-08,UI text,"You removed holidays.view (may assign) only. Removing needs no second approval, so it applied at once as version 5. It still needed may assign for that code, and it would have been refused if no active administrator remained.",not approved
+s0588,04-08,UI text,State: Rejected with reason,not approved
+s0589,04-08,UI text,Change rejected,not approved
+s0590,04-08,sample data,Meera Srinivasan rejected it: “Bank details stay with Payroll.” Nothing changed; HR stays at version 4.,n/a
+s0591,04-08,UI text,State: Refused: stale role version,not approved
+s0592,04-08,UI text,This role changed while you were editing,not approved
+s0593,04-08,UI text,"HR moved from version 4 to version 5 before approval, so your request was invalidated. Open the role again and re-apply your changes.",not approved
+s0594,04-08,UI text,State: Refused: role you hold (D-2),not approved
+s0595,04-08,UI text,You can't edit a role you hold,not approved
+s0596,04-08,UI text,You hold HR. Ask another administrator to change it.,not approved
+s0597,04-08,UI text,State: Refused: code you may not assign (D-8),not approved
+s0598,04-08,UI text,You can't add codes you may not assign,not approved
+s0599,04-08,UI text,"projects.billing.view isn't in your may-assign rights, so its boxes are off. A change that includes it is refused as a whole.",not approved
+s0600,04-08,UI text,State: Refused: last administrator (D-3),not approved
+s0601,04-08,UI text,This change would leave no active administrator,not approved
+s0602,04-08,sample data,Removing users.manage from Org admin would leave the company without an active administrator. Nothing was saved.,n/a
+s0603,04-08,UI text,State: Validation: nothing changed,not approved
+s0604,04-08,UI text,No changes to save,not approved
+s0605,04-08,UI text,Change at least one box. Request approval stays off until then.,not approved
+s0606,04-08,UI text,State: Approver excluded: holds the role,not approved
+s0607,04-08,UI text,You can't approve this change,not approved
+s0608,04-08,UI text,"You hold HR, or an HR grant approved for you is waiting for acceptance. Another organization administrator must decide.",not approved
+s0609,04-08,UI text,State: Tooltip on a disabled control,not approved
+s0610,04-08,UI text,You may not assign projects.billing.view,not approved
+s0611,04-08,UI text,Tooltip specimen: popover tokens in both themes.,not approved
+s0612,04-09,UI text,Invitations,not approved
+s0613,04-09,UI text,"Candidate design. Sending and re-sending use inviteEmployee (employees.invitations.create, branch or all scope). Listing uses people with status Invited. Revoking an invitation has no contract operation or permission code yet (Prompt 07). The expiry is shown only from the server's answer; invitation_max_seconds is undecided.",not approved
+s0614,04-09,UI text,Branch,not approved
+s0615,04-09,UI text,People with an open invitation,not approved
+s0616,04-09,UI text,Invited by,not approved
+s0617,04-09,sample data,senthil.m@ats.example,n/a
+s0618,04-09,UI text,Invited,not approved
+s0619,04-09,UI text,Re-send,not approved
+s0620,04-09,sample data,LK,n/a
+s0621,04-09,sample data,Lakshmi Krishnan,n/a
+s0622,04-09,sample data,lakshmi.krishnan@ats.example,n/a
+s0623,04-09,sample data,JO,n/a
+s0624,04-09,UI text,Jo,not approved
+s0625,04-09,sample data,jo@ats.example,n/a
+s0626,04-09,sample data,3 invited people,n/a
+s0627,04-09,UI text,Listed from people with status Invited,not approved
+s0628,04-09,UI text,State: Send from the employee record,not approved
+s0629,04-09,UI text,Invite to sign in,not approved
+s0630,04-09,sample data,Senthil Murugan · Madurai · from the employee record,n/a
+s0631,04-09,UI text,Work email,not approved
+s0632,04-09,UI text,Comes from the employee record. The employee needs a work email.,not approved
+s0633,04-09,UI text,What happens,not approved
+s0634,04-09,UI text,We create the sign-in account if needed and email a single-use link. The link is never shown here. Roles are granted separately; approved grants are checked again when the invitation is accepted.,not approved
+s0635,04-09,UI text,Audited as user.invited,not approved
+s0636,04-09,UI text,Send invitation,not approved
+s0637,04-09,UI text,State: Sent: expiry from the server,not approved
+s0638,04-09,UI text,Invitation sent,not approved
+s0639,04-09,sample data,"Senthil Murugan can activate the account until 13 Dec 2026, 13:30 (from the server).",n/a
+s0640,04-09,UI text,State: Re-send: revokes the earlier link,not approved
+s0641,04-09,UI text,Re-send the invitation?,not approved
+s0642,04-09,UI text,This revokes the earlier link and emails a new one to,not approved
+s0643,04-09,UI text,. The address can't be changed here.,not approved
+s0644,04-09,UI text,State: Refused: no work email,not approved
+s0645,04-09,UI text,No work email,not approved
+s0646,04-09,UI text,Add a work email to the employee record before inviting.,not approved
+s0647,04-09,UI text,State: Already active,not approved
+s0648,04-09,UI text,Already active,not approved
+s0649,04-09,sample data,"Lakshmi Krishnan already activated an account, so there's nothing to send.",n/a
+s0650,04-09,UI text,State: Refused: scope or dominance,not approved
+s0651,04-09,UI text,You can't re-send this invitation,not approved
+s0652,04-09,sample data,"It's outside your branch scope, or Senthil has rights broader than yours.",n/a
+s0653,04-09,UI text,State: Rate limited,not approved
+s0654,04-09,UI text,Too many requests,not approved
+s0655,04-09,UI text,Wait a moment and try again.,not approved
+s0656,04-09,UI text,State: Accepted: grants checked again,not approved
+s0657,04-09,UI text,Accepted,not approved
+s0658,04-09,sample data,"Senthil Murugan activated the account · 9 Dec 2026, 09:12",n/a
+s0659,04-09,UI text,HR executive: active,not approved
+s0660,04-09,UI text,"Was approved, then failed the acceptance check; a new pending request was created",not approved
+s0661,04-09,UI text,Some grants were checked again,not approved
+s0662,04-09,UI text,At acceptance every grant is checked again. A sensitive grant that no longer passes becomes a new pending request; other failed grants are removed and the administrators are told.,not approved
+s0663,04-09,UI text,State: Invalidated link,not approved
+s0664,04-09,UI text,The earlier link no longer works,not approved
+s0665,04-09,UI text,"Links stop working when they expire, are used, are re-sent, or when the company is suspended. The person sees the expired-link message.",not approved
+s0666,04-09,UI text,State: Revoke: pending decision,not approved
+s0667,04-09,UI text,Revoke without re-sending,not approved
+s0668,04-09,UI text,"Not available yet: there is no contract operation or permission code. Until then, disable the account from the person's page if access must stop.",not approved
+s0669,15-01,sample data,Security settings for Acubetech Solutions.,n/a
+s0670,15-01,UI text,Discard,not approved
+s0671,15-01,UI text,Save changes,not approved
+s0672,15-01,UI text,"Candidate coverage of approved settings only: the BR-SEC-001 security settings in getOrganizationSettings and updateOrganizationSettings. Values shown are the approved defaults. Company profile, branding, formats, payroll, attendance, notifications and IP allow-list sections are not designed here: they have no approved rules or contract operations (IP allow-list, tenant branding, billing and Aadhaar are deferred). The minimums a company can't go below are pending.",not approved
+s0673,15-01,UI text,Passwords,not approved
+s0674,15-01,UI text,Applies when a password is next set,not approved
+s0675,15-01,UI text,Minimum length,not approved
+s0676,15-01,UI text,characters,not approved
+s0677,15-01,sample data,12 to 128. Passwords also need 3 of 4 character classes and can't be the email (fixed).,n/a
+s0678,15-01,UI text,Sign-in lockout,not approved
+s0679,15-01,UI text,Counts failed attempts per email or employee ID,not approved
+s0680,15-01,UI text,Failed attempts,not approved
+s0681,15-01,UI text,attempts,not approved
+s0682,15-01,UI text,Within,not approved
+s0683,15-01,UI text,minutes,not approved
+s0684,15-01,UI text,Lock for,not approved
+s0685,15-01,UI text,"Required for org admin, HR and payroll (fixed policy)",not approved
+s0686,15-01,UI text,Wrong codes allowed,not approved
+s0687,15-01,UI text,codes,not approved
+s0688,15-01,UI text,Sessions,not approved
+s0689,15-01,UI text,Applies to new sign-ins and sessions,not approved
+s0690,15-01,UI text,"Idle limit, privileged roles",not approved
+s0691,15-01,UI text,"Idle limit, other roles",not approved
+s0692,15-01 16-05,UI text,Absolute limit,not approved
+s0693,15-01,UI text,hours,not approved
+s0694,15-01,UI text,Keep me signed in,not approved
+s0695,15-01,UI text,days,not approved
+s0696,15-01,sample data,0 turns it off. Not offered to privileged roles.,n/a
+s0697,15-01,sample data,"Last changed 5 Dec 2026, 05:30 · changes are audited as organization.settings_updated",n/a
+s0698,15-01,UI text,State: Field error,not approved
+s0699,15-01,UI text,Enter a number from 12 to 128.,not approved
+s0700,15-01,UI text,State: Error summary on save,not approved
+s0701,15-01,sample data,2 fields need attention,n/a
+s0702,15-01,UI text,"Fix the highlighted fields, then save.",not approved
+s0703,15-01,UI text,State: Saved,not approved
+s0704,15-01,UI text,Settings saved,not approved
+s0705,15-01,UI text,They apply to new sign-ins and sessions.,not approved
+s0706,15-01,UI text,State: Refused: changed by someone else,not approved
+s0707,15-01,UI text,Someone else changed these settings,not approved
+s0708,15-01,sample data,"Divya Natarajan saved changes at 10:42. Reload to see them, then make your changes again.",n/a
+s0709,15-01,UI text,State: View only (organization.settings.view),not approved
+s0710,15-01,UI text,View only,not approved
+s0711,15-01,UI text,You can see these settings but not change them.,not approved
+s0712,15-01,UI text,State: Leaving with unsaved changes,not approved
+s0713,15-01,UI text,Leave without saving?,not approved
+s0714,15-01,UI text,Your changes to the security settings will be lost.,not approved
+s0715,15-01,UI text,Stay,not approved
+s0716,15-01,UI text,Leave,not approved
+s0717,15-03,sample data,Every security and administrative change in Acubetech Solutions.,n/a
+s0718,15-03,UI text,Events,not approved
+s0719,15-03,UI text,Actor,not approved
+s0720,15-03 15-06,UI text,Date,not approved
+s0721,15-03,UI text,Export,not approved
+s0722,15-03,UI text,Audit events,not approved
+s0723,15-03 15-06,UI text,Time,not approved
+s0724,15-03,UI text,Target,not approved
+s0725,15-03,UI text,Request ID,not approved
+s0726,15-03,sample data,"8 Dec 2026, 10:12:04",n/a
+s0727,15-03,UI text,User,not approved
+s0728,15-03,code,user.role_granted,n/a
+s0729,15-03,sample data,Karthik Raman · People manager,n/a
+s0730,15-03,sample data,req_7Hk2p9,n/a
+s0731,15-03,sample data,"8 Dec 2026, 09:58:41",n/a
+s0732,15-03,UI text,Unauthenticated,not approved
+s0733,15-03,UI text,"No user, no address",not approved
+s0734,15-03,code,auth.sign_in_failed,n/a
+s0735,15-03,UI text,An account in this company,not approved
+s0736,15-03,sample data,req_7Hj0aa,n/a
+s0737,15-03,sample data,"7 Dec 2026, 18:20:13",n/a
+s0738,15-03,sample data,AP,n/a
+s0739,15-03,UI text,Company suspension requested,not approved
+s0740,15-03 15-06,UI text,name pending,not approved
+s0741,15-03,sample data,req_7Gz81Q,n/a
+s0742,15-03,sample data,"7 Dec 2026, 16:02:55",n/a
+s0743,15-03,sample data,SY,n/a
+s0744,15-03,UI text,System,not approved
+s0745,15-03,UI text,Database,not approved
+s0746,15-03,code,user.sessions_revoked,n/a
+s0747,15-03,sample data,"6 Dec 2026, 11:47:30",n/a
+s0748,15-03,code,branch.created,n/a
+s0749,15-03,sample data,Madurai (MDU),n/a
+s0750,15-03,sample data,req_7Fq3Ld,n/a
+s0751,15-03,UI text,"Showing 1–5 of 1,284",not approved
+s0752,15-03,UI text,Audit records can't be edited or deleted,not approved
+s0753,15-03,UI text,State: Event detail,not approved
+s0754,15-03,sample data,"8 Dec 2026, 10:12:04 · database time",n/a
+s0755,15-03,sample data,Divya Natarajan (user),n/a
+s0756,15-03,sample data,People manager · version 2,n/a
+s0757,15-03,sample data,"Chennai HQ, Coimbatore",n/a
+s0758,15-03,UI text,Address,not approved
+s0759,15-03,UI text,Recorded from the trusted proxy (Prompt 07),not approved
+s0760,15-03,UI text,No secrets are recorded,not approved
+s0761,15-03,UI text,"Tokens, passwords, codes and hashes never appear in audit details.",not approved
+s0762,15-03,UI text,State: Unauthenticated event,not approved
+s0763,15-03,UI text,Unauthenticated actor,not approved
+s0764,15-03,UI text,Failed sign-ins are recorded without a user. No IP address is recorded until the trusted-proxy rules exist. Attempts on unknown accounts can't be recorded here because they belong to no company.,not approved
+s0765,15-03,UI text,State: Loading,not approved
+s0766,15-03,UI text,"State: Filtered, nothing found",not approved
+s0767,15-03,UI text,No events match these filters,not approved
+s0768,15-03,UI text,Clear filters,not approved
+s0769,15-06,UI text,Platform audit log,not approved
+s0770,15-06,UI text,Actions taken by platform administrators.,not approved
+s0771,15-06,UI text,Admin,not approved
+s0772,15-06,UI text,Platform admin,not approved
+s0773,15-06,UI text,Outcome,not approved
+s0774,15-06,sample data,"8 Dec 2026, 11:03:10",n/a
+s0775,15-06,sample data,Ravi Shankar,n/a
+s0776,15-06,code,platform.tenant_created,n/a
+s0777,15-06,sample data,Tamil Bytes (TBX),n/a
+s0778,15-06,UI text,Done,not approved
+s0779,15-06,sample data,"7 Dec 2026, 19:02:44",n/a
+s0780,15-06,code,platform.tenant_suspended,n/a
+s0781,15-06,sample data,"7 Dec 2026, 19:01:58",n/a
+s0782,15-06,UI text,Suspension request actioned,not approved
+s0783,15-06,sample data,"7 Dec 2026, 08:55:12",n/a
+s0784,15-06,UI text,Unknown,not approved
+s0785,15-06,UI text,Failed sign-in,not approved
+s0786,15-06,code,platform.sign_in_failed,n/a
+s0787,15-06,UI text,Refused,not approved
+s0788,15-06,UI text,Platform events never name a company's users,not approved
+s0789,16-03 16-04 16-05,UI text,ACUBE HRMS,not approved
+s0790,16-03,UI text,Welcome to ACUBE,not approved
+s0791,16-03,UI text,Accepting your invitation activates your account in one step.,not approved
+s0792,16-03,UI text,State: Accept: password or Google,not approved
+s0793,16-03,sample data,Join Acubetech Solutions,n/a
+s0794,16-03,UI text,Invitation for,not approved
+s0795,16-03,sample data,karthik.r@ats.example,n/a
+s0796,16-03,sample data,"· expires 10 Dec 2026, 14:00",n/a
+s0797,16-03,UI text,"Company name, email and expiry come from the invitation link (inspectInvitation); nothing is shown before the link is checked.",not approved
+s0798,16-03,UI text,Continue with Google,not approved
+s0799,16-03,UI text,or set a password,not approved
+s0800,16-03 16-04,UI text,New password,not approved
+s0801,16-03 16-04,UI text,"At least 12 characters, with 3 of: lowercase, uppercase, number, symbol. Not your email.",not approved
+s0802,16-03 16-04,UI text,Confirm password,not approved
+s0803,16-03,UI text,Activate account,not approved
+s0804,16-03,UI text,The link works once. Activating signs you in.,not approved
+s0805,16-03,UI text,State: Privileged role: two-step enrolment,not approved
+s0806,16-03,UI text,Set up two-step verification,not approved
+s0807,16-03,UI text,"Your role needs it before you can use administrator, HR or payroll features.",not approved
+s0808,16-03 16-05,UI text,QR code,not approved
+s0809,16-03 16-05,UI text,Or enter this key,not approved
+s0810,16-03,sample data,JBSW Y3DP EHPK 3PXP,n/a
+s0811,16-03 16-05,sample data,6-digit code from your authenticator app,n/a
+s0812,16-03,UI text,Verify and continue,not approved
+s0813,16-03,UI text,State: Recovery codes,not approved
+s0814,16-03,UI text,Save your recovery codes,not approved
+s0815,16-03,UI text,Each code works once if you lose your authenticator. They are shown only now.,not approved
+s0816,16-03,sample data,7f3a-91c2-4be0-1d55,n/a
+s0817,16-03,sample data,c08e-2a71-9f34-6b12,n/a
+s0818,16-03,sample data,e5d1-0c9a-37f8-a420,n/a
+s0819,16-03,sample data,19b6-f2e3-8c07-5d91,n/a
+s0820,16-03,sample data,a4c7-63e0-1f2b-9d38,n/a
+s0821,16-03,sample data,2e90-b5d4-7a16-c3f0,n/a
+s0822,16-03,sample data,+ 4 more,n/a
+s0823,16-03,UI text,I've saved them,not approved
+s0824,16-03,UI text,Illustrative codes.,not approved
+s0825,16-03,UI text,"State: Expired, used or invalid link",not approved
+s0826,16-03,UI text,This invitation link can't be used,not approved
+s0827,16-03,UI text,"It may have expired or already been used, or the company may be suspended. Ask your HR team to send a new invitation.",not approved
+s0828,16-04,UI text,Forgot your password?,not approved
+s0829,16-04,UI text,We email a single-use link. We never say whether an account exists.,not approved
+s0830,16-04,UI text,State: Request,not approved
+s0831,16-04,UI text,Reset your password,not approved
+s0832,16-04,UI text,Enter your work email or employee ID.,not approved
+s0833,16-04,UI text,Email or employee ID,not approved
+s0834,16-04,UI text,Send reset link,not approved
+s0835,16-04,UI text,Back to sign in,not approved
+s0836,16-04,UI text,State: Generic confirmation,not approved
+s0837,16-04,UI text,Check your email,not approved
+s0838,16-04,UI text,"If an active account matches, we've sent a link to its email address. The link works once.",not approved
+s0839,16-04,UI text,State: Set password from the link,not approved
+s0840,16-04,UI text,Choose a new password,not approved
+s0841,16-04,UI text,You'll be signed out on every device.,not approved
+s0842,16-04,UI text,Set password,not approved
+s0843,16-04,UI text,State: Expired or used link,not approved
+s0844,16-04,UI text,This reset link can't be used,not approved
+s0845,16-04,UI text,It may have expired or already been used. Request a new link.,not approved
+s0846,16-04,UI text,State: Done,not approved
+s0847,16-04,UI text,Password changed,not approved
+s0848,16-04,UI text,Sign in with your new password.,not approved
+s0849,16-04 16-05,UI text,Sign in,not approved
+s0850,16-05,UI text,ACUBE platform,not approved
+s0851,16-05,UI text,Platform administrators manage companies. They never see company data.,not approved
+s0852,16-05,UI text,State: Sign in,not approved
+s0853,16-05,UI text,Platform sign-in,not approved
+s0854,16-05,UI text,For ACUBE platform administrators only. Company users sign in on their own page.,not approved
+s0855,16-05,UI text,"No Google sign-in, no ""keep me signed in"", no trusted devices.",not approved
+s0856,16-05,UI text,State: Two-step verification,not approved
+s0857,16-05,UI text,Enter the 6-digit code from your authenticator app.,not approved
+s0858,16-05,UI text,Verify,not approved
+s0859,16-05,UI text,Use a recovery code instead,not approved
+s0860,16-05,UI text,"Until you verify, this session can only sign out.",not approved
+s0861,16-05,UI text,State: First set-up: authenticator enrolment,not approved
+s0862,16-05,UI text,Set up your authenticator,not approved
+s0863,16-05,UI text,Required before you can use the platform.,not approved
+s0864,16-05,UI text,Enrolment code,not approved
+s0865,16-05,UI text,From the operator who created your account. Needed only for the first set-up.,not approved
+s0866,16-05,sample data,KRUG S4ZA NFXG 2YLB,n/a
+s0867,16-05,UI text,Confirm and continue,not approved
+s0868,16-05,UI text,The design requires the enrolment code (v16 11.6); startPlatformTotpEnrolment doesn't accept it yet: contract gap.,not approved
+s0869,16-05,UI text,State: Failed: wrong email or password,not approved
+s0870,16-05,UI text,Email or password is incorrect,not approved
+s0871,16-05,UI text,Check them and try again.,not approved
+s0872,16-05,UI text,State: Failed: sign-in locked,not approved
+s0873,16-05,UI text,Sign-in is locked for 15 minutes,not approved
+s0874,16-05,UI text,"After 5 failed attempts in 15 minutes, sign-in pauses. Try again later.",not approved
+s0875,16-05,UI text,State: Failed: wrong code,not approved
+s0876,16-05,UI text,That code didn't work,not approved
+s0877,16-05,sample data,2 attempts left.,n/a
+s0878,16-05,UI text,State: Failed: verification locked,not approved
+s0879,16-05,UI text,Verification is locked for 15 minutes,not approved
+s0880,16-05,UI text,"After 3 wrong codes, verification pauses. Sign out and try again later.",not approved
+s0881,16-05,UI text,State: Signed out: idle or absolute limit,not approved
+s0882,16-05,UI text,You've been signed out,not approved
+s0883,16-05,UI text,"Platform sessions end after 30 minutes without activity, and always after 12 hours. Sign in again.",not approved
+s0884,16-05,UI text,State: Session revoked,not approved
+s0885,16-05,UI text,Your session ended,not approved
+s0886,16-05,UI text,"It was revoked, or your account was changed. Sign in again.",not approved
+s0887,16-05,UI text,State: Session security (after verification),not approved
+s0888,16-05,UI text,Signed in as,not approved
+s0889,16-05,sample data,Ravi Shankar · ravi.shankar@acube.example,n/a
+s0890,16-05,UI text,Two-step,not approved
+s0891,16-05,UI text,Verified,not approved
+s0892,16-05,UI text,Idle limit,not approved
+s0893,16-05,UI text,Ends at 15:40 without activity,not approved
+s0894,16-05,UI text,Ends at 22:10,not approved
+s0895,16-06,UI text,Signed in and verified.,not approved
+s0896,16-06,UI text,Navigation stays platform-only. There is no tenant-data access and no view-as.,not approved
+s0897,16-06,UI text,Platform-only navigation,not approved
+s0898,16-06,UI text,What a verified platform administrator sees,not approved
+s0899,16-06,UI text,"Overview · Companies · Audit log. Nothing else: no company employees, records, payroll or view-as.",not approved

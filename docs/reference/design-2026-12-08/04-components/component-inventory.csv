@@ -1,0 +1,55 @@
+component,variants,size_px,shadcn_reui_primitive,implementation,used_in
+Button,primary/secondary/ghost/destructive/link,sm 28 / default 32 / lg 40 / icon 32,shadcn Button,Restyle only,All
+Icon button,ghost/secondary,32×32 (44 hit area <900px),shadcn Button size=icon + Tooltip,Restyle only,All
+Input,default/icon/currency/mono,36,shadcn Input,Restyle only,"Forms, drawers, editors"
+Textarea,default,min 3 rows,shadcn Textarea,Restyle only,Forms
+Select,default/toolbar,36 (32 in toolbars),shadcn Select,Restyle only,"Forms, filters"
+Combobox,searchable,36,shadcn Command + Popover,Compose,Employee/project/bank pickers
+Date picker,single/range,"36 trigger, 280 popover",shadcn Calendar + Popover (or ReUI date picker),Compose,"Leave, attendance, payroll"
+Time picker,24h 15-min,36,ReUI time field or Input type=time,Compose,"Attendance corrections, shifts"
+Checkbox,default/indeterminate,16,shadcn Checkbox,Restyle only,"Tables, forms"
+Radio card,default/selected,min 44,shadcn RadioGroup,Compose,"Pay schedule, options"
+Switch,off/on/disabled,40×22,shadcn Switch,Restyle to spec,"Settings, forms"
+Segmented control,single,32,shadcn ToggleGroup,Restyle,"Month pickers, view switches"
+Tabs,underline/with count,40 (36 in sheets),shadcn Tabs,Restyle,Most pages
+Card,default/kpi/hero/feature/employee,radius 10,shadcn Card,Restyle,All
+KPI strip,4-up,auto-fit 220px,shadcn Card ×4,Compose,"Dashboards, list pages"
+Data table,"table/card view, grouped, selectable",row 44–52,shadcn Table + TanStack Table (ReUI data grid if adopted),"Custom composite (toolbar, sticky, footer, selection bar)",All list pages
+Table toolbar,search/filter/sort/group + status tabs + view toggle,32–34,"Input, Popover, DropdownMenu, ToggleGroup",Custom composite,All list pages
+Filter chips,"removable, anchored value popover",26,Badge + Popover,Compose,List pages
+Selection bar,floating bottom-centre,48,"custom using Button, DropdownMenu",Custom,List pages with bulk actions
+Pagination footer,sticky docked,48,shadcn Pagination,Custom docking CSS,List pages
+Badge / status pill,ok/warn/err/info/pri/neu,22,shadcn Badge,Restyle,All
+Count badge,nav/tab,18,shadcn Badge,Restyle,"Sidebar, tabs"
+Avatar,28/32/40/96 + presence,—,shadcn Avatar,Restyle,All
+Tooltip,default/collapsed-sidebar cover,—,shadcn Tooltip,Custom variant for collapsed sidebar,All
+Toast,loading/success/error with actions,max 380w,shadcn Sonner,Configure,All async actions
+Alert / note,info/warn/error/success,—,shadcn Alert,Restyle,Inline notices
+Dialog,content,max 480–560,shadcn Dialog,Restyle,"Confirmations, forms"
+Confirmation dialog,default/destructive,max 480,shadcn AlertDialog,Restyle,"Submit, delete, release"
+Drawer (form),"right, 480",full height −24,shadcn Sheet side=right,Restyle + form layout,Create/edit forms
+Preview sheet,"right, 480, prev/next footer",full height −24,shadcn Sheet side=right + Tabs,Custom composite,Record previews
+Breadcrumb,header,—,shadcn Breadcrumb,Restyle,Header
+Dropdown menu,actions/user/branch,items 32,shadcn DropdownMenu,Restyle,All
+Command palette,Ctrl/⌘K,560w,shadcn CommandDialog,Compose,Global
+Sidebar,expanded 256 / collapsed 64,full height,shadcn Sidebar collapsible=icon,Restyle + collapsed tooltip,Shell
+Mobile navigation,sheet from left,full height,shadcn Sheet side=left + Sidebar content,"Compose (specified, not drawn)",Shell <900px
+Header,sticky,min 60,"custom with Breadcrumb, Input, Button, DropdownMenu",Custom composite,Shell
+Charts,donut/ring/bars/stacked/area/heatmap,—,shadcn Chart (Recharts),Compose; heatmap custom,"Dashboards, reports"
+Stepper,6-step run,56,custom,Custom,Payroll run
+Timeline,done/now/todo/fail,—,custom list,Custom (simple),"Sheets, claims, exits"
+Progress bar,default/warning/complete,5–6,shadcn Progress,Restyle,"Limits, utilisation"
+Empty state,icon/title/text/action,—,custom,Custom (simple),All lists
+Skeleton,rows/cards,—,shadcn Skeleton,Restyle,Loading
+Org chart,pan/zoom/minimap,canvas,React Flow (or custom SVG),Custom,Organisation
+Masked secret field,reveal/copy with audit,32 row,Input + Button,Custom (simple),"Learning, bank IDs"
+PDF/letter preview,paper preview,max 640w,custom,Custom,Payroll settings templates
+Week day strip,7 days with hours,—,ToggleGroup,Compose,Timesheet (desktop + mobile)
+Page header card,with stats / with tabs / profile hero,—,shadcn Card + Tabs,Compose,All pages
+Stats strip,inline / standalone card,cells 4 (2×2 <1100px),Compose (Card),Compose,All pages
+Boxed table,boxed / edge-to-edge,—,Card + TanStack Table,Compose,All list pages
+Panel,default,—,shadcn Card,Compose,Side cards & lists
+Section navigator,vertical / horizontal <1100px,250px,Compose (Button list),Compose,Tax declaration
+Option card,radio,—,RadioGroup + Card,Compose,Declarations; tax regime
+Upload drop zone,empty / file chip,—,Input type=file + Card,Compose,Proofs; documents
+Range slider,default,6px track / 18px thumb,shadcn Slider,Restyle only,Loan planner

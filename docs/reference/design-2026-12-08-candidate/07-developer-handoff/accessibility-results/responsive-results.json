@@ -1,0 +1,882 @@
+[
+ {
+  "page": "01-05_notifications-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.54",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.50",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "zz-worst-case-04-02-04-04.html",
+  "width": 320,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 3,
+  "tamilMinLineHeight": "1.47",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "01-05_notifications-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.54",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.50",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "zz-worst-case-04-02-04-04.html",
+  "width": 390,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 3,
+  "tamilMinLineHeight": "1.47",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "01-05_notifications-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.54",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.50",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "zz-worst-case-04-02-04-04.html",
+  "width": 768,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 3,
+  "tamilMinLineHeight": "1.47",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "01-05_notifications-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.54",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 1,
+  "tamilMinLineHeight": "1.50",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 0,
+  "tamilMinLineHeight": null,
+  "tamilFont": null
+ },
+ {
+  "page": "zz-worst-case-04-02-04-04.html",
+  "width": 1440,
+  "pageOverflow": false,
+  "over": [],
+  "small": [],
+  "tamil": 3,
+  "tamilMinLineHeight": "1.47",
+  "tamilFont": "Inter, \"Noto Sans Tamil\", system-ui, -apple-system, \"Segoe UI\", sans-serif"
+ }
+]

@@ -1,0 +1,590 @@
+[
+ {
+  "page": "01-05_notifications-c1.html",
+  "theme": "light",
+  "tabStops": 17,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 2,
+   "header": 2
+  },
+  "live": 0,
+  "errs": 0,
+  "fields": 1,
+  "dialogs": 0
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "theme": "light",
+  "tabStops": 16,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 2,
+   "header": 2
+  },
+  "live": 1,
+  "errs": 0,
+  "fields": 5,
+  "dialogs": 0
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "theme": "light",
+  "tabStops": 22,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 1,
+  "errs": 0,
+  "fields": 1,
+  "dialogs": 0
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "theme": "light",
+  "tabStops": 23,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 3,
+  "errs": 1,
+  "fields": 3,
+  "dialogs": 2
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "theme": "light",
+  "tabStops": 27,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 4,
+   "header": 2
+  },
+  "live": 0,
+  "errs": 0,
+  "fields": 6,
+  "dialogs": 2
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "theme": "light",
+  "tabStops": 20,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 0,
+  "errs": 0,
+  "fields": 1,
+  "dialogs": 0
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "theme": "light",
+  "tabStops": 29,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 4,
+   "header": 2
+  },
+  "live": 2,
+  "errs": 1,
+  "fields": 1,
+  "dialogs": 1
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "theme": "light",
+  "tabStops": 34,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 3,
+  "errs": 2,
+  "fields": 9,
+  "dialogs": 4
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "theme": "light",
+  "tabStops": 34,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 1,
+  "errs": 0,
+  "fields": 3,
+  "dialogs": 2
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "theme": "light",
+  "tabStops": 25,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 2,
+  "errs": 1,
+  "fields": 6,
+  "dialogs": 2
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "theme": "light",
+  "tabStops": 22,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 1,
+  "errs": 0,
+  "fields": 3,
+  "dialogs": 0
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "theme": "light",
+  "tabStops": 22,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 0,
+  "errs": 0,
+  "fields": 3,
+  "dialogs": 1
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "theme": "light",
+  "tabStops": 31,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 6,
+  "errs": 3,
+  "fields": 13,
+  "dialogs": 0
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "theme": "light",
+  "tabStops": 28,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 3,
+  "errs": 1,
+  "fields": 3,
+  "dialogs": 2
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "theme": "light",
+  "tabStops": 31,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 4,
+  "errs": 3,
+  "fields": 14,
+  "dialogs": 1
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "theme": "light",
+  "tabStops": 28,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 3,
+   "header": 2
+  },
+  "live": 1,
+  "errs": 0,
+  "fields": 2,
+  "dialogs": 1
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "theme": "light",
+  "tabStops": 13,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 2,
+   "header": 2
+  },
+  "live": 1,
+  "errs": 0,
+  "fields": 2,
+  "dialogs": 0
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "theme": "light",
+  "tabStops": 12,
+  "firstStop": "Continue with Google",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 0,
+   "nav": 0,
+   "header": 0
+  },
+  "live": 1,
+  "errs": 1,
+  "fields": 8,
+  "dialogs": 0
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "theme": "light",
+  "tabStops": 8,
+  "firstStop": "ATS-000087",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 0,
+   "nav": 0,
+   "header": 0
+  },
+  "live": 3,
+  "errs": 1,
+  "fields": 3,
+  "dialogs": 0
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "theme": "light",
+  "tabStops": 21,
+  "firstStop": "ravi.shankar@acube.example",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 0,
+   "nav": 0,
+   "header": 0
+  },
+  "live": 4,
+  "errs": 4,
+  "fields": 15,
+  "dialogs": 0
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "theme": "light",
+  "tabStops": 9,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": [],
+  "issues": [],
+  "landmarks": {
+   "main": 1,
+   "nav": 2,
+   "header": 2
+  },
+  "live": 0,
+  "errs": 0,
+  "fields": 1,
+  "dialogs": 0
+ },
+ {
+  "page": "01-05_notifications-c1.html",
+  "theme": "dark",
+  "tabStops": 17,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "theme": "dark",
+  "tabStops": 16,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "theme": "dark",
+  "tabStops": 22,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "theme": "dark",
+  "tabStops": 23,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "theme": "dark",
+  "tabStops": 27,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "theme": "dark",
+  "tabStops": 20,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "theme": "dark",
+  "tabStops": 29,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "theme": "dark",
+  "tabStops": 34,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "theme": "dark",
+  "tabStops": 34,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "theme": "dark",
+  "tabStops": 25,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "theme": "dark",
+  "tabStops": 22,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "theme": "dark",
+  "tabStops": 22,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "theme": "dark",
+  "tabStops": 31,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "theme": "dark",
+  "tabStops": 28,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "theme": "dark",
+  "tabStops": 31,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "theme": "dark",
+  "tabStops": 28,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "theme": "dark",
+  "tabStops": 13,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "theme": "dark",
+  "tabStops": 12,
+  "firstStop": "Continue with Google",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "theme": "dark",
+  "tabStops": 8,
+  "firstStop": "ATS-000087",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "theme": "dark",
+  "tabStops": 21,
+  "firstStop": "ravi.shankar@acube.example",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "theme": "dark",
+  "tabStops": 9,
+  "firstStop": "Skip to content",
+  "skipLinkFirst": true,
+  "focusWithoutVisibleIndicator": 0,
+  "notVisibleSamples": []
+ }
+]

@@ -1,0 +1,254 @@
+[
+ {
+  "page": "01-05_notifications-c1.html",
+  "theme": "light",
+  "checked": 53,
+  "fails": []
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "theme": "light",
+  "checked": 52,
+  "fails": []
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "theme": "light",
+  "checked": 72,
+  "fails": []
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "theme": "light",
+  "checked": 81,
+  "fails": []
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "theme": "light",
+  "checked": 66,
+  "fails": []
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "theme": "light",
+  "checked": 92,
+  "fails": []
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "theme": "light",
+  "checked": 126,
+  "fails": []
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "theme": "light",
+  "checked": 86,
+  "fails": []
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "theme": "light",
+  "checked": 120,
+  "fails": []
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "theme": "light",
+  "checked": 69,
+  "fails": []
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "theme": "light",
+  "checked": 62,
+  "fails": []
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "theme": "light",
+  "checked": 57,
+  "fails": []
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "theme": "light",
+  "checked": 147,
+  "fails": []
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "theme": "light",
+  "checked": 97,
+  "fails": []
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "theme": "light",
+  "checked": 91,
+  "fails": []
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "theme": "light",
+  "checked": 96,
+  "fails": []
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "theme": "light",
+  "checked": 57,
+  "fails": []
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "theme": "light",
+  "checked": 42,
+  "fails": []
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "theme": "light",
+  "checked": 25,
+  "fails": []
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "theme": "light",
+  "checked": 62,
+  "fails": []
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "theme": "light",
+  "checked": 22,
+  "fails": []
+ },
+ {
+  "page": "01-05_notifications-c1.html",
+  "theme": "dark",
+  "checked": 53,
+  "fails": []
+ },
+ {
+  "page": "01-10_recovery-clearance-c1.html",
+  "theme": "dark",
+  "checked": 52,
+  "fails": []
+ },
+ {
+  "page": "01-11_security-and-sessions-c1.html",
+  "theme": "dark",
+  "checked": 72,
+  "fails": []
+ },
+ {
+  "page": "02-07_platform-requests-c1.html",
+  "theme": "dark",
+  "checked": 81,
+  "fails": []
+ },
+ {
+  "page": "02-08_platform-company-security-c1.html",
+  "theme": "dark",
+  "checked": 66,
+  "fails": []
+ },
+ {
+  "page": "04-01_users-roles-permissions-c1.html",
+  "theme": "dark",
+  "checked": 92,
+  "fails": []
+ },
+ {
+  "page": "04-02_user-access-and-grants-c1.html",
+  "theme": "dark",
+  "checked": 126,
+  "fails": []
+ },
+ {
+  "page": "04-03_grant-role-delegation-c1.html",
+  "theme": "dark",
+  "checked": 86,
+  "fails": []
+ },
+ {
+  "page": "04-04_security-requests-c1.html",
+  "theme": "dark",
+  "checked": 120,
+  "fails": []
+ },
+ {
+  "page": "04-05_account-recovery-restricted-actors-c1.html",
+  "theme": "dark",
+  "checked": 69,
+  "fails": []
+ },
+ {
+  "page": "04-06_second-administrator-request-c1.html",
+  "theme": "dark",
+  "checked": 62,
+  "fails": []
+ },
+ {
+  "page": "04-07_company-suspension-request-c1.html",
+  "theme": "dark",
+  "checked": 57,
+  "fails": []
+ },
+ {
+  "page": "04-08_role-editor-c1.html",
+  "theme": "dark",
+  "checked": 147,
+  "fails": []
+ },
+ {
+  "page": "04-09_invitation-administration-c1.html",
+  "theme": "dark",
+  "checked": 97,
+  "fails": []
+ },
+ {
+  "page": "15-01_settings-security-c1.html",
+  "theme": "dark",
+  "checked": 91,
+  "fails": []
+ },
+ {
+  "page": "15-03_audit-log-c1.html",
+  "theme": "dark",
+  "checked": 96,
+  "fails": []
+ },
+ {
+  "page": "15-06_platform-audit-log-c1.html",
+  "theme": "dark",
+  "checked": 57,
+  "fails": []
+ },
+ {
+  "page": "16-03_accept-invitation-c1.html",
+  "theme": "dark",
+  "checked": 42,
+  "fails": []
+ },
+ {
+  "page": "16-04_password-reset-link-c1.html",
+  "theme": "dark",
+  "checked": 25,
+  "fails": []
+ },
+ {
+  "page": "16-05_platform-sign-in-c1.html",
+  "theme": "dark",
+  "checked": 62,
+  "fails": []
+ },
+ {
+  "page": "16-06_platform-session-c1.html",
+  "theme": "dark",
+  "checked": 22,
+  "fails": []
+ }
+]
