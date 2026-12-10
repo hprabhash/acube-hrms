@@ -4940,7 +4940,7 @@ paths:
       tags:
         - Platform
       summary: Platform admin sign-in
-      description: Separate from tenant sign-in. Two-step verification for platform admins is pending Prompt 06.
+      description: "Separate from tenant sign-in (X-14). Two-step verification is mandatory for platform admins (BR-SEC-001): the session returned here has `twoStepVerified: false` and allows only sign-out, the session read and the two-step operations until the admin verifies, or enrols and confirms an authenticator. Every other platform operation refuses an unverified session with `401`."
       security: []
       x-acube-public:
         reason: Establishes the platform session.
@@ -4973,6 +4973,8 @@ paths:
                   id: 00000000-0000-7000-8000-0000000000e1
                   email: admin@platform.example
                   displayName: Platform admin
+                twoStepEnrolled: true
+                twoStepVerified: true
                 idleExpiresAt: "2026-12-06T06:30:00Z"
                 absoluteExpiresAt: "2026-12-06T16:00:00Z"
                 csrfToken: csrf-example-p1
@@ -4999,6 +5001,7 @@ paths:
         scopes:
           - own
         resourceCheck: Only the calling platform session.
+      x-acube-two-step: pending-allowed
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: internal
       x-acube-audit: platform.signed_out
@@ -5025,6 +5028,7 @@ paths:
         scopes:
           - own
         resourceCheck: Only the calling platform session.
+      x-acube-two-step: pending-allowed
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: personal
       x-acube-audit: none
@@ -5043,9 +5047,203 @@ paths:
                   id: 00000000-0000-7000-8000-0000000000e1
                   email: admin@platform.example
                   displayName: Platform admin
+                twoStepEnrolled: true
+                twoStepVerified: true
                 idleExpiresAt: "2026-12-06T06:30:00Z"
                 absoluteExpiresAt: "2026-12-06T16:00:00Z"
                 csrfToken: csrf-example-p1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /platform/auth/two-step:
+    post:
+      operationId: verifyPlatformTwoStep
+      tags:
+        - Platform
+      summary: Complete platform two-step verification
+      description: Verifies the signed-in platform admin with a 6-digit authenticator code or a single-use recovery code (BR-SEC-001). On success the platform session is rotated, marked verified and a new cookie is set. After 3 wrong codes, verification locks for 15 minutes (BR-SEC-001 values, applied to platform admins pending owner confirmation; see SECURITY_CONTROLS.md).
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the calling platform session and its own admin's authenticator and recovery codes.
+      x-acube-two-step: pending-allowed
+      x-acube-rate-limit: two-step
+      x-acube-sensitivity: secret
+      x-acube-audit: platform.two_step_succeeded / platform.two_step_failed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformTwoStepRequest"
+            example:
+              method: totp
+              otp: "123456"
+      responses:
+        "200":
+          description: Verified. The session cookie is replaced.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformSession"
+              example:
+                admin:
+                  id: 00000000-0000-7000-8000-0000000000e1
+                  email: admin@platform.example
+                  displayName: Platform admin
+                twoStepEnrolled: true
+                twoStepVerified: true
+                idleExpiresAt: "2026-12-06T06:30:00Z"
+                absoluteExpiresAt: "2026-12-06T16:00:00Z"
+                csrfToken: csrf-example-p1
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /platform/auth/two-step/totp:
+    post:
+      operationId: startPlatformTotpEnrolment
+      tags:
+        - Platform
+      summary: Start platform authenticator enrolment
+      description: "Creates an unconfirmed authenticator secret for a platform admin who has none, replacing any earlier unconfirmed one. Returns `409` if an authenticator is already confirmed: replacing a confirmed authenticator needs a verified session and is not offered in this release."
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the calling platform admin.
+      x-acube-two-step: pending-allowed
+      x-acube-rate-limit: two-step
+      x-acube-sensitivity: secret
+      x-acube-audit: platform.totp_enrolment_started
+      responses:
+        "200":
+          description: Secret to add to an authenticator app. Shown once.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TotpEnrolment"
+              example:
+                secret: JBSWY3DPEHPK3PXP
+                otpauthUri: otpauth://totp/ACUBE%20HRMS%20Platform:admin%40platform.example?secret=JBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS%20Platform
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /platform/auth/two-step/totp/confirm:
+    post:
+      operationId: confirmPlatformTotpEnrolment
+      tags:
+        - Platform
+      summary: Confirm platform authenticator enrolment
+      description: Confirms the authenticator with a current code, marks the session verified, rotates the session cookie and returns recovery codes once. Recovery codes are stored only as hashes and each works once.
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the calling platform admin's unconfirmed authenticator.
+      x-acube-two-step: pending-allowed
+      x-acube-rate-limit: two-step
+      x-acube-sensitivity: secret
+      x-acube-audit: platform.totp_enabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TotpConfirmRequest"
+            example:
+              otp: "123456"
+      responses:
+        "200":
+          description: Enabled. Recovery codes are shown only now. The session cookie is replaced.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Set-Cookie:
+              $ref: "#/components/headers/SetCookie"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+              example:
+                codes:
+                  - rc-example-0101
+                  - rc-example-0102
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /platform/auth/two-step/recovery-codes:
+    post:
+      operationId: regeneratePlatformRecoveryCodes
+      tags:
+        - Platform
+      summary: Generate new platform recovery codes
+      description: Replaces all of the calling admin's recovery codes; old codes stop working. Needs a verified session.
+      security:
+        - platformSession: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the calling platform admin.
+      x-acube-two-step: verified
+      x-acube-rate-limit: two-step
+      x-acube-sensitivity: secret
+      x-acube-audit: platform.recovery_codes_regenerated
+      responses:
+        "200":
+          description: New codes, shown only now.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryCodes"
+              example:
+                codes:
+                  - rc-example-0103
+                  - rc-example-0104
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -5066,6 +5264,7 @@ paths:
         scopes:
           - all
         resourceCheck: Platform admins only.
+      x-acube-two-step: verified
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: internal
       x-acube-audit: none
@@ -5125,6 +5324,7 @@ paths:
         scopes:
           - all
         resourceCheck: Platform admins only; tenant users can never reach platform routes.
+      x-acube-two-step: verified
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: personal
       x-acube-audit: platform.tenant_created
@@ -5201,6 +5401,7 @@ paths:
         scopes:
           - all
         resourceCheck: Platform admins only.
+      x-acube-two-step: verified
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: internal
       x-acube-audit: none
@@ -5256,6 +5457,7 @@ paths:
         scopes:
           - all
         resourceCheck: Platform admins only; tenant users can never reach platform routes.
+      x-acube-two-step: verified
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: internal
       x-acube-audit: platform.tenant_suspended
@@ -5323,6 +5525,7 @@ paths:
         scopes:
           - all
         resourceCheck: Platform admins only; tenant users can never reach platform routes.
+      x-acube-two-step: verified
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: internal
       x-acube-audit: platform.tenant_reactivated
@@ -5382,6 +5585,7 @@ paths:
         scopes:
           - all
         resourceCheck: Platform admins only.
+      x-acube-two-step: verified
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: personal
       x-acube-audit: none
@@ -7615,6 +7819,7 @@ components:
           maxLength: 100
     Money:
       type: object
+      additionalProperties: false
       required:
         - amount
         - currency
@@ -7883,10 +8088,18 @@ components:
       type: object
       required:
         - admin
+        - twoStepEnrolled
+        - twoStepVerified
         - idleExpiresAt
         - absoluteExpiresAt
         - csrfToken
       properties:
+        twoStepEnrolled:
+          type: boolean
+          description: Whether the admin has a confirmed authenticator. If false, the admin must enrol before any other platform operation.
+        twoStepVerified:
+          type: boolean
+          description: Whether this session completed two-step verification (BR-SEC-001). Until true, only sign-out, this read and the two-step operations are allowed.
         admin:
           type: object
           required:
@@ -7910,6 +8123,28 @@ components:
           format: date-time
         csrfToken:
           type: string
+    PlatformTwoStepRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+      properties:
+        method:
+          type: string
+          enum:
+            - totp
+            - recovery_code
+        otp:
+          type: string
+          writeOnly: true
+          pattern: ^[0-9]{6}$
+          description: Required when `method` is `totp`.
+        recoveryCode:
+          type: string
+          writeOnly: true
+          minLength: 8
+          maxLength: 32
+          description: Required when `method` is `recovery_code`. Each code works once.
     Tenant:
       type: object
       required:
@@ -8289,25 +8524,32 @@ components:
         maxLength: 100
 x-acube-rate-limit-policies:
   sign-in:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Password and Google sign-in, per client address and per identifier. Account lockout itself is BR-SEC-001.
   two-step:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Two-step codes and enrolment. The 3-attempt lock is BR-SEC-001.
   credential-recovery:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Password reset, invitations and password changes.
   standard-read:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Ordinary reads, per session.
   standard-write:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Ordinary changes, per session.
   upload:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Starting and completing uploads.
   export:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Background exports.
 x-acube-permission-catalogue:
   organization.settings.view:

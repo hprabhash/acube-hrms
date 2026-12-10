@@ -21,6 +21,20 @@ const PUBLIC_ALLOWLIST = new Set([
   "POST /platform/auth/sign-in",
 ]);
 const UNSAFE = new Set(["post", "put", "patch", "delete"]);
+// Platform two-step verification (BR-SEC-001, D3, Prompt 06).
+const PLATFORM_TWO_STEP_OPS = [
+  "POST /platform/auth/two-step",
+  "POST /platform/auth/two-step/totp",
+  "POST /platform/auth/two-step/totp/confirm",
+  "POST /platform/auth/two-step/recovery-codes",
+];
+const PLATFORM_BEFORE_TWO_STEP = new Set([
+  "POST /platform/auth/sign-out",
+  "GET /platform/auth/session",
+  "POST /platform/auth/two-step",
+  "POST /platform/auth/two-step/totp",
+  "POST /platform/auth/two-step/totp/confirm",
+]);
 // Modules whose business rules are not approved: no paths may exist for them.
 const RESERVED_SEGMENTS = [
   "attendance",
@@ -163,11 +177,21 @@ export function check(doc, allowedIds = exampleIds()) {
   const catalogue = doc["x-acube-permission-catalogue"] || {};
   const policies = doc["x-acube-rate-limit-policies"] || {};
   for (const [name, p] of Object.entries(policies)) {
-    if (p.status !== "pending-prompt-06")
+    // D7: a policy is pending, or approved with the owner's decision named.
+    // Numbers never live in the contract: they are in docs/api/README.md §4 and
+    // the API's ratelimit package (IMP-041).
+    if (p.status === "approved") {
+      if (!/\bD7 P\d\b.*\d{4}-\d{2}-\d{2}/.test(p.decision || ""))
+        fail(
+          "rate-limits",
+          `policy ${name}`,
+          "an approved policy must name its D7 decision and approval date",
+        );
+    } else if (p.status !== "pending-owner-approval")
       fail(
         "rate-limits",
         `policy ${name}`,
-        "numeric limits are not approved: status must be pending-prompt-06",
+        "status must be pending-owner-approval or approved (D7)",
       );
     for (const key of Object.keys(p))
       if (/limit|window|requests|count|quota/i.test(key))
@@ -427,6 +451,86 @@ export function check(doc, allowedIds = exampleIds()) {
         fail("idempotency", key, "creating POST must accept Idempotency-Key");
     }
   }
+  // Platform admins must complete two-step verification (BR-SEC-001, D3).
+  // Every platform operation behind the platform session declares whether it
+  // is allowed before two-step is complete; only sign-out, the session read
+  // and the two-step operations themselves may be.
+  const platformKeys = [];
+  for (const [p, item] of Object.entries(doc.paths || {}))
+    if (p.startsWith("/platform/"))
+      for (const method of METHODS)
+        if (item[method])
+          platformKeys.push([`${method.toUpperCase()} ${p}`, item[method]]);
+  if (platformKeys.length) {
+    const have = new Map(platformKeys);
+    for (const k of PLATFORM_TWO_STEP_OPS)
+      if (!have.has(k))
+        fail(
+          "platform-two-step",
+          k,
+          "required platform two-step operation is missing",
+        );
+    for (const [k, op] of platformKeys) {
+      if (Array.isArray(op.security) && op.security.length === 0) continue;
+      const value = op["x-acube-two-step"];
+      const expected = PLATFORM_BEFORE_TWO_STEP.has(k)
+        ? "pending-allowed"
+        : "verified";
+      if (value !== expected)
+        fail(
+          "platform-two-step",
+          k,
+          `x-acube-two-step must be ${expected}, got ${value ?? "nothing"}`,
+        );
+      if (
+        PLATFORM_TWO_STEP_OPS.includes(k) &&
+        op["x-acube-rate-limit"] !== "two-step"
+      )
+        fail(
+          "platform-two-step",
+          k,
+          "two-step operations use the two-step rate limit",
+        );
+    }
+    const session = resolve(doc.components?.schemas?.PlatformSession);
+    for (const f of ["twoStepVerified", "twoStepEnrolled"])
+      if (!session?.required?.includes(f))
+        fail(
+          "platform-two-step",
+          "components.schemas.PlatformSession",
+          `must require ${f}`,
+        );
+  }
+  // Request bodies are closed (r5 §C.2a rows 3 and 7; IMP-039): every object
+  // schema reachable from a request body declares additionalProperties: false,
+  // so the runtime validator, which executes this contract, refuses any
+  // property the contract does not name.
+  for (const [p, item] of Object.entries(doc.paths || {}))
+    for (const [m, op] of Object.entries(item || {})) {
+      const body = resolve(op?.requestBody);
+      for (const [ct, media] of Object.entries(body?.content || {})) {
+        const seen = new Set();
+        const walk = (schema, ptr) => {
+          const s = resolve(schema);
+          if (!s || typeof s !== "object" || seen.has(s)) return;
+          seen.add(s);
+          if (s.type === "object" || s.properties) {
+            if (s.additionalProperties !== false)
+              fail(
+                "closed-request-bodies",
+                `${m.toUpperCase()} ${p} ${ct} ${ptr || "/"}`,
+                "request objects must declare additionalProperties: false",
+              );
+            for (const [k, v] of Object.entries(s.properties || {}))
+              walk(v, `${ptr}/${k}`);
+          }
+          if (typeof s.items === "object") walk(s.items, `${ptr}/0`);
+          for (const k of ["allOf", "oneOf", "anyOf"])
+            for (const sub of s[k] || []) walk(sub, ptr);
+        };
+        walk(media.schema, "");
+      }
+    }
   return errors;
 }
 
@@ -456,6 +560,8 @@ if (process.argv.includes("--self-test")) {
     "csrf",
     "example-ids",
     "billing-permission",
+    "platform-two-step",
+    "closed-request-bodies",
   ];
   const missed = expected.filter(
     (rule) => !errors.some((e) => e.startsWith(rule + " ")),
@@ -463,6 +569,18 @@ if (process.argv.includes("--self-test")) {
   if (missed.length) {
     console.error(
       `FAIL contract self-test: rules that did not fire on the bad fixture: ${missed.join(", ")}`,
+    );
+    process.exit(1);
+  }
+  // Cases a rule's other breaches would hide.
+  const messages = [
+    "an approved policy must name its D7 decision and approval date",
+    "status must be pending-owner-approval or approved (D7)",
+  ];
+  const unseen = messages.filter((m) => !errors.some((e) => e.endsWith(m)));
+  if (unseen.length) {
+    console.error(
+      `FAIL contract self-test: breaches not reported: ${unseen.join("; ")}`,
     );
     process.exit(1);
   }

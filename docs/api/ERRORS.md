@@ -30,19 +30,24 @@ Every error is an RFC 9457 problem document with media type `application/problem
 
 ## Status codes
 
-| Status | Code examples                                                                                              | When                                                                        |
-| ------ | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 400    | `malformed_request`                                                                                        | Body is not valid JSON                                                      |
-| 401    | `unauthenticated`, `invalid_credentials`                                                                   | No valid session; wrong credentials (always generic)                        |
-| 403    | `forbidden`, `self_approval`                                                                               | Permission or scope missing; deciding one's own request                     |
-| 404    | `not_found`                                                                                                | Missing, another company's, or out of scope: deliberately indistinguishable |
-| 409    | `duplicate_code`, `overlapping_period`, `already_published`, `assignment_not_billable`, `step_not_pending` | Conflicts with current state                                                |
-| 412    | `stale_version`                                                                                            | `If-Match` does not match the current `ETag`                                |
-| 422    | `validation_failed`, `idempotency_key_reused`, `mandatory_notification`                                    | Validation failed; key reused with a different body                         |
-| 428    | `if_match_required`                                                                                        | `PATCH` without `If-Match`                                                  |
-| 429    | `rate_limited`, `sign_in_temporarily_locked`, `two_step_locked`                                            | Rate limit or lockout; see `Retry-After`                                    |
-| 500    | `internal_error`                                                                                           | Unexpected failure                                                          |
+| Status | Code examples                                                                                              | When                                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| 400    | `malformed_request`                                                                                        | Body is not one valid JSON value, has a duplicate member name at any depth, or nests deeper than 64 levels |
+| 401    | `unauthenticated`, `invalid_credentials`                                                                   | No valid session; wrong credentials (always generic)                                                       |
+| 403    | `forbidden`, `self_approval`                                                                               | Permission or scope missing; deciding one's own request                                                    |
+| 404    | `not_found`                                                                                                | Missing, another company's, or out of scope: deliberately indistinguishable                                |
+| 409    | `duplicate_code`, `overlapping_period`, `already_published`, `assignment_not_billable`, `step_not_pending` | Conflicts with current state                                                                               |
+| 412    | `stale_version`                                                                                            | `If-Match` does not match the current `ETag`                                                               |
+| 413    | `payload_too_large`                                                                                        | JSON body over 1 MiB (uploads have their own limits, D8)                                                   |
+| 415    | `unsupported_media_type`                                                                                   | Body is not `application/json`                                                                             |
+| 422    | `validation_failed`, `idempotency_key_reused`, `mandatory_notification`                                    | Validation failed; key reused with a different body                                                        |
+| 428    | `if_match_required`                                                                                        | `PATCH` without `If-Match`                                                                                 |
+| 429    | `rate_limited`, `sign_in_temporarily_locked`, `two_step_locked`                                            | Rate limit or lockout; see `Retry-After`                                                                   |
+| 500    | `internal_error`                                                                                           | Unexpected failure                                                                                         |
+| 503    | `unavailable`                                                                                              | A dependency is down or the server is shutting down; never names the cause                                 |
 
 Every operation declares `429` and a default problem response; operations with path parameters declare `404`, operations with a body declare `422`, and `PATCH` operations declare `412` and `428`. The contract check enforces this.
 
-The final list of codes is fixed when the handlers are written (Prompt 07); a new code is a compatible change, renaming or removing one is breaking ([VERSIONING.md](VERSIONING.md)).
+**Request bodies (r5 §C.2a; IMP-039).** Every JSON body passes one boundary, in this order: media type (415), size (413), JSON syntax (400 `malformed_request`: invalid JSON, trailing data, a duplicate member name anywhere, even with the same value, or nesting over 64 levels), then the operation's contract schema (422 `validation_failed`). The 422 `errors` list one entry per problem, with an RFC 6901 `pointer` and one of these codes: `required`, `unknown_property`, `type`, `pattern`, `format`, `too_long`, `too_short`, `not_allowed`, `out_of_range`, `too_few`, `too_many`, `duplicate_items`, `invalid`. Messages are fixed text and never repeat a submitted value. Every request object is closed (`additionalProperties: false`, a contract rule). Nothing that fails reaches a handler or the database.
+
+Prompt 07 added `payload_too_large` (413), `unsupported_media_type` (415) and `unavailable` (503), served under each operation's default problem response (IMP-034). The final list of codes is fixed when the handlers are written (Prompt 07); a new code is a compatible change, renaming or removing one is breaking ([VERSIONING.md](VERSIONING.md)).

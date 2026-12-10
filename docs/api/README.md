@@ -75,7 +75,7 @@ These have no paths, schemas, fields, permissions or workflows, because their bu
 | Background work       | `202` with an `Operation` and `Location: /operations/{id}`; poll until `succeeded` or `failed`                                     |
 | Correlation           | Every response carries `X-Request-Id`, also in problem bodies and audit events. Client-supplied request IDs are ignored            |
 | Errors                | RFC 9457 problem details ([ERRORS.md](ERRORS.md))                                                                                  |
-| Rate limits           | Named policies only; numbers pending Prompt 06 (section 4)                                                                         |
+| Rate limits           | All seven policies approved (D7 P3 and P4, 2026-12-10; section 4)                                                                  |
 
 ## 3. Per-operation security declarations
 
@@ -100,7 +100,38 @@ Every operation declares, as OpenAPI extensions checked by `openapi/scripts/chec
 
 ## 4. Rate limits
 
-The contract names seven policies (`sign-in`, `two-step`, `credential-recovery`, `standard-read`, `standard-write`, `upload`, `export`) and the `429` response with `Retry-After`, `RateLimit` and `RateLimit-Policy` headers. **No numeric limit is approved**: each policy has `status: pending-prompt-06`, and the contract check rejects any numeric field. No handler enforces any limit yet. The sign-in lockout and two-step lock values are already approved separately (BR-SEC-001) and also return `429`.
+The contract names seven policies (`sign-in`, `two-step`, `credential-recovery`, `standard-read`, `standard-write`, `upload`, `export`) and the `429` response with `Retry-After`, `RateLimit` and `RateLimit-Policy` headers. Counters are shared by every API server (D7 A4). A client address comes from forwarding headers only when the peer is a trusted proxy (D7 A5).
+
+**Approved (D7 P3, by the owner on 2026-12-10):** the three identity policies have `status: approved` in the contract. The values below come from the decisions package (`.project/security/PROMPT06_FINAL_DECISIONS_PACKAGE.md` §3.3) and are implemented in `apps/api/internal/platform/ratelimit`. Numbers never appear in the contract.
+
+| Policy                                                                   | Rule                           | Key            | Limit and window  | Counts        |
+| ------------------------------------------------------------------------ | ------------------------------ | -------------- | ----------------- | ------------- |
+| `sign-in` (password)                                                     | `failed-per-address`           | client address | 30 per 15 minutes | failures only |
+| `sign-in` (password)                                                     | `per-identifier`               | identifier     | 10 per 15 minutes | every attempt |
+| `sign-in` (Google start and complete)                                    | `google-per-address`           | client address | 30 per 15 minutes | every request |
+| `two-step`                                                               | `failed-per-address`           | client address | 30 per 15 minutes | failures only |
+| `two-step` (enrolment, recovery-code regeneration)                       | `enrolment-per-session`        | session        | 10 per hour       | every request |
+| `credential-recovery` (request a reset)                                  | `reset-request-per-identifier` | identifier     | 3 per hour        | every request |
+| `credential-recovery` (request a reset)                                  | `reset-request-per-address`    | client address | 10 per hour       | every request |
+| `credential-recovery` (confirm a reset, inspect or accept an invitation) | `failed-per-address`           | client address | 10 per 15 minutes | failures only |
+
+- Windows are fixed per key, and a counter expires with its window. There is no manual reset.
+- There is no burst allowance beyond the window.
+- A refused sign-in does no Argon2id work and does not count toward the account lockout. The same generic `429` body is returned for every account.
+- A limited reset request still returns the generic "if the account exists…" response, but sends no email.
+- The account lockout and two-step lock (BR-SEC-001) remain the primary controls, and also return `429`.
+
+**Approved (D7 P4 and the password-change rule, by the owner on 2026-12-10):** every request is counted per session.
+
+| Policy                                     | Rule                                 | Key     | Limit and window | Counts                                                                         |
+| ------------------------------------------ | ------------------------------------ | ------- | ---------------- | ------------------------------------------------------------------------------ |
+| `standard-read`                            | `per-session`                        | session | 300 per minute   | every request                                                                  |
+| `standard-write`                           | `per-session`                        | session | 60 per minute    | every request                                                                  |
+| `upload`                                   | `per-session`                        | session | 30 per hour      | every request                                                                  |
+| `export`                                   | `per-session`                        | session | 10 per hour      | every request; the D11 limit of 10 export starts per user per day also applies |
+| `credential-recovery` (change my password) | `password-change-failed-per-session` | session | 5 per 15 minutes | wrong current password only                                                    |
+
+All seven policies have `status: approved` in the contract.
 
 ## 5. Gaps for later prompts
 

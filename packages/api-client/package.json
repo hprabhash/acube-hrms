@@ -10,7 +10,8 @@
     "generate": "node scripts/generate.mjs",
     "check-generated": "node scripts/generate.mjs --check",
     "check-types": "node scripts/tsc7.mjs --noEmit -p tsconfig.json",
-    "lint": "eslint . --max-warnings 0"
+    "lint": "eslint . --max-warnings 0",
+    "test": "vitest run"
   },
   "dependencies": {
     "openapi-fetch": "0.17.0"
@@ -20,6 +21,7 @@
     "@acube/typescript-config": "workspace:*",
     "eslint": "10.9.1",
     "openapi-typescript": "7.13.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
   }
 }

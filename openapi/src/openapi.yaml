@@ -185,6 +185,14 @@ paths:
     $ref: paths/platform.yaml#/platform-sign-out
   /platform/auth/session:
     $ref: paths/platform.yaml#/platform-session
+  /platform/auth/two-step:
+    $ref: paths/platform.yaml#/platform-two-step
+  /platform/auth/two-step/totp:
+    $ref: paths/platform.yaml#/platform-two-step-totp
+  /platform/auth/two-step/totp/confirm:
+    $ref: paths/platform.yaml#/platform-two-step-totp-confirm
+  /platform/auth/two-step/recovery-codes:
+    $ref: paths/platform.yaml#/platform-two-step-recovery-codes
   /platform/tenants:
     $ref: paths/platform.yaml#/platform-tenants
   /platform/tenants/{tenantId}:
@@ -219,25 +227,32 @@ components:
       description: Platform admin session (ADR-008, X-14). Never valid on tenant routes, and tenant sessions are never valid on platform routes.
 x-acube-rate-limit-policies:
   sign-in:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Password and Google sign-in, per client address and per identifier. Account lockout itself is BR-SEC-001.
   two-step:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Two-step codes and enrolment. The 3-attempt lock is BR-SEC-001.
   credential-recovery:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P3, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Password reset, invitations and password changes.
   standard-read:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Ordinary reads, per session.
   standard-write:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Ordinary changes, per session.
   upload:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Starting and completing uploads.
   export:
-    status: pending-prompt-06
+    status: approved
+    decision: D7 P4, approved by the owner on 2026-12-10 (docs/api/README.md section 4)
     description: Background exports.
 x-acube-permission-catalogue:
   organization.settings.view:

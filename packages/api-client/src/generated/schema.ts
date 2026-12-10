@@ -1244,7 +1244,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Platform admin sign-in
-         * @description Separate from tenant sign-in. Two-step verification for platform admins is pending Prompt 06.
+         * @description Separate from tenant sign-in (X-14). Two-step verification is mandatory for platform admins (BR-SEC-001): the session returned here has `twoStepVerified: false` and allows only sign-out, the session read and the two-step operations until the admin verifies, or enrols and confirms an authenticator. Every other platform operation refuses an unverified session with `401`.
          */
         readonly post: operations["platformSignIn"];
         readonly delete?: never;
@@ -1267,6 +1267,86 @@ export type paths = {
          * @description Revokes the platform session.
          */
         readonly post: operations["platformSignOut"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/auth/two-step": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Complete platform two-step verification
+         * @description Verifies the signed-in platform admin with a 6-digit authenticator code or a single-use recovery code (BR-SEC-001). On success the platform session is rotated, marked verified and a new cookie is set. After 3 wrong codes, verification locks for 15 minutes (BR-SEC-001 values, applied to platform admins pending owner confirmation; see SECURITY_CONTROLS.md).
+         */
+        readonly post: operations["verifyPlatformTwoStep"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/auth/two-step/recovery-codes": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Generate new platform recovery codes
+         * @description Replaces all of the calling admin's recovery codes; old codes stop working. Needs a verified session.
+         */
+        readonly post: operations["regeneratePlatformRecoveryCodes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/auth/two-step/totp": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Start platform authenticator enrolment
+         * @description Creates an unconfirmed authenticator secret for a platform admin who has none, replacing any earlier unconfirmed one. Returns `409` if an authenticator is already confirmed: replacing a confirmed authenticator needs a verified session and is not offered in this release.
+         */
+        readonly post: operations["startPlatformTotpEnrolment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/auth/two-step/totp/confirm": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm platform authenticator enrolment
+         * @description Confirms the authenticator with a current code, marks the session verified, rotates the session cookie and returns recovery codes once. Recovery codes are stored only as hashes and each works once.
+         */
+        readonly post: operations["confirmPlatformTotpEnrolment"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2297,11 +2377,23 @@ export type components = {
             readonly csrfToken: string;
             /** Format: date-time */
             readonly idleExpiresAt: string;
+            /** @description Whether the admin has a confirmed authenticator. If false, the admin must enrol before any other platform operation. */
+            readonly twoStepEnrolled: boolean;
+            /** @description Whether this session completed two-step verification (BR-SEC-001). Until true, only sign-out, this read and the two-step operations are allowed. */
+            readonly twoStepVerified: boolean;
         };
         readonly PlatformSignInRequest: {
             /** Format: email */
             readonly email: string;
             readonly password: string;
+        };
+        readonly PlatformTwoStepRequest: {
+            /** @enum {string} */
+            readonly method: "totp" | "recovery_code";
+            /** @description Required when `method` is `totp`. */
+            readonly otp?: string;
+            /** @description Required when `method` is `recovery_code`. Each code works once. */
+            readonly recoveryCode?: string;
         };
         readonly Position: {
             readonly branch: components["schemas"]["Ref"];
@@ -6164,6 +6256,8 @@ export interface operations {
                      *         "email": "admin@platform.example",
                      *         "displayName": "Platform admin"
                      *       },
+                     *       "twoStepEnrolled": true,
+                     *       "twoStepVerified": true,
                      *       "idleExpiresAt": "2026-12-06T06:30:00Z",
                      *       "absoluteExpiresAt": "2026-12-06T16:00:00Z",
                      *       "csrfToken": "csrf-example-p1"
@@ -6211,6 +6305,8 @@ export interface operations {
                      *         "email": "admin@platform.example",
                      *         "displayName": "Platform admin"
                      *       },
+                     *       "twoStepEnrolled": true,
+                     *       "twoStepVerified": true,
                      *       "idleExpiresAt": "2026-12-06T06:30:00Z",
                      *       "absoluteExpiresAt": "2026-12-06T16:00:00Z",
                      *       "csrfToken": "csrf-example-p1"
@@ -6236,6 +6332,164 @@ export interface operations {
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyPlatformTwoStep: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "method": "totp",
+                 *       "otp": "123456"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PlatformTwoStepRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Verified. The session cookie is replaced. */
+            readonly 200: {
+                headers: {
+                    readonly "Set-Cookie": components["headers"]["SetCookie"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "admin": {
+                     *         "id": "00000000-0000-7000-8000-0000000000e1",
+                     *         "email": "admin@platform.example",
+                     *         "displayName": "Platform admin"
+                     *       },
+                     *       "twoStepEnrolled": true,
+                     *       "twoStepVerified": true,
+                     *       "idleExpiresAt": "2026-12-06T06:30:00Z",
+                     *       "absoluteExpiresAt": "2026-12-06T16:00:00Z",
+                     *       "csrfToken": "csrf-example-p1"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PlatformSession"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly regeneratePlatformRecoveryCodes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description New codes, shown only now. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "codes": [
+                     *         "rc-example-0103",
+                     *         "rc-example-0104"
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly startPlatformTotpEnrolment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Secret to add to an authenticator app. Shown once. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "secret": "JBSWY3DPEHPK3PXP",
+                     *       "otpauthUri": "otpauth://totp/ACUBE%20HRMS%20Platform:admin%40platform.example?secret=JBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS%20Platform"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TotpEnrolment"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly confirmPlatformTotpEnrolment: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "otp": "123456"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TotpConfirmRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Enabled. Recovery codes are shown only now. The session cookie is replaced. */
+            readonly 200: {
+                headers: {
+                    readonly "Set-Cookie": components["headers"]["SetCookie"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "codes": [
+                     *         "rc-example-0101",
+                     *         "rc-example-0102"
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

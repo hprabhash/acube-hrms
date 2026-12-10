@@ -3,6 +3,7 @@
 # (BR-TIM-001).
 Money:
   type: object
+  additionalProperties: false
   required: [amount, currency]
   properties:
     amount:

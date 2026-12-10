@@ -77,6 +77,8 @@ _platformSessionExample: &platformSessionExample
     id: 00000000-0000-7000-8000-0000000000e1
     email: admin@platform.example
     displayName: Platform admin
+  twoStepEnrolled: true
+  twoStepVerified: true
   idleExpiresAt: "2026-12-06T06:30:00Z"
   absoluteExpiresAt: "2026-12-06T16:00:00Z"
   csrfToken: csrf-example-p1
@@ -97,7 +99,11 @@ platform-sign-in:
     operationId: platformSignIn
     tags: [Platform]
     summary: Platform admin sign-in
-    description: Separate from tenant sign-in. Two-step verification for platform admins is pending Prompt 06.
+    description: >-
+      Separate from tenant sign-in (X-14). Two-step verification is mandatory for platform admins
+      (BR-SEC-001): the session returned here has `twoStepVerified: false` and allows only sign-out,
+      the session read and the two-step operations until the admin verifies, or enrols and confirms an
+      authenticator. Every other platform operation refuses an unverified session with `401`.
     security: []
     x-acube-public:
       reason: Establishes the platform session.
@@ -141,6 +147,7 @@ platform-sign-out:
       permission: self
       scopes: [own]
       resourceCheck: Only the calling platform session.
+    x-acube-two-step: pending-allowed
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
     x-acube-audit: platform.signed_out
@@ -160,6 +167,7 @@ platform-session:
       permission: self
       scopes: [own]
       resourceCheck: Only the calling platform session.
+    x-acube-two-step: pending-allowed
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
     x-acube-audit: none
@@ -174,6 +182,153 @@ platform-session:
               $ref: "../components/platform.yaml#/PlatformSession"
             example: *platformSessionExample
 
+platform-two-step:
+  post:
+    operationId: verifyPlatformTwoStep
+    tags: [Platform]
+    summary: Complete platform two-step verification
+    description: >-
+      Verifies the signed-in platform admin with a 6-digit authenticator code or a single-use recovery
+      code (BR-SEC-001). On success the platform session is rotated, marked verified and a new cookie is
+      set. After 3 wrong codes, verification locks for 15 minutes (BR-SEC-001 values, applied to
+      platform admins pending owner confirmation; see SECURITY_CONTROLS.md).
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling platform session and its own admin's authenticator and recovery codes.
+    x-acube-two-step: pending-allowed
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: platform.two_step_succeeded / platform.two_step_failed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/PlatformTwoStepRequest"
+          example:
+            method: totp
+            otp: "123456"
+    responses:
+      <<: *self
+      "200":
+        description: Verified. The session cookie is replaced.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/PlatformSession"
+            example: *platformSessionExample
+      "409": *r409
+      "422": *r422
+
+platform-two-step-totp:
+  post:
+    operationId: startPlatformTotpEnrolment
+    tags: [Platform]
+    summary: Start platform authenticator enrolment
+    description: >-
+      Creates an unconfirmed authenticator secret for a platform admin who has none, replacing any
+      earlier unconfirmed one. Returns `409` if an authenticator is already confirmed: replacing a
+      confirmed authenticator needs a verified session and is not offered in this release.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling platform admin.
+    x-acube-two-step: pending-allowed
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: platform.totp_enrolment_started
+    responses:
+      <<: *self
+      "200":
+        description: Secret to add to an authenticator app. Shown once.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/TotpEnrolment"
+            example:
+              secret: JBSWY3DPEHPK3PXP
+              otpauthUri: otpauth://totp/ACUBE%20HRMS%20Platform:admin%40platform.example?secret=JBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS%20Platform
+      "409": *r409
+
+platform-two-step-totp-confirm:
+  post:
+    operationId: confirmPlatformTotpEnrolment
+    tags: [Platform]
+    summary: Confirm platform authenticator enrolment
+    description: >-
+      Confirms the authenticator with a current code, marks the session verified, rotates the session
+      cookie and returns recovery codes once. Recovery codes are stored only as hashes and each works once.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling platform admin's unconfirmed authenticator.
+    x-acube-two-step: pending-allowed
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: platform.totp_enabled
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/identity.yaml#/TotpConfirmRequest"
+          example:
+            otp: "123456"
+    responses:
+      <<: *self
+      "200":
+        description: Enabled. Recovery codes are shown only now. The session cookie is replaced.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Set-Cookie:
+            $ref: "../components/common.yaml#/headers/SetCookie"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/RecoveryCodes"
+            example:
+              codes: [rc-example-0101, rc-example-0102]
+      "409": *r409
+      "422": *r422
+
+platform-two-step-recovery-codes:
+  post:
+    operationId: regeneratePlatformRecoveryCodes
+    tags: [Platform]
+    summary: Generate new platform recovery codes
+    description: Replaces all of the calling admin's recovery codes; old codes stop working. Needs a verified session.
+    security: *unsafe
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the calling platform admin.
+    x-acube-two-step: verified
+    x-acube-rate-limit: two-step
+    x-acube-sensitivity: secret
+    x-acube-audit: platform.recovery_codes_regenerated
+    responses:
+      <<: *self
+      "200":
+        description: New codes, shown only now.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/RecoveryCodes"
+            example:
+              codes: [rc-example-0103, rc-example-0104]
+
 platform-tenants:
   get:
     operationId: listTenants
@@ -186,6 +341,7 @@ platform-tenants:
       permission: platform.tenants.view
       scopes: [all]
       resourceCheck: Platform admins only.
+    x-acube-two-step: verified
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
     x-acube-audit: none
@@ -218,6 +374,7 @@ platform-tenants:
       organization admin (ORG-001). Prefix and slug are unique across the platform (BR-AUTH-004).
     security: *unsafe
     x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: personal
     x-acube-audit: platform.tenant_created
@@ -263,6 +420,7 @@ platform-tenant:
       permission: platform.tenants.view
       scopes: [all]
       resourceCheck: Platform admins only.
+    x-acube-two-step: verified
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
     x-acube-audit: none
@@ -287,6 +445,7 @@ platform-tenant-suspend:
     description: Blocks sign-in for all its users and revokes their sessions; data is kept (PLAT-002). Tenants are never deleted.
     security: *unsafe
     x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
     x-acube-audit: platform.tenant_suspended
@@ -324,6 +483,7 @@ platform-tenant-reactivate:
     description: Allows sign-in again.
     security: *unsafe
     x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: internal
     x-acube-audit: platform.tenant_reactivated
@@ -361,6 +521,7 @@ platform-audit-events:
       permission: platform.audit.view
       scopes: [all]
       resourceCheck: Platform admins only.
+    x-acube-two-step: verified
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
     x-acube-audit: none

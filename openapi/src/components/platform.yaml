@@ -15,10 +15,43 @@ PlatformSignInRequest:
       writeOnly: true
       minLength: 1
       maxLength: 128
+PlatformTwoStepRequest:
+  type: object
+  additionalProperties: false
+  required: [method]
+  properties:
+    method:
+      type: string
+      enum: [totp, recovery_code]
+    otp:
+      type: string
+      writeOnly: true
+      pattern: "^[0-9]{6}$"
+      description: Required when `method` is `totp`.
+    recoveryCode:
+      type: string
+      writeOnly: true
+      minLength: 8
+      maxLength: 32
+      description: Required when `method` is `recovery_code`. Each code works once.
 PlatformSession:
   type: object
-  required: [admin, idleExpiresAt, absoluteExpiresAt, csrfToken]
+  required:
+    [
+      admin,
+      twoStepEnrolled,
+      twoStepVerified,
+      idleExpiresAt,
+      absoluteExpiresAt,
+      csrfToken,
+    ]
   properties:
+    twoStepEnrolled:
+      type: boolean
+      description: Whether the admin has a confirmed authenticator. If false, the admin must enrol before any other platform operation.
+    twoStepVerified:
+      type: boolean
+      description: Whether this session completed two-step verification (BR-SEC-001). Until true, only sign-out, this read and the two-step operations are allowed.
     admin:
       type: object
       required: [id, email, displayName]

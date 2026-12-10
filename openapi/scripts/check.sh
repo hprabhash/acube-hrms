@@ -22,6 +22,9 @@ echo "== lint and examples"
 $REDOCLY lint openapi/openapi.yaml --config openapi/redocly.yaml --format stylish
 $REDOCLY bundle openapi/openapi.yaml --config openapi/redocly.yaml --ext json -o "$TMP/openapi.json" >/dev/null 2>&1
 node openapi/scripts/check-contract.mjs "$TMP/openapi.json"
+node openapi/scripts/embed-json.mjs "$TMP/openapi.json" "$TMP/openapi.embed.json"
+cmp -s "$TMP/openapi.embed.json" apps/api/internal/contract/openapi.json || { echo "FAIL apps/api/internal/contract/openapi.json is stale: run openapi/scripts/bundle.sh"; exit 1; }
+echo "PASS the Go API's embedded contract matches the bundle"
 
 echo "== generated client"
 node packages/api-client/scripts/generate.mjs --check
