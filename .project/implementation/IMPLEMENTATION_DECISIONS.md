@@ -954,3 +954,32 @@ RFC 6238 with HMAC-SHA-1, a 30-second period and 6 digits, accepting the current
 6. **Trusted-device cookie:** `__Host-acube_trusted_device` (Secure, HttpOnly, SameSite=Lax, Path /). It lasts 30 days, the approved trusted-browser maximum: companies may only shorten it (D6), and the database enforces each device's real expiry. Sign-in sends it to `auth_sign_in`, which honours it only for its own user. DEFAULT; the name is not in the contract, because it is not an authentication scheme.
 7. **Success:** `auth.two_step_succeeded` is written as the new session's user. The session cookie is a browser-session cookie, because `finish_challenge` never keeps sessions; the challenge cookie is cleared.
 8. **Origin:** the two-step POST is covered by the API-wide `RequireOrigin`. There is no CSRF token, because there is no session yet; the challenge cookie is SameSite=Lax and the endpoint accepts JSON only.
+
+## IMP-052 — S2 W4b: two-step settings, enrolment, removal and trusted-browser management (2026-12-10); DEFAULT and INTERPRETATION, one item awaiting the owner
+
+Served: `listMyTrustedDevices`, `forgetMyTrustedDevice`, `regenerateRecoveryCodes`, `startTotpEnrolment`, `confirmTotpEnrolment` and `removeTotp`. The owner asked overnight that open questions take the recommended default and be recorded; each item below says which it is.
+1. **Migration 00014** (fix-forward; design addendum A-2026-12-10-W4b). Two read-only `acube_auth` functions taking the raw session token, under the same live-session conditions as `bind_session`:
+   - `auth_pending_totp` returns the session user's unconfirmed authenticator, which the API needs to check the confirming code and to build the `totp_enrol` ctx `hex(sha256(ciphertext))`.
+   - `auth_reauth_context` returns the user's password hash and version, and the confirmed authenticator with its version and locks, which the API needs to verify re-authentication before signing a `reauth` assertion (owner condition 1).
+
+   They are on `acube_auth`, like `auth_two_step_context`, so `acube_app` still reads no password hash or secret (section 8). The internal `find_live_session` is owner only. The catalogue fingerprint changes by exactly these three (verified by diff). INTERPRETATION: the frozen design requires these assertions but gave no function to obtain what they are checked against.
+2. **Contract change, awaiting the owner.** `removeTotp` now has a required body, `ReauthRequest` (`method` `password` or `totp`, with `currentPassword` or `otp`), and declares 403 and 422. ADR-007 #4 and `app_remove_totp` require a `reauth` assertion, but the contract had no way to send the credential. oasdiff reports this as breaking (`request-body-added-required`). VERSIONING.md requires the owner's explicit approval for a breaking change while there are no external clients. The operation was never served before (404), so no client can depend on the old shape. **Recommended: approve.** Until then, `check-breaking.sh` against `origin/develop` fails; the check was not weakened. `changeMyPassword` (W5) already carries `currentPassword`, so it needs no change.
+3. **Rate limits:** start, confirm, regenerate and remove count against two-step `enrolment-per-session` (10 per hour, every request; D7 P3). The README lists enrolment and regeneration; removal is added because it re-authenticates and is a two-step setting. List is `standard-read`, forget is `standard-write`, as the contract says. DEFAULT.
+4. **Enrolment:**
+   - The secret is 160 random bits (RFC 4226 §4), shown once as unpadded Base32. It is stored encrypted under the user's TOTP context (D4).
+   - `otpauth://totp/ACUBE%20HRMS:<email>?secret=…&issuer=ACUBE%20HRMS`, following the contract example. Algorithm, digits and period are omitted because they are the format's defaults and BR-SEC-TOTP's values.
+   - `auth.totp_enrolment_started` is written by the handler.
+   - Two-step already on: start is 409 `two_step_already_enabled`.
+   - Confirm refusals are all one 422 on `/otp`, code `invalid`: wrong, stale or reused code, nothing pending, a replaced secret, or two-step already on. The contract declares only 422 for confirm.
+   - Confirm signs `totp_enrol` (cv `-`). The database re-checks the ctx against the row it locks, so a concurrent restart is refused.
+
+   DEFAULT.
+5. **Removal (`removeTotp`):**
+   - The session must have been two-step verified within the privileged idle window (`app_remove_totp`'s rule). The handler checks this first and answers 403 `recent_two_step_required`, so the client knows to verify again.
+   - Then re-authentication. Wrong, missing or locked credentials, and a reused step, are one 422 on the method's field (`/currentPassword` or `/otp`), code `invalid`. 422 rather than 401, so a signed-in client does not treat it as a lost session.
+   - Re-authentication failures do not feed the sign-in or two-step lockout counters (KL-51).
+
+   DEFAULT and INTERPRETATION.
+6. **Recovery codes:** regeneration needs a confirmed authenticator and a two-step-verified session (`app_regenerate_recovery_codes`); otherwise 409 `two_step_not_enabled`. DEFAULT.
+7. **Trusted browsers:** the list shows only devices neither revoked nor expired, newest first. Forget answers 204 only when this transaction revoked the device (the function stamps `revoked_at = now()`). Another user's device, an unknown one, or one already forgotten is the one 404. Success is audited as `auth.trusted_device_revoked`, entity `trusted_device`. DEFAULT.
+8. **New error codes** (compatible, ERRORS.md): `two_step_not_enabled` and `two_step_already_enabled` (409), and `recent_two_step_required` (403).

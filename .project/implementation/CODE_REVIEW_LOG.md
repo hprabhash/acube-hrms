@@ -176,3 +176,22 @@ New, Medium: waiting on the per-user lock held an auth-pool connection, so a bur
 - A busy refusal gives an attacker no new capability: holding a challenge needs the password, and that already allows locking the authenticator with 3 wrong codes. A refused legitimate user retries, and the refusal never counts against their own lock.
 
 Re-run the Codex review of this change when it is available.
+
+## CX-S2W4b-1: Codex review of S2 W4b: NOT PERFORMED
+
+Codex is unavailable (usage limit until 2026-12-12). Re-run a read-only Codex review of W4b (and of the W4a try-lock fix, CX-S2W4-3) when it is available.
+
+## CX-S2W4b-R1: supplementary Claude subagent review of S2 W4b (not Codex)
+
+A read-only Claude subagent (security reviewer), not an independent Codex review. No High findings and no tenant-isolation hole reported. Assessment of each:
+
+| # | Severity | Finding | Assessment | Action |
+| --- | --- | --- | --- | --- |
+| 1 | Medium | Re-authentication failures, and wrong confirm codes, feed no lockout counter; only the per-session limit (10 per hour) applies | Valid; the approved design is silent | Recorded as KL-51 (extended to confirm codes); owner decision |
+| 2 | Medium | Enrolment needs no re-authentication: a stolen password-only session of an unenrolled user could enrol an attacker's authenticator and revoke the owner's other unverified sessions | Valid as a risk, but this is the frozen design's rule (11.6: start and confirm need only the session; confirming revokes unverified sessions) | Recorded as KL-53; owner decision. Not changed, because the design is frozen |
+| 3 | Low | Forget: an expired, never-revoked device answered 204 and was audited although not listed; two calls starting in the same microsecond could both audit | First part valid: fixed test-first (expired device now 404; red, then green). Second part: accepted, negligible | Fixed / recorded in code |
+| 4 | Low | Pending and reauth reads run outside the bound transaction | Safe: the database re-verifies under its locks. `fieldcrypt` errors are the opaque `ErrOpen` and carry no key or ciphertext | Comment added |
+| 5 | Low | The freshness check is applied in Go and in the database | Both read the same company setting; if they ever disagree, the database refusal becomes a 422. Kept, so the client gets a clear 403 | No change |
+| 6 | Low | A user without a password gets the generic 422 for the password method | Acceptable for signed-in users; Google sign-in is not served yet | No change |
+
+Test gaps named: the reused-step case is covered (`reused code` in `TestRemoveTotpRefusals`). Concurrency of confirm, restart and remove rests on the database's company lock, which DB tests 09 and 13 exercise; no API-level race test was added.

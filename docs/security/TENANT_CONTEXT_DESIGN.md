@@ -1648,3 +1648,11 @@ This addendum records two corrections made in implementation; it does not edit t
 
 Decision record: IMP-051.
 
+## Addendum A-2026-12-10-W4b (migration 00014)
+
+This addendum records an addition made in implementation; it does not edit the frozen text above.
+- `auth_pending_totp(session_token)` (`acube_auth`): the live session user's unconfirmed authenticator (user ID, ciphertext). The API decrypts it, checks the confirming code and signs `totp_enrol` with ctx `hex(sha256(ciphertext)):<step>` (section 9.2).
+- `auth_reauth_context(session_token)` (`acube_auth`): the live session's ID and user, the password hash and `set_epoch`, the password lock, and the confirmed authenticator's ciphertext, `confirmed_epoch` and lock. The API verifies the credential and signs `reauth` (section 9.2, owner condition 1).
+- Both use the conditions of `bind_session` (section 7) through the owner-only `find_live_session`, write nothing, and leave the `acube_app` grants of section 8 unchanged.
+
+Decision record: IMP-052.

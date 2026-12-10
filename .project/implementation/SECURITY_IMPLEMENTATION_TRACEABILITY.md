@@ -105,3 +105,9 @@ Requirement → source → implementation → tests → review → status. A row
 | TOTP secrets encrypted (D4) | D4 (owner) | `fieldcrypt` AES-256-GCM envelope; per-user context | fieldcrypt tests; `copied secret` refusal |
 | Two-step rate limit | D7 P3 (owner) | failures per address | `TestTwoStepRateLimit`; residual KL-50 |
 | Trusted browser for one user | BR-SEC-001; ADR-007 | `__Host-acube_trusted_device`, 30 days; database checks the user | `TestTrustThisBrowser` |
+| Enrolment only with a current code; secret encrypted | AUTH-011; D4; design 9.2, 11.6 | `startTotpEnrolment`, `confirmTotpEnrolment`; `auth_pending_totp` (00014); `totp_enrol` assertion | `TestTotpEnrolment`; `TestTotpEnrolmentRestartReplacesTheSecret`; `db/tests/44` |
+| Re-enrolment only through removal | design 11.6 | `two_step_already_enabled`; database refusal | `TestTotpEnrolmentWhenAlreadyEnabled` |
+| Removing two-step needs re-authentication and a recent verification | ADR-007 #4; SC-CRED-3 | `removeTotp`; `auth_reauth_context` (00014); `reauth` assertion; `app_remove_totp` | `TestRemoveTotp`; `TestRemoveTotpRefusals`; `reauth_test.go` |
+| Recovery codes replaced, old ones dead | AUTH-011; design 11.19 | `regenerateRecoveryCodes` | `TestRegenerateRecoveryCodes`; `TestRegenerateRecoveryCodesNeedsAVerifiedAuthenticator` |
+| Own trusted browsers only | BR-SEC-001; tenancy | `listMyTrustedDevices`, `forgetMyTrustedDevice` | `TestListMyTrustedDevices`; `TestForgetMyTrustedDevice` |
+| Two-step settings rate limit | D7 P3 (owner) | enrolment-per-session, 10 per hour | `TestTwoStepSettingsAreRateLimitedPerSession`; residual KL-51 |

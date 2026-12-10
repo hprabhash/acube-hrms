@@ -494,3 +494,16 @@ P09 review fixes (CX-P09-3):
 | Codex CX-S2W4 fixes | `TestParallelGuessesCannotOutrunTheLock`; `TestStepsUseFloorDivision` | red (a right code completed while another connection held the user's lock), then green; floor division red, then green |
 | Gates | DB suite; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast`; `bash db/security/run-attack-baseline.sh latest` | all passed; attacks 0 of 15, 0 of 23 and 0 of 15 |
 | CX-S2W4-3 try-lock | `TestParallelGuessesCannotOutrunTheLock` (rewritten) | red: the attempt waited for the user's lock; then green. Gates rerun: unit, integration and fast quality pass |
+
+## S2 W4b: two-step settings (IMP-052), 2026-12-10
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Slice 1 handlers red, then green | `go test -tags integration ./internal/authn -run 'TrustedDevice\|RecoveryCodes\|TwoStepSettings'` | red: all 404 (unserved), plus a fixture error (two sign-ins within one TOTP step, correctly refused; the helper now resets `last_totp_step` as test setup). Then two test-side fixes (the 404 comparison included the per-path `instance`; an outdated expected code), then green |
+| Identity | `go test ./internal/identity` | `enrol_test.go` and `reauth_test.go`: red (undefined), then green. Covers the 160-bit secret, URI escaping (a colon, space or `&secret=` in the account cannot break out), `totp_enrol` ctx and cv, every re-authentication refusal including expired and active locks |
+| DB red, then green | `bash db/scripts/test.sh` with `db/tests/44_credential_context.sql` | 44 green after 00014. Test 10 red as expected (the acube_auth function list); fingerprint verified: without the three new functions it equals the previous `235 fc03322e…`, then updated to `238 1e89b681…`. The 00014 Down guard check passes |
+| Go template | `bash db/scripts/go-test-template.sh` | rebuilt at version 14 |
+| Enrolment red, then green | `go test -tags integration ./internal/authn -run TestTotpEnrolment` | red: 404; then green. Covers storage under D4, the URI, wrong and stale codes, recovery codes, session verified, other unverified sessions revoked, audits, restart replacing the secret, and already-enabled refusals |
+| Removal red, then green | `go test -tags integration ./internal/authn -run TestRemoveTotp` | red: 404; then a test-side fix (a no-CSRF request with no body is refused 415 first by the body boundary, IMP-039, so the test now sends a body); then green. Covers password and TOTP re-authentication, six 422 refusals including a reused step, and 403 for a stale or missing verification |
+| Contract | `bash openapi/scripts/check.sh` | every check passes except the breaking-change check against `origin/develop`: `request-body-added-required` on `DELETE /me/two-step/totp`. Expected; awaiting the owner (IMP-052 item 2, KL-52) |
+| Gates | DB suite; `go test ./...`; `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast` (includes sqlc); `bash db/security/run-attack-baseline.sh latest` | all passed; attacks 0 of 15, 0 of 23 and 0 of 15 |
