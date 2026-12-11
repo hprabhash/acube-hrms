@@ -1239,3 +1239,28 @@ Serves nine attendance operations: today, check in or out, my month, an employee
    - Asha has one working day without punches and a pending correction for it, which Priya decides.
    - Arjun's pending correction waits for Asha.
    - The journeys' administrator and Asha hold both attendance codes for all branches.
+
+## IMP-068 — S12: timesheets (2026-12-12); PROVISIONAL DEFAULT under the autonomy directive
+
+Serves ten timesheet operations: my weeks, my week, the projects I can log for a week, add, replace and delete an entry, copy last week, submit a week, the weeks list, and one week. The web gains Timesheets (`/timesheets`, with `?week=` as in the design's deep link), Timesheet weeks for HR (`/hr/timesheets`), and a Timesheets tab in Approvals. Timesheets were blocked by BR-TIM-001 and BR-APR-001 (conflicts X-09 and X-18). Under the owner's directive of 2026-12-11 the parts below are **provisional defaults**, listed in `BUSINESS_RULE_DECISIONS.md`. None is an approved rule. Still blocked: extra-hours approval, submission deadlines and reminders, reopening approved weeks (TIME-006, BR-TIM-001), and Done % (TIME-007).
+
+1. **Permission (DEFAULT, provisional name).** `timesheets.view` (role matrix row "Timesheets", V a): `hr` uses it, `org_admin` may assign it; existing system roles are backfilled. Branch scope follows IMP-064. A reporting manager reads their direct reports' weeks without a code, and an approver reads the week they decide. Project managers do not see their projects' timesheets (X-18 open).
+2. **Weeks and entries (DEFAULT).**
+   - A week starts on Monday (the design's week strip). One week per employee and Monday; the row is created by the first entry.
+   - An entry: a day of the week, a project, an optional Jira reference (plain text, stored in capitals, like `KRT-1051`; nothing is looked up, TIME-002), a title of 1 to 120 characters, and estimated and actual hours from 0 to 24 in quarter hours.
+   - The project must be assigned to the employee on that day and not closed.
+   - A day's actual hours are at most **12**: the design's sample limit (`timesheets.md`, `form-validation.md`), against the handbook's 8 hours unless a supervisor approves more (X-09). The limit is a constant in this provisional build, shown on screen as a provisional policy value.
+   - The database enforces each of these rules (`app.guard_timesheet_entry`), and the API answers in words first.
+3. **Copy last week (DEFAULT).** Only into an empty week that can be edited. Each entry keeps its weekday, project, Jira reference, title and estimate, with actual hours 0. Entries on projects not assigned on the new day are skipped.
+4. **Submit and approve (DEFAULT, BR-APR-001 open).**
+   - A week with at least one entry is submitted to the same approver as leave (`app.leave_approver`: the reporting manager if they can approve, else HR). Request type `timesheet.week`, one step.
+   - While submitted it cannot change. Approved weeks are locked for good. A rejected (returned) week shows the reason and can be fixed and submitted again.
+   - The approver is never the employee (the database refuses it).
+   - Saving is per entry: each saved entry is the draft (the design's "draft autosave", TIME-003).
+5. **Audit.** `timesheet.entry_added`, `timesheet.entry_updated`, `timesheet.entry_deleted`, `timesheet.week_copied`, `timesheet.week_submitted`, and the existing `approval.step_decided`. No notifications (KL-92).
+6. **Web.**
+   - Timesheets: week navigation, a seven-day strip with hours, entries by day with Edit, Delete and Add entry, Copy last week (empty week), Submit week with a confirmation showing each day's total and the days with zero hours, the returned reason, a week summary (actual, estimate, by project), a "Before you submit" checklist and recent weeks. On narrow screens only the selected day's entries show.
+   - The entry dialog chooses a client first, then only that client's projects assigned on the chosen day.
+   - HR: weeks by status (awaiting approval first), with Show more. Approvals: a Timesheets tab with the week's hours by day and its entries.
+7. **Not built (KL-94).** Done %, deadlines and reminders, reopening, bulk approval, notifications, a team timesheet view for managers, project-manager views, exports and billing from timesheets.
+8. **Demo (illustrative).** Weeks for Asha (approved last week, a draft this week), Arjun (approved two weeks ago, last week waiting for Asha) and Meena (last week returned by Asha with a reason).

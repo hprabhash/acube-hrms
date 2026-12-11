@@ -61,6 +61,7 @@ export const SESSIONS = {
       "leave.manage",
       "attendance.view",
       "attendance.manage",
+      "timesheets.view",
     ].map(grant),
   },
 };
@@ -117,7 +118,9 @@ const pos = (b, d, g, manager) => ({
   branch: { id: id(b), name: NAMES[b] },
   department: { id: id(d), name: NAMES[d] },
   designation: { id: id(g), name: NAMES[g] },
-  reportingManager: manager ? { id: id(800), employeeCode: "ATS-000002", displayName: "Karthik Raman" } : null,
+  reportingManager: manager
+    ? { id: id(800), employeeCode: "ATS-000002", displayName: "Karthik Raman" }
+    : null,
 });
 const emp = (n, code, first, last, status, b, d, g, manager) => ({
   id: id(n),
@@ -130,12 +133,23 @@ const emp = (n, code, first, last, status, b, d, g, manager) => ({
   status,
   position: pos(b, d, g, manager),
 });
-const branch = (n, code, name, city, state, status = "active") => ({ id: id(100 + n), code, name, city, state, status, version: `"${n}"` });
+const branch = (n, code, name, city, state, status = "active") => ({
+  id: id(100 + n),
+  code,
+  name,
+  city,
+  state,
+  status,
+  version: `"${n}"`,
+});
 const holidays = [
   ["2026-01-01", "New Year's Day"],
   ["2026-01-15", "Pongal"],
   ["2026-01-26", "Republic Day"],
-  ["2026-04-14", "Tamil New Year and Dr Ambedkar Jayanti (observed by every branch)"],
+  [
+    "2026-04-14",
+    "Tamil New Year and Dr Ambedkar Jayanti (observed by every branch)",
+  ],
   ["2026-08-15", "Independence Day"],
   ["2026-11-08", "Deepavali"],
 ].map(([date, name], i) => ({ id: id(300 + i), date, name }));
@@ -144,9 +158,18 @@ const PROJECT = {
   id: id(951),
   code: "NW-PORTAL-REBUILD",
   name: "Customer self-service portal rebuild for the retail and wholesale divisions",
-  description: "Rebuild of the self-service portal, with order tracking, returns and invoices for every region.",
-  client: { id: id(941), code: "NORTHWIND-GLOBAL-01", name: "Northwind Retail and Wholesale Distribution Private Limited" },
-  manager: { id: id(801), employeeCode: "ATS-000101", displayName: "Karthik Raman" },
+  description:
+    "Rebuild of the self-service portal, with order tracking, returns and invoices for every region.",
+  client: {
+    id: id(941),
+    code: "NORTHWIND-GLOBAL-01",
+    name: "Northwind Retail and Wholesale Distribution Private Limited",
+  },
+  manager: {
+    id: id(801),
+    employeeCode: "ATS-000101",
+    displayName: "Karthik Raman",
+  },
   billable: true,
   estimatedHours: "2400.00",
   startDate: "2026-04-01",
@@ -157,7 +180,11 @@ const PROJECT = {
 const ASSIGNMENT = {
   id: id(961),
   project: { id: id(951), code: "NW-PORTAL-REBUILD", name: PROJECT.name },
-  employee: { id: id(802), employeeCode: "ATS-000291", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+  employee: {
+    id: id(802),
+    employeeCode: "ATS-000291",
+    displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+  },
   startDate: "2026-04-01",
   endDate: null,
   allocationPercent: "60.00",
@@ -167,47 +194,184 @@ const ASSIGNMENT = {
 };
 
 const LEAVE_TYPES = [
-  { id: id(1001), code: "CL", name: "Casual leave", paid: true, annualDays: "12", status: "active", version: '"1"' },
-  { id: id(1002), code: "SL", name: "Sick leave", paid: true, annualDays: "12", status: "active", version: '"1"' },
-  { id: id(1003), code: "EL", name: "Earned leave, including leave carried over by policy decision", paid: true, annualDays: "15", status: "active", version: '"1"' },
-  { id: id(1004), code: "LOP", name: "Loss of pay", paid: false, annualDays: null, status: "active", version: '"1"' },
-  { id: id(1005), code: "OLD_CO", name: "Compensatory off (retired)", paid: true, annualDays: "2", status: "inactive", version: '"1"' },
+  {
+    id: id(1001),
+    code: "CL",
+    name: "Casual leave",
+    paid: true,
+    annualDays: "12",
+    status: "active",
+    version: '"1"',
+  },
+  {
+    id: id(1002),
+    code: "SL",
+    name: "Sick leave",
+    paid: true,
+    annualDays: "12",
+    status: "active",
+    version: '"1"',
+  },
+  {
+    id: id(1003),
+    code: "EL",
+    name: "Earned leave, including leave carried over by policy decision",
+    paid: true,
+    annualDays: "15",
+    status: "active",
+    version: '"1"',
+  },
+  {
+    id: id(1004),
+    code: "LOP",
+    name: "Loss of pay",
+    paid: false,
+    annualDays: null,
+    status: "active",
+    version: '"1"',
+  },
+  {
+    id: id(1005),
+    code: "OLD_CO",
+    name: "Compensatory off (retired)",
+    paid: true,
+    annualDays: "2",
+    status: "inactive",
+    version: '"1"',
+  },
 ];
 const ref = (t) => ({ id: t.id, code: t.code, name: t.name, paid: t.paid });
 const LEAVE_BALANCES = [
-  { leaveType: ref(LEAVE_TYPES[0]), year: 2026, allowance: "12", adjusted: "-0.5", taken: "6.5", pending: "2", available: "3" },
-  { leaveType: ref(LEAVE_TYPES[1]), year: 2026, allowance: "12", adjusted: "0", taken: "1", pending: "0", available: "11" },
-  { leaveType: ref(LEAVE_TYPES[2]), year: 2026, allowance: "15", adjusted: "2", taken: "4", pending: "5", available: "8" },
-  { leaveType: ref(LEAVE_TYPES[3]), year: 2026, allowance: null, adjusted: "0", taken: "3", pending: "0", available: null },
+  {
+    leaveType: ref(LEAVE_TYPES[0]),
+    year: 2026,
+    allowance: "12",
+    adjusted: "-0.5",
+    taken: "6.5",
+    pending: "2",
+    available: "3",
+  },
+  {
+    leaveType: ref(LEAVE_TYPES[1]),
+    year: 2026,
+    allowance: "12",
+    adjusted: "0",
+    taken: "1",
+    pending: "0",
+    available: "11",
+  },
+  {
+    leaveType: ref(LEAVE_TYPES[2]),
+    year: 2026,
+    allowance: "15",
+    adjusted: "2",
+    taken: "4",
+    pending: "5",
+    available: "8",
+  },
+  {
+    leaveType: ref(LEAVE_TYPES[3]),
+    year: 2026,
+    allowance: null,
+    adjusted: "0",
+    taken: "3",
+    pending: "0",
+    available: null,
+  },
 ];
 // Attendance (S9): December 2026 with every kind of day, a long holiday name and leave name.
 const at = (d, hm) => new Date(`${d}T${hm}:00+05:30`).toISOString();
 const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
   const date = `2026-12-${String(i + 1).padStart(2, "0")}`;
   const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
-  const blank = { date, kind: "upcoming", punches: [], firstIn: null, lastOut: null, workedMinutes: 0, leave: null, holiday: null, correction: null };
+  const blank = {
+    date,
+    kind: "upcoming",
+    punches: [],
+    firstIn: null,
+    lastOut: null,
+    workedMinutes: 0,
+    leave: null,
+    holiday: null,
+    correction: null,
+  };
   if (dow === 0 || dow === 6) return { ...blank, kind: "weekly_off" };
-  if (i === 2) return { ...blank, kind: "holiday", holiday: "Karthigai Deepam and the regional festival of lights (Chennai head office)" };
-  if (i === 3) return { ...blank, kind: "leave", leave: "Earned leave, including leave carried over by policy decision" };
+  if (i === 2)
+    return {
+      ...blank,
+      kind: "holiday",
+      holiday:
+        "Karthigai Deepam and the regional festival of lights (Chennai head office)",
+    };
+  if (i === 3)
+    return {
+      ...blank,
+      kind: "leave",
+      leave: "Earned leave, including leave carried over by policy decision",
+    };
   if (i === 7) return { ...blank, kind: "no_record", correction: "pending" };
   if (i === 8) return { ...blank, kind: "no_record" };
   if (i > 10) return blank;
   const ps = [
-    { id: id(1300 + i * 4), punchedAt: at(date, "09:12"), direction: "in", source: "web" },
-    { id: id(1301 + i * 4), punchedAt: at(date, "13:02"), direction: "out", source: "web" },
-    { id: id(1302 + i * 4), punchedAt: at(date, "13:48"), direction: "in", source: "web" },
-    { id: id(1303 + i * 4), punchedAt: at(date, "18:41"), direction: "out", source: "web" },
+    {
+      id: id(1300 + i * 4),
+      punchedAt: at(date, "09:12"),
+      direction: "in",
+      source: "web",
+    },
+    {
+      id: id(1301 + i * 4),
+      punchedAt: at(date, "13:02"),
+      direction: "out",
+      source: "web",
+    },
+    {
+      id: id(1302 + i * 4),
+      punchedAt: at(date, "13:48"),
+      direction: "in",
+      source: "web",
+    },
+    {
+      id: id(1303 + i * 4),
+      punchedAt: at(date, "18:41"),
+      direction: "out",
+      source: "web",
+    },
   ];
-  return { ...blank, kind: "worked", punches: ps, firstIn: ps[0].punchedAt, lastOut: ps[3].punchedAt, workedMinutes: 523, correction: i === 1 ? "approved" : null };
+  return {
+    ...blank,
+    kind: "worked",
+    punches: ps,
+    firstIn: ps[0].punchedAt,
+    lastOut: ps[3].punchedAt,
+    workedMinutes: 523,
+    correction: i === 1 ? "approved" : null,
+  };
 });
-const ATT_TODAY = { date: "2026-12-11", checkedIn: true, punches: [{ id: id(1399), punchedAt: at("2026-12-11", "09:05"), direction: "in", source: "web" }] };
+const ATT_TODAY = {
+  date: "2026-12-11",
+  checkedIn: true,
+  punches: [
+    {
+      id: id(1399),
+      punchedAt: at("2026-12-11", "09:05"),
+      direction: "in",
+      source: "web",
+    },
+  ],
+};
 const correctionOf = (n, over) => ({
   id: id(1400 + n),
-  employee: { id: id(802), employeeCode: "ATS-000102", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+  employee: {
+    id: id(802),
+    employeeCode: "ATS-000102",
+    displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+  },
   workDate: "2026-12-08",
   checkIn: "09:15",
   checkOut: "18:45",
-  reason: "Biometric gate was down and the web check-in page would not load on the client site's guest network all morning",
+  reason:
+    "Biometric gate was down and the web check-in page would not load on the client site's guest network all morning",
   status: "pending",
   approvalRequestId: id(1450 + n),
   decisionComment: null,
@@ -216,21 +380,152 @@ const correctionOf = (n, over) => ({
 });
 const CORRECTIONS = [
   correctionOf(1, {}),
-  correctionOf(2, { employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" }, workDate: "2026-12-07", reason: "Forgot to check out", checkIn: "10:00", checkOut: "19:30" }),
-  correctionOf(3, { status: "approved", workDate: "2026-12-02", reason: "Client visit all day" }),
-  correctionOf(4, { status: "rejected", workDate: "2026-11-27", reason: "Worked from home", decisionComment: "Work from home is not available until the policy is decided; please apply for leave instead" }),
+  correctionOf(2, {
+    employee: {
+      id: id(804),
+      employeeCode: "ATS-000104",
+      displayName: "Meena Krishnan",
+    },
+    workDate: "2026-12-07",
+    reason: "Forgot to check out",
+    checkIn: "10:00",
+    checkOut: "19:30",
+  }),
+  correctionOf(3, {
+    status: "approved",
+    workDate: "2026-12-02",
+    reason: "Client visit all day",
+  }),
+  correctionOf(4, {
+    status: "rejected",
+    workDate: "2026-11-27",
+    reason: "Worked from home",
+    decisionComment:
+      "Work from home is not available until the policy is decided; please apply for leave instead",
+  }),
+];
+
+// Timesheets (S12): any week, built from its Monday, with worst-case names, a returned week
+// with a long reason and a 12-hour day.
+const plusDays = (d, n) =>
+  new Date(Date.parse(`${d}T00:00:00Z`) + n * 86400000)
+    .toISOString()
+    .slice(0, 10);
+const TS_ASHA = {
+  id: id(802),
+  employeeCode: "ATS-000102",
+  displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+};
+const TS_CLIENT_A = {
+  id: id(1501),
+  code: "KAV",
+  name: "Kaveri Retail and Consumer Distribution Private Limited",
+};
+const TS_CLIENT_B = { id: id(1502), code: "MER", name: "Meridian Health" };
+const TS_POS = {
+  id: id(1511),
+  code: "POS",
+  name: "Point of Sale Modernisation and Store Systems Consolidation",
+};
+const TS_CLM = { id: id(1512), code: "CLM", name: "Claims Portal" };
+const tsEntry = (n, workDate, over) => ({
+  id: id(1520 + n),
+  workDate,
+  project: TS_POS,
+  client: TS_CLIENT_A,
+  jiraRef: "KRTPOSMODERNISATION-104251",
+  title:
+    "Refactor tender reconciliation for split payments across card, UPI and store credit with partial refunds",
+  estimatedHours: 6,
+  actualHours: 7.5,
+  ...over,
+});
+const tsWeek = (ws) => ({
+  id: id(1530),
+  employee: TS_ASHA,
+  weekStart: ws,
+  status: "rejected",
+  approvalRequestId: id(1531),
+  decisionComment:
+    "Please split Wednesday's twelve hours by task and add the Jira keys for the store systems work, so the client invoice can show each change request separately",
+  submittedAt: `${plusDays(ws, 4)}T12:30:00Z`,
+  updatedAt: `${plusDays(ws, 5)}T04:10:00Z`,
+  approver: "Karthik Raman Subramanian Iyer",
+  dailyLimitHours: 12,
+  entries: [
+    tsEntry(1, ws),
+    tsEntry(2, ws, {
+      project: TS_CLM,
+      client: TS_CLIENT_B,
+      jiraRef: "MHC-311",
+      title: "Claims status API",
+      estimatedHours: 1,
+      actualHours: 0.75,
+    }),
+    tsEntry(3, plusDays(ws, 1), {
+      jiraRef: null,
+      title: "Sprint review",
+      estimatedHours: 1,
+      actualHours: 1,
+    }),
+    tsEntry(4, plusDays(ws, 2), { estimatedHours: 8, actualHours: 12 }),
+    tsEntry(5, plusDays(ws, 3), {
+      project: TS_CLM,
+      client: TS_CLIENT_B,
+      jiraRef: "MHC-318",
+      title: "Pre-authorisation workflow, including the insurer callbacks",
+      estimatedHours: 8,
+      actualHours: 8.25,
+    }),
+  ],
+});
+const tsProjects = (ws) => ({
+  data: [
+    { project: TS_POS, client: TS_CLIENT_A, from: ws, to: plusDays(ws, 6) },
+    { project: TS_CLM, client: TS_CLIENT_B, from: ws, to: plusDays(ws, 4) },
+  ],
+});
+const tsSummary = (n, ws, status) => ({
+  id: id(1540 + n),
+  employee: TS_ASHA,
+  weekStart: ws,
+  status,
+  actualHours: 41.5,
+  estimatedHours: 40,
+  entryCount: 9,
+  submittedAt: `${plusDays(ws, 4)}T12:30:00Z`,
+});
+const TS_WEEKS = [
+  tsSummary(1, "2026-11-30", "submitted"),
+  tsSummary(2, "2026-11-23", "approved"),
+  tsSummary(3, "2026-11-16", "rejected"),
+  {
+    ...tsSummary(4, "2026-11-09", "submitted"),
+    employee: {
+      id: id(804),
+      employeeCode: "ATS-000104",
+      displayName: "Meena Krishnan",
+    },
+    actualHours: 8,
+    entryCount: 1,
+  },
 ];
 
 const leaveReq = (n, over) => ({
   id: id(1100 + n),
-  employee: { id: id(802), employeeCode: "ATS-000291", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+  employee: {
+    id: id(802),
+    employeeCode: "ATS-000291",
+    displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+  },
   leaveType: ref(LEAVE_TYPES[0]),
   startDate: "2026-12-21",
   endDate: "2026-12-23",
   startHalf: "full",
   endHalf: "full",
   days: "3",
-  reason: "Travelling home to Madurai for my sister's wedding and the family functions around it",
+  reason:
+    "Travelling home to Madurai for my sister's wedding and the family functions around it",
   status: "pending",
   approvalRequestId: id(1150 + n),
   decisionComment: null,
@@ -240,10 +535,43 @@ const leaveReq = (n, over) => ({
 });
 const LEAVE_REQUESTS = [
   leaveReq(1, {}),
-  leaveReq(2, { leaveType: ref(LEAVE_TYPES[2]), startDate: "2027-01-04", endDate: "2027-01-08", days: "5", reason: null, employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" } }),
-  leaveReq(3, { status: "approved", startDate: "2026-11-12", endDate: "2026-11-13", days: "2", reason: "Family function", decisionComment: "Approved" }),
-  leaveReq(4, { status: "rejected", leaveType: ref(LEAVE_TYPES[1]), startDate: "2026-12-14", endDate: "2026-12-14", endHalf: "first_half", days: "0.5", decisionComment: "Release day for the Northwind portal; please move it to the following week if you can" }),
-  leaveReq(5, { status: "cancelled", leaveType: ref(LEAVE_TYPES[3]), startDate: "2026-10-05", endDate: "2026-10-09", days: "5" }),
+  leaveReq(2, {
+    leaveType: ref(LEAVE_TYPES[2]),
+    startDate: "2027-01-04",
+    endDate: "2027-01-08",
+    days: "5",
+    reason: null,
+    employee: {
+      id: id(804),
+      employeeCode: "ATS-000104",
+      displayName: "Meena Krishnan",
+    },
+  }),
+  leaveReq(3, {
+    status: "approved",
+    startDate: "2026-11-12",
+    endDate: "2026-11-13",
+    days: "2",
+    reason: "Family function",
+    decisionComment: "Approved",
+  }),
+  leaveReq(4, {
+    status: "rejected",
+    leaveType: ref(LEAVE_TYPES[1]),
+    startDate: "2026-12-14",
+    endDate: "2026-12-14",
+    endHalf: "first_half",
+    days: "0.5",
+    decisionComment:
+      "Release day for the Northwind portal; please move it to the following week if you can",
+  }),
+  leaveReq(5, {
+    status: "cancelled",
+    leaveType: ref(LEAVE_TYPES[3]),
+    startDate: "2026-10-05",
+    endDate: "2026-10-09",
+    days: "5",
+  }),
 ];
 
 Object.assign(LISTS, {
@@ -251,20 +579,55 @@ Object.assign(LISTS, {
     data: [
       branch(1, "CHN", "Chennai head office", "Chennai", "Tamil Nadu"),
       branch(2, "CBE", "Coimbatore", "Coimbatore", "Tamil Nadu"),
-      branch(3, "BLR-KORAMANGALA", "Bengaluru Koramangala innovation and delivery centre", "Bengaluru", "Karnataka"),
+      branch(
+        3,
+        "BLR-KORAMANGALA",
+        "Bengaluru Koramangala innovation and delivery centre",
+        "Bengaluru",
+        "Karnataka",
+      ),
       branch(4, "PUN", "Pune", null, null, "inactive"),
     ],
   },
   "/api/v1/departments": {
     data: [
-      { id: id(201), name: "Engineering", parentDepartmentId: null, status: "active", version: '"1"' },
-      { id: id(202), name: "Quality Assurance and Release Management", parentDepartmentId: id(201), status: "active", version: '"2"' },
-      { id: id(203), name: "Human Resources", parentDepartmentId: null, status: "active", version: '"3"' },
-      { id: id(204), name: "Legacy Support", parentDepartmentId: null, status: "inactive", version: '"4"' },
+      {
+        id: id(201),
+        name: "Engineering",
+        parentDepartmentId: null,
+        status: "active",
+        version: '"1"',
+      },
+      {
+        id: id(202),
+        name: "Quality Assurance and Release Management",
+        parentDepartmentId: id(201),
+        status: "active",
+        version: '"2"',
+      },
+      {
+        id: id(203),
+        name: "Human Resources",
+        parentDepartmentId: null,
+        status: "active",
+        version: '"3"',
+      },
+      {
+        id: id(204),
+        name: "Legacy Support",
+        parentDepartmentId: null,
+        status: "inactive",
+        version: '"4"',
+      },
     ],
   },
   "/api/v1/designations": {
-    data: ["Engineer", "Senior Engineer", "Principal Engineer, Platform Reliability and Developer Experience", "HR Executive"].map((name, i) => ({
+    data: [
+      "Engineer",
+      "Senior Engineer",
+      "Principal Engineer, Platform Reliability and Developer Experience",
+      "HR Executive",
+    ].map((name, i) => ({
       id: id(250 + i),
       name,
       status: "active",
@@ -273,8 +636,22 @@ Object.assign(LISTS, {
   },
   "/api/v1/holiday-calendars": {
     data: [
-      { id: id(401), year: 2026, status: "draft", publishedAt: null, branch: null, holidays },
-      { id: id(402), year: 2025, status: "published", publishedAt: "2025-01-02T04:00:00Z", branch: null, holidays: [] },
+      {
+        id: id(401),
+        year: 2026,
+        status: "draft",
+        publishedAt: null,
+        branch: null,
+        holidays,
+      },
+      {
+        id: id(402),
+        year: 2025,
+        status: "published",
+        publishedAt: "2025-01-02T04:00:00Z",
+        branch: null,
+        holidays: [],
+      },
     ],
   },
   "/api/v1/me/holidays": { data: holidays },
@@ -286,20 +663,49 @@ Object.assign(LISTS, {
       ["employees.records.manage", "Edit employee records", true],
       ["employees.invitations.create", "Invite employees to sign in", false],
       ["holidays.view", "View published holiday calendars", false],
-      ["organization.structure.view", "View branches, departments and designations", false],
+      [
+        "organization.structure.view",
+        "View branches, departments and designations",
+        false,
+      ],
       ["projects.assignments.view", "View project assignments", false],
-    ].map(([code, description, sensitive]) => ({ code, description, sensitive, scopes: ["all", "branch"] })),
+    ].map(([code, description, sensitive]) => ({
+      code,
+      description,
+      sensitive,
+      scopes: ["all", "branch"],
+    })),
   },
   "/api/v1/roles": {
     data: [
-      { key: "employee", name: "Employee", use: ["employees.directory.view", "holidays.view", "organization.structure.view"], may: [] },
+      {
+        key: "employee",
+        name: "Employee",
+        use: [
+          "employees.directory.view",
+          "holidays.view",
+          "organization.structure.view",
+        ],
+        may: [],
+      },
       {
         key: "hr",
         name: "HR",
-        use: ["employees.directory.view", "employees.records.view", "employees.records.manage", "employees.invitations.create", "holidays.view"],
+        use: [
+          "employees.directory.view",
+          "employees.records.view",
+          "employees.records.manage",
+          "employees.invitations.create",
+          "holidays.view",
+        ],
         may: ["holidays.view", "projects.assignments.view"],
       },
-      { key: "project_manager", name: "Project manager and delivery lead for client engagements", use: ["projects.assignments.view"], may: [] },
+      {
+        key: "project_manager",
+        name: "Project manager and delivery lead for client engagements",
+        use: ["projects.assignments.view"],
+        may: [],
+      },
     ].map((r, i) => ({
       id: id(601 + i),
       key: r.key,
@@ -312,10 +718,39 @@ Object.assign(LISTS, {
   },
   "/api/v1/users": {
     data: [
-      { n: 701, name: "Karthik Raman", email: "karthik@ats.example", status: "active", two: true, code: "ATS-000087" },
-      { n: 702, name: "Meenakshi Sundaram Ramachandran Venkataraghavan", email: "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example", status: "active", two: false, code: "ATS-000112" },
-      { n: 703, name: "சுப்பிரமணியம் கார்த்திகேயன்", email: "subramaniam@ats.example", status: "invited", two: false, code: null },
-      { n: 704, name: "Ravi Kumar", email: "ravi@ats.example", status: "disabled", two: false, code: "ATS-000044" },
+      {
+        n: 701,
+        name: "Karthik Raman",
+        email: "karthik@ats.example",
+        status: "active",
+        two: true,
+        code: "ATS-000087",
+      },
+      {
+        n: 702,
+        name: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+        email:
+          "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example",
+        status: "active",
+        two: false,
+        code: "ATS-000112",
+      },
+      {
+        n: 703,
+        name: "சுப்பிரமணியம் கார்த்திகேயன்",
+        email: "subramaniam@ats.example",
+        status: "invited",
+        two: false,
+        code: null,
+      },
+      {
+        n: 704,
+        name: "Ravi Kumar",
+        email: "ravi@ats.example",
+        status: "disabled",
+        two: false,
+        code: "ATS-000044",
+      },
     ].map((u) => ({
       id: id(u.n),
       email: u.email,
@@ -323,29 +758,95 @@ Object.assign(LISTS, {
       status: u.status,
       disabledAt: u.status === "disabled" ? "2026-12-01T10:00:00Z" : null,
       twoStepEnabled: u.two,
-      employee: u.code ? { id: id(u.n + 100), employeeCode: u.code, displayName: u.name } : null,
+      employee: u.code
+        ? { id: id(u.n + 100), employeeCode: u.code, displayName: u.name }
+        : null,
     })),
     page: { limit: 25, nextCursor: "next-page" },
   },
   [`/api/v1/users/${id(702)}/roles`]: {
     data: [
-      { id: id(751), role: { id: id(601), key: "employee", name: "Employee" }, allBranches: true, branchIds: [] },
-      { id: id(752), role: { id: id(602), key: "hr", name: "HR" }, allBranches: false, branchIds: [id(101), id(103)] },
+      {
+        id: id(751),
+        role: { id: id(601), key: "employee", name: "Employee" },
+        allBranches: true,
+        branchIds: [],
+      },
+      {
+        id: id(752),
+        role: { id: id(602), key: "hr", name: "HR" },
+        allBranches: false,
+        branchIds: [id(101), id(103)],
+      },
     ],
   },
   // Employees (03-02, 01-02): worst-case names, a Tamil name, a long email, no position.
   "/api/v1/employees": {
     data: [
-      emp(801, "ATS-000418", "Divya", "Natarajan", "active", 101, 201, 251, true),
-      emp(802, "ATS-000291", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "probation", 103, 202, 253, true),
-      emp(803, "ATS-000688", "சுப்பிரமணியம்", "கார்த்திகேயன்", "on_notice", 102, 203, 252, false),
-      { ...emp(804, "ATS-000700", "Ravi", "Shankar", "active", 101, 201, 251, false), position: null, workEmail: null },
+      emp(
+        801,
+        "ATS-000418",
+        "Divya",
+        "Natarajan",
+        "active",
+        101,
+        201,
+        251,
+        true,
+      ),
+      emp(
+        802,
+        "ATS-000291",
+        "Meenakshi Sundaram",
+        "Ramachandran Venkataraghavan",
+        "probation",
+        103,
+        202,
+        253,
+        true,
+      ),
+      emp(
+        803,
+        "ATS-000688",
+        "சுப்பிரமணியம்",
+        "கார்த்திகேயன்",
+        "on_notice",
+        102,
+        203,
+        252,
+        false,
+      ),
+      {
+        ...emp(
+          804,
+          "ATS-000700",
+          "Ravi",
+          "Shankar",
+          "active",
+          101,
+          201,
+          251,
+          false,
+        ),
+        position: null,
+        workEmail: null,
+      },
       emp(805, "ATS-000044", "Kavya", "Iyer", "exited", 102, 201, 250, true),
     ],
     page: { limit: 25, nextCursor: "next-page" },
   },
   [`/api/v1/employees/${id(802)}`]: {
-    ...emp(802, "ATS-000291", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "probation", 103, 202, 253, true),
+    ...emp(
+      802,
+      "ATS-000291",
+      "Meenakshi Sundaram",
+      "Ramachandran Venkataraghavan",
+      "probation",
+      103,
+      202,
+      253,
+      true,
+    ),
     middleName: null,
     mobilePhone: "+91 98401 23456",
     birthDate: "1994-03-14",
@@ -356,124 +857,412 @@ Object.assign(LISTS, {
   "/api/v1/projects": {
     data: [
       PROJECT,
-      { ...PROJECT, id: id(952), code: "INT-HRMS", name: "Internal HR system", billable: false, manager: null, status: "on_hold", estimatedHours: null,
-        client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" } },
-      { ...PROJECT, id: id(953), code: "BP-TRACK", name: "Fleet tracking app", endDate: "2027-03-31", status: "closed" },
+      {
+        ...PROJECT,
+        id: id(952),
+        code: "INT-HRMS",
+        name: "Internal HR system",
+        billable: false,
+        manager: null,
+        status: "on_hold",
+        estimatedHours: null,
+        client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" },
+      },
+      {
+        ...PROJECT,
+        id: id(953),
+        code: "BP-TRACK",
+        name: "Fleet tracking app",
+        endDate: "2027-03-31",
+        status: "closed",
+      },
     ],
     page: { limit: 50, nextCursor: null },
   },
   "/api/v1/clients": {
     data: [
-      { id: id(941), code: "NORTHWIND-GLOBAL-01", name: "Northwind Retail and Wholesale Distribution Private Limited", status: "active", version: '"1"' },
-      { id: id(942), code: "INTERNAL", name: "Acubetech internal", status: "inactive", version: '"1"' },
+      {
+        id: id(941),
+        code: "NORTHWIND-GLOBAL-01",
+        name: "Northwind Retail and Wholesale Distribution Private Limited",
+        status: "active",
+        version: '"1"',
+      },
+      {
+        id: id(942),
+        code: "INTERNAL",
+        name: "Acubetech internal",
+        status: "inactive",
+        version: '"1"',
+      },
     ],
     page: { limit: 100, nextCursor: null },
   },
   [`/api/v1/projects/${id(951)}`]: PROJECT,
   [`/api/v1/projects/${id(951)}/assignments`]: {
-    data: [ASSIGNMENT, { ...ASSIGNMENT, id: id(962), employee: { id: id(803), employeeCode: "ATS-000103", displayName: "Arjun Subramanian" }, allocationPercent: "100.00", billable: false, roleOnProject: null, endDate: "2027-01-31" }],
+    data: [
+      ASSIGNMENT,
+      {
+        ...ASSIGNMENT,
+        id: id(962),
+        employee: {
+          id: id(803),
+          employeeCode: "ATS-000103",
+          displayName: "Arjun Subramanian",
+        },
+        allocationPercent: "100.00",
+        billable: false,
+        roleOnProject: null,
+        endDate: "2027-01-31",
+      },
+    ],
     page: { limit: 100, nextCursor: null },
   },
   [`/api/v1/projects/${id(951)}/billing/rates`]: {
     onDate: "2026-12-11",
     data: [
-      { assignmentId: id(961), employee: ASSIGNMENT.employee, hourlyRate: { amount: "2400.00", currency: "INR" } },
-      { assignmentId: id(963), employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" }, hourlyRate: null },
+      {
+        assignmentId: id(961),
+        employee: ASSIGNMENT.employee,
+        hourlyRate: { amount: "2400.00", currency: "INR" },
+      },
+      {
+        assignmentId: id(963),
+        employee: {
+          id: id(804),
+          employeeCode: "ATS-000104",
+          displayName: "Meena Krishnan",
+        },
+        hourlyRate: null,
+      },
     ],
   },
   // Notifications and the audit log (S4): worst-case titles, actors and actions.
   "/api/v1/me/notifications/unread-count": { unread: 12 },
   "/api/v1/me/notifications": {
     data: [
-      { id: id(971), type: "security.approval_requested", title: "A security change needs approval: grant Payroll administrator to Meenakshi Sundaram Ramachandran Venkataraghavan", body: "Requested by Divya Natarajan for the Chennai head office and Coimbatore branches.", linkPath: "/admin/users", createdAt: new Date(Date.now() - 12 * 60000).toISOString(), readAt: null, deliveries: [{ channel: "email", status: "delivered" }] },
-      { id: id(972), type: "security.access_removed", title: "Access was removed from an account", body: null, linkPath: null, createdAt: new Date(Date.now() - 5 * 3600000).toISOString(), readAt: null, deliveries: [] },
-      { id: id(973), type: "security.action_refused", title: "A restricted security action was refused", body: "An attempt on a recovery-protected account.", linkPath: "/me/profile/security", createdAt: "2026-12-06T05:00:00Z", readAt: "2026-12-06T06:00:00Z", deliveries: [] },
+      {
+        id: id(971),
+        type: "security.approval_requested",
+        title:
+          "A security change needs approval: grant Payroll administrator to Meenakshi Sundaram Ramachandran Venkataraghavan",
+        body: "Requested by Divya Natarajan for the Chennai head office and Coimbatore branches.",
+        linkPath: "/admin/users",
+        createdAt: new Date(Date.now() - 12 * 60000).toISOString(),
+        readAt: null,
+        deliveries: [{ channel: "email", status: "delivered" }],
+      },
+      {
+        id: id(972),
+        type: "security.access_removed",
+        title: "Access was removed from an account",
+        body: null,
+        linkPath: null,
+        createdAt: new Date(Date.now() - 5 * 3600000).toISOString(),
+        readAt: null,
+        deliveries: [],
+      },
+      {
+        id: id(973),
+        type: "security.action_refused",
+        title: "A restricted security action was refused",
+        body: "An attempt on a recovery-protected account.",
+        linkPath: "/me/profile/security",
+        createdAt: "2026-12-06T05:00:00Z",
+        readAt: "2026-12-06T06:00:00Z",
+        deliveries: [],
+      },
     ],
     page: { limit: 25, nextCursor: null },
   },
   "/api/v1/me/notification-preferences": {
-    data: ["security.access_removed", "security.action_refused", "security.approval_decided", "security.approval_requested", "security.grant_removed_at_acceptance"].map((t) => ({ notificationType: t, channel: "in_app", enabled: true, mandatory: true })),
+    data: [
+      "security.access_removed",
+      "security.action_refused",
+      "security.approval_decided",
+      "security.approval_requested",
+      "security.grant_removed_at_acceptance",
+    ].map((t) => ({
+      notificationType: t,
+      channel: "in_app",
+      enabled: true,
+      mandatory: true,
+    })),
   },
   "/api/v1/audit-events": {
     data: [
-      { id: id(981), occurredAt: "2026-12-08T04:42:04Z", actor: { type: "user", user: { id: id(901), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" } }, action: "project.assignment_updated", entityType: "project_assignment", entityId: id(961), requestId: "01JEXAMPLE0000000000000011", details: { fields: ["allocationPercent", "endDate", "billable", "roleOnProject"] } },
-      { id: id(982), occurredAt: "2026-12-08T04:28:41Z", actor: { type: "system", user: null }, action: "user.sessions_revoked", entityType: "user", entityId: id(902), requestId: null, details: { count: 3 } },
-      { id: id(983), occurredAt: "2026-12-06T06:17:30Z", actor: { type: "user", user: { id: id(903), displayName: "Divya Natarajan" } }, action: "branch.created", entityType: "branch", entityId: id(101), requestId: "01JEXAMPLE0000000000000012", details: {} },
+      {
+        id: id(981),
+        occurredAt: "2026-12-08T04:42:04Z",
+        actor: {
+          type: "user",
+          user: {
+            id: id(901),
+            displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+          },
+        },
+        action: "project.assignment_updated",
+        entityType: "project_assignment",
+        entityId: id(961),
+        requestId: "01JEXAMPLE0000000000000011",
+        details: {
+          fields: ["allocationPercent", "endDate", "billable", "roleOnProject"],
+        },
+      },
+      {
+        id: id(982),
+        occurredAt: "2026-12-08T04:28:41Z",
+        actor: { type: "system", user: null },
+        action: "user.sessions_revoked",
+        entityType: "user",
+        entityId: id(902),
+        requestId: null,
+        details: { count: 3 },
+      },
+      {
+        id: id(983),
+        occurredAt: "2026-12-06T06:17:30Z",
+        actor: {
+          type: "user",
+          user: { id: id(903), displayName: "Divya Natarajan" },
+        },
+        action: "branch.created",
+        entityType: "branch",
+        entityId: id(101),
+        requestId: "01JEXAMPLE0000000000000012",
+        details: {},
+      },
     ],
     page: { limit: 50, nextCursor: null },
   },
   "/api/v1/me/assignments": {
     data: [
       ASSIGNMENT,
-      { ...ASSIGNMENT, id: id(964), project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app" }, allocationPercent: "50.00", roleOnProject: null },
-      { ...ASSIGNMENT, id: id(965), project: { id: id(952), code: "INT-HRMS", name: "Internal HR system" }, startDate: "2025-01-06", endDate: "2025-12-31", billable: false },
+      {
+        ...ASSIGNMENT,
+        id: id(964),
+        project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app" },
+        allocationPercent: "50.00",
+        roleOnProject: null,
+      },
+      {
+        ...ASSIGNMENT,
+        id: id(965),
+        project: { id: id(952), code: "INT-HRMS", name: "Internal HR system" },
+        startDate: "2025-01-06",
+        endDate: "2025-12-31",
+        billable: false,
+      },
     ],
     page: { limit: 100, nextCursor: null },
   },
   "/api/v1/me/profile": {
-    user: { id: id(901), email: "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
-    employee: emp(802, "ATS-000291", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "probation", 103, 202, 253, true),
+    user: {
+      id: id(901),
+      email:
+        "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example",
+      displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+    },
+    employee: emp(
+      802,
+      "ATS-000291",
+      "Meenakshi Sundaram",
+      "Ramachandran Venkataraghavan",
+      "probation",
+      103,
+      202,
+      253,
+      true,
+    ),
   },
   "/api/v1/me/bank-accounts": {
     data: [
-      { id: id(861), accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null },
+      {
+        id: id(861),
+        accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+        accountNumberLast4: "6789",
+        ifsc: "HDFC0001234",
+        isPrimary: true,
+        verifiedAt: null,
+      },
     ],
   },
   [`/api/v1/employees/${id(802)}/bank-accounts`]: {
     data: [
-      { id: id(861), accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null },
-      { id: id(862), accountHolderName: "Meenakshi S R Venkataraghavan", accountNumberLast4: "0042", ifsc: "SBIN0000001", isPrimary: false, verifiedAt: "2026-10-01T05:00:00Z" },
+      {
+        id: id(861),
+        accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan",
+        accountNumberLast4: "6789",
+        ifsc: "HDFC0001234",
+        isPrimary: true,
+        verifiedAt: null,
+      },
+      {
+        id: id(862),
+        accountHolderName: "Meenakshi S R Venkataraghavan",
+        accountNumberLast4: "0042",
+        ifsc: "SBIN0000001",
+        isPrimary: false,
+        verifiedAt: "2026-10-01T05:00:00Z",
+      },
     ],
   },
   [`/api/v1/employees/${id(802)}/positions`]: {
     data: [
-      { id: id(851), effectiveFrom: "2027-04-01", effectiveTo: null, ...pos(101, 202, 253, true) },
-      { id: id(852), effectiveFrom: "2026-09-02", effectiveTo: "2027-04-01", ...pos(103, 202, 253, true) },
+      {
+        id: id(851),
+        effectiveFrom: "2027-04-01",
+        effectiveTo: null,
+        ...pos(101, 202, 253, true),
+      },
+      {
+        id: id(852),
+        effectiveFrom: "2026-09-02",
+        effectiveTo: "2027-04-01",
+        ...pos(103, 202, 253, true),
+      },
     ],
   },
   // Leave and approvals (S10, S7): worst-case names and reasons, every status.
   "/api/v1/me/leave/balances": { year: 2026, data: LEAVE_BALANCES },
-  "/api/v1/me/leave/requests": { data: LEAVE_REQUESTS, page: { limit: 25, nextCursor: null } },
-  "/api/v1/leave/requests": { data: LEAVE_REQUESTS, page: { limit: 25, nextCursor: null } },
+  "/api/v1/me/leave/requests": {
+    data: LEAVE_REQUESTS,
+    page: { limit: 25, nextCursor: null },
+  },
+  "/api/v1/leave/requests": {
+    data: LEAVE_REQUESTS,
+    page: { limit: 25, nextCursor: null },
+  },
   "/api/v1/leave-types": { data: LEAVE_TYPES },
   "/api/v1/leave/settings": { weeklyOffDays: [6, 7], version: '"1"' },
   "/api/v1/approvals/inbox": {
-    data: LEAVE_REQUESTS.filter((r) => r.status === "pending").map((r, i) => ({
-      id: r.approvalRequestId,
-      requestType: "leave.request",
-      subjectId: r.id,
-      requestedBy: { id: id(901 + i), displayName: r.employee.displayName },
-      status: "pending",
-      submittedAt: "2026-12-09T04:30:00Z",
-      decidedAt: null,
-      steps: [{ id: id(1101 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
-    })).concat(
-      CORRECTIONS.filter((c) => c.status === "pending").map((c, i) => ({
-        id: c.approvalRequestId,
-        requestType: "attendance.correction",
-        subjectId: c.id,
-        requestedBy: { id: id(911 + i), displayName: c.employee.displayName },
+    data: LEAVE_REQUESTS.filter((r) => r.status === "pending")
+      .map((r, i) => ({
+        id: r.approvalRequestId,
+        requestType: "leave.request",
+        subjectId: r.id,
+        requestedBy: { id: id(901 + i), displayName: r.employee.displayName },
         status: "pending",
-        submittedAt: "2026-12-09T05:00:00Z",
+        submittedAt: "2026-12-09T04:30:00Z",
         decidedAt: null,
-        steps: [{ id: id(1111 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
-      })),
-    ),
+        steps: [
+          {
+            id: id(1101 + i),
+            stepNumber: 1,
+            approver: { id: id(900), displayName: "Karthik Raman" },
+            status: "pending",
+            decidedAt: null,
+            decidedBy: null,
+            comment: null,
+          },
+        ],
+      }))
+      .concat(
+        [
+          {
+            id: id(1531),
+            requestType: "timesheet.week",
+            subjectId: id(1530),
+            requestedBy: { id: id(920), displayName: TS_ASHA.displayName },
+            status: "pending",
+            submittedAt: "2026-12-04T12:30:00Z",
+            decidedAt: null,
+            steps: [
+              {
+                id: id(1532),
+                stepNumber: 1,
+                approver: { id: id(900), displayName: "Karthik Raman" },
+                status: "pending",
+                decidedAt: null,
+                decidedBy: null,
+                comment: null,
+              },
+            ],
+          },
+        ],
+        CORRECTIONS.filter((c) => c.status === "pending").map((c, i) => ({
+          id: c.approvalRequestId,
+          requestType: "attendance.correction",
+          subjectId: c.id,
+          requestedBy: { id: id(911 + i), displayName: c.employee.displayName },
+          status: "pending",
+          submittedAt: "2026-12-09T05:00:00Z",
+          decidedAt: null,
+          steps: [
+            {
+              id: id(1111 + i),
+              stepNumber: 1,
+              approver: { id: id(900), displayName: "Karthik Raman" },
+              status: "pending",
+              decidedAt: null,
+              decidedBy: null,
+              comment: null,
+            },
+          ],
+        })),
+      ),
     page: { limit: 50, nextCursor: null },
   },
-  ...Object.fromEntries(LEAVE_REQUESTS.map((r) => [`/api/v1/leave/requests/${r.id}`, r])),
+  ...Object.fromEntries(
+    LEAVE_REQUESTS.map((r) => [`/api/v1/leave/requests/${r.id}`, r]),
+  ),
+  // Timesheets (S12): the week itself is answered by pattern below.
+  "/api/v1/me/timesheets": {
+    data: TS_WEEKS.slice(0, 3),
+    page: { limit: 6, nextCursor: null },
+  },
+  "/api/v1/timesheets": {
+    data: TS_WEEKS,
+    page: { limit: 25, nextCursor: null },
+  },
+  [`/api/v1/timesheets/${id(1530)}`]: {
+    ...tsWeek("2026-11-30"),
+    status: "submitted",
+    decisionComment: null,
+  },
   // Attendance (S9).
   "/api/v1/me/attendance/today": ATT_TODAY,
   "/api/v1/me/attendance/days": { month: "2026-12", data: ATT_DAYS },
-  [`/api/v1/employees/${id(802)}/attendance/days`]: { month: "2026-12", data: ATT_DAYS },
-  "/api/v1/me/attendance/corrections": { data: CORRECTIONS, page: { limit: 100, nextCursor: null } },
-  "/api/v1/attendance/corrections": { data: CORRECTIONS, page: { limit: 25, nextCursor: null } },
-  ...Object.fromEntries(CORRECTIONS.map((c) => [`/api/v1/attendance/corrections/${c.id}`, c])),
-  [`/api/v1/employees/${id(802)}/leave/balances`]: { year: 2026, data: LEAVE_BALANCES },
+  [`/api/v1/employees/${id(802)}/attendance/days`]: {
+    month: "2026-12",
+    data: ATT_DAYS,
+  },
+  "/api/v1/me/attendance/corrections": {
+    data: CORRECTIONS,
+    page: { limit: 100, nextCursor: null },
+  },
+  "/api/v1/attendance/corrections": {
+    data: CORRECTIONS,
+    page: { limit: 25, nextCursor: null },
+  },
+  ...Object.fromEntries(
+    CORRECTIONS.map((c) => [`/api/v1/attendance/corrections/${c.id}`, c]),
+  ),
+  [`/api/v1/employees/${id(802)}/leave/balances`]: {
+    year: 2026,
+    data: LEAVE_BALANCES,
+  },
   [`/api/v1/employees/${id(802)}/leave/adjustments`]: {
     data: [
-      { id: id(1201), leaveType: LEAVE_TYPES[2], year: 2026, days: "2", reason: "Worked through the October release weekend at the Coimbatore client site, approved by the delivery head", createdBy: { id: id(903), displayName: "Divya Natarajan" }, createdAt: "2026-11-02T06:00:00Z" },
-      { id: id(1202), leaveType: LEAVE_TYPES[0], year: 2026, days: "-0.5", reason: "Correction", createdBy: { id: id(903), displayName: "Divya Natarajan" }, createdAt: "2026-10-02T06:00:00Z" },
+      {
+        id: id(1201),
+        leaveType: LEAVE_TYPES[2],
+        year: 2026,
+        days: "2",
+        reason:
+          "Worked through the October release weekend at the Coimbatore client site, approved by the delivery head",
+        createdBy: { id: id(903), displayName: "Divya Natarajan" },
+        createdAt: "2026-11-02T06:00:00Z",
+      },
+      {
+        id: id(1202),
+        leaveType: LEAVE_TYPES[0],
+        year: 2026,
+        days: "-0.5",
+        reason: "Correction",
+        createdBy: { id: id(903), displayName: "Divya Natarajan" },
+        createdAt: "2026-10-02T06:00:00Z",
+      },
     ],
   },
   "/api/v1/organization/settings": {
@@ -513,7 +1302,15 @@ createServer((req, res) => {
     );
   }
   const path = (req.url ?? "").split("?")[0];
-  const known = path === "/api/v1/auth/session" || Object.hasOwn(LISTS, path);
+  const tsm =
+    /^\/api\/v1\/me\/timesheets\/(\d{4}-\d{2}-\d{2})(\/projects)?$/.exec(path);
+  const body = tsm
+    ? tsm[2]
+      ? tsProjects(tsm[1])
+      : tsWeek(tsm[1])
+    : LISTS[path];
+  const known =
+    path === "/api/v1/auth/session" || Object.hasOwn(LISTS, path) || !!tsm;
   if (req.method !== "GET" || !known) return problem(res, 404, "not_found");
   const token = /(?:^|;\s*)__Host-acube_session=([^;]+)/.exec(
     req.headers.cookie ?? "",
@@ -521,5 +1318,5 @@ createServer((req, res) => {
   const session = token && SESSIONS[token];
   if (!session) return problem(res, 401, "unauthenticated");
   res.writeHead(200, { "content-type": "application/json", etag: '"1"' });
-  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : LISTS[path]));
+  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : body));
 }).listen(port, "127.0.0.1");

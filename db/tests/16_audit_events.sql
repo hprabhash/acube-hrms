@@ -37,7 +37,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'file.download_link_issued,file.upload_completed,file.upload_started,holiday.added,holiday_calendar.created,holiday_calendar.published,'
   'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,'
   'notification.preferences_updated,organization.settings_updated,project.assignment_created,project.assignment_updated,'
-  'project.billing_rate_set,project.created,project.updated',
+  'project.billing_rate_set,project.created,project.updated,timesheet.entry_added,timesheet.entry_deleted,timesheet.entry_updated,' ||
+  'timesheet.week_copied,timesheet.week_submitted',
   'application event names (contract-derived allowlist)');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions a JOIN app.database_audit_actions d USING (action)), 0::bigint, 'a name both allowed and reserved');
 -- Every name a database function writes is reserved, and no function still writes an old name.

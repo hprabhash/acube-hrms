@@ -1,0 +1,413 @@
+// Timesheets (S12; TIME-001 to TIME-005, TIME-008): the week, entries with dependent client
+// and project selects, the daily limit, copy last week, submit, the approvals tab and HR's
+// list, against the fake API.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi, type Call } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { ApprovalsInbox } from "@/features/leave/approvals";
+import { MyTimesheet } from "./my-timesheet";
+import { TimesheetWeeks } from "./timesheet-weeks";
+import { addDays, hrs, mondayOf, weekLabel } from "./timesheets-client";
+
+const TZ = "Asia/Kolkata";
+const asha = { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" };
+const kaveri = { id: "c1", code: "KAV", name: "Kaveri Retail" };
+const meridian = { id: "c2", code: "MER", name: "Meridian Health" };
+const pos = { id: "p1", code: "POS", name: "POS Modernisation" };
+const claims = { id: "p2", code: "CLM", name: "Claims Portal" };
+
+const entry = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  workDate: "2026-11-30",
+  project: pos,
+  client: kaveri,
+  jiraRef: "KRT-1042",
+  title: "Refactor tender reconciliation",
+  estimatedHours: 4,
+  actualHours: 4.5,
+  ...over,
+});
+const week = (over: Record<string, unknown> = {}) => ({
+  id: "w1",
+  employee: asha,
+  weekStart: "2026-11-30",
+  status: "draft",
+  approvalRequestId: null,
+  decisionComment: null,
+  submittedAt: null,
+  updatedAt: "2026-12-01T08:01:00Z",
+  approver: "Karthik Raman",
+  dailyLimitHours: 12,
+  entries: [
+    entry("x1"),
+    entry("x2", {
+      workDate: "2026-12-01",
+      project: claims,
+      client: meridian,
+      jiraRef: "MHC-311",
+      title: "Claims status API",
+      estimatedHours: 2.5,
+      actualHours: 3.5,
+    }),
+  ],
+  ...over,
+});
+const projects = {
+  data: [
+    { project: pos, client: kaveri, from: "2026-11-30", to: "2026-12-06" },
+    { project: claims, client: meridian, from: "2026-11-30", to: "2026-12-02" },
+  ],
+};
+const page = (data: unknown[]) => ({
+  data,
+  page: { limit: 25, nextCursor: null },
+});
+
+function timesheetApi(
+  over: (c: Call) => [number, unknown?] | null = () => null,
+  w: Record<string, unknown> = {},
+) {
+  return routedApi((c) => {
+    const o = over(c);
+    if (o) return o;
+    if (c.url === "/me/timesheets/2026-11-30" && c.method === "GET")
+      return [200, week(w)];
+    if (c.url === "/me/timesheets/2026-11-30/projects") return [200, projects];
+    if (c.url === "/me/timesheets")
+      return [
+        200,
+        page([
+          {
+            id: "w0",
+            employee: asha,
+            weekStart: "2026-11-23",
+            status: "approved",
+            actualHours: 41.5,
+            estimatedHours: 40,
+            entryCount: 9,
+            submittedAt: null,
+          },
+        ]),
+      ];
+    return [500];
+  });
+}
+
+describe("formatting", () => {
+  it("finds the Monday and writes weeks and hours as people read them", () => {
+    expect(mondayOf("2026-12-03")).toBe("2026-11-30");
+    expect(mondayOf("2026-12-06")).toBe("2026-11-30");
+    expect(mondayOf("2026-11-30")).toBe("2026-11-30");
+    expect(addDays("2026-11-30", 6)).toBe("2026-12-06");
+    expect(weekLabel("2026-11-30")).toBe("30 Nov – 6 Dec 2026");
+    expect(weekLabel("2026-11-02")).toBe("2 – 8 Nov 2026");
+    expect(hrs(3.5)).toBe("3.5 h");
+    expect(hrs(8)).toBe("8 h");
+  });
+});
+
+describe("MyTimesheet", () => {
+  it("shows the week: status, approver, day totals, entries and the summary, with no access problems", async () => {
+    const { api } = timesheetApi();
+    const { container } = render(
+      <MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />,
+    );
+    expect(await screen.findByText("Approver: Karthik Raman")).toBeTruthy();
+    expect(screen.getByText("Draft")).toBeTruthy();
+    const strip = screen.getByRole("list", {
+      name: "Days of 30 Nov – 6 Dec 2026",
+    });
+    expect(
+      within(strip).getByRole("button", { name: /4\.5 h on Mon 30 Nov/ }),
+    ).toBeTruthy();
+    expect(
+      within(strip)
+        .getByRole("button", { name: /Tue 1 Dec/ })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      screen.getByRole("list", { name: "Entries on Mon 30 Nov" }).textContent,
+    ).toContain("KRT-1042");
+    const summary = screen.getByRole("region", { name: "Week summary" });
+    expect(summary.textContent).toContain("8 h");
+    expect(summary.textContent).toContain("+1.5 h over estimate");
+    expect(
+      within(screen.getByRole("list", { name: "Hours by project" })).getByText(
+        "Claims Portal",
+      ),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole("button", { name: "23 – 29 Nov 2026" }),
+    ).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("adds an entry with the client first, then only that client's projects for the day", async () => {
+    const { api, calls } = timesheetApi((c) =>
+      c.method === "POST" && c.url === "/me/timesheets/2026-11-30/entries"
+        ? [
+            201,
+            entry("x9", { workDate: "2026-12-02", title: "Fix GST rounding" }),
+          ]
+        : null,
+    );
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Add entry on Wed 2 Dec" }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Add entry" });
+    expect(
+      (within(dialog).getByLabelText("Project") as HTMLSelectElement).disabled,
+    ).toBe(true);
+    await user.selectOptions(
+      within(dialog).getByLabelText("Client"),
+      "Kaveri Retail",
+    );
+    const project = within(dialog).getByLabelText(
+      "Project",
+    ) as HTMLSelectElement;
+    expect(Array.from(project.options).map((o) => o.text)).toEqual([
+      "Choose a project",
+      "POS Modernisation",
+    ]);
+    await user.selectOptions(project, "POS Modernisation");
+    await user.type(
+      within(dialog).getByLabelText("Jira reference (optional)"),
+      "krt-1051",
+    );
+    await user.type(within(dialog).getByLabelText("Title"), "Fix GST rounding");
+    await user.type(within(dialog).getByLabelText("Estimated hours"), "3");
+    await user.type(within(dialog).getByLabelText("Actual hours"), "3.5");
+    await user.click(within(dialog).getByRole("button", { name: "Add" }));
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Added “Fix GST rounding” on Wed 2 Dec.",
+    );
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      workDate: "2026-12-02",
+      projectId: "p1",
+      jiraRef: "krt-1051",
+      title: "Fix GST rounding",
+      estimatedHours: 3,
+      actualHours: 3.5,
+    });
+  });
+
+  it("keeps a day within the daily limit before sending, and places the API's refusal on its field", async () => {
+    const { api, calls } = timesheetApi((c) =>
+      c.method === "PUT"
+        ? [422, { errors: [{ pointer: "/projectId", code: "not_assigned" }] }]
+        : null,
+    );
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Edit “Refactor tender reconciliation” on Mon 30 Nov",
+      }),
+    );
+    const dialog = screen.getByRole("dialog", { name: "Edit entry" });
+    const actual = within(dialog).getByLabelText("Actual hours");
+    await user.clear(actual);
+    await user.type(actual, "12.25");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      within(dialog).getByText(
+        "A day holds at most 12 hours; Mon 30 Nov already has 0 h.",
+      ),
+    ).toBeTruthy();
+    await user.clear(actual);
+    await user.type(actual, "6");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(
+      await within(dialog).findByText(
+        "You aren't assigned to this project on that day.",
+      ),
+    ).toBeTruthy();
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+  });
+
+  it("submits the week after showing each day's total and the days with zero hours", async () => {
+    let submitted = false;
+    const { api, calls } = timesheetApi((c) => {
+      if (c.method === "POST" && c.url === "/me/timesheets/2026-11-30/submit") {
+        submitted = true;
+        return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      }
+      if (submitted && c.url === "/me/timesheets/2026-11-30")
+        return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      return null;
+    });
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    await user.click(
+      await screen.findByRole("button", { name: "Submit week" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Submit timesheet for 30 Nov – 6 Dec 2026?",
+    });
+    expect(
+      within(dialog).getByRole("row", { name: "Mon 30 Nov 4.5 h" }),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        "Wed 2 Dec, Thu 3 Dec, Fri 4 Dec have zero hours.",
+      ),
+    ).toBeTruthy();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Submit week" }),
+    );
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Submitted 30 Nov – 6 Dec 2026 for approval to Karthik Raman.",
+    );
+    expect(calls.some((c) => c.url.endsWith("/submit"))).toBe(true);
+    expect(await screen.findByText("Awaiting approval")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Add entry/ })).toBeNull();
+  });
+
+  it("shows a returned week's reason, and copies last week into an empty week", async () => {
+    const { api } = timesheetApi(
+      (c) =>
+        c.url.endsWith("/copy-previous")
+          ? [409, { code: "nothing_to_copy" }]
+          : null,
+      {
+        status: "rejected",
+        decisionComment: "Split Monday by task.",
+        entries: [],
+      },
+    );
+    const user = userEvent.setup();
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    expect((await screen.findByRole("note")).textContent).toContain(
+      "Split Monday by task.",
+    );
+    expect(
+      (screen.getByRole("button", { name: "Submit week" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await user.click(screen.getByRole("button", { name: "Copy last week" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Last week has no entries to copy.",
+    );
+  });
+
+  it("locks an approved week: no adding, editing or deleting", async () => {
+    const { api } = timesheetApi(() => null, {
+      status: "approved",
+      approvalRequestId: "a1",
+    });
+    render(<MyTimesheet api={api} today="2026-12-01" timeZone={TZ} />);
+    expect((await screen.findAllByText("Approved")).length).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole("button", {
+        name: /Add entry|Edit|Delete|Submit week|Copy last week/,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("Approvals: timesheets", () => {
+  it("shows a waiting week under its own tab with its hours by day, and approves it", async () => {
+    const approval = {
+      id: "a1",
+      requestType: "timesheet.week",
+      subjectId: "w1",
+      status: "pending",
+      submittedAt: "2026-12-05T06:00:00Z",
+      decidedAt: null,
+      requestedBy: { id: "u1", displayName: "Asha A" },
+      steps: [
+        {
+          id: "s1",
+          stepNumber: 1,
+          status: "pending",
+          approver: { id: "u2", displayName: "Karthik Raman" },
+          decidedBy: null,
+          decidedAt: null,
+          comment: null,
+        },
+      ],
+    };
+    let decided = false;
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/approvals/inbox")
+        return [200, page(decided ? [] : [approval])];
+      if (c.url === "/timesheets/w1")
+        return [200, week({ status: "submitted", approvalRequestId: "a1" })];
+      if (
+        c.method === "POST" &&
+        c.url === "/approvals/requests/a1/steps/s1/decision"
+      ) {
+        decided = true;
+        return [200, { ...approval, status: "approved" }];
+      }
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<ApprovalsInbox api={api} timeZone={TZ} />);
+    expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /^Timesheets 1/ }));
+    const list = screen.getByRole("list", {
+      name: "Waiting for your decision",
+    });
+    expect(list.textContent).toContain(
+      "Timesheet for 30 Nov – 6 Dec 2026 · 8 h · 2 entries",
+    );
+    expect(
+      within(list).getByRole("list", {
+        name: "Hours by day, 30 Nov – 6 Dec 2026",
+      }).textContent,
+    ).toContain("Tue 3.5 h");
+    await user.click(
+      within(list).getByRole("button", {
+        name: "Approve Asha A's timesheet for 30 Nov – 6 Dec 2026",
+      }),
+    );
+    expect((await screen.findByRole("status")).textContent).toBe(
+      "Approved Asha A's timesheet for 30 Nov – 6 Dec 2026.",
+    );
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      decision: "approve",
+    });
+  });
+});
+
+describe("TimesheetWeeks", () => {
+  it("lists weeks awaiting approval first, and filters by status", async () => {
+    const { api, calls } = routedApi((c) =>
+      c.url === "/timesheets"
+        ? [
+            200,
+            page([
+              {
+                id: "w1",
+                employee: asha,
+                weekStart: "2026-11-30",
+                status: c.search.includes("approved")
+                  ? "approved"
+                  : "submitted",
+                actualHours: 41.5,
+                estimatedHours: 40,
+                entryCount: 9,
+                submittedAt: null,
+              },
+            ]),
+          ]
+        : [500],
+    );
+    const user = userEvent.setup();
+    render(<TimesheetWeeks api={api} />);
+    const table = await screen.findByRole("table", { name: "Timesheet weeks" });
+    expect(
+      within(table).getByRole("row", {
+        name: /Asha A.*30 Nov – 6 Dec 2026.*41\.5 h.*9.*Awaiting approval/,
+      }),
+    ).toBeTruthy();
+    expect(calls[0]?.search).toContain("status=submitted");
+    await user.click(screen.getByRole("button", { name: "Approved" }));
+    expect(await screen.findByRole("row", { name: /Approved/ })).toBeTruthy();
+  });
+});

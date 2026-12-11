@@ -84,14 +84,14 @@ PRJ-007,PRJ,"Billable projects, billable assignments and billing rates",Approved
 PRJ-008,PRJ,Project and overall income,Blocked,Blocked (business rules),,,,
 PRJ-005,PRJ,Project manager dashboard,Proposed,Not started,,,,
 PRJ-006,PRJ,Resource planner,Proposed,Not started,,,,
-TIME-001,TIME,Weekly timesheet entry,Proposed,Not started,,,,
-TIME-002,TIME,Jira reference is plain text,Approved,Not started,,,,
-TIME-003,TIME,Draft autosave,Proposed,Not started,,,,
-TIME-004,TIME,Submit week,Proposed,Not started,,,,
-TIME-005,TIME,Timesheet approval,Proposed,Not started,,,,
+TIME-001,TIME,Weekly timesheet entry,Proposed,"Implemented, tested","getMyTimesheetWeek, listMyTimesheetProjects, addTimesheetEntry, replaceTimesheetEntry, deleteTimesheetEntry, listMyTimesheetWeeks; /timesheets",S12 IMP-068,TestEntries; db/tests/56; timesheets.test; timesheets-pages.spec; real-api/timesheets.spec,"Monday weeks, 12 h a day, provisional (KL-94)"
+TIME-002,TIME,Jira reference is plain text,Approved,"Implemented, tested",addTimesheetEntry (jiraRef stored in capitals; nothing looked up),S12 IMP-068,TestEntries; db/tests/56; timesheets.test,
+TIME-003,TIME,Draft autosave,Proposed,"Implemented, tested","Each saved entry is the draft; ""All changes saved"" with the last save time",S12 IMP-068,timesheets.test,Saved per entry rather than as you type
+TIME-004,TIME,Submit week,Proposed,"Implemented, tested","submitTimesheetWeek; Submit week confirmation",S12 IMP-068,TestSubmitAndDecide; timesheets.test; real-api/timesheets.spec,
+TIME-005,TIME,Timesheet approval,Proposed,"Implemented, tested","decideApprovalStep for timesheet.week; listTimesheetWeeks, getTimesheetWeek; /team/approvals, /hr/timesheets",S12 IMP-068,TestSubmitAndDecide; db/tests/56; timesheets.test; real-api/timesheets.spec,"Leave approver, not the project manager (X-18, KL-94)"
 TIME-006,TIME,Daily hour limit and deadlines,Blocked,Blocked (business rules),,,,
 TIME-007,TIME,Done percentage,Proposed,Not started,,,,
-TIME-008,TIME,Copy last week,Proposed,Not started,,,,
+TIME-008,TIME,Copy last week,Proposed,"Implemented, tested",copyPreviousTimesheetWeek,S12 IMP-068,TestCopyLastWeek; timesheets.test,"Only into an empty week; actual hours start at 0"
 AST-001,AST,Asset inventory,Proposed,Not started,,,,
 AST-002,AST,Asset requests,Proposed,Not started,,,,
 AST-003,AST,Assignment with acknowledgement,Proposed,Not started,,,,

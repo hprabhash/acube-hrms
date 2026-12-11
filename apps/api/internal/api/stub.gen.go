@@ -336,6 +336,38 @@ func (Unserved) RevokeMySession(context.Context, RevokeMySessionRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) DeleteTimesheetEntry(context.Context, DeleteTimesheetEntryRequestObject) (DeleteTimesheetEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplaceTimesheetEntry(context.Context, ReplaceTimesheetEntryRequestObject) (ReplaceTimesheetEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyTimesheetWeeks(context.Context, ListMyTimesheetWeeksRequestObject) (ListMyTimesheetWeeksResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyTimesheetWeek(context.Context, GetMyTimesheetWeekRequestObject) (GetMyTimesheetWeekResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CopyPreviousTimesheetWeek(context.Context, CopyPreviousTimesheetWeekRequestObject) (CopyPreviousTimesheetWeekResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddTimesheetEntry(context.Context, AddTimesheetEntryRequestObject) (AddTimesheetEntryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyTimesheetProjects(context.Context, ListMyTimesheetProjectsRequestObject) (ListMyTimesheetProjectsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SubmitTimesheetWeek(context.Context, SubmitTimesheetWeekRequestObject) (SubmitTimesheetWeekResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyTrustedDevices(context.Context, ListMyTrustedDevicesRequestObject) (ListMyTrustedDevicesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -469,6 +501,14 @@ func (Unserved) ListProjectRatesOn(context.Context, ListProjectRatesOnRequestObj
 }
 
 func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListTimesheetWeeks(context.Context, ListTimesheetWeeksRequestObject) (ListTimesheetWeeksResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTimesheetWeek(context.Context, GetTimesheetWeekRequestObject) (GetTimesheetWeekResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

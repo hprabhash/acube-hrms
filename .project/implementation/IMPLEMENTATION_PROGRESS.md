@@ -60,6 +60,12 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-12: unit 11, timesheets (S12), on provisional rules
+
+- Everyone with an employee record logs time by week against the projects they are assigned to: a Jira reference, a title, estimated and actual hours. Each entry is saved as it is added; last week can be copied into an empty week.
+- A week is submitted to the same approver as leave, who approves or returns it with a reason in Approvals. Approved weeks are locked. HR sees everyone's weeks by status.
+- The 12-hour daily limit, Monday weeks and the approver are provisional defaults; deadlines, extra-hours approval and Done % wait for the timesheet policy (IMP-068, KL-94; BR-TIM-001 and BR-APR-001 stay open).
+
 ## 2026-12-11: unit 9, attendance (S9), on provisional rules
 
 - Everyone with an employee record checks in and out on the web (no location), and sees the month: hours for each day, weekly offs, holidays, leave and days with no record.

@@ -87,7 +87,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND NOT p.prosecdef),
-  'apply_tenant_policy,company_today,guard_correction_status,guard_leave_status,next_employee_code,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
+  'apply_tenant_policy,company_today,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,next_employee_code,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
@@ -246,7 +246,9 @@ SELECT pg_temp.assert_eq(
   -- two, the fingerprint equals the previous value 254 b9ca80ea381500d60ca31736859fa562.
   -- Later in 00025 (review CL-S9-1 #1): +1 definer, attendance_leave_days(uuid, date, date),
   -- EXECUTE for acube_app. Verified: without it, the fingerprint equals 256 1c5e330b0eb8d915af269a792454da04.
-  '257 c865d355baaa7c93ac7fa5a1382e251e', 'app function catalogue fingerprint');
+  -- 00026 (S12, IMP-068): +2 owner-only invoker trigger functions, guard_timesheet_entry() and
+  -- guard_timesheet_week(). Verified: without the two, the fingerprint equals 257 c865d355baaa7c93ac7fa5a1382e251e.
+  '259 d57b864da7582492e4b8b97090231dda', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(
@@ -320,10 +322,10 @@ SELECT pg_temp.assert_eq(
   NULL::text, 'policies for roles other than acube_app');
 SELECT pg_temp.assert_true(position('current_setting' IN pg_get_functiondef('app.current_tenant_id()'::regprocedure)) = 0, 'current_tenant_id reads a setting');
 
--- The permission catalogue (11.3, 11.7): 31 tenant and 3 platform codes, 8 sensitive (00024 added
--- leave.view and leave.manage, 00025 attendance.view and attendance.manage).
+-- The permission catalogue (11.3, 11.7): 32 tenant and 3 platform codes, 8 sensitive (00024 added
+-- leave.view and leave.manage, 00025 attendance.view and attendance.manage, 00026 timesheets.view).
 SELECT pg_temp.assert_eq((SELECT count(*) FILTER (WHERE scope = 'tenant') || ' ' || count(*) FILTER (WHERE scope = 'platform') || ' ' || count(*) FILTER (WHERE sensitive)
-  FROM app.permission_codes), '31 3 8', 'permission catalogue counts');
+  FROM app.permission_codes), '32 3 8', 'permission catalogue counts');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes (code, scope, delegation_policy) VALUES ('x.y', 'tenant', 'admin_assignable')$$, '23502', 'a code without sensitive');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes VALUES ('x.y', 'tenant', 'not_assignable', false)$$, '23514', 'not_assignable tenant code');
 SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r

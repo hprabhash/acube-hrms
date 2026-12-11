@@ -52,5 +52,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000f5` | Attendance punch (S9, IMP-067)      | Asha checks in on the web, 2026-12-11 09:02 IST                  |
 | `00000000-0000-7000-8000-0000000000f6` | Asha's attendance correction        | 2026-12-10, 09:00 to 18:00, pending                              |
 | `00000000-0000-7000-8000-0000000000f7` | Approval request for `…f6`          | type `attendance.correction`                                     |
+| `00000000-0000-7000-8000-0000000000f8` | Asha's timesheet entry (S12, IMP-068) | 2026-12-01, project P1, 3.5 h actual against 3 estimated       |
+| `00000000-0000-7000-8000-0000000000f9` | Asha's timesheet week               | week of 2026-11-30                                               |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

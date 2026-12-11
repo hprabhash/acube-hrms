@@ -38,6 +38,8 @@ tags:
     description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
   - name: Attendance
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
+  - name: Timesheets
+    description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -197,6 +199,24 @@ paths:
     $ref: paths/attendance.yaml#/attendance-correction
   /employees/{employeeId}/attendance/days:
     $ref: paths/attendance.yaml#/employee-attendance-days
+  /me/timesheets:
+    $ref: paths/timesheets.yaml#/me-timesheets
+  /me/timesheets/{weekStart}:
+    $ref: paths/timesheets.yaml#/me-timesheet-week
+  /me/timesheets/{weekStart}/projects:
+    $ref: paths/timesheets.yaml#/me-timesheet-projects
+  /me/timesheets/{weekStart}/entries:
+    $ref: paths/timesheets.yaml#/me-timesheet-entries
+  /me/timesheets/{weekStart}/copy-previous:
+    $ref: paths/timesheets.yaml#/me-timesheet-copy
+  /me/timesheets/{weekStart}/submit:
+    $ref: paths/timesheets.yaml#/me-timesheet-submit
+  /me/timesheet-entries/{entryId}:
+    $ref: paths/timesheets.yaml#/me-timesheet-entry
+  /timesheets:
+    $ref: paths/timesheets.yaml#/timesheets
+  /timesheets/{weekId}:
+    $ref: paths/timesheets.yaml#/timesheet-week
   /clients:
     $ref: paths/projects.yaml#/clients
   /clients/{clientId}:
@@ -402,6 +422,11 @@ x-acube-permission-catalogue:
       description: "Manage attendance for the employees in scope (IMP-067, provisional name; reserved for attendance rules).",
       matrix: "Attendance rules (V E a)",
     }
+  timesheets.view:
+    {
+      description: "See others' timesheets (IMP-068, provisional name).",
+      matrix: "Timesheets (V a)",
+    }
   leave.manage:
     {
       description: "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
@@ -451,7 +476,11 @@ x-acube-reserved-modules:
       requirements: LVE,
       decision: BR-LVE-001; BR-APR-001,
     }
-  - { module: Timesheets, requirements: TIME, decision: BR-TIM-001; BR-APR-001 }
+  - {
+      module: "Timesheet policy: the 8-hour rule and extra-hours approval, submission deadlines, reopening approved weeks, Done % (weekly entry, submit and one-step approval are built on provisional rules, IMP-068)",
+      requirements: TIME-006; TIME-007,
+      decision: BR-TIM-001; BR-APR-001,
+    }
   - {
       module: Project income,
       requirements: PRJ-008,

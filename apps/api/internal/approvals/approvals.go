@@ -22,6 +22,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/timesheets"
 )
 
 // Handlers serves the approval operations.
@@ -194,6 +195,8 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return leave.Lock(ctx, tx, id)
 	case attendance.RequestType:
 		return attendance.Lock(ctx, tx, id)
+	case timesheets.RequestType:
+		return timesheets.Lock(ctx, tx, id)
 	}
 	return nil
 }
@@ -205,6 +208,8 @@ func settleSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_typ
 		return leave.Settle(ctx, tx, id, approve, comment)
 	case attendance.RequestType:
 		return attendance.Settle(ctx, tx, id, approve, comment)
+	case timesheets.RequestType:
+		return timesheets.Settle(ctx, tx, id, approve, comment)
 	}
 	return nil
 }

@@ -130,6 +130,21 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatal("demo punches")
 	}
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/attendance/punches", s, map[string]any{"direction": "in"}), 201, "Asha checks in")
+
+	// Demo timesheets: Arjun's last week waits for Asha; Asha's recent weeks show an
+	// approved one; Meena's last week was returned with a reason; HR lists every week.
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", s, nil), 200, "Asha's inbox"); strings.Count(got, `"requestType":"timesheet.week"`) != 1 {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/timesheets", s, nil), 200, "Asha's weeks"); !strings.Contains(got, `"status":"approved"`) {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/timesheets", m, nil), 200, "Meena's weeks"); !strings.Contains(got, `"status":"rejected"`) {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/timesheets", s, nil), 200, "every week"); strings.Count(got, `"weekStart"`) != 5 {
+		t.Fatal(got)
+	}
 }
 
 // The browser journeys' administrator can change a colleague's access without two-step:

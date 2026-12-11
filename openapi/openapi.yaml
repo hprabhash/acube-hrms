@@ -32,6 +32,8 @@ tags:
     description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
   - name: Attendance
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
+  - name: Timesheets
+    description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -5344,6 +5346,668 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/timesheets:
+    get:
+      operationId: listMyTimesheetWeeks
+      tags:
+        - Timesheets
+      summary: My recent weeks
+      description: The caller's saved weeks, newest first, with their totals.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Weeks.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeekPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f9
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    weekStart: "2026-11-30"
+                    status: submitted
+                    actualHours: 41.5
+                    estimatedHours: 40
+                    entryCount: 9
+                    submittedAt: "2026-12-05T12:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheets/{weekStart}:
+    parameters:
+      - name: weekStart
+        in: path
+        required: true
+        description: The Monday that starts the week; another day is a 422.
+        schema:
+          type: string
+          format: date
+    get:
+      operationId: getMyTimesheetWeek
+      tags:
+        - Timesheets
+      summary: My week
+      description: The week and its entries. A week with nothing saved yet is an empty draft with a null ID. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The week.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeek"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                weekStart: "2026-11-30"
+                status: draft
+                approvalRequestId: null
+                decisionComment: null
+                submittedAt: null
+                updatedAt: "2026-12-01T08:01:00Z"
+                approver: Priya Venkatesh
+                dailyLimitHours: 12
+                entries:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    workDate: "2026-12-01"
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    jiraRef: KRT-1051
+                    title: Fix GST rounding on split-tender payments
+                    estimatedHours: 3
+                    actualHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheets/{weekStart}/projects:
+    parameters:
+      - name: weekStart
+        in: path
+        required: true
+        description: The Monday that starts the week; another day is a 422.
+        schema:
+          type: string
+          format: date
+    get:
+      operationId: listMyTimesheetProjects
+      tags:
+        - Timesheets
+      summary: Projects I can log in a week
+      description: The caller's project assignments during the week, with their clients and the days they cover.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Projects.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetProjectList"
+              example:
+                data:
+                  - project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    from: "2026-11-30"
+                    to: "2026-12-06"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheets/{weekStart}/entries:
+    parameters:
+      - name: weekStart
+        in: path
+        required: true
+        description: The Monday that starts the week; another day is a 422.
+        schema:
+          type: string
+          format: date
+    post:
+      operationId: addTimesheetEntry
+      tags:
+        - Timesheets
+      summary: Add an entry
+      description: Saves an entry in the week (opening the week as a draft if needed). The day must be in the week, on a project the caller is assigned to that day (422 not_assigned), and keep the day's actual hours within the daily limit (422 over_daily_limit). A submitted or approved week is a 409 week_locked.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.entry_added
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetEntryWrite"
+            example:
+              workDate: "2026-12-01"
+              projectId: 00000000-0000-7000-8000-0000000000a8
+              jiraRef: KRT-1051
+              title: Fix GST rounding on split-tender payments
+              estimatedHours: 3
+              actualHours: 3.5
+      responses:
+        "201":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetEntry"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f8
+                workDate: "2026-12-01"
+                project:
+                  id: 00000000-0000-7000-8000-0000000000a8
+                  code: P1
+                  name: POS Modernisation
+                client:
+                  id: 00000000-0000-7000-8000-0000000000a7
+                  code: CL1
+                  name: Kaveri Retail
+                jiraRef: KRT-1051
+                title: Fix GST rounding on split-tender payments
+                estimatedHours: 3
+                actualHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheets/{weekStart}/copy-previous:
+    parameters:
+      - name: weekStart
+        in: path
+        required: true
+        description: The Monday that starts the week; another day is a 422.
+        schema:
+          type: string
+          format: date
+    post:
+      operationId: copyPreviousTimesheetWeek
+      tags:
+        - Timesheets
+      summary: Copy last week
+      description: Copies last week's entries to the same weekdays of this week, with their estimates and zero actual hours. Entries on projects the caller is not assigned to on the new day are skipped. Only into a week with no entries (409 week_not_empty) that is editable.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.week_copied
+      responses:
+        "200":
+          description: The week after copying.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeek"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                weekStart: "2026-11-30"
+                status: draft
+                approvalRequestId: null
+                decisionComment: null
+                submittedAt: null
+                updatedAt: "2026-12-01T08:01:00Z"
+                approver: Priya Venkatesh
+                dailyLimitHours: 12
+                entries:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    workDate: "2026-12-01"
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    jiraRef: KRT-1051
+                    title: Fix GST rounding on split-tender payments
+                    estimatedHours: 3
+                    actualHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheets/{weekStart}/submit:
+    parameters:
+      - name: weekStart
+        in: path
+        required: true
+        description: The Monday that starts the week; another day is a 422.
+        schema:
+          type: string
+          format: date
+    post:
+      operationId: submitTimesheetWeek
+      tags:
+        - Timesheets
+      summary: Submit the week
+      description: "Sends a draft or rejected week with at least one entry (409 empty_week) to the approver: the same approver as leave (IMP-068; X-18 open). With nobody, 409 no_approver."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.week_submitted
+      responses:
+        "200":
+          description: The week after submitting.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeek"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                weekStart: "2026-11-30"
+                status: submitted
+                approvalRequestId: null
+                decisionComment: null
+                submittedAt: null
+                updatedAt: "2026-12-01T08:01:00Z"
+                approver: Priya Venkatesh
+                dailyLimitHours: 12
+                entries:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    workDate: "2026-12-01"
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    jiraRef: KRT-1051
+                    title: Fix GST rounding on split-tender payments
+                    estimatedHours: 3
+                    actualHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/timesheet-entries/{entryId}:
+    parameters:
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: replaceTimesheetEntry
+      tags:
+        - Timesheets
+      summary: Change an entry
+      description: Replaces the entry, with the same checks as adding one. The day stays in the entry's week.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.entry_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetEntryWrite"
+            example:
+              workDate: "2026-12-01"
+              projectId: 00000000-0000-7000-8000-0000000000a8
+              jiraRef: KRT-1051
+              title: Fix GST rounding on split-tender payments
+              estimatedHours: 3
+              actualHours: 3.5
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetEntry"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f8
+                workDate: "2026-12-01"
+                project:
+                  id: 00000000-0000-7000-8000-0000000000a8
+                  code: P1
+                  name: POS Modernisation
+                client:
+                  id: 00000000-0000-7000-8000-0000000000a7
+                  code: CL1
+                  name: Kaveri Retail
+                jiraRef: KRT-1051
+                title: Fix GST rounding on split-tender payments
+                estimatedHours: 3
+                actualHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteTimesheetEntry
+      tags:
+        - Timesheets
+      summary: Delete an entry
+      description: Only while the week is a draft or rejected (409 week_locked).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.entry_deleted
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /timesheets:
+    get:
+      operationId: listTimesheetWeeks
+      tags:
+        - Timesheets
+      summary: Timesheet weeks
+      description: Saved weeks, newest first. With `team=true`, the caller's direct reports. Otherwise the weeks of employees within the caller's timesheets.view grant.
+      x-acube-authorization:
+        permission: timesheets.view
+        scopes:
+          - team
+          - branch
+          - all
+        resourceCheck: Direct reports with team=true; otherwise employees the grant covers.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: team
+          in: query
+          schema:
+            type: boolean
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/TimesheetStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Weeks.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeekPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f9
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    weekStart: "2026-11-30"
+                    status: submitted
+                    actualHours: 41.5
+                    estimatedHours: 40
+                    entryCount: 9
+                    submittedAt: "2026-12-05T12:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /timesheets/{weekId}:
+    parameters:
+      - name: weekId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getTimesheetWeek
+      tags:
+        - Timesheets
+      summary: A timesheet week
+      description: Visible to the employee, their manager, its approver and timesheets.view holders covering the employee.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - team
+          - branch
+          - all
+        resourceCheck: As listed; otherwise 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The week.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeek"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                weekStart: "2026-11-30"
+                status: submitted
+                approvalRequestId: null
+                decisionComment: null
+                submittedAt: null
+                updatedAt: "2026-12-01T08:01:00Z"
+                approver: Priya Venkatesh
+                dailyLimitHours: 12
+                entries:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    workDate: "2026-12-01"
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    jiraRef: KRT-1051
+                    title: Fix GST rounding on split-tender payments
+                    estimatedHours: 3
+                    actualHours: 3.5
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /clients:
     get:
       operationId: listClients
@@ -9784,6 +10448,235 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+    WeekStart:
+      type: string
+      format: date
+      description: The Monday that starts the week.
+    TimesheetStatus:
+      type: string
+      enum:
+        - draft
+        - submitted
+        - approved
+        - rejected
+      description: draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
+    TimesheetWeekSummary:
+      type: object
+      required:
+        - id
+        - employee
+        - weekStart
+        - status
+        - actualHours
+        - estimatedHours
+        - entryCount
+        - submittedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        weekStart:
+          $ref: "#/components/schemas/WeekStart"
+        status:
+          $ref: "#/components/schemas/TimesheetStatus"
+        actualHours:
+          type: number
+        estimatedHours:
+          type: number
+        entryCount:
+          type: integer
+        submittedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    TimesheetWeekPage:
+      type: object
+      required:
+        - data
+        - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimesheetWeekSummary"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    NamedRef:
+      type: object
+      required:
+        - id
+        - code
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    QuarterHours:
+      type: number
+      minimum: 0
+      maximum: 24
+      multipleOf: 0.25
+      description: Hours in quarter hours.
+    TimesheetEntry:
+      type: object
+      required:
+        - id
+        - workDate
+        - project
+        - client
+        - jiraRef
+        - title
+        - estimatedHours
+        - actualHours
+      properties:
+        id:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+        project:
+          $ref: "#/components/schemas/NamedRef"
+        client:
+          $ref: "#/components/schemas/NamedRef"
+        jiraRef:
+          type:
+            - string
+            - "null"
+        title:
+          type: string
+        estimatedHours:
+          $ref: "#/components/schemas/QuarterHours"
+        actualHours:
+          $ref: "#/components/schemas/QuarterHours"
+    TimesheetWeek:
+      type: object
+      required:
+        - id
+        - employee
+        - weekStart
+        - status
+        - approvalRequestId
+        - decisionComment
+        - submittedAt
+        - updatedAt
+        - approver
+        - dailyLimitHours
+        - entries
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Null until the first entry is saved.
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        weekStart:
+          $ref: "#/components/schemas/WeekStart"
+        status:
+          $ref: "#/components/schemas/TimesheetStatus"
+        approvalRequestId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        decisionComment:
+          type:
+            - string
+            - "null"
+          description: The reason, when the approver rejected the week.
+        submittedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When an entry or the week last changed ("All changes saved").
+        approver:
+          type:
+            - string
+            - "null"
+          description: Who decides the week, by display name; null when nobody can.
+        dailyLimitHours:
+          type: number
+          description: The most actual hours a day (12, provisional; BR-TIM-001).
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimesheetEntry"
+    TimesheetProject:
+      type: object
+      description: A project the employee is assigned to during the week, and the days it covers.
+      required:
+        - project
+        - client
+        - from
+        - to
+      properties:
+        project:
+          $ref: "#/components/schemas/NamedRef"
+        client:
+          $ref: "#/components/schemas/NamedRef"
+        from:
+          type: string
+          format: date
+          description: The first day of the week the assignment covers.
+        to:
+          type: string
+          format: date
+          description: The last day of the week the assignment covers.
+    TimesheetProjectList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimesheetProject"
+    TimesheetEntryWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - workDate
+        - projectId
+        - title
+        - estimatedHours
+        - actualHours
+      properties:
+        workDate:
+          type: string
+          format: date
+        projectId:
+          type: string
+          format: uuid
+        jiraRef:
+          type:
+            - string
+            - "null"
+          maxLength: 30
+          pattern: ^[A-Za-z][A-Za-z0-9_]{0,19}-[0-9]{1,9}$
+          description: Optional plain text, for example `KRT-1051`; stored in capitals. Never looked up.
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        estimatedHours:
+          $ref: "#/components/schemas/QuarterHours"
+        actualHours:
+          $ref: "#/components/schemas/QuarterHours"
     Client:
       type: object
       required:
@@ -10845,6 +11738,9 @@ x-acube-permission-catalogue:
   attendance.manage:
     description: Manage attendance for the employees in scope (IMP-067, provisional name; reserved for attendance rules).
     matrix: Attendance rules (V E a)
+  timesheets.view:
+    description: See others' timesheets (IMP-068, provisional name).
+    matrix: Timesheets (V a)
   leave.manage:
     description: Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).
     matrix: "Leave policy (E); Leave and WFH (E: balance adjust)"
@@ -10890,8 +11786,8 @@ x-acube-reserved-modules:
     IMP-066): null
     requirements: LVE
     decision: BR-LVE-001; BR-APR-001
-  - module: Timesheets
-    requirements: TIME
+  - module: "Timesheet policy: the 8-hour rule and extra-hours approval, submission deadlines, reopening approved weeks, Done % (weekly entry, submit and one-step approval are built on provisional rules, IMP-068)"
+    requirements: TIME-006; TIME-007
     decision: BR-TIM-001; BR-APR-001
   - module: Project income
     requirements: PRJ-008

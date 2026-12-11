@@ -37,10 +37,8 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 ]);
 // Modules whose business rules are not approved: no paths may exist for them. Leave left
 // this list on 2026-12-11: the owner's autonomy directive authorizes it on provisional,
-// recorded rules (IMP-066), and attendance the same day (IMP-067).
+// recorded rules (IMP-066), and attendance and timesheets the same day (IMP-067, IMP-068).
 const RESERVED_SEGMENTS = [
-  "timesheets",
-  "timesheet",
   "assets",
   "asset",
   "payroll",

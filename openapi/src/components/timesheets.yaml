@@ -1,0 +1,171 @@
+# Timesheets (TIME; S12, IMP-068). Provisional: weeks run Monday to Sunday; entries are hours
+# against projects the employee is assigned to on the day, at most 12 actual hours a day
+# (BR-TIM-001 open); the Jira reference is plain text (TIME-002, no Jira API). A week is
+# decided through the approvals operations (requestType `timesheet.week`).
+WeekStart:
+  type: string
+  format: date
+  description: The Monday that starts the week.
+QuarterHours:
+  type: number
+  minimum: 0
+  maximum: 24
+  multipleOf: 0.25
+  description: Hours in quarter hours.
+TimesheetStatus:
+  type: string
+  enum: [draft, submitted, approved, rejected]
+  description: >-
+    draft and rejected weeks are edited by the employee; submitted weeks wait for the
+    approver; approved weeks never change (reopening waits for BR-TIM-001).
+NamedRef:
+  type: object
+  required: [id, code, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
+TimesheetEntry:
+  type: object
+  required: [id, workDate, project, client, jiraRef, title, estimatedHours, actualHours]
+  properties:
+    id:
+      type: string
+      format: uuid
+    workDate:
+      type: string
+      format: date
+    project:
+      $ref: "#/NamedRef"
+    client:
+      $ref: "#/NamedRef"
+    jiraRef:
+      type: [string, "null"]
+    title:
+      type: string
+    estimatedHours:
+      $ref: "#/QuarterHours"
+    actualHours:
+      $ref: "#/QuarterHours"
+TimesheetEntryWrite:
+  type: object
+  additionalProperties: false
+  required: [workDate, projectId, title, estimatedHours, actualHours]
+  properties:
+    workDate:
+      type: string
+      format: date
+    projectId:
+      type: string
+      format: uuid
+    jiraRef:
+      type: [string, "null"]
+      maxLength: 30
+      pattern: '^[A-Za-z][A-Za-z0-9_]{0,19}-[0-9]{1,9}$'
+      description: Optional plain text, for example `KRT-1051`; stored in capitals. Never looked up.
+    title:
+      type: string
+      minLength: 1
+      maxLength: 120
+    estimatedHours:
+      $ref: "#/QuarterHours"
+    actualHours:
+      $ref: "#/QuarterHours"
+TimesheetWeek:
+  type: object
+  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, entries]
+  properties:
+    id:
+      type: [string, "null"]
+      format: uuid
+      description: Null until the first entry is saved.
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    weekStart:
+      $ref: "#/WeekStart"
+    status:
+      $ref: "#/TimesheetStatus"
+    approvalRequestId:
+      type: [string, "null"]
+      format: uuid
+    decisionComment:
+      type: [string, "null"]
+      description: The reason, when the approver rejected the week.
+    submittedAt:
+      type: [string, "null"]
+      format: date-time
+    updatedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When an entry or the week last changed ("All changes saved").
+    approver:
+      type: [string, "null"]
+      description: Who decides the week, by display name; null when nobody can.
+    dailyLimitHours:
+      type: number
+      description: The most actual hours a day (12, provisional; BR-TIM-001).
+    entries:
+      type: array
+      items:
+        $ref: "#/TimesheetEntry"
+TimesheetWeekSummary:
+  type: object
+  required: [id, employee, weekStart, status, actualHours, estimatedHours, entryCount, submittedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    weekStart:
+      $ref: "#/WeekStart"
+    status:
+      $ref: "#/TimesheetStatus"
+    actualHours:
+      type: number
+    estimatedHours:
+      type: number
+    entryCount:
+      type: integer
+    submittedAt:
+      type: [string, "null"]
+      format: date-time
+TimesheetWeekPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TimesheetWeekSummary"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+TimesheetProject:
+  type: object
+  description: A project the employee is assigned to during the week, and the days it covers.
+  required: [project, client, from, to]
+  properties:
+    project:
+      $ref: "#/NamedRef"
+    client:
+      $ref: "#/NamedRef"
+    from:
+      type: string
+      format: date
+      description: The first day of the week the assignment covers.
+    to:
+      type: string
+      format: date
+      description: The last day of the week the assignment covers.
+TimesheetProjectList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/TimesheetProject"

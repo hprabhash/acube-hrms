@@ -72,6 +72,11 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - Approvals (Asha): Arjun's correction waits under Attendance corrections.
   - Attendance corrections (Asha; People, then Attendance corrections): everyone's corrections by status.
   - An employee's profile has an Attendance tab with their month.
+- **Timesheets** (provisional rules, IMP-068; 12 hours a day, Monday weeks):
+  - Timesheets (any user with an employee record and a project): this week is a draft for Asha. Add entry on a day: choose the client, then the project, a Jira reference (optional), a title and the hours. Submit week asks for confirmation and shows each day's total.
+  - Use Recent weeks or the arrows to see last week (approved). Copy last week fills an empty week.
+  - Approvals (Asha): Arjun's week waits under Timesheets; open "Show entries", then approve or reject with a reason. Meena's last week was returned with a reason.
+  - Timesheet weeks (HR; People, then Timesheet weeks): everyone's weeks by status.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 

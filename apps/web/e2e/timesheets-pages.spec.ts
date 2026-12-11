@@ -1,0 +1,90 @@
+import { expect, test } from "@playwright/test";
+import { expectClean, signInAs } from "./checks";
+
+// The timesheet, a week in the approvals inbox and HR's timesheet weeks at every size and
+// theme (13-01, 13-02, 05-01): layout and accessibility over e2e/mock-api.mjs data with
+// worst-case names, a returned week with a long reason and a 12-hour day. Behaviour runs
+// against the real API in e2e/real-api/timesheets.spec.ts.
+const EVIDENCE = "../../.project/implementation/evidence/s12";
+
+test("my timesheet", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-employee");
+  await page.goto("/timesheets?week=2026-11-30");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("note")).toContainText(
+    "split Wednesday's twelve hours",
+    { timeout: 15_000 },
+  );
+  await expect(
+    main.getByRole("list", { name: "Days of 30 Nov – 6 Dec 2026" }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("region", { name: "Week summary" }),
+  ).toContainText("Claims Portal");
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-my-timesheet.png`,
+    fullPage: true,
+  });
+  await main.getByRole("button", { name: "Add entry on Mon 30 Nov" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add entry" });
+  await dialog
+    .getByLabel("Client")
+    .selectOption({
+      label: "Kaveri Retail and Consumer Distribution Private Limited",
+    });
+  await expect(dialog.getByLabel("Project")).toBeEnabled();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-entry.png` });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await main.getByRole("button", { name: "Submit week" }).click();
+  await expect(
+    page.getByRole("dialog", {
+      name: "Submit timesheet for 30 Nov – 6 Dec 2026?",
+    }),
+  ).toContainText("Fri 4 Dec has zero hours");
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-submit.png`,
+  });
+});
+
+test("a week in the approvals inbox", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/team/approvals");
+  await page
+    .getByRole("button", { name: /^Timesheets/ })
+    .click({ timeout: 15_000 });
+  const list = page.getByRole("list", { name: "Waiting for your decision" });
+  await expect(list).toContainText("Timesheet for 30 Nov – 6 Dec 2026");
+  await list.getByText("Show entries").click();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-approvals.png`,
+    fullPage: true,
+  });
+});
+
+test("HR's timesheet weeks", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/timesheets");
+  await expect(
+    page.getByRole("main").getByRole("table", { name: "Timesheet weeks" }),
+  ).toContainText("Meenakshi Sundaram", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-weeks.png`,
+    fullPage: true,
+  });
+});
+
+test("timesheet weeks refuse people without access", async ({ page }) => {
+  await signInAs(page, "e2e-employee");
+  await page.goto("/hr/timesheets");
+  await expect(page.getByRole("main")).toContainText(
+    "You don't have access to timesheets",
+  );
+});

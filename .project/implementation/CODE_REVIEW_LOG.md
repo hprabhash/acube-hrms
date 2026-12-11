@@ -452,3 +452,35 @@ The reviewer checked these areas and found nothing:
 | 7 | Nit | A voice user saying "click 3" may find the day number ambiguous inside a longer name | Accepted: the name starts with the full date, which contains the number |
 
 Also found while running the full suite: `TestInviteEmployee` failed once under load with a 422. The handler set an invitation's expiry from the application's clock. The database caps the expiry at the transaction's `now()` plus the maximum, so a delay of more than a second overshot the cap. The expiry is now taken from the transaction's clock (`employees/sensitive.go`). This was a pre-existing S6b defect. After the fix, the package and the full suite passed.
+
+## CL-S12-1: Claude subagent review of S12 timesheets (not independent)
+
+A read-only Claude reviewer subagent ran this review on 2026-12-12, not Codex. Codex is usage-limited until 2026-12-12 13:40, so CX-S12-1 is still owed.
+
+The reviewer read:
+- the migration and the whole timesheets package;
+- the approvals dispatch, the demo seed and the contract;
+- the web client, the timesheet page, the approvals tab and HR's weeks.
+
+It ran no tests. Verdict: no High findings.
+
+It checked these areas and found nothing wrong:
+- entry and week IDOR (`ownEntry`, and the select policies);
+- write isolation (policies, column grants, the entry trigger);
+- add, copy and submit racing each other (the per-employee advisory lock), and the approver's row lock;
+- settling only a submitted week, with exactly one row affected;
+- moving an entry onto a full day;
+- the edge cases of copying;
+- cursor pagination;
+- field-error mapping;
+- week arithmetic on the web.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium-low | Adding an entry to a submitted or approved week checked the entry first, so a bad entry gave 422 instead of 409 `week_locked` | Fixed: the add handler now checks that the week can still be edited first. Test in `TestSubmitAndDecide`, written after the fix, then mutation-verified red with the check disabled |
+| 2 | Medium-low | A submitted week cannot be withdrawn, so it stays locked if the approver never acts | Accepted as a provisional default and recorded in KL-94. The leave fallback approver (HR) can still decide it |
+| 3 | Low | Through direct SQL, an employee could mark a week submitted against any request they can see | Fixed: `guard_timesheet_week` submits a week only with its own pending `timesheet.week` request. Test in `db/tests/56`, mutation-verified red |
+| 4 | Low | The entry trigger accepted closed projects; only the API refused them | Fixed: the trigger requires that the project is not closed. Test in `db/tests/56`, mutation-verified red |
+| 5 | Low | "Last saved" does not move forward when an entry is deleted | Accepted (KL-94). Changing it would need the application role to update a week's `updated_at`, which the grants deliberately withhold |
+| 6 | Low | The projects list merges two separate assignments to the same project, so the dialog offers the gap days | Accepted (KL-94). The server refuses those days with `not_assigned` |
+| 7 | Low | The contract's `jiraRef` pattern does not allow surrounding spaces, although the server trims them | Accepted. The web trims before sending |

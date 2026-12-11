@@ -15,6 +15,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/timesheets"
 )
 
 // Aliases name the embedded fields; each module's type is called Handlers.
@@ -28,6 +29,7 @@ type (
 	Leave        = leave.Handlers
 	Approvals    = approvals.Handlers
 	Attendance   = attendance.Handlers
+	Timesheets   = timesheets.Handlers
 )
 
 // API is every served operation.
@@ -41,6 +43,7 @@ type API struct {
 	*Leave
 	*Approvals
 	*Attendance
+	*Timesheets
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -51,5 +54,5 @@ func New(a *authn.Handlers) *API {
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
 		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base},
 		Activity: &activity.Handlers{Base: base}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
-		Attendance: &attendance.Handlers{Base: base}}
+		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}}
 }

@@ -1,0 +1,418 @@
+# Timesheets (TIME; S12, IMP-068): the caller's weeks, entries on assigned projects, copy last
+# week and submit; the views of managers (direct reports), approvers and timesheets.view
+# holders. A week is decided through the approvals operations (requestType `timesheet.week`).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  weekStart: &weekStart
+    name: weekStart
+    in: path
+    required: true
+    description: The Monday that starts the week; another day is a 422.
+    schema:
+      type: string
+      format: date
+  entryId: &entryId
+    name: entryId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own timesheets; another person's IDs return 404.
+
+_entry: &entry
+  id: 00000000-0000-7000-8000-0000000000f8
+  workDate: "2026-12-01"
+  project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: POS Modernisation }
+  client: { id: 00000000-0000-7000-8000-0000000000a7, code: CL1, name: Kaveri Retail }
+  jiraRef: KRT-1051
+  title: Fix GST rounding on split-tender payments
+  estimatedHours: 3
+  actualHours: 3.5
+_week: &week
+  id: 00000000-0000-7000-8000-0000000000f9
+  employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  weekStart: "2026-11-30"
+  status: draft
+  approvalRequestId: null
+  decisionComment: null
+  submittedAt: null
+  updatedAt: "2026-12-01T08:01:00Z"
+  approver: Priya Venkatesh
+  dailyLimitHours: 12
+  entries: [*entry]
+_summary: &summary
+  id: 00000000-0000-7000-8000-0000000000f9
+  employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  weekStart: "2026-11-30"
+  status: submitted
+  actualHours: 41.5
+  estimatedHours: 40
+  entryCount: 9
+  submittedAt: "2026-12-05T12:00:00Z"
+_entryWrite: &entryWrite
+  workDate: "2026-12-01"
+  projectId: 00000000-0000-7000-8000-0000000000a8
+  jiraRef: KRT-1051
+  title: Fix GST rounding on split-tender payments
+  estimatedHours: 3
+  actualHours: 3.5
+
+me-timesheets:
+  get:
+    operationId: listMyTimesheetWeeks
+    tags: [Timesheets]
+    summary: My recent weeks
+    description: The caller's saved weeks, newest first, with their totals.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Weeks.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeekPage"
+            example: { data: [*summary], page: { limit: 25, nextCursor: null } }
+      "409": *r409
+      "422": *r422
+
+me-timesheet-week:
+  parameters:
+    - *weekStart
+  get:
+    operationId: getMyTimesheetWeek
+    tags: [Timesheets]
+    summary: My week
+    description: >-
+      The week and its entries. A week with nothing saved yet is an empty draft with a null
+      ID. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The week.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeek"
+            example: *week
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-timesheet-projects:
+  parameters:
+    - *weekStart
+  get:
+    operationId: listMyTimesheetProjects
+    tags: [Timesheets]
+    summary: Projects I can log in a week
+    description: The caller's project assignments during the week, with their clients and the days they cover.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Projects.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetProjectList"
+            example:
+              data:
+                - project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: POS Modernisation }
+                  client: { id: 00000000-0000-7000-8000-0000000000a7, code: CL1, name: Kaveri Retail }
+                  from: "2026-11-30"
+                  to: "2026-12-06"
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-timesheet-entries:
+  parameters:
+    - *weekStart
+  post:
+    operationId: addTimesheetEntry
+    tags: [Timesheets]
+    summary: Add an entry
+    description: >-
+      Saves an entry in the week (opening the week as a draft if needed). The day must be in
+      the week, on a project the caller is assigned to that day (422 not_assigned), and keep
+      the day's actual hours within the daily limit (422 over_daily_limit). A submitted or
+      approved week is a 409 week_locked.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.entry_added
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/timesheets.yaml#/TimesheetEntryWrite"
+          example: *entryWrite
+    responses:
+      <<: *self
+      "201":
+        description: Saved.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetEntry"
+            example: *entry
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-timesheet-entry:
+  parameters:
+    - *entryId
+  put:
+    operationId: replaceTimesheetEntry
+    tags: [Timesheets]
+    summary: Change an entry
+    description: Replaces the entry, with the same checks as adding one. The day stays in the entry's week.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.entry_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/timesheets.yaml#/TimesheetEntryWrite"
+          example: *entryWrite
+    responses:
+      <<: *self
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetEntry"
+            example: *entry
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: deleteTimesheetEntry
+    tags: [Timesheets]
+    summary: Delete an entry
+    description: Only while the week is a draft or rejected (409 week_locked).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.entry_deleted
+    responses:
+      <<: *self
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+me-timesheet-copy:
+  parameters:
+    - *weekStart
+  post:
+    operationId: copyPreviousTimesheetWeek
+    tags: [Timesheets]
+    summary: Copy last week
+    description: >-
+      Copies last week's entries to the same weekdays of this week, with their estimates and
+      zero actual hours. Entries on projects the caller is not assigned to on the new day are
+      skipped. Only into a week with no entries (409 week_not_empty) that is editable.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.week_copied
+    responses:
+      <<: *self
+      "200":
+        description: The week after copying.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeek"
+            example: *week
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-timesheet-submit:
+  parameters:
+    - *weekStart
+  post:
+    operationId: submitTimesheetWeek
+    tags: [Timesheets]
+    summary: Submit the week
+    description: >-
+      Sends a draft or rejected week with at least one entry (409 empty_week) to the approver:
+      the same approver as leave (IMP-068; X-18 open). With nobody, 409 no_approver.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: timesheet.week_submitted
+    responses:
+      <<: *self
+      "200":
+        description: The week after submitting.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeek"
+            example: { <<: *week, status: submitted }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+timesheets:
+  get:
+    operationId: listTimesheetWeeks
+    tags: [Timesheets]
+    summary: Timesheet weeks
+    description: >-
+      Saved weeks, newest first. With `team=true`, the caller's direct reports. Otherwise the
+      weeks of employees within the caller's timesheets.view grant.
+    x-acube-authorization:
+      permission: timesheets.view
+      scopes: [team, branch, all]
+      resourceCheck: Direct reports with team=true; otherwise employees the grant covers.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: team
+        in: query
+        schema:
+          type: boolean
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/timesheets.yaml#/TimesheetStatus"
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Weeks.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeekPage"
+            example: { data: [*summary], page: { limit: 25, nextCursor: null } }
+      "422": *r422
+
+timesheet-week:
+  parameters:
+    - name: weekId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getTimesheetWeek
+    tags: [Timesheets]
+    summary: A timesheet week
+    description: Visible to the employee, their manager, its approver and timesheets.view holders covering the employee.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, team, branch, all]
+      resourceCheck: As listed; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The week.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/timesheets.yaml#/TimesheetWeek"
+            example: { <<: *week, status: submitted }
+      "404": *r404

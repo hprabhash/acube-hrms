@@ -82,12 +82,13 @@ describe("AppSidebar", () => {
     renderSidebar(["approvals.decide"]);
     const u = userEvent.setup();
     const seen: string[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       await u.tab();
       seen.push(document.activeElement?.textContent ?? "");
     }
     for (const label of [
       "Dashboard",
+      "Timesheets",
       "My projects",
       "Holidays",
       "My profile",

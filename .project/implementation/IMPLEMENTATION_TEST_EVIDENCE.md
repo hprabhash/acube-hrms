@@ -670,3 +670,16 @@ P09 review fixes (CX-P09-3):
 | Full mock layout suite | not run | Not rerun this unit (memory, see S4) |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 34 of 34, twice. An earlier full run failed 3: the leave journey left the employee signed in, so the security journeys saw an extra session (fixed: the journey signs out), and once the leave journey itself failed on mobile-dark; that did not recur in three later runs and its cause was not captured |
 | Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
+
+## S12: timesheets (IMP-068), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Timesheet policies and triggers | `bash db/scripts/test.sh` | All database tests passed. `db/tests/56` was mutation-verified for the 12-hour limit and self-approval, and after the review for closed projects and for submitting only against the week's own request. Test 10 fingerprint 257 → 259 (the two new functions); counts '32 3 8' |
+| API | `go test -tags integration ./internal/timesheets` | `TestEntries`, `TestSubmitAndDecide` and `TestCopyLastWeek` pass. The review's 409-before-422 check was mutation-verified |
+| Full Go suite | `go test -tags integration ./... -count=1` | After the review fixes, every package passed except `TestSeedDemo`. The new submit guard refused the demo seed, which submitted weeks against requests it had already decided. The seed now submits against pending requests and decides them afterwards. The `serve` and `timesheets` packages were then rerun and passed |
+| Web | `npx vitest run` | 330 of 330, including `features/timesheets` 9 of 9. Two older tests needed updating for the new menu item: the sidebar keyboard walk and the navigation menu shape |
+| Layout and accessibility | `npx playwright test e2e/timesheets-pages.spec.ts e2e/shell.spec.ts e2e/leave-pages.spec.ts e2e/attendance-pages.spec.ts --workers=3` | Timesheets 24 of 24. axe found low-contrast links in Recent weeks, so they now use the link colour. The other specs passed (96). Screenshots are in `evidence/s12` |
+| Full mock layout suite | not run | Not rerun this unit (memory, see S4) |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 38 of 38, including the new timesheet journey: assign a project, refuse 13 hours before sending, add an entry, submit, approve in Approvals, see it in HR's weeks, and confirm the week is locked |
+| Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |

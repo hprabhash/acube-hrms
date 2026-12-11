@@ -1,0 +1,771 @@
+// Package timesheets serves weekly timesheets (S12; IMP-068) on provisional rules: weeks run
+// Monday to Sunday; entries are hours against projects the employee is assigned to on the
+// day, with an optional plain-text Jira reference (TIME-002); a day holds at most 12 actual
+// hours (BR-TIM-001 open). The employee edits a draft or rejected week and submits it to
+// the same approver as leave (app.leave_approver; X-18 open), who decides it through the
+// approvals package (Lock, Settle). An approved week never changes. The database enforces
+// who reads and writes what (migration 00026); this package answers with words first.
+package timesheets
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+const (
+	// RequestType is the approval request type of a timesheet week.
+	RequestType = "timesheet.week"
+
+	// DailyLimit is the most actual hours a day (IMP-068 DEFAULT: the design's sample
+	// policy value; the handbook's 8 hours with extra-hours approval waits for BR-TIM-001).
+	DailyLimit = 12
+)
+
+// Handlers serves the timesheet operations.
+type Handlers struct{ module.Base }
+
+type problem struct{ module.Problem }
+
+func answer(ctx context.Context, err error) (problem, bool, error) {
+	p, ok, err := module.Respond(ctx, err)
+	return problem{p}, ok, err
+}
+
+func audit(ctx context.Context, tx db.Tx, b db.Binding, action, entity, id string) error {
+	return db.RecordAudit(ctx, tx, b, action, entity, id, httpx.RequestIDFrom(ctx))
+}
+
+// lock serialises one employee's timesheet changes, so the daily total and the week's
+// state are read and written as one.
+func lock(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('timesheet:' || $1::text, 0))`, employee)
+	return err
+}
+
+func monday(d openapi_types.Date) (time.Time, error) {
+	if d.Weekday() != time.Monday {
+		return time.Time{}, module.Invalid("/weekStart", "invalid", "A week starts on a Monday.")
+	}
+	return d.Time, nil
+}
+
+func editable(status string) bool { return status == "draft" || status == "rejected" }
+
+const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name || ' ' || e.last_name)`
+
+// ---- Reading a week ----
+
+const entryCols = `x.id, x.work_date, p.id, p.code, p.name, c.id, c.code, c.name, x.jira_ref, x.title, x.estimated_hours::float8, x.actual_hours::float8`
+
+const entryFrom = ` FROM timesheet_entries x
+	JOIN projects p ON p.tenant_id = x.tenant_id AND p.id = x.project_id
+	JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id`
+
+func scanEntry(row pgx.Row) (api.TimesheetEntry, error) {
+	var e api.TimesheetEntry
+	var d time.Time
+	var est, act float64
+	err := row.Scan(&e.Id, &d, &e.Project.Id, &e.Project.Code, &e.Project.Name, &e.Client.Id, &e.Client.Code, &e.Client.Name,
+		&e.JiraRef, &e.Title, &est, &act)
+	e.WorkDate, e.EstimatedHours, e.ActualHours = openapi_types.Date{Time: d}, float32(est), float32(act)
+	return e, err
+}
+
+func readEntries(ctx context.Context, tx db.Tx, week openapi_types.UUID) ([]api.TimesheetEntry, error) {
+	rows, err := tx.Query(ctx, `SELECT `+entryCols+entryFrom+` WHERE x.week_id = $1 ORDER BY x.work_date, x.created_at, x.id`, week)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.TimesheetEntry{}
+	for rows.Next() {
+		e, err := scanEntry(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
+}
+
+func person(ctx context.Context, tx db.Tx, employee openapi_types.UUID) (api.PersonRef, error) {
+	var p api.PersonRef
+	err := tx.QueryRow(ctx, `SELECT e.id, e.employee_code, `+displayName+` FROM employees e WHERE e.id = $1`, employee).
+		Scan(&p.Id, &p.EmployeeCode, &p.DisplayName)
+	return p, err
+}
+
+// approverName is who decides the week: the step's approver once submitted, else who would
+// be asked now (app.leave_approver), by display name; nil when nobody can.
+func approverName(ctx context.Context, tx db.Tx, employee openapi_types.UUID, apr *openapi_types.UUID) (*string, error) {
+	var uid *openapi_types.UUID
+	if apr != nil {
+		if err := tx.QueryRow(ctx, `SELECT approver_user_id FROM approval_steps WHERE approval_request_id = $1 ORDER BY step_number LIMIT 1`, *apr).Scan(&uid); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return nil, err
+		}
+	}
+	if uid == nil {
+		var err error
+		if uid, err = leave.Approver(ctx, tx, employee); err != nil || uid == nil {
+			return nil, err
+		}
+	}
+	var name string
+	if err := tx.QueryRow(ctx, `SELECT display_name FROM users WHERE id = $1`, *uid).Scan(&name); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return &name, nil
+}
+
+// readWeek reads a saved week by ID (404 when the caller cannot see it).
+func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.TimesheetWeek, error) {
+	w := api.TimesheetWeek{DailyLimitHours: DailyLimit}
+	var emp openapi_types.UUID
+	var ws time.Time
+	var status string
+	err := tx.QueryRow(ctx, `SELECT id, employee_id, week_start, status, approval_request_id, decision_comment, submitted_at,
+		greatest(updated_at, coalesce((SELECT max(x.updated_at) FROM timesheet_entries x WHERE x.week_id = w.id), updated_at))
+		FROM timesheet_weeks w WHERE id = $1`, id).
+		Scan(&w.Id, &emp, &ws, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.SubmittedAt, &w.UpdatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return w, module.NotFound()
+	}
+	if err != nil {
+		return w, err
+	}
+	w.WeekStart, w.Status = openapi_types.Date{Time: ws}, api.TimesheetStatus(status)
+	if w.Employee, err = person(ctx, tx, emp); err != nil {
+		return w, err
+	}
+	if w.Entries, err = readEntries(ctx, tx, id); err != nil {
+		return w, err
+	}
+	w.Approver, err = approverName(ctx, tx, emp, w.ApprovalRequestId)
+	return w, err
+}
+
+// weekID is the caller's saved week starting ws, or nil.
+func weekID(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Time) (*openapi_types.UUID, string, error) {
+	var id openapi_types.UUID
+	var status string
+	err := tx.QueryRow(ctx, `SELECT id, status FROM timesheet_weeks WHERE employee_id = $1 AND week_start = $2`, me, ws).Scan(&id, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, "draft", nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	return &id, status, nil
+}
+
+// readMyWeek reads the caller's week, or an empty draft when nothing is saved.
+func readMyWeek(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Time) (api.TimesheetWeek, error) {
+	id, _, err := weekID(ctx, tx, me, ws)
+	if err != nil {
+		return api.TimesheetWeek{}, err
+	}
+	if id != nil {
+		return readWeek(ctx, tx, *id)
+	}
+	w := api.TimesheetWeek{DailyLimitHours: DailyLimit, WeekStart: openapi_types.Date{Time: ws}, Status: api.TimesheetStatusDraft, Entries: []api.TimesheetEntry{}}
+	if w.Employee, err = person(ctx, tx, me); err != nil {
+		return w, err
+	}
+	w.Approver, err = approverName(ctx, tx, me, nil)
+	return w, err
+}
+
+// openWeek returns the caller's week starting ws, creating a draft if needed, and refuses
+// unless it is editable.
+func openWeek(ctx context.Context, tx db.Tx, b db.Binding, me openapi_types.UUID, ws time.Time) (openapi_types.UUID, error) {
+	id, status, err := weekID(ctx, tx, me, ws)
+	if err != nil {
+		return openapi_types.UUID{}, err
+	}
+	if id == nil {
+		var nid openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO timesheet_weeks (tenant_id, employee_id, week_start) VALUES ($1, $2, $3) RETURNING id`, b.TenantID, me, ws).Scan(&nid); err != nil {
+			return nid, err
+		}
+		return nid, nil
+	}
+	if !editable(status) {
+		return *id, locked(status)
+	}
+	return *id, nil
+}
+
+func locked(status string) error {
+	if status == "approved" {
+		return module.Conflict("week_locked", "This week is approved, so it can't change.")
+	}
+	return module.Conflict("week_locked", "This week is waiting for approval, so it can't change.")
+}
+
+func (h *Handlers) GetMyTimesheetWeek(ctx context.Context, req api.GetMyTimesheetWeekRequestObject) (api.GetMyTimesheetWeekResponseObject, error) {
+	var out api.TimesheetWeek
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		ws, err := monday(req.WeekStart)
+		if err != nil {
+			return err
+		}
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		out, err = readMyWeek(ctx, tx, me, ws)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetMyTimesheetWeek200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetTimesheetWeek(ctx context.Context, req api.GetTimesheetWeekRequestObject) (api.GetTimesheetWeekResponseObject, error) {
+	var out api.TimesheetWeek
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		var err error
+		out, err = readWeek(ctx, tx, req.WeekId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetTimesheetWeek200JSONResponse{Body: out}, nil
+}
+
+// ---- Lists of weeks ----
+
+type cursor struct {
+	D string `json:"d"`
+	I string `json:"i"`
+}
+
+func decodeCursor(s *string) (*cursor, error) {
+	if s == nil {
+		return nil, nil
+	}
+	b, err := base64.RawURLEncoding.DecodeString(*s)
+	var c cursor
+	var id openapi_types.UUID
+	if err != nil || json.Unmarshal(b, &c) != nil || id.UnmarshalText([]byte(c.I)) != nil {
+		return nil, module.Invalid("/cursor", "invalid", "The page cursor is not valid.")
+	}
+	if _, err := time.Parse(time.DateOnly, c.D); err != nil {
+		return nil, module.Invalid("/cursor", "invalid", "The page cursor is not valid.")
+	}
+	return &c, nil
+}
+
+func limitOf(l *int) int {
+	if l == nil || *l < 1 {
+		return 25
+	}
+	return min(*l, 100)
+}
+
+// pageWeeks lists saved weeks newest first, under where (args from $1).
+func pageWeeks(ctx context.Context, tx db.Tx, where []string, args []any, cur *string, lim *int) (api.TimesheetWeekPage, error) {
+	out := api.TimesheetWeekPage{Data: []api.TimesheetWeekSummary{}}
+	c, err := decodeCursor(cur)
+	if err != nil {
+		return out, err
+	}
+	if c != nil {
+		args = append(args, c.D, c.I)
+		where = append(where, fmt.Sprintf("(w.week_start, w.id) < ($%d::date, $%d::uuid)", len(args)-1, len(args)))
+	}
+	limit := limitOf(lim)
+	args = append(args, limit+1)
+	q := `SELECT w.id, e.id, e.employee_code, ` + displayName + `, w.week_start, w.status,
+		coalesce(s.actual, 0)::float8, coalesce(s.estimated, 0)::float8, coalesce(s.n, 0)::int, w.submitted_at
+		FROM timesheet_weeks w JOIN employees e ON e.tenant_id = w.tenant_id AND e.id = w.employee_id
+		LEFT JOIN LATERAL (SELECT sum(x.actual_hours) actual, sum(x.estimated_hours) estimated, count(*) n FROM timesheet_entries x WHERE x.week_id = w.id) s ON true`
+	if len(where) > 0 {
+		q += ` WHERE ` + strings.Join(where, " AND ")
+	}
+	q += fmt.Sprintf(` ORDER BY w.week_start DESC, w.id DESC LIMIT $%d`, len(args))
+	rows, err := tx.Query(ctx, q, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s api.TimesheetWeekSummary
+		var ws time.Time
+		var status string
+		var act, est float64
+		if err := rows.Scan(&s.Id, &s.Employee.Id, &s.Employee.EmployeeCode, &s.Employee.DisplayName, &ws, &status, &act, &est, &s.EntryCount, &s.SubmittedAt); err != nil {
+			return out, err
+		}
+		s.WeekStart, s.Status, s.ActualHours, s.EstimatedHours = openapi_types.Date{Time: ws}, api.TimesheetStatus(status), float32(act), float32(est)
+		out.Data = append(out.Data, s)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Page.Limit = limit
+	if len(out.Data) > limit {
+		last := out.Data[limit-1]
+		out.Data = out.Data[:limit]
+		b, _ := json.Marshal(cursor{D: last.WeekStart.Format(time.DateOnly), I: last.Id.String()})
+		out.Page.NextCursor = module.Ptr(base64.RawURLEncoding.EncodeToString(b))
+	}
+	return out, nil
+}
+
+func (h *Handlers) ListMyTimesheetWeeks(ctx context.Context, req api.ListMyTimesheetWeeksRequestObject) (api.ListMyTimesheetWeeksResponseObject, error) {
+	var out api.TimesheetWeekPage
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		out, err = pageWeeks(ctx, tx, []string{"w.employee_id = $1"}, []any{me}, req.Params.Cursor, req.Params.Limit)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListMyTimesheetWeeks200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) ListTimesheetWeeks(ctx context.Context, req api.ListTimesheetWeeksRequestObject) (api.ListTimesheetWeeksResponseObject, error) {
+	var out api.TimesheetWeekPage
+	p := req.Params
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		var where []string
+		var args []any
+		if p.Team != nil && *p.Team {
+			where = append(where, "app.bound_user_manages_employee(w.employee_id)")
+		} else {
+			if err := module.Need(ctx, tx, "timesheets.view"); err != nil {
+				return err
+			}
+			where = append(where, "app.bound_user_covers_employee('timesheets.view', w.employee_id)")
+		}
+		if p.Status != nil {
+			args = append(args, string(*p.Status))
+			where = append(where, fmt.Sprintf("w.status = $%d", len(args)))
+		}
+		var err error
+		out, err = pageWeeks(ctx, tx, where, args, p.Cursor, p.Limit)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListTimesheetWeeks200JSONResponse{Body: out}, nil
+}
+
+// ---- Projects ----
+
+func (h *Handlers) ListMyTimesheetProjects(ctx context.Context, req api.ListMyTimesheetProjectsRequestObject) (api.ListMyTimesheetProjectsResponseObject, error) {
+	out := api.TimesheetProjectList{Data: []api.TimesheetProject{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		ws, err := monday(req.WeekStart)
+		if err != nil {
+			return err
+		}
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT p.id, p.code, p.name, c.id, c.code, c.name,
+			greatest(min(a.start_date), $2::date), least(max(coalesce(a.end_date, $2::date + 6)), $2::date + 6)
+			FROM project_assignments a
+			JOIN projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id
+			JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
+			WHERE a.employee_id = $1 AND p.status <> 'closed' AND a.start_date <= $2::date + 6 AND (a.end_date IS NULL OR a.end_date >= $2::date)
+			GROUP BY p.id, p.code, p.name, c.id, c.code, c.name ORDER BY c.name, p.name`, me, ws)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var x api.TimesheetProject
+			var from, to time.Time
+			if err := rows.Scan(&x.Project.Id, &x.Project.Code, &x.Project.Name, &x.Client.Id, &x.Client.Code, &x.Client.Name, &from, &to); err != nil {
+				return err
+			}
+			x.From, x.To = openapi_types.Date{Time: from}, openapi_types.Date{Time: to}
+			out.Data = append(out.Data, x)
+		}
+		return rows.Err()
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListMyTimesheetProjects200JSONResponse{Body: out}, nil
+}
+
+// ---- Entries ----
+
+var jira = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,19}-[0-9]{1,9}$`)
+
+func quarter(v float32, field string) error {
+	f := float64(v)
+	if f < 0 || f > 24 || math.Abs(f*4-math.Round(f*4)) > 1e-9 {
+		return module.Invalid(field, "invalid", "Use hours from 0 to 24 in quarter hours (0.25).")
+	}
+	return nil
+}
+
+type entryIn struct {
+	date    time.Time
+	project openapi_types.UUID
+	jira    *string
+	title   string
+	est     float32
+	act     float32
+}
+
+// checkEntry validates an entry for the caller's week starting ws; except is the entry being
+// replaced (left out of the day's total).
+func checkEntry(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Time, in api.TimesheetEntryWrite, except *openapi_types.UUID) (entryIn, error) {
+	e := entryIn{date: in.WorkDate.Time, project: in.ProjectId, est: in.EstimatedHours, act: in.ActualHours, title: strings.TrimSpace(in.Title)}
+	if e.title == "" || len([]rune(e.title)) > 120 {
+		return e, module.Invalid("/title", "invalid", "Give a title of up to 120 characters.")
+	}
+	if in.JiraRef != nil && strings.TrimSpace(*in.JiraRef) != "" {
+		j := strings.ToUpper(strings.TrimSpace(*in.JiraRef))
+		if !jira.MatchString(j) {
+			return e, module.Invalid("/jiraRef", "invalid", "Write the Jira reference like KRT-1051.")
+		}
+		e.jira = &j
+	}
+	if err := quarter(in.EstimatedHours, "/estimatedHours"); err != nil {
+		return e, err
+	}
+	if err := quarter(in.ActualHours, "/actualHours"); err != nil {
+		return e, err
+	}
+	if e.date.Before(ws) || e.date.After(ws.AddDate(0, 0, 6)) {
+		return e, module.Invalid("/workDate", "invalid", "Choose a day in this week.")
+	}
+	var assigned bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM project_assignments a JOIN projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id
+		WHERE a.employee_id = $1 AND a.project_id = $2 AND p.status <> 'closed' AND a.start_date <= $3 AND (a.end_date IS NULL OR a.end_date >= $3))`,
+		me, e.project, e.date).Scan(&assigned); err != nil {
+		return e, err
+	}
+	if !assigned {
+		return e, module.Invalid("/projectId", "not_assigned", "You aren't assigned to this project on that day.")
+	}
+	var total float64
+	if err := tx.QueryRow(ctx, `SELECT coalesce(sum(actual_hours), 0)::float8 FROM timesheet_entries WHERE employee_id = $1 AND work_date = $2 AND ($3::uuid IS NULL OR id <> $3)`,
+		me, e.date, except).Scan(&total); err != nil {
+		return e, err
+	}
+	if total+float64(e.act) > DailyLimit {
+		return e, module.Invalid("/actualHours", "over_daily_limit",
+			fmt.Sprintf("A day holds at most %d hours; %s already has %s.", DailyLimit, e.date.Format("Mon 2 Jan"), hoursText(total)))
+	}
+	return e, nil
+}
+
+func hoursText(h float64) string {
+	return strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.2f", h), "0"), ".0") + " h"
+}
+
+func readEntry(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.TimesheetEntry, error) {
+	e, err := scanEntry(tx.QueryRow(ctx, `SELECT `+entryCols+entryFrom+` WHERE x.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return e, module.NotFound()
+	}
+	return e, err
+}
+
+func (h *Handlers) AddTimesheetEntry(ctx context.Context, req api.AddTimesheetEntryRequestObject) (api.AddTimesheetEntryResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("timesheets: no body")
+	}
+	var out api.TimesheetEntry
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		ws, err := monday(req.WeekStart)
+		if err != nil {
+			return err
+		}
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		// A locked week says so before any check of the entry (CL-S12-1 #1).
+		if _, status, err := weekID(ctx, tx, me, ws); err != nil {
+			return err
+		} else if !editable(status) {
+			return locked(status)
+		}
+		e, err := checkEntry(ctx, tx, me, ws, *req.Body, nil)
+		if err != nil {
+			return err
+		}
+		week, err := openWeek(ctx, tx, b, me, ws)
+		if err != nil {
+			return err
+		}
+		var id openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO timesheet_entries (tenant_id, week_id, employee_id, work_date, project_id, jira_ref, title, estimated_hours, actual_hours)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, b.TenantID, week, me, e.date, e.project, e.jira, e.title, e.est, e.act).Scan(&id); err != nil {
+			return err
+		}
+		if out, err = readEntry(ctx, tx, id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "timesheet.entry_added", "timesheet_entry", id.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.AddTimesheetEntry201JSONResponse{Body: out, Headers: api.AddTimesheetEntry201ResponseHeaders{
+		ETag: module.Ptr(fmt.Sprintf(`"%s"`, out.Id)), Location: module.Location("/me/timesheet-entries/%s", out.Id)}}, nil
+}
+
+// ownEntry finds the caller's entry and its week, under the caller's lock; 404 otherwise.
+func ownEntry(ctx context.Context, tx db.Tx, me, id openapi_types.UUID) (time.Time, string, error) {
+	var ws time.Time
+	var status string
+	err := tx.QueryRow(ctx, `SELECT w.week_start, w.status FROM timesheet_entries x JOIN timesheet_weeks w ON w.tenant_id = x.tenant_id AND w.id = x.week_id
+		WHERE x.id = $1 AND x.employee_id = $2`, id, me).Scan(&ws, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ws, status, module.NotFound()
+	}
+	return ws, status, err
+}
+
+func (h *Handlers) ReplaceTimesheetEntry(ctx context.Context, req api.ReplaceTimesheetEntryRequestObject) (api.ReplaceTimesheetEntryResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("timesheets: no body")
+	}
+	var out api.TimesheetEntry
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		ws, status, err := ownEntry(ctx, tx, me, req.EntryId)
+		if err != nil {
+			return err
+		}
+		if !editable(status) {
+			return locked(status)
+		}
+		e, err := checkEntry(ctx, tx, me, ws, *req.Body, &req.EntryId)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE timesheet_entries SET work_date = $2, project_id = $3, jira_ref = $4, title = $5, estimated_hours = $6, actual_hours = $7 WHERE id = $1`,
+			req.EntryId, e.date, e.project, e.jira, e.title, e.est, e.act); err != nil {
+			return err
+		}
+		if out, err = readEntry(ctx, tx, req.EntryId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "timesheet.entry_updated", "timesheet_entry", req.EntryId.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ReplaceTimesheetEntry200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) DeleteTimesheetEntry(ctx context.Context, req api.DeleteTimesheetEntryRequestObject) (api.DeleteTimesheetEntryResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		_, status, err := ownEntry(ctx, tx, me, req.EntryId)
+		if err != nil {
+			return err
+		}
+		if !editable(status) {
+			return locked(status)
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM timesheet_entries WHERE id = $1`, req.EntryId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "timesheet.entry_deleted", "timesheet_entry", req.EntryId.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.DeleteTimesheetEntry204Response{}, nil
+}
+
+// ---- Copy and submit ----
+
+func (h *Handlers) CopyPreviousTimesheetWeek(ctx context.Context, req api.CopyPreviousTimesheetWeekRequestObject) (api.CopyPreviousTimesheetWeekResponseObject, error) {
+	var out api.TimesheetWeek
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		ws, err := monday(req.WeekStart)
+		if err != nil {
+			return err
+		}
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		prev, _, err := weekID(ctx, tx, me, ws.AddDate(0, 0, -7))
+		if err != nil {
+			return err
+		}
+		var n int
+		if prev != nil {
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM timesheet_entries WHERE week_id = $1`, *prev).Scan(&n); err != nil {
+				return err
+			}
+		}
+		if n == 0 {
+			return module.Conflict("nothing_to_copy", "Last week has no entries to copy.")
+		}
+		week, err := openWeek(ctx, tx, b, me, ws)
+		if err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM timesheet_entries WHERE week_id = $1`, week).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return module.Conflict("week_not_empty", "This week already has entries, so last week isn't copied.")
+		}
+		// Same weekday, estimates kept, actual hours zero; projects not assigned on the new day are skipped.
+		if _, err := tx.Exec(ctx, `INSERT INTO timesheet_entries (tenant_id, week_id, employee_id, work_date, project_id, jira_ref, title, estimated_hours, actual_hours)
+			SELECT x.tenant_id, $2, x.employee_id, x.work_date + 7, x.project_id, x.jira_ref, x.title, x.estimated_hours, 0
+			  FROM timesheet_entries x JOIN projects p ON p.tenant_id = x.tenant_id AND p.id = x.project_id
+			 WHERE x.week_id = $1 AND p.status <> 'closed'
+			   AND EXISTS (SELECT 1 FROM project_assignments a WHERE a.employee_id = x.employee_id AND a.project_id = x.project_id
+			               AND a.start_date <= x.work_date + 7 AND (a.end_date IS NULL OR a.end_date >= x.work_date + 7))
+			 ORDER BY x.work_date, x.created_at, x.id`, *prev, week); err != nil {
+			return err
+		}
+		if out, err = readWeek(ctx, tx, week); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "timesheet.week_copied", "timesheet_week", week.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.CopyPreviousTimesheetWeek200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) SubmitTimesheetWeek(ctx context.Context, req api.SubmitTimesheetWeekRequestObject) (api.SubmitTimesheetWeekResponseObject, error) {
+	var out api.TimesheetWeek
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		ws, err := monday(req.WeekStart)
+		if err != nil {
+			return err
+		}
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		id, status, err := weekID(ctx, tx, me, ws)
+		if err != nil {
+			return err
+		}
+		var n int
+		if id != nil {
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM timesheet_entries WHERE week_id = $1`, *id).Scan(&n); err != nil {
+				return err
+			}
+		}
+		if n == 0 {
+			return module.Conflict("empty_week", "Add at least one entry before submitting the week.")
+		}
+		if !editable(status) {
+			return locked(status)
+		}
+		approver, err := leave.Approver(ctx, tx, me)
+		if err != nil {
+			return err
+		}
+		if approver == nil {
+			return module.Conflict("no_approver", "Nobody can approve your timesheet yet. Ask HR to set your reporting manager.")
+		}
+		var apr openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO approval_requests (tenant_id, request_type, subject_id, requested_by_user_id)
+			VALUES ($1, $2, $3, $4) RETURNING id`, b.TenantID, RequestType, *id, b.UserID).Scan(&apr); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id) VALUES ($1, $2, 1, $3)`,
+			b.TenantID, apr, *approver); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE timesheet_weeks SET status = 'submitted', approval_request_id = $2, decision_comment = NULL, submitted_at = now() WHERE id = $1`,
+			*id, apr); err != nil {
+			return err
+		}
+		if out, err = readWeek(ctx, tx, *id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "timesheet.week_submitted", "timesheet_week", id.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.SubmitTimesheetWeek200JSONResponse{Body: out}, nil
+}
+
+// ---- Decisions (through the approvals package) ----
+
+// Lock takes the row lock on the week behind an approval request before the approval rows
+// change.
+func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM timesheet_weeks WHERE approval_request_id = $1 FOR NO KEY UPDATE`, approvalRequest)
+	return err
+}
+
+// Settle records the approver's decision on the week behind an approval request: approved
+// locks it; rejected returns it to the employee with the reason.
+func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, approved bool, comment *string) error {
+	status := "rejected"
+	if approved {
+		status = "approved"
+	}
+	tag, err := tx.Exec(ctx, `UPDATE timesheet_weeks SET status = $2, decision_comment = $3 WHERE approval_request_id = $1 AND status = 'submitted'`,
+		approvalRequest, status, comment)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("settle timesheet_weeks: %d submitted weeks for approval request %s", tag.RowsAffected(), approvalRequest)
+	}
+	return nil
+}

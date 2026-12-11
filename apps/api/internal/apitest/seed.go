@@ -46,6 +46,67 @@ func SeedDemo(e *Env) {
 	seedDemoNotifications(e)
 	seedDemoLeave(e)
 	seedDemoAttendance(e)
+	seedDemoTimesheets(e)
+}
+
+// seedDemoTimesheets adds timesheet weeks (S12, IMP-068) relative to today: Asha's last week
+// approved by Priya and this week's draft on the internal HR system; Arjun's week before last
+// approved and last week waiting in Asha's inbox; Meena's last week rejected with a reason.
+// Hours and titles are illustrative. Synthetic data only.
+func seedDemoTimesheets(e *Env) {
+	e.T.Helper()
+	e.Exec(`WITH tz AS (SELECT (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
+	  m AS (SELECT today - (extract(isodow FROM today)::int - 1) AS mon FROM tz)
+	  INSERT INTO timesheet_weeks (id, tenant_id, employee_id, week_start)
+	  SELECT w.id::uuid, $1, w.emp::uuid, m.mon + w.off FROM m, (VALUES
+	    ('00000000-0000-7000-8000-0000000f0401', '00000000-0000-7000-8000-0000000000a5', -7),
+	    ('00000000-0000-7000-8000-0000000f0402', '00000000-0000-7000-8000-0000000000a5', 0),
+	    ('00000000-0000-7000-8000-0000000f0403', '00000000-0000-7000-8000-0000000d0103', -14),
+	    ('00000000-0000-7000-8000-0000000f0404', '00000000-0000-7000-8000-0000000d0103', -7),
+	    ('00000000-0000-7000-8000-0000000f0405', '00000000-0000-7000-8000-0000000d0104', -7)) w (id, emp, off)`, TenantA)
+	// One entry each working day before today; Meena's Wednesday is 10 hours.
+	e.Exec(`WITH tz AS (SELECT (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
+	  p (emp, project, prefix, k) AS (VALUES
+	    ('00000000-0000-7000-8000-0000000000a5'::uuid, '00000000-0000-7000-8000-0000000e0103'::uuid, 'HRMS', 7),
+	    ('00000000-0000-7000-8000-0000000d0103'::uuid, '00000000-0000-7000-8000-0000000e0101'::uuid, 'NWP', 11),
+	    ('00000000-0000-7000-8000-0000000d0104'::uuid, '00000000-0000-7000-8000-0000000e0101'::uuid, 'NWP', 5))
+	  INSERT INTO timesheet_entries (tenant_id, week_id, employee_id, work_date, project_id, jira_ref, title, estimated_hours, actual_hours)
+	  SELECT $1, w.id, w.employee_id, w.week_start + g, p.project, p.prefix || '-' || (1000 + (extract(doy FROM w.week_start + g)::int * p.k) % 900),
+	         (ARRAY['Sprint planning and estimates', 'Build the search API', 'Code review and fixes', 'Testing and bug fixes', 'Release notes and demo'])[g + 1],
+	         8, CASE WHEN w.id = '00000000-0000-7000-8000-0000000f0405' AND g = 2 THEN 10 ELSE 7.5 + ((extract(doy FROM w.week_start + g)::int * p.k) % 3) * 0.5 END
+	    FROM timesheet_weeks w JOIN p ON p.emp = w.employee_id, tz, generate_series(0, 4) g
+	   WHERE w.tenant_id = $1 AND w.week_start + g < tz.today
+	     AND NOT EXISTS (SELECT 1 FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
+	                      WHERE c.tenant_id = $1 AND c.status = 'published' AND c.branch_id IS NULL AND h.holiday_date = w.week_start + g)
+	   ORDER BY w.id, g`, TenantA)
+	// Requests: (week, approval request, approver, status, comment); status and comment are applied below.
+	e.Exec(`WITH d (week, apr, approver, status, comment) AS (VALUES
+	    ('00000000-0000-7000-8000-0000000f0401'::uuid, '00000000-0000-7000-8000-0000000f0111'::uuid, (SELECT user_id FROM employees WHERE id = '00000000-0000-7000-8000-0000000d0107'), 'approved', NULL),
+	    ('00000000-0000-7000-8000-0000000f0403'::uuid, '00000000-0000-7000-8000-0000000f0112'::uuid, $2::uuid, 'approved', NULL),
+	    ('00000000-0000-7000-8000-0000000f0404'::uuid, '00000000-0000-7000-8000-0000000f0113'::uuid, $2::uuid, 'pending', NULL),
+	    ('00000000-0000-7000-8000-0000000f0405'::uuid, '00000000-0000-7000-8000-0000000f0114'::uuid, $2::uuid, 'rejected', 'Split Wednesday''s 10 hours by task, please')),
+	  ar AS (
+	    INSERT INTO approval_requests (id, tenant_id, request_type, subject_id, requested_by_user_id, status, submitted_at, decided_at)
+	    SELECT d.apr, $1, 'timesheet.week', d.week, (SELECT e.user_id FROM timesheet_weeks w JOIN employees e ON e.id = w.employee_id WHERE w.id = d.week),
+	           'pending', now() - interval '2 days', NULL
+	      FROM d RETURNING id)
+	  INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id)
+	  SELECT $1, d.apr, 1, d.approver FROM d, (SELECT count(*) FROM ar) done`, TenantA, UserA1)
+	// Submitted against their own pending requests (the week guard, CL-S12-1 #3), then decided.
+	e.Exec(`UPDATE timesheet_weeks w SET status = 'submitted', approval_request_id = r.id, submitted_at = now() - interval '2 days'
+	          FROM approval_requests r WHERE r.subject_id = w.id AND r.request_type = 'timesheet.week' AND w.tenant_id = $1`, TenantA)
+	e.Exec(`WITH d (apr, status, comment) AS (VALUES
+	    ('00000000-0000-7000-8000-0000000f0111'::uuid, 'approved', NULL),
+	    ('00000000-0000-7000-8000-0000000f0112'::uuid, 'approved', NULL),
+	    ('00000000-0000-7000-8000-0000000f0114'::uuid, 'rejected', 'Split Wednesday''s 10 hours by task, please')),
+	  s AS (
+	    UPDATE approval_steps s SET status = d.status, decided_by_user_id = s.approver_user_id, decided_at = now() - interval '1 day', comment = d.comment
+	      FROM d WHERE s.approval_request_id = d.apr RETURNING s.approval_request_id),
+	  r AS (
+	    UPDATE approval_requests r SET status = d.status, decided_at = now() - interval '1 day'
+	      FROM d WHERE r.id = d.apr RETURNING r.id)
+	  UPDATE timesheet_weeks w SET status = d.status, decision_comment = d.comment
+	    FROM d WHERE w.approval_request_id = d.apr AND w.tenant_id = $1 AND (SELECT count(*) FROM s) + (SELECT count(*) FROM r) > 0`, TenantA)
 }
 
 // seedDemoAttendance adds three weeks of web check-ins and check-outs (S9, IMP-067) for Asha,
@@ -253,6 +314,10 @@ var LeaveCodes = []string{"leave.view", "leave.manage", "approvals.decide"}
 // attendance and corrections (S9), for all branches.
 var AttendanceCodes = []string{"attendance.view", "attendance.manage"}
 
+// TimesheetCodes let the journeys' administrator and the demo's Asha read everyone's
+// timesheets (S12), for all branches.
+var TimesheetCodes = []string{"timesheets.view"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -278,7 +343,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...)
+	codes := append(append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...), TimesheetCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

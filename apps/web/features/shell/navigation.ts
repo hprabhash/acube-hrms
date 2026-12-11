@@ -1,7 +1,7 @@
 // The sidebar menu (navigation-flows.md §4, candidate r1; icons from
 // 04-components/nav-icons.csv). Only modules that are approved and in the
-// contract are listed (IMP-042). Reserved modules (attendance, work from home,
-// timesheets, payroll, assets, claims, reports and the rest) are absent until
+// contract are listed (IMP-042). Reserved modules (work from home, payroll,
+// assets, claims, reports and the rest) are absent until
 // their business rules are approved. Platform administration is a separate
 // zone with its own shell.
 //
@@ -24,7 +24,9 @@ export type IconName =
   | "ShieldUser"
   | "Settings"
   | "Clock"
-  | "History";
+  | "History"
+  | "FileSpreadsheet"
+  | "ClipboardCheck";
 
 export interface MenuItem {
   id: string;
@@ -63,6 +65,12 @@ export const MENU: MenuSection[] = [
         label: "Leave",
         href: "/leave",
         icon: "Calendar",
+      },
+      {
+        id: "timesheets",
+        label: "Timesheets",
+        href: "/timesheets",
+        icon: "FileSpreadsheet",
       },
       {
         id: "my-projects",
@@ -134,6 +142,13 @@ export const MENU: MenuSection[] = [
         href: "/hr/attendance",
         icon: "History",
         anyOf: ["attendance.view", "attendance.manage"],
+      },
+      {
+        id: "timesheet-weeks",
+        label: "Timesheet weeks",
+        href: "/hr/timesheets",
+        icon: "ClipboardCheck",
+        anyOf: ["timesheets.view"],
       },
     ],
   },
@@ -215,6 +230,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/hr/leave",
   "/attendance",
   "/hr/attendance",
+  "/timesheets",
+  "/hr/timesheets",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

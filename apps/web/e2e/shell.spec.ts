@@ -40,7 +40,7 @@ test("an employee sees the employee portal only", async ({ page }, info) => {
     fullPage: true,
   });
   const nav = await openMenu(page);
-  for (const label of ["Dashboard", "Attendance", "Leave", "My projects", "Holidays", "My profile"])
+  for (const label of ["Dashboard", "Attendance", "Leave", "Timesheets", "My projects", "Holidays", "My profile"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
@@ -69,7 +69,7 @@ test("an administrator's menu is the union of their grants", async ({
   const nav = await openMenu(page);
   for (const label of ["Organisation", "Administration"])
     await expect(nav.getByText(label, { exact: true })).toBeVisible();
-  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log", "Approvals", "Leave policy", "Attendance corrections"])
+  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log", "Approvals", "Leave policy", "Attendance corrections", "Timesheet weeks"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
