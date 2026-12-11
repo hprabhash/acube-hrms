@@ -42,7 +42,9 @@ describe("buildMenu", () => {
       "team",
     ]);
     // Leave (S10): HR's leave.manage shows Approvals (the fallback approver) and Leave policy.
-    expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals"]]);
+    // Team leave (IMP-073) follows Approvals.
+    expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals", "team-leave"]]);
+    expect(shape(["approvals.decide"])).toContainEqual(["team", ["approvals", "team-leave"]]);
     expect(shape(["leave.view"])).toContainEqual(["people", ["leave-policy"]]);
     // Attendance (S9): attendance.view shows the corrections list under People.
     expect(shape(["attendance.view"])).toContainEqual([

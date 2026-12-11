@@ -6,6 +6,7 @@ import { ApprovalsInbox } from "./approvals";
 import { EmployeeLeave } from "./employee-leave";
 import { LeavePolicy } from "./leave-policy";
 import { MyLeave } from "./my-leave";
+import { TeamLeave } from "./team-leave";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -24,3 +25,8 @@ export function LeavePolicyScreen({ csrfToken, canManage }: { csrfToken: string;
 }
 
 export { EmployeeLeave };
+
+export function TeamLeaveScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  const api = useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+  return <TeamLeave api={api} today={today} />;
+}

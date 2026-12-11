@@ -143,3 +143,8 @@
 
   One branch filter narrows every figure.
 - Built only from the reports; no new rules (IMP-072; gaps against the design in KL-98).
+
+## 2026-12-12: unit 18c, team leave
+
+- Line managers open Team → Team leave. It lists which of their direct reports are away today and who has approved or pending leave in the next 60 days.
+- Built from the existing team list of the leave API, with no new rules (IMP-073; gaps in KL-99).

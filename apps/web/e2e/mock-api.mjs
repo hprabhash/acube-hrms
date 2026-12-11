@@ -25,6 +25,12 @@ const base = (name, email) => ({
   csrfToken: "e2e-csrf-token",
 });
 export const SESSIONS = {
+  // A line manager with an employee record (Team leave needs both; IMP-073).
+  "e2e-manager": {
+    ...base("Meena Subramaniam", "meena@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0110", employeeCode: "ATS-000110", displayName: "Meena Subramaniam" },
+    permissions: ["approvals.decide"].map(grant),
+  },
   "e2e-employee": {
     ...base("Divya Natarajan", "divya@ats.example"),
     // Linked to her employee record, as the real API does; the dashboard's cards need it.

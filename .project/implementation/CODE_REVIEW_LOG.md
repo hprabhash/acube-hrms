@@ -567,3 +567,16 @@ A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Co
 | 6 | Low | A branch-list failure leaves only "All branches", with no message | Accepted: every figure still loads for all branches; recorded in KL-98 |
 | 7 | Low | `can` was missing from the deps of two loads | Fixed: added. `can` comes from the server and does not change today |
 | 8 | Note | The menu item shows for `reports.view` alone; a viewer without the directory reaches "No access" | Accepted: the menu has only an any-of rule; recorded in KL-98 |
+
+## CL-TL-1: Claude subagent review of team leave (not independent)
+
+A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Codex. CX-TL-1 is owed. The reviewer read the logic, the lists, the page, the screen, the menu entry and the leave client. Its shell failed, so it did not read the tests or the mock. It found no blockers. It confirmed the 60-day window, the API's overlap filter, the half-day labels, the region names and the states.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | `allPages` stops after 20 pages, and the list then looked complete | Fixed: the page says how many requests it shows and that the list is incomplete. Test red before the fix (a mock that never ends) |
+| 2 | Medium | A pending request already under way sits under "Coming up" | Kept: it is not a confirmed absence. The note now says "including requests already under way". A logic test pins the placement, and a list test (red before) checks the note. Recorded in KL-99 |
+| 3 | Low | Long names were truncated with no way to read them | Fixed: names wrap |
+| 4 | Low | `today` is fixed when the page renders | Accepted: as on every page; recorded in KL-99 |
+| 5 | Low | Requests with the same dates had no name order | Fixed: ties are ordered by name. Test red before the fix |
+| 6 | Low | The local variable `window` shadowed the global | Fixed: renamed `range` |

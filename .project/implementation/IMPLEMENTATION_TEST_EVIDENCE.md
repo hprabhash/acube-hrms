@@ -726,3 +726,12 @@ P09 review fixes (CX-P09-3):
 | Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 380 of 380; passed |
 | Layout and accessibility | `npx playwright test e2e/people-overview-pages.spec.ts e2e/shell.spec.ts --workers=3` | 36 of 36 after the review fixes. Screenshots are in `evidence/overview`. The first run found the branch table's scroll container could not take focus on phones, fixed with the shared `ScrollRegion` |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | Before the review fixes: 41 passed, 1 failed. The timesheet journey failed once on mobile-dark under the full run and passed 2 of 2 when rerun alone. This unit does not touch timesheets, and the failure's detail was overwritten by the rerun, so its cause is not known. It is recorded as a flake to watch. The review fixes changed only the overview's cards |
+
+## Team leave (IMP-073), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Logic and lists | `npx vitest run features/leave` | 23 of 23 (team leave 11: 5 for the logic, 6 for the lists, including an axe check). The first logic tests were written together with the logic, not red first. Review findings 1, 2 (the note) and 5 have tests that were red before their fixes |
+| Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 392 of 392; passed |
+| Layout and accessibility | `npx playwright test e2e/team-leave-pages.spec.ts --workers=3` | 12 of 12 after the review fixes, including a refusal for an account with no employee record. Screenshots are in `evidence/team-leave`. Before the fixes, the shell, leave and dashboard specs ran 60 of 60 with the new menu item |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 42 of 42 after the review fixes, with the new menu item |

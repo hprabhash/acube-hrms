@@ -31,7 +31,8 @@ export type IconName =
   | "Package"
   | "RefreshCw"
   | "ChartColumn"
-  | "Gauge";
+  | "Gauge"
+  | "CalendarRange";
 
 export interface MenuItem {
   id: string;
@@ -118,6 +119,13 @@ export const MENU: MenuSection[] = [
         label: "Approvals",
         href: "/team/approvals",
         icon: "ListChecks",
+        anyOf: ["approvals.decide", "leave.manage"],
+      },
+      {
+        id: "team-leave",
+        label: "Team leave",
+        href: "/team/leave",
+        icon: "CalendarRange",
         anyOf: ["approvals.decide", "leave.manage"],
       },
       {
@@ -282,6 +290,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/assets/requests",
   "/reports",
   "/hr",
+  "/team/leave",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

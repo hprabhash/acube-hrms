@@ -91,6 +91,7 @@ Accounts (demo password `Correct-Horse-Battery-9`): Asha A, organisation admin (
 | 8.6 | As Arjun, open `/reports` | No access | |
 | 8.7 | People → People overview, then choose Coimbatore | Every card narrows to Coimbatore; the headcount matches the Headcount report for the same branch | |
 | 8.8 | As Arjun, open `/hr` | No access | |
+| 8.9 | As Priya Venkatesh, open Team → Team leave | Their reports' approved leave today under "Away today", and approved or pending leave in the next 60 days under "Coming up" | |
 
 ## 9. Cross-cutting
 

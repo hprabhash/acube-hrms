@@ -1342,3 +1342,16 @@ People → People overview (`/hr`, design 03-01) is web only. It reads the repor
    - open positions, work from home, on duty, late arrivals and early departures, and geofence flags;
    - leave escalations, bank-detail changes, document verification and exit clearance in the HR inbox;
    - recent employee activity, comparisons with last month, and attrition by branch.
+
+## IMP-073: team leave for line managers (2026-12-12); DEFAULT under the autonomy directive
+
+Team → Team leave (`/team/leave`) covers the design's "team leave calendar" (leave module) as two lists. It is web only and reads the existing `GET /leave/requests?team=true`, where row-level security limits the rows to the caller's direct reports and no permission is needed. There is no migration, no contract change and no new permission.
+
+1. **Access (DEFAULT).** The page and its menu item follow Approvals: `approvals.decide` or `leave.manage`. The page also needs the viewer's own employee record, because direct reports belong to an employee.
+2. **Lists (DEFAULT).** The page covers today and the next 59 days.
+   - **"Away today":** approved leave covering today.
+   - **"Coming up":** approved leave that starts later, plus pending requests, including those already under way. Their note says so (CL-TL-1).
+   - **Left out:** rejected and cancelled requests.
+   - **Order:** by start date, then end date, then name.
+   - **Paging:** every page is read, up to 20. If the list stops before the end, the page says it is incomplete.
+3. **Not built (KL-99).** A month grid, HR's view across teams, leave for a whole department, and work from home.
