@@ -45,4 +45,9 @@
 
 - The owner asked whether everything was ready for testing and to continue. W7 adds `pnpm demo`: the real API and the web app over temporary synthetic data, with reset links printed to the terminal (IMP-055). W8 adds My profile · Security: sessions, trusted browsers, password change and two-step settings, with browser journeys against the real API that close KL-58 (IMP-056).
 - Codex is still unavailable (usage limit until 2026-12-12 13:40), so CX-S2W7/8-1 is not performed; a supplementary Claude review is logged as such.
-- Still open for the owner: KL-51, KL-52, KL-53, and the Codex reviews owed for W4-3, W4b, W5, W6, W7 and W8.
+- Still open for the owner: KL-51, KL-53 (KL-52 approved later the same day), and the Codex reviews owed for W4-3, W4b, W5, W6, W7 and W8.
+
+## 2026-12-11: owner directive and slice 2 unit W9
+
+- The owner approved KL-52 (IMP-057) and then issued the full autonomous product completion directive: every documented module, without phase gates (IMP-058).
+- W9: an invitee opens the emailed link, sees the company and expiry, sets a first password and is signed in (IMP-058). `pnpm demo` prints an invitation link for Chitra C.

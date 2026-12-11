@@ -560,3 +560,15 @@ P09 review fixes (CX-P09-3):
 | An unapproved break still fails | the same, after renaming `/me/trusted-devices/{deviceId}` in a scratch edit (reverted) | failed, as it should |
 | Self-test with the list in effect | `check-breaking.sh --self-test` | removing a path is still reported |
 | All contract checks | `bash openapi/scripts/check.sh` | all passed |
+
+## S2 W9: accepting an invitation (IMP-058), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Invitation context, red then green | `bash db/scripts/test.sh` | red: `app.auth_invitation_context(text) does not exist`; then all database tests pass. The catalogue test caught the new grant; its fingerprint without the function equals the previous value 239 e88bc65821699406a28e62335940ed28 |
+| API, red then green | `go test -tags integration -run 'Invitation\|Inspect\|ConcurrentAcceptance' ./internal/authn` | red: 404 from the unserved operations; then green: summary, one identical 404 for unknown, expired and revoked links, the failure limit, BR-SEC-001 with a company minimum of 14, activation, one audit row, sign-in with the first password, a used link is the same 404, 4 concurrent acceptances give exactly 1 session |
+| Demo invitation link, red then green | `go test -tags integration -run TestDemo ./internal/authn` | red: "no demo screen yet"; then the printed `/invitation#token=` link inspects and accepts |
+| Web, red then green | `npx vitest run features/auth/invitation` | red: modules missing; then 22 of 22; web total 180 of 180 |
+| Layout and accessibility | `npx playwright test e2e/auth-pages.spec.ts` | 30 of 30 (6 viewports and themes; invitation and dead link); screenshots in `evidence/s2w9/` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 16 of 16, including accept with the password rule refused first, sign-in, the token out of the address bar, and the used link dead |
+| Gates | `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast`; `pnpm check-types`; `pnpm lint` | all passed |

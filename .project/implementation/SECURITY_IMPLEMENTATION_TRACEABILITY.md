@@ -129,3 +129,6 @@ Requirement → source → implementation → tests → review → status. A row
 | Two-step removal on screen needs re-authentication | ADR-007 #4; SC-CRED-3 | `removeTotp` with password or code | `security-settings.test.tsx`; real-API journey (wrong password refused) |
 | Reload message cannot carry content | ASVS 5.3 | `doneNotice` shows text only for three known values | `done-notice.test.ts` |
 | Demo credentials and keys never reach a build | secrets policy (D5) | demo only in `integration`-tagged test files; loopback only; shutdown secret | `TestDemoConsoleSender`; `TestDemoResetLinkWorks`; end-to-end demo run (evidence S2 W7) |
+| Invitation shows only after its token is checked; one refusal for every unusable link | HR-005; design §8 | `inspectInvitation`; `auth_inspect_invitation` | `TestInspectInvitation`; `TestInspectRefusalsLookTheSame`; real-API journey |
+| First password meets BR-SEC-001 with the company minimum | AUTH-010; BR-SEC-001 | `acceptInvitation`; `auth_invitation_context` (00016) | `db/tests/46`; `TestAcceptInvitation` |
+| Acceptance is single use, audited once, limited per address | AUTH-010; D7 P3 | `auth_accept_invitation`; `RecoveryFailedPerAddress` | `TestConcurrentAcceptance`; `TestInvitationFailuresAreLimited` |

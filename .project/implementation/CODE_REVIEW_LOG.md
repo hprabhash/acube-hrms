@@ -257,3 +257,18 @@ A read-only Claude subagent (security reviewer), not an independent Codex review
 | L6 | Low | A time limit of zero or less ended the demo at once | Valid | Fixed: refused |
 | L7 | Low | The launcher dropped a final line without a newline | Valid (theoretical) | Fixed: flushed on end |
 | — | Note | The launcher repeats the fixture password from the test code | Accepted: a comment names the source; the demo check signs in with it | No change |
+
+## CX-S2W9-1: Codex review of S2 W9: NOT PERFORMED
+
+Codex is usage-limited until 2026-12-12 13:40. Re-run when available.
+
+## CL-S2W9-1: Claude self-review of S2 W9 (not independent)
+
+| Area | Finding | Disposition |
+| --- | --- | --- |
+| Enumeration | Only a valid token reveals the invitee's name and email; every refusal is the same 404 body | No change |
+| Brute force | Failures count per address; tokens are 256-bit | No change |
+| Double audit | The database audits acceptance; the API's `openSession` was changed to skip its audit when given no action | Fixed during implementation |
+| Race | Acceptance is single-use under the company lock; tested with 4 concurrent calls | No change |
+| Test hook | `/__e2e/invite` exists only in integration-tagged test servers on loopback, behind the per-run secret | No change |
+| Privileged enrolment | Not prompted after acceptance | KL-68 |

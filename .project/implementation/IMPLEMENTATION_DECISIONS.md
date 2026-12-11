@@ -1033,3 +1033,16 @@ The owner asked for the finished features to be ready for testing. Nothing let t
 
 1. The owner approved KL-52 on 2026-12-11 ("approve KL-52 and continue"): `DELETE /me/two-step/totp` requires a `ReauthRequest` body (IMP-052 item 2). VERSIONING.md allows a breaking change within `v1` with the owner's explicit approval while there are no external clients. OWNER.
 2. **Recording it:** `openapi/approved-breaking-changes.txt` lists the change with its approval, and `check-breaking.sh` passes it to oasdiff as `--err-ignore`. Only that change on that operation is ignored. The self-test runs with the list in effect, and a second, unapproved break was checked to still fail. Entries are removed once `develop` carries the change. DEFAULT.
+
+## IMP-058 — S2 W9: accepting an invitation (2026-12-11); DEFAULT and INTERPRETATION
+
+Owner directive of 2026-12-11 ("Full autonomous product completion"): build every documented module without phase gates; routine decisions are taken as defaults and recorded. OWNER. (The directive also authorises a configurable, researched statutory engine for payroll; this supersedes "payroll stays blocked" in AGENTS.md once rules are recorded as versioned configuration with sources. OWNER.)
+
+W9 serves `inspectInvitation` and `acceptInvitation` and the 16-03-c1 screen at `/invitation`:
+1. **Migration 00016** `app.auth_invitation_context(token)`: for an open invitation (the conditions of `find_open_invitation`), the company's `password_min_length` and the invitee's email, `acube_auth` only, read-only; so BR-SEC-001 applies to the first password as it does on reset (IMP-053). Design addendum A-2026-12-11-W9. DEFAULT.
+2. **Refusals:** an unknown, expired, revoked, accepted or suspended-company invitation is one 404 on both operations (design §8: "one generic message"); each counts against the credential-recovery failure limit per address (10 per 15 minutes, D7 P3), shared with reset confirmation. A refused password does not count and leaves the invitation open. INTERPRETATION.
+3. **Methods:** the database offers password and Google; the API answers only the methods this server serves, so `["password"]` until Google sign-in exists. No invitation cookie is set for the same reason (KL-67). INTERPRETATION.
+4. **Audit:** `auth_accept_invitation` writes `auth.invitation_accepted`; the API writes no second row (`openSession` with no action). DEFAULT.
+5. **Session:** a browser-session cookie (not "keep me signed in"). DEFAULT.
+6. **Screen:** the token is read from the URL fragment once and removed; the invitation is checked before anything is shown; the expiry is shown in IST because `InvitationSummary` has no time zone; success goes to `/`. DEFAULT.
+7. **Test hooks:** the demo queues one invitation (Chitra C, `chitra@tenant-a.example`) through the real outbox, so its link prints in the terminal; the browser-test and demo servers accept `POST /__e2e/invite` with the shutdown secret, to create an invitation for a journey. Test infrastructure only. DEFAULT.
