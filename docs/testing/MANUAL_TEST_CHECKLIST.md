@@ -92,6 +92,7 @@ Accounts (demo password `Correct-Horse-Battery-9`): Asha A, organisation admin (
 | 8.7 | People → People overview, then choose Coimbatore | Every card narrows to Coimbatore; the headcount matches the Headcount report for the same branch | |
 | 8.8 | As Arjun, open `/hr` | No access | |
 | 8.9 | As Priya Venkatesh, open Team → Team leave | Their reports' approved leave today under "Away today", and approved or pending leave in the next 60 days under "Coming up" | |
+| 8.10 | As Asha, on People overview, read "On leave today" | The number of people on approved leave today, with names; it does not change with the branch filter, and says so | |
 
 ## 9. Cross-cutting
 
