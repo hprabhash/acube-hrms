@@ -71,6 +71,9 @@ describe("buildMenu", () => {
       "people",
       ["people-overview", "employees"],
     ]);
+    // The overview page also needs the directory, so reports.view alone does not show it
+    // (CL-OV-1 #8): the item carries an all-of rule beside its any-of rule.
+    expect(shape(["reports.view"]).flat(2)).not.toContain("people-overview");
     expect(shape(["reports.view", "audit.view"])).toContainEqual([
       "insights",
       ["reports", "audit-log"],
@@ -145,7 +148,8 @@ describe("buildMenu", () => {
     );
     const items = MENU.flatMap((s) => s.items);
     for (const i of items)
-      for (const c of i.anyOf ?? []) expect(catalogue.has(c), c).toBe(true);
+      for (const c of [...(i.anyOf ?? []), ...(i.allOf ?? [])])
+        expect(catalogue.has(c), c).toBe(true);
     expect(new Set(items.map((i) => i.icon)).size).toBe(items.length);
   });
 

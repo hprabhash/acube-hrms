@@ -41,6 +41,8 @@ export interface MenuItem {
   icon: IconName;
   /** Permission codes, any of which shows the item. Absent: every signed-in user. */
   anyOf?: string[];
+  /** Permission codes the item needs as well, every one of them. Absent: none. */
+  allOf?: string[];
 }
 
 export interface MenuSection {
@@ -147,6 +149,7 @@ export const MENU: MenuSection[] = [
         href: "/hr",
         icon: "Gauge",
         anyOf: ["reports.view"],
+        allOf: ["employees.directory.view"],
       },
       {
         id: "employees",
@@ -309,7 +312,9 @@ export function buildMenu(
   for (const section of MENU) {
     const items = section.items.filter((i) => {
       if (seen.has(i.href) || !built.has(i.href)) return false;
-      const allowed = !i.anyOf || i.anyOf.some((c) => codes.has(c));
+      const allowed =
+        (!i.anyOf || i.anyOf.some((c) => codes.has(c))) &&
+        (!i.allOf || i.allOf.every((c) => codes.has(c)));
       if (allowed) seen.add(i.href);
       return allowed;
     });

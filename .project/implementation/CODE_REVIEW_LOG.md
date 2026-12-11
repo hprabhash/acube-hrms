@@ -566,7 +566,7 @@ A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Co
 | 5 | Low | The four KPI retry buttons had the same name, and the Key figures region had no heading | Fixed: each retry names its figure; the region has a visually hidden heading. Tests red before the fix |
 | 6 | Low | A branch-list failure leaves only "All branches", with no message | Accepted: every figure still loads for all branches; recorded in KL-98 |
 | 7 | Low | `can` was missing from the deps of two loads | Fixed: added. `can` comes from the server and does not change today |
-| 8 | Note | The menu item shows for `reports.view` alone; a viewer without the directory reaches "No access" | Accepted: the menu has only an any-of rule; recorded in KL-98 |
+| 8 | Note | The menu item shows for `reports.view` alone; a viewer without the directory reaches "No access" | Fixed later on 2026-12-12: menu items can carry an all-of rule, and the overview item needs `employees.directory.view` too. Test red before the fix |
 
 ## CL-TL-1: Claude subagent review of team leave (not independent)
 

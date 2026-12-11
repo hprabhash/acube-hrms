@@ -1337,7 +1337,7 @@ People → People overview (`/hr`, design 03-01) is web only. It reads the repor
    - Branch statistics: people and today's check-ins.
 
    One branch filter narrows every report. The cards are remounted for each branch, so no figure shows under another branch's name while loading (CL-OV-1).
-4. **Menu (DEFAULT).** People → People overview shows for `reports.view`. The menu has only an any-of rule, so a viewer without `employees.directory.view` sees the item and reaches "No access" (KL-98).
+4. **Menu (DEFAULT).** People → People overview shows for `reports.view` together with `employees.directory.view`, as the page requires. The menu gained an all-of rule beside its any-of rule for this (CL-OV-1 #8).
 3. **Not built (KL-98).** Not built:
    - open positions, work from home, on duty, late arrivals and early departures, and geofence flags;
    - leave escalations, bank-detail changes, document verification and exit clearance in the HR inbox;
