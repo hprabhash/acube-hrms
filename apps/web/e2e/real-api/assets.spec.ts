@@ -5,6 +5,8 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 // administrator approves the request in Asset requests and records the device's return, after
 // which it is back in stock and gone from the employee's devices. Each browser project works
 // in its own company (apitest.SeedBrowser). Synthetic data only; the tag carries the run.
+// The confirmation notices are <p role="status">. Loading placeholders share the role, so the
+// checks name the notice element: a list reloading beside it is not a failure.
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const company = (project: string) =>
@@ -77,7 +79,7 @@ test("a device from inventory to the employee and back", async ({
   });
   await dialog.getByLabel(/^Person/).selectOption({ label: c.person });
   await dialog.getByRole("button", { name: "Hand over" }).click();
-  await expect(admin.getByRole("status")).toContainText(
+  await expect(admin.locator("p[role=status]")).toContainText(
     `Handed ${tag} to ${c.name}`,
   );
   await expect(main.getByRole("table", { name: "Handovers" })).toContainText(
@@ -91,7 +93,7 @@ test("a device from inventory to the employee and back", async ({
   await devices
     .getByRole("button", { name: `Acknowledge ${name} (${tag})` })
     .click({ timeout: 15_000 });
-  await expect(employee.getByRole("status")).toContainText(
+  await expect(employee.locator("p[role=status]")).toContainText(
     `you acknowledged ${name}`,
   );
   await employee
@@ -100,7 +102,7 @@ test("a device from inventory to the employee and back", async ({
   dialog = employee.getByRole("dialog", { name: "Ask IT" });
   await dialog.getByLabel(/^Details/).fill(`Fan noise on ${tag}`);
   await dialog.getByRole("button", { name: "Send to IT" }).click();
-  await expect(employee.getByRole("status")).toContainText(
+  await expect(employee.locator("p[role=status]")).toContainText(
     `Sent to IT: repair for ${tag}`,
   );
 
@@ -115,7 +117,7 @@ test("a device from inventory to the employee and back", async ({
     .getByLabel(/^Note for the person/)
     .fill("Bring it to the IT desk");
   await dialog.getByRole("button", { name: "Approve" }).click();
-  await expect(admin.getByRole("status")).toContainText(
+  await expect(admin.locator("p[role=status]")).toContainText(
     "request is now: approved",
   );
   await admin.goto("/assets");
@@ -128,7 +130,7 @@ test("a device from inventory to the employee and back", async ({
   dialog = admin.getByRole("dialog", { name: `Record the return of ${tag}` });
   await dialog.getByLabel(/^Note/).fill("Returned for repair");
   await dialog.getByRole("button", { name: "Record return" }).click();
-  await expect(admin.getByRole("status")).toContainText(
+  await expect(admin.locator("p[role=status]")).toContainText(
     `Recorded the return of ${tag}.`,
   );
   await expect(admin.getByRole("main")).toContainText("In stock");

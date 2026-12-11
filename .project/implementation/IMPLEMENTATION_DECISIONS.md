@@ -1299,3 +1299,25 @@ Serves five reports: headcount on a day, joiners and leavers with attrition, lea
 4. **Export (DEFAULT, RPT-004).** Each report's table downloads as CSV, built in the browser from what is on screen; text that looks like a spreadsheet formula is prefixed with an apostrophe. No server-side export, so no export audit or export rate limit yet.
 5. **Not built (KL-96).** Payroll, finance, asset, help desk and governance reports; a manager's team scope (V X t) and a project manager's (V X p); saved and scheduled reports (RPT-002); Excel and PDF; charts beyond the bars in each table; drill-down to people.
 6. **Demo.** The demo administrator (Asha) and the journeys' administrators hold `reports.view`; every report reads the demo data.
+
+## IMP-071: dashboard with real data (2026-12-12); DEFAULT under the autonomy directive
+
+The landing page after sign-in (01-01) shows cards from the modules already built. It is web only: no migration, no contract change, no permission and no business rule.
+
+1. **Cards (DEFAULT).** Each card reads an endpoint its module already serves and that the signed-in user already holds:
+   - a greeting, using the hour in the company's time zone, with the date and the person's designation, department and branch;
+   - a leave balance tile (days available across the types that have an allowance);
+   - a timesheet tile (this week's hours and status);
+   - Today, with a Check in or Check out button and today's check-ins;
+   - the next holiday;
+   - recent leave requests and timesheet weeks;
+   - leave balance by type;
+   - current project assignments;
+   - upcoming holidays;
+   - recent notifications.
+2. **Failure and access.** Each card loads on its own and shows its own error with Try again, so one failing endpoint leaves the others working. An account without an employee record sees only the greeting and notifications, and no call is made to the employee endpoints.
+3. **Not built (KL-97).** Not built:
+   - the design's week chart of hours by day, and last week by project;
+   - the shift ring, the day timeline and the location badge (there are no shifts or geofences);
+   - payroll and tax notifications;
+   - the HR (03-01) and project manager (12-04) dashboards.

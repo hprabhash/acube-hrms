@@ -21,9 +21,7 @@ async function openMenu(page: Page) {
 test("a signed-out visitor is sent to sign-in", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/sign-in$/);
-  await expect(
-    page.getByRole("heading", { name: "Sign in" }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 });
 
 test("an employee sees the employee portal only", async ({ page }, info) => {
@@ -32,7 +30,9 @@ test("an employee sees the employee portal only", async ({ page }, info) => {
   await signIn(page, "e2e-employee");
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Welcome, Divya" }),
+    page.getByRole("heading", {
+      name: /^Good (morning|afternoon|evening), Divya$/,
+    }),
   ).toBeVisible();
   await expectClean(page);
   await page.screenshot({
@@ -40,12 +40,23 @@ test("an employee sees the employee portal only", async ({ page }, info) => {
     fullPage: true,
   });
   const nav = await openMenu(page);
-  for (const label of ["Dashboard", "Attendance", "Leave", "Timesheets", "My projects", "Holidays", "My profile", "My assets"])
+  for (const label of [
+    "Dashboard",
+    "Attendance",
+    "Leave",
+    "Timesheets",
+    "My projects",
+    "Holidays",
+    "My profile",
+    "My assets",
+  ])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
   // Items whose page is not built yet stay hidden (KL-69); Projects needs a grant.
-  await expect(nav.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
+  await expect(
+    nav.getByRole("link", { name: "Projects", exact: true }),
+  ).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -69,7 +80,22 @@ test("an administrator's menu is the union of their grants", async ({
   const nav = await openMenu(page);
   for (const label of ["Organisation", "Administration"])
     await expect(nav.getByText(label, { exact: true })).toBeVisible();
-  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log", "Approvals", "Leave policy", "Attendance corrections", "Timesheet weeks", "Asset inventory", "Asset requests", "Reports"])
+  for (const label of [
+    "Branches & departments",
+    "Holiday calendar",
+    "Settings",
+    "Users & roles",
+    "Employees",
+    "Projects",
+    "Audit log",
+    "Approvals",
+    "Leave policy",
+    "Attendance corrections",
+    "Timesheet weeks",
+    "Asset inventory",
+    "Asset requests",
+    "Reports",
+  ])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();

@@ -127,3 +127,8 @@
 
 - HR opens Reports for headcount on a day, joiners and leavers with attrition, leave by type, attendance and timesheet hours, filtered by branch, department and period, each with a CSV export.
 - Each report shows only what the viewer's own module access also shows. The formulas are provisional defaults (IMP-070, KL-96).
+
+## 2026-12-12: unit 5, dashboard with real data
+
+- Everyone lands on a dashboard with their own data: a greeting with the date and role, the leave balance and this week's timesheet hours, Today with Check in or Check out, the next and upcoming holidays, recent requests, leave by type, current projects and recent notifications.
+- Each card works on its own, and accounts without an employee record see only what applies to them. There are no new rules (IMP-071; gaps against the design in KL-97).

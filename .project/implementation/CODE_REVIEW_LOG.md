@@ -536,3 +536,19 @@ It ran no tests. It found no Critical or High issues, and nothing wrong in these
 | 4 | Low | The month series relied on the session time zone (`date_trunc` on a date gives a timestamp with time zone) | Fixed: date arithmetic made explicit (`::date` series, month end as next month's first day − 1). Tests pass |
 | 5 | Low | If a reports reader cannot list branches or departments, the filter lists show only "All" with no message | Accepted (KL-96): HR holds the organisation read code in the default roles |
 | 6 | Note | The headcount date has no upper bound in the API (the web limits it to today) | Accepted: a future date counts people joined by then, which is harmless |
+
+## CL-DASH-1: Claude subagent review of the dashboard (not independent)
+
+A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Codex. CX-DASH-1 is still owed. The reviewer read the dashboard feature, the page, the layout spec and the mock change, and ran nothing. It found no violations of the hook rules, no retry loops and no key problems, and nothing that breaks on narrow screens.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | High | The holiday's day and month existed only in the decorative (aria-hidden) date tile | Fixed: each holiday shows "Friday, 25 Dec" as text. Test red before the fix |
+| 2 | High | The leave card hid itself when only its own copy of a duplicated load failed. Balances, timesheet weeks and holidays were each fetched twice | Fixed: each shared list loads once in the employee dashboard and is passed to both cards. The tile shows the failure and the retry. Tests count the calls (red before) and check for one message |
+| 3 | Medium | A notification's date used the UTC day | Fixed: the company's day (20:00 UTC on the 11th shows as 12 Dec in Kolkata). Test red before the fix |
+| 4 | Medium | A notification's `linkPath` became a link without checks; a `//host` path would leave the site | Fixed: `safePath` accepts only `/` followed by neither `/` nor `\`; otherwise the title is plain text. Tests red before the fix. The notifications page already checks `startsWith("/")`; aligning it is left as a note |
+| 5 | Medium | A double click could send two punches; the button re-enabled before the reload; a signed-out answer only showed an error | Fixed: an in-flight ref guard; the button stays disabled until the day is re-read and the fresh answer is shown; a signed-out answer goes to sign-in. The same-tick double-click test passes **with and without** the ref, because React applies a click's state before the next event, so the button is already disabled. The ref is kept as defence in depth, and the test is not claimed to prove it (mutation-checked) |
+| 6 | Medium | The greeting card called `/me/profile` for accounts without an employee record | Fixed: not called. Test red before the fix |
+| 7 | Low | When next year's holidays failed to load, the card could say "no more holidays" | Fixed: that failure is shown when this year has nothing left; otherwise the card notes that next year's list could not be loaded |
+| 8 | Low | Requests were sorted by comparing timestamp strings | Fixed: they are compared as instants. Test red before the fix |
+| 9 | Low | The date and greeting are fixed when the page renders | Accepted: the dashboard is re-rendered on every visit |

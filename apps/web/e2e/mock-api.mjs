@@ -27,6 +27,8 @@ const base = (name, email) => ({
 export const SESSIONS = {
   "e2e-employee": {
     ...base("Divya Natarajan", "divya@ats.example"),
+    // Linked to her employee record, as the real API does; the dashboard's cards need it.
+    employee: { id: "01937000-0000-7000-8000-0000000d0102", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },
     permissions: [],
   },
   "e2e-admin": {

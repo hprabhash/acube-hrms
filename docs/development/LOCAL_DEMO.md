@@ -30,6 +30,7 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 
 ## What you can try
 
+- **Dashboard** (everyone lands here): a greeting with your role, the leave balance and this week's timesheet hours, Today with Check in or Check out, the next holiday, recent requests, leave by type, current projects, upcoming holidays and recent notifications. Each card loads on its own; an account without an employee record sees only the greeting and notifications (IMP-071).
 - **Sign in, sign out:** by email or employee ID, with "Keep me signed in". Wrong passwords get one generic message; repeated failures hit the approved limits and lockout.
 - **Accept an invitation:** at start-up the terminal prints `>>> [demo email] invitation for chitra@tenant-a.example: …/invitation#token=…`. Open it (a private window keeps your own session), set a first password, and you are signed in as Chitra C. The link works once.
 - **Forgot password:** request a reset. There is no email provider, so the link appears in the demo's terminal, marked `>>> [demo email]`. Open it in the same browser.

@@ -15,6 +15,15 @@ Accounts (demo password `Correct-Horse-Battery-9`): Asha A, organisation admin (
 | 1.5 | My profile → Security: turn on two-step, sign out and back in | The code step appears; recovery codes work once each | |
 | 1.6 | Paste `/audit`, then `/assets`, into the address bar while signed in as Arjun | No access is shown; no data appears (the menu does not offer them either) | |
 
+## 1a. Dashboard
+
+| # | Action | Expected | ✓ |
+| --- | --- | --- | --- |
+| 1a.1 | Sign in as Asha | A greeting for the time of day, her designation, department and branch, and every card filled | |
+| 1a.2 | Check in from the Today card, then open Attendance | The same check-in appears in both | |
+| 1a.3 | Click the Leave balance and Timesheet tiles | They open Leave and Timesheets; the numbers match | |
+| 1a.4 | Sign in as `owner@tenant-a.example` (no employee record; two-step first) | Only the greeting and notifications, with a note saying why | |
+
 ## 2. Organisation, users and roles (Asha)
 
 | # | Action | Expected | ✓ |

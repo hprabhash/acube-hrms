@@ -1,0 +1,353 @@
+// The dashboard (01-01; IMP-071): every card reads an existing endpoint, fails on its own and
+// links to its module. Against the fake API.
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { Dashboard } from "./dashboard";
+
+const person = { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" };
+const profile = {
+  user: { id: "u1", email: "asha@tenant-a.example", displayName: "Asha A" },
+  employee: {
+    ...person,
+    firstName: "Asha",
+    lastName: "A",
+    preferredName: null,
+    workEmail: "asha@tenant-a.example",
+    status: "active",
+    position: {
+      branch: { id: "b1", name: "Chennai head office" },
+      department: { id: "d1", name: "Engineering" },
+      designation: { id: "g1", name: "Engineer" },
+      reportingManager: null,
+    },
+  },
+};
+const balance = (code: string, name: string, available: string | null) => ({
+  leaveType: { id: code, code, name, paid: true },
+  year: 2026,
+  allowance: available == null ? null : "12",
+  adjusted: "0",
+  taken: "0",
+  pending: "0",
+  available,
+});
+
+function api(over: { balances?: number; checkedIn?: boolean } = {}) {
+  let checkedIn = over.checkedIn ?? false;
+  return routedApi((c) => {
+    if (c.url === "/me/profile") return [200, profile];
+    if (c.url === "/me/leave/balances")
+      return over.balances
+        ? [over.balances, { status: over.balances, title: "Failed" }]
+        : [
+            200,
+            {
+              data: [
+                balance("CL", "Casual leave", "7.5"),
+                balance("SL", "Sick leave", "6"),
+                balance("LOP", "Unpaid leave", null),
+              ],
+            },
+          ];
+    if (c.url === "/me/timesheets")
+      return [
+        200,
+        {
+          data: [
+            {
+              id: "w2",
+              employee: person,
+              weekStart: "2026-12-07",
+              status: "draft",
+              actualHours: 11.5,
+              estimatedHours: 0,
+              entryCount: 3,
+              submittedAt: null,
+            },
+            {
+              id: "w1",
+              employee: person,
+              weekStart: "2026-11-30",
+              status: "submitted",
+              actualHours: 40,
+              estimatedHours: 0,
+              entryCount: 9,
+              submittedAt: "2026-12-05T10:00:00Z",
+            },
+          ],
+          page: { nextCursor: null },
+        },
+      ];
+    if (c.url === "/me/attendance/today")
+      return [
+        200,
+        {
+          date: "2026-12-12",
+          checkedIn,
+          punches: checkedIn
+            ? [
+                {
+                  id: "p1",
+                  punchedAt: "2026-12-12T03:40:00Z",
+                  direction: "in",
+                  source: "web",
+                },
+              ]
+            : [],
+        },
+      ];
+    if (c.url === "/me/attendance/punches" && c.method === "POST") {
+      checkedIn = true;
+      return [
+        201,
+        {
+          id: "p1",
+          punchedAt: "2026-12-12T03:40:00Z",
+          direction: "in",
+          source: "web",
+        },
+      ];
+    }
+    if (c.url === "/me/holidays")
+      return [
+        200,
+        {
+          data: c.search.includes("2027")
+            ? [{ id: "h3", date: "2027-01-14", name: "Pongal" }]
+            : [
+                { id: "h1", date: "2026-01-26", name: "Republic Day" },
+                { id: "h2", date: "2026-12-25", name: "Christmas" },
+              ],
+        },
+      ];
+    if (c.url === "/me/leave/requests")
+      return [
+        200,
+        {
+          data: [
+            {
+              id: "l1",
+              employee: person,
+              leaveType: {
+                id: "SL",
+                code: "SL",
+                name: "Sick leave",
+                paid: true,
+              },
+              startDate: "2026-12-15",
+              endDate: "2026-12-15",
+              startHalf: "full",
+              endHalf: "full",
+              days: "1",
+              reason: null,
+              status: "pending",
+              approvalRequestId: "a1",
+              decisionComment: null,
+              createdAt: "2026-12-10T05:00:00Z",
+              version: "1",
+            },
+          ],
+          page: { nextCursor: null },
+        },
+      ];
+    if (c.url === "/me/assignments")
+      return [
+        200,
+        {
+          data: [
+            {
+              id: "as1",
+              project: { id: "p1", code: "POS", name: "POS Modernisation" },
+              employee: person,
+              startDate: "2026-01-05",
+              endDate: null,
+              allocationPercent: "100",
+              billable: true,
+              roleOnProject: "Developer",
+              version: "1",
+            },
+            {
+              id: "as2",
+              project: { id: "p2", code: "OLD", name: "Old Project" },
+              employee: person,
+              startDate: "2025-01-05",
+              endDate: "2025-12-31",
+              allocationPercent: "50",
+              billable: false,
+              roleOnProject: null,
+              version: "1",
+            },
+          ],
+          page: { nextCursor: null },
+        },
+      ];
+    if (c.url === "/me/notifications")
+      return [
+        200,
+        {
+          data: [
+            {
+              id: "n1",
+              type: "leave.request.decided",
+              title: "Your leave was approved",
+              body: null,
+              linkPath: "/leave",
+              createdAt: "2026-12-11T05:00:00Z",
+              readAt: null,
+              deliveries: [],
+            },
+            {
+              id: "n2",
+              type: "security.notice",
+              title: "Sneaky link",
+              body: null,
+              linkPath: "//evil.example/steal",
+              createdAt: "2026-12-11T20:00:00Z",
+              readAt: "2026-12-11T21:00:00Z",
+              deliveries: [],
+            },
+          ],
+          page: { nextCursor: null },
+        },
+      ];
+    return [404, { status: 404, title: "Not found" }];
+  });
+}
+
+const props = {
+  today: "2026-12-12",
+  timeZone: "Asia/Kolkata",
+  greeting: "Good morning",
+  firstName: "Asha",
+  organization: "Acubetech",
+  hasEmployee: true,
+};
+
+describe("Dashboard", () => {
+  it("shows each card from its own endpoint, with links to the modules", async () => {
+    const { container } = render(<Dashboard api={api().api} {...props} />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Good morning, Asha" }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByText("Engineer · Engineering · Chennai head office"),
+    ).toBeTruthy();
+    const leave = await screen.findByRole("link", {
+      name: /Leave balance\s*13\.5 days/,
+    });
+    expect(leave.getAttribute("href")).toBe("/leave");
+    expect(within(leave).getByText("Casual 7.5 · Sick 6")).toBeTruthy();
+    const week = await screen.findByRole("link", {
+      name: /Timesheet this week\s*11\.5 h/,
+    });
+    expect(week.getAttribute("href")).toBe("/timesheets");
+    const next = screen.getByRole("region", { name: "Next holiday" });
+    expect(await within(next).findByText("Christmas")).toBeTruthy();
+    expect(within(next).getByText("in 13 days")).toBeTruthy();
+    // CL-DASH-1 #1: the date itself is in the text, not only in the decorative tile.
+    expect(within(next).getByText("Friday, 25 Dec")).toBeTruthy();
+    const upcoming = screen.getByRole("region", { name: "Upcoming holidays" });
+    expect(await within(upcoming).findByText("Pongal")).toBeTruthy();
+    const requests = screen.getByRole("region", { name: "Requests" });
+    expect(
+      await within(requests).findByText("Sick leave · 15 Dec"),
+    ).toBeTruthy();
+    expect(
+      within(requests).getByText("Timesheet · week of 30 Nov"),
+    ).toBeTruthy();
+    const projects = screen.getByRole("region", { name: "Assigned projects" });
+    expect(await within(projects).findByText("POS Modernisation")).toBeTruthy();
+    expect(within(projects).queryByText("Old Project")).toBeNull();
+    const notes = screen.getByRole("region", { name: "Recent notifications" });
+    expect(
+      await within(notes).findByText("Your leave was approved"),
+    ).toBeTruthy();
+    // CL-DASH-1 #3: a notification's day is the company's day (20:00 UTC on the 11th is the
+    // 12th in Kolkata). #4: a path that leaves the site is shown as text, not a link.
+    const sneaky = within(notes).getByText("Sneaky link");
+    expect(sneaky.closest("a")).toBeNull();
+    expect(within(notes).getByText("12 Dec")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("loads each shared list once (CL-DASH-1 #2)", async () => {
+    const { api: client, calls } = api();
+    render(<Dashboard api={client} {...props} />);
+    await screen.findByText("Sick leave · 15 Dec");
+    await screen.findByText("Pongal");
+    const count = (u: string) => calls.filter((c) => c.url === u).length;
+    expect(count("/me/leave/balances")).toBe(1);
+    expect(count("/me/timesheets")).toBe(1);
+    expect(count("/me/holidays")).toBe(2); // this year and next, once each
+  });
+
+  it("sends one check-in for a double click (CL-DASH-1 #5)", async () => {
+    const { api: client, calls } = api();
+    render(<Dashboard api={client} {...props} />);
+    const today = screen.getByRole("region", { name: "Today" });
+    const button = await within(today).findByRole("button", {
+      name: "Check in",
+    });
+    // Two clicks in the same tick, before React can disable the button.
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(await within(today).findByText("Checked in at 09:10")).toBeTruthy();
+    expect(calls.filter((c) => c.method === "POST").length).toBe(1);
+  });
+
+  it("shows the leave card's own error when only its load fails (CL-DASH-1 #2)", async () => {
+    render(<Dashboard api={api({ balances: 500 }).api} {...props} />);
+    const alerts = await screen.findAllByText(
+      /leave balance could not be loaded/i,
+    );
+    expect(alerts.length).toBe(1);
+  });
+
+  it("checks in from the Today card", async () => {
+    const { api: client, calls } = api();
+    render(<Dashboard api={client} {...props} />);
+    const today = screen.getByRole("region", { name: "Today" });
+    expect(await within(today).findByText("Not checked in yet")).toBeTruthy();
+    await userEvent.click(
+      within(today).getByRole("button", { name: "Check in" }),
+    );
+    expect(await within(today).findByText("Checked in at 09:10")).toBeTruthy();
+    expect(
+      within(today).getByRole("button", { name: "Check out" }),
+    ).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      direction: "in",
+    });
+  });
+
+  it("keeps the other cards when one fails, and offers a retry", async () => {
+    render(<Dashboard api={api({ balances: 500 }).api} {...props} />);
+    expect(
+      await screen.findByText(/leave balance could not be loaded/i),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(
+      await screen.findByRole("link", { name: /Timesheet this week/ }),
+    ).toBeTruthy();
+  });
+
+  it("shows only the account's cards to a user without an employee record", async () => {
+    const { api: client, calls } = api();
+    render(<Dashboard api={client} {...props} hasEmployee={false} />);
+    expect(await screen.findByText("Your leave was approved")).toBeTruthy();
+    expect(screen.getByText(/no employee record/i)).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Today" })).toBeNull();
+    // CL-DASH-1 #6: not even the profile is asked for.
+    expect(
+      calls.some(
+        (c) =>
+          c.url.startsWith("/me/leave") ||
+          c.url.startsWith("/me/attendance") ||
+          c.url === "/me/profile",
+      ),
+    ).toBe(false);
+  });
+});

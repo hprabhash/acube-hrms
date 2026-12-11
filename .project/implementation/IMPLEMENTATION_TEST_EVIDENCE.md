@@ -709,3 +709,11 @@ P09 review fixes (CX-P09-3):
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | The first full run gave 40 passed and 2 failed: the new reports journey got 403 because its account held the HR system role, which is privileged and holds no permission before two-step (v16 11.5). The journey account now holds a test role with the report codes. The reports journey then passed 2 of 2, and the full rerun 42 of 42 |
 | Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
 
+## Dashboard (IMP-071), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Logic and cards | `npx vitest run features/dashboard` | 16 of 16. The logic and card tests were written first, and every review finding except #5 and #9 has a test that was red before its fix. #5's test does not tell the in-flight guard apart (see CL-DASH-1). Includes an axe check |
+| Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 367 of 367; passed |
+| Layout and accessibility | `npx playwright test e2e/dashboard-pages.spec.ts e2e/shell.spec.ts --workers=3` | 36 of 36 after the review fixes. Screenshots are in `evidence/dashboard`. Before the fixes, every mock spec that signs in as the e2e employee (12 files) passed, 288 of 288, after the mock linked her session to her record. The first run found a dark-theme contrast failure (`text-ac-primary` links), fixed with `text-ac-link` and the soft-chip pair |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 42 of 42. Every journey lands on the dashboard after sign-in. The first full run had 41 passed and 1 failed: the asset journey's check matched both its confirmation notice and a list's loading placeholder, which share `role="status"`. The journey now names the notice element (`p[role=status]`); the product was not changed. The asset journey then passed 2 of 2, and the full rerun 42 of 42 |

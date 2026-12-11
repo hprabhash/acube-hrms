@@ -1,25 +1,32 @@
-// The employee portal dashboard: every user lands here after sign-in
-// (navigation-flows.md §1). Its cards arrive with their approved modules.
+// The employee portal dashboard (01-01; IMP-071): every user lands here after sign-in
+// (navigation-flows.md §1). Its cards read what the built modules already serve.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
-import { currentSession } from "@/features/session/session";
+import { PageMain } from "@/components/app/kit";
+import { greeting } from "@/features/dashboard/dashboard-logic";
+import { DashboardScreen } from "@/features/dashboard/screens";
+import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
 export default async function DashboardPage() {
-  const session = await currentSession();
-  const firstName = session?.user.displayName.trim().split(/\s+/)[0] ?? "";
+  const { session } = await pageSession();
+  const timeZone = session.organization.timezone;
+  const firstName = session.user.displayName.trim().split(/\s+/)[0] ?? "";
   return (
     <>
       <AppHeader title="Dashboard" />
-      <main className="mx-auto w-full max-w-[1280px] p-6 max-md:p-4">
-        <h1 className="text-[20px] leading-7 font-bold text-ac-fg">
-          Welcome, {firstName}
-        </h1>
-        <p className="mt-1 text-[13px] text-ac-muted">
-          {session?.organization.name}
-        </p>
-      </main>
+      <PageMain>
+        <DashboardScreen
+          csrfToken={session.csrfToken}
+          today={businessDate(timeZone)}
+          timeZone={timeZone}
+          greeting={greeting(new Date(), timeZone)}
+          firstName={firstName}
+          organization={session.organization.name}
+          hasEmployee={session.employee != null}
+        />
+      </PageMain>
     </>
   );
 }
