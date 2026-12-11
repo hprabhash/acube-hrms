@@ -312,6 +312,8 @@ SELECT 1 AS bound FROM app.bind_session(repeat('a', 64)) \gset
 SELECT pg_sleep(0.3);
 INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, request_id)
   VALUES (:A, 'user', :a1, 'employee.bank_accounts_viewed', 'employee', 'req-ts');
+-- 00023: the audit log is read only with an all-branch audit.view grant, so read back as the owner.
+RESET ROLE;
 SELECT pg_temp.assert_true((SELECT occurred_at = now() AND occurred_at <= clock_timestamp() - interval '250 milliseconds' FROM audit_events WHERE request_id = 'req-ts'),
   'occurred_at is the transaction start, not the insert moment');
 COMMIT;

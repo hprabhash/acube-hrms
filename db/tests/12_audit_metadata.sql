@@ -45,9 +45,12 @@ SELECT pg_temp.assert_fails($$INSERT INTO audit_events (tenant_id, actor_type, a
 -- A legitimate event: the payload is the application's, the metadata the database's.
 INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, entity_id, request_id, details)
   VALUES (:A, 'user', :a1, 'employee.bank_accounts_viewed', 'employee', '00000000-0000-7000-8000-0000000000a5', 'req-g16', '{"field": "phone"}');
+-- 00023: the audit log is read only with an all-branch audit.view grant, so read back as the owner.
+RESET ROLE;
 SELECT pg_temp.assert_eq((SELECT count(*) FROM audit_events WHERE request_id = 'req-g16' AND id IS NOT NULL
     AND occurred_at = now() AND ip = '198.51.100.10' AND actor_user_id = :a1 AND details = '{"field": "phone"}'), 1::bigint,
   'legitimate event: database ID, transaction time, session address, bound actor, application payload');
+SET LOCAL ROLE acube_app;
 -- Audit rows cannot be changed or removed.
 SELECT pg_temp.assert_fails($$UPDATE audit_events SET occurred_at = '2020-01-01' WHERE request_id = 'req-g16'$$, '42501', 'update an audit event');
 SELECT pg_temp.assert_fails($$DELETE FROM audit_events WHERE request_id = 'req-g16'$$, '42501', 'delete an audit event');

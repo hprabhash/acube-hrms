@@ -5,6 +5,7 @@ package serve
 
 import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/access"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/activity"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
@@ -20,6 +21,7 @@ type (
 	Access       = access.Handlers
 	Employees    = employees.Handlers
 	Projects     = projects.Handlers
+	Activity     = activity.Handlers
 )
 
 // API is every served operation.
@@ -29,6 +31,7 @@ type API struct {
 	*Access
 	*Employees
 	*Projects
+	*Activity
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -37,5 +40,6 @@ var _ api.StrictServerInterface = (*API)(nil)
 func New(a *authn.Handlers) *API {
 	base := module.Base{Auth: a}
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
-		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base}}
+		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base},
+		Activity: &activity.Handlers{Base: base}}
 }

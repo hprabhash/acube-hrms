@@ -54,6 +54,8 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - open a person, for example Divya Natarajan: details, contact, manager and position history. Edit details, or Change position from a later date; an earlier date is refused;
   - Bank accounts: add one (type the number twice; try IFSC `HDFC0001234`). Only the last four digits are shown afterwards;
   - Send invitation: the demo's console mailer prints the link in the `pnpm demo` terminal. A person without a work email is refused until one is added.
+- **Notifications** (any user): the bell in the header shows unread notifications; Asha has three demo security notifications. Mark them read or open them. Security preferences are required.
+- **Audit log** (Asha, with audit access for all branches): every recorded change, newest first; filter by action (for example `client.created`), record type or dates, and open an event for its details.
 - **Clients & projects** (Asha, with project and billing access): Projects lists three demo projects; open one to see its assignments and, with billing access, the rate in force today ("No rate: earns nothing" flags billable work without one). Add clients, projects, assignments and rates; codes are unique.
 - **My projects** (any user with an employee record): your own assignments, current and past.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.

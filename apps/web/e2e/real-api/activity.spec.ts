@@ -1,0 +1,60 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The audit log and notifications against the real API (15-03, 01-05; AUD-001, NOTIF-001,
+// NOTIF-003): an administrator with audit.view for all branches adds a client, finds the
+// client.created event in the audit log and opens it, then sees the bell, the inbox and the
+// mandatory preferences. Each browser project works in its own company. Synthetic data only.
+const PASSWORD = "Correct-Horse-Battery-9";
+const admin = (project: string) => (project.startsWith("desktop") ? "orgadmin@tenant-a.example" : "orgadmin@tenant-b.example");
+
+async function signIn(page: Page, identifier: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email or employee ID").fill(identifier);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+test("an administrator finds a change in the audit log and reads their notifications", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const run = `A${info.project.name.startsWith("desktop") ? "D" : "M"}${Date.now() % 1000000}`;
+  await signIn(page, admin(info.project.name));
+  await expect(page).toHaveURL(/\/$/);
+
+  // A change worth auditing.
+  await page.goto("/projects?tab=clients");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: "Add client" }).click({ timeout: 15_000 });
+  const add = page.getByRole("dialog", { name: "Add client" });
+  await add.getByLabel("Code").fill(run);
+  await add.getByLabel("Name").fill(`Audited ${run}`);
+  await add.getByRole("button", { name: "Add client" }).click();
+  await expect(main.getByRole("table", { name: "Clients" })).toContainText(`Audited ${run}`);
+
+  // The audit log shows it, newest first, with who did it.
+  await page.goto("/audit");
+  await main.getByLabel("Action").fill("client.created", { timeout: 15_000 });
+  await main.getByRole("button", { name: "Apply" }).click();
+  const events = main.getByRole("table", { name: "Audit events" });
+  const first = events.getByRole("row").nth(1);
+  await expect(first).toContainText("client.created", { timeout: 15_000 });
+  await expect(first).toContainText(/Org Admin [AB]/);
+  await first.getByRole("button", { name: "Details of client.created" }).click();
+  const detail = page.getByRole("dialog", { name: "client.created" });
+  await expect(detail).toContainText("client ·");
+  await page.keyboard.press("Escape");
+
+  // A filter with nothing to find, then cleared.
+  await main.getByLabel("Action").fill("payroll.locked");
+  await main.getByRole("button", { name: "Apply" }).click();
+  await expect(main.getByText("No events match these filters")).toBeVisible();
+  await main.getByRole("button", { name: "Clear filters" }).click();
+  await expect(events).toBeVisible();
+
+  // The bell leads to the inbox; security preferences are required.
+  await page.getByRole("link", { name: /^Notifications/ }).click();
+  await expect(page).toHaveURL(/\/notifications$/);
+  await expect(main.getByRole("list", { name: "Notifications" }).or(main.getByText("No notifications yet"))).toBeVisible({ timeout: 15_000 });
+  const prefs = main.getByRole("table", { name: "Notification preferences" });
+  await expect(prefs).toContainText("A security change needs approval");
+  await expect(prefs.getByRole("checkbox", { name: "A security change needs approval, in app" })).toBeDisabled();
+});

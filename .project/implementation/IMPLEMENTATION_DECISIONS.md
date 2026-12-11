@@ -1143,3 +1143,31 @@ Serves the 15 operations of `projects.yaml`, `billing.yaml` and `listMyAssignmen
    - Hours logged and project budgets against hours wait for timesheets (S12).
    - The project manager dashboard (PRJ-005) and resource planner (PRJ-006) are not built (KL-87).
 6. **Demo.** There are three clients, three projects (Karthik Raman manages two), seven assignments and four illustrative rates. The journeys' administrator and the demo's Asha hold every project and billing code, for all branches.
+
+## IMP-065 — S4: audit log and notification inbox (2026-12-11); DEFAULT and INTERPRETATION
+
+Serves `listAuditEvents` and the five notification operations: `listMyNotifications`, `countMyUnreadNotifications`, `markMyNotificationRead`, `getMyNotificationPreferences` and `updateMyNotificationPreferences` (AUD-001, NOTIF-001, NOTIF-003). The web gains a bell with the unread count in the header, Notifications (`/notifications`, the inbox and preferences) and Audit log (`/audit`).
+
+1. **Audit reads (migration 00023).**
+   - The contract's scope for `audit.view` is `all`. The application role therefore sees a company's events only with an all-branch use grant of `audit.view` (the IMP-064 reading of scope). This is a restrictive SELECT policy.
+   - Before this, any signed-in user of the company could read the whole log through the application role.
+   - Definer functions are unaffected.
+   - Database tests 09, 12 and 14 read audit rows back as the owner, because their sessions hold no `audit.view`. Those tests check what is written, not who reads it. Test 53 now covers reading.
+2. **Notifications (00023).**
+   - The application role reads only the bound user's notifications and deliveries, and changes only `read_at`.
+   - It never inserts or deletes them. Definer functions such as `app.notify_admins` write them.
+   - Marking read is idempotent: the first read time stays. Another person's notification answers 404.
+3. **Preferences (DEFAULT).**
+   - The only notification types the system sends are the security types of migration 00009's catalogue. The approved design (r1, notifications module) makes security alerts mandatory.
+   - So `getMyNotificationPreferences` lists each type for the in-app channel, enabled and mandatory.
+   - No email preference is offered, because email delivery of notifications is not built (KL-90).
+   - `updateMyNotificationPreferences` accepts changes that keep a preference on. Turning one off is a 422 `mandatory_notification`, and an unknown type is a 422.
+   - Nothing can change, so nothing is stored or audited. `notification.preferences_updated` will be written once a preference can change.
+   - The catalogue is readable by the application role (names and titles only).
+4. **Web.**
+   - **Bell:** on every page, it reads only the unread count.
+   - **Inbox:** All/Unread filters, mark read and Open. Open marks the notification read and goes to its screen, where the server checks again.
+   - **Preferences:** shown on and locked.
+   - **Audit log:** filters by action, record type and a date range. Dates are business days in the company's time zone, sent as UTC instants with the end exclusive. It shows events newest first, with Show more, and each event's details in a dialog.
+   - Not built: "Mark all read" (the contract has no such operation), audit export (KL-90) and the "Signed in now" tab.
+5. **Demo.** Asha has three security notifications, one already read. The journeys' administrator and Asha hold `audit.view` for all branches.

@@ -630,3 +630,16 @@ P09 review fixes (CX-P09-3):
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 30 of 30, including the projects journey (client, project, assignment that requires a billing choice, rate set and read back). It failed first on the rates not reloading; that was fixed |
 | Gates | `go vet -tags integration ./...`; `tsc --noEmit`; `pnpm lint` | Passed |
 
+## S4: audit log and notifications (IMP-065), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Audit and inbox policies, red then green | `bash db/scripts/test.sh` | Red first: without 00023, `db/tests/53` failed ("a branch-limited one does not"). With it, tests 09, 12 and 14 failed where they read audit rows as the app role. They now read back as the owner (IMP-065 §1), and all database tests passed |
+| API | `go test -tags integration ./internal/activity` | `TestAuditLog`, `TestNotifications`, `TestNotificationPreferences` pass |
+| Full Go suite | `go test -tags integration ./... -count=1` | All packages passed |
+| Web | `npx vitest run` | 299 of 299, before the bell fix. After the fix, `features/activity` passes 10 of 10, including the bell recount, which was red first |
+| Layout and accessibility | `npx playwright test e2e/activity-pages.spec.ts e2e/shell.spec.ts --workers=3` | 48 of 48. Screenshots in `evidence/s4/` |
+| Full mock layout suite | `npx playwright test --workers=3` | **Not completed**: Claude Code stopped the run because the machine was low on memory. It was not rerun. The last full run (S11) passed 210 of 210 |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 32 of 32, including the audit and notifications journey |
+| Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed (contract unchanged) |
+

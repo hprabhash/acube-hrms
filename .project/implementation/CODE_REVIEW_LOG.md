@@ -385,3 +385,26 @@ The verdict was approve, with no critical or high findings. The reviewer checked
 | 4 | Low | `listMyAssignments` has no permission check | No change: the contract's permission is `own` (any signed-in user), and the query reads only the caller's linked record |
 
 During the real-API journey, a defect in the rates section was found and fixed: it did not reload after an assignment was added. A red-first unit test now covers it (projects.test.tsx, "reloads the rates after an assignment changes").
+
+## CL-S4-1: Claude subagent review of S4 audit log and notifications (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex. CX-S4-1 is owed.
+
+The verdict was approve, with no critical or high findings. The reviewer confirmed:
+- every writer of notifications and audit rows other than the application's `RecordAudit` is a definer function, so the REVOKE breaks none;
+- the policies are restrictive over the tenant policy;
+- the keyset cursor keeps microseconds;
+- mark-read serialises and keeps the first read time;
+- the RESET ROLE read-backs in database tests 09, 12 and 14 do not weaken what they test;
+- no notification type or rule is invented.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | The bell counted once, so it stayed stale after marking read | Fixed: the inbox announces a change and the bell counts again. Red first in `activity.test.tsx` ("counts again when a notification is marked read") |
+| 2 | Medium | The contract names `notification.preferences_updated` for the PUT, but nothing is audited | Accepted and recorded (IMP-065 §3, KL-90): no preference can change, so nothing is stored to audit. The event will be written when preferences become storable. The contract is unchanged |
+| 3 | Low | The contract does not say `to` is exclusive | Recorded here: the server treats `to` as exclusive, and the web sends the next business day's midnight. A contract wording addendum is owed with the next audit change |
+| 4 | Low | `zonedMidnight` can be an hour off at a daylight-saving midnight | Accepted: company time zones in use (Asia/Kolkata) have no daylight saving |
+| 5 | Low | The bell's count is not announced live | Accepted: the bell's name carries the count, and announcing every change would be noisy |
+
+Noted for the email worker: the unused sqlc queries `CreateNotification`, `MarkRead` and `CreateDelivery` would fail under the application role. Sending must go through definer functions or the worker role.
+

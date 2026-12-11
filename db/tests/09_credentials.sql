@@ -97,6 +97,8 @@ SELECT 1 FROM app.bind_session(repeat('9', 64));
 SELECT pg_temp.assert_fails($$SELECT app.admin_revoke_user_sessions('00000000-0000-7000-8000-0000000000b1')$$, 'ACB04', 'revoke sessions of another company''s user');
 -- 00009 D2: the function returns app.action_outcome; the count moved to the audit row.
 SELECT pg_temp.assert_eq((app.admin_revoke_user_sessions(:a1)).outcome, 'done', 'admin revokes a user''s sessions');
+-- 00023: the audit log is read only with an all-branch audit.view grant, so read back as the owner.
+RESET ROLE;
 SELECT pg_temp.assert_eq((SELECT details FROM audit_events WHERE action = 'user.sessions_revoked' AND entity_id = :a1 ORDER BY id DESC LIMIT 1),
   '{"count": 1}'::jsonb, 'one session revoked');
 ROLLBACK;

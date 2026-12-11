@@ -43,6 +43,19 @@ func SeedDemo(e *Env) {
 	e.Exec(`INSERT INTO holiday_calendars (tenant_id, year) VALUES ($1, 2027)`, TenantA)
 	seedDemoPeople(e)
 	seedDemoProjects(e)
+	seedDemoNotifications(e)
+}
+
+// seedDemoNotifications gives Asha a few in-app security notifications (S4), one already
+// read, so the bell and the inbox have something to show. Types and titles are the
+// catalogue's (migration 00009); the bodies are illustrative. Nothing is emailed.
+func seedDemoNotifications(e *Env) {
+	e.T.Helper()
+	e.Exec(`INSERT INTO notifications (tenant_id, recipient_user_id, notification_type, title, body, link_path, created_at, read_at) VALUES
+	  ($1, $2, 'security.approval_requested', 'A security change needs approval', 'A role change for Karthik Raman waits for a second administrator.', '/admin/users', now() - interval '20 minutes', NULL),
+	  ($1, $2, 'security.action_refused', 'A restricted security action was refused', 'An attempt on a recovery-protected account.', '/me/profile/security', now() - interval '3 hours', NULL),
+	  ($1, $2, 'security.approval_decided', 'A security request was decided', NULL, NULL, now() - interval '2 days', now() - interval '1 day')`,
+		TenantA, UserA1)
 }
 
 // seedDemoProjects adds fictional clients, projects, assignments and billing rates (S11), so
@@ -126,6 +139,10 @@ var EmployeeAdminCodes = []string{"employees.directory.view", "employees.records
 var ProjectAdminCodes = []string{"projects.master.view", "projects.master.manage", "projects.assignments.view",
 	"projects.assignments.manage", "projects.billing.view", "projects.billing.manage"}
 
+// AuditCodes let the journeys' administrator and the demo's Asha read the audit log (S4), for
+// all branches, as the Organization admin role does.
+var AuditCodes = []string{"audit.view"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -151,7 +168,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...)
+	codes := append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

@@ -60,6 +60,12 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-11: unit 5, audit log and notifications (S4)
+
+- Administrators with audit access for all branches read the company's audit log, filtered by action, record type and date, and open any event's details. Nobody else can read it, including through the database.
+- Everyone has a notification bell with an unread count, and an inbox where they mark notifications read and open them. People see only their own notifications.
+- Security notifications are required and can't be turned off. Email delivery and the audit export come later (KL-90).
+
 ## 2026-12-11: unit 8, clients and projects (S11)
 
 - Administrators add clients and projects, assign people (billable or not, by choice) and set hourly billing rates by date. Project managers with a branch-limited grant see and change only their own projects (IMP-064).

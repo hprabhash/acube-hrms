@@ -1,7 +1,8 @@
-// The 56px sticky, translucent header (component spec §23). Search, help,
-// notifications and the avatar arrive with their slices; the theme lives in the
+// The 56px sticky, translucent header (component spec §23) with the notification bell
+// (01-05). Search, help and the avatar arrive with their slices; the theme lives in the
 // sidebar footer menu (design-implementation-guide §1.4).
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { HeaderBell } from "@/features/activity/screens";
 
 export function AppHeader({ title }: { title: string }) {
   return (
@@ -11,6 +12,7 @@ export function AppHeader({ title }: { title: string }) {
         className="size-9 text-ac-fg-2 md:size-8"
       />
       <p className="truncate text-[14px] font-semibold text-ac-fg">{title}</p>
+      <HeaderBell />
     </header>
   );
 }

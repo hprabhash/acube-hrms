@@ -297,6 +297,27 @@ Object.assign(LISTS, {
       { assignmentId: id(963), employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" }, hourlyRate: null },
     ],
   },
+  // Notifications and the audit log (S4): worst-case titles, actors and actions.
+  "/api/v1/me/notifications/unread-count": { unread: 12 },
+  "/api/v1/me/notifications": {
+    data: [
+      { id: id(971), type: "security.approval_requested", title: "A security change needs approval: grant Payroll administrator to Meenakshi Sundaram Ramachandran Venkataraghavan", body: "Requested by Divya Natarajan for the Chennai head office and Coimbatore branches.", linkPath: "/admin/users", createdAt: new Date(Date.now() - 12 * 60000).toISOString(), readAt: null, deliveries: [{ channel: "email", status: "delivered" }] },
+      { id: id(972), type: "security.access_removed", title: "Access was removed from an account", body: null, linkPath: null, createdAt: new Date(Date.now() - 5 * 3600000).toISOString(), readAt: null, deliveries: [] },
+      { id: id(973), type: "security.action_refused", title: "A restricted security action was refused", body: "An attempt on a recovery-protected account.", linkPath: "/me/profile/security", createdAt: "2026-12-06T05:00:00Z", readAt: "2026-12-06T06:00:00Z", deliveries: [] },
+    ],
+    page: { limit: 25, nextCursor: null },
+  },
+  "/api/v1/me/notification-preferences": {
+    data: ["security.access_removed", "security.action_refused", "security.approval_decided", "security.approval_requested", "security.grant_removed_at_acceptance"].map((t) => ({ notificationType: t, channel: "in_app", enabled: true, mandatory: true })),
+  },
+  "/api/v1/audit-events": {
+    data: [
+      { id: id(981), occurredAt: "2026-12-08T04:42:04Z", actor: { type: "user", user: { id: id(901), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" } }, action: "project.assignment_updated", entityType: "project_assignment", entityId: id(961), requestId: "01JEXAMPLE0000000000000011", details: { fields: ["allocationPercent", "endDate", "billable", "roleOnProject"] } },
+      { id: id(982), occurredAt: "2026-12-08T04:28:41Z", actor: { type: "system", user: null }, action: "user.sessions_revoked", entityType: "user", entityId: id(902), requestId: null, details: { count: 3 } },
+      { id: id(983), occurredAt: "2026-12-06T06:17:30Z", actor: { type: "user", user: { id: id(903), displayName: "Divya Natarajan" } }, action: "branch.created", entityType: "branch", entityId: id(101), requestId: "01JEXAMPLE0000000000000012", details: {} },
+    ],
+    page: { limit: 50, nextCursor: null },
+  },
   "/api/v1/me/assignments": {
     data: [
       ASSIGNMENT,

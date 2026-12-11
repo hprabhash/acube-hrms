@@ -120,12 +120,12 @@ LOAN-002,LOAN,Recovery schedule,Blocked,Blocked (business rules),,,,
 LOAN-003,LOAN,Loan perquisite note,Blocked,Blocked (business rules),,,,
 LOAN-004,LOAN,Gratuity calculator,Blocked,Blocked (business rules),,,,
 CLM-001,CLM,Reimbursement claims,Blocked,Blocked (business rules),,,,
-NOTIF-001,NOTIF,In-app notifications,Proposed,Not started,,,,
+NOTIF-001,NOTIF,In-app notifications,Proposed,"Implemented, tested","listMyNotifications, countMyUnreadNotifications, markMyNotificationRead; header bell; /notifications; recipient-only policies 00023",S4 IMP-065,"TestNotifications; db/tests 53; activity.test; activity-pages.spec; real-api/activity.spec",No mark-all (KL-90)
 NOTIF-002,NOTIF,Email notifications,Proposed,Not started,,,,
-NOTIF-003,NOTIF,Notification preferences,Proposed,Not started,,,,
+NOTIF-003,NOTIF,Notification preferences,Proposed,"Implemented, tested (security types only, mandatory)","getMyNotificationPreferences, updateMyNotificationPreferences",S4 IMP-065,"TestNotificationPreferences; activity.test; real-api/activity.spec",In-app only until email delivery (KL-90)
 NOTIF-004,NOTIF,Teams and Slack delivery,Deferred,Deferred,,,,
 NOTIF-005,NOTIF,Notification events,Proposed,Not started,,,,
-AUD-001,AUD,Audit log,Proposed,Not started,,,,
+AUD-001,AUD,Audit log,Proposed,"Implemented, tested (no export)","listAuditEvents (all-branch audit.view); /audit; audit_reader policy 00023",S4 IMP-065,"TestAuditLog; db/tests 53, 09, 12, 14; activity.test; activity-pages.spec; real-api/activity.spec",Export not served (KL-90)
 AUD-002,AUD,Audit retention,Blocked,Blocked (business rules),,,,
 RPT-001,RPT,Reports and insights,Proposed,Not started,,,,
 RPT-002,RPT,Saved and scheduled reports,Proposed,Not started,,,,
