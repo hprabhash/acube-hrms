@@ -564,7 +564,7 @@ A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Co
 | 3 | Medium | The attendance rate counts people on leave or off, and could read as absenteeism; branch rows showed "0%" without people | Partly fixed: rows without people show no percent. The rate and its note stay, recorded in KL-98 as an owner decision on the rate's base |
 | 4 | Medium | When the attendance report failed, the branch table showed 0 check-ins for every branch | Fixed: the column shows "—" when attendance did not load. Test red before the fix |
 | 5 | Low | The four KPI retry buttons had the same name, and the Key figures region had no heading | Fixed: each retry names its figure; the region has a visually hidden heading. Tests red before the fix |
-| 6 | Low | A branch-list failure leaves only "All branches", with no message | Accepted: every figure still loads for all branches; recorded in KL-98 |
+| 6 | Low | A branch-list failure leaves only "All branches", with no message | Fixed later on 2026-12-12: the page says the branch list could not be loaded and that the figures are for all branches; the load ignores a late answer after the page is left. Test red before the fix |
 | 7 | Low | `can` was missing from the deps of two loads | Fixed: added. `can` comes from the server and does not change today |
 | 8 | Note | The menu item shows for `reports.view` alone; a viewer without the directory reaches "No access" | Fixed later on 2026-12-12: menu items can carry an all-of rule, and the overview item needs `employees.directory.view` too. Test red before the fix |
 

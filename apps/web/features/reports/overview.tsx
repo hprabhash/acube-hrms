@@ -145,8 +145,17 @@ export function PeopleOverview({
 }) {
   const [branchId, setBranchId] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
+  const [branchesFailed, setBranchesFailed] = useState(false);
   useEffect(() => {
-    void listBranches(api).then((r) => r.kind === "ok" && setBranches(r.data));
+    let current = true;
+    void listBranches(api).then((r) => {
+      if (!current) return;
+      setBranchesFailed(r.kind !== "ok");
+      if (r.kind === "ok") setBranches(r.data);
+    });
+    return () => {
+      current = false;
+    };
   }, [api]);
   const [box, retryBox] = useLoad<Page<ApprovalRequest> | null>(
     async (): Promise<Result<Page<ApprovalRequest> | null>> =>
@@ -196,6 +205,12 @@ export function PeopleOverview({
           Figures follow the reports&apos; provisional counting rules and your
           report access.
         </p>
+        {branchesFailed && (
+          <p role="note" className="basis-full text-[13px] font-medium text-ac-fg">
+            The branch list could not be loaded, so the figures are for all
+            branches. Reload the page to try again.
+          </p>
+        )}
       </div>
 
       <OverviewCards

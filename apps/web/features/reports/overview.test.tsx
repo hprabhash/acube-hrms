@@ -20,7 +20,12 @@ const branch = (x: { id: string; name: string }, code: string) => ({
   version: "1",
 });
 
-type Opts = { hold?: Promise<void>; more?: boolean; attendanceFails?: boolean };
+type Opts = {
+  hold?: Promise<void>;
+  more?: boolean;
+  attendanceFails?: boolean;
+  branchesFail?: boolean;
+};
 
 function api(o: Opts = {}) {
   return routedApi(async (c) => {
@@ -28,6 +33,8 @@ function api(o: Opts = {}) {
     const only = q.get("branchId");
     if (o.hold && only === "b2") await o.hold;
     if (o.attendanceFails && c.url === "/reports/attendance")
+      return [500, { status: 500, title: "Server error" }];
+    if (o.branchesFail && c.url === "/branches")
       return [500, { status: 500, title: "Server error" }];
     if (c.url === "/branches")
       return [200, { data: [branch(hq, "HQ"), branch(cbe, "CBE")] }];
@@ -346,5 +353,20 @@ describe("PeopleOverview", () => {
       screen.queryByRole("region", { name: /^On leave today/ }),
     ).toBeNull();
     expect(calls.some((c) => c.url === "/leave/requests")).toBe(false);
+  });
+
+  it("says so when the branch list cannot be loaded (CL-OV-1 #6)", async () => {
+    render(
+      <PeopleOverview
+        api={api({ branchesFail: true }).api}
+        today="2026-12-12"
+        can={all}
+      />,
+    );
+    expect(
+      await screen.findByText(/branch list could not be loaded/),
+    ).toBeTruthy();
+    const kpis = screen.getByRole("region", { name: "Key figures" });
+    expect(await within(kpis).findByText("13")).toBeTruthy();
   });
 });

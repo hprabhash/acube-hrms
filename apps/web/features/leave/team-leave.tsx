@@ -59,7 +59,7 @@ export function TeamLeave({ api, today }: { api: ApiClient; today: string }) {
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           {state.data.nextCursor && (
-            <p role="note" className="text-[13px] text-ac-warning lg:col-span-2">
+            <p role="note" className="text-[13px] font-medium text-ac-fg lg:col-span-2">
               Showing the first {state.data.data.length} requests; the list is incomplete.
             </p>
           )}
