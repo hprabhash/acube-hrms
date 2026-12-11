@@ -594,3 +594,15 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test e2e/employees-pages.spec.ts e2e/shell.spec.ts --workers=3` | 54 of 54. Screenshots are in `evidence/s6a/` |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 26 of 28 on the first run: the two failures were the access journey's check matching two alerts (Next.js's route announcer). After the check was fixed, access and employees passed 4 of 4. The employees journey covers: add with the next ID, nobody from the other company, edit twice with versions, a refused early position date, and a scheduled position, in each company |
 | Gates | `go vet -tags integration ./...`; `pnpm check-api`; `node db/scripts/check-*.mjs`; `tsc --noEmit`; `pnpm lint` | All passed |
+
+## S6b-1: bank accounts and invitations (IMP-062), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Bank scope and links, red then green | `bash db/scripts/test.sh` | Red first: `db/tests/50` without 00020 failed ("a branch manager sees their branch's accounts only: expected 1111, got 1111,2222"). Then all database tests passed. Test 02 asserts the policy (42501) and the composite foreign key (23503) separately. Catalogue fingerprint 246 4ed14c8f85908305c78a2827c2a134e5; without the two new functions it equals the previous 244 9c8f158236258f1516232ae929ae9553 |
+| API | `go test -tags integration ./...` | All 31 packages passed, run before the review fixes. After the fixes, `./internal/employees` passed 3 of 3 runs. The tests cover masked answers, a row-bound ciphertext (it does not open with another row's context), primary first, both audit events, 422 per field, branch scope (404), invitations (account created, linked, email queued, re-issue revokes, `already_signed_in`, `no_work_email`, `invitation_refused`, another company 404), and concurrent primary adds. `AuditedRead` refuses unsafe methods; that unit test fails with the guard removed. The concurrent-add test did not fail with the lock removed (the race is too narrow), so it is a smoke check |
+| Web | `npx vitest run` | 274 of 274, then 20 of 20 employees tests after the reload fix (red first) |
+| Layout and accessibility | `npx playwright test --workers=3` | 180 of 180. Bank screenshots are in `evidence/s6a/` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 28 of 28. The employees journey adds a masked bank account, is refused an invitation without a work email, then sends one, in each company. The first run found the edit-then-invite reload bug, which is now fixed and has a component test |
+| Gates | `go vet -tags integration ./...`; `pnpm check-api`; `node db/scripts/check-*.mjs`; `tsc --noEmit`; `pnpm lint` | All passed |
+

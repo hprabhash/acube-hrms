@@ -21,7 +21,14 @@ export default async function EmployeePage({ params }: { params: Promise<{ emplo
           </a>
         </p>
         {can("employees.records.view") ? (
-          <ProfileScreen csrfToken={session.csrfToken} employeeId={employeeId} canManage={can("employees.records.manage")} />
+          <ProfileScreen
+            csrfToken={session.csrfToken}
+            employeeId={employeeId}
+            canManage={can("employees.records.manage")}
+            canInvite={can("employees.invitations.create")}
+            canViewBank={can("employees.bank.view")}
+            canManageBank={can("employees.bank.manage")}
+          />
         ) : (
           <NoAccess what="employee records" />
         )}

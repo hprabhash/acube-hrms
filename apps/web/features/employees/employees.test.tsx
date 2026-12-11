@@ -348,4 +348,108 @@ describe("EmployeeProfile", () => {
     render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
     expect((await screen.findByRole("alert")).textContent).toMatch(/not found|no longer exists|can't be found/i);
   });
+
+  it("invites a person without a sign-in account and says where the email went", async () => {
+    const user = userEvent.setup();
+    let invited = 0;
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false }, { etag: '"v1"' }];
+      if (c.method === "POST" && c.url === "/employees/e-d/invitation") {
+        invited++;
+        return [202, { userId: "u1", email: "divya@acube.example", expiresAt: "2026-12-18T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canInvite />);
+    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Invitation sent to divya@acube.example\. The link works until 18 Dec 2026/);
+    expect(invited).toBe(1);
+  });
+
+  it("after an edit, an invitation shows the reloaded record (resend offered)", async () => {
+    const user = userEvent.setup();
+    let invited = false;
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: invited }, { etag: '"v9"' }];
+      if (c.method === "PATCH") return [200, { ...record, hasSignIn: false, mobilePhone: "+91 90000 00000" }, { etag: '"v2"' }];
+      if (c.method === "POST") {
+        invited = true;
+        return [202, { userId: "u1", email: "divya@acube.example", expiresAt: "2026-12-18T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage canInvite />);
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.clear(within(dialog).getByLabelText(/Mobile/));
+    await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    expect(await screen.findByRole("button", { name: "Resend invitation" })).toBeTruthy();
+  });
+
+  it("explains a refused invitation by its reason", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d" && c.method === "GET") return [200, { ...record, hasSignIn: false }, { etag: '"v1"' }];
+      if (c.method === "POST") return [409, { status: 409, code: "no_work_email" }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canInvite />);
+    await user.click(await screen.findByRole("button", { name: "Send invitation" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Add a work email/);
+  });
+
+  it("shows accounts masked, primary first, and adds one after the number is confirmed", async () => {
+    const user = userEvent.setup();
+    let posted: unknown;
+    const accounts = [
+      { id: "a1", accountHolderName: "Divya Natarajan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null },
+      { id: "a2", accountHolderName: "Divya Natarajan", accountNumberLast4: "5544", ifsc: "SBIN0000001", isPrimary: false, verifiedAt: null },
+    ];
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts" && c.method === "GET") return [200, { data: accounts }];
+      if (c.url === "/employees/e-d/bank-accounts" && c.method === "POST") {
+        posted = c.body;
+        return [201, { id: "a3", accountHolderName: "Divya N", accountNumberLast4: "4321", ifsc: "ICIC0000001", isPrimary: false, verifiedAt: null }];
+      }
+      return undefined;
+    });
+    const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank accounts" }));
+    const table = await screen.findByRole("table", { name: "Bank accounts" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]!.textContent).toMatch(/•••• 6789/);
+    expect(rows[0]!.textContent).toMatch(/Primary/);
+    expect(table.textContent).not.toMatch(/0001234567/);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(screen.getByRole("button", { name: "Add bank account" }));
+    const dialog = screen.getByRole("dialog", { name: "Add bank account" });
+    expect((within(dialog).getByLabelText("Account holder") as HTMLInputElement).value).toBe("Divya N");
+    await user.type(within(dialog).getByLabelText("Account number"), "000987654321");
+    await user.type(within(dialog).getByLabelText("Confirm account number"), "000987654320");
+    await user.type(within(dialog).getByLabelText("IFSC"), "icic0000001");
+    await user.click(within(dialog).getByRole("button", { name: "Add account" }));
+    expect(within(dialog).getByText("The account numbers don't match.")).toBeTruthy();
+    expect(posted).toBeUndefined();
+    await user.clear(within(dialog).getByLabelText("Confirm account number"));
+    await user.type(within(dialog).getByLabelText("Confirm account number"), "000987654321");
+    await user.click(within(dialog).getByRole("button", { name: "Add account" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Account ending 4321 added/);
+    expect(posted).toEqual({ accountHolderName: "Divya N", accountNumber: "000987654321", ifsc: "ICIC0000001", isPrimary: false });
+  });
+
+  it("offers the first account as primary, and hides bank accounts without the permission", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => (c.url === "/employees/e-d/bank-accounts" ? [200, { data: [] }] : undefined));
+    const { unmount } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank accounts" }));
+    await user.click(await screen.findByRole("button", { name: "Add bank account" }));
+    expect((screen.getByLabelText(/Primary account/) as HTMLInputElement).checked).toBe(true);
+    unmount();
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    await screen.findByRole("tab", { name: "Overview" });
+    expect(screen.queryByRole("tab", { name: "Bank accounts" })).toBeNull();
+  });
 });

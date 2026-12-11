@@ -3,7 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 // Employees against the real API (03-02, 01-02; HR-001 to HR-004, HR-016): a records manager
 // adds a person and gets the next employee ID, finds them in the directory (and nobody from
 // the other company), edits their details with the record's version, and schedules a new
-// position. Each project works in its own company (seeded by apitest.SeedBrowser). Synthetic
+// position, adds a bank account (masked) and sends a sign-in invitation once a work email is
+// set. Each project works in its own company (seeded by apitest.SeedBrowser). Synthetic
 // data only; names carry the project so reruns stay distinct.
 const PASSWORD = "Correct-Horse-Battery-9";
 
@@ -81,4 +82,30 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   const history = main.getByRole("table", { name: "Position history" });
   await expect(history.getByRole("row")).toHaveCount(3);
   await expect(history.getByRole("row").nth(1)).toContainText("Scheduled");
+
+  // Bank account (S6b): stored encrypted, shown masked.
+  await main.getByRole("tab", { name: "Bank accounts" }).click();
+  await expect(main.getByText("No bank account yet")).toBeVisible();
+  await main.getByRole("button", { name: "Add bank account" }).click();
+  const bank = page.getByRole("dialog", { name: "Add bank account" });
+  await bank.getByLabel("Account number", { exact: true }).fill("000123456789");
+  await bank.getByLabel("Confirm account number").fill("000123456789");
+  await bank.getByLabel("IFSC").fill("HDFC0001234");
+  await bank.getByRole("button", { name: "Add account" }).click();
+  await expect(main.getByRole("status")).toContainText("Account ending 6789 added as the primary account");
+  const accounts = main.getByRole("table", { name: "Bank accounts" });
+  await expect(accounts).toContainText("6789");
+  await expect(accounts).not.toContainText("000123456789");
+
+  // Invitation (S6b): refused without a work email, sent once one is added.
+  await main.getByRole("button", { name: "Send invitation" }).click();
+  await expect(main.getByRole("alert")).toContainText("Add a work email");
+  await main.getByRole("button", { name: "Edit details" }).click();
+  const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
+  await page.getByRole("dialog", { name: "Edit details" }).getByLabel(/Work email/).fill(email);
+  await page.getByRole("dialog", { name: "Edit details" }).getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("list", { name: "Key facts" })).toContainText(email);
+  await main.getByRole("button", { name: "Send invitation" }).click();
+  await expect(main.getByRole("status")).toContainText(`Invitation sent to ${email}`);
+  await expect(main.getByRole("button", { name: "Resend invitation" })).toBeVisible();
 });

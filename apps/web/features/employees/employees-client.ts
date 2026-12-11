@@ -11,6 +11,9 @@ export type EmployeeCreate = Schemas["EmployeeCreate"];
 export type EmployeePatch = Schemas["EmployeePatch"];
 export type Position = Schemas["Position"];
 export type PositionCreate = Schemas["PositionCreate"];
+export type BankAccount = Schemas["BankAccount"];
+export type BankAccountCreate = Schemas["BankAccountCreate"];
+export type Invitation = Schemas["Invitation"];
 export type DirectorySort = "lastName" | "-lastName" | "employeeCode" | "-employeeCode";
 
 export type DirectoryQuery = {
@@ -37,3 +40,12 @@ export const listPositions = async (api: ApiClient, employeeId: string): Promise
 };
 export const changePosition = (api: ApiClient, employeeId: string, body: PositionCreate) =>
   call<Position>(() => api.POST("/employees/{employeeId}/positions", { params: { path: { employeeId } }, body }));
+
+export const listBankAccounts = async (api: ApiClient, employeeId: string): Promise<Result<BankAccount[]>> => {
+  const r = await call<{ data: readonly BankAccount[] }>(() => api.GET("/employees/{employeeId}/bank-accounts", { params: { path: { employeeId } } }));
+  return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
+};
+export const addBankAccount = (api: ApiClient, employeeId: string, body: BankAccountCreate) =>
+  call<BankAccount>(() => api.POST("/employees/{employeeId}/bank-accounts", { params: { path: { employeeId } }, body }));
+export const inviteEmployee = (api: ApiClient, employeeId: string) =>
+  call<Invitation>(() => api.POST("/employees/{employeeId}/invitation", { params: { path: { employeeId } } }));

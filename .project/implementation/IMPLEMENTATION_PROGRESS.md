@@ -60,6 +60,13 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-11: unit 4b, bank accounts and invitations (S6b-1)
+
+- HR adds a person's bank accounts: the number is typed twice, stored encrypted, and shown only as its last four digits. Every view is recorded. Accounts are visible only within the viewer's branches, which the database enforces too (IMP-062).
+- HR sends a sign-in invitation from the profile. The account is created with the work email and linked to the record, and re-sending replaces the earlier link. Someone who already signs in, or has no work email, gets a clear refusal.
+- `pnpm demo`: Asha can add bank accounts and send invitations; the console mailer prints the invitation link.
+- Not yet: documents and uploads (S6b-2), My profile edits and my bank accounts (S6c), account changes and verification (KL-83), invitation status (KL-84).
+
 ## 2026-12-11: unit 4a, Employees (S6a)
 
 - HR sees the company directory and can search, filter (status, branch, department), sort and page it. A records manager adds a person and gets the next employee ID (IMP-061).

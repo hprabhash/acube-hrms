@@ -13,6 +13,16 @@ export function DirectoryScreen({ csrfToken, canViewRecords, canManage }: { csrf
   return <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} />;
 }
 
-export function ProfileScreen({ csrfToken, employeeId, canManage }: { csrfToken: string; employeeId: string; canManage: boolean }) {
-  return <EmployeeProfile api={useApi(csrfToken)} employeeId={employeeId} canManage={canManage} />;
+export function ProfileScreen({
+  csrfToken,
+  ...rights
+}: {
+  csrfToken: string;
+  employeeId: string;
+  canManage: boolean;
+  canInvite: boolean;
+  canViewBank: boolean;
+  canManageBank: boolean;
+}) {
+  return <EmployeeProfile api={useApi(csrfToken)} {...rights} />;
 }

@@ -327,3 +327,24 @@ There were no high findings. The reviewer confirmed:
 | 6 | Low | Moving someone to, or creating them in, a branch outside the caller's scope answers 404 (the database's ACB04) | Accepted: the database is the authority. The screen says "only branches in your scope". Same as KL-77 for grants |
 | 7 | Low | Cursor keys rely on one collation and on fixed-width employee codes | Accepted: the cursor is opaque and tied to the sort, and the code width is the company's configured format (HR-003) |
 | 8 | Low | Choosing a status also applies unsubmitted search, branch and sort edits | Accepted: a status button submits the whole filter form, as designed |
+
+## CL-S6B-1: Claude subagent security review of S6b-1 bank accounts and invitations (not independent)
+
+Run by a read-only Claude security reviewer subagent (2026-12-11), not by Codex. CX-S6B-1 is still owed.
+
+There were no critical or high findings, and no path leaks a full account number. The reviewer confirmed:
+- the ciphertext context binds the company and the row, and nothing decrypts it;
+- the policy functions cannot raise for unbound callers;
+- the column grant does not block the `updated_at` trigger;
+- issue and link share one transaction under the company lock;
+- the dialog drops the number when it closes.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | Two concurrent primary adds: the second hit the one-primary index and answered a misleading 409 "duplicate" | Fixed: a transaction-scoped advisory lock per employee serialises adds. A concurrent-add test passes three times in a row. Honest note: it also passed with the lock removed (the race window is too narrow to reproduce), so it is a smoke check, not proof |
+| 2 | Medium | The contract allows 4-digit numbers, so "last 4" can be the whole number | Accepted as KL-85: a minimum length is a bank or business rule for the owner. The contract and table both allow 4 to 34 digits |
+| 3 | Medium | Two concurrent first invitations: the second failed with the misleading `invitation_refused` | Fixed: the same per-employee lock, so the second becomes a re-issue |
+| 4 | Low | `AuditedRead` lets a cross-site top-level GET commit a view event and extend the idle time; no data leaves | Accepted: no change is possible, and the method gate is tested. Session cookies are SameSite (S2). Fetch-metadata checks belong to a platform-wide decision |
+| 5 | Low | A failed link answered 404 for a visible employee | Fixed: mapped to `invitation_refused` |
+| 6 | Low | The demoted primary has no event of its own | Accepted: audit names and fields are an approved list. `employee.bank_account_added` records the change |
+| 7 | Low | The server did not cap the holder's name | Fixed: 1 to 200 characters, as the table checks. The number and IFSC are held to the contract's patterns by the request validator |

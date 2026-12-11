@@ -12,3 +12,8 @@ func (x problem) VisitListEmployeePositionsResponse(w http.ResponseWriter) error
 func (x problem) VisitChangeEmployeePositionResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitListEmployeeBankAccountsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitAddEmployeeBankAccountResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitInviteEmployeeResponse(w http.ResponseWriter) error         { return x.Write(w) }

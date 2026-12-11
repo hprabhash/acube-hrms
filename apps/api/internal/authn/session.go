@@ -41,6 +41,13 @@ func (x problemResponse) VisitSignOutResponse(w http.ResponseWriter) error {
 //     transaction for a read, when more than half the idle window has passed.
 func (h *Handlers) withSession(ctx context.Context, mode db.Mode, limit ratelimit.Policy,
 	fn func(context.Context, db.Tx, db.Binding, string) error) error {
+	return h.bound(ctx, mode, mode == db.Write, limit, fn)
+}
+
+// bound is withSession with the CSRF check chosen by the caller: every write checks it;
+// only AuditedRead, which serves safe methods alone, commits without it.
+func (h *Handlers) bound(ctx context.Context, mode db.Mode, csrf bool, limit ratelimit.Policy,
+	fn func(context.Context, db.Tx, db.Binding, string) error) error {
 	_, r, ok := httpx.Exchange(ctx)
 	if !ok {
 		return errors.New("authn: no request exchange")
@@ -50,7 +57,7 @@ func (h *Handlers) withSession(ctx context.Context, mode db.Mode, limit ratelimi
 		// An empty cookie is stale: clear it (CX-S2W3-2).
 		return refusal{p: httpx.Unauthenticated(), clear: session.Present(r, session.Tenant)}
 	}
-	if mode == db.Write && !session.ValidCSRF(h.CSRFKey, r, tok) {
+	if csrf && !session.ValidCSRF(h.CSRFKey, r, tok) {
 		// A dead session is the one 401 whatever its CSRF header; only a live one learns that
 		// the CSRF check failed. The bind-only check changes nothing (CX-S2W3-1).
 		err := h.Tenant.Do(ctx, tok, db.Read, func(context.Context, db.Tx, db.Binding) error { return nil })

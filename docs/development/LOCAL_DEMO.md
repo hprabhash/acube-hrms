@@ -51,7 +51,9 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 - **Employees** (Asha A; People, then Employees):
   - the directory: thirteen fictional people across branches. Filter by status (try Probation or On notice), branch or department, search by name or ID, and sort;
   - Add employee: the next ID (ATS-000113 on a fresh demo) is issued on save;
-  - open a person, for example Divya Natarajan: details, contact, manager and position history. Edit details, or Change position from a later date; an earlier date is refused.
+  - open a person, for example Divya Natarajan: details, contact, manager and position history. Edit details, or Change position from a later date; an earlier date is refused;
+  - Bank accounts: add one (type the number twice; try IFSC `HDFC0001234`). Only the last four digits are shown afterwards;
+  - Send invitation: the demo's console mailer prints the link in the `pnpm demo` terminal. A person without a work email is refused until one is added.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 
 The demo data is synthetic. The 2026 holiday dates are illustrative, not a government notification. Menu items appear only for screens that are built.

@@ -86,9 +86,11 @@ var OrgAdminCodes = []string{"organization.structure.view", "organization.struct
 // AccessAdminCodes are the users and roles permissions of the browser journeys' administrator.
 var AccessAdminCodes = []string{"users.view", "users.manage", "access.roles.view", "access.roles.assign"}
 
-// EmployeeAdminCodes are the employee-record permissions of the journeys' administrator and
-// the demo's Asha (S6a).
-var EmployeeAdminCodes = []string{"employees.directory.view", "employees.records.view", "employees.records.manage"}
+// EmployeeAdminCodes are the employee-record, invitation and bank permissions of the
+// journeys' administrator and the demo's Asha (S6a, S6b). The bank codes are sensitive; the
+// test role is not two-step protected, as for the other codes (KL-79).
+var EmployeeAdminCodes = []string{"employees.directory.view", "employees.records.view", "employees.records.manage",
+	"employees.invitations.create", "employees.bank.view", "employees.bank.manage"}
 
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)

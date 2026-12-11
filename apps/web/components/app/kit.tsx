@@ -53,8 +53,8 @@ export function TabLinks({ label, tabs, current }: { label: string; tabs: { id: 
   );
 }
 
-export function StatusPill({ status }: { status: string }) {
-  const label = status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ");
+export function StatusPill({ status, label: text }: { status: string; /** Words shown instead of the status. */ label?: string }) {
+  const label = text ?? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ");
   const tone =
     status === "active" || status === "published" || status === "approved"
       ? "bg-ac-success-soft text-ac-success"

@@ -48,6 +48,9 @@ export const SESSIONS = {
       "users.manage",
       "employees.records.view",
       "employees.records.manage",
+      "employees.invitations.create",
+      "employees.bank.view",
+      "employees.bank.manage",
       "organization.settings.view",
     ].map(grant),
   },
@@ -233,6 +236,12 @@ Object.assign(LISTS, {
     joiningDate: "2026-09-02",
     exitDate: null,
     hasSignIn: true,
+  },
+  [`/api/v1/employees/${id(802)}/bank-accounts`]: {
+    data: [
+      { id: id(861), accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null },
+      { id: id(862), accountHolderName: "Meenakshi S R Venkataraghavan", accountNumberLast4: "0042", ifsc: "SBIN0000001", isPrimary: false, verifiedAt: "2026-10-01T05:00:00Z" },
+    ],
   },
   [`/api/v1/employees/${id(802)}/positions`]: {
     data: [

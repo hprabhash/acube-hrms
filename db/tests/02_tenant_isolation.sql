@@ -48,12 +48,18 @@ INSERT INTO departments (tenant_id, name) VALUES ('00000000-0000-7000-8000-00000
 UPDATE departments SET name = 'Engineering and design' WHERE id = '00000000-0000-7000-8000-0000000000a3';
 SELECT pg_temp.assert_eq((SELECT name FROM departments WHERE id = '00000000-0000-7000-8000-0000000000a3'), 'Engineering and design', 'own-company update');
 
--- A tenant A row cannot reference a tenant B row (composite foreign key).
+-- A tenant A row cannot reference a tenant B row. Since 00020 the application is refused by
+-- the bank accounts' scope policy (another company's employee is never in scope) before the
+-- composite foreign key is reached; the key itself is checked below, as the table owner.
 SELECT pg_temp.assert_fails(
   $$INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc)
     VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000b5', 'Bala B', '\x00', '1234', 'ABCD0123456')$$,
-  '23503', 'reference another tenant''s employee');
+  '42501', 'reference another tenant''s employee (application)');
 COMMIT;
+SELECT pg_temp.assert_fails(
+  $$INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc)
+    VALUES ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000b5', 'Bala B', '\x00', '1234', 'ABCD0123456')$$,
+  '23503', 'reference another tenant''s employee (composite foreign key)');
 
 SELECT pg_temp.assert_eq((SELECT first_name FROM employees WHERE id = '00000000-0000-7000-8000-0000000000b5'), 'Bala', 'tenant B employee was changed by tenant A');
 SELECT pg_temp.assert_eq((SELECT name FROM departments WHERE id = '00000000-0000-7000-8000-0000000000b3'), 'Engineering', 'tenant B department was changed by tenant A');

@@ -50,11 +50,13 @@ var FastParams = password.Params{MemoryKiB: 1024, Iterations: 1, Parallelism: 1}
 
 // Env is one API over one test database.
 type Env struct {
-	T  *testing.T
-	D  *testdb.DB
-	H  http.Handler
-	mu sync.Mutex
-	lg bytes.Buffer
+	T *testing.T
+	D *testdb.DB
+	H http.Handler
+	// Fields is the API's field cipher, for tests that check what was stored encrypted.
+	Fields *fieldcrypt.Cipher
+	mu     sync.Mutex
+	lg     bytes.Buffer
 }
 
 func (e *Env) Write(p []byte) (int, error) { e.mu.Lock(); defer e.mu.Unlock(); return e.lg.Write(p) }
@@ -96,6 +98,7 @@ func NewFor(t *testing.T, origin string) *Env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	e.Fields = fieldcrypt.New(kek)
 	log := slog.New(slog.NewJSONHandler(e, nil))
 	auth := e.D.Pool(t, testdb.Auth)
 	h := &authn.Handlers{
@@ -104,7 +107,7 @@ func NewFor(t *testing.T, origin string) *Env {
 		Signer:         signer,
 		Limiter:        ratelimit.New(bytes.Repeat([]byte{0x12}, 32), db.NewRateLimitCounter(auth)),
 		CSRFKey:        bytes.Repeat([]byte{0xef}, 32),
-		Fields:         fieldcrypt.New(kek),
+		Fields:         e.Fields,
 		PasswordParams: FastParams,
 		Log:            log,
 	}

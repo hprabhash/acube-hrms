@@ -33,6 +33,13 @@ func (m Base) Write(ctx context.Context, fn func(context.Context, db.Tx, db.Bind
 	return Translate(m.Auth.Session(ctx, db.Write, ratelimit.StandardWrite, fn))
 }
 
+// AuditedRead runs fn bound to the caller's session in a committing transaction, for a GET
+// whose contract names an audit event (standard-read limit); no CSRF token on a safe method.
+// Database refusals are translated (Translate).
+func (m Base) AuditedRead(ctx context.Context, fn func(context.Context, db.Tx, db.Binding) error) error {
+	return Translate(m.Auth.AuditedRead(ctx, ratelimit.StandardRead, fn))
+}
+
 // Need refuses with 403 unless the bound user may use code now.
 func Need(ctx context.Context, tx db.Tx, code string) error {
 	ok, err := db.HasPermission(ctx, tx, code)

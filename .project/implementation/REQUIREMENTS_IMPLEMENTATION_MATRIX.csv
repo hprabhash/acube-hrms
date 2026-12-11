@@ -39,11 +39,11 @@ HR-001,HR,Employee records,Proposed,"Partly implemented, tested","employees, emp
 HR-002,HR,Employee ID generation,Approved,"Implemented, tested","Issued by app_create_employee from the company sequence",S6a IMP-061,"employees_integration_test TestCreateAndReadEmployee; demo_integration_test","Format details remain HR-003 (blocked)"
 HR-003,HR,Employee ID format details,Blocked,Blocked (business rules),,,,
 HR-004,HR,Employee directory,Proposed,"Implemented, tested","listEmployees: company-wide, search, status/branch/department filters, keyset sort; /hr/employees",S6a IMP-061,"employees_integration_test TestDirectory; employees.test; employees-pages.spec; real-api/employees.spec",Manager picker limited to 100 (KL-81)
-HR-005,HR,Employee provisioning and invitation,Approved,Not started,,,,
+HR-005,HR,Employee provisioning and invitation,Approved,"Implemented, tested","inviteEmployee: admin_issue_invitation + admin_link_employee_user (00020); profile Send/Resend invitation",S6b-1 IMP-062,"sensitive_integration_test TestInviteEmployee; db/tests 50; employees.test; real-api/employees.spec",Invitation status not shown (KL-84)
 HR-006,HR,Onboarding pipeline,Proposed,Not started,,,,
 HR-007,HR,Onboarding payroll and tax items,Blocked,Blocked (business rules),,,,
 HR-008,HR,Self-service profile edits,Proposed,Not started,,,,
-HR-009,HR,Masked sensitive identifiers,Proposed,Not started,,,,
+HR-009,HR,Masked sensitive identifiers,Proposed,"Partly implemented, tested","Bank accounts masked to last 4; full number never answered",S6b-1 IMP-062,"sensitive_integration_test TestBankAccounts; employees.test","Statutory identifiers not yet (KL-82); account edits not in contract (KL-83)"
 HR-010,HR,Exits and clearance,Proposed,Not started,,,,
 HR-011,HR,Full and final settlement,Blocked,Blocked (business rules),,,,
 HR-012,HR,Leave encashment,Blocked,Blocked (business rules),,,,
@@ -142,7 +142,7 @@ LRN-001,LRN,Learning platforms,Proposed,Not started,,,,
 SEC-001,SEC,Tenant isolation everywhere,Approved,In place for built modules,RLS tenant policy and app.bind_session on every tenant table; API checks,All units,db/tests/02 and per-table tests; *IsPerCompany Go tests; e2e company separation,
 SEC-002,SEC,Object-level authorization,Proposed,Not started,,,,
 SEC-003,SEC,Private file storage,Proposed,Not started,,,,
-SEC-004,SEC,Encryption of sensitive fields,Proposed,Not started,,,,
+SEC-004,SEC,Encryption of sensitive fields,Proposed,"Partly implemented, tested","fieldcrypt AES-256-GCM envelope (D4): TOTP secrets, bank account numbers bound to company and row",S2 W4; S6b-1 IMP-062,"fieldcrypt_test; TestBankAccounts (row-bound context)","Cloud KMS blocked by BR-INFRA-001"
 SEC-005,SEC,No PII in logs,Proposed,Not started,,,,
 SEC-006,SEC,Synthetic data only outside production,Proposed,Not started,,,,
 SEC-007,SEC,Personal data protection compliance,Blocked,Blocked (business rules),,,,

@@ -5,7 +5,7 @@
 // the record's version and position changes from a date. The server decides and answers;
 // nothing here is optimistic.
 import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, IdCard, Mail, Phone, UserRound } from "lucide-react";
+import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Phone, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
   Busy,
@@ -25,12 +25,16 @@ import { failMessage, type Fail } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listBranches, listDepartments, listDesignations } from "@/features/organization/org-client";
 import {
+  addBankAccount,
   changePosition,
   createEmployee,
+  inviteEmployee,
+  listBankAccounts,
   getEmployee,
   listEmployees,
   listPositions,
   updateEmployee,
+  type BankAccount,
   type DirectorySort,
   type Employee,
   type EmployeeCreate,
@@ -525,19 +529,42 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment";
+type Tab = "overview" | "employment" | "bank";
 
-export function EmployeeProfile({ api, employeeId, canManage }: { api: ApiClient; employeeId: string; canManage: boolean }) {
-  const [state, reload] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
+export function EmployeeProfile({
+  api,
+  employeeId,
+  canManage,
+  canInvite = false,
+  canViewBank = false,
+  canManageBank = false,
+}: {
+  api: ApiClient;
+  employeeId: string;
+  canManage: boolean;
+  canInvite?: boolean;
+  canViewBank?: boolean;
+  canManageBank?: boolean;
+}) {
+  const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
   const [editing, setEditing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
   const [record, setRecord] = useState<{ x: Employee; etag?: string } | null>(null);
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
     { id: "employment", label: "Employment" },
+    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank accounts" }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // Reading the record again drops the copy an edit answered with, so the server's current
+  // record is shown (CL-S6A-1 #1; also after an invitation).
+  const reload = () => {
+    setRecord(null);
+    reloadRecord();
+  };
 
   if (state.kind === "loading") return <LoadingRows rows={5} label="Loading the profile" />;
   if (state.kind !== "ok")
@@ -550,6 +577,21 @@ export function EmployeeProfile({ api, employeeId, canManage }: { api: ApiClient
   const current = record && record.x.id === state.data.id ? record : { x: state.data, etag: state.etag };
   const x = current.x;
   const position = x.position;
+
+  async function sendInvitation() {
+    setMessage(null);
+    setProblem(null);
+    setInviting(true);
+    const r = await inviteEmployee(api, x.id);
+    setInviting(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      const until = formatDate(r.data.expiresAt.slice(0, 10));
+      setMessage(`Invitation sent to ${r.data.email}. The link works until ${until}; sending again replaces it.`);
+      return reload();
+    }
+    setProblem(invitationProblem(r));
+  }
 
   function keyTabs(e: KeyboardEvent) {
     const i = tabs.findIndex((t) => t.id === tab);
@@ -582,18 +624,28 @@ export function EmployeeProfile({ api, employeeId, canManage }: { api: ApiClient
               <p className="text-[13px] text-ac-muted">No position in effect today</p>
             )}
           </div>
-          {canManage && (
-            <button
-              type="button"
-              className={buttonClass}
-              onClick={() => {
-                setMessage(null);
-                setEditing(true);
-              }}
-            >
-              Edit details
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {canInvite && (
+              <button type="button" className={x.hasSignIn ? buttonClass : primaryClass} disabled={inviting} onClick={sendInvitation}>
+                <Busy busy={inviting} label="Sending…">
+                  {x.hasSignIn ? "Resend invitation" : "Send invitation"}
+                </Busy>
+              </button>
+            )}
+            {canManage && (
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => {
+                  setMessage(null);
+                  setProblem(null);
+                  setEditing(true);
+                }}
+              >
+                Edit details
+              </button>
+            )}
+          </div>
         </div>
         <ul aria-label="Key facts" className="grid gap-4 border-t border-ac-border px-5 py-4 sm:grid-cols-2 lg:grid-cols-5">
           <Fact icon={Mail} label="Work email" value={x.workEmail ?? "—"} />
@@ -632,18 +684,32 @@ export function EmployeeProfile({ api, employeeId, canManage }: { api: ApiClient
           {message}
         </p>
       )}
+      {problem && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0">
         {tab === "overview" ? (
           <Overview x={x} />
+        ) : tab === "bank" ? (
+          <BankAccounts
+            api={api}
+            employee={x}
+            canManage={canManageBank}
+            onAdded={(text) => {
+              setProblem(null);
+              setMessage(text);
+            }}
+          />
         ) : (
           <Employment
             api={api}
             employee={x}
             canManage={canManage}
             onChanged={(text) => {
-              // The record changed on the server: drop the edited copy and read it again (CL-S6A-1 #1).
-              setRecord(null);
               setMessage(text);
               reload();
             }}
@@ -697,7 +763,7 @@ function Overview({ x }: { x: Employee }) {
           Yes
         </span>
       ) : (
-        "Not yet: invite them to sign in"
+        "Not yet: send an invitation to sign in"
       ),
     ],
   ];
@@ -707,7 +773,7 @@ function Overview({ x }: { x: Employee }) {
         <h3 id="about-h" className="text-[15px] font-semibold text-ac-fg">
           Personal details
         </h3>
-        <p className="text-[13px] text-ac-muted">Bank accounts, documents and invitations arrive in the next release.</p>
+        <p className="text-[13px] text-ac-muted">Documents arrive in the next release.</p>
       </div>
       <dl className="grid gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4">
         {rows.map(([k, v]) => (
@@ -718,6 +784,175 @@ function Overview({ x }: { x: Employee }) {
         ))}
       </dl>
     </section>
+  );
+}
+
+/** Words for an invitation the server did not send. */
+function invitationProblem(f: Fail): string {
+  if (f.kind === "conflict") {
+    switch (f.code) {
+      case "no_work_email":
+        return "Add a work email before sending an invitation: Edit details, then Work email.";
+      case "already_signed_in":
+        return "This person already signs in. Nothing was sent.";
+      case "invitation_refused":
+        return "This invitation can't be sent. The work email may belong to another account, or a new account needs an invitation grant for all branches.";
+    }
+  }
+  if (f.kind === "not_found") return "This employee can't be found, or is outside your branches.";
+  return failMessage(f);
+}
+
+function BankAccounts({ api, employee, canManage, onAdded }: { api: ApiClient; employee: Employee; canManage: boolean; onAdded: (text: string) => void }) {
+  const [state, reload] = useLoad(() => listBankAccounts(api, employee.id), [api, employee.id]);
+  const [adding, setAdding] = useState(false);
+  return (
+    <section aria-labelledby="bank-h" className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
+        <div>
+          <h3 id="bank-h" className="text-[15px] font-semibold text-ac-fg">
+            Bank accounts
+          </h3>
+          <p className="text-[13px] text-ac-muted">Shown masked: the full number is stored encrypted and never displayed. Each view is recorded.</p>
+        </div>
+        {canManage && (
+          <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
+            Add bank account
+          </button>
+        )}
+      </div>
+      {state.kind === "loading" ? (
+        <div className="p-5">
+          <LoadingRows rows={2} label="Loading bank accounts" />
+        </div>
+      ) : state.kind !== "ok" ? (
+        <div className="p-5">
+          <ErrorState message={state.kind === "forbidden" ? "You can add accounts here, but viewing them needs the bank view permission." : failMessage(state)} onRetry={state.kind === "forbidden" ? undefined : reload} />
+        </div>
+      ) : state.data.length === 0 ? (
+        <div className="p-5">
+          <EmptyState title="No bank account yet">{canManage ? "Add the person's bank account." : undefined}</EmptyState>
+        </div>
+      ) : (
+        <ScrollRegion label="Bank accounts, scrollable">
+          <table aria-label="Bank accounts" className="w-full min-w-[560px] border-collapse text-[13px]">
+            <thead className="bg-ac-surface-2">
+              <tr>
+                {["Account", "Holder", "IFSC", "Status"].map((h) => (
+                  <th key={h} scope="col" className={thClass}>
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ac-border">
+              {state.data.map((a) => (
+                <tr key={a.id}>
+                  <td className={cn(tdClass, "font-mono whitespace-nowrap text-ac-fg")}>
+                    <span className="sr-only">Account ending </span>
+                    <span aria-hidden="true">•••• </span>
+                    {a.accountNumberLast4}
+                  </td>
+                  <td className={cn(tdClass, "break-words text-ac-fg")}>{a.accountHolderName}</td>
+                  <td className={cn(tdClass, "font-mono text-ac-fg")}>{a.ifsc}</td>
+                  <td className={tdClass}>
+                    <span className="flex flex-wrap gap-1.5">
+                      {a.isPrimary && <StatusPill status="active" label="Primary" />}
+                      <StatusPill status={a.verifiedAt ? "approved" : "past"} label={a.verifiedAt ? "Verified" : "Not verified"} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+      {adding && (
+        <BankDialog
+          api={api}
+          employee={employee}
+          first={state.kind === "ok" && state.data.length === 0}
+          onClose={() => setAdding(false)}
+          onDone={(a) => {
+            setAdding(false);
+            reload();
+            onAdded(`Account ending ${a.accountNumberLast4} added${a.isPrimary ? " as the primary account" : ""}.`);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function BankDialog({ api, employee, first, onClose, onDone }: { api: ApiClient; employee: Employee; first: boolean; onClose: () => void; onDone: (a: BankAccount) => void }) {
+  const [f, setF] = useState({ holder: employee.displayName, number: "", confirm: "", ifsc: "", primary: first });
+  const [errors, setErrors] = useState<Partial<Record<"holder" | "number" | "confirm" | "ifsc", string>>>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const set = (k: "holder" | "number" | "confirm" | "ifsc") => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+
+  async function submit() {
+    const number = f.number.replace(/\s+/g, "");
+    const ifsc = f.ifsc.trim().toUpperCase();
+    const e: typeof errors = {};
+    if (!f.holder.trim()) e.holder = "Enter the account holder's name.";
+    if (!/^[0-9]{4,34}$/.test(number)) e.number = "Enter 4 to 34 digits.";
+    else if (f.confirm.replace(/\s+/g, "") !== number) e.confirm = "The account numbers don't match.";
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc)) e.ifsc = "Enter an IFSC such as HDFC0001234: 4 letters, 0, then 6 letters or digits.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await addBankAccount(api, employee.id, { accountHolderName: f.holder.trim(), accountNumber: number, ifsc, isPrimary: f.primary });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid") {
+      const map: Record<string, "holder" | "number" | "ifsc"> = { accountHolderName: "holder", accountNumber: "number", ifsc: "ifsc" };
+      const labels = { holder: "Account holder", number: "Account number", ifsc: "IFSC" };
+      const next: typeof errors = {};
+      for (const [ptr, code] of Object.entries(r.fields)) if (map[ptr]) next[map[ptr]] = employeeFieldMessage(code, labels[map[ptr]]);
+      setErrors(next);
+      if (!Object.keys(next).length) setProblem(failMessage(r));
+      return;
+    }
+    setProblem(r.kind === "not_found" ? "This employee can't be found, or is outside your branches." : failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Add bank account"
+      description={`For ${employee.displayName}. The number is stored encrypted; only its last 4 digits are shown afterwards.`}
+      submitLabel="Add account"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField label="Account holder" value={f.holder} maxLength={200} onChange={set("holder")} error={errors.holder} autoComplete="off" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField label="Account number" inputMode="numeric" autoComplete="off" value={f.number} maxLength={40} onChange={set("number")} error={errors.number} />
+        <TextField
+          label="Confirm account number"
+          inputMode="numeric"
+          autoComplete="off"
+          value={f.confirm}
+          maxLength={40}
+          onChange={set("confirm")}
+          error={errors.confirm}
+          hint="Type it again"
+        />
+      </div>
+      <TextField label="IFSC" value={f.ifsc} maxLength={11} onChange={set("ifsc")} error={errors.ifsc} autoComplete="off" className="sm:max-w-[240px]" />
+      <label className="flex items-start gap-2 text-[14px] text-ac-fg">
+        <input type="checkbox" className="mt-1" checked={f.primary} onChange={(e) => setF((x) => ({ ...x, primary: e.target.checked }))} />
+        <span>
+          Primary account
+          <span className="block text-[12px] text-ac-muted">A person has one primary account. Choosing this replaces the current one.</span>
+        </span>
+      </label>
+    </FormDialog>
   );
 }
 
@@ -782,7 +1017,7 @@ function Employment({ api, employee, canManage, onChanged }: { api: ApiClient; e
                     <td className={cn(tdClass, "text-ac-fg")}>{p.designation.name}</td>
                     <td className={cn(tdClass, "text-ac-fg")}>{p.reportingManager?.displayName ?? "—"}</td>
                     <td className={tdClass}>
-                      <StatusPill status={s === "Current" ? "active" : s === "Scheduled" ? "scheduled" : "past"} />
+                      <StatusPill status={s === "Current" ? "active" : s === "Scheduled" ? "pending" : "past"} label={s} />
                     </td>
                   </tr>
                 );
