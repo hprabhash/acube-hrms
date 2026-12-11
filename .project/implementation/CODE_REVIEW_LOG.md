@@ -233,3 +233,27 @@ A read-only Claude subagent (security reviewer), not an independent Codex review
 | 7 | Low | The proxy 404s other `/api` paths and gives no sign when `ACUBE_API_INTERNAL_URL` is unset | Valid (documentation) | Comment added, and a server log line when unset |
 
 Operations note from the review: `ACUBE_TRUSTED_PROXY_CIDRS` must list the web server, or every user shares the web server's address for per-address limits. Recorded for deployment.
+
+## CX-S2W78-1: Codex review of S2 W7 and W8: NOT PERFORMED
+
+Codex is unavailable: `codex exec` on 2026-12-11 answered with a usage limit until 2026-12-12 13:40. Re-run when available.
+
+## CX-S2W78-R1: supplementary Claude subagent review of S2 W7 and W8 (not Codex)
+
+A read-only Claude subagent (security reviewer), not an independent Codex review. It reported these areas clean: the `?done=` allow-list and the absence of an open redirect, the CSRF pickup after a password change, outcome mapping against the Go handlers, the API's loopback binding, the build tag and the shutdown secret, reset-link handling, the Windows `shell: true` commands and tree kill, the landmark change, and the `mailerKey` refactor.
+
+| # | Severity | Finding | Assessment | Action |
+| --- | --- | --- | --- | --- |
+| M1 | Medium | The demo web server listened on every interface, so with the public fixture password anyone on the network could sign in | Valid | Fixed: `--hostname 127.0.0.1`; checked live: the LAN address is refused, localhost works |
+| M2 | Medium | Every 403 on removal, and every 409 on start and new codes, was read as a specific refusal | Valid | Fixed test-first: mapped by problem code (`recent_two_step_required`, `two_step_already_enabled`, `two_step_not_enabled`); other codes are errors. Red, then green |
+| M3 | Medium | Focus fell to the page after a row was removed, and when the new-codes confirmation opened | Valid | Fixed test-first: focus moves to the section heading, and to "Generate new codes". Red, then green |
+| M4 | Medium | The success message was inserted with its live region, so screen readers might not announce it; "Copied" was not announced | Valid | Fixed test-first: one polite live region from the first render, and the reload message is set after mount; "Copied" is in a polite live span. Red, then green |
+| M5 | Medium | The demo could leave its database behind: Ctrl+C during setup, a mailer holding connections when serving fails, POSIX kills reaching only the wrapper, and a shutdown call with no timeout | Valid | Fixed: the interrupt is caught before the database exists; the mailer stops in a cleanup that runs before the drop; process-group kill off Windows; 3-second timeout. The Windows Ctrl+C path stays unverified (KL-61), and the POSIX path was not run here |
+| L1 | Low | The password form was live again between success and reload | Valid | Fixed test-first: it stays busy on success (also for removal) |
+| L2 | Low | A password typed for removal lingered after switching to the code method | Valid | Fixed test-first: switching clears both fields |
+| L3 | Low | After a limit or server error, focus stays on the now-enabled button's place, not the error | Partly valid: the error is a `role=alert` and is announced | KL-66 |
+| L4 | Low | "Sign out Chrome on Windows" repeats, and "Forget trusted browser N" renumbers | Valid | Fixed test-first: names carry the sign-in or trusted date, and so does the announcement |
+| L5 | Low | An inline `onSignedOut` would reload the lists if the wrapper ever gained state | Valid | Fixed: a module-level function |
+| L6 | Low | A time limit of zero or less ended the demo at once | Valid | Fixed: refused |
+| L7 | Low | The launcher dropped a final line without a newline | Valid (theoretical) | Fixed: flushed on end |
+| — | Note | The launcher repeats the fixture password from the test code | Accepted: a comment names the source; the demo check signs in with it | No change |

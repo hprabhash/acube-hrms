@@ -123,3 +123,9 @@ Requirement → source → implementation → tests → review → status. A row
 | Reset token kept out of logs, Referer and history | AUTH-009 | fragment link; read once; `no-referrer` | `password-reset-forms.test.tsx`; `password-reset-client.test.tsx`; real-API journey |
 | No open redirect after sign-in | ASVS 5.1.5 | fixed `/` destination | `sign-in-form.test.tsx` |
 | Sign-out uses the session's CSRF token | ADR-007 CSRF | `user-menu.tsx` | `app-sidebar.test.tsx`; `auth-client.test.ts` |
+| Own sessions and trusted browsers on screen; nothing optimistic | AUTH-014; BR-SEC-001; design rule 0.5 | `features/security/security-settings.tsx`, `security-client.ts` | `security-settings.test.tsx`; `security-client.test.ts`; `e2e/real-api/security.spec.ts` |
+| Password change on screen re-authenticates; the new session is picked up | ADR-007 #4; D10 | inline form; reload after 204 | `security-settings.test.tsx`; real-API journey (wrong current password refused, new password signs in) |
+| Enrolment key and recovery codes shown once, never kept | AUTH-011; design rule 0.7 | view state cleared on every step change; nothing stored | `security-settings.test.tsx`; real-API journey |
+| Two-step removal on screen needs re-authentication | ADR-007 #4; SC-CRED-3 | `removeTotp` with password or code | `security-settings.test.tsx`; real-API journey (wrong password refused) |
+| Reload message cannot carry content | ASVS 5.3 | `doneNotice` shows text only for three known values | `done-notice.test.ts` |
+| Demo credentials and keys never reach a build | secrets policy (D5) | demo only in `integration`-tagged test files; loopback only; shutdown secret | `TestDemoConsoleSender`; `TestDemoResetLinkWorks`; end-to-end demo run (evidence S2 W7) |

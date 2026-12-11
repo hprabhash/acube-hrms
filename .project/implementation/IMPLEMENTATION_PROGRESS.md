@@ -40,3 +40,9 @@
 - W4b is served (IMP-052): enrolment, removal with re-authentication, recovery-code regeneration and trusted-browser management, with migration 00014. One owner decision is pending: the `removeTotp` request body is a breaking contract change (KL-52). Codex is unavailable until 2026-12-12; a Claude subagent review was run in its place and logged as such.
 - W5 is served (IMP-053): password reset request and confirm, password change with re-authentication, and listing and revoking my sessions, with migration 00015 (BR-SEC-001 on reset). Codex unavailable; a supplementary Claude review found the missing password-rule checks, fixed test-first.
 - W6 is done (IMP-054): web sign-in with two-step, password reset by link, and sign-out, forwarded same-origin to the Go API. Browser journeys run against the real API (KL-37 partly closed). Codex unavailable; a supplementary Claude review found two Medium bugs (reset token under StrictMode, lost focus), fixed test-first. S2 W1–W6 are complete pending owner decisions (KL-51, KL-52, KL-53) and the owed Codex reviews.
+
+## 2026-12-11: slice 2, units W7 and W8
+
+- The owner asked whether everything was ready for testing and to continue. W7 adds `pnpm demo`: the real API and the web app over temporary synthetic data, with reset links printed to the terminal (IMP-055). W8 adds My profile · Security: sessions, trusted browsers, password change and two-step settings, with browser journeys against the real API that close KL-58 (IMP-056).
+- Codex is still unavailable (usage limit until 2026-12-12 13:40), so CX-S2W7/8-1 is not performed; a supplementary Claude review is logged as such.
+- Still open for the owner: KL-51, KL-52, KL-53, and the Codex reviews owed for W4-3, W4b, W5, W6, W7 and W8.

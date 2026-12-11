@@ -530,3 +530,24 @@ P09 review fixes (CX-P09-3):
 | Journeys against the real Go API (KL-37) | `npx playwright test -c playwright.real-api.config.ts` | 8 of 8 (desktop-light and mobile-dark): sign-in by employee ID and by email, HttpOnly Secure session cookie that page script cannot read, signed-in redirect from sign-in, sign-out, generic refusal, generic reset confirmation, dead reset link with the fragment removed. The test database count was the same before and after (9 leftovers from earlier interrupted runs, untouched) |
 | API | `go test ./...`; `go test -tags integration -p 1 ./internal/authn` | passed |
 | Gates | `bash scripts/quality.sh fast`; `pnpm lint`; `pnpm check-types` | passed |
+
+## S2 W7: local demo (IMP-055), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Console sender and reset link, red then green | `go test -tags integration ./internal/authn -run TestDemo` | red: `consoleSender` undefined; then green. `TestDemoResetLinkWorks` sends a reset through the real outbox mailer, reads the printed link, confirms it (204) and signs in with the new password |
+| Demo end to end | `pnpm demo` (scripted) | API and production web build start; through `http://localhost:3000`: sign-in 200, reset request 202, the link printed as `>>> [demo email]`, confirm 204, sign-in with the new password 200, signed-out `/me/profile/security` redirects to sign-in. The LAN address is refused (web on loopback). Shutdown: `TestServeDemo` PASS, test databases 10 → 9, ports 3000 and 3298 released |
+| Ctrl+C in a Windows console | — | not exercised by a script (KL-61) |
+
+## S2 W8: My profile · Security (IMP-056), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Security client, red then green | `npx vitest run features/security` | red: module missing; then 45 of 45 (shared 401, 429, 500 and network outcomes for every call; problem-code mapping) |
+| Format helpers, red then green | same | red: module missing; then 14 of 14 |
+| Screen behaviour, red then green | `features/security/security-settings.test.tsx` | red: module missing; then green. The focus test was checked by mutation (removing the focus line fails it) |
+| Review fixes (CX-S2W78-R1 M2, M3, M4, L1, L2, L4) | `npx vitest run` | 11 tests red, then green; web total 158 of 158 |
+| One main landmark | `e2e/checks.ts` | red on the existing dashboard (two `main`), then green after `SidebarInset` became a `div` |
+| Layout and accessibility, 6 viewports and themes | `npx playwright test` | 66 passed, 12 skipped (existing narrow-viewport skips). A dark-theme contrast failure on the danger button was found and fixed. Screenshots in `evidence/s2w8/` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 12 of 12, including sign out of a second browser, a wrong current password refused, password change and restore, two-step on with a real TOTP code, new codes, sign-in with a code, a wrong password refused, and removal (closes KL-58) |
+| Gates | `go vet` (both tags); `go test ./...`; `go test -tags integration -p 1 ./...` (authn re-run after the review fixes); `bash scripts/quality.sh fast`; `pnpm lint`; `pnpm check-types` | all passed |
