@@ -1199,3 +1199,43 @@ Serves the 15 leave operations (settings, types, my balances, day count, my requ
 5. **Notifications.** None. The notification catalogue holds security types only, and inventing a leave type is out of scope; people see decisions on Leave and in Approvals (KL-92).
 6. **Web.** Leave: balances in the header card, My requests with status filters and Cancel, and Apply leave with a live day count, the holidays left out and the balance after (this year only). The design's drawer is a dialog here, as for other forms. Approvals: a Leave tab with the count, inline Approve, Reject with a required reason. Leave policy: leave types, weekly offs and requests in the holder's branches. Profile: a Leave tab with balances by year, adjustments and Adjust balance.
 7. **Demo (illustrative).** Leave types CL 12, SL 12, EL 15 and unlimited LOP; Priya Venkatesh (ATS-000107) signs in and approves Asha's leave; Arjun, Meena and Farhan sign in as employees; five requests in each state and one adjustment. The journeys' administrator and Asha hold `leave.view`, `leave.manage` and `approvals.decide` for all branches.
+
+
+## IMP-067 — S9: attendance, check-in and corrections (2026-12-11); PROVISIONAL DEFAULT under the autonomy directive
+
+Serves nine attendance operations: today, check in or out, my month, an employee's month, my corrections, request a correction, cancel it, the corrections list, and one correction. The web gains Attendance (`/attendance`), Attendance corrections (`/hr/attendance`), an Attendance tab on an employee's profile, and an Attendance corrections tab in Approvals. Attendance was blocked by BR-ATT-001, BR-APR-001 and BR-DATA-001. Under the owner's directive of 2026-12-11 the parts below are **provisional defaults**, listed in `BUSINESS_RULE_DECISIONS.md`. The parts that need a rule stay blocked: geofence and location (ATT-002, BR-DATA-001), shifts, grace period, late marks and the half-day threshold (ATT-004, BR-ATT-001), devices (ATT-006), and work from home (ATT-007). None is an approved rule.
+
+1. **Permissions (DEFAULT, provisional names).**
+   - `attendance.view` (role matrix row "Attendance: own punches and corrections", V t and V a) and `attendance.manage` (row "Attendance rules"; reserved for the rules, and accepted for reads).
+   - Default grants: `hr` uses both; `payroll` uses `attendance.view`; `org_admin` may assign both. Existing system roles are backfilled.
+   - A reporting manager reads their direct reports' months and corrections without a code. Branch scope follows IMP-064.
+2. **Punches (DEFAULT).**
+   - Web only, with no location. The database stamps the time (now) and the company's date. The application role cannot set the time, date or source (column grants).
+   - Within a company date, check-in and check-out alternate. The trigger refuses a repeat, and the API answers 409 `already_checked_in` or `not_checked_in` under a per-employee advisory lock.
+   - Punches are never changed or deleted. A shift across midnight splits over two dates (KL-93).
+3. **A day (facts only).**
+   - Worked minutes add each check-in to the next check-out.
+   - Kinds, in order: worked (punches or an approved correction), holiday, weekly off (leave settings), approved full-day leave, upcoming (today or later), no record.
+   - No late, early, half-day or absent marks.
+4. **Corrections (DEFAULT, BR-APR-001 open).**
+   - A check-in and a check-out time in 15-minute steps (the design's drawer), check-out after check-in.
+   - The day is today or up to 60 days back. The 60 days is a DEFAULT; the design names no limit.
+   - One pending correction a day.
+   - It goes to the same approver as leave (`app.leave_approver`); request type `attendance.correction`. Once approved, its times replace the day's punches for hours.
+   - The employee cancels while pending. The database lets a correction leave `pending` once (`guard_correction_status`).
+   - Deciding uses the approvals engine (`settleSubject` and `lockSubject` dispatch by type).
+   - An approved correction is the day's record: its times set the day's hours, and punches made later on that day are listed but not counted (CL-S9-1 #2).
+   - Any day from joining is correctable, including holidays, weekly offs and leave days, because people sometimes work on them. A correction approved on a leave day makes the day "worked" (CL-S9-1 #5).
+   - The month shows approved leave to every reader of the punches, through `app.attendance_leave_days`, including holders of an attendance code without a leave code (CL-S9-1 #1).
+5. **Audit.** `attendance.punched`, `attendance.correction_requested`, `attendance.correction_cancelled`, and the existing `approval.step_decided`. No notifications (KL-92).
+6. **Web.**
+   - Attendance: a Today card with Check in or Check out; the month's facts (days worked, on leave, no record, average day); a month calendar whose day buttons are named by their visible words (WCAG 2.5.3); the day's punches with Request correction; My corrections with Cancel.
+   - HR: corrections by status, with Show more, and decisions made by the approver in Approvals.
+   - Profile: the person's month, read-only.
+   - Approvals: one tab per request type.
+   - The profile's tab row now scrolls sideways on narrow screens (a sixth tab overflowed on mobile).
+7. **Demo (illustrative).**
+   - Three weeks of punches before today for Asha, Arjun, Meena and Farhan, skipping weekends and published holidays.
+   - Asha has one working day without punches and a pending correction for it, which Priya decides.
+   - Arjun's pending correction waits for Asha.
+   - The journeys' administrator and Asha hold both attendance codes for all branches.

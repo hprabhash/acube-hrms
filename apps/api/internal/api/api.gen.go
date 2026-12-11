@@ -101,6 +101,36 @@ func (e ApprovalStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for AttendanceDayKind.
+const (
+	AttendanceDayKindHoliday   AttendanceDayKind = "holiday"
+	AttendanceDayKindLeave     AttendanceDayKind = "leave"
+	AttendanceDayKindNoRecord  AttendanceDayKind = "no_record"
+	AttendanceDayKindUpcoming  AttendanceDayKind = "upcoming"
+	AttendanceDayKindWeeklyOff AttendanceDayKind = "weekly_off"
+	AttendanceDayKindWorked    AttendanceDayKind = "worked"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceDayKind enum.
+func (e AttendanceDayKind) Valid() bool {
+	switch e {
+	case AttendanceDayKindHoliday:
+		return true
+	case AttendanceDayKindLeave:
+		return true
+	case AttendanceDayKindNoRecord:
+		return true
+	case AttendanceDayKindUpcoming:
+		return true
+	case AttendanceDayKindWeeklyOff:
+		return true
+	case AttendanceDayKindWorked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditEventActorType.
 const (
 	Platform AuditEventActorType = "platform"
@@ -116,6 +146,48 @@ func (e AuditEventActorType) Valid() bool {
 	case System:
 		return true
 	case User:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CorrectionStatus.
+const (
+	CorrectionStatusApproved  CorrectionStatus = "approved"
+	CorrectionStatusCancelled CorrectionStatus = "cancelled"
+	CorrectionStatusPending   CorrectionStatus = "pending"
+	CorrectionStatusRejected  CorrectionStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the CorrectionStatus enum.
+func (e CorrectionStatus) Valid() bool {
+	switch e {
+	case CorrectionStatusApproved:
+		return true
+	case CorrectionStatusCancelled:
+		return true
+	case CorrectionStatusPending:
+		return true
+	case CorrectionStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DayCorrection.
+const (
+	DayCorrectionApproved DayCorrection = "approved"
+	DayCorrectionPending  DayCorrection = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DayCorrection enum.
+func (e DayCorrection) Valid() bool {
+	switch e {
+	case DayCorrectionApproved:
+		return true
+	case DayCorrectionPending:
 		return true
 	default:
 		return false
@@ -467,6 +539,57 @@ func (e ProjectStatus) Valid() bool {
 	case ProjectStatusClosed:
 		return true
 	case ProjectStatusOnHold:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PunchDirection.
+const (
+	PunchDirectionIn  PunchDirection = "in"
+	PunchDirectionOut PunchDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the PunchDirection enum.
+func (e PunchDirection) Valid() bool {
+	switch e {
+	case PunchDirectionIn:
+		return true
+	case PunchDirectionOut:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PunchSource.
+const (
+	Web PunchSource = "web"
+)
+
+// Valid indicates whether the value is a known member of the PunchSource enum.
+func (e PunchSource) Valid() bool {
+	switch e {
+	case Web:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PunchCreateDirection.
+const (
+	PunchCreateDirectionIn  PunchCreateDirection = "in"
+	PunchCreateDirectionOut PunchCreateDirection = "out"
+)
+
+// Valid indicates whether the value is a known member of the PunchCreateDirection enum.
+func (e PunchCreateDirection) Valid() bool {
+	switch e {
+	case PunchCreateDirectionIn:
+		return true
+	case PunchCreateDirectionOut:
 		return true
 	default:
 		return false
@@ -895,6 +1018,35 @@ type AssignmentRateList struct {
 	Data []AssignmentRate `json:"data"`
 }
 
+// AttendanceDay defines model for AttendanceDay.
+type AttendanceDay struct {
+	// Correction A pending or approved correction for the day.
+	Correction *DayCorrection     `json:"correction"`
+	Date       openapi_types.Date `json:"date"`
+	FirstIn    *time.Time         `json:"firstIn"`
+	Holiday    *string            `json:"holiday"`
+
+	// Kind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No late or absent marks (BR-ATT-001 open).
+	Kind    AttendanceDayKind `json:"kind"`
+	LastOut *time.Time        `json:"lastOut"`
+
+	// Leave The name of approved leave on the day, if any (a half day too).
+	Leave   *string `json:"leave"`
+	Punches []Punch `json:"punches"`
+
+	// WorkedMinutes Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches.
+	WorkedMinutes int `json:"workedMinutes"`
+}
+
+// AttendanceDayKind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No late or absent marks (BR-ATT-001 open).
+type AttendanceDayKind string
+
+// AttendanceMonth defines model for AttendanceMonth.
+type AttendanceMonth struct {
+	Data  []AttendanceDay `json:"data"`
+	Month string          `json:"month"`
+}
+
 // AuditEvent defines model for AuditEvent.
 type AuditEvent struct {
 	Action string `json:"action"`
@@ -1024,6 +1176,51 @@ type ClientPatch struct {
 	Name   *string       `json:"name,omitempty"`
 	Status *ActiveStatus `json:"status,omitempty"`
 }
+
+// Correction defines model for Correction.
+type Correction struct {
+	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
+
+	// CheckIn A time of day in the company's time zone, 24-hour `HH:MM`.
+	CheckIn LocalTime `json:"checkIn"`
+
+	// CheckOut A time of day in the company's time zone, 24-hour `HH:MM`.
+	CheckOut        LocalTime `json:"checkOut"`
+	CreatedAt       time.Time `json:"createdAt"`
+	DecisionComment *string   `json:"decisionComment"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef          `json:"employee"`
+	Id       openapi_types.UUID `json:"id"`
+	Reason   string             `json:"reason"`
+	Status   CorrectionStatus   `json:"status"`
+	WorkDate openapi_types.Date `json:"workDate"`
+}
+
+// CorrectionCreate defines model for CorrectionCreate.
+type CorrectionCreate struct {
+	// CheckIn A time of day in the company's time zone, 24-hour `HH:MM`.
+	CheckIn LocalTime `json:"checkIn"`
+
+	// CheckOut A time of day in the company's time zone, 24-hour `HH:MM`.
+	CheckOut LocalTime `json:"checkOut"`
+	Reason   string    `json:"reason"`
+
+	// WorkDate A past or today's date, at most 60 days back (IMP-067 DEFAULT).
+	WorkDate openapi_types.Date `json:"workDate"`
+}
+
+// CorrectionPage defines model for CorrectionPage.
+type CorrectionPage struct {
+	Data []Correction `json:"data"`
+	Page PageInfo     `json:"page"`
+}
+
+// CorrectionStatus defines model for CorrectionStatus.
+type CorrectionStatus string
+
+// DayCorrection defines model for DayCorrection.
+type DayCorrection string
 
 // DayCount defines model for DayCount.
 type DayCount struct {
@@ -1513,6 +1710,9 @@ type LeaveTypeRef struct {
 	Paid bool               `json:"paid"`
 }
 
+// LocalTime A time of day in the company's time zone, 24-hour `HH:MM`.
+type LocalTime = string
+
 // MissingRate defines model for MissingRate.
 type MissingRate struct {
 	AssignmentId openapi_types.UUID `json:"assignmentId"`
@@ -1923,6 +2123,30 @@ type ProjectRateList struct {
 // ProjectStatus Approved by the owner on 2026-12-05.
 type ProjectStatus string
 
+// Punch defines model for Punch.
+type Punch struct {
+	Direction PunchDirection     `json:"direction"`
+	Id        openapi_types.UUID `json:"id"`
+	PunchedAt time.Time          `json:"punchedAt"`
+
+	// Source Where the punch came from. Only the web today (IMP-067).
+	Source PunchSource `json:"source"`
+}
+
+// PunchDirection defines model for Punch.Direction.
+type PunchDirection string
+
+// PunchSource Where the punch came from. Only the web today (IMP-067).
+type PunchSource string
+
+// PunchCreate defines model for PunchCreate.
+type PunchCreate struct {
+	Direction PunchCreateDirection `json:"direction"`
+}
+
+// PunchCreateDirection defines model for PunchCreate.Direction.
+type PunchCreateDirection string
+
 // ReauthRequest Proves the caller again before a sensitive change (ADR-007 re-authentication).
 type ReauthRequest struct {
 	// CurrentPassword Required when `method` is `password`.
@@ -2086,6 +2310,16 @@ type TenantPage struct {
 type TenantStatusChange struct {
 	// Reason Recorded in the platform audit log.
 	Reason string `json:"reason"`
+}
+
+// Today defines model for Today.
+type Today struct {
+	// CheckedIn Whether the last punch today is a check-in.
+	CheckedIn bool `json:"checkedIn"`
+
+	// Date Today in the company's time zone.
+	Date    openapi_types.Date `json:"date"`
+	Punches []Punch            `json:"punches"`
 }
 
 // TotpConfirmRequest defines model for TotpConfirmRequest.
@@ -2283,6 +2517,18 @@ type ListApprovalInboxParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAttendanceCorrectionsParams defines parameters for ListAttendanceCorrections.
+type ListAttendanceCorrectionsParams struct {
+	Team   *bool             `form:"team,omitempty" json:"team,omitempty"`
+	Status *CorrectionStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Cursor Opaque cursor from `page.nextCursor`.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListAuditEventsParams defines parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
 	From        *time.Time          `form:"from,omitempty" json:"from,omitempty"`
@@ -2425,6 +2671,12 @@ type UpdateEmployeeParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListEmployeeAttendanceDaysParams defines parameters for ListEmployeeAttendanceDays.
+type ListEmployeeAttendanceDaysParams struct {
+	// Month The month, `YYYY-MM`. Default the current month in the company's time zone.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
+}
+
 // AddEmployeeBankAccountParams defines parameters for AddEmployeeBankAccount.
 type AddEmployeeBankAccountParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
@@ -2528,6 +2780,33 @@ type ListMyAssignmentsParams struct {
 
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMyAttendanceCorrectionsParams defines parameters for ListMyAttendanceCorrections.
+type ListMyAttendanceCorrectionsParams struct {
+	// Cursor Opaque cursor from `page.nextCursor`.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// RequestAttendanceCorrectionParams defines parameters for RequestAttendanceCorrection.
+type RequestAttendanceCorrectionParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListMyAttendanceDaysParams defines parameters for ListMyAttendanceDays.
+type ListMyAttendanceDaysParams struct {
+	// Month The month, `YYYY-MM`. Default the current month in the company's time zone.
+	Month *string `form:"month,omitempty" json:"month,omitempty"`
+}
+
+// PunchMyAttendanceParams defines parameters for PunchMyAttendance.
+type PunchMyAttendanceParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListMyHolidaysParams defines parameters for ListMyHolidays.
@@ -2781,6 +3060,12 @@ type UpdateLeaveTypeJSONRequestBody = LeaveTypePatch
 // UpdateLeaveSettingsJSONRequestBody defines body for UpdateLeaveSettings for application/json ContentType.
 type UpdateLeaveSettingsJSONRequestBody = LeaveSettingsUpdate
 
+// RequestAttendanceCorrectionJSONRequestBody defines body for RequestAttendanceCorrection for application/json ContentType.
+type RequestAttendanceCorrectionJSONRequestBody = CorrectionCreate
+
+// PunchMyAttendanceJSONRequestBody defines body for PunchMyAttendance for application/json ContentType.
+type PunchMyAttendanceJSONRequestBody = PunchCreate
+
 // ApplyForLeaveJSONRequestBody defines body for ApplyForLeave for application/json ContentType.
 type ApplyForLeaveJSONRequestBody = LeaveRequestCreate
 
@@ -2950,6 +3235,12 @@ type ServerInterface interface {
 	// DecideApprovalStep Approve or reject a step
 	// (POST /approvals/requests/{requestId}/steps/{stepId}/decision)
 	DecideApprovalStep(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID, stepId openapi_types.UUID)
+	// ListAttendanceCorrections Attendance corrections
+	// (GET /attendance/corrections)
+	ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListAttendanceCorrectionsParams)
+	// GetAttendanceCorrection An attendance correction
+	// (GET /attendance/corrections/{correctionId})
+	GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
@@ -3037,6 +3328,9 @@ type ServerInterface interface {
 	// UpdateEmployee Change an employee record
 	// (PATCH /employees/{employeeId})
 	UpdateEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params UpdateEmployeeParams)
+	// ListEmployeeAttendanceDays An employee's attendance for a month
+	// (GET /employees/{employeeId}/attendance/days)
+	ListEmployeeAttendanceDays(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ListEmployeeAttendanceDaysParams)
 	// ListEmployeeBankAccounts Bank accounts (masked)
 	// (GET /employees/{employeeId}/bank-accounts)
 	ListEmployeeBankAccounts(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
@@ -3112,6 +3406,24 @@ type ServerInterface interface {
 	// ListMyAssignments My projects
 	// (GET /me/assignments)
 	ListMyAssignments(w http.ResponseWriter, r *http.Request, params ListMyAssignmentsParams)
+	// ListMyAttendanceCorrections My attendance corrections
+	// (GET /me/attendance/corrections)
+	ListMyAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListMyAttendanceCorrectionsParams)
+	// RequestAttendanceCorrection Request a correction
+	// (POST /me/attendance/corrections)
+	RequestAttendanceCorrection(w http.ResponseWriter, r *http.Request, params RequestAttendanceCorrectionParams)
+	// CancelMyAttendanceCorrection Cancel my correction
+	// (POST /me/attendance/corrections/{correctionId}/cancel)
+	CancelMyAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID)
+	// ListMyAttendanceDays My attendance for a month
+	// (GET /me/attendance/days)
+	ListMyAttendanceDays(w http.ResponseWriter, r *http.Request, params ListMyAttendanceDaysParams)
+	// PunchMyAttendance Check in or out
+	// (POST /me/attendance/punches)
+	PunchMyAttendance(w http.ResponseWriter, r *http.Request, params PunchMyAttendanceParams)
+	// GetMyAttendanceToday My attendance today
+	// (GET /me/attendance/today)
+	GetMyAttendanceToday(w http.ResponseWriter, r *http.Request)
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(w http.ResponseWriter, r *http.Request)
@@ -3306,6 +3618,18 @@ func (_ Unimplemented) DecideApprovalStep(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListAttendanceCorrections Attendance corrections
+// (GET /attendance/corrections)
+func (_ Unimplemented) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListAttendanceCorrectionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAttendanceCorrection An attendance correction
+// (GET /attendance/corrections/{correctionId})
+func (_ Unimplemented) GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListAuditEvents Audit log
 // (GET /audit-events)
 func (_ Unimplemented) ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams) {
@@ -3480,6 +3804,12 @@ func (_ Unimplemented) UpdateEmployee(w http.ResponseWriter, r *http.Request, em
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListEmployeeAttendanceDays An employee's attendance for a month
+// (GET /employees/{employeeId}/attendance/days)
+func (_ Unimplemented) ListEmployeeAttendanceDays(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ListEmployeeAttendanceDaysParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListEmployeeBankAccounts Bank accounts (masked)
 // (GET /employees/{employeeId}/bank-accounts)
 func (_ Unimplemented) ListEmployeeBankAccounts(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
@@ -3627,6 +3957,42 @@ func (_ Unimplemented) UpdateLeaveSettings(w http.ResponseWriter, r *http.Reques
 // ListMyAssignments My projects
 // (GET /me/assignments)
 func (_ Unimplemented) ListMyAssignments(w http.ResponseWriter, r *http.Request, params ListMyAssignmentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyAttendanceCorrections My attendance corrections
+// (GET /me/attendance/corrections)
+func (_ Unimplemented) ListMyAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListMyAttendanceCorrectionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestAttendanceCorrection Request a correction
+// (POST /me/attendance/corrections)
+func (_ Unimplemented) RequestAttendanceCorrection(w http.ResponseWriter, r *http.Request, params RequestAttendanceCorrectionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyAttendanceCorrection Cancel my correction
+// (POST /me/attendance/corrections/{correctionId}/cancel)
+func (_ Unimplemented) CancelMyAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyAttendanceDays My attendance for a month
+// (GET /me/attendance/days)
+func (_ Unimplemented) ListMyAttendanceDays(w http.ResponseWriter, r *http.Request, params ListMyAttendanceDaysParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PunchMyAttendance Check in or out
+// (POST /me/attendance/punches)
+func (_ Unimplemented) PunchMyAttendance(w http.ResponseWriter, r *http.Request, params PunchMyAttendanceParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyAttendanceToday My attendance today
+// (GET /me/attendance/today)
+func (_ Unimplemented) GetMyAttendanceToday(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -4079,6 +4445,104 @@ func (siw *ServerInterfaceWrapper) DecideApprovalStep(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DecideApprovalStep(w, r, requestId, stepId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAttendanceCorrections operation middleware
+func (siw *ServerInterfaceWrapper) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAttendanceCorrectionsParams
+
+	// ------------- Optional query parameter "team" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team", r.URL.Query(), &params.Team, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAttendanceCorrections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAttendanceCorrection operation middleware
+func (siw *ServerInterfaceWrapper) GetAttendanceCorrection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "correctionId" -------------
+	var correctionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "correctionId", chi.URLParam(r, "correctionId"), &correctionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "correctionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAttendanceCorrection(w, r, correctionId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5235,6 +5699,48 @@ func (siw *ServerInterfaceWrapper) UpdateEmployee(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListEmployeeAttendanceDays operation middleware
+func (siw *ServerInterfaceWrapper) ListEmployeeAttendanceDays(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListEmployeeAttendanceDaysParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEmployeeAttendanceDays(w, r, employeeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListEmployeeBankAccounts operation middleware
 func (siw *ServerInterfaceWrapper) ListEmployeeBankAccounts(w http.ResponseWriter, r *http.Request) {
 
@@ -6208,6 +6714,207 @@ func (siw *ServerInterfaceWrapper) ListMyAssignments(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyAssignments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyAttendanceCorrections operation middleware
+func (siw *ServerInterfaceWrapper) ListMyAttendanceCorrections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyAttendanceCorrectionsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyAttendanceCorrections(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestAttendanceCorrection operation middleware
+func (siw *ServerInterfaceWrapper) RequestAttendanceCorrection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestAttendanceCorrectionParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestAttendanceCorrection(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyAttendanceCorrection operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyAttendanceCorrection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "correctionId" -------------
+	var correctionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "correctionId", chi.URLParam(r, "correctionId"), &correctionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "correctionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyAttendanceCorrection(w, r, correctionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyAttendanceDays operation middleware
+func (siw *ServerInterfaceWrapper) ListMyAttendanceDays(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyAttendanceDaysParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyAttendanceDays(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PunchMyAttendance operation middleware
+func (siw *ServerInterfaceWrapper) PunchMyAttendance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PunchMyAttendanceParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PunchMyAttendance(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyAttendanceToday operation middleware
+func (siw *ServerInterfaceWrapper) GetMyAttendanceToday(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyAttendanceToday(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8372,6 +9079,33 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/employees/{employeeId}/leave/adjustments", wrapper.AdjustLeaveBalance)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/attendance/today", wrapper.GetMyAttendanceToday)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/attendance/punches", wrapper.PunchMyAttendance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/attendance/days", wrapper.ListMyAttendanceDays)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/attendance/corrections", wrapper.ListMyAttendanceCorrections)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/attendance/corrections", wrapper.RequestAttendanceCorrection)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/attendance/corrections/{correctionId}/cancel", wrapper.CancelMyAttendanceCorrection)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/corrections", wrapper.ListAttendanceCorrections)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/corrections/{correctionId}", wrapper.GetAttendanceCorrection)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employees/{employeeId}/attendance/days", wrapper.ListEmployeeAttendanceDays)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/clients", wrapper.ListClients)
 	})
 	r.Group(func(r chi.Router) {
@@ -9089,6 +9823,365 @@ type DecideApprovalStepdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DecideApprovalStepdefaultApplicationProblemPlusJSONResponse) VisitDecideApprovalStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceCorrectionsRequestObject struct {
+	Params ListAttendanceCorrectionsParams
+}
+
+type ListAttendanceCorrectionsResponseObject interface {
+	VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error
+}
+
+type ListAttendanceCorrections200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListAttendanceCorrections200JSONResponse struct {
+	Body    CorrectionPage
+	Headers ListAttendanceCorrections200ResponseHeaders
+}
+
+func (response ListAttendanceCorrections200JSONResponse) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceCorrections401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceCorrections401ApplicationProblemPlusJSONResponse) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceCorrections403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceCorrections403ApplicationProblemPlusJSONResponse) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceCorrections422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceCorrections422ApplicationProblemPlusJSONResponse) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceCorrections429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceCorrections429ApplicationProblemPlusJSONResponse) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceCorrectionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListAttendanceCorrectionsdefaultApplicationProblemPlusJSONResponse) VisitListAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceCorrectionRequestObject struct {
+	CorrectionId openapi_types.UUID `json:"correctionId"`
+}
+
+type GetAttendanceCorrectionResponseObject interface {
+	VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error
+}
+
+type GetAttendanceCorrection200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetAttendanceCorrection200JSONResponse struct {
+	Body    Correction
+	Headers GetAttendanceCorrection200ResponseHeaders
+}
+
+func (response GetAttendanceCorrection200JSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceCorrection401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendanceCorrection401ApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceCorrection404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendanceCorrection404ApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceCorrection429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAttendanceCorrection429ApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -14992,6 +16085,224 @@ func (response UpdateEmployeedefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type ListEmployeeAttendanceDaysRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Params     ListEmployeeAttendanceDaysParams
+}
+
+type ListEmployeeAttendanceDaysResponseObject interface {
+	VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error
+}
+
+type ListEmployeeAttendanceDays200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListEmployeeAttendanceDays200JSONResponse struct {
+	Body    AttendanceMonth
+	Headers ListEmployeeAttendanceDays200ResponseHeaders
+}
+
+func (response ListEmployeeAttendanceDays200JSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAttendanceDays401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAttendanceDays401ApplicationProblemPlusJSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAttendanceDays403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAttendanceDays403ApplicationProblemPlusJSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAttendanceDays404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAttendanceDays404ApplicationProblemPlusJSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAttendanceDays422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAttendanceDays422ApplicationProblemPlusJSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAttendanceDays429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmployeeAttendanceDays429ApplicationProblemPlusJSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmployeeAttendanceDaysdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListEmployeeAttendanceDaysdefaultApplicationProblemPlusJSONResponse) VisitListEmployeeAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListEmployeeBankAccountsRequestObject struct {
 	EmployeeId openapi_types.UUID `json:"employeeId"`
 }
@@ -20328,6 +21639,1174 @@ type ListMyAssignmentsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListMyAssignmentsdefaultApplicationProblemPlusJSONResponse) VisitListMyAssignmentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceCorrectionsRequestObject struct {
+	Params ListMyAttendanceCorrectionsParams
+}
+
+type ListMyAttendanceCorrectionsResponseObject interface {
+	VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error
+}
+
+type ListMyAttendanceCorrections200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyAttendanceCorrections200JSONResponse struct {
+	Body    CorrectionPage
+	Headers ListMyAttendanceCorrections200ResponseHeaders
+}
+
+func (response ListMyAttendanceCorrections200JSONResponse) VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceCorrections401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceCorrections401ApplicationProblemPlusJSONResponse) VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceCorrections409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceCorrections409ApplicationProblemPlusJSONResponse) VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceCorrections422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceCorrections422ApplicationProblemPlusJSONResponse) VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceCorrections429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceCorrections429ApplicationProblemPlusJSONResponse) VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceCorrectionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyAttendanceCorrectionsdefaultApplicationProblemPlusJSONResponse) VisitListMyAttendanceCorrectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttendanceCorrectionRequestObject struct {
+	Params RequestAttendanceCorrectionParams
+	Body   *RequestAttendanceCorrectionJSONRequestBody
+}
+
+type RequestAttendanceCorrectionResponseObject interface {
+	VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error
+}
+
+type RequestAttendanceCorrection201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type RequestAttendanceCorrection201JSONResponse struct {
+	Body    Correction
+	Headers RequestAttendanceCorrection201ResponseHeaders
+}
+
+func (response RequestAttendanceCorrection201JSONResponse) VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttendanceCorrection401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttendanceCorrection401ApplicationProblemPlusJSONResponse) VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttendanceCorrection409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttendanceCorrection409ApplicationProblemPlusJSONResponse) VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttendanceCorrection422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttendanceCorrection422ApplicationProblemPlusJSONResponse) VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttendanceCorrection429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttendanceCorrection429ApplicationProblemPlusJSONResponse) VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse) VisitRequestAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAttendanceCorrectionRequestObject struct {
+	CorrectionId openapi_types.UUID `json:"correctionId"`
+}
+
+type CancelMyAttendanceCorrectionResponseObject interface {
+	VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error
+}
+
+type CancelMyAttendanceCorrection200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyAttendanceCorrection200JSONResponse struct {
+	Body    Correction
+	Headers CancelMyAttendanceCorrection200ResponseHeaders
+}
+
+func (response CancelMyAttendanceCorrection200JSONResponse) VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAttendanceCorrection401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyAttendanceCorrection401ApplicationProblemPlusJSONResponse) VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAttendanceCorrection404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyAttendanceCorrection404ApplicationProblemPlusJSONResponse) VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAttendanceCorrection409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyAttendanceCorrection409ApplicationProblemPlusJSONResponse) VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAttendanceCorrection429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyAttendanceCorrection429ApplicationProblemPlusJSONResponse) VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse) VisitCancelMyAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceDaysRequestObject struct {
+	Params ListMyAttendanceDaysParams
+}
+
+type ListMyAttendanceDaysResponseObject interface {
+	VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error
+}
+
+type ListMyAttendanceDays200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyAttendanceDays200JSONResponse struct {
+	Body    AttendanceMonth
+	Headers ListMyAttendanceDays200ResponseHeaders
+}
+
+func (response ListMyAttendanceDays200JSONResponse) VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceDays401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceDays401ApplicationProblemPlusJSONResponse) VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceDays409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceDays409ApplicationProblemPlusJSONResponse) VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceDays422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceDays422ApplicationProblemPlusJSONResponse) VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceDays429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyAttendanceDays429ApplicationProblemPlusJSONResponse) VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAttendanceDaysdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyAttendanceDaysdefaultApplicationProblemPlusJSONResponse) VisitListMyAttendanceDaysResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PunchMyAttendanceRequestObject struct {
+	Params PunchMyAttendanceParams
+	Body   *PunchMyAttendanceJSONRequestBody
+}
+
+type PunchMyAttendanceResponseObject interface {
+	VisitPunchMyAttendanceResponse(w http.ResponseWriter) error
+}
+
+type PunchMyAttendance201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type PunchMyAttendance201JSONResponse struct {
+	Body    Punch
+	Headers PunchMyAttendance201ResponseHeaders
+}
+
+func (response PunchMyAttendance201JSONResponse) VisitPunchMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PunchMyAttendance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PunchMyAttendance401ApplicationProblemPlusJSONResponse) VisitPunchMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PunchMyAttendance409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PunchMyAttendance409ApplicationProblemPlusJSONResponse) VisitPunchMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PunchMyAttendance422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response PunchMyAttendance422ApplicationProblemPlusJSONResponse) VisitPunchMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PunchMyAttendance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response PunchMyAttendance429ApplicationProblemPlusJSONResponse) VisitPunchMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PunchMyAttendancedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response PunchMyAttendancedefaultApplicationProblemPlusJSONResponse) VisitPunchMyAttendanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAttendanceTodayRequestObject struct {
+}
+
+type GetMyAttendanceTodayResponseObject interface {
+	VisitGetMyAttendanceTodayResponse(w http.ResponseWriter) error
+}
+
+type GetMyAttendanceToday200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyAttendanceToday200JSONResponse struct {
+	Body    Today
+	Headers GetMyAttendanceToday200ResponseHeaders
+}
+
+func (response GetMyAttendanceToday200JSONResponse) VisitGetMyAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAttendanceToday401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyAttendanceToday401ApplicationProblemPlusJSONResponse) VisitGetMyAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAttendanceToday409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyAttendanceToday409ApplicationProblemPlusJSONResponse) VisitGetMyAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAttendanceToday429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyAttendanceToday429ApplicationProblemPlusJSONResponse) VisitGetMyAttendanceTodayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyAttendanceTodaydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyAttendanceTodaydefaultApplicationProblemPlusJSONResponse) VisitGetMyAttendanceTodayResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -31234,6 +33713,12 @@ type StrictServerInterface interface {
 	// DecideApprovalStep Approve or reject a step
 	// (POST /approvals/requests/{requestId}/steps/{stepId}/decision)
 	DecideApprovalStep(ctx context.Context, request DecideApprovalStepRequestObject) (DecideApprovalStepResponseObject, error)
+	// ListAttendanceCorrections Attendance corrections
+	// (GET /attendance/corrections)
+	ListAttendanceCorrections(ctx context.Context, request ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error)
+	// GetAttendanceCorrection An attendance correction
+	// (GET /attendance/corrections/{correctionId})
+	GetAttendanceCorrection(ctx context.Context, request GetAttendanceCorrectionRequestObject) (GetAttendanceCorrectionResponseObject, error)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(ctx context.Context, request ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error)
@@ -31321,6 +33806,9 @@ type StrictServerInterface interface {
 	// UpdateEmployee Change an employee record
 	// (PATCH /employees/{employeeId})
 	UpdateEmployee(ctx context.Context, request UpdateEmployeeRequestObject) (UpdateEmployeeResponseObject, error)
+	// ListEmployeeAttendanceDays An employee's attendance for a month
+	// (GET /employees/{employeeId}/attendance/days)
+	ListEmployeeAttendanceDays(ctx context.Context, request ListEmployeeAttendanceDaysRequestObject) (ListEmployeeAttendanceDaysResponseObject, error)
 	// ListEmployeeBankAccounts Bank accounts (masked)
 	// (GET /employees/{employeeId}/bank-accounts)
 	ListEmployeeBankAccounts(ctx context.Context, request ListEmployeeBankAccountsRequestObject) (ListEmployeeBankAccountsResponseObject, error)
@@ -31396,6 +33884,24 @@ type StrictServerInterface interface {
 	// ListMyAssignments My projects
 	// (GET /me/assignments)
 	ListMyAssignments(ctx context.Context, request ListMyAssignmentsRequestObject) (ListMyAssignmentsResponseObject, error)
+	// ListMyAttendanceCorrections My attendance corrections
+	// (GET /me/attendance/corrections)
+	ListMyAttendanceCorrections(ctx context.Context, request ListMyAttendanceCorrectionsRequestObject) (ListMyAttendanceCorrectionsResponseObject, error)
+	// RequestAttendanceCorrection Request a correction
+	// (POST /me/attendance/corrections)
+	RequestAttendanceCorrection(ctx context.Context, request RequestAttendanceCorrectionRequestObject) (RequestAttendanceCorrectionResponseObject, error)
+	// CancelMyAttendanceCorrection Cancel my correction
+	// (POST /me/attendance/corrections/{correctionId}/cancel)
+	CancelMyAttendanceCorrection(ctx context.Context, request CancelMyAttendanceCorrectionRequestObject) (CancelMyAttendanceCorrectionResponseObject, error)
+	// ListMyAttendanceDays My attendance for a month
+	// (GET /me/attendance/days)
+	ListMyAttendanceDays(ctx context.Context, request ListMyAttendanceDaysRequestObject) (ListMyAttendanceDaysResponseObject, error)
+	// PunchMyAttendance Check in or out
+	// (POST /me/attendance/punches)
+	PunchMyAttendance(ctx context.Context, request PunchMyAttendanceRequestObject) (PunchMyAttendanceResponseObject, error)
+	// GetMyAttendanceToday My attendance today
+	// (GET /me/attendance/today)
+	GetMyAttendanceToday(ctx context.Context, request GetMyAttendanceTodayRequestObject) (GetMyAttendanceTodayResponseObject, error)
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(ctx context.Context, request ListMyBankAccountsRequestObject) (ListMyBankAccountsResponseObject, error)
@@ -31690,6 +34196,58 @@ func (sh *strictHandler) DecideApprovalStep(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DecideApprovalStepResponseObject); ok {
 		if err := validResponse.VisitDecideApprovalStepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAttendanceCorrections operation middleware
+func (sh *strictHandler) ListAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListAttendanceCorrectionsParams) {
+	var request ListAttendanceCorrectionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAttendanceCorrections(ctx, request.(ListAttendanceCorrectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAttendanceCorrections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAttendanceCorrectionsResponseObject); ok {
+		if err := validResponse.VisitListAttendanceCorrectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAttendanceCorrection operation middleware
+func (sh *strictHandler) GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	var request GetAttendanceCorrectionRequestObject
+
+	request.CorrectionId = correctionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAttendanceCorrection(ctx, request.(GetAttendanceCorrectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAttendanceCorrection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAttendanceCorrectionResponseObject); ok {
+		if err := validResponse.VisitGetAttendanceCorrectionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32555,6 +35113,33 @@ func (sh *strictHandler) UpdateEmployee(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// ListEmployeeAttendanceDays operation middleware
+func (sh *strictHandler) ListEmployeeAttendanceDays(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ListEmployeeAttendanceDaysParams) {
+	var request ListEmployeeAttendanceDaysRequestObject
+
+	request.EmployeeId = employeeId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListEmployeeAttendanceDays(ctx, request.(ListEmployeeAttendanceDaysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEmployeeAttendanceDays")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEmployeeAttendanceDaysResponseObject); ok {
+		if err := validResponse.VisitListEmployeeAttendanceDaysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListEmployeeBankAccounts operation middleware
 func (sh *strictHandler) ListEmployeeBankAccounts(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	var request ListEmployeeBankAccountsRequestObject
@@ -33272,6 +35857,174 @@ func (sh *strictHandler) ListMyAssignments(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMyAssignmentsResponseObject); ok {
 		if err := validResponse.VisitListMyAssignmentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyAttendanceCorrections operation middleware
+func (sh *strictHandler) ListMyAttendanceCorrections(w http.ResponseWriter, r *http.Request, params ListMyAttendanceCorrectionsParams) {
+	var request ListMyAttendanceCorrectionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyAttendanceCorrections(ctx, request.(ListMyAttendanceCorrectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyAttendanceCorrections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyAttendanceCorrectionsResponseObject); ok {
+		if err := validResponse.VisitListMyAttendanceCorrectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestAttendanceCorrection operation middleware
+func (sh *strictHandler) RequestAttendanceCorrection(w http.ResponseWriter, r *http.Request, params RequestAttendanceCorrectionParams) {
+	var request RequestAttendanceCorrectionRequestObject
+
+	request.Params = params
+
+	var body RequestAttendanceCorrectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestAttendanceCorrection(ctx, request.(RequestAttendanceCorrectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestAttendanceCorrection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestAttendanceCorrectionResponseObject); ok {
+		if err := validResponse.VisitRequestAttendanceCorrectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyAttendanceCorrection operation middleware
+func (sh *strictHandler) CancelMyAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	var request CancelMyAttendanceCorrectionRequestObject
+
+	request.CorrectionId = correctionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyAttendanceCorrection(ctx, request.(CancelMyAttendanceCorrectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyAttendanceCorrection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyAttendanceCorrectionResponseObject); ok {
+		if err := validResponse.VisitCancelMyAttendanceCorrectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyAttendanceDays operation middleware
+func (sh *strictHandler) ListMyAttendanceDays(w http.ResponseWriter, r *http.Request, params ListMyAttendanceDaysParams) {
+	var request ListMyAttendanceDaysRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyAttendanceDays(ctx, request.(ListMyAttendanceDaysRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyAttendanceDays")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyAttendanceDaysResponseObject); ok {
+		if err := validResponse.VisitListMyAttendanceDaysResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PunchMyAttendance operation middleware
+func (sh *strictHandler) PunchMyAttendance(w http.ResponseWriter, r *http.Request, params PunchMyAttendanceParams) {
+	var request PunchMyAttendanceRequestObject
+
+	request.Params = params
+
+	var body PunchMyAttendanceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PunchMyAttendance(ctx, request.(PunchMyAttendanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PunchMyAttendance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PunchMyAttendanceResponseObject); ok {
+		if err := validResponse.VisitPunchMyAttendanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyAttendanceToday operation middleware
+func (sh *strictHandler) GetMyAttendanceToday(w http.ResponseWriter, r *http.Request) {
+	var request GetMyAttendanceTodayRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyAttendanceToday(ctx, request.(GetMyAttendanceTodayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyAttendanceToday")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyAttendanceTodayResponseObject); ok {
+		if err := validResponse.VisitGetMyAttendanceTodayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

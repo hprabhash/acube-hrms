@@ -59,6 +59,8 @@ export const SESSIONS = {
       "projects.billing.manage",
       "leave.view",
       "leave.manage",
+      "attendance.view",
+      "attendance.manage",
     ].map(grant),
   },
 };
@@ -178,6 +180,47 @@ const LEAVE_BALANCES = [
   { leaveType: ref(LEAVE_TYPES[2]), year: 2026, allowance: "15", adjusted: "2", taken: "4", pending: "5", available: "8" },
   { leaveType: ref(LEAVE_TYPES[3]), year: 2026, allowance: null, adjusted: "0", taken: "3", pending: "0", available: null },
 ];
+// Attendance (S9): December 2026 with every kind of day, a long holiday name and leave name.
+const at = (d, hm) => new Date(`${d}T${hm}:00+05:30`).toISOString();
+const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
+  const date = `2026-12-${String(i + 1).padStart(2, "0")}`;
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const blank = { date, kind: "upcoming", punches: [], firstIn: null, lastOut: null, workedMinutes: 0, leave: null, holiday: null, correction: null };
+  if (dow === 0 || dow === 6) return { ...blank, kind: "weekly_off" };
+  if (i === 2) return { ...blank, kind: "holiday", holiday: "Karthigai Deepam and the regional festival of lights (Chennai head office)" };
+  if (i === 3) return { ...blank, kind: "leave", leave: "Earned leave, including leave carried over by policy decision" };
+  if (i === 7) return { ...blank, kind: "no_record", correction: "pending" };
+  if (i === 8) return { ...blank, kind: "no_record" };
+  if (i > 10) return blank;
+  const ps = [
+    { id: id(1300 + i * 4), punchedAt: at(date, "09:12"), direction: "in", source: "web" },
+    { id: id(1301 + i * 4), punchedAt: at(date, "13:02"), direction: "out", source: "web" },
+    { id: id(1302 + i * 4), punchedAt: at(date, "13:48"), direction: "in", source: "web" },
+    { id: id(1303 + i * 4), punchedAt: at(date, "18:41"), direction: "out", source: "web" },
+  ];
+  return { ...blank, kind: "worked", punches: ps, firstIn: ps[0].punchedAt, lastOut: ps[3].punchedAt, workedMinutes: 523, correction: i === 1 ? "approved" : null };
+});
+const ATT_TODAY = { date: "2026-12-11", checkedIn: true, punches: [{ id: id(1399), punchedAt: at("2026-12-11", "09:05"), direction: "in", source: "web" }] };
+const correctionOf = (n, over) => ({
+  id: id(1400 + n),
+  employee: { id: id(802), employeeCode: "ATS-000102", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+  workDate: "2026-12-08",
+  checkIn: "09:15",
+  checkOut: "18:45",
+  reason: "Biometric gate was down and the web check-in page would not load on the client site's guest network all morning",
+  status: "pending",
+  approvalRequestId: id(1450 + n),
+  decisionComment: null,
+  createdAt: "2026-12-09T05:00:00Z",
+  ...over,
+});
+const CORRECTIONS = [
+  correctionOf(1, {}),
+  correctionOf(2, { employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" }, workDate: "2026-12-07", reason: "Forgot to check out", checkIn: "10:00", checkOut: "19:30" }),
+  correctionOf(3, { status: "approved", workDate: "2026-12-02", reason: "Client visit all day" }),
+  correctionOf(4, { status: "rejected", workDate: "2026-11-27", reason: "Worked from home", decisionComment: "Work from home is not available until the policy is decided; please apply for leave instead" }),
+];
+
 const leaveReq = (n, over) => ({
   id: id(1100 + n),
   employee: { id: id(802), employeeCode: "ATS-000291", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
@@ -404,10 +447,28 @@ Object.assign(LISTS, {
       submittedAt: "2026-12-09T04:30:00Z",
       decidedAt: null,
       steps: [{ id: id(1101 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
-    })),
+    })).concat(
+      CORRECTIONS.filter((c) => c.status === "pending").map((c, i) => ({
+        id: c.approvalRequestId,
+        requestType: "attendance.correction",
+        subjectId: c.id,
+        requestedBy: { id: id(911 + i), displayName: c.employee.displayName },
+        status: "pending",
+        submittedAt: "2026-12-09T05:00:00Z",
+        decidedAt: null,
+        steps: [{ id: id(1111 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
+      })),
+    ),
     page: { limit: 50, nextCursor: null },
   },
   ...Object.fromEntries(LEAVE_REQUESTS.map((r) => [`/api/v1/leave/requests/${r.id}`, r])),
+  // Attendance (S9).
+  "/api/v1/me/attendance/today": ATT_TODAY,
+  "/api/v1/me/attendance/days": { month: "2026-12", data: ATT_DAYS },
+  [`/api/v1/employees/${id(802)}/attendance/days`]: { month: "2026-12", data: ATT_DAYS },
+  "/api/v1/me/attendance/corrections": { data: CORRECTIONS, page: { limit: 100, nextCursor: null } },
+  "/api/v1/attendance/corrections": { data: CORRECTIONS, page: { limit: 25, nextCursor: null } },
+  ...Object.fromEntries(CORRECTIONS.map((c) => [`/api/v1/attendance/corrections/${c.id}`, c])),
   [`/api/v1/employees/${id(802)}/leave/balances`]: { year: 2026, data: LEAVE_BALANCES },
   [`/api/v1/employees/${id(802)}/leave/adjustments`]: {
     data: [

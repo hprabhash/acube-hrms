@@ -45,6 +45,50 @@ func SeedDemo(e *Env) {
 	seedDemoProjects(e)
 	seedDemoNotifications(e)
 	seedDemoLeave(e)
+	seedDemoAttendance(e)
+}
+
+// seedDemoAttendance adds three weeks of web check-ins and check-outs (S9, IMP-067) for Asha,
+// Arjun, Meena and Farhan on working days before today, skipping weekly offs, holidays and
+// approved leave. Asha has one working day without punches and a pending correction for it,
+// which Priya decides; Arjun's pending correction waits in Asha's approvals inbox. Times are
+// illustrative. Synthetic data only.
+func seedDemoAttendance(e *Env) {
+	e.T.Helper()
+	e.Exec(`WITH tz AS (SELECT timezone, (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
+	  people (emp, k) AS (VALUES ('00000000-0000-7000-8000-0000000000a5'::uuid, 7), ('00000000-0000-7000-8000-0000000d0103'::uuid, 11),
+	                             ('00000000-0000-7000-8000-0000000d0104'::uuid, 5), ('00000000-0000-7000-8000-0000000d0109'::uuid, 13)),
+	  days AS (SELECT d::date AS d FROM tz, generate_series(tz.today - 21, tz.today - 1, interval '1 day') d
+	            WHERE extract(isodow FROM d) < 6
+	              AND NOT EXISTS (SELECT 1 FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
+	                               WHERE c.tenant_id = $1 AND c.status = 'published' AND c.branch_id IS NULL AND h.holiday_date = d::date)),
+	  missing AS (SELECT max(d) AS d FROM days, tz WHERE d <= tz.today - 2)
+	  INSERT INTO attendance_punches (tenant_id, employee_id, direction, punched_at)
+	  SELECT $1, p.emp, x.dir, (days.d + x.t + make_interval(mins => (extract(doy FROM days.d)::int * p.k) % 35)) AT TIME ZONE tz.timezone
+	    FROM tz, people p, days, (VALUES ('in', time '09:00'), ('out', time '18:00')) x (dir, t)
+	   WHERE NOT EXISTS (SELECT 1 FROM leave_requests l WHERE l.employee_id = p.emp AND l.status = 'approved' AND days.d BETWEEN l.start_date AND l.end_date)
+	     AND NOT (p.emp = '00000000-0000-7000-8000-0000000000a5' AND days.d = (SELECT d FROM missing))
+	   ORDER BY p.emp, days.d, x.dir`, TenantA)
+	// Corrections: Asha's missing day (to Priya) and a late evening for Arjun (to Asha).
+	e.Exec(`WITH tz AS (SELECT (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
+	  missing AS (SELECT max(d::date) AS d FROM tz, generate_series(tz.today - 21, tz.today - 2, interval '1 day') d
+	               WHERE extract(isodow FROM d) < 6
+	                 AND NOT EXISTS (SELECT 1 FROM holidays h JOIN holiday_calendars c ON c.id = h.holiday_calendar_id
+	                                  WHERE c.tenant_id = $1 AND c.status = 'published' AND c.branch_id IS NULL AND h.holiday_date = d::date)),
+	  arjun AS (SELECT max(work_date) AS d FROM attendance_punches WHERE employee_id = '00000000-0000-7000-8000-0000000d0103'),
+	  c (n, emp, d, cin, cout, reason, requester, approver) AS (VALUES
+	    (1, '00000000-0000-7000-8000-0000000000a5'::uuid, (SELECT d FROM missing), time '09:15', time '18:00', 'Forgot to check in and out: client visit all day', $3::uuid, (SELECT user_id FROM employees WHERE id = '00000000-0000-7000-8000-0000000d0107')),
+	    (2, '00000000-0000-7000-8000-0000000d0103'::uuid, (SELECT d FROM arjun), time '09:00', time '20:30', 'Stayed late for the release; checked out from home', (SELECT user_id FROM employees WHERE id = '00000000-0000-7000-8000-0000000d0103'), $2::uuid)),
+	  ar AS (
+	    INSERT INTO approval_requests (id, tenant_id, request_type, subject_id, requested_by_user_id, submitted_at)
+	    SELECT ('00000000-0000-7000-8000-0000000f010' || (5 + n))::uuid, $1, 'attendance.correction', ('00000000-0000-7000-8000-0000000f030' || n)::uuid,
+	           requester, now() - make_interval(hours => 3 * n) FROM c RETURNING id),
+	  st AS (
+	    INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id)
+	    SELECT $1, ('00000000-0000-7000-8000-0000000f010' || (5 + n))::uuid, 1, approver FROM c, (SELECT count(*) FROM ar) done RETURNING 1)
+	  INSERT INTO attendance_corrections (id, tenant_id, employee_id, work_date, check_in, check_out, reason, approval_request_id)
+	  SELECT ('00000000-0000-7000-8000-0000000f030' || n)::uuid, $1, emp, d, cin, cout, reason, ('00000000-0000-7000-8000-0000000f010' || (5 + n))::uuid
+	    FROM c, (SELECT count(*) FROM st) done`, TenantA, UserA1, UserA1)
 }
 
 // seedDemoLeave adds the demo's leave (S10): leave types with illustrative allowances (company
@@ -205,6 +249,10 @@ var AuditCodes = []string{"audit.view"}
 // (S10, S7), for all branches.
 var LeaveCodes = []string{"leave.view", "leave.manage", "approvals.decide"}
 
+// AttendanceCodes let the journeys' administrator and the demo's Asha read everyone's
+// attendance and corrections (S9), for all branches.
+var AttendanceCodes = []string{"attendance.view", "attendance.manage"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -230,7 +278,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...)
+	codes := append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

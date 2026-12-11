@@ -1,0 +1,680 @@
+// Package attendance serves web check-in and check-out, a month of attendance days, and
+// attendance corrections (S9; IMP-067) on provisional rules: no location, devices, shifts,
+// grace period, late marks or half-day threshold (BR-ATT-001, BR-DATA-001 open), so a day
+// shows its punches, its hours and only facts (weekly off, holiday, approved leave). A
+// correction goes to the same approver as leave (app.leave_approver) and is settled through
+// the approvals package (Settle). The database enforces who reads and writes what
+// (migration 00025).
+package attendance
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+const (
+	// RequestType is the approval request type of an attendance correction.
+	RequestType = "attendance.correction"
+
+	// correctionDays is how far back a correction may go (IMP-067 DEFAULT).
+	correctionDays = 60
+)
+
+// readCodes read others' attendance: attendance.view, or attendance.manage.
+var readCodes = []string{"attendance.view", "attendance.manage"}
+
+// Handlers serves the attendance operations.
+type Handlers struct{ module.Base }
+
+type problem struct{ module.Problem }
+
+func answer(ctx context.Context, err error) (problem, bool, error) {
+	p, ok, err := module.Respond(ctx, err)
+	return problem{p}, ok, err
+}
+
+func audit(ctx context.Context, tx db.Tx, b db.Binding, action, entity, id string) error {
+	return db.RecordAudit(ctx, tx, b, action, entity, id, httpx.RequestIDFrom(ctx))
+}
+
+// lock serialises one employee's punches and corrections.
+func lock(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('attendance:' || $1::text, 0))`, employee)
+	return err
+}
+
+// ---- Punches ----
+
+func readPunches(ctx context.Context, tx db.Tx, employee openapi_types.UUID, from, to time.Time) (map[string][]api.Punch, error) {
+	rows, err := tx.Query(ctx, `SELECT id, work_date, punched_at, direction, source FROM attendance_punches
+		WHERE employee_id = $1 AND work_date BETWEEN $2 AND $3 ORDER BY punched_at, id`, employee, from, to)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]api.Punch{}
+	for rows.Next() {
+		var p api.Punch
+		var d time.Time
+		var dir, src string
+		if err := rows.Scan(&p.Id, &d, &p.PunchedAt, &dir, &src); err != nil {
+			return nil, err
+		}
+		p.Direction, p.Source, p.PunchedAt = api.PunchDirection(dir), api.PunchSource(src), p.PunchedAt.UTC()
+		k := d.Format(time.DateOnly)
+		out[k] = append(out[k], p)
+	}
+	return out, rows.Err()
+}
+
+func (h *Handlers) GetMyAttendanceToday(ctx context.Context, _ api.GetMyAttendanceTodayRequestObject) (api.GetMyAttendanceTodayResponseObject, error) {
+	var out api.Today
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		d, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		ps, err := readPunches(ctx, tx, me, d, d)
+		if err != nil {
+			return err
+		}
+		out = api.Today{Date: openapi_types.Date{Time: d}, Punches: ps[d.Format(time.DateOnly)]}
+		if out.Punches == nil {
+			out.Punches = []api.Punch{}
+		}
+		out.CheckedIn = len(out.Punches) > 0 && out.Punches[len(out.Punches)-1].Direction == api.PunchDirectionIn
+		return nil
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetMyAttendanceToday200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) PunchMyAttendance(ctx context.Context, req api.PunchMyAttendanceRequestObject) (api.PunchMyAttendanceResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("attendance: no body")
+	}
+	dir := string(req.Body.Direction)
+	var p api.Punch
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if dir != "in" && dir != "out" {
+			return module.Invalid("/direction", "invalid", "Choose in or out.")
+		}
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		var last *string
+		if err := tx.QueryRow(ctx, `SELECT (SELECT direction FROM attendance_punches WHERE employee_id = $1 AND work_date = (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)
+			ORDER BY punched_at DESC, id DESC LIMIT 1)`, me).Scan(&last); err != nil {
+			return err
+		}
+		checkedIn := last != nil && *last == "in"
+		if dir == "in" && checkedIn {
+			return module.Conflict("already_checked_in", "You are already checked in")
+		}
+		if dir == "out" && !checkedIn {
+			return module.Conflict("not_checked_in", "Check in before checking out")
+		}
+		var src string
+		var d string
+		if err := tx.QueryRow(ctx, `INSERT INTO attendance_punches (tenant_id, employee_id, direction) VALUES ($1, $2, $3)
+			RETURNING id, punched_at, direction, source`, b.TenantID, me, dir).Scan(&p.Id, &p.PunchedAt, &d, &src); err != nil {
+			return err
+		}
+		p.Direction, p.Source, p.PunchedAt = api.PunchDirection(d), api.PunchSource(src), p.PunchedAt.UTC()
+		return audit(ctx, tx, b, "attendance.punched", "attendance_punch", p.Id.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.PunchMyAttendance201JSONResponse{Body: p, Headers: api.PunchMyAttendance201ResponseHeaders{
+		ETag: module.Ptr(module.ETag(p.PunchedAt)), Location: module.Location("/me/attendance/today")}}, nil
+}
+
+// ---- A month of days ----
+
+var monthPattern = regexp.MustCompile(`^\d{4}-(0[1-9]|1[0-2])$`)
+
+// firstOf is the first day of the month asked for, or of this month.
+func firstOf(ctx context.Context, tx db.Tx, m *string) (time.Time, error) {
+	if m == nil {
+		d, err := leave.BusinessDate(ctx, tx)
+		return time.Date(d.Year(), d.Month(), 1, 0, 0, 0, 0, time.UTC), err
+	}
+	t, err := time.Parse("2006-01", *m)
+	if !monthPattern.MatchString(*m) || err != nil || t.Year() < 2000 || t.Year() > 2100 {
+		return t, module.Invalid("/month", "invalid", "Give the month as YYYY-MM.")
+	}
+	return t, nil
+}
+
+type leaveDay struct {
+	name string
+	full bool
+}
+
+func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first time.Time) (api.AttendanceMonth, error) {
+	out := api.AttendanceMonth{Month: first.Format("2006-01"), Data: []api.AttendanceDay{}}
+	last := first.AddDate(0, 1, -1)
+	cal, err := leave.ReadCalendar(ctx, tx, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	punches, err := readPunches(ctx, tx, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	type fix struct {
+		in, out time.Time
+		pending bool
+		ok      bool
+	}
+	fixes := map[string]*fix{}
+	rows, err := tx.Query(ctx, `SELECT c.work_date, c.status, (c.work_date + c.check_in) AT TIME ZONE t.timezone, (c.work_date + c.check_out) AT TIME ZONE t.timezone
+		FROM attendance_corrections c JOIN tenants t ON t.id = c.tenant_id
+		WHERE c.employee_id = $1 AND c.work_date BETWEEN $2 AND $3 AND c.status IN ('pending', 'approved') ORDER BY c.created_at`, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var d, in, o time.Time
+		var status string
+		if err := rows.Scan(&d, &status, &in, &o); err != nil {
+			rows.Close()
+			return out, err
+		}
+		k := d.Format(time.DateOnly)
+		if fixes[k] == nil {
+			fixes[k] = &fix{}
+		}
+		if status == "approved" {
+			fixes[k].in, fixes[k].out, fixes[k].ok = in, o, true
+		} else {
+			fixes[k].pending = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	leaves := map[string]leaveDay{}
+	// Through a definer reader, so attendance readers without a leave code see leave days too.
+	rows, err = tx.Query(ctx, `SELECT start_date, end_date, start_half, end_half, name FROM app.attendance_leave_days($1, $2, $3)`, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var s, e time.Time
+		var sh, eh, name string
+		if err := rows.Scan(&s, &e, &sh, &eh, &name); err != nil {
+			rows.Close()
+			return out, err
+		}
+		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
+			half := (d.Equal(s) && sh == "second_half") || (d.Equal(e) && eh == "first_half")
+			leaves[d.Format(time.DateOnly)] = leaveDay{name: name, full: !half}
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	today, err := leave.BusinessDate(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
+		k := d.Format(time.DateOnly)
+		day := api.AttendanceDay{Date: openapi_types.Date{Time: d}, Punches: punches[k]}
+		if day.Punches == nil {
+			day.Punches = []api.Punch{}
+		}
+		var open *time.Time
+		for i := range day.Punches {
+			p := day.Punches[i]
+			if p.Direction == api.PunchDirectionIn {
+				if day.FirstIn == nil {
+					day.FirstIn = module.Ptr(p.PunchedAt)
+				}
+				open = module.Ptr(p.PunchedAt)
+			} else if open != nil {
+				day.WorkedMinutes += int(p.PunchedAt.Sub(*open).Minutes())
+				day.LastOut, open = module.Ptr(p.PunchedAt), nil
+			}
+		}
+		if f := fixes[k]; f != nil {
+			if f.ok {
+				day.FirstIn, day.LastOut = module.Ptr(f.in.UTC()), module.Ptr(f.out.UTC())
+				day.WorkedMinutes = int(f.out.Sub(f.in).Minutes())
+				day.Correction = module.Ptr(api.DayCorrectionApproved)
+			}
+			if f.pending {
+				day.Correction = module.Ptr(api.DayCorrectionPending)
+			}
+		}
+		if n, ok := cal.Holidays[k]; ok {
+			day.Holiday = module.Ptr(n)
+		}
+		l, onLeave := leaves[k]
+		off := cal.Off[d.Weekday()]
+		if onLeave && day.Holiday == nil && !off {
+			day.Leave = module.Ptr(l.name)
+		}
+		switch {
+		case len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok):
+			day.Kind = api.AttendanceDayKindWorked
+		case day.Holiday != nil:
+			day.Kind = api.AttendanceDayKindHoliday
+		case off:
+			day.Kind = api.AttendanceDayKindWeeklyOff
+		case day.Leave != nil && l.full:
+			day.Kind = api.AttendanceDayKindLeave
+		case !d.Before(today):
+			day.Kind = api.AttendanceDayKindUpcoming
+		default:
+			day.Kind = api.AttendanceDayKindNoRecord
+		}
+		out.Data = append(out.Data, day)
+	}
+	return out, nil
+}
+
+func (h *Handlers) ListMyAttendanceDays(ctx context.Context, req api.ListMyAttendanceDaysRequestObject) (api.ListMyAttendanceDaysResponseObject, error) {
+	var out api.AttendanceMonth
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		first, err := firstOf(ctx, tx, req.Params.Month)
+		if err != nil {
+			return err
+		}
+		out, err = readMonth(ctx, tx, me, first)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListMyAttendanceDays200JSONResponse{Body: out}, nil
+}
+
+// readable answers nil when the caller manages the employee, or one of readCodes covers them.
+func readable(ctx context.Context, tx db.Tx, employee openapi_types.UUID) error {
+	var manages bool
+	if err := tx.QueryRow(ctx, `SELECT app.bound_user_manages_employee($1)`, employee).Scan(&manages); err != nil {
+		return err
+	}
+	if manages {
+		return nil
+	}
+	return leave.CoveredEmployee(ctx, tx, readCodes, employee)
+}
+
+func (h *Handlers) ListEmployeeAttendanceDays(ctx context.Context, req api.ListEmployeeAttendanceDaysRequestObject) (api.ListEmployeeAttendanceDaysResponseObject, error) {
+	var out api.AttendanceMonth
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := readable(ctx, tx, req.EmployeeId); err != nil {
+			return err
+		}
+		first, err := firstOf(ctx, tx, req.Params.Month)
+		if err != nil {
+			return err
+		}
+		out, err = readMonth(ctx, tx, req.EmployeeId, first)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListEmployeeAttendanceDays200JSONResponse{Body: out}, nil
+}
+
+// ---- Corrections ----
+
+const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name || ' ' || e.last_name)`
+
+const correctionCols = `c.id, e.id, e.employee_code, ` + displayName + `, c.work_date, to_char(c.check_in, 'HH24:MI'),
+	to_char(c.check_out, 'HH24:MI'), c.reason, c.status, c.approval_request_id, c.decision_comment, c.created_at`
+
+const correctionFrom = ` FROM attendance_corrections c JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id`
+
+func scanCorrection(row pgx.Row) (api.Correction, error) {
+	var c api.Correction
+	var d time.Time
+	var status string
+	err := row.Scan(&c.Id, &c.Employee.Id, &c.Employee.EmployeeCode, &c.Employee.DisplayName, &d, &c.CheckIn, &c.CheckOut,
+		&c.Reason, &status, &c.ApprovalRequestId, &c.DecisionComment, &c.CreatedAt)
+	c.WorkDate, c.Status = openapi_types.Date{Time: d}, api.CorrectionStatus(status)
+	return c, err
+}
+
+func readCorrection(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Correction, error) {
+	c, err := scanCorrection(tx.QueryRow(ctx, `SELECT `+correctionCols+correctionFrom+` WHERE c.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c, module.NotFound()
+	}
+	return c, err
+}
+
+type cursor struct {
+	D string `json:"d"`
+	I string `json:"i"`
+}
+
+func decodeCursor(s *string) (*cursor, error) {
+	if s == nil {
+		return nil, nil
+	}
+	b, err := base64.RawURLEncoding.DecodeString(*s)
+	var c cursor
+	var id openapi_types.UUID
+	if err != nil || json.Unmarshal(b, &c) != nil || id.UnmarshalText([]byte(c.I)) != nil {
+		return nil, module.Invalid("/cursor", "invalid", "The page cursor is not valid.")
+	}
+	if _, err := time.Parse(time.DateOnly, c.D); err != nil {
+		return nil, module.Invalid("/cursor", "invalid", "The page cursor is not valid.")
+	}
+	return &c, nil
+}
+
+func limitOf(l *int) int {
+	if l == nil || *l < 1 {
+		return 25
+	}
+	return min(*l, 100)
+}
+
+// pageCorrections lists corrections newest work date first, under where (args from $1).
+func pageCorrections(ctx context.Context, tx db.Tx, where []string, args []any, cur *string, lim *int) (api.CorrectionPage, error) {
+	out := api.CorrectionPage{Data: []api.Correction{}}
+	c, err := decodeCursor(cur)
+	if err != nil {
+		return out, err
+	}
+	if c != nil {
+		args = append(args, c.D, c.I)
+		where = append(where, fmt.Sprintf("(c.work_date, c.id) < ($%d::date, $%d::uuid)", len(args)-1, len(args)))
+	}
+	limit := limitOf(lim)
+	args = append(args, limit+1)
+	q := `SELECT ` + correctionCols + correctionFrom
+	if len(where) > 0 {
+		q += ` WHERE ` + strings.Join(where, " AND ")
+	}
+	q += fmt.Sprintf(` ORDER BY c.work_date DESC, c.id DESC LIMIT $%d`, len(args))
+	rows, err := tx.Query(ctx, q, args...)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		x, err := scanCorrection(rows)
+		if err != nil {
+			return out, err
+		}
+		out.Data = append(out.Data, x)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Page.Limit = limit
+	if len(out.Data) > limit {
+		last := out.Data[limit-1]
+		out.Data = out.Data[:limit]
+		b, _ := json.Marshal(cursor{D: last.WorkDate.Format(time.DateOnly), I: last.Id.String()})
+		out.Page.NextCursor = module.Ptr(base64.RawURLEncoding.EncodeToString(b))
+	}
+	return out, nil
+}
+
+func (h *Handlers) ListMyAttendanceCorrections(ctx context.Context, req api.ListMyAttendanceCorrectionsRequestObject) (api.ListMyAttendanceCorrectionsResponseObject, error) {
+	var out api.CorrectionPage
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		out, err = pageCorrections(ctx, tx, []string{"c.employee_id = $1"}, []any{me}, req.Params.Cursor, req.Params.Limit)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListMyAttendanceCorrections200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) ListAttendanceCorrections(ctx context.Context, req api.ListAttendanceCorrectionsRequestObject) (api.ListAttendanceCorrectionsResponseObject, error) {
+	var out api.CorrectionPage
+	p := req.Params
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		var where []string
+		var args []any
+		if p.Team != nil && *p.Team {
+			where = append(where, "app.bound_user_manages_employee(c.employee_id)")
+		} else {
+			if err := leave.NeedAny(ctx, tx, readCodes); err != nil {
+				return err
+			}
+			where = append(where, "(app.bound_user_covers_employee('attendance.view', c.employee_id) OR app.bound_user_covers_employee('attendance.manage', c.employee_id))")
+		}
+		if p.Status != nil {
+			args = append(args, string(*p.Status))
+			where = append(where, fmt.Sprintf("c.status = $%d", len(args)))
+		}
+		var err error
+		out, err = pageCorrections(ctx, tx, where, args, p.Cursor, p.Limit)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListAttendanceCorrections200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetAttendanceCorrection(ctx context.Context, req api.GetAttendanceCorrectionRequestObject) (api.GetAttendanceCorrectionResponseObject, error) {
+	var c api.Correction
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		var err error
+		c, err = readCorrection(ctx, tx, req.CorrectionId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetAttendanceCorrection200JSONResponse{Body: c}, nil
+}
+
+var clock = regexp.MustCompile(`^([01]\d|2[0-3]):([0-5]\d)$`)
+
+// minutesOf reads an HH:MM time in 15-minute steps.
+func minutesOf(s, field string) (int, error) {
+	m := clock.FindStringSubmatch(s)
+	if m == nil {
+		return 0, module.Invalid(field, "invalid", "Give the time as HH:MM, 24-hour.")
+	}
+	var hh, mm int
+	fmt.Sscanf(m[1]+" "+m[2], "%d %d", &hh, &mm)
+	if mm%15 != 0 {
+		return 0, module.Invalid(field, "invalid", "Use 15-minute steps (:00, :15, :30, :45).")
+	}
+	return hh*60 + mm, nil
+}
+
+func (h *Handlers) RequestAttendanceCorrection(ctx context.Context, req api.RequestAttendanceCorrectionRequestObject) (api.RequestAttendanceCorrectionResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("attendance: no body")
+	}
+	in := req.Body
+	var c api.Correction
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		d := in.WorkDate.Time
+		if d.After(today) {
+			return module.Invalid("/workDate", "invalid", "A correction is for today or an earlier day.")
+		}
+		if d.Before(today.AddDate(0, 0, -correctionDays)) {
+			return module.Invalid("/workDate", "invalid", fmt.Sprintf("A correction goes back at most %d days.", correctionDays))
+		}
+		var joined time.Time
+		if err := tx.QueryRow(ctx, `SELECT joining_date FROM employees WHERE id = $1`, me).Scan(&joined); err != nil {
+			return err
+		}
+		if d.Before(joined) {
+			return module.Invalid("/workDate", "invalid", "A correction is for a day after you joined.")
+		}
+		from, err := minutesOf(in.CheckIn, "/checkIn")
+		if err != nil {
+			return err
+		}
+		to, err := minutesOf(in.CheckOut, "/checkOut")
+		if err != nil {
+			return err
+		}
+		if to <= from {
+			return module.Invalid("/checkOut", "invalid", "Check-out comes after check-in.")
+		}
+		reason := strings.TrimSpace(in.Reason)
+		if reason == "" || len([]rune(reason)) > 500 {
+			return module.Invalid("/reason", "invalid", "Give a reason of up to 500 characters.")
+		}
+		if err := lock(ctx, tx, me); err != nil {
+			return err
+		}
+		var pending bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM attendance_corrections WHERE employee_id = $1 AND work_date = $2 AND status = 'pending')`, me, d).Scan(&pending); err != nil {
+			return err
+		}
+		if pending {
+			return module.Conflict("correction_pending", "A correction for this day is already waiting for a decision")
+		}
+		approver, err := leave.Approver(ctx, tx, me)
+		if err != nil {
+			return err
+		}
+		if approver == nil {
+			return module.Conflict("no_approver", "Nobody can approve your correction yet; ask HR to set your reporting manager")
+		}
+		var id, apr openapi_types.UUID
+		if err := tx.QueryRow(ctx, `SELECT uuidv7()`).Scan(&id); err != nil {
+			return err
+		}
+		if err := tx.QueryRow(ctx, `INSERT INTO approval_requests (tenant_id, request_type, subject_id, requested_by_user_id)
+			VALUES ($1, $2, $3, $4) RETURNING id`, b.TenantID, RequestType, id, b.UserID).Scan(&apr); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id) VALUES ($1, $2, 1, $3)`,
+			b.TenantID, apr, *approver); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO attendance_corrections (id, tenant_id, employee_id, work_date, check_in, check_out, reason, approval_request_id)
+			VALUES ($1, $2, $3, $4, $5::time, $6::time, $7, $8)`, id, b.TenantID, me, d, in.CheckIn, in.CheckOut, reason, apr); err != nil {
+			return err
+		}
+		if c, err = readCorrection(ctx, tx, id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "attendance.correction_requested", "attendance_correction", id.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.RequestAttendanceCorrection201JSONResponse{Body: c, Headers: api.RequestAttendanceCorrection201ResponseHeaders{
+		ETag: module.Ptr(module.ETag(c.CreatedAt)), Location: module.Location("/attendance/corrections/%s", c.Id)}}, nil
+}
+
+func (h *Handlers) CancelMyAttendanceCorrection(ctx context.Context, req api.CancelMyAttendanceCorrectionRequestObject) (api.CancelMyAttendanceCorrectionResponseObject, error) {
+	var c api.Correction
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		var status string
+		var apr *openapi_types.UUID
+		err = tx.QueryRow(ctx, `SELECT status, approval_request_id FROM attendance_corrections WHERE id = $1 AND employee_id = $2 FOR NO KEY UPDATE`,
+			req.CorrectionId, me).Scan(&status, &apr)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if status != "pending" {
+			return module.Conflict("not_cancellable", "Only a pending correction can be cancelled")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE attendance_corrections SET status = 'cancelled' WHERE id = $1`, req.CorrectionId); err != nil {
+			return err
+		}
+		if apr != nil {
+			if _, err := tx.Exec(ctx, `UPDATE approval_requests SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'`, *apr); err != nil {
+				return err
+			}
+		}
+		if c, err = readCorrection(ctx, tx, req.CorrectionId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "attendance.correction_cancelled", "attendance_correction", c.Id.String())
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.CancelMyAttendanceCorrection200JSONResponse{Body: c}, nil
+}
+
+// Lock takes the row lock on the correction behind an approval request, before the approval
+// rows change: the order CancelMyAttendanceCorrection uses.
+func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM attendance_corrections WHERE approval_request_id = $1 FOR NO KEY UPDATE`, approvalRequest)
+	return err
+}
+
+// Settle records the approver's decision on the correction behind an approval request.
+func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, approved bool, comment *string) error {
+	status := "rejected"
+	if approved {
+		status = "approved"
+	}
+	tag, err := tx.Exec(ctx, `UPDATE attendance_corrections SET status = $2, decision_comment = $3 WHERE approval_request_id = $1 AND status = 'pending'`,
+		approvalRequest, status, comment)
+	if err != nil {
+		return err
+	}
+	// The subject is locked first and still pending; anything else is an inconsistency, so the
+	// decision rolls back rather than settling nothing (review CL-S9-1 #6; defensive).
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("settle attendance_corrections: %d pending rows for approval request %s", tag.RowsAffected(), approvalRequest)
+	}
+	return nil
+}

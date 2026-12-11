@@ -529,7 +529,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment" | "bank" | "leave";
+type Tab = "overview" | "employment" | "bank" | "leave" | "attendance";
 
 export function EmployeeProfile({
   api,
@@ -539,6 +539,7 @@ export function EmployeeProfile({
   canViewBank = false,
   canManageBank = false,
   leave,
+  attendance,
 }: {
   api: ApiClient;
   employeeId: string;
@@ -548,6 +549,8 @@ export function EmployeeProfile({
   canManageBank?: boolean;
   /** The Leave tab's content (S10), for those who may see the person's leave. */
   leave?: (person: { id: string; name: string }) => ReactNode;
+  /** The Attendance tab's content (S9), for those who may see the person's attendance. */
+  attendance?: (person: { id: string; name: string }) => ReactNode;
 }) {
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
@@ -561,6 +564,7 @@ export function EmployeeProfile({
     { id: "employment", label: "Employment" },
     ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank accounts" }] : []),
     ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
+    ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Reading the record again drops the copy an edit answered with, so the server's current
@@ -658,7 +662,7 @@ export function EmployeeProfile({
           <Fact icon={IdCard} label="Employee ID" value={x.employeeCode} />
           <Fact icon={CalendarDays} label="Joined" value={formatDate(x.joiningDate)} />
         </ul>
-        <div role="tablist" aria-label="Profile sections" onKeyDown={keyTabs} className="flex gap-1 border-t border-ac-border px-3">
+        <div role="tablist" aria-label="Profile sections" onKeyDown={keyTabs} className="flex gap-1 overflow-x-auto border-t border-ac-border px-3">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -673,7 +677,8 @@ export function EmployeeProfile({
               tabIndex={tab === t.id ? 0 : -1}
               onClick={() => setTab(t.id)}
               className={cn(
-                "-mb-px border-b-2 px-3 py-3 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                // The row scrolls sideways when the tabs outgrow a narrow screen.
+                "shrink-0 border-b-2 px-3 py-3 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
                 tab === t.id ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
               )}
             >
@@ -700,6 +705,8 @@ export function EmployeeProfile({
           <Overview x={x} />
         ) : tab === "leave" && leave ? (
           leave({ id: x.id, name: x.displayName })
+        ) : tab === "attendance" && attendance ? (
+          attendance({ id: x.id, name: x.displayName })
         ) : tab === "bank" ? (
           <BankAccounts
             api={api}

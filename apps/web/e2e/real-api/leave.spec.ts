@@ -55,7 +55,7 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   await emp.goto("/leave");
   await emp.getByRole("button", { name: "Apply leave" }).click({ timeout: 15_000 });
   let apply = emp.getByRole("dialog", { name: "Apply leave" });
-  await apply.getByLabel("Leave type").selectOption({ label: typeName });
+  await apply.getByLabel("Leave type", { exact: true }).selectOption({ label: typeName });
   await apply.getByLabel("From").fill("2027-01-04");
   await apply.getByLabel("To").fill("2027-01-06");
   await expect(apply.getByText("3 days", { exact: true })).toBeVisible({ timeout: 15_000 });
@@ -65,7 +65,7 @@ test("an employee applies for leave and the administrator decides", async ({ bro
   // Overlapping dates are refused, with words.
   await emp.getByRole("button", { name: "Apply leave" }).click();
   apply = emp.getByRole("dialog", { name: "Apply leave" });
-  await apply.getByLabel("Leave type").selectOption({ label: typeName });
+  await apply.getByLabel("Leave type", { exact: true }).selectOption({ label: typeName });
   await apply.getByLabel("From").fill("2027-01-06");
   await apply.getByLabel("To").fill("2027-01-06");
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });

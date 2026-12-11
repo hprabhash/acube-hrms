@@ -30,6 +30,8 @@ tags:
     description: Approval inbox and decisions, without routes (APR; routes wait for BR-APR-001).
   - name: Leave
     description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
+  - name: Attendance
+    description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -4811,6 +4813,537 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/attendance/today:
+    get:
+      operationId: getMyAttendanceToday
+      tags:
+        - Attendance
+      summary: My attendance today
+      description: Today's punches and whether the caller is checked in. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Today.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Today"
+              example:
+                date: "2026-12-11"
+                checkedIn: true
+                punches:
+                  - id: 00000000-0000-7000-8000-0000000000f5
+                    punchedAt: "2026-12-11T03:32:00Z"
+                    direction: in
+                    source: web
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/attendance/punches:
+    post:
+      operationId: punchMyAttendance
+      tags:
+        - Attendance
+      summary: Check in or out
+      description: "Records a web punch now. Check-in and check-out alternate within a day: checking in twice or out without checking in is a 409 already_checked_in or not_checked_in. No location is collected (BR-DATA-001 open)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: attendance.punched
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PunchCreate"
+            example:
+              direction: in
+      responses:
+        "201":
+          description: Recorded.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Punch"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f5
+                punchedAt: "2026-12-11T03:32:00Z"
+                direction: in
+                source: web
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/attendance/days:
+    get:
+      operationId: listMyAttendanceDays
+      tags:
+        - Attendance
+      summary: My attendance for a month
+      description: Every day of the month with its punches, hours and what kind of day it was.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: month
+          in: query
+          description: The month, `YYYY-MM`. Default the current month in the company's time zone.
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: The month.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceMonth"
+              example:
+                month: 2026-12
+                data:
+                  - date: "2026-12-11"
+                    kind: worked
+                    punches:
+                      - id: 00000000-0000-7000-8000-0000000000f5
+                        punchedAt: "2026-12-11T03:32:00Z"
+                        direction: in
+                        source: web
+                    firstIn: "2026-12-11T03:32:00Z"
+                    lastOut: null
+                    workedMinutes: 0
+                    leave: null
+                    holiday: null
+                    correction: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/attendance/corrections:
+    get:
+      operationId: listMyAttendanceCorrections
+      tags:
+        - Attendance
+      summary: My attendance corrections
+      description: Newest work date first.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Corrections.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectionPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f6
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    workDate: "2026-12-10"
+                    checkIn: "09:00"
+                    checkOut: "18:00"
+                    reason: Forgot to check out
+                    status: pending
+                    approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+                    decisionComment: null
+                    createdAt: "2026-12-11T05:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: requestAttendanceCorrection
+      tags:
+        - Attendance
+      summary: Request a correction
+      description: "Asks to set a day's check-in and check-out (IMP-067): today or up to 60 days back, check-out after check-in. One pending correction per day (409 correction_pending). It goes to the same approver as leave; with none, 409 no_approver. Once approved, it replaces the day's punches."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: attendance.correction_requested
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CorrectionCreate"
+            example:
+              workDate: "2026-12-10"
+              checkIn: "09:00"
+              checkOut: "18:00"
+              reason: Forgot to check out
+      responses:
+        "201":
+          description: Requested.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Correction"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f6
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                workDate: "2026-12-10"
+                checkIn: "09:00"
+                checkOut: "18:00"
+                reason: Forgot to check out
+                status: pending
+                approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+                decisionComment: null
+                createdAt: "2026-12-11T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/attendance/corrections/{correctionId}/cancel:
+    parameters:
+      - name: correctionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelMyAttendanceCorrection
+      tags:
+        - Attendance
+      summary: Cancel my correction
+      description: A pending correction can be cancelled; anything else is a 409 not_cancellable.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: attendance.correction_cancelled
+      responses:
+        "200":
+          description: The correction after cancelling.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Correction"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f6
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                workDate: "2026-12-10"
+                checkIn: "09:00"
+                checkOut: "18:00"
+                reason: Forgot to check out
+                status: cancelled
+                approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+                decisionComment: null
+                createdAt: "2026-12-11T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /attendance/corrections:
+    get:
+      operationId: listAttendanceCorrections
+      tags:
+        - Attendance
+      summary: Attendance corrections
+      description: With `team=true`, the caller's direct reports. Otherwise the corrections of employees within the caller's attendance.view or attendance.manage grant.
+      x-acube-authorization:
+        permission: attendance.view
+        scopes:
+          - team
+          - branch
+          - all
+        resourceCheck: Direct reports with team=true; otherwise employees the grant covers.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: team
+          in: query
+          schema:
+            type: boolean
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/CorrectionStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Corrections.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CorrectionPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f6
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    workDate: "2026-12-10"
+                    checkIn: "09:00"
+                    checkOut: "18:00"
+                    reason: Forgot to check out
+                    status: pending
+                    approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+                    decisionComment: null
+                    createdAt: "2026-12-11T05:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /attendance/corrections/{correctionId}:
+    parameters:
+      - name: correctionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getAttendanceCorrection
+      tags:
+        - Attendance
+      summary: An attendance correction
+      description: Visible to the employee, their manager, its approver and attendance.view holders covering the employee.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - team
+          - branch
+          - all
+        resourceCheck: As listed; otherwise 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The correction.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Correction"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f6
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                workDate: "2026-12-10"
+                checkIn: "09:00"
+                checkOut: "18:00"
+                reason: Forgot to check out
+                status: pending
+                approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+                decisionComment: null
+                createdAt: "2026-12-11T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/attendance/days:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listEmployeeAttendanceDays
+      tags:
+        - Attendance
+      summary: An employee's attendance for a month
+      description: For the employee's reporting manager, or an attendance.view or attendance.manage holder covering them.
+      x-acube-authorization:
+        permission: attendance.view
+        scopes:
+          - team
+          - branch
+          - all
+        resourceCheck: The caller manages the employee, or the grant's branches cover them; otherwise 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: month
+          in: query
+          description: The month, `YYYY-MM`. Default the current month in the company's time zone.
+          schema:
+            type: string
+            pattern: ^\d{4}-(0[1-9]|1[0-2])$
+      responses:
+        "200":
+          description: The month.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceMonth"
+              example:
+                month: 2026-12
+                data:
+                  - date: "2026-12-11"
+                    kind: worked
+                    punches:
+                      - id: 00000000-0000-7000-8000-0000000000f5
+                        punchedAt: "2026-12-11T03:32:00Z"
+                        direction: in
+                        source: web
+                    firstIn: "2026-12-11T03:32:00Z"
+                    lastOut: null
+                    workedMinutes: 0
+                    leave: null
+                    holiday: null
+                    correction: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /clients:
     get:
       operationId: listClients
@@ -9036,6 +9569,221 @@ components:
           type: string
           minLength: 1
           maxLength: 500
+    Punch:
+      type: object
+      required:
+        - id
+        - punchedAt
+        - direction
+        - source
+      properties:
+        id:
+          type: string
+          format: uuid
+        punchedAt:
+          type: string
+          format: date-time
+        direction:
+          type: string
+          enum:
+            - in
+            - out
+        source:
+          type: string
+          enum:
+            - web
+          description: Where the punch came from. Only the web today (IMP-067).
+    Today:
+      type: object
+      required:
+        - date
+        - checkedIn
+        - punches
+      properties:
+        date:
+          type: string
+          format: date
+          description: Today in the company's time zone.
+        checkedIn:
+          type: boolean
+          description: Whether the last punch today is a check-in.
+        punches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Punch"
+    PunchCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - direction
+      properties:
+        direction:
+          type: string
+          enum:
+            - in
+            - out
+    DayCorrection:
+      type: string
+      enum:
+        - pending
+        - approved
+    AttendanceDay:
+      type: object
+      required:
+        - date
+        - kind
+        - punches
+        - firstIn
+        - lastOut
+        - workedMinutes
+        - leave
+        - holiday
+        - correction
+      properties:
+        date:
+          type: string
+          format: date
+        kind:
+          type: string
+          enum:
+            - worked
+            - weekly_off
+            - holiday
+            - leave
+            - no_record
+            - upcoming
+          description: "What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No late or absent marks (BR-ATT-001 open)."
+        punches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Punch"
+        firstIn:
+          type:
+            - string
+            - "null"
+          format: date-time
+        lastOut:
+          type:
+            - string
+            - "null"
+          format: date-time
+        workedMinutes:
+          type: integer
+          minimum: 0
+          description: Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches.
+        leave:
+          type:
+            - string
+            - "null"
+          description: The name of approved leave on the day, if any (a half day too).
+        holiday:
+          type:
+            - string
+            - "null"
+        correction:
+          description: A pending or approved correction for the day.
+          oneOf:
+            - $ref: "#/components/schemas/DayCorrection"
+            - type: "null"
+    AttendanceMonth:
+      type: object
+      required:
+        - month
+        - data
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceDay"
+    LocalTime:
+      type: string
+      pattern: ^([01]\d|2[0-3]):[0-5]\d$
+      description: A time of day in the company's time zone, 24-hour `HH:MM`.
+    CorrectionStatus:
+      type: string
+      enum:
+        - pending
+        - approved
+        - rejected
+        - cancelled
+    Correction:
+      type: object
+      required:
+        - id
+        - employee
+        - workDate
+        - checkIn
+        - checkOut
+        - reason
+        - status
+        - approvalRequestId
+        - decisionComment
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        workDate:
+          type: string
+          format: date
+        checkIn:
+          $ref: "#/components/schemas/LocalTime"
+        checkOut:
+          $ref: "#/components/schemas/LocalTime"
+        reason:
+          type: string
+        status:
+          $ref: "#/components/schemas/CorrectionStatus"
+        approvalRequestId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        decisionComment:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+    CorrectionPage:
+      type: object
+      required:
+        - data
+        - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Correction"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    CorrectionCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - workDate
+        - checkIn
+        - checkOut
+        - reason
+      properties:
+        workDate:
+          type: string
+          format: date
+          description: A past or today's date, at most 60 days back (IMP-067 DEFAULT).
+        checkIn:
+          $ref: "#/components/schemas/LocalTime"
+        checkOut:
+          $ref: "#/components/schemas/LocalTime"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
     Client:
       type: object
       required:
@@ -10091,6 +10839,12 @@ x-acube-permission-catalogue:
   leave.view:
     description: See others' leave requests and balances (IMP-066, provisional name).
     matrix: "Leave and WFH: own requests (V t, V a)"
+  attendance.view:
+    description: See others' attendance and corrections (IMP-067, provisional name).
+    matrix: "Attendance: own punches and corrections (V t, V a)"
+  attendance.manage:
+    description: Manage attendance for the employees in scope (IMP-067, provisional name; reserved for attendance rules).
+    matrix: Attendance rules (V E a)
   leave.manage:
     description: Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).
     matrix: "Leave policy (E); Leave and WFH (E: balance adjust)"
@@ -10129,9 +10883,9 @@ x-acube-permission-catalogue:
     description: See the platform audit log.
     matrix: Platform audit (V)
 x-acube-reserved-modules:
-  - module: Attendance and check-in
-    requirements: ATT
-    decision: BR-ATT-001; BR-APR-001; BR-DATA-001
+  - module: Attendance rules, geofence and devices (web check-in and corrections are built on provisional rules, IMP-067)
+    requirements: ATT-002; ATT-004; ATT-006
+    decision: BR-ATT-001; BR-DATA-001
   - module: Work from home (leave itself is built on provisional rules under the owner's 2026-12-11 directive
     IMP-066): null
     requirements: LVE

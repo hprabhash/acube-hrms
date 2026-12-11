@@ -1,0 +1,160 @@
+# Attendance (ATT; S9, IMP-067). Provisional: web check-in and check-out only, with no
+# location (BR-DATA-001) and no device punches (ATT-006); no shifts, grace period, late marks
+# or half-day threshold (BR-ATT-001), so a day shows its punches and hours, and only facts:
+# weekly off, holiday, leave. Corrections are decided through the approvals operations
+# (requestType `attendance.correction`).
+LocalTime:
+  type: string
+  pattern: '^([01]\d|2[0-3]):[0-5]\d$'
+  description: A time of day in the company's time zone, 24-hour `HH:MM`.
+Punch:
+  type: object
+  required: [id, punchedAt, direction, source]
+  properties:
+    id:
+      type: string
+      format: uuid
+    punchedAt:
+      type: string
+      format: date-time
+    direction:
+      type: string
+      enum: [in, out]
+    source:
+      type: string
+      enum: [web]
+      description: Where the punch came from. Only the web today (IMP-067).
+PunchCreate:
+  type: object
+  additionalProperties: false
+  required: [direction]
+  properties:
+    direction:
+      type: string
+      enum: [in, out]
+Today:
+  type: object
+  required: [date, checkedIn, punches]
+  properties:
+    date:
+      type: string
+      format: date
+      description: Today in the company's time zone.
+    checkedIn:
+      type: boolean
+      description: Whether the last punch today is a check-in.
+    punches:
+      type: array
+      items:
+        $ref: "#/Punch"
+AttendanceDay:
+  type: object
+  required: [date, kind, punches, firstIn, lastOut, workedMinutes, leave, holiday, correction]
+  properties:
+    date:
+      type: string
+      format: date
+    kind:
+      type: string
+      enum: [worked, weekly_off, holiday, leave, no_record, upcoming]
+      description: >-
+        What the day was: `worked` has punches or an approved correction; `weekly_off`,
+        `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day
+        without punches; `upcoming` is today or later without punches. No late or absent
+        marks (BR-ATT-001 open).
+    punches:
+      type: array
+      items:
+        $ref: "#/Punch"
+    firstIn:
+      type: [string, "null"]
+      format: date-time
+    lastOut:
+      type: [string, "null"]
+      format: date-time
+    workedMinutes:
+      type: integer
+      minimum: 0
+      description: Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches.
+    leave:
+      type: [string, "null"]
+      description: The name of approved leave on the day, if any (a half day too).
+    holiday:
+      type: [string, "null"]
+    correction:
+      description: A pending or approved correction for the day.
+      oneOf:
+        - $ref: "#/DayCorrection"
+        - type: "null"
+DayCorrection:
+  type: string
+  enum: [pending, approved]
+AttendanceMonth:
+  type: object
+  required: [month, data]
+  properties:
+    month:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+    data:
+      type: array
+      items:
+        $ref: "#/AttendanceDay"
+CorrectionStatus:
+  type: string
+  enum: [pending, approved, rejected, cancelled]
+Correction:
+  type: object
+  required: [id, employee, workDate, checkIn, checkOut, reason, status, approvalRequestId, decisionComment, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    workDate:
+      type: string
+      format: date
+    checkIn:
+      $ref: "#/LocalTime"
+    checkOut:
+      $ref: "#/LocalTime"
+    reason:
+      type: string
+    status:
+      $ref: "#/CorrectionStatus"
+    approvalRequestId:
+      type: [string, "null"]
+      format: uuid
+    decisionComment:
+      type: [string, "null"]
+    createdAt:
+      type: string
+      format: date-time
+CorrectionPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Correction"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+CorrectionCreate:
+  type: object
+  additionalProperties: false
+  required: [workDate, checkIn, checkOut, reason]
+  properties:
+    workDate:
+      type: string
+      format: date
+      description: A past or today's date, at most 60 days back (IMP-067 DEFAULT).
+    checkIn:
+      $ref: "#/LocalTime"
+    checkOut:
+      $ref: "#/LocalTime"
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500

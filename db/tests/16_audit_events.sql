@@ -30,7 +30,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'second_admin.cancelled,second_admin.completed,second_admin.expired,second_admin.fulfilled,second_admin.requested,second_admin.voided,'
   'user.action_refused,user.disabled,user.email_changed,user.enabled,user.invitation_revoked,user.invited,user.protection_cleared,user.recovery_restricted,user.role_granted,user.role_revoked,user.sessions_revoked,user.trusted_devices_revoked', 'reserved database event names');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.application_audit_actions),
-  'approval.step_decided,audit.export_started,auth.oidc_sign_in_succeeded,'
+  'approval.step_decided,attendance.correction_cancelled,attendance.correction_requested,attendance.punched,audit.export_started,auth.oidc_sign_in_succeeded,'
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
   'auth.two_step_succeeded,client.created,client.updated,department.created,department.updated,'
   'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,'

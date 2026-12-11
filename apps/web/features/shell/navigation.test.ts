@@ -17,7 +17,7 @@ const shape = (codes: string[]) =>
 describe("buildMenu", () => {
   it("gives every user the employee portal, dashboard first", () => {
     expect(shape([])).toEqual([
-      ["my-workspace", ["dashboard", "leave", "my-projects", "holidays"]],
+      ["my-workspace", ["dashboard", "attendance", "leave", "my-projects", "holidays"]],
       ["my-records", ["my-profile"]],
     ]);
   });
@@ -31,6 +31,8 @@ describe("buildMenu", () => {
     // Leave (S10): HR's leave.manage shows Approvals (the fallback approver) and Leave policy.
     expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals"]]);
     expect(shape(["leave.view"])).toContainEqual(["people", ["leave-policy"]]);
+    // Attendance (S9): attendance.view shows the corrections list under People.
+    expect(shape(["attendance.view"])).toContainEqual(["people", ["attendance-corrections"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
@@ -72,8 +74,8 @@ describe("buildMenu", () => {
 
   it("lists no reserved or unapproved module", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
+    // Attendance left this list on 2026-12-11 (IMP-067), on provisional rules.
     for (const blocked of [
-      "/attendance",
       "/wfh",
       "/timesheets",
       "/payroll",

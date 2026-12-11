@@ -1,0 +1,377 @@
+# Attendance (ATT; S9, IMP-067): own check-in and check-out, a month of days, corrections,
+# and the views of managers (direct reports) and attendance.view holders. A correction is
+# decided through the approvals operations (requestType `attendance.correction`).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  month: &month
+    name: month
+    in: query
+    description: The month, `YYYY-MM`. Default the current month in the company's time zone.
+    schema:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+  employeeId: &employeeIdParam
+    name: employeeId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own attendance; another person's IDs return 404.
+
+_punch: &punch
+  id: 00000000-0000-7000-8000-0000000000f5
+  punchedAt: "2026-12-11T03:32:00Z"
+  direction: in
+  source: web
+_day: &day
+  date: "2026-12-11"
+  kind: worked
+  punches: [*punch]
+  firstIn: "2026-12-11T03:32:00Z"
+  lastOut: null
+  workedMinutes: 0
+  leave: null
+  holiday: null
+  correction: null
+_correction: &correction
+  id: 00000000-0000-7000-8000-0000000000f6
+  employee:
+    { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  workDate: "2026-12-10"
+  checkIn: "09:00"
+  checkOut: "18:00"
+  reason: Forgot to check out
+  status: pending
+  approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+  decisionComment: null
+  createdAt: "2026-12-11T05:00:00Z"
+
+me-attendance-today:
+  get:
+    operationId: getMyAttendanceToday
+    tags: [Attendance]
+    summary: My attendance today
+    description: Today's punches and whether the caller is checked in. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Today.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/Today"
+            example: { date: "2026-12-11", checkedIn: true, punches: [*punch] }
+      "409": *r409
+
+me-attendance-punches:
+  post:
+    operationId: punchMyAttendance
+    tags: [Attendance]
+    summary: Check in or out
+    description: >-
+      Records a web punch now. Check-in and check-out alternate within a day: checking in
+      twice or out without checking in is a 409 already_checked_in or not_checked_in. No
+      location is collected (BR-DATA-001 open).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.punched
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/attendance.yaml#/PunchCreate"
+          example: { direction: in }
+    responses:
+      <<: *self
+      "201":
+        description: Recorded.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/Punch"
+            example: *punch
+      "409": *r409
+      "422": *r422
+
+me-attendance-days:
+  get:
+    operationId: listMyAttendanceDays
+    tags: [Attendance]
+    summary: My attendance for a month
+    description: Every day of the month with its punches, hours and what kind of day it was.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *month
+    responses:
+      <<: *self
+      "200":
+        description: The month.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/AttendanceMonth"
+            example: { month: "2026-12", data: [*day] }
+      "409": *r409
+      "422": *r422
+
+employee-attendance-days:
+  parameters:
+    - *employeeIdParam
+  get:
+    operationId: listEmployeeAttendanceDays
+    tags: [Attendance]
+    summary: An employee's attendance for a month
+    description: For the employee's reporting manager, or an attendance.view or attendance.manage holder covering them.
+    x-acube-authorization:
+      permission: attendance.view
+      scopes: [team, branch, all]
+      resourceCheck: The caller manages the employee, or the grant's branches cover them; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *month
+    responses:
+      <<: *guarded
+      "200":
+        description: The month.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/AttendanceMonth"
+            example: { month: "2026-12", data: [*day] }
+      "404": *r404
+      "422": *r422
+
+me-attendance-corrections:
+  get:
+    operationId: listMyAttendanceCorrections
+    tags: [Attendance]
+    summary: My attendance corrections
+    description: Newest work date first.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Corrections.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/CorrectionPage"
+            example: { data: [*correction], page: { limit: 25, nextCursor: null } }
+      "409": *r409
+      "422": *r422
+  post:
+    operationId: requestAttendanceCorrection
+    tags: [Attendance]
+    summary: Request a correction
+    description: >-
+      Asks to set a day's check-in and check-out (IMP-067): today or up to 60 days
+      back, check-out after check-in. One pending correction per day (409
+      correction_pending). It goes to the same approver as leave; with none, 409 no_approver.
+      Once approved, it replaces the day's punches.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.correction_requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/attendance.yaml#/CorrectionCreate"
+          example: { workDate: "2026-12-10", checkIn: "09:00", checkOut: "18:00", reason: Forgot to check out }
+    responses:
+      <<: *self
+      "201":
+        description: Requested.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/Correction"
+            example: *correction
+      "409": *r409
+      "422": *r422
+
+me-attendance-correction-cancel:
+  parameters:
+    - name: correctionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: cancelMyAttendanceCorrection
+    tags: [Attendance]
+    summary: Cancel my correction
+    description: A pending correction can be cancelled; anything else is a 409 not_cancellable.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.correction_cancelled
+    responses:
+      <<: *self
+      "200":
+        description: The correction after cancelling.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/Correction"
+            example: { <<: *correction, status: cancelled }
+      "404": *r404
+      "409": *r409
+
+attendance-corrections:
+  get:
+    operationId: listAttendanceCorrections
+    tags: [Attendance]
+    summary: Attendance corrections
+    description: >-
+      With `team=true`, the caller's direct reports. Otherwise the corrections of employees
+      within the caller's attendance.view or attendance.manage grant.
+    x-acube-authorization:
+      permission: attendance.view
+      scopes: [team, branch, all]
+      resourceCheck: Direct reports with team=true; otherwise employees the grant covers.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: team
+        in: query
+        schema:
+          type: boolean
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/attendance.yaml#/CorrectionStatus"
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Corrections.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/CorrectionPage"
+            example: { data: [*correction], page: { limit: 25, nextCursor: null } }
+      "422": *r422
+
+attendance-correction:
+  parameters:
+    - name: correctionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getAttendanceCorrection
+    tags: [Attendance]
+    summary: An attendance correction
+    description: Visible to the employee, their manager, its approver and attendance.view holders covering the employee.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, team, branch, all]
+      resourceCheck: As listed; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The correction.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/Correction"
+            example: *correction
+      "404": *r404

@@ -114,6 +114,22 @@ func TestSeedDemo(t *testing.T) {
 	m := e.SignIn("meena.krishnan@acubetech.example")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/leave/requests", m, map[string]any{"leaveTypeId": "00000000-0000-7000-8000-0000000f0001",
 		"startDate": "2027-02-01", "endDate": "2027-02-02"}, "Idempotency-Key", "demo-1"), 201, "Meena applies")
+
+	// Demo attendance: Arjun's correction waits for Asha and Asha's for Priya; Asha's month
+	// shows worked days and the day her correction is for; she can check in now.
+	for who, sess := range map[string]apitest.Session{"Asha": s, "Priya": e.SignIn("priya.venkatesh@acubetech.example")} {
+		if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", sess, nil), 200, who); strings.Count(got, `"requestType":"attendance.correction"`) != 1 {
+			t.Fatal(who, got)
+		}
+	}
+	got = apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/attendance/corrections", s, nil), 200, "Asha's corrections")
+	if strings.Count(got, `"status":"pending"`) != 1 {
+		t.Fatal(got)
+	}
+	if e.Count(`SELECT count(DISTINCT employee_id) FROM attendance_punches`) != 4 || e.Count(`SELECT count(*) FROM attendance_punches WHERE employee_id = $1`, "00000000-0000-7000-8000-0000000000a5") < 20 {
+		t.Fatal("demo punches")
+	}
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/attendance/punches", s, map[string]any{"direction": "in"}), 201, "Asha checks in")
 }
 
 // The browser journeys' administrator can change a colleague's access without two-step:

@@ -1,7 +1,7 @@
 // Package approvals serves the approvals inbox, an approval request, and decisions on steps
 // (APR-001, APR-002, APR-006). Requests carry one step each for now (IMP-066 DEFAULT): the
 // module that files a request names its approver. A decision settles the subject through
-// that module: today only leave requests (leave.request).
+// that module: leave requests (leave.request) and attendance corrections (attendance.correction).
 package approvals
 
 import (
@@ -17,6 +17,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/attendance"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
@@ -186,6 +187,28 @@ func (h *Handlers) GetApprovalRequest(ctx context.Context, req api.GetApprovalRe
 	return api.GetApprovalRequest200JSONResponse{Body: r}, nil
 }
 
+// lockSubject locks the record behind an approval request, by its type.
+func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types.UUID) error {
+	switch reqType {
+	case leave.RequestType:
+		return leave.Lock(ctx, tx, id)
+	case attendance.RequestType:
+		return attendance.Lock(ctx, tx, id)
+	}
+	return nil
+}
+
+// settleSubject records the decision on the record behind an approval request.
+func settleSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types.UUID, approve bool, comment *string) error {
+	switch reqType {
+	case leave.RequestType:
+		return leave.Settle(ctx, tx, id, approve, comment)
+	case attendance.RequestType:
+		return attendance.Settle(ctx, tx, id, approve, comment)
+	}
+	return nil
+}
+
 func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprovalStepRequestObject) (api.DecideApprovalStepResponseObject, error) {
 	if req.Body == nil {
 		return nil, errors.New("approvals: no body")
@@ -227,10 +250,8 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 		}
 		// Lock the subject first, in the order cancelling uses (leave request, then approval
 		// rows), so a cancel and a decision never deadlock (review CL-S10-1 #4).
-		if reqType == leave.RequestType {
-			if err := leave.Lock(ctx, tx, req.RequestId); err != nil {
-				return err
-			}
+		if err := lockSubject(ctx, tx, reqType, req.RequestId); err != nil {
+			return err
 		}
 		if stepStatus != "pending" || reqStatus != "pending" {
 			return module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
@@ -262,10 +283,8 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 			if tag.RowsAffected() != 1 {
 				return stale
 			}
-			if reqType == leave.RequestType {
-				if err := leave.Settle(ctx, tx, req.RequestId, approve, comment); err != nil {
-					return err
-				}
+			if err := settleSubject(ctx, tx, reqType, req.RequestId, approve, comment); err != nil {
+				return err
 			}
 		}
 		if r, err = readRequest(ctx, tx, req.RequestId); err != nil {

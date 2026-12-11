@@ -160,7 +160,13 @@ func (h *Handlers) InviteEmployee(ctx context.Context, req api.InviteEmployeeReq
 			Scan(&userID, &work, &status, &name); err != nil {
 			return err
 		}
-		expires := time.Now().Add(invitationLifetime).Truncate(time.Second)
+		// From the transaction's clock: the database caps the expiry at its now() plus the
+		// maximum, and now() is when the transaction began, so the application's clock, read
+		// later, could overshoot under load (a flaky 422 seen in the full suite).
+		var expires time.Time
+		if err := tx.QueryRow(ctx, `SELECT date_trunc('second', now()) + make_interval(secs => $1)`, int64(invitationLifetime/time.Second)).Scan(&expires); err != nil {
+			return err
+		}
 		var inv openapi_types.UUID
 		switch {
 		case userID != nil && (status == nil || *status != "invited"):

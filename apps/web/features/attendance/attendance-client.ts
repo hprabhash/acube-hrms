@@ -1,0 +1,100 @@
+// Browser calls for attendance (S9; ATT). Every answer goes through the shared result mapping
+// (lib/api-result.ts). Times of day are shown in the company's time zone.
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { call, type Fail, type Result } from "@/lib/api-result";
+import type { Page } from "@/features/leave/leave-client";
+
+export type Punch = Schemas["Punch"];
+export type Today = Schemas["Today"];
+export type AttendanceDay = Schemas["AttendanceDay"];
+export type AttendanceMonth = Schemas["AttendanceMonth"];
+export type Correction = Schemas["Correction"];
+export type CorrectionStatus = Schemas["CorrectionStatus"];
+
+const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
+  r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
+
+export const getToday = (api: ApiClient) => call<Today>(() => api.GET("/me/attendance/today"));
+export const punch = (api: ApiClient, direction: "in" | "out") =>
+  call<Punch>(() => api.POST("/me/attendance/punches", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body: { direction } }));
+export const myMonth = (api: ApiClient, month: string) => call<AttendanceMonth>(() => api.GET("/me/attendance/days", { params: { query: { month } } }));
+export const employeeMonth = (api: ApiClient, employeeId: string, month: string) =>
+  call<AttendanceMonth>(() => api.GET("/employees/{employeeId}/attendance/days", { params: { path: { employeeId }, query: { month } } }));
+
+export const myCorrections = async (api: ApiClient, cursor?: string) =>
+  page<Correction>(await call(() => api.GET("/me/attendance/corrections", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } })));
+export const requestCorrection = (api: ApiClient, body: Schemas["CorrectionCreate"]) =>
+  call<Correction>(() => api.POST("/me/attendance/corrections", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const cancelCorrection = (api: ApiClient, id: string) =>
+  call<Correction>(() => api.POST("/me/attendance/corrections/{correctionId}/cancel", { params: { path: { correctionId: id } } }));
+export type CorrectionQuery = { team?: boolean; status?: CorrectionStatus; cursor?: string };
+export const listCorrections = async (api: ApiClient, q: CorrectionQuery = {}) =>
+  page<Correction>(await call(() => api.GET("/attendance/corrections", { params: { query: { limit: 25, ...q } } })));
+export const getCorrection = (api: ApiClient, id: string) =>
+  call<Correction>(() => api.GET("/attendance/corrections/{correctionId}", { params: { path: { correctionId: id } } }));
+
+/** "09:22" in the company's time zone. */
+export function clock(at: string, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(at));
+}
+
+/** "9h 12m"; "0m" for none. */
+export function hours(minutes: number): string {
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h === 0 ? `${m}m` : `${h}h ${String(m).padStart(2, "0")}m`;
+}
+
+/** "Thursday, 26 November" for a YYYY-MM-DD date. */
+export function longDate(d: string): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  const weekday = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long" }).format(t);
+  return `${weekday}, ${new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "long" }).format(t)}`;
+}
+
+/** "26 Nov 2026" for a YYYY-MM-DD date. */
+export function shortDay(d: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }).format(new Date(`${d}T00:00:00Z`));
+}
+
+/** "November 2026" for YYYY-MM. */
+export function monthName(m: string): string {
+  return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", month: "long", year: "numeric" }).format(new Date(`${m}-01T00:00:00Z`));
+}
+
+/** The month before or after YYYY-MM. */
+export function shiftMonth(m: string, by: number): string {
+  const y = Number(m.slice(0, 4));
+  const mo = Number(m.slice(5, 7));
+  const d = new Date(Date.UTC(y, mo - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** The YYYY-MM-DD date `days` before d. */
+export function daysBefore(d: string, days: number): string {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() - days);
+  return t.toISOString().slice(0, 10);
+}
+
+type Field = "workDate" | "checkIn" | "checkOut" | "reason";
+const FIELD_TEXT: Record<Field, string> = {
+  workDate: "Choose today or a day in the last 60 days.",
+  checkIn: "Use a time in 15-minute steps, before check-out.",
+  checkOut: "Use a time in 15-minute steps, after check-in.",
+  reason: "Give a reason of up to 500 characters.",
+};
+
+/** What a refused correction means, placed on its field when it has one. */
+export function correctionProblem(r: Fail): { field?: Field; message: string } | null {
+  if (r.kind === "conflict") {
+    if (r.code === "no_approver") return { message: "Nobody can approve your correction yet. Ask HR to set your reporting manager." };
+    if (r.code === "no_employee_record") return { message: "Your account is not linked to an employee record. Ask HR to link it." };
+    return { field: "workDate", message: "A correction for this day is already waiting for a decision." };
+  }
+  if (r.kind === "invalid") {
+    const first = (Object.keys(r.fields) as Field[]).find((k) => k in FIELD_TEXT);
+    if (first) return { field: first, message: FIELD_TEXT[first] };
+  }
+  return null;
+}

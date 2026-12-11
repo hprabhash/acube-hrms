@@ -67,6 +67,48 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/attendance/corrections": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Attendance corrections
+         * @description With `team=true`, the caller's direct reports. Otherwise the corrections of employees within the caller's attendance.view or attendance.manage grant.
+         */
+        readonly get: operations["listAttendanceCorrections"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/corrections/{correctionId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly correctionId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An attendance correction
+         * @description Visible to the employee, their manager, its approver and attendance.view holders covering the employee.
+         */
+        readonly get: operations["getAttendanceCorrection"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/audit-events": {
         readonly parameters: {
             readonly query?: never;
@@ -561,6 +603,28 @@ export type paths = {
         readonly patch: operations["updateEmployee"];
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/attendance/days": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's attendance for a month
+         * @description For the employee's reporting manager, or an attendance.view or attendance.manage holder covering them.
+         */
+        readonly get: operations["listEmployeeAttendanceDays"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/bank-accounts": {
         readonly parameters: {
             readonly query?: never;
@@ -965,6 +1029,112 @@ export type paths = {
          * @description The caller's current and past project assignments (PRJ-004). Hours logged are added with timesheets (BR-TIM-001).
          */
         readonly get: operations["listMyAssignments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/attendance/corrections": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My attendance corrections
+         * @description Newest work date first.
+         */
+        readonly get: operations["listMyAttendanceCorrections"];
+        readonly put?: never;
+        /**
+         * Request a correction
+         * @description Asks to set a day's check-in and check-out (IMP-067): today or up to 60 days back, check-out after check-in. One pending correction per day (409 correction_pending). It goes to the same approver as leave; with none, 409 no_approver. Once approved, it replaces the day's punches.
+         */
+        readonly post: operations["requestAttendanceCorrection"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/attendance/corrections/{correctionId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly correctionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my correction
+         * @description A pending correction can be cancelled; anything else is a 409 not_cancellable.
+         */
+        readonly post: operations["cancelMyAttendanceCorrection"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/attendance/days": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My attendance for a month
+         * @description Every day of the month with its punches, hours and what kind of day it was.
+         */
+        readonly get: operations["listMyAttendanceDays"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/attendance/punches": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Check in or out
+         * @description Records a web punch now. Check-in and check-out alternate within a day: checking in twice or out without checking in is a 409 already_checked_in or not_checked_in. No location is collected (BR-DATA-001 open).
+         */
+        readonly post: operations["punchMyAttendance"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/attendance/today": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My attendance today
+         * @description Today's punches and whether the caller is checked in. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["getMyAttendanceToday"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
@@ -2112,6 +2282,31 @@ export type components = {
         readonly AssignmentRateList: {
             readonly data: readonly components["schemas"]["AssignmentRate"][];
         };
+        readonly AttendanceDay: {
+            /** @description A pending or approved correction for the day. */
+            readonly correction: components["schemas"]["DayCorrection"] | null;
+            /** Format: date */
+            readonly date: string;
+            /** Format: date-time */
+            readonly firstIn: string | null;
+            readonly holiday: string | null;
+            /**
+             * @description What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No late or absent marks (BR-ATT-001 open).
+             * @enum {string}
+             */
+            readonly kind: "worked" | "weekly_off" | "holiday" | "leave" | "no_record" | "upcoming";
+            /** Format: date-time */
+            readonly lastOut: string | null;
+            /** @description The name of approved leave on the day, if any (a half day too). */
+            readonly leave: string | null;
+            readonly punches: readonly components["schemas"]["Punch"][];
+            /** @description Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches. */
+            readonly workedMinutes: number;
+        };
+        readonly AttendanceMonth: {
+            readonly data: readonly components["schemas"]["AttendanceDay"][];
+            readonly month: string;
+        };
         readonly AuditEvent: {
             readonly action: string;
             readonly actor: {
@@ -2217,6 +2412,40 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        readonly Correction: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            readonly checkIn: components["schemas"]["LocalTime"];
+            readonly checkOut: components["schemas"]["LocalTime"];
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly decisionComment: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly reason: string;
+            readonly status: components["schemas"]["CorrectionStatus"];
+            /** Format: date */
+            readonly workDate: string;
+        };
+        readonly CorrectionCreate: {
+            readonly checkIn: components["schemas"]["LocalTime"];
+            readonly checkOut: components["schemas"]["LocalTime"];
+            readonly reason: string;
+            /**
+             * Format: date
+             * @description A past or today's date, at most 60 days back (IMP-067 DEFAULT).
+             */
+            readonly workDate: string;
+        };
+        readonly CorrectionPage: {
+            readonly data: readonly components["schemas"]["Correction"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        /** @enum {string} */
+        readonly CorrectionStatus: "pending" | "approved" | "rejected" | "cancelled";
+        /** @enum {string} */
+        readonly DayCorrection: "pending" | "approved";
         readonly DayCount: {
             readonly days: components["schemas"]["Days"];
             /** @description Dates in the range that are not counted. */
@@ -2606,6 +2835,8 @@ export type components = {
             readonly name: string;
             readonly paid: boolean;
         };
+        /** @description A time of day in the company's time zone, 24-hour `HH:MM`. */
+        readonly LocalTime: string;
         readonly MissingRate: {
             /** Format: uuid */
             readonly assignmentId: string;
@@ -2952,6 +3183,23 @@ export type components = {
          * @enum {string}
          */
         readonly ProjectStatus: "active" | "on_hold" | "closed";
+        readonly Punch: {
+            /** @enum {string} */
+            readonly direction: "in" | "out";
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly punchedAt: string;
+            /**
+             * @description Where the punch came from. Only the web today (IMP-067).
+             * @enum {string}
+             */
+            readonly source: "web";
+        };
+        readonly PunchCreate: {
+            /** @enum {string} */
+            readonly direction: "in" | "out";
+        };
         /** @description Proves the caller again before a sensitive change (ADR-007 re-authentication). */
         readonly ReauthRequest: {
             /** @description Required when `method` is `password`. */
@@ -3089,6 +3337,16 @@ export type components = {
         readonly TenantStatusChange: {
             /** @description Recorded in the platform audit log. */
             readonly reason: string;
+        };
+        readonly Today: {
+            /** @description Whether the last punch today is a check-in. */
+            readonly checkedIn: boolean;
+            /**
+             * Format: date
+             * @description Today in the company's time zone.
+             */
+            readonly date: string;
+            readonly punches: readonly components["schemas"]["Punch"][];
         };
         readonly TotpConfirmRequest: {
             readonly otp: string;
@@ -3625,6 +3883,110 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAttendanceCorrections: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly status?: components["schemas"]["CorrectionStatus"];
+                readonly team?: boolean;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Corrections. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f6",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "workDate": "2026-12-10",
+                     *           "checkIn": "09:00",
+                     *           "checkOut": "18:00",
+                     *           "reason": "Forgot to check out",
+                     *           "status": "pending",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-11T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CorrectionPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAttendanceCorrection: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly correctionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The correction. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f6",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "workDate": "2026-12-10",
+                     *       "checkIn": "09:00",
+                     *       "checkOut": "18:00",
+                     *       "reason": "Forgot to check out",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Correction"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -5088,6 +5450,63 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listEmployeeAttendanceDays: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The month, `YYYY-MM`. Default the current month in the company's time zone. */
+                readonly month?: string;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The month. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-12",
+                     *       "data": [
+                     *         {
+                     *           "date": "2026-12-11",
+                     *           "kind": "worked",
+                     *           "punches": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-0000000000f5",
+                     *               "punchedAt": "2026-12-11T03:32:00Z",
+                     *               "direction": "in",
+                     *               "source": "web"
+                     *             }
+                     *           ],
+                     *           "firstIn": "2026-12-11T03:32:00Z",
+                     *           "lastOut": null,
+                     *           "workedMinutes": 0,
+                     *           "leave": null,
+                     *           "holiday": null,
+                     *           "correction": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceMonth"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listEmployeeBankAccounts: {
         readonly parameters: {
             readonly query?: never;
@@ -6389,6 +6808,311 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyAttendanceCorrections: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Corrections. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f6",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "workDate": "2026-12-10",
+                     *           "checkIn": "09:00",
+                     *           "checkOut": "18:00",
+                     *           "reason": "Forgot to check out",
+                     *           "status": "pending",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-11T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["CorrectionPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestAttendanceCorrection: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "workDate": "2026-12-10",
+                 *       "checkIn": "09:00",
+                 *       "checkOut": "18:00",
+                 *       "reason": "Forgot to check out"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["CorrectionCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f6",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "workDate": "2026-12-10",
+                     *       "checkIn": "09:00",
+                     *       "checkOut": "18:00",
+                     *       "reason": "Forgot to check out",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Correction"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyAttendanceCorrection: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly correctionId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The correction after cancelling. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f6",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "workDate": "2026-12-10",
+                     *       "checkIn": "09:00",
+                     *       "checkOut": "18:00",
+                     *       "reason": "Forgot to check out",
+                     *       "status": "cancelled",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Correction"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyAttendanceDays: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The month, `YYYY-MM`. Default the current month in the company's time zone. */
+                readonly month?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The month. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": "2026-12",
+                     *       "data": [
+                     *         {
+                     *           "date": "2026-12-11",
+                     *           "kind": "worked",
+                     *           "punches": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-0000000000f5",
+                     *               "punchedAt": "2026-12-11T03:32:00Z",
+                     *               "direction": "in",
+                     *               "source": "web"
+                     *             }
+                     *           ],
+                     *           "firstIn": "2026-12-11T03:32:00Z",
+                     *           "lastOut": null,
+                     *           "workedMinutes": 0,
+                     *           "leave": null,
+                     *           "holiday": null,
+                     *           "correction": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceMonth"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly punchMyAttendance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "direction": "in"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PunchCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Recorded. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f5",
+                     *       "punchedAt": "2026-12-11T03:32:00Z",
+                     *       "direction": "in",
+                     *       "source": "web"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Punch"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyAttendanceToday: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Today. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "date": "2026-12-11",
+                     *       "checkedIn": true,
+                     *       "punches": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f5",
+                     *           "punchedAt": "2026-12-11T03:32:00Z",
+                     *           "direction": "in",
+                     *           "source": "web"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Today"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

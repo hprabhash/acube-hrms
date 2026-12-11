@@ -30,39 +30,11 @@ type excluded struct {
 // and the holidays published for the employee (company-wide, or on their branch's calendar)
 // are left out; a request may start at noon of its first day and end at noon of its last.
 func countDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, start, end time.Time, startHalf api.StartHalf, endHalf api.EndHalf) (int, []excluded, error) {
-	var offs []int16
-	if err := tx.QueryRow(ctx, `SELECT weekly_off_days FROM leave_settings`).Scan(&offs); err != nil {
-		return 0, nil, err
-	}
-	off := map[time.Weekday]bool{}
-	for _, d := range offs {
-		off[time.Weekday(d%7)] = true
-	}
-	rows, err := tx.Query(ctx, `
-		SELECT h.holiday_date, h.name FROM holidays h
-		  JOIN holiday_calendars c ON c.tenant_id = h.tenant_id AND c.id = h.holiday_calendar_id
-		 WHERE c.status = 'published' AND h.holiday_date BETWEEN $2 AND $3
-		   AND (c.branch_id IS NULL OR c.branch_id = (
-		        SELECT p.branch_id FROM employee_positions p WHERE p.employee_id = $1
-		           AND p.effective_from <= h.holiday_date AND (p.effective_to IS NULL OR p.effective_to > h.holiday_date)
-		         ORDER BY p.effective_from DESC LIMIT 1))`, employee, start, end)
+	cal, err := ReadCalendar(ctx, tx, employee, start, end)
 	if err != nil {
 		return 0, nil, err
 	}
-	holidays := map[string]string{}
-	for rows.Next() {
-		var d time.Time
-		var n string
-		if err := rows.Scan(&d, &n); err != nil {
-			rows.Close()
-			return 0, nil, err
-		}
-		holidays[d.Format(time.DateOnly)] = n
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return 0, nil, err
-	}
+	off, holidays := cal.Off, cal.Holidays
 	halves := 0
 	var out []excluded
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
@@ -609,9 +581,17 @@ func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, a
 	if approved {
 		status = "approved"
 	}
-	_, err := tx.Exec(ctx, `UPDATE leave_requests SET status = $2, decision_comment = $3 WHERE approval_request_id = $1 AND status = 'pending'`,
+	tag, err := tx.Exec(ctx, `UPDATE leave_requests SET status = $2, decision_comment = $3 WHERE approval_request_id = $1 AND status = 'pending'`,
 		approvalRequest, status, comment)
-	return err
+	if err != nil {
+		return err
+	}
+	// The subject is locked first and still pending; anything else is an inconsistency, so the
+	// decision rolls back rather than settling nothing (review CL-S9-1 #6; defensive).
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("settle leave_requests: %d pending rows for approval request %s", tag.RowsAffected(), approvalRequest)
+	}
+	return nil
 }
 
 // ---- Adjustments ----

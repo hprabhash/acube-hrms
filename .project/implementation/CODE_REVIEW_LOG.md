@@ -424,3 +424,31 @@ The verdict was warning: no tenant isolation or authorization holes. The reviewe
 | 4 | Nit | A cancel and a decision could deadlock (different lock order) | Fixed: deciding locks the leave request first, as cancelling does (`leave.Lock`). Not reproduced in a test |
 | 5 | Nit | Lowering a type's days a year could take balances below zero | Fixed: refused with 409 `balance_below_zero`. Red first in `TestLowerAllowance` |
 | 6 | Nit | `leave.manage` alone could not read the balances, adjustments or requests it manages | Fixed: reads accept either code, as the policies do. Red first in `TestManageOnly` |
+
+
+## CL-S9-1: Claude subagent review of S9 attendance (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex. Codex is usage-limited until 2026-12-12 13:40, so CX-S9-1 is owed. The reviewer read the migration, the attendance package, the shared leave helpers, the approvals dispatch and the month view. It did not read `db/tests/55`, the contract, the e2e specs or four of the web files.
+
+The verdict: no Critical or High findings.
+
+The reviewer checked these areas and found nothing:
+- Punch isolation: column grants, the insert policy, and the invoker trigger reading only the employee's own punches.
+- Corrections isolation, including self-approval refused by the policies and by `decideApprovalStep`.
+- The employee-month authorization (404 without coverage).
+- Lock order between cancelling and deciding.
+- The pending-per-day guarantee.
+- Worked-minute pairing and time zones.
+- The window, step and cursor checks.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | A reader with an attendance code but no leave code saw approved leave days as "no record", because the leave policies hid them | Fixed: the month reads leave through `app.attendance_leave_days`. This definer function returns approved leave only to the employee, their manager or an attendance-code holder covering them. Red first in `TestMonth` (HR holds `attendance.view` only). Test 10 pins the definer (verified 256 → 257) |
+| 2 | Medium | An approved correction replaces the day's times, so a punch made later that day shows in the list but not in the hours | Accepted as a provisional rule, recorded in IMP-067 item 4 ("an approved correction is the day's record") |
+| 3 | Low | A past day with a check-in and no check-out read "Checked in" | Fixed: it reads "No check-out" on a past day. Red first in `attendance.test.tsx` ("dayWords") |
+| 4 | Low | The approver could still change a decided correction's comment | Fixed: `guard_correction_status` also freezes `decision_comment` once decided. Red first in `db/tests/55`. Leave has the same gap; recorded in KL-93 for the leave module |
+| 5 | Low | A correction could be asked for a day before joining, or for a holiday, weekly off or leave day | Days before joining are refused (422), red first in `TestCorrections`. The other days are allowed and recorded in IMP-067 item 4 (a person may work on a holiday) |
+| 6 | Low | `Settle` ignored rows affected | Fixed in attendance and leave: settling anything but one pending row is an error, and the decision rolls back. This is defensive and not reproduced in a test |
+| 7 | Nit | A voice user saying "click 3" may find the day number ambiguous inside a longer name | Accepted: the name starts with the full date, which contains the number |
+
+Also found while running the full suite: `TestInviteEmployee` failed once under load with a 422. The handler set an invitation's expiry from the application's clock. The database caps the expiry at the transaction's `now()` plus the maximum, so a delay of more than a second overshot the cap. The expiry is now taken from the transaction's clock (`employees/sensitive.go`). This was a pre-existing S6b defect. After the fix, the package and the full suite passed.

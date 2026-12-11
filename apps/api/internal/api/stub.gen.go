@@ -20,6 +20,14 @@ func (Unserved) DecideApprovalStep(context.Context, DecideApprovalStepRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAttendanceCorrections(context.Context, ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAttendanceCorrection(context.Context, GetAttendanceCorrectionRequestObject) (GetAttendanceCorrectionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAuditEvents(context.Context, ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -136,6 +144,10 @@ func (Unserved) UpdateEmployee(context.Context, UpdateEmployeeRequestObject) (Up
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListEmployeeAttendanceDays(context.Context, ListEmployeeAttendanceDaysRequestObject) (ListEmployeeAttendanceDaysResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeeBankAccounts(context.Context, ListEmployeeBankAccountsRequestObject) (ListEmployeeBankAccountsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -233,6 +245,30 @@ func (Unserved) UpdateLeaveSettings(context.Context, UpdateLeaveSettingsRequestO
 }
 
 func (Unserved) ListMyAssignments(context.Context, ListMyAssignmentsRequestObject) (ListMyAssignmentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyAttendanceCorrections(context.Context, ListMyAttendanceCorrectionsRequestObject) (ListMyAttendanceCorrectionsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestAttendanceCorrection(context.Context, RequestAttendanceCorrectionRequestObject) (RequestAttendanceCorrectionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyAttendanceCorrection(context.Context, CancelMyAttendanceCorrectionRequestObject) (CancelMyAttendanceCorrectionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyAttendanceDays(context.Context, ListMyAttendanceDaysRequestObject) (ListMyAttendanceDaysResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) PunchMyAttendance(context.Context, PunchMyAttendanceRequestObject) (PunchMyAttendanceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyAttendanceToday(context.Context, GetMyAttendanceTodayRequestObject) (GetMyAttendanceTodayResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

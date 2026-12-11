@@ -22,7 +22,9 @@ export type IconName =
   | "CalendarDays"
   | "ScrollText"
   | "ShieldUser"
-  | "Settings";
+  | "Settings"
+  | "Clock"
+  | "History";
 
 export interface MenuItem {
   id: string;
@@ -49,6 +51,12 @@ export const MENU: MenuSection[] = [
         label: "Dashboard",
         href: "/",
         icon: "LayoutDashboard",
+      },
+      {
+        id: "attendance",
+        label: "Attendance",
+        href: "/attendance",
+        icon: "Clock",
       },
       {
         id: "leave",
@@ -119,6 +127,13 @@ export const MENU: MenuSection[] = [
         href: "/hr/leave",
         icon: "CalendarCheck",
         anyOf: ["leave.view", "leave.manage"],
+      },
+      {
+        id: "attendance-corrections",
+        label: "Attendance corrections",
+        href: "/hr/attendance",
+        icon: "History",
+        anyOf: ["attendance.view", "attendance.manage"],
       },
     ],
   },
@@ -198,6 +213,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/leave",
   "/team/approvals",
   "/hr/leave",
+  "/attendance",
+  "/hr/attendance",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

@@ -65,6 +65,13 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - Arjun Subramanian, Meena Krishnan and Farhan Ahmed (`arjun.subramanian@`, `meena.krishnan@`, `farhan.ahmed@acubetech.example`, the demo password) are plain employees: apply as one of them, then decide as Asha.
   - Leave policy (Asha; People, then Leave policy): leave types and days a year, weekly offs, and everyone's requests by status.
   - An employee's profile has a Leave tab: balances by year, adjustments with their reasons, and Adjust balance (never your own).
+- **Attendance** (provisional rules, IMP-067; web only, no location, no shifts or late marks):
+  - Attendance (any user with an employee record): Check in, then Check out, on the Today card. The calendar shows three weeks of demo days with hours; weekends, holidays and leave are marked. Select a day to see its check-ins.
+  - Asha has one recent working day with no record and a pending correction for it; Priya decides it in Approvals, under Attendance corrections.
+  - Request correction from a day, or from My corrections: give the start and finish in 15-minute steps (up to 60 days back). Cancel it while it is pending.
+  - Approvals (Asha): Arjun's correction waits under Attendance corrections.
+  - Attendance corrections (Asha; People, then Attendance corrections): everyone's corrections by status.
+  - An employee's profile has an Attendance tab with their month.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 

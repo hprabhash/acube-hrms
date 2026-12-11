@@ -30,7 +30,10 @@ export default async function EmployeePage({ params }: { params: Promise<{ emplo
             canManageBank={can("employees.bank.manage")}
             canViewLeave={can("leave.view", "leave.manage")}
             canManageLeave={can("leave.manage")}
+            canViewAttendance={can("attendance.view", "attendance.manage")}
             year={Number(businessDate(session.organization.timezone).slice(0, 4))}
+            today={businessDate(session.organization.timezone)}
+            timeZone={session.organization.timezone}
           />
         ) : (
           <NoAccess what="employee records" />

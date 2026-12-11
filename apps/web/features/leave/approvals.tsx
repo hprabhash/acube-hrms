@@ -1,7 +1,7 @@
 "use client";
 // Approvals inbox (05-01; APR-001, APR-002, APR-006): requests with a step waiting for the
-// signed-in person. Only leave requests exist today (S10); timesheets and work from home
-// arrive with their modules. Approve inline; rejecting needs a reason. Nobody sees their
+// signed-in person: leave requests (S10) and attendance corrections (S9), one tab each;
+// timesheets and work from home arrive with their modules. Approve inline; rejecting needs a reason. Nobody sees their
 // own requests here: the API never makes the requester an approver.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
@@ -11,15 +11,25 @@ import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Avatar } from "@/features/employees/employees";
+import { getCorrection, shortDay, type Correction } from "@/features/attendance/attendance-client";
 import { allPages, dateRange, daysLabel, decide, getRequest, inbox, type ApprovalRequest, type LeaveRequest } from "./leave-client";
 
-type Item = { approval: ApprovalRequest; leave: LeaveRequest | null };
+type Item = { approval: ApprovalRequest; leave: LeaveRequest | null; correction?: Correction | null };
+type Kind = "leave.request" | "attendance.correction";
+const KINDS: { id: Kind; label: string; empty: string }[] = [
+  { id: "leave.request", label: "Leave", empty: "When someone you approve for applies for leave, the request appears here." },
+  { id: "attendance.correction", label: "Attendance corrections", empty: "When someone you approve for asks to correct a day, it appears here." },
+];
 
 async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
   const r = await allPages((c) => inbox(api, c));
   if (r.kind !== "ok") return r;
   const items = await Promise.all(
     r.data.data.map(async (a): Promise<Item> => {
+      if (a.requestType === "attendance.correction") {
+        const c = await getCorrection(api, a.subjectId);
+        return { approval: a, leave: null, correction: c.kind === "ok" ? c.data : null };
+      }
       if (a.requestType !== "leave.request") return { approval: a, leave: null };
       const l = await getRequest(api, a.subjectId);
       return { approval: a, leave: l.kind === "ok" ? l.data : null };
@@ -34,6 +44,7 @@ export function ApprovalsInbox({ api, timeZone }: { api: ApiClient; timeZone: st
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Item | null>(null);
+  const [kind, setKind] = useState<Kind>("leave.request");
 
   async function approve(item: Item) {
     const step = item.approval.steps.find((s) => s.status === "pending");
@@ -51,15 +62,28 @@ export function ApprovalsInbox({ api, timeZone }: { api: ApiClient; timeZone: st
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading approvals" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
-  const items = state.data;
+  const all = state.data;
+  const items = all.filter((i) => i.approval.requestType === kind);
+  const current = KINDS.find((k) => k.id === kind) ?? KINDS[0];
 
   return (
     <div className="grid gap-6">
-      <nav aria-label="Request types" className={cn(cardClass, "flex gap-1 overflow-x-auto px-3")}>
-        <span aria-current="page" className="-mb-px flex shrink-0 items-center gap-2 border-b-2 border-ac-primary px-2 py-3 text-[13px] font-semibold text-ac-fg">
-          Leave <span className="text-[12px] text-ac-muted">{items.length}</span>
-        </span>
-      </nav>
+      <div role="group" aria-label="Request types" className={cn(cardClass, "flex gap-1 overflow-x-auto px-3")}>
+        {KINDS.map((k) => (
+          <button
+            key={k.id}
+            type="button"
+            aria-pressed={kind === k.id}
+            onClick={() => setKind(k.id)}
+            className={cn(
+              "-mb-px flex shrink-0 items-center gap-2 border-b-2 px-2 py-3 text-[13px]",
+              kind === k.id ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
+            )}
+          >
+            {k.label} <span className="text-[12px] text-ac-muted">{all.filter((i) => i.approval.requestType === k.id).length}</span>
+          </button>
+        ))}
+      </div>
       {message && (
         <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
           {message}
@@ -72,16 +96,26 @@ export function ApprovalsInbox({ api, timeZone }: { api: ApiClient; timeZone: st
         </p>
       )}
       {items.length === 0 ? (
-        <EmptyState title="Nothing waiting for you">When someone you approve for applies for leave, the request appears here.</EmptyState>
+        <EmptyState title="Nothing waiting for you">{current?.empty}</EmptyState>
       ) : (
         <ul aria-label="Waiting for your decision" className="grid gap-3">
           {items.map((item) => (
             <li key={item.approval.id} className={cn(cardClass, "grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center")}>
               <div className="flex min-w-0 items-start gap-3">
-                <Avatar name={item.leave?.employee.displayName ?? item.approval.requestedBy.displayName} />
+                <Avatar name={who(item)} />
                 <div className="grid min-w-0 gap-1">
-                  <p className="font-semibold break-words text-ac-fg">{item.leave?.employee.displayName ?? item.approval.requestedBy.displayName}</p>
-                  {item.leave ? (
+                  <p className="font-semibold break-words text-ac-fg">{who(item)}</p>
+                  {item.correction ? (
+                    <>
+                      <p className="text-[13px] text-ac-fg">
+                        Correction for {shortDay(item.correction.workDate)} ·{" "}
+                        <strong>
+                          {item.correction.checkIn} – {item.correction.checkOut}
+                        </strong>
+                      </p>
+                      <p className="text-[12px] break-words text-ac-muted">{item.correction.reason}</p>
+                    </>
+                  ) : item.leave ? (
                     <>
                       <p className="text-[13px] text-ac-fg">
                         {item.leave.leaveType.name} · {dateRange(item.leave)} · <strong>{daysLabel(item.leave.days)}</strong>
@@ -143,9 +177,13 @@ export function ApprovalsInbox({ api, timeZone }: { api: ApiClient; timeZone: st
   );
 }
 
+function who(item: Item): string {
+  return item.leave?.employee.displayName ?? item.correction?.employee.displayName ?? item.approval.requestedBy.displayName;
+}
+
 function describe(item: Item): string {
-  const who = item.leave?.employee.displayName ?? item.approval.requestedBy.displayName;
-  return item.leave ? `${who}'s ${item.leave.leaveType.name.toLowerCase()} for ${dateRange(item.leave)}` : `${who}'s request`;
+  if (item.correction) return `${who(item)}'s correction for ${shortDay(item.correction.workDate)}`;
+  return item.leave ? `${who(item)}'s ${item.leave.leaveType.name.toLowerCase()} for ${dateRange(item.leave)}` : `${who(item)}'s request`;
 }
 
 function submitted(at: string, timeZone: string): string {

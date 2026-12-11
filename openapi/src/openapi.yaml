@@ -36,6 +36,8 @@ tags:
     description: Approval inbox and decisions, without routes (APR; routes wait for BR-APR-001).
   - name: Leave
     description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
+  - name: Attendance
+    description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -179,6 +181,22 @@ paths:
     $ref: paths/leave.yaml#/employee-leave-balances
   /employees/{employeeId}/leave/adjustments:
     $ref: paths/leave.yaml#/employee-leave-adjustments
+  /me/attendance/today:
+    $ref: paths/attendance.yaml#/me-attendance-today
+  /me/attendance/punches:
+    $ref: paths/attendance.yaml#/me-attendance-punches
+  /me/attendance/days:
+    $ref: paths/attendance.yaml#/me-attendance-days
+  /me/attendance/corrections:
+    $ref: paths/attendance.yaml#/me-attendance-corrections
+  /me/attendance/corrections/{correctionId}/cancel:
+    $ref: paths/attendance.yaml#/me-attendance-correction-cancel
+  /attendance/corrections:
+    $ref: paths/attendance.yaml#/attendance-corrections
+  /attendance/corrections/{correctionId}:
+    $ref: paths/attendance.yaml#/attendance-correction
+  /employees/{employeeId}/attendance/days:
+    $ref: paths/attendance.yaml#/employee-attendance-days
   /clients:
     $ref: paths/projects.yaml#/clients
   /clients/{clientId}:
@@ -374,6 +392,16 @@ x-acube-permission-catalogue:
       description: "See others' leave requests and balances (IMP-066, provisional name).",
       matrix: "Leave and WFH: own requests (V t, V a)",
     }
+  attendance.view:
+    {
+      description: "See others' attendance and corrections (IMP-067, provisional name).",
+      matrix: "Attendance: own punches and corrections (V t, V a)",
+    }
+  attendance.manage:
+    {
+      description: "Manage attendance for the employees in scope (IMP-067, provisional name; reserved for attendance rules).",
+      matrix: "Attendance rules (V E a)",
+    }
   leave.manage:
     {
       description: "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
@@ -414,9 +442,9 @@ x-acube-permission-catalogue:
     { description: See the platform audit log., matrix: Platform audit (V) }
 x-acube-reserved-modules:
   - {
-      module: Attendance and check-in,
-      requirements: ATT,
-      decision: BR-ATT-001; BR-APR-001; BR-DATA-001,
+      module: "Attendance rules, geofence and devices (web check-in and corrections are built on provisional rules, IMP-067)",
+      requirements: ATT-002; ATT-004; ATT-006,
+      decision: BR-ATT-001; BR-DATA-001,
     }
   - {
       module: Work from home (leave itself is built on provisional rules under the owner's 2026-12-11 directive, IMP-066),

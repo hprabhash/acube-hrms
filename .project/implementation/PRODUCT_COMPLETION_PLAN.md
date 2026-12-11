@@ -33,7 +33,7 @@ No compliance claim is made without evidence.
 | 6 | Approval engine: inbox, request detail, decisions | S7 | Implemented for leave, one step (IMP-066, KL-92) |
 | 7 | Holiday calendars and weekly offs | S8 | Calendars done in unit 2 (IMP-059); weekly offs planned |
 | 8 | Clients, projects, assignments and rates | S11 | Implemented (IMP-064; dashboard and resource planner not built: KL-87) |
-| 9 | Attendance and shifts | S9 | Planned (provisional rules) |
+| 9 | Attendance and shifts | S9 | Implemented on provisional rules: check-in, days, corrections; shifts and status rules blocked (IMP-067, KL-93) |
 | 10 | Leave | S10 | Implemented on provisional rules (IMP-066, KL-91) |
 | 11 | Timesheets (clients, Jira references, approval) | S12 | Planned (provisional rules) |
 | 12 | Assets | S13 | Planned (provisional rules) |

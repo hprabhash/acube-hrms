@@ -49,5 +49,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000f2` | Asha's leave request                | 2026-12-21 to 2026-12-22 (second day half), 1.5 days, pending    |
 | `00000000-0000-7000-8000-0000000000f3` | Approval request for `…f2`          | type `leave.request`                                             |
 | `00000000-0000-7000-8000-0000000000f4` | Leave balance adjustment            | +1 day, "Worked on a holiday"                                    |
+| `00000000-0000-7000-8000-0000000000f5` | Attendance punch (S9, IMP-067)      | Asha checks in on the web, 2026-12-11 09:02 IST                  |
+| `00000000-0000-7000-8000-0000000000f6` | Asha's attendance correction        | 2026-12-10, 09:00 to 18:00, pending                              |
+| `00000000-0000-7000-8000-0000000000f7` | Approval request for `…f6`          | type `attendance.correction`                                     |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

@@ -62,11 +62,11 @@ APR-003,APR,Approval routes,Blocked,"Provisional default (IMP-066)","app.leave_a
 APR-004,APR,Delegation,Blocked,Blocked (business rules),,,,
 APR-005,APR,Overdue requests,Blocked,Blocked (business rules),,,,
 APR-006,APR,No self-approval,Proposed,"Implemented, tested","decideApprovalStep 403; RLS on approval_requests, approval_steps, leave_requests",S7 IMP-066,"TestApplyApproveCancel; db/tests 54",
-ATT-001,ATT,Check in and check out,Proposed,Not started,,,,
+ATT-001,ATT,Check in and check out,Proposed,"Implemented, tested","getMyAttendanceToday, punchMyAttendance; /attendance",S9 IMP-067,TestPunch; db/tests/55; attendance.test; attendance-pages.spec; real-api/attendance.spec,"Web only, no location (KL-93)"
 ATT-002,ATT,Geofence,Blocked,Blocked (business rules),,,,
-ATT-003,ATT,Attendance calendar and stats,Proposed,Not started,,,,
+ATT-003,ATT,Attendance calendar and stats,Proposed,"Implemented, tested","listMyAttendanceDays, listEmployeeAttendanceDays; /attendance, profile Attendance tab",S9 IMP-067,TestMonth; attendance.test; attendance-pages.spec,"Facts only, no late or absent marks (KL-93)"
 ATT-004,ATT,Attendance status rules,Blocked,Blocked (business rules),,,,
-ATT-005,ATT,Attendance corrections,Proposed,Not started,,,,
+ATT-005,ATT,Attendance corrections,Proposed,"Implemented, tested","requestAttendanceCorrection, cancelMyAttendanceCorrection, listAttendanceCorrections, getAttendanceCorrection, decideApprovalStep; /attendance, /hr/attendance, /team/approvals",S9 IMP-067,TestCorrections; TestRejectCorrection; db/tests/55; attendance.test; real-api/attendance.spec,Provisional route and 60-day limit (IMP-067)
 ATT-006,ATT,Biometric device integration,Blocked,Blocked (business rules),,,,
 ATT-007,ATT,Work from home,Blocked,Blocked (business rules),,,,
 LVE-001,LVE,Apply for leave,Proposed,"Implemented, tested","countMyLeaveDays, applyForLeave, listMyLeaveRequests, cancelMyLeaveRequest; /leave",S10 IMP-066,"TestApplyApproveCancel; TestDayCount; leave.test; leave-pages.spec; real-api/leave.spec",No attachments (KL-91)

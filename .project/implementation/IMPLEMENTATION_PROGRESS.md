@@ -60,6 +60,12 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-11: unit 9, attendance (S9), on provisional rules
+
+- Everyone with an employee record checks in and out on the web (no location), and sees the month: hours for each day, weekly offs, holidays, leave and days with no record.
+- People ask to correct a day's check-in and check-out; the same approver as leave decides it in Approvals, and an approved correction sets the day's hours. HR sees every correction by status, and an employee's month on their profile.
+- No shifts, late marks, geofence, devices or work from home: those wait for the attendance policy (IMP-067, KL-93; BR-ATT-001 and BR-DATA-001 stay open).
+
 ## 2026-12-11: units 6 and 10, approvals and leave (S7, S10), on provisional rules
 
 - Everyone with an employee record sees their leave balances, applies for leave with a live day count (weekly offs and holidays left out, half days allowed), and cancels pending leave or approved leave that has not started.

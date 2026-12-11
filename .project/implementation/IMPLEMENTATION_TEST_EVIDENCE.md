@@ -645,6 +645,19 @@ P09 review fixes (CX-P09-3):
 
 
 
+## S9: attendance (IMP-067), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Attendance policies and triggers, red then green | `bash db/scripts/test.sh` | All database tests passed. On the first run, `db/tests/55` failed because the trigger called `company_today` as the app role (42501), so the trigger now derives the date from `punched_at` and the tenant's time zone. The review's comment freeze was red first. Test 10's fingerprint was verified function by function (254 → 256 → 257) |
+| API | `go test -tags integration ./internal/attendance` | `TestPunch`, `TestMonth`, `TestCorrections` and `TestRejectCorrection` pass, including the review's red-first leave-reader and joining-date checks |
+| Full Go suite | `go test -tags integration ./... -count=1` | Passed after the review fixes. An earlier run failed `TestInviteEmployee` once on the pre-existing expiry race (see CL-S9-1), and that is now fixed |
+| Web | `npx vitest run` | 321 of 321, including `features/attendance` 9 of 9. The `dayWords` test was red first |
+| Layout and accessibility | `npx playwright test e2e/attendance-pages.spec.ts e2e/shell.spec.ts e2e/leave-pages.spec.ts e2e/employees-pages.spec.ts --workers=3` | 114 of 114. Earlier runs found two problems, both now fixed: axe flagged calendar day names (label in name), and on mobile the profile's sixth tab was hidden behind the page, so the tab row now scrolls. After the review, `attendance-pages.spec` passed 24 of 24. Screenshots are in `evidence/s9` |
+| Full mock layout suite | not run | Not rerun this unit (memory, see S4) |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 36 of 36, three times, including the new attendance journey (check in and out, a refused backwards time, a correction approved in Approvals and shown in HR's corrections). One run failed the leave journey because its "Leave type" selector also matched the dialog's loading status; the selector is now exact |
+| Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
+
 ## S10 + S7: leave and approvals (IMP-066), 2026-12-11
 
 | Check | Command | Result |
