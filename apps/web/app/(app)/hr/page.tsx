@@ -1,6 +1,7 @@
 // People overview (03-01, the HR dashboard; IMP-072): figures from the reports (IMP-070) for
 // readers of reports.view with the directory; each card also needs its report's module code,
-// as on the Reports page, and the inbox needs approvals.decide.
+// as on the Reports page (leave.view also shows who is on leave today), and the inbox needs
+// approvals.decide.
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageHeader, PageMain } from "@/components/app/kit";

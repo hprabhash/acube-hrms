@@ -1,8 +1,9 @@
 "use client";
 // People overview (03-01; IMP-072): the HR dashboard, built only from the report endpoints
-// (IMP-070), the branch list and the viewer's own approvals inbox. Every figure follows the
-// reports' provisional counting rules and the viewer's report scope. Cards the viewer may not
-// read are left out and not requested. Not shown (KL-98): open positions, work from home,
+// (IMP-070), the branch list, the viewer's own approvals inbox and today's approved leave
+// from the leave list. The report figures follow the reports' provisional counting rules and
+// the viewer's report scope; "On leave today" follows the viewer's leave access and is not
+// narrowed by the branch filter. Cards the viewer may not read are left out and not requested. Not shown (KL-98): open positions, work from home,
 // on duty, late arrivals, geofence flags, leave escalations and recent employee activity.
 import Link from "next/link";
 import { useEffect, useId, useState, type ReactNode } from "react";
@@ -206,7 +207,10 @@ export function PeopleOverview({
           report access.
         </p>
         {branchesFailed && (
-          <p role="note" className="basis-full text-[13px] font-medium text-ac-fg">
+          <p
+            role="note"
+            className="basis-full text-[13px] font-medium text-ac-fg"
+          >
             The branch list could not be loaded, so the figures are for all
             branches. Reload the page to try again.
           </p>
