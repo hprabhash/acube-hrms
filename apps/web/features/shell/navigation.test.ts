@@ -17,7 +17,7 @@ const shape = (codes: string[]) =>
 describe("buildMenu", () => {
   it("gives every user the employee portal, dashboard first", () => {
     expect(shape([])).toEqual([
-      ["my-workspace", ["dashboard", "my-projects", "holidays"]],
+      ["my-workspace", ["dashboard", "leave", "my-projects", "holidays"]],
       ["my-records", ["my-profile"]],
     ]);
   });
@@ -28,6 +28,9 @@ describe("buildMenu", () => {
       "my-records",
       "team",
     ]);
+    // Leave (S10): HR's leave.manage shows Approvals (the fallback approver) and Leave policy.
+    expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals"]]);
+    expect(shape(["leave.view"])).toContainEqual(["people", ["leave-policy"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
@@ -71,7 +74,7 @@ describe("buildMenu", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
     for (const blocked of [
       "/attendance",
-      "/leave",
+      "/wfh",
       "/timesheets",
       "/payroll",
       "/me/payroll",
@@ -107,7 +110,9 @@ describe("buildMenu", () => {
     expect(hrefs).toEqual(["/", "/admin/settings"]);
     // The default is the routes built today.
     const built = buildMenu(every).flatMap((s) => s.items.map((i) => i.href));
-    expect(built).not.toContain("/team/approvals");
+    expect(built).toContain("/team/approvals");
+    expect(built).toContain("/leave");
+    expect(built).toContain("/hr/leave");
     expect(built).toContain("/me/projects");
     expect(built).toContain("/organisation/structure");
   });

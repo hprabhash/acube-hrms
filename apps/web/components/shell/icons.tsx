@@ -2,6 +2,8 @@
 // stroke 1.75 (design-implementation-guide §1.5).
 import {
   Briefcase,
+  Calendar,
+  CalendarCheck,
   CalendarDays,
   CircleUser,
   FolderKanban,
@@ -19,6 +21,8 @@ import type { IconName } from "@/features/shell/navigation";
 
 const ICONS: Record<IconName, LucideIcon> = {
   Briefcase,
+  Calendar,
+  CalendarCheck,
   CalendarDays,
   CircleUser,
   FolderKanban,

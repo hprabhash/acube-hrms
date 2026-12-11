@@ -34,6 +34,8 @@ tags:
     description: Private uploads and downloads through short-lived pre-signed URLs (SEC-003).
   - name: Approvals
     description: Approval inbox and decisions, without routes (APR; routes wait for BR-APR-001).
+  - name: Leave
+    description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -155,6 +157,28 @@ paths:
     $ref: paths/approvals.yaml#/approval-request
   /approvals/requests/{requestId}/steps/{stepId}/decision:
     $ref: paths/approvals.yaml#/approval-step-decision
+  /leave/settings:
+    $ref: paths/leave.yaml#/leave-settings
+  /leave-types:
+    $ref: paths/leave.yaml#/leave-types
+  /leave-types/{leaveTypeId}:
+    $ref: paths/leave.yaml#/leave-type
+  /me/leave/balances:
+    $ref: paths/leave.yaml#/me-leave-balances
+  /me/leave/day-count:
+    $ref: paths/leave.yaml#/me-leave-day-count
+  /me/leave/requests:
+    $ref: paths/leave.yaml#/me-leave-requests
+  /me/leave/requests/{leaveRequestId}/cancel:
+    $ref: paths/leave.yaml#/me-leave-request-cancel
+  /leave/requests:
+    $ref: paths/leave.yaml#/leave-requests
+  /leave/requests/{leaveRequestId}:
+    $ref: paths/leave.yaml#/leave-request
+  /employees/{employeeId}/leave/balances:
+    $ref: paths/leave.yaml#/employee-leave-balances
+  /employees/{employeeId}/leave/adjustments:
+    $ref: paths/leave.yaml#/employee-leave-adjustments
   /clients:
     $ref: paths/projects.yaml#/clients
   /clients/{clientId}:
@@ -345,6 +369,16 @@ x-acube-permission-catalogue:
       description: Decide approval steps assigned to you.,
       matrix: Approvals inbox (A),
     }
+  leave.view:
+    {
+      description: "See others' leave requests and balances (IMP-066, provisional name).",
+      matrix: "Leave and WFH: own requests (V t, V a)",
+    }
+  leave.manage:
+    {
+      description: "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
+      matrix: "Leave policy (E); Leave and WFH (E: balance adjust)",
+    }
   projects.master.view:
     { description: See clients and projects., matrix: Clients and projects (V) }
   projects.master.manage:
@@ -385,9 +419,9 @@ x-acube-reserved-modules:
       decision: BR-ATT-001; BR-APR-001; BR-DATA-001,
     }
   - {
-      module: Leave and work from home,
+      module: Work from home (leave itself is built on provisional rules under the owner's 2026-12-11 directive, IMP-066),
       requirements: LVE,
-      decision: BR-LVE-001; BR-LVE-002; BR-APR-001,
+      decision: BR-LVE-001; BR-APR-001,
     }
   - { module: Timesheets, requirements: TIME, decision: BR-TIM-001; BR-APR-001 }
   - {
@@ -433,7 +467,7 @@ x-acube-reserved-modules:
       decision: BR-EXT-001; BR-GRT-001,
     }
   - {
-      module: Approval routes,
+      module: Approval routes beyond the provisional one-step leave route (IMP-066),
       delegation and overdue handling,
       requirements: APR-003 to APR-005,
       decision: BR-APR-001,

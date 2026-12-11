@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { NoAccess, PageMain } from "@/components/app/kit";
 import { ProfileScreen } from "@/features/employees/screens";
-import { pageSession } from "@/lib/page-access";
+import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Employee" };
 
@@ -28,6 +28,9 @@ export default async function EmployeePage({ params }: { params: Promise<{ emplo
             canInvite={can("employees.invitations.create")}
             canViewBank={can("employees.bank.view")}
             canManageBank={can("employees.bank.manage")}
+            canViewLeave={can("leave.view", "leave.manage")}
+            canManageLeave={can("leave.manage")}
+            year={Number(businessDate(session.organization.timezone).slice(0, 4))}
           />
         ) : (
           <NoAccess what="employee records" />

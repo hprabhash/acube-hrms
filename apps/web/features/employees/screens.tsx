@@ -3,6 +3,7 @@
 // session's CSRF token.
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
+import { EmployeeLeave } from "@/features/leave/employee-leave";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
 import { MyBankAccounts, MyOverview } from "./my-profile";
 
@@ -16,6 +17,9 @@ export function DirectoryScreen({ csrfToken, canViewRecords, canManage }: { csrf
 
 export function ProfileScreen({
   csrfToken,
+  canViewLeave = false,
+  canManageLeave = false,
+  year,
   ...rights
 }: {
   csrfToken: string;
@@ -24,8 +28,22 @@ export function ProfileScreen({
   canInvite: boolean;
   canViewBank: boolean;
   canManageBank: boolean;
+  canViewLeave?: boolean;
+  canManageLeave?: boolean;
+  year: number;
 }) {
-  return <EmployeeProfile api={useApi(csrfToken)} {...rights} />;
+  const api = useApi(csrfToken);
+  return (
+    <EmployeeProfile
+      api={api}
+      {...rights}
+      leave={
+        canViewLeave
+          ? (p) => <EmployeeLeave api={api} employeeId={p.id} name={p.name} year={year} canManage={canManageLeave} />
+          : undefined
+      }
+    />
+  );
 }
 
 export function MyOverviewScreen({ csrfToken }: { csrfToken: string }) {

@@ -45,5 +45,9 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000d3` | Export result file                  |                                                                  |
 | `00000000-0000-7000-8000-0000000000e1` | Platform admin                      | `admin@platform.example`                                         |
 | `00000000-0000-7000-8000-0000000000e2` | Platform audit event                | `platform.tenant_created` for Tenant A                           |
+| `00000000-0000-7000-8000-0000000000f1` | Leave type (S10, IMP-066)           | `CL` Casual leave, paid, 12 days a year (illustrative)           |
+| `00000000-0000-7000-8000-0000000000f2` | Asha's leave request                | 2026-12-21 to 2026-12-22 (second day half), 1.5 days, pending    |
+| `00000000-0000-7000-8000-0000000000f3` | Approval request for `…f2`          | type `leave.request`                                             |
+| `00000000-0000-7000-8000-0000000000f4` | Leave balance adjustment            | +1 day, "Worked on a holiday"                                    |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

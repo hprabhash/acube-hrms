@@ -57,6 +57,8 @@ export const SESSIONS = {
       "projects.assignments.manage",
       "projects.billing.view",
       "projects.billing.manage",
+      "leave.view",
+      "leave.manage",
     ].map(grant),
   },
 };
@@ -161,6 +163,45 @@ const ASSIGNMENT = {
   roleOnProject: "Technical lead for payments, invoicing and returns",
   version: '"8"',
 };
+
+const LEAVE_TYPES = [
+  { id: id(1001), code: "CL", name: "Casual leave", paid: true, annualDays: "12", status: "active", version: '"1"' },
+  { id: id(1002), code: "SL", name: "Sick leave", paid: true, annualDays: "12", status: "active", version: '"1"' },
+  { id: id(1003), code: "EL", name: "Earned leave, including leave carried over by policy decision", paid: true, annualDays: "15", status: "active", version: '"1"' },
+  { id: id(1004), code: "LOP", name: "Loss of pay", paid: false, annualDays: null, status: "active", version: '"1"' },
+  { id: id(1005), code: "OLD_CO", name: "Compensatory off (retired)", paid: true, annualDays: "2", status: "inactive", version: '"1"' },
+];
+const ref = (t) => ({ id: t.id, code: t.code, name: t.name, paid: t.paid });
+const LEAVE_BALANCES = [
+  { leaveType: ref(LEAVE_TYPES[0]), year: 2026, allowance: "12", adjusted: "-0.5", taken: "6.5", pending: "2", available: "3" },
+  { leaveType: ref(LEAVE_TYPES[1]), year: 2026, allowance: "12", adjusted: "0", taken: "1", pending: "0", available: "11" },
+  { leaveType: ref(LEAVE_TYPES[2]), year: 2026, allowance: "15", adjusted: "2", taken: "4", pending: "5", available: "8" },
+  { leaveType: ref(LEAVE_TYPES[3]), year: 2026, allowance: null, adjusted: "0", taken: "3", pending: "0", available: null },
+];
+const leaveReq = (n, over) => ({
+  id: id(1100 + n),
+  employee: { id: id(802), employeeCode: "ATS-000291", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+  leaveType: ref(LEAVE_TYPES[0]),
+  startDate: "2026-12-21",
+  endDate: "2026-12-23",
+  startHalf: "full",
+  endHalf: "full",
+  days: "3",
+  reason: "Travelling home to Madurai for my sister's wedding and the family functions around it",
+  status: "pending",
+  approvalRequestId: id(1150 + n),
+  decisionComment: null,
+  createdAt: "2026-12-09T04:30:00Z",
+  version: '"1"',
+  ...over,
+});
+const LEAVE_REQUESTS = [
+  leaveReq(1, {}),
+  leaveReq(2, { leaveType: ref(LEAVE_TYPES[2]), startDate: "2027-01-04", endDate: "2027-01-08", days: "5", reason: null, employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" } }),
+  leaveReq(3, { status: "approved", startDate: "2026-11-12", endDate: "2026-11-13", days: "2", reason: "Family function", decisionComment: "Approved" }),
+  leaveReq(4, { status: "rejected", leaveType: ref(LEAVE_TYPES[1]), startDate: "2026-12-14", endDate: "2026-12-14", endHalf: "first_half", days: "0.5", decisionComment: "Release day for the Northwind portal; please move it to the following week if you can" }),
+  leaveReq(5, { status: "cancelled", leaveType: ref(LEAVE_TYPES[3]), startDate: "2026-10-05", endDate: "2026-10-09", days: "5" }),
+];
 
 Object.assign(LISTS, {
   "/api/v1/branches": {
@@ -345,6 +386,33 @@ Object.assign(LISTS, {
     data: [
       { id: id(851), effectiveFrom: "2027-04-01", effectiveTo: null, ...pos(101, 202, 253, true) },
       { id: id(852), effectiveFrom: "2026-09-02", effectiveTo: "2027-04-01", ...pos(103, 202, 253, true) },
+    ],
+  },
+  // Leave and approvals (S10, S7): worst-case names and reasons, every status.
+  "/api/v1/me/leave/balances": { year: 2026, data: LEAVE_BALANCES },
+  "/api/v1/me/leave/requests": { data: LEAVE_REQUESTS, page: { limit: 25, nextCursor: null } },
+  "/api/v1/leave/requests": { data: LEAVE_REQUESTS, page: { limit: 25, nextCursor: null } },
+  "/api/v1/leave-types": { data: LEAVE_TYPES },
+  "/api/v1/leave/settings": { weeklyOffDays: [6, 7], version: '"1"' },
+  "/api/v1/approvals/inbox": {
+    data: LEAVE_REQUESTS.filter((r) => r.status === "pending").map((r, i) => ({
+      id: r.approvalRequestId,
+      requestType: "leave.request",
+      subjectId: r.id,
+      requestedBy: { id: id(901 + i), displayName: r.employee.displayName },
+      status: "pending",
+      submittedAt: "2026-12-09T04:30:00Z",
+      decidedAt: null,
+      steps: [{ id: id(1101 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
+    })),
+    page: { limit: 50, nextCursor: null },
+  },
+  ...Object.fromEntries(LEAVE_REQUESTS.map((r) => [`/api/v1/leave/requests/${r.id}`, r])),
+  [`/api/v1/employees/${id(802)}/leave/balances`]: { year: 2026, data: LEAVE_BALANCES },
+  [`/api/v1/employees/${id(802)}/leave/adjustments`]: {
+    data: [
+      { id: id(1201), leaveType: LEAVE_TYPES[2], year: 2026, days: "2", reason: "Worked through the October release weekend at the Coimbatore client site, approved by the delivery head", createdBy: { id: id(903), displayName: "Divya Natarajan" }, createdAt: "2026-11-02T06:00:00Z" },
+      { id: id(1202), leaveType: LEAVE_TYPES[0], year: 2026, days: "-0.5", reason: "Correction", createdBy: { id: id(903), displayName: "Divya Natarajan" }, createdAt: "2026-10-02T06:00:00Z" },
     ],
   },
   "/api/v1/organization/settings": {

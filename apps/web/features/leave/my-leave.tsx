@@ -1,0 +1,485 @@
+"use client";
+// Leave (07-01; LVE-001, LVE-004): the signed-in person's balances for the year, their requests
+// with cancel, and Apply leave with a live day count and the balance after. Work from home,
+// attachments, the team's absences and carry-forward notes are not built: their rules are
+// open (BR-LVE-001/002, IMP-066). Allowances are the company's settings, shown as configured.
+import { useEffect, useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { CalendarDays, CircleAlert, HeartPulse, Sun, Wallet } from "lucide-react";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  SelectField,
+  StatusPill,
+  TextField,
+  buttonClass,
+  cardClass,
+  primaryClass,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import {
+  apply,
+  applyProblem,
+  cancel,
+  countDays,
+  dateRange,
+  daysLabel,
+  listTypes,
+  myBalances,
+  allPages,
+  myRequests,
+  type DayCount,
+  type EndHalf,
+  type LeaveBalance,
+  type LeaveRequest,
+  type LeaveType,
+  type StartHalf,
+} from "./leave-client";
+
+const STATUS_LABEL: Record<LeaveRequest["status"], string> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+export function RequestStatus({ status }: { status: LeaveRequest["status"] }) {
+  return <StatusPill status={status === "cancelled" ? "inactive" : status} label={STATUS_LABEL[status]} />;
+}
+
+export function TypeIcon({ code, paid }: { code: string; paid: boolean }) {
+  const Icon = !paid ? Wallet : code.startsWith("S") ? HeartPulse : code.startsWith("C") ? Sun : CalendarDays;
+  return (
+    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+      <Icon size={16} strokeWidth={1.75} />
+    </span>
+  );
+}
+
+export function BalanceCells({ balances, label }: { balances: LeaveBalance[]; label: string }) {
+  if (balances.length === 0)
+    return <p className="px-5 py-4 text-[13px] text-ac-muted">No leave types are set up yet. HR adds them in Leave policy.</p>;
+  return (
+    <ul aria-label={label} className="grid divide-ac-border sm:grid-cols-2 sm:divide-x lg:grid-cols-4 max-sm:divide-y">
+      {balances.map((b) => {
+        const total = b.allowance == null ? null : Number(b.allowance) + Number(b.adjusted);
+        const left = b.available == null ? null : Number(b.available);
+        const pct = total && left != null ? Math.max(0, Math.min(100, (left / total) * 100)) : 0;
+        return (
+          <li key={b.leaveType.id} className="grid content-start gap-1.5 px-5 py-4">
+            <p className="text-[13px] font-medium text-ac-fg">{b.leaveType.name}</p>
+            {left == null ? (
+              <p className="text-[13px] text-ac-muted">
+                <span className="text-[22px] font-bold text-ac-fg">{b.taken}</span> taken · no limit
+              </p>
+            ) : (
+              <p className="text-[13px] text-ac-muted">
+                <span className="text-[22px] font-bold text-ac-fg">{b.available}</span> of {total} days left
+              </p>
+            )}
+            {left != null && (
+              <div aria-hidden="true" className="h-1.5 rounded-full bg-ac-border">
+                <div className="h-1.5 rounded-full bg-ac-primary" style={{ width: `${pct}%` }} />
+              </div>
+            )}
+            <p className="text-[12px] text-ac-muted">
+              {Number(b.pending) > 0 ? `${daysLabel(b.pending)} waiting for approval` : `${daysLabel(b.taken)} taken`}
+              {Number(b.adjusted) !== 0 && ` · adjusted ${Number(b.adjusted) > 0 ? "+" : ""}${b.adjusted}`}
+            </p>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export function MyLeave({ api, today }: { api: ApiClient; today: string }) {
+  const year = Number(today.slice(0, 4));
+  const [balances, reloadBalances] = useLoad(() => myBalances(api, year), [api, year]);
+  const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
+  const [applying, setApplying] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const [filter, setFilter] = useState<LeaveRequest["status"] | "all">("all");
+
+  const reload = () => {
+    reloadBalances();
+    reloadRequests();
+  };
+
+  async function doCancel(r: LeaveRequest) {
+    setMessage(null);
+    setProblem(null);
+    setCancelling(r.id);
+    const res = await cancel(api, r.id);
+    setCancelling(null);
+    if (res.kind === "signed_out") return goToSignIn();
+    if (res.kind === "ok") {
+      setMessage(`Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} is cancelled.`);
+      return reload();
+    }
+    setProblem(res.kind === "conflict" ? "This leave can no longer be cancelled: it has started, or it was already decided." : failMessage(res));
+    reload();
+  }
+
+  const all = requests.kind === "ok" ? requests.data.data : [];
+  const shown = filter === "all" ? all : all.filter((r) => r.status === filter);
+  const counts = (s: LeaveRequest["status"]) => all.filter((r) => r.status === s).length;
+
+  return (
+    <div className="grid gap-6">
+      <section aria-labelledby="bal-h" className={cn(cardClass, "min-w-0")}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
+          <div className="grid gap-0.5">
+            <h2 id="bal-h" className="text-[15px] font-semibold text-ac-fg">
+              Your balances · {year}
+            </h2>
+            <p className="text-[12px] text-ac-muted">The leave year runs January to December. Weekly offs and your branch's holidays are not counted.</p>
+          </div>
+          <button type="button" className={primaryClass} onClick={() => setApplying(true)}>
+            <CalendarDays aria-hidden="true" className="size-4" />
+            Apply leave
+          </button>
+        </div>
+        {balances.kind === "loading" ? (
+          <LoadingRows rows={1} label="Loading your balances" />
+        ) : balances.kind !== "ok" ? (
+          <ErrorState message={balances.kind === "conflict" ? "Your account is not linked to an employee record. Ask HR to link it." : failMessage(balances)} onRetry={reloadBalances} />
+        ) : (
+          <BalanceCells balances={balances.data} label={`Balances for ${year}`} />
+        )}
+      </section>
+
+      {message && (
+        <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+          {message}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
+
+      <section aria-labelledby="req-h" className={cn(cardClass, "min-w-0")}>
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <h2 id="req-h" className="text-[15px] font-semibold text-ac-fg">
+            My requests
+          </h2>
+          {all.length > 0 && (
+            <div role="group" aria-label="Show" className="flex flex-wrap gap-1 rounded-lg border border-ac-border p-0.5">
+              {(["all", "pending", "approved", "rejected", "cancelled"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
+                  className={cn(
+                    "rounded-md px-2.5 py-1 text-[12px] font-medium",
+                    filter === f ? "bg-ac-primary-soft text-ac-fg" : "text-ac-muted hover:text-ac-fg",
+                  )}
+                >
+                  {f === "all" ? "All" : STATUS_LABEL[f]} <span className="text-ac-muted">{f === "all" ? all.length : counts(f)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {requests.kind === "loading" ? (
+          <LoadingRows rows={4} label="Loading your requests" />
+        ) : requests.kind !== "ok" ? (
+          <ErrorState message={requests.kind === "conflict" ? "Your account is not linked to an employee record." : failMessage(requests)} onRetry={reloadRequests} />
+        ) : shown.length === 0 ? (
+          <div className="border-t border-ac-border">
+            <EmptyState title={all.length === 0 ? "No leave requests yet" : "Nothing here"}>
+              {all.length === 0 ? "When you apply for leave, your requests and their decisions appear here." : "No requests have this status."}
+            </EmptyState>
+          </div>
+        ) : (
+          <ScrollRegion label="My requests, scrollable">
+            <table aria-label="My requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">
+              <thead>
+                <tr className="border-b border-ac-border">
+                  <th scope="col" className={thClass}>
+                    Request
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Dates
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Status
+                  </th>
+                  <th scope="col" className={cn(thClass, "text-right")}>
+                    <span className="sr-only">Action</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((r) => {
+                  const cancellable = r.status === "pending" || (r.status === "approved" && r.startDate > today);
+                  return (
+                    <tr key={r.id} className="border-b border-ac-border last:border-0">
+                      <td className={tdClass}>
+                        <div className="flex items-center gap-3">
+                          <TypeIcon code={r.leaveType.code} paid={r.leaveType.paid} />
+                          <div className="grid min-w-0">
+                            <span className="font-medium text-ac-fg">{r.leaveType.name}</span>
+                            <span className="max-w-[260px] truncate text-[12px] text-ac-muted">{r.reason ?? "No reason given"}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className={tdClass}>
+                        <div className="grid">
+                          <span className="text-ac-fg">{dateRange(r)}</span>
+                          <span className="text-[12px] text-ac-muted">{daysLabel(r.days)}</span>
+                        </div>
+                      </td>
+                      <td className={tdClass}>
+                        <div className="grid justify-items-start gap-0.5">
+                          <RequestStatus status={r.status} />
+                          {r.decisionComment && <span className="max-w-[220px] truncate text-[12px] text-ac-muted">{r.decisionComment}</span>}
+                        </div>
+                      </td>
+                      <td className={cn(tdClass, "text-right")}>
+                        {cancellable && (
+                          <button
+                            type="button"
+                            className={buttonClass}
+                            disabled={cancelling === r.id}
+                            aria-label={`Cancel ${r.leaveType.name.toLowerCase()} for ${dateRange(r)}`}
+                            onClick={() => void doCancel(r)}
+                          >
+                            <Busy busy={cancelling === r.id} label="Cancelling…">
+                              Cancel
+                            </Busy>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+      </section>
+
+      {applying && (
+        <ApplyDialog
+          api={api}
+          today={today}
+          balances={balances.kind === "ok" ? balances.data : []}
+          onClose={() => setApplying(false)}
+          onApplied={(r) => {
+            setApplying(false);
+            setProblem(null);
+            setMessage(`Your ${r.leaveType.name.toLowerCase()} for ${dateRange(r)} (${daysLabel(r.days)}) is waiting for approval.`);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ApplyDialog({
+  api,
+  today,
+  balances,
+  onClose,
+  onApplied,
+}: {
+  api: ApiClient;
+  today: string;
+  balances: LeaveBalance[];
+  onClose: () => void;
+  onApplied: (r: LeaveRequest) => void;
+}) {
+  const [types] = useLoad(() => listTypes(api), [api]);
+  const active: LeaveType[] = types.kind === "ok" ? types.data.filter((t) => t.status === "active") : [];
+  const [typeId, setTypeId] = useState("");
+  const [start, setStart] = useState(today);
+  const [end, setEnd] = useState(today);
+  const [startHalf, setStartHalf] = useState<StartHalf>("full");
+  const [endHalf, setEndHalf] = useState<EndHalf>("full");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [count, setCount] = useState<{ key: string; value: DayCount | null; note?: string } | null>(null);
+  const chosen = typeId || active[0]?.id || "";
+  const key = `${start}|${end}|${startHalf}|${endHalf}`;
+  const single = start === end;
+  // A one-day request that starts in the afternoon runs to the end of that day: the pair
+  // shown, counted and sent is the same (review CL-S10-1 #1).
+  const sendEnd: EndHalf = single && startHalf === "second_half" ? "full" : endHalf;
+
+  useEffect(() => {
+    if (!start || !end) return;
+    let live = true;
+    const t = setTimeout(() => {
+      void countDays(api, { startDate: start, endDate: end, startHalf, endHalf: sendEnd }).then((r) => {
+        if (!live) return;
+        if (r.kind === "ok") setCount({ key, value: r.data });
+        else
+          setCount({
+            key,
+            value: null,
+            note: r.kind === "invalid" ? (r.fields.endDate ? "Check the dates: the end is before the start, or they cross into another year." : "Check the dates.") : undefined,
+          });
+      });
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [api, start, end, startHalf, sendEnd, key]);
+
+  const days = count?.key === key && count.value ? Number(count.value.days) : null;
+  const bal = balances.find((b) => b.leaveType.id === chosen);
+  // Balances are this year's; for dates in another year the API checks that year's balance.
+  const after = bal?.available != null && days != null && start.slice(0, 4) === today.slice(0, 4) ? Number(bal.available) - days : null;
+
+  async function submit() {
+    setProblem(null);
+    setErrors({});
+    if (!chosen) return setErrors({ leaveTypeId: "Choose a leave type." });
+    setBusy(true);
+    const r = await apply(api, {
+      leaveTypeId: chosen,
+      startDate: start,
+      endDate: end,
+      startHalf,
+      endHalf: sendEnd,
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
+    });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onApplied(r.data);
+    if (r.kind === "invalid") {
+      const e: Record<string, string> = {};
+      for (const [f, code] of Object.entries(r.fields))
+        e[f] =
+          code === "no_working_days"
+            ? "These dates are all weekly offs or holidays."
+            : f === "endDate"
+              ? "The end date must be on or after the start, in the same year."
+              : f === "reason"
+                ? "Keep the reason to 500 characters."
+                : "Check this field.";
+      setErrors(e);
+      return setProblem(e.startDate ?? e.endDate ?? e.endHalf ?? "Check the highlighted fields.");
+    }
+    setProblem(applyProblem(r) ?? failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Apply leave"
+      description="Your request goes to your reporting manager, or to HR if your manager can't approve."
+      submitLabel="Apply"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      {types.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading leave types" />
+      ) : active.length === 0 ? (
+        <p className="text-[13px] text-ac-muted">No leave types are set up yet. Ask HR to add them.</p>
+      ) : (
+        <SelectField
+          label="Leave type"
+          value={chosen}
+          error={errors.leaveTypeId}
+          onChange={(e) => setTypeId(e.target.value)}
+          options={active.map((t) => ({ value: t.id, label: t.annualDays == null ? `${t.name} (no limit)` : t.name }))}
+        />
+      )}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <TextField
+          label="From"
+          type="date"
+          value={start}
+          required
+          error={errors.startDate}
+          onChange={(e) => {
+            setStart(e.target.value);
+            if (e.target.value > end) setEnd(e.target.value);
+          }}
+        />
+        <TextField label="To" type="date" value={end} min={start} required error={errors.endDate} onChange={(e) => setEnd(e.target.value)} />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <SelectField
+          label={single ? "Day" : "First day"}
+          value={single && sendEnd === "first_half" ? "first_half" : startHalf}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === "first_half") {
+              setStartHalf("full");
+              setEndHalf("first_half");
+            } else {
+              setStartHalf(v as StartHalf);
+              if (single) setEndHalf("full");
+            }
+          }}
+          options={[
+            { value: "full", label: "Full day" },
+            ...(single ? [{ value: "first_half", label: "Morning only" }] : []),
+            { value: "second_half", label: single ? "Afternoon only" : "From the afternoon" },
+          ]}
+        />
+        {!single && (
+          <SelectField
+            label="Last day"
+            value={endHalf}
+            error={errors.endHalf}
+            onChange={(e) => setEndHalf(e.target.value as EndHalf)}
+            options={[
+              { value: "full", label: "Full day" },
+              { value: "first_half", label: "Until noon" },
+            ]}
+          />
+        )}
+      </div>
+      <TextField label="Reason (optional)" value={reason} maxLength={500} error={errors.reason} onChange={(e) => setReason(e.target.value)} />
+      <div aria-live="polite" className="grid gap-1 rounded-lg bg-ac-primary-soft px-3 py-2 text-[13px] text-ac-fg">
+        {days == null ? (
+          <span className="text-ac-muted">{count?.key === key && count.note ? count.note : "Counting days…"}</span>
+        ) : (
+          <>
+            <span>
+              <strong>{daysLabel(String(days))}</strong> counted
+              {count?.value && count.value.excluded.length > 0 && (
+                <span className="text-ac-muted">
+                  {" "}
+                  · {count.value.excluded.length} {count.value.excluded.length === 1 ? "day" : "days"} off not counted
+                  {count.value.excluded.some((x) => x.reason === "holiday") &&
+                    ` (${count.value.excluded
+                      .filter((x) => x.reason === "holiday")
+                      .map((x) => x.name)
+                      .join(", ")})`}
+                </span>
+              )}
+            </span>
+            {after != null && (
+              <span className={after < 0 ? "text-ac-error" : "text-ac-muted"}>
+                {after < 0 ? `That is ${-after} more than you have left.` : `${after} ${after === 1 ? "day" : "days"} left after this.`}
+              </span>
+            )}
+          </>
+        )}
+      </div>
+    </FormDialog>
+  );
+}

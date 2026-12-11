@@ -1,0 +1,141 @@
+// Browser calls for leave (S10; LVE) and approvals (S7; APR). Every answer goes through the
+// shared result mapping (lib/api-result.ts). Day counts are decimal strings in halves ("1.5").
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { call, type Result } from "@/lib/api-result";
+
+export type LeaveType = Schemas["LeaveType"];
+export type LeaveBalance = Schemas["LeaveBalance"];
+export type LeaveRequest = Schemas["LeaveRequest"];
+export type LeaveAdjustment = Schemas["LeaveAdjustment"];
+export type LeaveSettings = Schemas["LeaveSettings"];
+export type DayCount = Schemas["DayCount"];
+export type ApprovalRequest = Schemas["ApprovalRequest"];
+export type StartHalf = Schemas["StartHalf"];
+export type EndHalf = Schemas["EndHalf"];
+export type Page<T> = { data: T[]; nextCursor: string | null };
+
+const list = <T,>(r: Result<{ readonly data: readonly T[] }>): Result<T[]> => (r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r);
+const page = <T,>(r: Result<{ readonly data: readonly T[]; readonly page: { readonly nextCursor?: string | null } }>): Result<Page<T>> =>
+  r.kind === "ok" ? { kind: "ok", data: { data: Array.from(r.data.data), nextCursor: r.data.page.nextCursor ?? null } } : r;
+
+// ---- Settings and types ----
+export const getSettings = (api: ApiClient) => call<LeaveSettings>(() => api.GET("/leave/settings"));
+export const saveSettings = (api: ApiClient, weeklyOffDays: number[], etag: string) =>
+  call<LeaveSettings>(() => api.PUT("/leave/settings", { params: { header: { "If-Match": etag } }, body: { weeklyOffDays } }));
+export const listTypes = async (api: ApiClient) => list<LeaveType>(await call(() => api.GET("/leave-types")));
+export const createType = (api: ApiClient, body: Schemas["LeaveTypeCreate"]) =>
+  call<LeaveType>(() => api.POST("/leave-types", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const updateType = (api: ApiClient, id: string, body: Schemas["LeaveTypePatch"], etag: string) =>
+  call<LeaveType>(() => api.PATCH("/leave-types/{leaveTypeId}", { params: { path: { leaveTypeId: id }, header: { "If-Match": etag } }, body }));
+
+// ---- My leave ----
+export const myBalances = async (api: ApiClient, year: number) => {
+  const r = await call<{ readonly data: readonly LeaveBalance[] }>(() => api.GET("/me/leave/balances", { params: { query: { year } } }));
+  return list(r);
+};
+export const countDays = (api: ApiClient, q: { startDate: string; endDate: string; startHalf: StartHalf; endHalf: EndHalf }) =>
+  call<DayCount>(() => api.GET("/me/leave/day-count", { params: { query: q } }));
+export const myRequests = async (api: ApiClient, cursor?: string) =>
+  page<LeaveRequest>(await call(() => api.GET("/me/leave/requests", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } })));
+
+/** Every page of a list, up to `max` pages (review CL-S10-1 #2: no record out of reach). */
+export async function allPages<T>(load: (cursor?: string) => Promise<Result<Page<T>>>, max = 20): Promise<Result<Page<T>>> {
+  const data: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < max; i++) {
+    const r = await load(cursor);
+    if (r.kind !== "ok") return r;
+    data.push(...r.data.data);
+    if (!r.data.nextCursor) return { kind: "ok", data: { data, nextCursor: null } };
+    cursor = r.data.nextCursor;
+  }
+  return { kind: "ok", data: { data, nextCursor: cursor ?? null } };
+}
+export const apply = (api: ApiClient, body: Schemas["LeaveRequestCreate"]) =>
+  call<LeaveRequest>(() => api.POST("/me/leave/requests", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const cancel = (api: ApiClient, id: string) =>
+  call<LeaveRequest>(() => api.POST("/me/leave/requests/{leaveRequestId}/cancel", { params: { path: { leaveRequestId: id } } }));
+
+// ---- Team and HR ----
+export type RequestQuery = { team?: boolean; status?: LeaveRequest["status"]; employeeId?: string; from?: string; to?: string; cursor?: string };
+export const listRequests = async (api: ApiClient, q: RequestQuery = {}) =>
+  page<LeaveRequest>(await call(() => api.GET("/leave/requests", { params: { query: { limit: 25, ...q } } })));
+export const getRequest = (api: ApiClient, id: string) =>
+  call<LeaveRequest>(() => api.GET("/leave/requests/{leaveRequestId}", { params: { path: { leaveRequestId: id } } }));
+export const employeeBalances = async (api: ApiClient, employeeId: string, year: number) =>
+  list<LeaveBalance>(await call(() => api.GET("/employees/{employeeId}/leave/balances", { params: { path: { employeeId }, query: { year } } })));
+export const listAdjustments = async (api: ApiClient, employeeId: string) =>
+  list<LeaveAdjustment>(await call(() => api.GET("/employees/{employeeId}/leave/adjustments", { params: { path: { employeeId } } })));
+export const adjust = (api: ApiClient, employeeId: string, body: Schemas["LeaveAdjustmentCreate"]) =>
+  call<LeaveAdjustment>(() =>
+    api.POST("/employees/{employeeId}/leave/adjustments", { params: { path: { employeeId }, header: { "Idempotency-Key": crypto.randomUUID() } }, body }),
+  );
+
+// ---- Approvals ----
+export const inbox = async (api: ApiClient, cursor?: string) =>
+  page<ApprovalRequest>(await call(() => api.GET("/approvals/inbox", { params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } } })));
+export const decide = (api: ApiClient, requestId: string, stepId: string, decision: "approve" | "reject", comment?: string) =>
+  call<ApprovalRequest>(() =>
+    api.POST("/approvals/requests/{requestId}/steps/{stepId}/decision", {
+      params: { path: { requestId, stepId } },
+      body: { decision, ...(comment ? { comment } : {}) },
+    }),
+  );
+
+// ---- Formatting ----
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const parts = (d: string) => {
+  const [y, m, day] = d.split("-").map(Number);
+  return { y: y!, m: m!, d: day!, wd: new Date(Date.UTC(y!, m! - 1, day!)).getUTCDay() };
+};
+
+/** "Fri 4 Dec" */
+export function shortDate(d: string): string {
+  const p = parts(d);
+  return `${DAYS[p.wd]} ${p.d} ${MONTHS[p.m - 1]}`;
+}
+
+/** "Fri 4 Dec", "Thu 22 – Fri 23 Oct", "Mon 28 Dec – Fri 1 Jan", with half days named. */
+export function dateRange(r: Pick<LeaveRequest, "startDate" | "endDate" | "startHalf" | "endHalf">): string {
+  const s = parts(r.startDate);
+  const e = parts(r.endDate);
+  const half = (x: string) => (x === "second_half" ? " (afternoon)" : x === "first_half" ? " (morning)" : "");
+  if (r.startDate === r.endDate) return `${shortDate(r.startDate)}${half(r.startHalf !== "full" ? r.startHalf : r.endHalf)}`;
+  const start = s.m === e.m && s.y === e.y ? `${DAYS[s.wd]} ${s.d}` : shortDate(r.startDate);
+  return `${start}${half(r.startHalf)} – ${shortDate(r.endDate)}${half(r.endHalf)}`;
+}
+
+/** "1 day", "2.5 days", "0.5 day" */
+export function daysLabel(days: string): string {
+  const n = Number(days);
+  return `${days} ${n === 1 || n === 0.5 ? "day" : "days"}`;
+}
+
+export const WEEKDAYS = [
+  { n: 1, short: "Mon", long: "Monday" },
+  { n: 2, short: "Tue", long: "Tuesday" },
+  { n: 3, short: "Wed", long: "Wednesday" },
+  { n: 4, short: "Thu", long: "Thursday" },
+  { n: 5, short: "Fri", long: "Friday" },
+  { n: 6, short: "Sat", long: "Saturday" },
+  { n: 7, short: "Sun", long: "Sunday" },
+];
+
+/** A sentence for an application the API refused. */
+export function applyProblem(f: { kind: string; code?: string }): string | null {
+  if (f.kind !== "conflict") return null;
+  switch (f.code) {
+    case "overlapping_leave":
+      return "You already have leave requested or approved on some of these dates.";
+    case "insufficient_balance":
+      return "You don't have enough of this leave left for these dates.";
+    case "no_approver":
+      return "Nobody can approve your leave yet. Ask HR to set your reporting manager.";
+    case "no_employee_record":
+      return "Your account is not linked to an employee record. Ask HR to link it.";
+    default:
+      return null;
+  }
+}

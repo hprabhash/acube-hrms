@@ -156,6 +156,18 @@ func (Unserved) InviteEmployee(context.Context, InviteEmployeeRequestObject) (In
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListLeaveAdjustments(context.Context, ListLeaveAdjustmentsRequestObject) (ListLeaveAdjustmentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AdjustLeaveBalance(context.Context, AdjustLeaveBalanceRequestObject) (AdjustLeaveBalanceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListEmployeeLeaveBalances(context.Context, ListEmployeeLeaveBalancesRequestObject) (ListEmployeeLeaveBalancesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeePositions(context.Context, ListEmployeePositionsRequestObject) (ListEmployeePositionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -192,6 +204,34 @@ func (Unserved) PublishHolidayCalendar(context.Context, PublishHolidayCalendarRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListLeaveTypes(context.Context, ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateLeaveType(context.Context, CreateLeaveTypeRequestObject) (CreateLeaveTypeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateLeaveType(context.Context, UpdateLeaveTypeRequestObject) (UpdateLeaveTypeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListLeaveRequests(context.Context, ListLeaveRequestsRequestObject) (ListLeaveRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetLeaveRequest(context.Context, GetLeaveRequestRequestObject) (GetLeaveRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetLeaveSettings(context.Context, GetLeaveSettingsRequestObject) (GetLeaveSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateLeaveSettings(context.Context, UpdateLeaveSettingsRequestObject) (UpdateLeaveSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyAssignments(context.Context, ListMyAssignmentsRequestObject) (ListMyAssignmentsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -201,6 +241,26 @@ func (Unserved) ListMyBankAccounts(context.Context, ListMyBankAccountsRequestObj
 }
 
 func (Unserved) ListMyHolidays(context.Context, ListMyHolidaysRequestObject) (ListMyHolidaysResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyLeaveBalances(context.Context, ListMyLeaveBalancesRequestObject) (ListMyLeaveBalancesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CountMyLeaveDays(context.Context, CountMyLeaveDaysRequestObject) (CountMyLeaveDaysResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyLeaveRequests(context.Context, ListMyLeaveRequestsRequestObject) (ListMyLeaveRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApplyForLeave(context.Context, ApplyForLeaveRequestObject) (ApplyForLeaveResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyLeaveRequest(context.Context, CancelMyLeaveRequestRequestObject) (CancelMyLeaveRequestResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

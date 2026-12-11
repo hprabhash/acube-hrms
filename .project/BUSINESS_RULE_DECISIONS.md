@@ -147,3 +147,13 @@ R-DB10-1 is **not accepted for production**. Acceptance is deferred until the Pr
 
 Apart from the branch-status rule G1R-F6, which governs where employees may be placed, no HR, attendance, leave, payroll, tax or statutory rule has been approved.
 | BR-SEC-TOTP (2026-12-10): approved | TOTP verification follows RFC 6238: HMAC-SHA-1, a 30-second period, 6 digits, accepting the current time step and one step either side (about 30 s of clock drift). The approved lock rules (3 wrong codes, 15 minutes) and one-use-per-step replay protection apply. Asked during S2 W4; the owner chose the recommended option | Project owner |
+
+
+## Provisional defaults under the autonomy directive (not approvals)
+
+The owner's "Full autonomous product completion directive" (2026-12-11) asks for every module to be built with recorded defaults. The entries below are **PROVISIONAL DEFAULTS chosen by the agent**, not approved business rules. Each stays open for the owner, keeps its BR entry `Open`, and is labelled in the product where people see it. Changing one later is a configuration or code change, not a data migration, unless its entry says otherwise.
+
+| Area | Provisional default | Source | Still open | Recorded in |
+| ---- | ------------------- | ------ | ---------- | ----------- |
+| Leave (BR-LVE-001) | Leave types and days a year are company settings, entered by HR, not built in. The leave year runs January to December. Weekly offs (Saturday and Sunday by default, editable) and the employee's published holidays are not counted. Half days are allowed on the first and last day. No balance goes below zero, except for unpaid types with no limit. HR adjusts balances with a reason, never their own. The employee may cancel while pending, or once approved and before the leave starts. No accrual, carry-forward, encashment, notice period, certificates or compensatory off. | Approved design r1 `06-modules/leave.md` rules (policy year, no negative balances, no encashment, HR adjusts with a reason) | BR-LVE-001 (entitlements and everything not modelled), BR-LVE-002 (statutory leave) | IMP-066, KL-91 |
+| Approvals (BR-APR-001) | One step per request. Leave goes to the reporting manager in the position in effect today, if that person has a sign-in holding `approvals.decide`; otherwise to an active, all-branch holder of `leave.manage` (the first by user ID); never to the requester. With nobody to approve, applying is refused (409 `no_approver`). Rejecting needs a reason; approving does not. | Design r1 `06-modules/approvals.md` step 1 for leave (reporting manager); APR-006 | BR-APR-001 (the HR second step, delegation, overdue period) | IMP-066, KL-92 |

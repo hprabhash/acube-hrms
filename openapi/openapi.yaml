@@ -28,6 +28,8 @@ tags:
     description: Private uploads and downloads through short-lived pre-signed URLs (SEC-003).
   - name: Approvals
     description: Approval inbox and decisions, without routes (APR; routes wait for BR-APR-001).
+  - name: Leave
+    description: Leave settings, types, balances, requests and adjustments (LVE; provisional rules, IMP-066).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -3652,7 +3654,7 @@ paths:
       tags:
         - Approvals
       summary: Approvals inbox
-      description: "Requests with a pending step assigned to the caller (APR-001). No request types exist yet: every module that creates requests waits for its own decisions, and routes wait for BR-APR-001. The example shows the shape only."
+      description: Requests with a pending step assigned to the caller (APR-001), oldest first. The only request type today is `leave.request`, with one step on a provisional route (IMP-066); other modules add types when their decisions are made, and routes wait for BR-APR-001.
       x-acube-authorization:
         permission: self
         scopes:
@@ -3839,6 +3841,962 @@ paths:
                       id: 00000000-0000-7000-8000-0000000000ce
                       displayName: Example approver
                     comment: Looks fine.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave/settings:
+    get:
+      operationId: getLeaveSettings
+      tags:
+        - Leave
+      summary: Leave settings
+      description: The company's weekly off days, which are never counted as leave.
+      x-acube-authorization:
+        permission: leave.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Company-wide settings of the caller's organization.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveSettings"
+              example:
+                weeklyOffDays:
+                  - 6
+                  - 7
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateLeaveSettings
+      tags:
+        - Leave
+      summary: Change leave settings
+      description: Applies to requests made afterwards; existing requests keep their day counts.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: leave.manage
+        scopes:
+          - all
+        resourceCheck: Company-wide settings; a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: leave.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveSettingsUpdate"
+            example:
+              weeklyOffDays:
+                - 7
+      responses:
+        "200":
+          description: The settings after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveSettings"
+              example:
+                weeklyOffDays:
+                  - 7
+                version: '"1777593600000001"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave-types:
+    get:
+      operationId: listLeaveTypes
+      tags:
+        - Leave
+      summary: Leave types
+      description: Every signed-in person sees the company's leave types, to apply for leave.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Leave types of the caller's organization.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Leave types, by code.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveTypeList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f1
+                    code: CL
+                    name: Casual leave
+                    paid: true
+                    annualDays: "12"
+                    status: active
+                    version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createLeaveType
+      tags:
+        - Leave
+      summary: Add a leave type
+      description: Codes are unique. Only an unpaid type may be unlimited (no yearly days).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: leave.manage
+        scopes:
+          - all
+        resourceCheck: Company-wide settings; a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: leave.type_created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveTypeCreate"
+            example:
+              code: CL
+              name: Casual leave
+              paid: true
+              annualDays: "12"
+      responses:
+        "201":
+          description: Created.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveType"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f1
+                code: CL
+                name: Casual leave
+                paid: true
+                annualDays: "12"
+                status: active
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave-types/{leaveTypeId}:
+    parameters:
+      - name: leaveTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateLeaveType
+      tags:
+        - Leave
+      summary: Change a leave type
+      description: A new yearly allowance applies to every balance of the type from now on.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: leave.manage
+        scopes:
+          - all
+        resourceCheck: Company-wide settings; a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: leave.type_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveTypePatch"
+            example:
+              annualDays: "10"
+      responses:
+        "200":
+          description: The type after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveType"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f1
+                code: CL
+                name: Casual leave
+                paid: true
+                annualDays: "12"
+                status: active
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/leave/balances:
+    get:
+      operationId: listMyLeaveBalances
+      tags:
+        - Leave
+      summary: My leave balances
+      description: One line per active leave type, and per inactive type the caller used in the year.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: year
+          in: query
+          description: The policy year (January to December). Default the current year in the company's time zone.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: Balances.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveBalanceList"
+              example:
+                year: 2026
+                data:
+                  - leaveType:
+                      id: 00000000-0000-7000-8000-0000000000f1
+                      code: CL
+                      name: Casual leave
+                      paid: true
+                    year: 2026
+                    allowance: "12"
+                    adjusted: "0"
+                    taken: "3"
+                    pending: "1.5"
+                    available: "7.5"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/leave/day-count:
+    get:
+      operationId: countMyLeaveDays
+      tags:
+        - Leave
+      summary: Count leave days
+      description: The days a request for this range would count, without weekly offs and the caller's holidays.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: startHalf
+          in: query
+          schema:
+            $ref: "#/components/schemas/StartHalf"
+        - name: endHalf
+          in: query
+          schema:
+            $ref: "#/components/schemas/EndHalf"
+      responses:
+        "200":
+          description: The count.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DayCount"
+              example:
+                days: "1.5"
+                excluded: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/leave/requests:
+    get:
+      operationId: listMyLeaveRequests
+      tags:
+        - Leave
+      summary: My leave requests
+      description: Newest first.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRequestPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    leaveType:
+                      id: 00000000-0000-7000-8000-0000000000f1
+                      code: CL
+                      name: Casual leave
+                      paid: true
+                    startDate: "2026-12-21"
+                    endDate: "2026-12-22"
+                    startHalf: full
+                    endHalf: first_half
+                    days: "1.5"
+                    reason: Family function
+                    status: pending
+                    approvalRequestId: 00000000-0000-7000-8000-0000000000f3
+                    decisionComment: null
+                    createdAt: "2026-12-11T05:00:00Z"
+                    version: '"1777593600000000"'
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: applyForLeave
+      tags:
+        - Leave
+      summary: Apply for leave
+      description: Counts the days without weekly offs and holidays, refuses a range that overlaps another pending or approved request (409 overlapping_leave) or exceeds the balance (409 insufficient_balance, except unlimited types), and sends the request to the reporting manager for approval (IMP-066). With no approver available it is a 409 no_approver.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: leave.requested
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveRequestCreate"
+            example:
+              leaveTypeId: 00000000-0000-7000-8000-0000000000f1
+              startDate: "2026-12-21"
+              endDate: "2026-12-22"
+              endHalf: first_half
+              reason: Family function
+      responses:
+        "201":
+          description: Requested.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f2
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000f1
+                  code: CL
+                  name: Casual leave
+                  paid: true
+                startDate: "2026-12-21"
+                endDate: "2026-12-22"
+                startHalf: full
+                endHalf: first_half
+                days: "1.5"
+                reason: Family function
+                status: pending
+                approvalRequestId: 00000000-0000-7000-8000-0000000000f3
+                decisionComment: null
+                createdAt: "2026-12-11T05:00:00Z"
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/leave/requests/{leaveRequestId}/cancel:
+    parameters:
+      - name: leaveRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelMyLeaveRequest
+      tags:
+        - Leave
+      summary: Cancel my leave request
+      description: A pending request, or an approved one that has not started, can be cancelled; its days return to the balance. Anything else is a 409 not_cancellable.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own leave; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: leave.cancelled
+      responses:
+        "200":
+          description: The request after cancelling.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f2
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000f1
+                  code: CL
+                  name: Casual leave
+                  paid: true
+                startDate: "2026-12-21"
+                endDate: "2026-12-22"
+                startHalf: full
+                endHalf: first_half
+                days: "1.5"
+                reason: Family function
+                status: cancelled
+                approvalRequestId: 00000000-0000-7000-8000-0000000000f3
+                decisionComment: null
+                createdAt: "2026-12-11T05:00:00Z"
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave/requests:
+    get:
+      operationId: listLeaveRequests
+      tags:
+        - Leave
+      summary: Leave requests
+      description: With `team=true`, the caller's direct reports (no permission needed beyond being their manager). Otherwise the requests of employees within the caller's leave.view grant. Ordered by start date, newest first.
+      x-acube-authorization:
+        permission: leave.view
+        scopes:
+          - team
+          - branch
+          - all
+        resourceCheck: Direct reports with team=true; otherwise employees whose current branch is within the grant.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: team
+          in: query
+          schema:
+            type: boolean
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/LeaveRequestStatus"
+        - name: employeeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          description: Requests ending on or after this date.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          description: Requests starting on or before this date.
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRequestPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f2
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    leaveType:
+                      id: 00000000-0000-7000-8000-0000000000f1
+                      code: CL
+                      name: Casual leave
+                      paid: true
+                    startDate: "2026-12-21"
+                    endDate: "2026-12-22"
+                    startHalf: full
+                    endHalf: first_half
+                    days: "1.5"
+                    reason: Family function
+                    status: pending
+                    approvalRequestId: 00000000-0000-7000-8000-0000000000f3
+                    decisionComment: null
+                    createdAt: "2026-12-11T05:00:00Z"
+                    version: '"1777593600000000"'
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /leave/requests/{leaveRequestId}:
+    parameters:
+      - name: leaveRequestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getLeaveRequest
+      tags:
+        - Leave
+      summary: A leave request
+      description: Visible to the employee, the approvers of its request, and leave.view holders in scope.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - team
+          - branch
+          - all
+        resourceCheck: The caller's own request, one they approve, or one within their leave.view grant; otherwise 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The request.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f2
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000f1
+                  code: CL
+                  name: Casual leave
+                  paid: true
+                startDate: "2026-12-21"
+                endDate: "2026-12-22"
+                startHalf: full
+                endHalf: first_half
+                days: "1.5"
+                reason: Family function
+                status: pending
+                approvalRequestId: 00000000-0000-7000-8000-0000000000f3
+                decisionComment: null
+                createdAt: "2026-12-11T05:00:00Z"
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/leave/balances:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listEmployeeLeaveBalances
+      tags:
+        - Leave
+      summary: An employee's leave balances
+      description: One line per active leave type, and per inactive type the employee used in the year.
+      x-acube-authorization:
+        permission: leave.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Employees whose current branch is within the caller's grant; others return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: year
+          in: query
+          description: The policy year (January to December). Default the current year in the company's time zone.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: Balances.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveBalanceList"
+              example:
+                year: 2026
+                data:
+                  - leaveType:
+                      id: 00000000-0000-7000-8000-0000000000f1
+                      code: CL
+                      name: Casual leave
+                      paid: true
+                    year: 2026
+                    allowance: "12"
+                    adjusted: "1"
+                    taken: "3"
+                    pending: "0"
+                    available: "10"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/leave/adjustments:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listLeaveAdjustments
+      tags:
+        - Leave
+      summary: An employee's balance adjustments
+      description: Newest first.
+      x-acube-authorization:
+        permission: leave.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: Employees whose current branch is within the caller's grant; others return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: year
+          in: query
+          description: The policy year (January to December). Default the current year in the company's time zone.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: Adjustments.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveAdjustmentList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000f4
+                    leaveType:
+                      id: 00000000-0000-7000-8000-0000000000f1
+                      code: CL
+                      name: Casual leave
+                      paid: true
+                    year: 2026
+                    days: "1"
+                    reason: Worked on a holiday
+                    createdBy:
+                      id: 00000000-0000-7000-8000-0000000000a1
+                      displayName: Asha A
+                    createdAt: "2026-12-11T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: adjustLeaveBalance
+      tags:
+        - Leave
+      summary: Adjust a leave balance
+      description: 'Adds or removes days for a year, with a reason (design leave.md: "HR can adjust balances with a reason"). An adjustment that would take the balance below zero is a 409 insufficient_balance.'
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: leave.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Employees whose current branch is within the caller's grant; others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: leave.balance_adjusted
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LeaveAdjustmentCreate"
+            example:
+              leaveTypeId: 00000000-0000-7000-8000-0000000000f1
+              year: 2026
+              days: "1"
+              reason: Worked on a holiday
+      responses:
+        "201":
+          description: Adjusted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LeaveAdjustment"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f4
+                leaveType:
+                  id: 00000000-0000-7000-8000-0000000000f1
+                  code: CL
+                  name: Casual leave
+                  paid: true
+                year: 2026
+                days: "1"
+                reason: Worked on a holiday
+                createdBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                createdAt: "2026-12-11T05:00:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -7699,6 +8657,385 @@ components:
         comment:
           type: string
           maxLength: 2000
+    Weekday:
+      type: integer
+      minimum: 1
+      maximum: 7
+      description: ISO weekday, 1 is Monday and 7 is Sunday.
+    LeaveSettings:
+      type: object
+      required:
+        - weeklyOffDays
+        - version
+      properties:
+        weeklyOffDays:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Weekday"
+          description: Days that are never counted as leave. Default Saturday and Sunday (IMP-066), changeable.
+        version:
+          $ref: "#/components/schemas/Version"
+    LeaveSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - weeklyOffDays
+      properties:
+        weeklyOffDays:
+          type: array
+          maxItems: 6
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/Weekday"
+    Days:
+      type: string
+      pattern: ^\d{1,3}(\.[05])?$
+      description: A count of days in halves, as a string (for example `"1.5"`).
+    LeaveType:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - paid
+        - annualDays
+        - status
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{0,9}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        paid:
+          type: boolean
+        annualDays:
+          description: Days allowed each policy year. Null means no limit, which only an unpaid type may have.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/ActiveStatus"
+        version:
+          $ref: "#/components/schemas/Version"
+    LeaveTypeList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveType"
+    LeaveTypeCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - name
+        - paid
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{0,9}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        paid:
+          type: boolean
+        annualDays:
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
+    LeaveTypePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      description: The code and whether the type is paid never change.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        annualDays:
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
+        status:
+          $ref: "#/components/schemas/ActiveStatus"
+    LeaveTypeRef:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - paid
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        paid:
+          type: boolean
+    SignedDays:
+      type: string
+      pattern: ^-?\d{1,3}(\.[05])?$
+      description: A positive or negative count of days in halves, as a string.
+    LeaveBalance:
+      type: object
+      required:
+        - leaveType
+        - year
+        - allowance
+        - adjusted
+        - taken
+        - pending
+        - available
+      properties:
+        leaveType:
+          $ref: "#/components/schemas/LeaveTypeRef"
+        year:
+          type: integer
+        allowance:
+          description: The type's yearly days; null when unlimited.
+          oneOf:
+            - $ref: "#/components/schemas/Days"
+            - type: "null"
+        adjusted:
+          $ref: "#/components/schemas/SignedDays"
+        taken:
+          $ref: "#/components/schemas/Days"
+        pending:
+          $ref: "#/components/schemas/Days"
+        available:
+          description: Allowance plus adjustments, less taken and pending; null when unlimited.
+          oneOf:
+            - $ref: "#/components/schemas/SignedDays"
+            - type: "null"
+    LeaveBalanceList:
+      type: object
+      required:
+        - year
+        - data
+      properties:
+        year:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveBalance"
+    StartHalf:
+      type: string
+      enum:
+        - full
+        - second_half
+      description: "`second_half`: the first day starts after the midday break."
+    EndHalf:
+      type: string
+      enum:
+        - full
+        - first_half
+      description: "`first_half`: the last day ends at the midday break."
+    DayCount:
+      type: object
+      required:
+        - days
+        - excluded
+      properties:
+        days:
+          $ref: "#/components/schemas/Days"
+        excluded:
+          type: array
+          description: Dates in the range that are not counted.
+          items:
+            type: object
+            required:
+              - date
+              - reason
+              - name
+            properties:
+              date:
+                type: string
+                format: date
+              reason:
+                type: string
+                enum:
+                  - weekly_off
+                  - holiday
+              name:
+                type:
+                  - string
+                  - "null"
+    LeaveRequestStatus:
+      type: string
+      enum:
+        - pending
+        - approved
+        - rejected
+        - cancelled
+    LeaveRequest:
+      type: object
+      required:
+        - id
+        - employee
+        - leaveType
+        - startDate
+        - endDate
+        - startHalf
+        - endHalf
+        - days
+        - reason
+        - status
+        - approvalRequestId
+        - decisionComment
+        - createdAt
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        leaveType:
+          $ref: "#/components/schemas/LeaveTypeRef"
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        startHalf:
+          $ref: "#/components/schemas/StartHalf"
+        endHalf:
+          $ref: "#/components/schemas/EndHalf"
+        days:
+          $ref: "#/components/schemas/Days"
+        reason:
+          type:
+            - string
+            - "null"
+        status:
+          $ref: "#/components/schemas/LeaveRequestStatus"
+        approvalRequestId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        decisionComment:
+          type:
+            - string
+            - "null"
+          description: The approver's comment, once decided.
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          $ref: "#/components/schemas/Version"
+    LeaveRequestPage:
+      type: object
+      required:
+        - data
+        - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveRequest"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    LeaveRequestCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - leaveTypeId
+        - startDate
+        - endDate
+      properties:
+        leaveTypeId:
+          type: string
+          format: uuid
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        startHalf:
+          $ref: "#/components/schemas/StartHalf"
+        endHalf:
+          $ref: "#/components/schemas/EndHalf"
+        reason:
+          type: string
+          maxLength: 1000
+    LeaveAdjustment:
+      type: object
+      required:
+        - id
+        - leaveType
+        - year
+        - days
+        - reason
+        - createdBy
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        leaveType:
+          $ref: "#/components/schemas/LeaveTypeRef"
+        year:
+          type: integer
+        days:
+          $ref: "#/components/schemas/SignedDays"
+        reason:
+          type: string
+        createdBy:
+          $ref: "#/components/schemas/UserRef"
+        createdAt:
+          type: string
+          format: date-time
+    LeaveAdjustmentList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/LeaveAdjustment"
+    LeaveAdjustmentCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - leaveTypeId
+        - year
+        - days
+        - reason
+      properties:
+        leaveTypeId:
+          type: string
+          format: uuid
+        year:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+        days:
+          $ref: "#/components/schemas/SignedDays"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
     Client:
       type: object
       required:
@@ -8751,6 +10088,12 @@ x-acube-permission-catalogue:
   approvals.decide:
     description: Decide approval steps assigned to you.
     matrix: Approvals inbox (A)
+  leave.view:
+    description: See others' leave requests and balances (IMP-066, provisional name).
+    matrix: "Leave and WFH: own requests (V t, V a)"
+  leave.manage:
+    description: Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).
+    matrix: "Leave policy (E); Leave and WFH (E: balance adjust)"
   projects.master.view:
     description: See clients and projects.
     matrix: Clients and projects (V)
@@ -8789,9 +10132,10 @@ x-acube-reserved-modules:
   - module: Attendance and check-in
     requirements: ATT
     decision: BR-ATT-001; BR-APR-001; BR-DATA-001
-  - module: Leave and work from home
+  - module: Work from home (leave itself is built on provisional rules under the owner's 2026-12-11 directive
+    IMP-066): null
     requirements: LVE
-    decision: BR-LVE-001; BR-LVE-002; BR-APR-001
+    decision: BR-LVE-001; BR-APR-001
   - module: Timesheets
     requirements: TIME
     decision: BR-TIM-001; BR-APR-001
@@ -8821,7 +10165,7 @@ x-acube-reserved-modules:
   - module: Exits and full and final settlement
     requirements: HR-010; HR-011
     decision: BR-EXT-001; BR-GRT-001
-  - module: Approval routes
+  - module: Approval routes beyond the provisional one-step leave route (IMP-066)
     delegation and overdue handling: null
     requirements: APR-003 to APR-005
     decision: BR-APR-001

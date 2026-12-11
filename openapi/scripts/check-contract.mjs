@@ -35,11 +35,11 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
   "POST /platform/auth/two-step/totp",
   "POST /platform/auth/two-step/totp/confirm",
 ]);
-// Modules whose business rules are not approved: no paths may exist for them.
+// Modules whose business rules are not approved: no paths may exist for them. Leave left
+// this list on 2026-12-11: the owner's autonomy directive authorizes it on provisional,
+// recorded rules (IMP-066).
 const RESERVED_SEGMENTS = [
   "attendance",
-  "leave",
-  "leaves",
   "timesheets",
   "timesheet",
   "assets",

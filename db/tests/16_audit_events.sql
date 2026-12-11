@@ -35,6 +35,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'auth.two_step_succeeded,client.created,client.updated,department.created,department.updated,'
   'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,'
   'file.download_link_issued,file.upload_completed,file.upload_started,holiday.added,holiday_calendar.created,holiday_calendar.published,'
+  'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,'
   'notification.preferences_updated,organization.settings_updated,project.assignment_created,project.assignment_updated,'
   'project.billing_rate_set,project.created,project.updated',
   'application event names (contract-derived allowlist)');

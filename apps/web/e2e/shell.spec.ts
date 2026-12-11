@@ -40,7 +40,7 @@ test("an employee sees the employee portal only", async ({ page }, info) => {
     fullPage: true,
   });
   const nav = await openMenu(page);
-  for (const label of ["Dashboard", "My projects", "Holidays", "My profile"])
+  for (const label of ["Dashboard", "Leave", "My projects", "Holidays", "My profile"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
@@ -69,15 +69,10 @@ test("an administrator's menu is the union of their grants", async ({
   const nav = await openMenu(page);
   for (const label of ["Organisation", "Administration"])
     await expect(nav.getByText(label, { exact: true })).toBeVisible();
-  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log"])
+  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log", "Approvals", "Leave policy"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
-  // Granted, but their pages are not built yet, so hidden until they are (KL-69).
-  for (const label of ["Approvals"])
-    await expect(
-      nav.getByRole("link", { name: label, exact: true }),
-    ).toHaveCount(0);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-admin${isNarrow(page) ? "-menu" : ""}.png`,
   });

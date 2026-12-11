@@ -44,6 +44,64 @@ func SeedDemo(e *Env) {
 	seedDemoPeople(e)
 	seedDemoProjects(e)
 	seedDemoNotifications(e)
+	seedDemoLeave(e)
+}
+
+// seedDemoLeave adds the demo's leave (S10): leave types with illustrative allowances (company
+// policy, not statutory entitlements; BR-LVE-001/002 stay open), Priya Venkatesh (ATS-000107,
+// HR Manager) as Asha's reporting manager with a demo sign-in (priya.venkatesh@acubetech.example,
+// the test password) who approves her leave, a few requests in each state, and an adjustment.
+// Colleagues' requests wait in Asha's approvals inbox. Synthetic data only.
+func seedDemoLeave(e *Env) {
+	e.T.Helper()
+	e.Exec(`INSERT INTO leave_types (id, tenant_id, code, name, paid, annual_days) VALUES
+	    ('00000000-0000-7000-8000-0000000f0001', $1, 'CL', 'Casual leave', true, 12),
+	    ('00000000-0000-7000-8000-0000000f0002', $1, 'SL', 'Sick leave', true, 12),
+	    ('00000000-0000-7000-8000-0000000f0003', $1, 'EL', 'Earned leave', true, 15),
+	    ('00000000-0000-7000-8000-0000000f0004', $1, 'LOP', 'Loss of pay', false, NULL)`, TenantA)
+	priya := e.User(TenantA, "priya.venkatesh@acubetech.example", "Priya Venkatesh")
+	e.Grant(priya, "approvals.decide", "leave.view")
+	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = '00000000-0000-7000-8000-0000000d0107'`, priya)
+	e.Exec(`UPDATE employee_positions SET reporting_manager_id = '00000000-0000-7000-8000-0000000d0107'
+	         WHERE employee_id = '00000000-0000-7000-8000-0000000000a5'`)
+	// Three colleagues sign in too (the test password), so their requests have a requester and
+	// they can try leave themselves; they hold only the Employee role.
+	for _, p := range []struct{ id, email, name string }{
+		{"00000000-0000-7000-8000-0000000d0103", "arjun.subramanian@acubetech.example", "Arjun Subramanian"},
+		{"00000000-0000-7000-8000-0000000d0104", "meena.krishnan@acubetech.example", "Meena Krishnan"},
+		{"00000000-0000-7000-8000-0000000d0109", "farhan.ahmed@acubetech.example", "Farhan Ahmed"},
+	} {
+		u := e.User(TenantA, p.email, p.name)
+		e.GrantRoleKey(u, "employee")
+		e.Exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, u, p.id)
+	}
+	// leave(id, employee, type, start, end, days, status, approver, reason, comment)
+	e.Exec(`WITH l (n, emp, typ, s, f, days, status, approver, reason, comment) AS (VALUES
+	    (1, '00000000-0000-7000-8000-0000000000a5'::uuid, 1, '2026-11-12'::date, '2026-11-13'::date, 2.0, 'approved', $2::uuid, 'Family function', 'Approved'),
+	    (2, '00000000-0000-7000-8000-0000000000a5'::uuid, 2, '2026-12-28'::date, '2026-12-29'::date, 2.0, 'pending', $2::uuid, 'Medical appointment', NULL),
+	    (3, '00000000-0000-7000-8000-0000000d0103'::uuid, 1, '2026-12-21'::date, '2026-12-23'::date, 3.0, 'pending', $3::uuid, 'Travelling home', NULL),
+	    (4, '00000000-0000-7000-8000-0000000d0104'::uuid, 3, '2027-01-04'::date, '2027-01-08'::date, 5.0, 'pending', $3::uuid, NULL, NULL),
+	    (5, '00000000-0000-7000-8000-0000000d0109'::uuid, 2, '2026-12-14'::date, '2026-12-14'::date, 0.5, 'rejected', $3::uuid, NULL, 'Release day; please move it')),
+	  ar AS (
+	    INSERT INTO approval_requests (id, tenant_id, request_type, subject_id, requested_by_user_id, status, submitted_at, decided_at)
+	    SELECT ('00000000-0000-7000-8000-0000000f01' || lpad(n::text, 2, '0'))::uuid, $1, 'leave.request',
+	           ('00000000-0000-7000-8000-0000000f02' || lpad(n::text, 2, '0'))::uuid,
+	           (SELECT user_id FROM employees WHERE id = emp), status, now() - make_interval(days => 10 - n),
+	           CASE WHEN status = 'pending' THEN NULL ELSE now() - make_interval(days => 9 - n) END
+	      FROM l RETURNING id),
+	  st AS (
+	    INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id, status, decided_by_user_id, decided_at, comment)
+	    SELECT $1, ('00000000-0000-7000-8000-0000000f01' || lpad(n::text, 2, '0'))::uuid, 1, approver, status,
+	           CASE WHEN status = 'pending' THEN NULL ELSE approver END,
+	           CASE WHEN status = 'pending' THEN NULL ELSE now() - make_interval(days => 9 - n) END, comment
+	      FROM l, (SELECT count(*) FROM ar) done RETURNING 1)
+	  INSERT INTO leave_requests (id, tenant_id, employee_id, leave_type_id, start_date, end_date, end_half, days, reason, status, approval_request_id, decision_comment)
+	  SELECT ('00000000-0000-7000-8000-0000000f02' || lpad(n::text, 2, '0'))::uuid, $1, emp,
+	         ('00000000-0000-7000-8000-0000000f000' || typ)::uuid, s, f, CASE WHEN days = 0.5 THEN 'first_half' ELSE 'full' END, days, reason, status,
+	         ('00000000-0000-7000-8000-0000000f01' || lpad(n::text, 2, '0'))::uuid, comment
+	    FROM l, (SELECT count(*) FROM st) done`, TenantA, priya, UserA1)
+	e.Exec(`INSERT INTO leave_adjustments (tenant_id, employee_id, leave_type_id, year, days, reason, created_by_user_id) VALUES
+	    ($1, '00000000-0000-7000-8000-0000000d0102', '00000000-0000-7000-8000-0000000f0003', 2026, 2, 'Worked through the October release weekend', $2)`, TenantA, UserA1)
 }
 
 // seedDemoNotifications gives Asha a few in-app security notifications (S4), one already
@@ -143,6 +201,10 @@ var ProjectAdminCodes = []string{"projects.master.view", "projects.master.manage
 // all branches, as the Organization admin role does.
 var AuditCodes = []string{"audit.view"}
 
+// LeaveCodes let the journeys' administrator and the demo's Asha run leave and decide approvals
+// (S10, S7), for all branches.
+var LeaveCodes = []string{"leave.view", "leave.manage", "approvals.decide"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -168,7 +230,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...)
+	codes := append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

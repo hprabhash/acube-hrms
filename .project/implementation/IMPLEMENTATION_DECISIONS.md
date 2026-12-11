@@ -1171,3 +1171,31 @@ Serves `listAuditEvents` and the five notification operations: `listMyNotificati
    - **Audit log:** filters by action, record type and a date range. Dates are business days in the company's time zone, sent as UTC instants with the end exclusive. It shows events newest first, with Show more, and each event's details in a dialog.
    - Not built: "Mark all read" (the contract has no such operation), audit export (KL-90) and the "Signed in now" tab.
 5. **Demo.** Asha has three security notifications, one already read. The journeys' administrator and Asha hold `audit.view` for all branches.
+
+
+## IMP-066 — S10 + S7: leave and the approvals inbox (2026-12-11); PROVISIONAL DEFAULT under the autonomy directive
+
+Serves the 15 leave operations (settings, types, my balances, day count, my requests, apply, cancel, the team and HR request lists, one request, an employee's balances, adjustments) and the three approval operations (`listApprovalInbox`, `getApprovalRequest`, `decideApprovalStep`). The web gains Leave (`/leave`), Approvals (`/team/approvals`), Leave policy (`/hr/leave`) and a Leave tab on an employee's profile. Leave was blocked by BR-LVE-001, BR-LVE-002 and BR-APR-001. The owner's directive of 2026-12-11 asks for the whole product with recorded defaults, so these are **provisional defaults**, listed in `BUSINESS_RULE_DECISIONS.md` under "Provisional defaults under the autonomy directive". None is an approved rule.
+
+1. **Permissions (DEFAULT, provisional names).**
+   - `leave.view` (the role matrix row "Leave and WFH", read) and `leave.manage` (rows "Leave and WFH" and "Leave policy", manage).
+   - Default role grants: `hr` uses both; `payroll` uses `leave.view`; `org_admin` may assign both. Existing system roles are backfilled.
+   - Branch scope follows IMP-064: a grant covers employees in its branches (`app.bound_user_covers_employee`). Leave types and settings need an all-branch `leave.manage`.
+   - Anyone signed in reads the leave types and their own leave. A reporting manager reads their direct reports' requests without a code.
+2. **Approvals (DEFAULT, BR-APR-001 open).**
+   - One step. `app.leave_approver` picks the reporting manager in today's position if their sign-in holds `approvals.decide`; otherwise the first active, all-branch `leave.manage` holder by user ID; never the employee. With nobody, applying answers 409 `no_approver`.
+   - Request type `leave.request`. Deciding needs `approvals.decide`, or `leave.manage` for the fallback approver. Rejecting needs a comment. A second decision, or one on a withdrawn request, answers 409 `already_decided`; the updates are guarded on `status = 'pending'`, so concurrent decisions cannot both win.
+   - Only the step's approver decides; nobody decides their own request (APR-006): the database refuses it as well (policies on `approval_requests`, `approval_steps` and `leave_requests`).
+   - The decision settles the leave request (`leave.Settle`) in the same transaction. Cancelling a pending request withdraws its approval request.
+3. **Leave rules (DEFAULT, BR-LVE-001 open).** Taken from the approved design where it states them (policy year January to December, no negative balances except leave without pay, HR adjustments with a reason, no encashment); the rest is the agent's default:
+   - Types and days a year are company settings. A paid type needs its days; an unpaid type may have no limit. Codes never change; types are retired, not deleted.
+   - Days count in halves. Weekly offs (settings, default Saturday and Sunday) and the employee's published holidays (company-wide, or their branch's calendar) are left out. A request may start at noon on its first day and end at noon on its last; a one-day request cannot do both.
+   - A request stays within one calendar year. Its days are fixed when it is made; later changes to weekly offs or holidays do not recount it.
+   - Balance = days a year + adjustments − approved − pending, for the year of the request's start. Applying checks it and overlapping requests under a per-employee advisory lock.
+   - The employee cancels while pending, or once approved and before the start date. The database lets a request leave `pending` once, and an approved one only for `cancelled` (trigger `guard_leave_status`).
+   - HR adjusts balances by whole or half days with a reason; never their own record; never below zero.
+   - Not modelled: accrual, carry-forward, notice, certificates and attachments, compensatory off, statutory leave (BR-LVE-002), work from home, the team calendar (LVE-006). See KL-91.
+4. **Audit.** `leave.settings_updated`, `leave.type_created`, `leave.type_updated`, `leave.requested`, `leave.cancelled`, `leave.balance_adjusted`, and the existing `approval.step_decided`.
+5. **Notifications.** None. The notification catalogue holds security types only, and inventing a leave type is out of scope; people see decisions on Leave and in Approvals (KL-92).
+6. **Web.** Leave: balances in the header card, My requests with status filters and Cancel, and Apply leave with a live day count, the holidays left out and the balance after (this year only). The design's drawer is a dialog here, as for other forms. Approvals: a Leave tab with the count, inline Approve, Reject with a required reason. Leave policy: leave types, weekly offs and requests in the holder's branches. Profile: a Leave tab with balances by year, adjustments and Adjust balance.
+7. **Demo (illustrative).** Leave types CL 12, SL 12, EL 15 and unlimited LOP; Priya Venkatesh (ATS-000107) signs in and approves Asha's leave; Arjun, Meena and Farhan sign in as employees; five requests in each state and one adjustment. The journeys' administrator and Asha hold `leave.view`, `leave.manage` and `approvals.decide` for all branches.

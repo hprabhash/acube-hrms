@@ -1,0 +1,26 @@
+"use client";
+// Client entry points for leave and approvals; each gets the session's CSRF token.
+import { useMemo } from "react";
+import { createApiClient } from "@acube/api-client";
+import { ApprovalsInbox } from "./approvals";
+import { EmployeeLeave } from "./employee-leave";
+import { LeavePolicy } from "./leave-policy";
+import { MyLeave } from "./my-leave";
+
+function useApi(csrfToken?: string) {
+  return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+}
+
+export function MyLeaveScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MyLeave api={useApi(csrfToken)} today={today} />;
+}
+
+export function ApprovalsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+  return <ApprovalsInbox api={useApi(csrfToken)} timeZone={timeZone} />;
+}
+
+export function LeavePolicyScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
+  return <LeavePolicy api={useApi(csrfToken)} canManage={canManage} />;
+}
+
+export { EmployeeLeave };

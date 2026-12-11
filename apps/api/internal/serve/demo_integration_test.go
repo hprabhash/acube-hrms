@@ -99,6 +99,21 @@ func TestSeedDemo(t *testing.T) {
 	if !strings.Contains(created, "ATS-000113") {
 		t.Fatal(created)
 	}
+	// Demo leave: Asha's approvals inbox holds two colleagues' requests; Priya, her manager,
+	// holds Asha's pending one; Asha's casual leave shows two days taken.
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", s, nil), 200, "Asha's inbox"); strings.Count(got, `"requestType":"leave.request"`) != 2 {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/approvals/inbox", e.SignIn("priya.venkatesh@acubetech.example"), nil), 200, "Priya's inbox"); strings.Count(got, `"requestType":"leave.request"`) != 1 {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/leave/balances?year=2026", s, nil), 200, "balances"); !strings.Contains(got, `"taken":"2"`) {
+		t.Fatal(got)
+	}
+	// A colleague applies; with no manager who can sign in, an HR approver is found.
+	m := e.SignIn("meena.krishnan@acubetech.example")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/leave/requests", m, map[string]any{"leaveTypeId": "00000000-0000-7000-8000-0000000f0001",
+		"startDate": "2027-02-01", "endDate": "2027-02-02"}, "Idempotency-Key", "demo-1"), 201, "Meena applies")
 }
 
 // The browser journeys' administrator can change a colleague's access without two-step:

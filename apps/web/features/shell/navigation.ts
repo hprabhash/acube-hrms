@@ -1,6 +1,6 @@
 // The sidebar menu (navigation-flows.md §4, candidate r1; icons from
 // 04-components/nav-icons.csv). Only modules that are approved and in the
-// contract are listed (IMP-042). Reserved modules (attendance, leave,
+// contract are listed (IMP-042). Reserved modules (attendance, work from home,
 // timesheets, payroll, assets, claims, reports and the rest) are absent until
 // their business rules are approved. Platform administration is a separate
 // zone with its own shell.
@@ -10,6 +10,8 @@ import type { Schemas } from "@acube/api-client";
 
 export type IconName =
   | "LayoutDashboard"
+  | "Calendar"
+  | "CalendarCheck"
   | "FolderKanban"
   | "TreePalm"
   | "CircleUser"
@@ -49,6 +51,12 @@ export const MENU: MenuSection[] = [
         icon: "LayoutDashboard",
       },
       {
+        id: "leave",
+        label: "Leave",
+        href: "/leave",
+        icon: "Calendar",
+      },
+      {
         id: "my-projects",
         label: "My projects",
         href: "/me/projects",
@@ -83,7 +91,7 @@ export const MENU: MenuSection[] = [
         label: "Approvals",
         href: "/team/approvals",
         icon: "ListChecks",
-        anyOf: ["approvals.decide"],
+        anyOf: ["approvals.decide", "leave.manage"],
       },
       {
         id: "projects",
@@ -104,6 +112,13 @@ export const MENU: MenuSection[] = [
         href: "/hr/employees",
         icon: "Users",
         anyOf: ["employees.directory.view", "employees.records.view"],
+      },
+      {
+        id: "leave-policy",
+        label: "Leave policy",
+        href: "/hr/leave",
+        icon: "CalendarCheck",
+        anyOf: ["leave.view", "leave.manage"],
       },
     ],
   },
@@ -180,6 +195,9 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/projects",
   "/me/projects",
   "/audit",
+  "/leave",
+  "/team/approvals",
+  "/hr/leave",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

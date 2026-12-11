@@ -56,12 +56,12 @@ PORT-002,PORT,My profile,Proposed,"Implemented, tested (read-only)","getMyProfil
 PORT-003,PORT,Employee holidays view,Proposed,Partial: list only,listMyHolidays; 01-06 /holidays,S5 (IMP-059),TestMyHolidays; holidays.test.tsx,.ics export not built
 PORT-004,PORT,Employee handbook,Blocked,Blocked (business rules),,,,
 PORT-005,PORT,Mobile web portal,Proposed,Not started,,,,
-APR-001,APR,Approvals inbox,Proposed,Not started,,,,
-APR-002,APR,Approval engine,Proposed,Not started,,,,
-APR-003,APR,Approval routes,Blocked,Blocked (business rules),,,,
+APR-001,APR,Approvals inbox,Proposed,"Implemented, tested (leave only)","listApprovalInbox, getApprovalRequest; /team/approvals",S7 IMP-066,"TestApplyApproveCancel; TestApproverFallback; leave.test; leave-pages.spec; real-api/leave.spec",No bulk approve; other request types arrive with their modules (KL-92)
+APR-002,APR,Approval engine,Proposed,"Implemented, tested (one step)",decideApprovalStep; pending-guarded updates; leave.Settle,S7 IMP-066,"TestApplyApproveCancel; db/tests 54",One step per request (PROVISIONAL; KL-92)
+APR-003,APR,Approval routes,Blocked,"Provisional default (IMP-066)","app.leave_approver: reporting manager with approvals.decide, else all-branch leave.manage holder",S7 IMP-066,"TestApproverFallback; db/tests 54",BR-APR-001 open; HR second step not built (KL-92)
 APR-004,APR,Delegation,Blocked,Blocked (business rules),,,,
 APR-005,APR,Overdue requests,Blocked,Blocked (business rules),,,,
-APR-006,APR,No self-approval,Proposed,Not started,,,,
+APR-006,APR,No self-approval,Proposed,"Implemented, tested","decideApprovalStep 403; RLS on approval_requests, approval_steps, leave_requests",S7 IMP-066,"TestApplyApproveCancel; db/tests 54",
 ATT-001,ATT,Check in and check out,Proposed,Not started,,,,
 ATT-002,ATT,Geofence,Blocked,Blocked (business rules),,,,
 ATT-003,ATT,Attendance calendar and stats,Proposed,Not started,,,,
@@ -69,13 +69,13 @@ ATT-004,ATT,Attendance status rules,Blocked,Blocked (business rules),,,,
 ATT-005,ATT,Attendance corrections,Proposed,Not started,,,,
 ATT-006,ATT,Biometric device integration,Blocked,Blocked (business rules),,,,
 ATT-007,ATT,Work from home,Blocked,Blocked (business rules),,,,
-LVE-001,LVE,Apply for leave,Proposed,Not started,,,,
-LVE-002,LVE,Leave types and entitlements,Blocked,Blocked (business rules),,,,
+LVE-001,LVE,Apply for leave,Proposed,"Implemented, tested","countMyLeaveDays, applyForLeave, listMyLeaveRequests, cancelMyLeaveRequest; /leave",S10 IMP-066,"TestApplyApproveCancel; TestDayCount; leave.test; leave-pages.spec; real-api/leave.spec",No attachments (KL-91)
+LVE-002,LVE,Leave types and entitlements,Blocked,"Provisional default (IMP-066)","listLeaveTypes, createLeaveType, updateLeaveType; company-set days a year",S10 IMP-066,"TestLeaveTypesAndSettings; db/tests 54","BR-LVE-001 open: no accrual, carry-forward, notice, certificates, comp off (KL-91)"
 LVE-003,LVE,Statutory leave,Blocked,Blocked (business rules),,,,
-LVE-004,LVE,No negative balances,Blocked,Blocked (business rules),,,,
-LVE-005,LVE,Balance adjustments,Proposed,Not started,,,,
+LVE-004,LVE,No negative balances,Blocked,"Provisional default (IMP-066)",Balance checked under a per-employee lock on apply and adjust; unpaid unlimited types exempt,S10 IMP-066,"TestApplyApproveCancel; TestAdjustments; TestApproverFallback",From the approved design rule; BR-LVE-001 open
+LVE-005,LVE,Balance adjustments,Proposed,"Implemented, tested","adjustLeaveBalance, listLeaveAdjustments, listEmployeeLeaveBalances; profile Leave tab",S10 IMP-066,"TestAdjustments; db/tests 54; leave.test",
 LVE-006,LVE,Team calendar,Proposed,Not started,,,,
-LVE-007,LVE,Leave policy screen,Proposed,Not started,,,,
+LVE-007,LVE,Leave policy screen,Proposed,"Implemented, tested (types and weekly offs)","getLeaveSettings, updateLeaveSettings, listLeaveRequests; /hr/leave",S10 IMP-066,"TestLeaveTypesAndSettings; leave.test; leave-pages.spec","No accrual, carry-forward, notice or eligibility (KL-91)"
 PRJ-001,PRJ,Clients,Proposed,"Implemented, tested","listClients, createClient, updateClient (all scope); /projects?tab=clients",S11 IMP-064,"TestClientsAndProjects; db/tests 52; projects.test; projects-pages.spec; real-api/projects.spec",Code/name/status only (KL-87)
 PRJ-002,PRJ,Projects,Proposed,"Implemented, tested","listProjects, createProject, getProject, updateProject (project or all scope); /projects, /projects/{id}",S11 IMP-064,"TestClientsAndProjects; TestProjectScope; db/tests 52; projects.test; real-api/projects.spec",
 PRJ-003,PRJ,Employee assignments,Proposed,"Implemented, tested","listProjectAssignments (team, project, all), createAssignment, updateAssignment",S11 IMP-064,"TestAssignments; TestProjectScope; db/tests 52; projects.test; real-api/projects.spec",

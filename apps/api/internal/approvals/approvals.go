@@ -1,0 +1,280 @@
+// Package approvals serves the approvals inbox, an approval request, and decisions on steps
+// (APR-001, APR-002, APR-006). Requests carry one step each for now (IMP-066 DEFAULT): the
+// module that files a request names its approver. A decision settles the subject through
+// that module: today only leave requests (leave.request).
+package approvals
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+// Handlers serves the approval operations.
+type Handlers struct{ module.Base }
+
+type problem struct{ module.Problem }
+
+func (x problem) VisitListApprovalInboxResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitGetApprovalRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitDecideApprovalStepResponse(w http.ResponseWriter) error { return x.Write(w) }
+
+func answer(ctx context.Context, err error) (problem, bool, error) {
+	p, ok, err := module.Respond(ctx, err)
+	return problem{p}, ok, err
+}
+
+const requestCols = `r.id, r.request_type, r.subject_id, r.status, r.submitted_at, r.decided_at, u.id, u.display_name`
+
+func scanRequest(row pgx.Row) (api.ApprovalRequest, error) {
+	var r api.ApprovalRequest
+	var status string
+	err := row.Scan(&r.Id, &r.RequestType, &r.SubjectId, &status, &r.SubmittedAt, &r.DecidedAt, &r.RequestedBy.Id, &r.RequestedBy.DisplayName)
+	r.Status = api.ApprovalRequestStatus(status)
+	return r, err
+}
+
+// steps fills each request's steps, in order.
+func steps(ctx context.Context, tx db.Tx, rs []api.ApprovalRequest) error {
+	if len(rs) == 0 {
+		return nil
+	}
+	ids := make([]openapi_types.UUID, len(rs))
+	at := map[openapi_types.UUID]int{}
+	for i := range rs {
+		ids[i], at[rs[i].Id] = rs[i].Id, i
+		rs[i].Steps = []api.ApprovalStep{}
+	}
+	rows, err := tx.Query(ctx, `SELECT s.approval_request_id, s.id, s.step_number, s.status, s.decided_at, s.comment,
+		a.id, a.display_name, d.id, d.display_name
+		FROM approval_steps s JOIN users a ON a.tenant_id = s.tenant_id AND a.id = s.approver_user_id
+		LEFT JOIN users d ON d.tenant_id = s.tenant_id AND d.id = s.decided_by_user_id
+		WHERE s.approval_request_id = ANY($1) ORDER BY s.step_number`, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var req openapi_types.UUID
+		var s api.ApprovalStep
+		var status string
+		var dID *openapi_types.UUID
+		var dName *string
+		if err := rows.Scan(&req, &s.Id, &s.StepNumber, &status, &s.DecidedAt, &s.Comment, &s.Approver.Id, &s.Approver.DisplayName, &dID, &dName); err != nil {
+			return err
+		}
+		s.Status = api.ApprovalStepStatus(status)
+		if dID != nil && dName != nil {
+			s.DecidedBy = &api.UserRef{Id: *dID, DisplayName: *dName}
+		}
+		rs[at[req]].Steps = append(rs[at[req]].Steps, s)
+	}
+	return rows.Err()
+}
+
+func readRequest(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.ApprovalRequest, error) {
+	r, err := scanRequest(tx.QueryRow(ctx, `SELECT `+requestCols+` FROM approval_requests r
+		JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.requested_by_user_id WHERE r.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, module.NotFound()
+	}
+	if err != nil {
+		return r, err
+	}
+	rs := []api.ApprovalRequest{r}
+	err = steps(ctx, tx, rs)
+	return rs[0], err
+}
+
+type cursor struct {
+	T time.Time `json:"t"`
+	I string    `json:"i"`
+}
+
+func decodeCursor(s *string) (*cursor, *openapi_types.UUID, error) {
+	if s == nil {
+		return nil, nil, nil
+	}
+	bad := module.Invalid("/cursor", "invalid", "The page cursor is not valid.")
+	b, err := base64.RawURLEncoding.DecodeString(*s)
+	var c cursor
+	if err != nil || json.Unmarshal(b, &c) != nil || c.T.IsZero() {
+		return nil, nil, bad
+	}
+	var id openapi_types.UUID
+	if id.UnmarshalText([]byte(c.I)) != nil {
+		return nil, nil, bad
+	}
+	return &c, &id, nil
+}
+
+func (h *Handlers) ListApprovalInbox(ctx context.Context, req api.ListApprovalInboxRequestObject) (api.ListApprovalInboxResponseObject, error) {
+	out := api.ApprovalRequestPage{Data: []api.ApprovalRequest{}}
+	limit := 25
+	if l := req.Params.Limit; l != nil && *l >= 1 {
+		limit = min(*l, 100)
+	}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		c, id, err := decodeCursor(req.Params.Cursor)
+		if err != nil {
+			return err
+		}
+		args := []any{b.UserID, limit + 1}
+		after := ""
+		if c != nil {
+			args = append(args, c.T, *id)
+			after = ` AND (r.submitted_at, r.id) > ($3, $4)`
+		}
+		rows, err := tx.Query(ctx, `SELECT `+requestCols+` FROM approval_requests r
+			JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.requested_by_user_id
+			WHERE r.status = 'pending' AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
+			      AND s.approver_user_id = $1 AND s.status = 'pending')`+after+`
+			ORDER BY r.submitted_at, r.id LIMIT $2`, args...)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			r, err := scanRequest(rows)
+			if err != nil {
+				rows.Close()
+				return err
+			}
+			out.Data = append(out.Data, r)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		out.Page.Limit = limit
+		if len(out.Data) > limit {
+			last := out.Data[limit-1]
+			out.Data = out.Data[:limit]
+			bs, _ := json.Marshal(cursor{T: last.SubmittedAt, I: last.Id.String()})
+			out.Page.NextCursor = module.Ptr(base64.RawURLEncoding.EncodeToString(bs))
+		}
+		return steps(ctx, tx, out.Data)
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListApprovalInbox200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetApprovalRequest(ctx context.Context, req api.GetApprovalRequestRequestObject) (api.GetApprovalRequestResponseObject, error) {
+	var r api.ApprovalRequest
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		var err error
+		r, err = readRequest(ctx, tx, req.RequestId)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetApprovalRequest200JSONResponse{Body: r}, nil
+}
+
+func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprovalStepRequestObject) (api.DecideApprovalStepResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("approvals: no body")
+	}
+	var r api.ApprovalRequest
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, "approvals.decide"); err != nil {
+			// A leave.manage holder named as the fallback approver may decide leave too.
+			if err2 := module.Need(ctx, tx, "leave.manage"); err2 != nil {
+				return err
+			}
+		}
+		var comment *string
+		if req.Body.Comment != nil {
+			if s := strings.TrimSpace(*req.Body.Comment); s != "" {
+				if len([]rune(s)) > 2000 {
+					return module.Invalid("/comment", "invalid", "Keep the comment to 2,000 characters.")
+				}
+				comment = &s
+			}
+		}
+		approve := req.Body.Decision == api.Approve
+		if !approve && comment == nil {
+			return module.Invalid("/comment", "required", "Say why you are rejecting the request.")
+		}
+		var requester, approver openapi_types.UUID
+		var reqType, reqStatus, stepStatus string
+		err := tx.QueryRow(ctx, `SELECT r.requested_by_user_id, r.request_type, r.status, s.approver_user_id, s.status
+			FROM approval_requests r JOIN approval_steps s ON s.tenant_id = r.tenant_id AND s.approval_request_id = r.id
+			WHERE r.id = $1 AND s.id = $2`, req.RequestId, req.StepId).Scan(&requester, &reqType, &reqStatus, &approver, &stepStatus)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if requester.String() == b.UserID || approver.String() != b.UserID {
+			return module.Refuse(httpx.Forbidden())
+		}
+		// Lock the subject first, in the order cancelling uses (leave request, then approval
+		// rows), so a cancel and a decision never deadlock (review CL-S10-1 #4).
+		if reqType == leave.RequestType {
+			if err := leave.Lock(ctx, tx, req.RequestId); err != nil {
+				return err
+			}
+		}
+		if stepStatus != "pending" || reqStatus != "pending" {
+			return module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
+		}
+		status := "rejected"
+		if approve {
+			status = "approved"
+		}
+		// The pending guards make a concurrent decision or withdrawal a conflict, not a double decision.
+		stale := module.Conflict("already_decided", "This step has already been decided or the request was withdrawn")
+		tag, err := tx.Exec(ctx, `UPDATE approval_steps SET status = $2, decided_by_user_id = $3, decided_at = now(), comment = $4 WHERE id = $1 AND status = 'pending'`,
+			req.StepId, status, b.UserID, comment)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return stale
+		}
+		// One step per request today: its decision is the request's.
+		var open bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM approval_steps WHERE approval_request_id = $1 AND status = 'pending')`, req.RequestId).Scan(&open); err != nil {
+			return err
+		}
+		if !approve || !open {
+			tag, err := tx.Exec(ctx, `UPDATE approval_requests SET status = $2, decided_at = now() WHERE id = $1 AND status = 'pending'`, req.RequestId, status)
+			if err != nil {
+				return err
+			}
+			if tag.RowsAffected() != 1 {
+				return stale
+			}
+			if reqType == leave.RequestType {
+				if err := leave.Settle(ctx, tx, req.RequestId, approve, comment); err != nil {
+					return err
+				}
+			}
+		}
+		if r, err = readRequest(ctx, tx, req.RequestId); err != nil {
+			return err
+		}
+		return db.RecordAudit(ctx, tx, b, "approval.step_decided", "approval_request", req.RequestId.String(), httpx.RequestIDFrom(ctx))
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.DecideApprovalStep200JSONResponse{Body: r}, nil
+}

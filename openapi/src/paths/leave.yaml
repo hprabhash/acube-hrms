@@ -1,0 +1,593 @@
+# Leave (LVE; S10, IMP-066): leave settings and types, own balances and requests, and HR's
+# view and adjustments. A request is decided through the approvals operations (requestType
+# `leave.request`). Provisional rules: see components/leave.yaml.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  year: &year
+    name: year
+    in: query
+    description: The policy year (January to December). Default the current year in the company's time zone.
+    schema:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own leave; another person's IDs return 404.
+_view: &view
+  permission: leave.view
+  scopes: [branch, all]
+  resourceCheck: Employees whose current branch is within the caller's grant; others return 404.
+_manage: &manage
+  permission: leave.manage
+  scopes: [branch, all]
+  resourceCheck: Employees whose current branch is within the caller's grant; others return 404.
+_manageAll: &manageAll
+  permission: leave.manage
+  scopes: [all]
+  resourceCheck: Company-wide settings; a branch-limited grant is refused (403).
+
+_typeA: &typeA
+  id: 00000000-0000-7000-8000-0000000000f1
+  code: CL
+  name: Casual leave
+  paid: true
+  annualDays: "12"
+  status: active
+  version: '"1777593600000000"'
+_typeRef: &typeRef
+  { id: 00000000-0000-7000-8000-0000000000f1, code: CL, name: Casual leave, paid: true }
+_requestA: &requestA
+  id: 00000000-0000-7000-8000-0000000000f2
+  employee:
+    { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  leaveType: *typeRef
+  startDate: "2026-12-21"
+  endDate: "2026-12-22"
+  startHalf: full
+  endHalf: first_half
+  days: "1.5"
+  reason: Family function
+  status: pending
+  approvalRequestId: 00000000-0000-7000-8000-0000000000f3
+  decisionComment: null
+  createdAt: "2026-12-11T05:00:00Z"
+  version: '"1777593600000000"'
+
+leave-settings:
+  get:
+    operationId: getLeaveSettings
+    tags: [Leave]
+    summary: Leave settings
+    description: The company's weekly off days, which are never counted as leave.
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [branch, all]
+      resourceCheck: Company-wide settings of the caller's organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveSettings"
+            example: { weeklyOffDays: [6, 7], version: '"1777593600000000"' }
+  put:
+    operationId: updateLeaveSettings
+    tags: [Leave]
+    summary: Change leave settings
+    description: Applies to requests made afterwards; existing requests keep their day counts.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: leave.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveSettingsUpdate"
+          example: { weeklyOffDays: [7] }
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveSettings"
+            example: { weeklyOffDays: [7], version: '"1777593600000001"' }
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+leave-types:
+  get:
+    operationId: listLeaveTypes
+    tags: [Leave]
+    summary: Leave types
+    description: Every signed-in person sees the company's leave types, to apply for leave.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Leave types of the caller's organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Leave types, by code.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveTypeList"
+            example: { data: [*typeA] }
+  post:
+    operationId: createLeaveType
+    tags: [Leave]
+    summary: Add a leave type
+    description: Codes are unique. Only an unpaid type may be unlimited (no yearly days).
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: leave.type_created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveTypeCreate"
+          example: { code: CL, name: Casual leave, paid: true, annualDays: "12" }
+    responses:
+      <<: *guarded
+      "201":
+        description: Created.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveType"
+            example: *typeA
+      "409": *r409
+      "422": *r422
+
+leave-type:
+  parameters:
+    - name: leaveTypeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  patch:
+    operationId: updateLeaveType
+    tags: [Leave]
+    summary: Change a leave type
+    description: A new yearly allowance applies to every balance of the type from now on.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: leave.type_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveTypePatch"
+          example: { annualDays: "10" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The type after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveType"
+            example: *typeA
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+me-leave-balances:
+  get:
+    operationId: listMyLeaveBalances
+    tags: [Leave]
+    summary: My leave balances
+    description: One line per active leave type, and per inactive type the caller used in the year.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *year
+    responses:
+      <<: *self
+      "200":
+        description: Balances.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveBalanceList"
+            example:
+              year: 2026
+              data:
+                - { leaveType: *typeRef, year: 2026, allowance: "12", adjusted: "0", taken: "3", pending: "1.5", available: "7.5" }
+      "422": *r422
+
+me-leave-day-count:
+  get:
+    operationId: countMyLeaveDays
+    tags: [Leave]
+    summary: Count leave days
+    description: The days a request for this range would count, without weekly offs and the caller's holidays.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - { name: startDate, in: query, required: true, schema: { type: string, format: date } }
+      - { name: endDate, in: query, required: true, schema: { type: string, format: date } }
+      - { name: startHalf, in: query, schema: { $ref: "../components/leave.yaml#/StartHalf" } }
+      - { name: endHalf, in: query, schema: { $ref: "../components/leave.yaml#/EndHalf" } }
+    responses:
+      <<: *self
+      "200":
+        description: The count.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/DayCount"
+            example: { days: "1.5", excluded: [] }
+      "422": *r422
+
+me-leave-requests:
+  get:
+    operationId: listMyLeaveRequests
+    tags: [Leave]
+    summary: My leave requests
+    description: Newest first.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveRequestPage"
+            example: { data: [*requestA], page: { limit: 25, nextCursor: null } }
+      "422": *r422
+  post:
+    operationId: applyForLeave
+    tags: [Leave]
+    summary: Apply for leave
+    description: >-
+      Counts the days without weekly offs and holidays, refuses a range that overlaps another
+      pending or approved request (409 overlapping_leave) or exceeds the balance (409
+      insufficient_balance, except unlimited types), and sends the request to the reporting
+      manager for approval (IMP-066). With no approver available it is a 409 no_approver.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveRequestCreate"
+          example: { leaveTypeId: 00000000-0000-7000-8000-0000000000f1, startDate: "2026-12-21", endDate: "2026-12-22", endHalf: first_half, reason: Family function }
+    responses:
+      <<: *self
+      "201":
+        description: Requested.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveRequest"
+            example: *requestA
+      "409": *r409
+      "422": *r422
+
+me-leave-request-cancel:
+  parameters:
+    - name: leaveRequestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: cancelMyLeaveRequest
+    tags: [Leave]
+    summary: Cancel my leave request
+    description: >-
+      A pending request, or an approved one that has not started, can be cancelled; its days
+      return to the balance. Anything else is a 409 not_cancellable.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.cancelled
+    responses:
+      <<: *self
+      "200":
+        description: The request after cancelling.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveRequest"
+            example: { <<: *requestA, status: cancelled }
+      "404": *r404
+      "409": *r409
+
+leave-requests:
+  get:
+    operationId: listLeaveRequests
+    tags: [Leave]
+    summary: Leave requests
+    description: >-
+      With `team=true`, the caller's direct reports (no permission needed beyond being their
+      manager). Otherwise the requests of employees within the caller's leave.view grant.
+      Ordered by start date, newest first.
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [team, branch, all]
+      resourceCheck: Direct reports with team=true; otherwise employees whose current branch is within the grant.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - { name: team, in: query, schema: { type: boolean } }
+      - { name: status, in: query, schema: { $ref: "../components/leave.yaml#/LeaveRequestStatus" } }
+      - { name: employeeId, in: query, schema: { type: string, format: uuid } }
+      - { name: from, in: query, description: Requests ending on or after this date., schema: { type: string, format: date } }
+      - { name: to, in: query, description: Requests starting on or before this date., schema: { type: string, format: date } }
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveRequestPage"
+            example: { data: [*requestA], page: { limit: 25, nextCursor: null } }
+      "422": *r422
+
+leave-request:
+  parameters:
+    - name: leaveRequestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getLeaveRequest
+    tags: [Leave]
+    summary: A leave request
+    description: Visible to the employee, the approvers of its request, and leave.view holders in scope.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, team, branch, all]
+      resourceCheck: The caller's own request, one they approve, or one within their leave.view grant; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveRequest"
+            example: *requestA
+      "404": *r404
+
+employee-leave-balances:
+  parameters:
+    - name: employeeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listEmployeeLeaveBalances
+    tags: [Leave]
+    summary: An employee's leave balances
+    description: One line per active leave type, and per inactive type the employee used in the year.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *year
+    responses:
+      <<: *guarded
+      "200":
+        description: Balances.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveBalanceList"
+            example:
+              year: 2026
+              data:
+                - { leaveType: *typeRef, year: 2026, allowance: "12", adjusted: "1", taken: "3", pending: "0", available: "10" }
+      "404": *r404
+      "422": *r422
+
+employee-leave-adjustments:
+  parameters:
+    - name: employeeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: listLeaveAdjustments
+    tags: [Leave]
+    summary: An employee's balance adjustments
+    description: Newest first.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - *year
+    responses:
+      <<: *guarded
+      "200":
+        description: Adjustments.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveAdjustmentList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000f4
+                  leaveType: *typeRef
+                  year: 2026
+                  days: "1"
+                  reason: Worked on a holiday
+                  createdBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+                  createdAt: "2026-12-11T05:00:00Z"
+      "404": *r404
+      "422": *r422
+  post:
+    operationId: adjustLeaveBalance
+    tags: [Leave]
+    summary: Adjust a leave balance
+    description: >-
+      Adds or removes days for a year, with a reason (design leave.md: "HR can adjust balances with
+      a reason"). An adjustment that would take the balance below zero is a 409 insufficient_balance.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.balance_adjusted
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveAdjustmentCreate"
+          example: { leaveTypeId: 00000000-0000-7000-8000-0000000000f1, year: 2026, days: "1", reason: Worked on a holiday }
+    responses:
+      <<: *guarded
+      "201":
+        description: Adjusted.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveAdjustment"
+            example:
+              id: 00000000-0000-7000-8000-0000000000f4
+              leaveType: *typeRef
+              year: 2026
+              days: "1"
+              reason: Worked on a holiday
+              createdBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+              createdAt: "2026-12-11T05:00:00Z"
+      "404": *r404
+      "409": *r409
+      "422": *r422

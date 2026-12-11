@@ -529,7 +529,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment" | "bank";
+type Tab = "overview" | "employment" | "bank" | "leave";
 
 export function EmployeeProfile({
   api,
@@ -538,6 +538,7 @@ export function EmployeeProfile({
   canInvite = false,
   canViewBank = false,
   canManageBank = false,
+  leave,
 }: {
   api: ApiClient;
   employeeId: string;
@@ -545,6 +546,8 @@ export function EmployeeProfile({
   canInvite?: boolean;
   canViewBank?: boolean;
   canManageBank?: boolean;
+  /** The Leave tab's content (S10), for those who may see the person's leave. */
+  leave?: (person: { id: string; name: string }) => ReactNode;
 }) {
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
@@ -557,6 +560,7 @@ export function EmployeeProfile({
     { id: "overview", label: "Overview" },
     { id: "employment", label: "Employment" },
     ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank accounts" }] : []),
+    ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Reading the record again drops the copy an edit answered with, so the server's current
@@ -694,6 +698,8 @@ export function EmployeeProfile({
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="min-w-0">
         {tab === "overview" ? (
           <Overview x={x} />
+        ) : tab === "leave" && leave ? (
+          leave({ id: x.id, name: x.displayName })
         ) : tab === "bank" ? (
           <BankAccounts
             api={api}

@@ -408,3 +408,19 @@ The verdict was approve, with no critical or high findings. The reviewer confirm
 
 Noted for the email worker: the unused sqlc queries `CreateNotification`, `MarkRead` and `CreateDelivery` would fail under the application role. Sending must go through definer functions or the worker role.
 
+
+
+## CL-S10-1: Claude subagent review of S10 leave and S7 approvals (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex. CX-S10-1 is owed.
+
+The verdict was warning: no tenant isolation or authorization holes. The reviewer confirmed that self-approval and self-adjustment are refused by the API and the database, the status trigger, the half-day count, the holiday lookup by the employee's branch on each date, the fallback approver, and the balance checks serialised by the advisory lock.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Important | After narrowing the dates to one day, the Day selector showed "Morning only" while an afternoon request was sent | Fixed: the shown, counted and sent pair is one value. Red first in `leave.test.tsx` ("#1 shows the half it sends") |
+| 2 | Important | Lists showed one page: the approvals inbox (50), HR's requests (25) and My requests (25, with counts from that page) | Fixed: My requests and the inbox follow every page (up to 20); HR's list has Show more. Red first in `leave.test.tsx` (two "#2" tests) |
+| 3 | Nit | A morning and an afternoon request on the same day were refused as overlapping | Fixed: overlap is compared in half-day slots. Red first in `TestHalfDaysOnOneDay` |
+| 4 | Nit | A cancel and a decision could deadlock (different lock order) | Fixed: deciding locks the leave request first, as cancelling does (`leave.Lock`). Not reproduced in a test |
+| 5 | Nit | Lowering a type's days a year could take balances below zero | Fixed: refused with 409 `balance_below_zero`. Red first in `TestLowerAllowance` |
+| 6 | Nit | `leave.manage` alone could not read the balances, adjustments or requests it manages | Fixed: reads accept either code, as the policies do. Red first in `TestManageOnly` |

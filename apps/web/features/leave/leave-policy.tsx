@@ -1,0 +1,424 @@
+"use client";
+// Leave policy (06-03; LVE-007) for HR: the company's leave types with their days a
+// year, the weekly off days that leave never counts, and everyone's requests in HR's branches.
+// Allowances are company settings entered here, not statutory entitlements (BR-LVE-001/002
+// stay open); carry-forward, accrual and encashment are not offered (IMP-066).
+import { useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { CircleAlert, Plus } from "lucide-react";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  SelectField,
+  StatusPill,
+  TextField,
+  buttonClass,
+  cardClass,
+  primaryClass,
+} from "@/components/app/kit";
+import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import {
+  WEEKDAYS,
+  createType,
+  dateRange,
+  daysLabel,
+  getSettings,
+  listRequests,
+  listTypes,
+  saveSettings,
+  updateType,
+  type LeaveRequest,
+  type LeaveType,
+} from "./leave-client";
+import { RequestStatus } from "./my-leave";
+
+export function LeavePolicy({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  return (
+    <div className="grid gap-6">
+      <LeaveTypes api={api} canManage={canManage} />
+      <WeeklyOffs api={api} canManage={canManage} />
+      <AllRequests api={api} />
+    </div>
+  );
+}
+
+function Notice({ message, problem }: { message: string | null; problem: string | null }) {
+  return (
+    <>
+      {message && (
+        <p role="status" className="mx-5 mb-4 rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+          {message}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="mx-5 mb-4 flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-error" />
+          {problem}
+        </p>
+      )}
+    </>
+  );
+}
+
+function LeaveTypes({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [state, reload] = useLoad(() => listTypes(api), [api]);
+  const [editing, setEditing] = useState<LeaveType | "new" | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="types-h" className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+        <div className="grid gap-0.5">
+          <h2 id="types-h" className="text-[15px] font-semibold text-ac-fg">
+            Leave types
+          </h2>
+          <p className="text-[12px] text-ac-muted">Days a year are the company's own settings. Unpaid leave may have no limit.</p>
+        </div>
+        {canManage && (
+          <button type="button" className={primaryClass} onClick={() => setEditing("new")}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add leave type
+          </button>
+        )}
+      </div>
+      <Notice message={message} problem={null} />
+      {state.kind === "loading" ? (
+        <LoadingRows rows={3} label="Loading leave types" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : state.data.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No leave types yet">Add the company's leave types, such as casual leave, so people can apply.</EmptyState>
+        </div>
+      ) : (
+        <ScrollRegion label="Leave types, scrollable">
+          <table aria-label="Leave types" className="w-full min-w-[560px] border-t border-ac-border text-[13px]">
+            <thead>
+              <tr className="border-b border-ac-border">
+                <th scope="col" className={thClass}>
+                  Type
+                </th>
+                <th scope="col" className={thClass}>
+                  Paid
+                </th>
+                <th scope="col" className={thClass}>
+                  Days a year
+                </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
+                {canManage && (
+                  <th scope="col" className={thClass}>
+                    <span className="sr-only">Action</span>
+                  </th>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {state.data.map((t) => (
+                <tr key={t.id} className="border-b border-ac-border last:border-0">
+                  <td className={tdClass}>
+                    <div className="grid">
+                      <span className="font-medium text-ac-fg">{t.name}</span>
+                      <span className="font-mono text-[12px] text-ac-muted">{t.code}</span>
+                    </div>
+                  </td>
+                  <td className={tdClass}>{t.paid ? "Paid" : "Unpaid"}</td>
+                  <td className={tdClass}>{t.annualDays ?? "No limit"}</td>
+                  <td className={tdClass}>
+                    <StatusPill status={t.status} />
+                  </td>
+                  {canManage && (
+                    <td className={cn(tdClass, "text-right")}>
+                      <button type="button" className={buttonClass} aria-label={`Edit ${t.name}`} onClick={() => setEditing(t)}>
+                        Edit
+                      </button>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+      {editing && (
+        <TypeDialog
+          api={api}
+          type={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(t, created) => {
+            setEditing(null);
+            setMessage(created ? `${t.name} added.` : `${t.name} saved.`);
+            reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function TypeDialog({ api, type, onClose, onSaved }: { api: ApiClient; type: LeaveType | null; onClose: () => void; onSaved: (t: LeaveType, created: boolean) => void }) {
+  const [code, setCode] = useState(type?.code ?? "");
+  const [name, setName] = useState(type?.name ?? "");
+  const [paid, setPaid] = useState(type?.paid ?? true);
+  const [days, setDays] = useState(type?.annualDays ?? "");
+  const [status, setStatus] = useState<LeaveType["status"]>(type?.status ?? "active");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  async function submit() {
+    setProblem(null);
+    setErrors({});
+    const annualDays = days.trim() === "" ? null : days.trim();
+    if (paid && annualDays == null) return setErrors({ annualDays: "A paid leave type needs its days a year." });
+    setBusy(true);
+    const r = type
+      ? await updateType(api, type.id, { name: name.trim(), annualDays, status }, type.version)
+      : await createType(api, { code: code.trim().toUpperCase(), name: name.trim(), paid, annualDays });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onSaved(r.data, !type);
+    if (r.kind === "invalid") {
+      const e: Record<string, string> = {};
+      for (const [f, c] of Object.entries(r.fields))
+        e[f] =
+          f === "code"
+            ? "Use 1 to 10 capital letters, digits or underscores, starting with a letter."
+            : f === "annualDays"
+              ? "Enter whole or half days, up to 365."
+              : (fieldMessage(c, f === "name" ? "Name" : "This field") ?? "Check this field.");
+      return setErrors(e);
+    }
+    setProblem(r.kind === "conflict" ? "Another leave type already uses this code." : failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={type ? `Edit ${type.name}` : "Add leave type"}
+      submitLabel={type ? "Save" : "Add"}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      {!type && (
+        <TextField label="Code" value={code} maxLength={10} required hint="For example CL. It can't change later." error={errors.code} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+      )}
+      <TextField label="Name" value={name} maxLength={100} required error={errors.name} onChange={(e) => setName(e.target.value)} />
+      {!type && (
+        <SelectField
+          label="Pay"
+          value={paid ? "paid" : "unpaid"}
+          onChange={(e) => setPaid(e.target.value === "paid")}
+          options={[
+            { value: "paid", label: "Paid" },
+            { value: "unpaid", label: "Unpaid (loss of pay)" },
+          ]}
+        />
+      )}
+      <TextField
+        label="Days a year"
+        inputMode="decimal"
+        value={days}
+        hint={paid ? "Whole or half days, for example 12 or 7.5." : "Leave empty for no limit."}
+        error={errors.annualDays}
+        onChange={(e) => setDays(e.target.value)}
+      />
+      {type && (
+        <SelectField
+          label="Status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as LeaveType["status"])}
+          options={[
+            { value: "active", label: "Active: people can apply" },
+            { value: "inactive", label: "Inactive: no new requests" },
+          ]}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+function WeeklyOffs({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [state, reload] = useLoad(() => getSettings(api), [api]);
+  const [chosen, setChosen] = useState<number[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  if (state.kind === "loading") return <LoadingRows rows={1} label="Loading weekly offs" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const days = chosen ?? state.data.weeklyOffDays.map(Number);
+  const changed = chosen != null && [...chosen].sort().join() !== [...state.data.weeklyOffDays].map(Number).sort().join();
+
+  async function save() {
+    setMessage(null);
+    setProblem(null);
+    if (state.kind !== "ok" || !chosen) return;
+    if (chosen.length > 6) return setProblem("At least one day a week must be a working day.");
+    setBusy(true);
+    const r = await saveSettings(api, [...chosen].sort(), state.etag ?? state.data.version);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") {
+      setChosen(null);
+      setMessage("Weekly offs saved. New leave requests count days with them.");
+      return reload();
+    }
+    setProblem(failMessage(r));
+    if (r.kind === "stale") reload();
+  }
+
+  return (
+    <section aria-labelledby="offs-h" className={cn(cardClass, "min-w-0")}>
+      <div className="grid gap-0.5 px-5 py-4">
+        <h2 id="offs-h" className="text-[15px] font-semibold text-ac-fg">
+          Weekly offs
+        </h2>
+        <p className="text-[12px] text-ac-muted">Leave never counts these days. Requests already made keep their day counts.</p>
+      </div>
+      <Notice message={message} problem={problem} />
+      <fieldset className="flex flex-wrap gap-2 px-5 pb-4" disabled={!canManage || busy}>
+        <legend className="sr-only">Weekly off days</legend>
+        {WEEKDAYS.map((d) => {
+          const on = days.includes(d.n);
+          return (
+            <label
+              key={d.n}
+              className={cn(
+                "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-[13px]",
+                on ? "border-ac-primary bg-ac-primary-soft text-ac-fg" : "border-ac-border text-ac-muted",
+              )}
+            >
+              <input
+                type="checkbox"
+                className="accent-[var(--ac-primary)]"
+                checked={on}
+                onChange={() => setChosen(on ? days.filter((x) => x !== d.n) : [...days, d.n])}
+              />
+              {d.long}
+            </label>
+          );
+        })}
+      </fieldset>
+      {canManage && (
+        <div className="flex justify-end border-t border-ac-border px-5 py-3">
+          <button type="button" className={primaryClass} disabled={!changed || busy} onClick={() => void save()}>
+            <Busy busy={busy} label="Saving…">
+              Save weekly offs
+            </Busy>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AllRequests({ api }: { api: ApiClient }) {
+  const [status, setStatus] = useState<LeaveRequest["status"] | "">("pending");
+  const [state, reload] = useLoad(() => listRequests(api, status ? { status } : {}), [api, status]);
+  // Later pages, kept per status; a new status starts again (review CL-S10-1 #2).
+  const [more, setMore] = useState<{ status: string; data: LeaveRequest[]; next: string | null; busy: boolean } | null>(null);
+  const extra = more?.status === status ? more : null;
+  const rows = state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  const next = extra ? extra.next : state.kind === "ok" ? state.data.nextCursor : null;
+  async function showMore() {
+    if (!next) return;
+    setMore({ status, data: extra?.data ?? [], next, busy: true });
+    const r = await listRequests(api, { ...(status ? { status } : {}), cursor: next });
+    if (r.kind === "signed_out") return goToSignIn();
+    setMore(r.kind === "ok" ? { status, data: [...(extra?.data ?? []), ...r.data.data], next: r.data.nextCursor, busy: false } : { status, data: extra?.data ?? [], next, busy: false });
+  }
+  return (
+    <section aria-labelledby="all-h" className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-4">
+        <div className="grid gap-0.5">
+          <h2 id="all-h" className="text-[15px] font-semibold text-ac-fg">
+            Leave requests
+          </h2>
+          <p className="text-[12px] text-ac-muted">Everyone's requests in your branches. Managers decide them in Approvals.</p>
+        </div>
+        <SelectField
+          label="Status"
+          className="w-44"
+          value={status}
+          onChange={(e) => setStatus(e.target.value as LeaveRequest["status"] | "")}
+          options={[
+            { value: "pending", label: "Pending" },
+            { value: "approved", label: "Approved" },
+            { value: "rejected", label: "Rejected" },
+            { value: "cancelled", label: "Cancelled" },
+            { value: "", label: "All" },
+          ]}
+        />
+      </div>
+      {state.kind === "loading" ? (
+        <LoadingRows rows={3} label="Loading leave requests" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No requests">No leave requests have this status.</EmptyState>
+        </div>
+      ) : (
+        <ScrollRegion label="Leave requests, scrollable">
+          <table aria-label="Leave requests" className="w-full min-w-[640px] border-t border-ac-border text-[13px]">
+            <thead>
+              <tr className="border-b border-ac-border">
+                <th scope="col" className={thClass}>
+                  Employee
+                </th>
+                <th scope="col" className={thClass}>
+                  Leave
+                </th>
+                <th scope="col" className={thClass}>
+                  Dates
+                </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-b border-ac-border last:border-0">
+                  <td className={tdClass}>
+                    <a href={`/hr/employees/${r.employee.id}`} className="font-medium text-ac-link hover:underline">
+                      {r.employee.displayName}
+                    </a>
+                    <div className="font-mono text-[12px] text-ac-muted">{r.employee.employeeCode}</div>
+                  </td>
+                  <td className={tdClass}>{r.leaveType.name}</td>
+                  <td className={tdClass}>
+                    <div className="grid">
+                      <span>{dateRange(r)}</span>
+                      <span className="text-[12px] text-ac-muted">{daysLabel(r.days)}</span>
+                    </div>
+                  </td>
+                  <td className={tdClass}>
+                    <RequestStatus status={r.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+      {state.kind === "ok" && next && (
+        <div className="flex justify-center border-t border-ac-border px-5 py-3">
+          <button type="button" className={buttonClass} disabled={extra?.busy} onClick={() => void showMore()}>
+            <Busy busy={!!extra?.busy} label="Loading…">
+              Show more
+            </Busy>
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

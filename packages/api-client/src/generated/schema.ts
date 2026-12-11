@@ -11,7 +11,7 @@ export type paths = {
         };
         /**
          * Approvals inbox
-         * @description Requests with a pending step assigned to the caller (APR-001). No request types exist yet: every module that creates requests waits for its own decisions, and routes wait for BR-APR-001. The example shows the shape only.
+         * @description Requests with a pending step assigned to the caller (APR-001), oldest first. The only request type today is `leave.request`, with one step on a provisional route (IMP-066); other modules add types when their decisions are made, and routes wait for BR-APR-001.
          */
         readonly get: operations["listApprovalInbox"];
         readonly put?: never;
@@ -635,6 +635,54 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/leave/adjustments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's balance adjustments
+         * @description Newest first.
+         */
+        readonly get: operations["listLeaveAdjustments"];
+        readonly put?: never;
+        /**
+         * Adjust a leave balance
+         * @description Adds or removes days for a year, with a reason (design leave.md: "HR can adjust balances with a reason"). An adjustment that would take the balance below zero is a 409 insufficient_balance.
+         */
+        readonly post: operations["adjustLeaveBalance"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/leave/balances": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's leave balances
+         * @description One line per active leave type, and per inactive type the employee used in the year.
+         */
+        readonly get: operations["listEmployeeLeaveBalances"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/positions": {
         readonly parameters: {
             readonly query?: never;
@@ -793,6 +841,118 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/leave-types": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leave types
+         * @description Every signed-in person sees the company's leave types, to apply for leave.
+         */
+        readonly get: operations["listLeaveTypes"];
+        readonly put?: never;
+        /**
+         * Add a leave type
+         * @description Codes are unique. Only an unpaid type may be unlimited (no yearly days).
+         */
+        readonly post: operations["createLeaveType"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/leave-types/{leaveTypeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveTypeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        /**
+         * Change a leave type
+         * @description A new yearly allowance applies to every balance of the type from now on.
+         */
+        readonly patch: operations["updateLeaveType"];
+        readonly trace?: never;
+    };
+    readonly "/leave/requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leave requests
+         * @description With `team=true`, the caller's direct reports (no permission needed beyond being their manager). Otherwise the requests of employees within the caller's leave.view grant. Ordered by start date, newest first.
+         */
+        readonly get: operations["listLeaveRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/leave/requests/{leaveRequestId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A leave request
+         * @description Visible to the employee, the approvers of its request, and leave.view holders in scope.
+         */
+        readonly get: operations["getLeaveRequest"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/leave/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leave settings
+         * @description The company's weekly off days, which are never counted as leave.
+         */
+        readonly get: operations["getLeaveSettings"];
+        /**
+         * Change leave settings
+         * @description Applies to requests made afterwards; existing requests keep their day counts.
+         */
+        readonly put: operations["updateLeaveSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/assignments": {
         readonly parameters: {
             readonly query?: never;
@@ -847,6 +1007,92 @@ export type paths = {
         readonly get: operations["listMyHolidays"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/leave/balances": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My leave balances
+         * @description One line per active leave type, and per inactive type the caller used in the year.
+         */
+        readonly get: operations["listMyLeaveBalances"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/leave/day-count": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Count leave days
+         * @description The days a request for this range would count, without weekly offs and the caller's holidays.
+         */
+        readonly get: operations["countMyLeaveDays"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/leave/requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My leave requests
+         * @description Newest first.
+         */
+        readonly get: operations["listMyLeaveRequests"];
+        readonly put?: never;
+        /**
+         * Apply for leave
+         * @description Counts the days without weekly offs and holidays, refuses a range that overlaps another pending or approved request (409 overlapping_leave) or exceeds the balance (409 insufficient_balance, except unlimited types), and sends the request to the reporting manager for approval (IMP-066). With no approver available it is a 409 no_approver.
+         */
+        readonly post: operations["applyForLeave"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/leave/requests/{leaveRequestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my leave request
+         * @description A pending request, or an approved one that has not started, can be cancelled; its days return to the balance. Anything else is a 409 not_cancellable.
+         */
+        readonly post: operations["cancelMyLeaveRequest"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1971,6 +2217,19 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        readonly DayCount: {
+            readonly days: components["schemas"]["Days"];
+            /** @description Dates in the range that are not counted. */
+            readonly excluded: readonly {
+                /** Format: date */
+                readonly date: string;
+                readonly name: string | null;
+                /** @enum {string} */
+                readonly reason: "weekly_off" | "holiday";
+            }[];
+        };
+        /** @description A count of days in halves, as a string (for example `"1.5"`). */
+        readonly Days: string;
         readonly Delivery: {
             /** @enum {string} */
             readonly channel: "email";
@@ -2135,6 +2394,11 @@ export type components = {
             /** Format: email */
             readonly workEmail: string | null;
         };
+        /**
+         * @description `first_half`: the last day ends at the midday break.
+         * @enum {string}
+         */
+        readonly EndHalf: "full" | "first_half";
         readonly FieldError: {
             readonly code: string;
             readonly message: string;
@@ -2225,6 +2489,122 @@ export type components = {
             /** @description Ways to accept. Google links only through an invitation or a signed-in session (BR-AUTH-003). */
             readonly methods: readonly ("password" | "google")[];
             readonly organizationName: string;
+        };
+        readonly LeaveAdjustment: {
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly createdBy: components["schemas"]["UserRef"];
+            readonly days: components["schemas"]["SignedDays"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            readonly reason: string;
+            readonly year: number;
+        };
+        readonly LeaveAdjustmentCreate: {
+            readonly days: components["schemas"]["SignedDays"];
+            /** Format: uuid */
+            readonly leaveTypeId: string;
+            readonly reason: string;
+            readonly year: number;
+        };
+        readonly LeaveAdjustmentList: {
+            readonly data: readonly components["schemas"]["LeaveAdjustment"][];
+        };
+        readonly LeaveBalance: {
+            readonly adjusted: components["schemas"]["SignedDays"];
+            /** @description The type's yearly days; null when unlimited. */
+            readonly allowance: components["schemas"]["Days"] | null;
+            /** @description Allowance plus adjustments, less taken and pending; null when unlimited. */
+            readonly available: components["schemas"]["SignedDays"] | null;
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            readonly pending: components["schemas"]["Days"];
+            readonly taken: components["schemas"]["Days"];
+            readonly year: number;
+        };
+        readonly LeaveBalanceList: {
+            readonly data: readonly components["schemas"]["LeaveBalance"][];
+            readonly year: number;
+        };
+        readonly LeaveRequest: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly days: components["schemas"]["Days"];
+            /** @description The approver's comment, once decided. */
+            readonly decisionComment: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: date */
+            readonly endDate: string;
+            readonly endHalf: components["schemas"]["EndHalf"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            readonly reason: string | null;
+            /** Format: date */
+            readonly startDate: string;
+            readonly startHalf: components["schemas"]["StartHalf"];
+            readonly status: components["schemas"]["LeaveRequestStatus"];
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly LeaveRequestCreate: {
+            /** Format: date */
+            readonly endDate: string;
+            readonly endHalf?: components["schemas"]["EndHalf"];
+            /** Format: uuid */
+            readonly leaveTypeId: string;
+            readonly reason?: string;
+            /** Format: date */
+            readonly startDate: string;
+            readonly startHalf?: components["schemas"]["StartHalf"];
+        };
+        readonly LeaveRequestPage: {
+            readonly data: readonly components["schemas"]["LeaveRequest"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        /** @enum {string} */
+        readonly LeaveRequestStatus: "pending" | "approved" | "rejected" | "cancelled";
+        readonly LeaveSettings: {
+            readonly version: components["schemas"]["Version"];
+            /** @description Days that are never counted as leave. Default Saturday and Sunday (IMP-066), changeable. */
+            readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
+        };
+        readonly LeaveSettingsUpdate: {
+            readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
+        };
+        readonly LeaveType: {
+            /** @description Days allowed each policy year. Null means no limit, which only an unpaid type may have. */
+            readonly annualDays: components["schemas"]["Days"] | null;
+            readonly code: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly paid: boolean;
+            readonly status: components["schemas"]["ActiveStatus"];
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly LeaveTypeCreate: {
+            readonly annualDays?: components["schemas"]["Days"] | null;
+            readonly code: string;
+            readonly name: string;
+            readonly paid: boolean;
+        };
+        readonly LeaveTypeList: {
+            readonly data: readonly components["schemas"]["LeaveType"][];
+        };
+        /** @description The code and whether the type is paid never change. */
+        readonly LeaveTypePatch: {
+            readonly annualDays?: components["schemas"]["Days"] | null;
+            readonly name?: string;
+            readonly status?: components["schemas"]["ActiveStatus"];
+        };
+        readonly LeaveTypeRef: {
+            readonly code: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly paid: boolean;
         };
         readonly MissingRate: {
             /** Format: uuid */
@@ -2646,6 +3026,8 @@ export type components = {
             readonly lastSeenAt: string;
             readonly userAgent?: string | null;
         };
+        /** @description A positive or negative count of days in halves, as a string. */
+        readonly SignedDays: string;
         readonly SignedIn: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2665,6 +3047,11 @@ export type components = {
             readonly password: string;
         };
         readonly SignInResult: components["schemas"]["SignedIn"] | components["schemas"]["TwoStepRequired"];
+        /**
+         * @description `second_half`: the first day starts after the midday break.
+         * @enum {string}
+         */
+        readonly StartHalf: "full" | "second_half";
         readonly Tenant: {
             /** Format: date-time */
             readonly createdAt: string;
@@ -2824,6 +3211,8 @@ export type components = {
         };
         /** @description The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list. */
         readonly Version: string;
+        /** @description ISO weekday, 1 is Monday and 7 is Sunday. */
+        readonly Weekday: number;
     };
     responses: {
         /** @description The request conflicts with the current state (for example a duplicate code or an overlapping period). */
@@ -4942,6 +5331,180 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listLeaveAdjustments: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The policy year (January to December). Default the current year in the company's time zone. */
+                readonly year?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Adjustments. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f4",
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f1",
+                     *             "code": "CL",
+                     *             "name": "Casual leave",
+                     *             "paid": true
+                     *           },
+                     *           "year": 2026,
+                     *           "days": "1",
+                     *           "reason": "Worked on a holiday",
+                     *           "createdBy": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a1",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "createdAt": "2026-12-11T05:00:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveAdjustmentList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly adjustLeaveBalance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "leaveTypeId": "00000000-0000-7000-8000-0000000000f1",
+                 *       "year": 2026,
+                 *       "days": "1",
+                 *       "reason": "Worked on a holiday"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveAdjustmentCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Adjusted. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f4",
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000f1",
+                     *         "code": "CL",
+                     *         "name": "Casual leave",
+                     *         "paid": true
+                     *       },
+                     *       "year": 2026,
+                     *       "days": "1",
+                     *       "reason": "Worked on a holiday",
+                     *       "createdBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "createdAt": "2026-12-11T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveAdjustment"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listEmployeeLeaveBalances: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The policy year (January to December). Default the current year in the company's time zone. */
+                readonly year?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Balances. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "year": 2026,
+                     *       "data": [
+                     *         {
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f1",
+                     *             "code": "CL",
+                     *             "name": "Casual leave",
+                     *             "paid": true
+                     *           },
+                     *           "year": 2026,
+                     *           "allowance": "12",
+                     *           "adjusted": "1",
+                     *           "taken": "3",
+                     *           "pending": "0",
+                     *           "available": "10"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveBalanceList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listEmployeePositions: {
         readonly parameters: {
             readonly query?: never;
@@ -5410,6 +5973,368 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listLeaveTypes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Leave types, by code. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f1",
+                     *           "code": "CL",
+                     *           "name": "Casual leave",
+                     *           "paid": true,
+                     *           "annualDays": "12",
+                     *           "status": "active",
+                     *           "version": "\"1777593600000000\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveTypeList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createLeaveType: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "CL",
+                 *       "name": "Casual leave",
+                 *       "paid": true,
+                 *       "annualDays": "12"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveTypeCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Created. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f1",
+                     *       "code": "CL",
+                     *       "name": "Casual leave",
+                     *       "paid": true,
+                     *       "annualDays": "12",
+                     *       "status": "active",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveType"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLeaveType: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly leaveTypeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "annualDays": "10"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveTypePatch"];
+            };
+        };
+        readonly responses: {
+            /** @description The type after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f1",
+                     *       "code": "CL",
+                     *       "name": "Casual leave",
+                     *       "paid": true,
+                     *       "annualDays": "12",
+                     *       "status": "active",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveType"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listLeaveRequests: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                readonly employeeId?: string;
+                /** @description Requests ending on or after this date. */
+                readonly from?: string;
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly status?: components["schemas"]["LeaveRequestStatus"];
+                readonly team?: boolean;
+                /** @description Requests starting on or before this date. */
+                readonly to?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f1",
+                     *             "code": "CL",
+                     *             "name": "Casual leave",
+                     *             "paid": true
+                     *           },
+                     *           "startDate": "2026-12-21",
+                     *           "endDate": "2026-12-22",
+                     *           "startHalf": "full",
+                     *           "endHalf": "first_half",
+                     *           "days": "1.5",
+                     *           "reason": "Family function",
+                     *           "status": "pending",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-11T05:00:00Z",
+                     *           "version": "\"1777593600000000\""
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveRequestPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLeaveRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f2",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000f1",
+                     *         "code": "CL",
+                     *         "name": "Casual leave",
+                     *         "paid": true
+                     *       },
+                     *       "startDate": "2026-12-21",
+                     *       "endDate": "2026-12-22",
+                     *       "startHalf": "full",
+                     *       "endHalf": "first_half",
+                     *       "days": "1.5",
+                     *       "reason": "Family function",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLeaveSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeklyOffDays": [
+                     *         6,
+                     *         7
+                     *       ],
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLeaveSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "weeklyOffDays": [
+                 *         7
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveSettingsUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeklyOffDays": [
+                     *         7
+                     *       ],
+                     *       "version": "\"1777593600000001\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMyAssignments: {
         readonly parameters: {
             readonly query?: {
@@ -5541,6 +6466,282 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyLeaveBalances: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The policy year (January to December). Default the current year in the company's time zone. */
+                readonly year?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Balances. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "year": 2026,
+                     *       "data": [
+                     *         {
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f1",
+                     *             "code": "CL",
+                     *             "name": "Casual leave",
+                     *             "paid": true
+                     *           },
+                     *           "year": 2026,
+                     *           "allowance": "12",
+                     *           "adjusted": "0",
+                     *           "taken": "3",
+                     *           "pending": "1.5",
+                     *           "available": "7.5"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveBalanceList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly countMyLeaveDays: {
+        readonly parameters: {
+            readonly query: {
+                readonly endDate: string;
+                readonly endHalf?: components["schemas"]["EndHalf"];
+                readonly startDate: string;
+                readonly startHalf?: components["schemas"]["StartHalf"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The count. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "days": "1.5",
+                     *       "excluded": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DayCount"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyLeaveRequests: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f2",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f1",
+                     *             "code": "CL",
+                     *             "name": "Casual leave",
+                     *             "paid": true
+                     *           },
+                     *           "startDate": "2026-12-21",
+                     *           "endDate": "2026-12-22",
+                     *           "startHalf": "full",
+                     *           "endHalf": "first_half",
+                     *           "days": "1.5",
+                     *           "reason": "Family function",
+                     *           "status": "pending",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-11T05:00:00Z",
+                     *           "version": "\"1777593600000000\""
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveRequestPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly applyForLeave: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "leaveTypeId": "00000000-0000-7000-8000-0000000000f1",
+                 *       "startDate": "2026-12-21",
+                 *       "endDate": "2026-12-22",
+                 *       "endHalf": "first_half",
+                 *       "reason": "Family function"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveRequestCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f2",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000f1",
+                     *         "code": "CL",
+                     *         "name": "Casual leave",
+                     *         "paid": true
+                     *       },
+                     *       "startDate": "2026-12-21",
+                     *       "endDate": "2026-12-22",
+                     *       "startHalf": "full",
+                     *       "endHalf": "first_half",
+                     *       "days": "1.5",
+                     *       "reason": "Family function",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyLeaveRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly leaveRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request after cancelling. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f2",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "leaveType": {
+                     *         "id": "00000000-0000-7000-8000-0000000000f1",
+                     *         "code": "CL",
+                     *         "name": "Casual leave",
+                     *         "paid": true
+                     *       },
+                     *       "startDate": "2026-12-21",
+                     *       "endDate": "2026-12-22",
+                     *       "startHalf": "full",
+                     *       "endHalf": "first_half",
+                     *       "days": "1.5",
+                     *       "reason": "Family function",
+                     *       "status": "cancelled",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f3",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-11T05:00:00Z",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

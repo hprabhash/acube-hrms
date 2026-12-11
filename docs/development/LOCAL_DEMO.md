@@ -58,6 +58,13 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 - **Audit log** (Asha, with audit access for all branches): every recorded change, newest first; filter by action (for example `client.created`), record type or dates, and open an event for its details.
 - **Clients & projects** (Asha, with project and billing access): Projects lists three demo projects; open one to see its assignments and, with billing access, the rate in force today ("No rate: earns nothing" flags billable work without one). Add clients, projects, assignments and rates; codes are unique.
 - **My projects** (any user with an employee record): your own assignments, current and past.
+- **Leave** (provisional rules, IMP-066; the allowances are illustrative company settings, not statutory entitlements):
+  - Leave (any user with an employee record): balances for the year, your requests with their decisions, Cancel while pending or before an approved leave starts, and Apply leave with a live day count. Weekly offs and your branch's holidays are not counted; half days are allowed on the first and last day.
+  - Approvals (Asha): Arjun's and Meena's pending requests. Approve, or Reject with a reason.
+  - Asha's own pending sick leave waits for her manager, Priya Venkatesh (`priya.venkatesh@acubetech.example`, the demo password). Sign in as Priya to decide it.
+  - Arjun Subramanian, Meena Krishnan and Farhan Ahmed (`arjun.subramanian@`, `meena.krishnan@`, `farhan.ahmed@acubetech.example`, the demo password) are plain employees: apply as one of them, then decide as Asha.
+  - Leave policy (Asha; People, then Leave policy): leave types and days a year, weekly offs, and everyone's requests by status.
+  - An employee's profile has a Leave tab: balances by year, adjustments with their reasons, and Adjust balance (never your own).
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 

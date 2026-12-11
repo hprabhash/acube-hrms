@@ -643,3 +643,17 @@ P09 review fixes (CX-P09-3):
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 32 of 32, including the audit and notifications journey |
 | Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed (contract unchanged) |
 
+
+
+## S10 + S7: leave and approvals (IMP-066), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Leave and approval policies, red then green | `bash db/scripts/test.sh` | `db/tests/54` first failed on grants: the app role had no SELECT on the new tables, and the test's one-statement request and step insert could not see the new request. Fixed and passing. Catalogue pins in tests 10, 16 and 25 updated (fingerprint without the six new functions unchanged at 248). All database tests passed |
+| API | `go test -tags integration ./internal/leave` | 8 tests pass, including the review's red-first `TestHalfDaysOnOneDay`, `TestLowerAllowance` and `TestManageOnly` |
+| Full Go suite | `go test -tags integration ./... -count=1` | All packages passed after the review fixes (`access` counts updated for the two new codes) |
+| Web | `npx vitest run` | 312 of 312, including `features/leave` 12 of 12 (three red first for the review) |
+| Layout and accessibility | `npx playwright test e2e/leave-pages.spec.ts e2e/shell.spec.ts --workers=3` | 54 of 54 before the review fixes; `leave-pages.spec` 24 of 24 after. Screenshots in `evidence/s10/` |
+| Full mock layout suite | not run | Not rerun this unit (memory, see S4) |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 34 of 34, twice. An earlier full run failed 3: the leave journey left the employee signed in, so the security journeys saw an extra session (fixed: the journey signs out), and once the leave journey itself failed on mobile-dark; that did not recur in three later runs and its cause was not captured |
+| Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |

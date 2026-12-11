@@ -86,9 +86,9 @@ approvals-inbox:
     tags: [Approvals]
     summary: Approvals inbox
     description: >-
-      Requests with a pending step assigned to the caller (APR-001). No request types exist yet: every
-      module that creates requests waits for its own decisions, and routes wait for BR-APR-001. The
-      example shows the shape only.
+      Requests with a pending step assigned to the caller (APR-001), oldest first. The only request
+      type today is `leave.request`, with one step on a provisional route (IMP-066); other modules
+      add types when their decisions are made, and routes wait for BR-APR-001.
     x-acube-authorization:
       permission: self
       scopes: [own]
