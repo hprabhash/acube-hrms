@@ -12,12 +12,25 @@ const grant = (code: string): Grant =>
 // The permission rules are checked over the whole designed menu; which pages exist yet
 // is a separate filter, tested below.
 const shape = (codes: string[]) =>
-  buildMenu(codes.map(grant), ALL_ROUTES).map((s) => [s.id, s.items.map((i) => i.id)]);
+  buildMenu(codes.map(grant), ALL_ROUTES).map((s) => [
+    s.id,
+    s.items.map((i) => i.id),
+  ]);
 
 describe("buildMenu", () => {
   it("gives every user the employee portal, dashboard first", () => {
     expect(shape([])).toEqual([
-      ["my-workspace", ["dashboard", "attendance", "leave", "timesheets", "my-projects", "holidays"]],
+      [
+        "my-workspace",
+        [
+          "dashboard",
+          "attendance",
+          "leave",
+          "timesheets",
+          "my-projects",
+          "holidays",
+        ],
+      ],
       ["my-records", ["my-profile", "my-assets"]],
     ]);
   });
@@ -32,14 +45,34 @@ describe("buildMenu", () => {
     expect(shape(["leave.manage"])).toContainEqual(["team", ["approvals"]]);
     expect(shape(["leave.view"])).toContainEqual(["people", ["leave-policy"]]);
     // Attendance (S9): attendance.view shows the corrections list under People.
-    expect(shape(["attendance.view"])).toContainEqual(["people", ["attendance-corrections"]]);
+    expect(shape(["attendance.view"])).toContainEqual([
+      "people",
+      ["attendance-corrections"],
+    ]);
     // Timesheets (S12): timesheets.view shows everyone's weeks under People.
-    expect(shape(["timesheets.view"])).toContainEqual(["people", ["timesheet-weeks"]]);
+    expect(shape(["timesheets.view"])).toContainEqual([
+      "people",
+      ["timesheet-weeks"],
+    ]);
     // Assets (S13): either asset code shows the inventory and requests under Operations.
-    expect(shape(["assets.view"])).toContainEqual(["operations", ["asset-inventory", "asset-requests"]]);
-    expect(shape(["assets.manage"])).toContainEqual(["operations", ["asset-inventory", "asset-requests"]]);
+    expect(shape(["assets.view"])).toContainEqual([
+      "operations",
+      ["asset-inventory", "asset-requests"],
+    ]);
+    expect(shape(["assets.manage"])).toContainEqual([
+      "operations",
+      ["asset-inventory", "asset-requests"],
+    ]);
     // Reports (S14): reports.view shows Reports first under Insights.
-    expect(shape(["reports.view", "audit.view"])).toContainEqual(["insights", ["reports", "audit-log"]]);
+    // The people overview (IMP-072) comes first under People for the same code.
+    expect(shape(["reports.view", "employees.directory.view"])).toContainEqual([
+      "people",
+      ["people-overview", "employees"],
+    ]);
+    expect(shape(["reports.view", "audit.view"])).toContainEqual([
+      "insights",
+      ["reports", "audit-log"],
+    ]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
@@ -115,8 +148,12 @@ describe("buildMenu", () => {
   });
 
   it("links only to pages that exist, so no link leads to a missing page (KL-69)", () => {
-    const every = MENU.flatMap((s) => s.items.flatMap((i) => i.anyOf ?? [])).map(grant);
-    const hrefs = buildMenu(every, new Set(["/", "/admin/settings"])).flatMap((s) => s.items.map((i) => i.href));
+    const every = MENU.flatMap((s) =>
+      s.items.flatMap((i) => i.anyOf ?? []),
+    ).map(grant);
+    const hrefs = buildMenu(every, new Set(["/", "/admin/settings"])).flatMap(
+      (s) => s.items.map((i) => i.href),
+    );
     expect(hrefs).toEqual(["/", "/admin/settings"]);
     // The default is the routes built today.
     const built = buildMenu(every).flatMap((s) => s.items.map((i) => i.href));

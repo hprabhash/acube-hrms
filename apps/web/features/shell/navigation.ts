@@ -30,7 +30,8 @@ export type IconName =
   | "MonitorSmartphone"
   | "Package"
   | "RefreshCw"
-  | "ChartColumn";
+  | "ChartColumn"
+  | "Gauge";
 
 export interface MenuItem {
   id: string;
@@ -132,6 +133,13 @@ export const MENU: MenuSection[] = [
     id: "people",
     label: "People",
     items: [
+      {
+        id: "people-overview",
+        label: "People overview",
+        href: "/hr",
+        icon: "Gauge",
+        anyOf: ["reports.view"],
+      },
       {
         id: "employees",
         label: "Employees",
@@ -273,10 +281,13 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/assets",
   "/assets/requests",
   "/reports",
+  "/hr",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */
-export const ALL_ROUTES: ReadonlySet<string> = new Set(MENU.flatMap((s) => s.items.map((i) => i.href)));
+export const ALL_ROUTES: ReadonlySet<string> = new Set(
+  MENU.flatMap((s) => s.items.map((i) => i.href)),
+);
 
 /** The menu for a user's effective grants: sections in order, empty ones dropped. */
 export function buildMenu(

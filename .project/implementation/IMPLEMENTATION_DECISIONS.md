@@ -1321,3 +1321,24 @@ The landing page after sign-in (01-01) shows cards from the modules already buil
    - the shift ring, the day timeline and the location badge (there are no shifts or geofences);
    - payroll and tax notifications;
    - the HR (03-01) and project manager (12-04) dashboards.
+
+## IMP-072: people overview, the HR dashboard (2026-12-12); DEFAULT under the autonomy directive
+
+People → People overview (`/hr`, design 03-01) is web only. It reads the report endpoints (IMP-070), the branch list and the viewer's own approvals inbox. There is no migration, no contract change and no new permission.
+
+1. **Access (DEFAULT).** The page needs `reports.view` and `employees.directory.view`, as the headcount report does. The attendance card also needs `attendance.view`, the leave card `leave.view`, and "Waiting for you" `approvals.decide`. A card the viewer may not read is neither shown nor requested.
+2. **Figures (DEFAULT, from the reports' provisional rules).**
+   - Headcount today, and this month's joiners and leavers.
+   - Attrition over the 365 days ending today.
+   - Today's attendance rate: people with a web check-in today ÷ today's headcount. Leave, weekly offs and holidays are not subtracted, and there are no shifts.
+   - Departments by people today.
+   - Leave requests starting this month: approved days and requests waiting.
+   - The viewer's own undecided inbox items by kind, from the first 50.
+   - Branch statistics: people and today's check-ins.
+
+   One branch filter narrows every report. The cards are remounted for each branch, so no figure shows under another branch's name while loading (CL-OV-1).
+4. **Menu (DEFAULT).** People → People overview shows for `reports.view`. The menu has only an any-of rule, so a viewer without `employees.directory.view` sees the item and reaches "No access" (KL-98).
+3. **Not built (KL-98).** Not built:
+   - open positions, work from home, on duty, late arrivals and early departures, and geofence flags;
+   - leave escalations, bank-detail changes, document verification and exit clearance in the HR inbox;
+   - recent employee activity, comparisons with last month, and attrition by branch.

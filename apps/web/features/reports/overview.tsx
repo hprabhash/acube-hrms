@@ -1,0 +1,578 @@
+"use client";
+// People overview (03-01; IMP-072): the HR dashboard, built only from the report endpoints
+// (IMP-070), the branch list and the viewer's own approvals inbox. Every figure follows the
+// reports' provisional counting rules and the viewer's report scope. Cards the viewer may not
+// read are left out and not requested. Not shown (KL-98): open positions, work from home,
+// on duty, late arrivals, geofence flags, leave escalations and recent employee activity.
+import Link from "next/link";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { ChevronRight } from "lucide-react";
+import type { ApiClient } from "@acube/api-client";
+import { cardClass, ErrorState, LoadingRows } from "@/components/app/kit";
+import { ScrollRegion } from "@/features/employees/employees";
+import { useLoad, type Loaded } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import {
+  inbox,
+  type ApprovalRequest,
+  type Page,
+} from "@/features/leave/leave-client";
+import type { Result } from "@/lib/api-result";
+import { listBranches, type Branch } from "@/features/organization/org-client";
+import {
+  attendance,
+  headcount,
+  leave,
+  movement,
+  num,
+  type AttendanceReport,
+  type LeaveReport,
+} from "./reports-client";
+import {
+  attendanceRate,
+  branchStats,
+  departmentTotals,
+  leaveTotals,
+  monthToDate,
+  pendingByType,
+  yearToDate12,
+} from "./overview-logic";
+
+export type OverviewAccess = {
+  leave: boolean;
+  attendance: boolean;
+  approvals: boolean;
+};
+
+function Card({
+  title,
+  note,
+  action,
+  children,
+  className,
+}: {
+  title: string;
+  note?: string;
+  action?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  const id = useId();
+  return (
+    <section
+      aria-labelledby={id}
+      className={cn(cardClass, "flex min-w-0 flex-col", className)}
+    >
+      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
+        <div className="min-w-0">
+          <h2 id={id} className="text-[15px] font-semibold text-ac-fg">
+            {title}
+          </h2>
+          {note && <p className="mt-0.5 text-[12px] text-ac-muted">{note}</p>}
+        </div>
+        {action}
+      </div>
+      <div className="min-w-0 flex-1 px-5 pb-4">{children}</div>
+    </section>
+  );
+}
+
+function Body<T>({
+  state,
+  retry,
+  what,
+  children,
+}: {
+  state: Loaded<T>;
+  retry: () => void;
+  what: string;
+  children: (data: T) => ReactNode;
+}) {
+  if (state.kind === "loading")
+    return <LoadingRows rows={2} label={`Loading ${what}`} />;
+  if (state.kind !== "ok")
+    return (
+      <ErrorState
+        message={`The ${what} could not be loaded. ${failMessage(state)}`}
+        onRetry={retry}
+      />
+    );
+  return <>{children(state.data)}</>;
+}
+
+const MoreLink = ({
+  href,
+  children,
+}: {
+  href: string;
+  children: ReactNode;
+}) => (
+  <Link
+    href={href}
+    className="inline-flex shrink-0 items-center gap-1 text-[13px] font-medium text-ac-link hover:underline"
+  >
+    {children}
+    <ChevronRight aria-hidden="true" className="size-3.5" />
+  </Link>
+);
+
+const Bar = ({ pct }: { pct: number }) => (
+  <span
+    aria-hidden="true"
+    className="block h-1.5 overflow-hidden rounded-full bg-ac-hover"
+  >
+    <span
+      className="block h-full rounded-full bg-ac-primary"
+      style={{ width: `${Math.max(0, Math.min(100, pct))}%` }}
+    />
+  </span>
+);
+
+export function PeopleOverview({
+  api,
+  today,
+  can,
+}: {
+  api: ApiClient;
+  today: string;
+  can: OverviewAccess;
+}) {
+  const [branchId, setBranchId] = useState("");
+  const [branches, setBranches] = useState<Branch[]>([]);
+  useEffect(() => {
+    void listBranches(api).then((r) => r.kind === "ok" && setBranches(r.data));
+  }, [api]);
+  const [box, retryBox] = useLoad<Page<ApprovalRequest> | null>(
+    async (): Promise<Result<Page<ApprovalRequest> | null>> =>
+      can.approvals ? inbox(api) : { kind: "ok" as const, data: null },
+    [api, can.approvals],
+  );
+  const branchName = branches.find((b) => b.id === branchId)?.name;
+  const where = branchName ?? "all branches";
+
+  return (
+    <div className="grid gap-5">
+      <div
+        className={cn(cardClass, "flex flex-wrap items-end gap-3 px-4 py-3")}
+      >
+        <label className="grid gap-1 text-[13px] font-medium text-ac-fg">
+          Branch
+          <select
+            className="h-9 min-w-[220px] rounded-lg border border-ac-border bg-ac-card px-3 text-[14px] text-ac-fg"
+            value={branchId}
+            onChange={(e) => setBranchId(e.target.value)}
+          >
+            <option value="">All branches</option>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="pb-2 text-[12px] text-ac-muted">
+          Figures follow the reports&apos; provisional counting rules and your
+          report access.
+        </p>
+      </div>
+
+      <OverviewCards
+        key={branchId}
+        api={api}
+        today={today}
+        can={can}
+        branchId={branchId}
+        where={where}
+        box={box}
+        retryBox={retryBox}
+      />
+    </div>
+  );
+}
+
+// Remounted for each branch (key), so no card shows one branch's figures under another's name.
+function OverviewCards({
+  api,
+  today,
+  can,
+  branchId,
+  where,
+  box,
+  retryBox,
+}: {
+  api: ApiClient;
+  today: string;
+  can: OverviewAccess;
+  branchId: string;
+  where: string;
+  box: Loaded<Page<ApprovalRequest> | null>;
+  retryBox: () => void;
+}) {
+  const scope = branchId ? { branchId } : {};
+  const month = monthToDate(today);
+  const year = yearToDate12(today);
+  const deps = [api, today, branchId, can.attendance, can.leave];
+  const [head, retryHead] = useLoad(() => headcount(api, today, scope), deps);
+  const [moves, retryMoves] = useLoad(async () => {
+    const [m, y] = await Promise.all([
+      movement(api, { ...month, ...scope }),
+      movement(api, { ...year, ...scope }),
+    ]);
+    if (m.kind !== "ok") return m;
+    if (y.kind !== "ok") return y;
+    return { kind: "ok" as const, data: { month: m.data, year: y.data } };
+  }, deps);
+  const [att, retryAtt] = useLoad<AttendanceReport | null>(
+    async (): Promise<Result<AttendanceReport | null>> =>
+      can.attendance
+        ? attendance(api, { from: today, to: today, ...scope })
+        : { kind: "ok" as const, data: null },
+    deps,
+  );
+  const [lv, retryLv] = useLoad<LeaveReport | null>(
+    async (): Promise<Result<LeaveReport | null>> =>
+      can.leave
+        ? leave(api, { ...month, ...scope })
+        : { kind: "ok" as const, data: null },
+    deps,
+  );
+  const kpiHeading = useId();
+  const attUnknown = att.kind !== "ok";
+  return (
+    <>
+      <section
+        aria-labelledby={kpiHeading}
+        className={cn(
+          cardClass,
+          "grid grid-cols-2 divide-ac-border max-md:gap-y-4 md:grid-cols-4 md:divide-x",
+        )}
+      >
+        <h2 id={kpiHeading} className="sr-only">
+          Key figures
+        </h2>
+        <Kpi
+          label="Headcount today"
+          state={head}
+          retry={retryHead}
+          value={(h) => num(h.total)}
+          detail={`People employed in ${where}`}
+        />
+        <Kpi
+          label="Joiners this month"
+          state={moves}
+          retry={retryMoves}
+          value={(m) => num(m.month.joiners)}
+          detail="Joining date this month"
+        />
+        <Kpi
+          label="Leavers this month"
+          state={moves}
+          retry={retryMoves}
+          value={(m) => num(m.month.leavers)}
+          detail="Last working day this month"
+        />
+        <Kpi
+          label="Attrition, 12 months"
+          state={moves}
+          retry={retryMoves}
+          value={(m) =>
+            m.year.attritionPercent ? `${m.year.attritionPercent}%` : "—"
+          }
+          detail="Leavers ÷ average headcount"
+        />
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {can.attendance && (
+          <Card
+            title="Attendance today"
+            note={`Web check-ins in ${where}`}
+            action={<MoreLink href="/reports">Reports</MoreLink>}
+          >
+            <Body state={att} retry={retryAtt} what="attendance">
+              {(a) => {
+                if (head.kind !== "ok")
+                  return <LoadingRows rows={1} label="Loading headcount" />;
+                const present = (a?.rows ?? []).reduce(
+                  (s, r) => s + r.people,
+                  0,
+                );
+                const rate = attendanceRate(present, head.data.total);
+                return (
+                  <div className="grid gap-3">
+                    <p className="flex items-baseline gap-3">
+                      <span className="text-[32px] leading-10 font-bold text-ac-fg">
+                        {rate == null ? "—" : `${rate}%`}
+                      </span>
+                      <span className="text-[13px] text-ac-muted">
+                        {present} of {head.data.total} people checked in
+                      </span>
+                    </p>
+                    <Bar pct={rate ?? 0} />
+                    <p className="text-[12px] text-ac-muted">
+                      Leave, weekly offs and holidays are not subtracted; there
+                      are no shifts yet.
+                    </p>
+                  </div>
+                );
+              }}
+            </Body>
+          </Card>
+        )}
+        <Card title="Department distribution" note={`People today in ${where}`}>
+          <Body state={head} retry={retryHead} what="headcount">
+            {(h) => {
+              const depts = departmentTotals(h.rows);
+              const max = Math.max(1, ...depts.map((d) => d.total));
+              return depts.length === 0 ? (
+                <p className="text-[13px] text-ac-muted">Nobody yet.</p>
+              ) : (
+                <ul className="grid gap-2.5">
+                  {depts.map((d) => (
+                    <li
+                      key={d.name}
+                      className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] items-center gap-3 text-[13px]"
+                    >
+                      <span className="truncate text-ac-fg">{d.name}</span>
+                      <Bar pct={(d.total / max) * 100} />
+                      <span className="w-8 text-right font-semibold text-ac-fg tabular-nums">
+                        {d.total}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              );
+            }}
+          </Body>
+        </Card>
+      </div>
+
+      {(can.leave || can.approvals) && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {can.leave && (
+            <Card
+              title="Leave this month"
+              note="Requests starting this month"
+              action={<MoreLink href="/hr/leave">Leave policy</MoreLink>}
+            >
+              <Body state={lv} retry={retryLv} what="leave">
+                {(l) => {
+                  const t = leaveTotals(l?.rows ?? []);
+                  return (
+                    <div className="grid gap-4">
+                      <dl className="grid grid-cols-2 gap-3">
+                        <div>
+                          <dt className="text-[12px] text-ac-muted">
+                            Days approved
+                          </dt>
+                          <dd className="text-[24px] leading-8 font-bold text-ac-fg">
+                            {num(t.approvedDays)}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-[12px] text-ac-muted">
+                            Requests waiting
+                          </dt>
+                          <dd className="text-[24px] leading-8 font-bold text-ac-warning">
+                            {num(t.pending)}
+                          </dd>
+                        </div>
+                      </dl>
+                      <ul className="grid gap-1.5 text-[13px]">
+                        {(l?.rows ?? []).map((r) => (
+                          <li
+                            key={r.leaveType.id}
+                            className="flex justify-between gap-3"
+                          >
+                            <span className="text-ac-fg">
+                              {r.leaveType.name}
+                            </span>
+                            <span className="text-ac-fg-2">
+                              {num(r.approvedDays)} days · {r.people}{" "}
+                              {r.people === 1 ? "person" : "people"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                }}
+              </Body>
+            </Card>
+          )}
+          {can.approvals && (
+            <Card
+              title="Waiting for you"
+              note="Your approvals inbox"
+              action={<MoreLink href="/approvals">Open</MoreLink>}
+            >
+              <Body state={box} retry={retryBox} what="approvals">
+                {(b) => {
+                  const kinds = pendingByType(b?.data ?? []);
+                  const more = b?.nextCursor ? (
+                    <p className="mt-2 text-[12px] text-ac-muted">
+                      Counted from the first 50 items; open the inbox for the
+                      rest.
+                    </p>
+                  ) : null;
+                  return kinds.length === 0 && !more ? (
+                    <p className="text-[13px] text-ac-muted">
+                      Nothing waiting.
+                    </p>
+                  ) : (
+                    <>
+                      <ul className="divide-y divide-ac-border">
+                        {kinds.map((k) => (
+                          <li
+                            key={k.label}
+                            className="flex items-center justify-between gap-3 py-2.5 text-[14px]"
+                          >
+                            <span className="text-ac-fg">{k.label}</span>
+                            <span className="rounded-full bg-ac-warning-soft px-2 text-[12px] font-semibold text-ac-warning">
+                              {k.count}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {more}
+                    </>
+                  );
+                }}
+              </Body>
+            </Card>
+          )}
+        </div>
+      )}
+
+      <section className={cn(cardClass, "min-w-0")}>
+        <div className="px-5 pt-4 pb-3">
+          <h2 className="text-[15px] font-semibold text-ac-fg">
+            Branch statistics
+          </h2>
+          <p className="mt-0.5 text-[12px] text-ac-muted">
+            People today{can.attendance ? " and today's check-ins" : ""}, by
+            branch
+          </p>
+        </div>
+        <Body state={head} retry={retryHead} what="headcount">
+          {(h) => {
+            const rows = branchStats(
+              h.rows,
+              att.kind === "ok" && att.data ? att.data.rows : [],
+            );
+            const present = rows.reduce((s, r) => s + r.present, 0);
+            return (
+              <ScrollRegion label="Branch statistics, scrolls sideways">
+                <table
+                  aria-label="Branch statistics"
+                  className="w-full min-w-[420px] text-[13px]"
+                >
+                  <thead>
+                    <tr className="border-y border-ac-border text-left text-[11px] font-semibold tracking-wide text-ac-muted uppercase">
+                      <th scope="col" className="px-5 py-2.5">
+                        Branch
+                      </th>
+                      <th scope="col" className="px-5 py-2.5 text-right">
+                        People
+                      </th>
+                      {can.attendance && (
+                        <th scope="col" className="px-5 py-2.5 text-right">
+                          Checked in today
+                        </th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id} className="border-b border-ac-border">
+                        <th
+                          scope="row"
+                          className="px-5 py-2.5 text-left font-normal text-ac-fg"
+                        >
+                          {r.name}
+                        </th>
+                        <td className="px-5 py-2.5 text-right text-ac-fg tabular-nums">
+                          {r.active}
+                        </td>
+                        {can.attendance && (
+                          <td className="px-5 py-2.5 text-right text-ac-fg tabular-nums">
+                            {attUnknown ? (
+                              "—"
+                            ) : (
+                              <>
+                                {r.present}{" "}
+                                {r.active > 0 && (
+                                  <span className="text-ac-muted">
+                                    ({attendanceRate(r.present, r.active)}%)
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                    <tr className="font-semibold">
+                      <th
+                        scope="row"
+                        className="px-5 py-2.5 text-left text-ac-fg"
+                      >
+                        All branches
+                      </th>
+                      <td className="px-5 py-2.5 text-right text-ac-fg tabular-nums">
+                        {h.total}
+                      </td>
+                      {can.attendance && (
+                        <td className="px-5 py-2.5 text-right text-ac-fg tabular-nums">
+                          {attUnknown ? "—" : present}
+                        </td>
+                      )}
+                    </tr>
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            );
+          }}
+        </Body>
+      </section>
+    </>
+  );
+}
+
+function Kpi<T>({
+  label,
+  state,
+  retry,
+  value,
+  detail,
+}: {
+  label: string;
+  state: Loaded<T>;
+  retry: () => void;
+  value: (d: T) => string;
+  detail: string;
+}) {
+  return (
+    <div className="grid content-start gap-1 px-5 py-4">
+      <p className="text-[12px] text-ac-muted">{label}</p>
+      {state.kind === "loading" ? (
+        <LoadingRows rows={1} label={`Loading ${label.toLowerCase()}`} />
+      ) : state.kind !== "ok" ? (
+        <button
+          type="button"
+          className="w-fit text-left text-[13px] text-ac-error underline"
+          onClick={retry}
+          aria-label={`Could not load ${label.toLowerCase()}. Try again`}
+        >
+          Could not load. Try again
+        </button>
+      ) : (
+        <p className="text-[26px] leading-9 font-bold text-ac-fg tabular-nums">
+          {value(state.data)}
+        </p>
+      )}
+      <p className="text-[12px] text-ac-muted">{detail}</p>
+    </div>
+  );
+}

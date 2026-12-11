@@ -82,6 +82,7 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - My assets (everyone; My records): Asha holds a laptop. Report a problem on a device, or Ask IT for something; cancel a request while it is new. Sign in as Arjun to acknowledge his laptop.
   - Asset inventory (Asha; Operations): nine devices with search, type and status filters. Add device, then open it to Hand over (to someone else; not yourself) or Record return (a lost device must be retired).
   - Asset requests (Asha; Operations): Arjun's battery repair is new; approve it with a note, or reject it with a reason, then move it to the vendor, ready and closed.
+- **People overview** (Asha; People): headcount, joiners and leavers this month, attrition over 12 months, today's attendance rate, departments, this month's leave, her inbox by kind and branch statistics, for all branches or one (IMP-072).
 - **Reports** (provisional rules, IMP-070): Reports (Asha; Insights). Headcount today by branch and department; Joiners and leavers this year with attrition; Leave, Attendance and Timesheet hours for a period. Change the branch, department or dates; Export CSV downloads the table.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.

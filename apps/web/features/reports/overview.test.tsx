@@ -1,0 +1,261 @@
+// People overview (03-01; IMP-072): KPIs, attendance today, departments, leave this month,
+// the HR inbox and branch statistics from the report endpoints, with a branch filter.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { PeopleOverview } from "./overview";
+
+const hq = { id: "b1", name: "Chennai head office" };
+const cbe = { id: "b2", name: "Coimbatore" };
+const eng = { id: "d1", name: "Engineering" };
+const qa = { id: "d2", name: "Quality Assurance" };
+const branch = (x: { id: string; name: string }, code: string) => ({
+  ...x,
+  code,
+  city: x.name,
+  state: "Tamil Nadu",
+  status: "active",
+  version: "1",
+});
+
+type Opts = { hold?: Promise<void>; more?: boolean; attendanceFails?: boolean };
+
+function api(o: Opts = {}) {
+  return routedApi(async (c) => {
+    const q = new URLSearchParams(c.search);
+    const only = q.get("branchId");
+    if (o.hold && only === "b2") await o.hold;
+    if (o.attendanceFails && c.url === "/reports/attendance")
+      return [500, { status: 500, title: "Server error" }];
+    if (c.url === "/branches")
+      return [200, { data: [branch(hq, "HQ"), branch(cbe, "CBE")] }];
+    if (c.url === "/reports/headcount") {
+      const rows = [
+        { branch: hq, department: eng, total: 8 },
+        { branch: cbe, department: qa, total: 5 },
+      ].filter((r) => !only || r.branch.id === only);
+      return [
+        200,
+        {
+          on: "2026-12-12",
+          total: rows.reduce((s, r) => s + r.total, 0),
+          rows,
+        },
+      ];
+    }
+    if (c.url === "/reports/movement") {
+      const year = q.get("from") !== "2026-12-01";
+      return [
+        200,
+        {
+          from: q.get("from"),
+          to: q.get("to"),
+          opening: 10,
+          closing: 13,
+          joiners: year ? 4 : 1,
+          leavers: year ? 1 : 0,
+          attritionPercent: year ? "8.70" : "0.00",
+          months: [],
+        },
+      ];
+    }
+    if (c.url === "/reports/attendance")
+      return [
+        200,
+        {
+          from: "2026-12-12",
+          to: "2026-12-12",
+          rows: [
+            { branch: hq, department: eng, people: 5, daysPresent: 5 },
+            { branch: cbe, department: qa, people: 1, daysPresent: 1 },
+          ].filter((r) => !only || r.branch.id === only),
+        },
+      ];
+    if (c.url === "/reports/leave")
+      return [
+        200,
+        {
+          from: "2026-12-01",
+          to: "2026-12-12",
+          rows: [
+            {
+              leaveType: {
+                id: "l1",
+                code: "CL",
+                name: "Casual leave",
+                paid: true,
+              },
+              approvedDays: 10.5,
+              approvedRequests: 6,
+              pendingRequests: 2,
+              people: 5,
+            },
+            {
+              leaveType: {
+                id: "l2",
+                code: "SL",
+                name: "Sick leave",
+                paid: true,
+              },
+              approvedDays: 3,
+              approvedRequests: 2,
+              pendingRequests: 1,
+              people: 2,
+            },
+          ],
+        },
+      ];
+    if (c.url === "/approvals/inbox")
+      return [
+        200,
+        {
+          data: [
+            { id: "a1", requestType: "leave.request", decidedAt: null },
+            { id: "a2", requestType: "attendance.correction", decidedAt: null },
+          ],
+          page: { nextCursor: o.more ? "next" : null },
+        },
+      ];
+    return [404, { status: 404, title: "Not found" }];
+  });
+}
+
+const all = { leave: true, attendance: true, approvals: true };
+
+describe("PeopleOverview", () => {
+  it("shows the company's figures from the reports", async () => {
+    const { container } = render(
+      <PeopleOverview api={api().api} today="2026-12-12" can={all} />,
+    );
+    const kpis = await screen.findByRole("region", { name: "Key figures" });
+    expect(await within(kpis).findByText("13")).toBeTruthy();
+    expect(within(kpis).getByText("8.70%")).toBeTruthy();
+    const today = screen.getByRole("region", { name: "Attendance today" });
+    expect(await within(today).findByText("46%")).toBeTruthy();
+    expect(within(today).getByText(/6 of 13 people checked in/)).toBeTruthy();
+    const depts = screen.getByRole("region", {
+      name: "Department distribution",
+    });
+    expect(await within(depts).findByText("Engineering")).toBeTruthy();
+    const leave = screen.getByRole("region", { name: "Leave this month" });
+    expect(await within(leave).findByText("13.5")).toBeTruthy();
+    expect(within(leave).getByText("3")).toBeTruthy();
+    const inbox = screen.getByRole("region", { name: "Waiting for you" });
+    expect(
+      await within(inbox).findByText("Attendance corrections"),
+    ).toBeTruthy();
+    const table = screen.getByRole("table", { name: "Branch statistics" });
+    expect(await within(table).findByText("Coimbatore")).toBeTruthy();
+    expect(within(table).getByText("All branches")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("narrows every report to one branch", async () => {
+    const { api: client, calls } = api();
+    render(<PeopleOverview api={client} today="2026-12-12" can={all} />);
+    await screen.findByRole("option", { name: "Coimbatore" });
+    await userEvent.selectOptions(screen.getByLabelText("Branch"), "b2");
+    const today = screen.getByRole("region", { name: "Attendance today" });
+    expect(await within(today).findByText("20%")).toBeTruthy();
+    const after = calls.filter(
+      (c) => c.url.startsWith("/reports/") && c.search.includes("branchId=b2"),
+    );
+    expect(new Set(after.map((c) => c.url))).toEqual(
+      new Set([
+        "/reports/headcount",
+        "/reports/movement",
+        "/reports/attendance",
+        "/reports/leave",
+      ]),
+    );
+  });
+
+  it("leaves out what the viewer may not read, without asking for it", async () => {
+    const { api: client, calls } = api();
+    render(
+      <PeopleOverview
+        api={client}
+        today="2026-12-12"
+        can={{ leave: false, attendance: false, approvals: false }}
+      />,
+    );
+    expect(
+      await screen.findByRole("region", { name: "Key figures" }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("region", { name: "Attendance today" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Leave this month" }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Waiting for you" }),
+    ).toBeNull();
+    expect(
+      calls.some(
+        (c) =>
+          c.url === "/reports/attendance" ||
+          c.url === "/reports/leave" ||
+          c.url === "/approvals/inbox",
+      ),
+    ).toBe(false);
+  });
+
+  it("does not show one branch's figures under another's name while loading", async () => {
+    let release!: () => void;
+    const hold = new Promise<void>((r) => (release = r));
+    render(
+      <PeopleOverview api={api({ hold }).api} today="2026-12-12" can={all} />,
+    );
+    const today = await screen.findByRole("region", {
+      name: "Attendance today",
+    });
+    expect(await within(today).findByText("46%")).toBeTruthy();
+    await screen.findByRole("option", { name: "Coimbatore" });
+    await userEvent.selectOptions(screen.getByLabelText("Branch"), "b2");
+    expect(screen.queryByText("46%")).toBeNull();
+    expect(screen.queryByText("People employed in Coimbatore")).toBeTruthy();
+    expect(
+      within(screen.getByRole("region", { name: "Key figures" })).queryByText(
+        "13",
+      ),
+    ).toBeNull();
+    release();
+    const after = screen.getByRole("region", { name: "Attendance today" });
+    expect(await within(after).findByText("20%")).toBeTruthy();
+  });
+
+  it("says when the inbox holds more than its first page", async () => {
+    render(
+      <PeopleOverview
+        api={api({ more: true }).api}
+        today="2026-12-12"
+        can={all}
+      />,
+    );
+    const inbox = await screen.findByRole("region", {
+      name: "Waiting for you",
+    });
+    expect(await within(inbox).findByText(/first 50 items/)).toBeTruthy();
+  });
+
+  it("marks check-ins unknown when attendance fails, and names each retry", async () => {
+    render(
+      <PeopleOverview
+        api={api({ attendanceFails: true }).api}
+        today="2026-12-12"
+        can={all}
+      />,
+    );
+    const table = await screen.findByRole("table", {
+      name: "Branch statistics",
+    });
+    await within(table).findByText("Coimbatore");
+    await screen.findByText(/attendance could not be loaded/);
+    const row = within(table).getByRole("row", { name: /Coimbatore/ });
+    expect(within(row).getByText("—")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Key figures" })).toBeTruthy();
+  });
+});

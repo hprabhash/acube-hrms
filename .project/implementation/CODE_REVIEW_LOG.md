@@ -552,3 +552,18 @@ A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Co
 | 7 | Low | When next year's holidays failed to load, the card could say "no more holidays" | Fixed: that failure is shown when this year has nothing left; otherwise the card notes that next year's list could not be loaded |
 | 8 | Low | Requests were sorted by comparing timestamp strings | Fixed: they are compared as instants. Test red before the fix |
 | 9 | Low | The date and greeting are fixed when the page renders | Accepted: the dashboard is re-rendered on every visit |
+
+## CL-OV-1: Claude subagent review of the people overview (not independent)
+
+A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Codex. CX-OV-1 is owed. The reviewer read the overview, its logic, `use-load`, the page, the screen and the menu change, and ran nothing. It found no blockers. It confirmed the period helpers, the access checks and that cards the viewer may not read are not requested.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | After a branch change, `useLoad` kept the previous figures until the new ones arrived, while the labels already named the new branch. Cards could also mix branches | Fixed: the cards are remounted for each branch (`key`), so every card shows its loading state until its own branch's figures arrive. Test red before the fix: it holds Coimbatore's responses and checks that the all-branches figures are gone |
+| 2 | Medium | The inbox card counted only the first 50 items without saying so | Fixed: when there is a next page, the card says the counts come from the first 50 items. Test red before the fix |
+| 3 | Medium | The attendance rate counts people on leave or off, and could read as absenteeism; branch rows showed "0%" without people | Partly fixed: rows without people show no percent. The rate and its note stay, recorded in KL-98 as an owner decision on the rate's base |
+| 4 | Medium | When the attendance report failed, the branch table showed 0 check-ins for every branch | Fixed: the column shows "—" when attendance did not load. Test red before the fix |
+| 5 | Low | The four KPI retry buttons had the same name, and the Key figures region had no heading | Fixed: each retry names its figure; the region has a visually hidden heading. Tests red before the fix |
+| 6 | Low | A branch-list failure leaves only "All branches", with no message | Accepted: every figure still loads for all branches; recorded in KL-98 |
+| 7 | Low | `can` was missing from the deps of two loads | Fixed: added. `can` comes from the server and does not change today |
+| 8 | Note | The menu item shows for `reports.view` alone; a viewer without the directory reaches "No access" | Accepted: the menu has only an any-of rule; recorded in KL-98 |

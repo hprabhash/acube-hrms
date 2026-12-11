@@ -132,3 +132,14 @@
 
 - Everyone lands on a dashboard with their own data: a greeting with the date and role, the leave balance and this week's timesheet hours, Today with Check in or Check out, the next and upcoming holidays, recent requests, leave by type, current projects and recent notifications.
 - Each card works on its own, and accounts without an employee record see only what applies to them. There are no new rules (IMP-071; gaps against the design in KL-97).
+
+## 2026-12-12: unit 18b, people overview (the HR dashboard)
+
+- HR opens People → People overview for:
+  - headcount, this month's joiners and leavers, and 12-month attrition;
+  - today's attendance rate and department sizes;
+  - this month's leave, and what waits in their own inbox;
+  - branch statistics.
+
+  One branch filter narrows every figure.
+- Built only from the reports; no new rules (IMP-072; gaps against the design in KL-98).

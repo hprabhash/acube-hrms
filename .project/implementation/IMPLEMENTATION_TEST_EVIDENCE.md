@@ -717,3 +717,12 @@ P09 review fixes (CX-P09-3):
 | Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 367 of 367; passed |
 | Layout and accessibility | `npx playwright test e2e/dashboard-pages.spec.ts e2e/shell.spec.ts --workers=3` | 36 of 36 after the review fixes. Screenshots are in `evidence/dashboard`. Before the fixes, every mock spec that signs in as the e2e employee (12 files) passed, 288 of 288, after the mock linked her session to her record. The first run found a dark-theme contrast failure (`text-ac-primary` links), fixed with `text-ac-link` and the soft-chip pair |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 42 of 42. Every journey lands on the dashboard after sign-in. The first full run had 41 passed and 1 failed: the asset journey's check matched both its confirmation notice and a list's loading placeholder, which share `role="status"`. The journey now names the notice element (`p[role=status]`); the product was not changed. The asset journey then passed 2 of 2, and the full rerun 42 of 42 |
+
+## People overview (IMP-072), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Logic and cards | `npx vitest run features/reports` | 19 of 19 (overview 6, logic 7, the reports' own 6). The logic and card tests were written first. One logic test had a wrong expectation: 365 days ending 1 Mar 2028 start on 3 Mar 2027, because 2028 is a leap year. The test was corrected, not the code. Review findings 1, 2, 4 and 5 have tests that were red before their fixes. Includes an axe check |
+| Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 380 of 380; passed |
+| Layout and accessibility | `npx playwright test e2e/people-overview-pages.spec.ts e2e/shell.spec.ts --workers=3` | 36 of 36 after the review fixes. Screenshots are in `evidence/overview`. The first run found the branch table's scroll container could not take focus on phones, fixed with the shared `ScrollRegion` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | Before the review fixes: 41 passed, 1 failed. The timesheet journey failed once on mobile-dark under the full run and passed 2 of 2 when rerun alone. This unit does not touch timesheets, and the failure's detail was overwritten by the rerun, so its cause is not known. It is recorded as a flake to watch. The review fixes changed only the overview's cards |

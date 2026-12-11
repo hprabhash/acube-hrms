@@ -95,6 +95,7 @@ test("an administrator's menu is the union of their grants", async ({
     "Asset inventory",
     "Asset requests",
     "Reports",
+    "People overview",
   ])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
