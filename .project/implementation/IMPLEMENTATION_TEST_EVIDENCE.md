@@ -726,6 +726,7 @@ P09 review fixes (CX-P09-3):
 | Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 380 of 380; passed |
 | Layout and accessibility | `npx playwright test e2e/people-overview-pages.spec.ts e2e/shell.spec.ts --workers=3` | 36 of 36 after the review fixes. Screenshots are in `evidence/overview`. The first run found the branch table's scroll container could not take focus on phones, fixed with the shared `ScrollRegion` |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | Before the review fixes: 41 passed, 1 failed. The timesheet journey failed once on mobile-dark under the full run and passed 2 of 2 when rerun alone. This unit does not touch timesheets, and the failure's detail was overwritten by the rerun, so its cause is not known. It is recorded as a flake to watch. The review fixes changed only the overview's cards |
+| People overview against the real API (added later on 2026-12-12) | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/reports.spec.ts` | 2 of 2 (desktop-light, mobile-dark). The HR reports journey now goes on to `/hr`: the headcount equals the Headcount report's, the attendance, leave and department cards load, "Waiting for you" is absent for an account that decides no approvals, and the branch filter narrows the cards with no error. The first two runs failed on the test's own locator for the branch dropdown, not on the page |
 
 ## Team leave (IMP-073), 2026-12-12
 
@@ -735,3 +736,4 @@ P09 review fixes (CX-P09-3):
 | Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 392 of 392; passed |
 | Layout and accessibility | `npx playwright test e2e/team-leave-pages.spec.ts --workers=3` | 12 of 12 after the review fixes, including a refusal for an account with no employee record. Screenshots are in `evidence/team-leave`. Before the fixes, the shell, leave and dashboard specs ran 60 of 60 with the new menu item |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 42 of 42 after the review fixes, with the new menu item |
+| Team leave against the demo's real API (one-off, 2026-12-12) | `pnpm demo`, then a one-off Playwright script (not in the repository) | Passed. Priya Venkatesh sees the Team leave menu item, and Asha's pending sick leave (Mon 28 – Tue 29 Dec, 2 days) under "Coming up"; "Away today" is empty. Arjun, with only the Employee role, is refused the page. Screenshot: `evidence/team-leave/demo-priya-team-leave.png`. This is not a permanent journey: the journey seed has no reporting manager (KL-99) |

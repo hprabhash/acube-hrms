@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 
 // Reports against the real API (14-01; RPT-001, RPT-004): an HR user opens each report over
-// the company's journey data, filters by branch and exports a CSV. Each browser project works
+// the company's journey data, filters by branch and exports a CSV, then opens the people
+// overview built from the same reports (IMP-072). Each browser project works
 // in its own company (apitest.SeedBrowser), as its own HR account so the journeys' other
 // accounts stay under the sign-in limit. Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
@@ -28,7 +29,7 @@ async function signOut(page: Page, name: string) {
   await expect(page).toHaveURL(/\/sign-in$/);
 }
 
-test("HR reads and exports the reports", async ({ page }, info) => {
+test("HR reads and exports the reports, then the people overview", async ({ page }, info) => {
   test.setTimeout(120_000);
   const c = company(info.project.name);
   await signIn(page, c.hr);
@@ -38,9 +39,9 @@ test("HR reads and exports the reports", async ({ page }, info) => {
     name: "Headcount by branch and department",
   });
   await expect(headcount).toContainText(c.branch, { timeout: 15_000 });
-  await expect(
-    main.getByRole("heading", { name: /^Headcount: \d+/ }),
-  ).toBeVisible();
+  const heading = main.getByRole("heading", { name: /^Headcount: \d+/ });
+  await expect(heading).toBeVisible();
+  const total = (await heading.textContent())!.match(/\d+/)![0];
 
   await expect(main.getByRole("option", { name: c.branch })).toBeAttached();
   await main.getByLabel(/^Branch/).selectOption({ label: c.branch });
@@ -79,5 +80,36 @@ test("HR reads and exports the reports", async ({ page }, info) => {
   const from = main.getByLabel(/^From/);
   await from.fill("2020-01-01");
   await expect(main.getByRole("alert")).toContainText("at most 366 days");
+
+  // The people overview (03-01; IMP-072) shows the same headcount, and only the cards her
+  // codes allow: she reads leave and attendance, and decides no approvals.
+  await page.goto("/hr");
+  const kpis = main.getByRole("region", { name: "Key figures" });
+  await expect(kpis.getByText(total, { exact: true }).first()).toBeVisible({
+    timeout: 15_000,
+  });
+  await expect(kpis.getByText("People employed in all branches")).toBeVisible();
+  await expect(
+    main.getByRole("region", { name: "Attendance today" }),
+  ).toContainText("people checked in", { timeout: 15_000 });
+  await expect(
+    main.getByRole("region", { name: "Leave this month" }),
+  ).toContainText("Days approved", { timeout: 15_000 });
+  await expect(
+    main.getByRole("region", { name: "Department distribution" }),
+  ).toBeVisible();
+  await expect(main.getByRole("region", { name: "Waiting for you" })).toHaveCount(
+    0,
+  );
+  const stats = main.getByRole("table", { name: "Branch statistics" });
+  await expect(stats).toContainText(c.branch);
+  await expect(main.getByRole("option", { name: c.branch })).toBeAttached();
+  await main.getByRole("combobox", { name: /^Branch/ }).selectOption({ label: c.branch });
+  await expect(
+    kpis.getByText(`People employed in ${c.branch}`),
+  ).toBeVisible();
+  await expect(stats).toContainText(c.branch, { timeout: 15_000 });
+  await expect(stats).toContainText("All branches");
+  await expect(main.getByRole("alert")).toHaveCount(0);
   await signOut(page, "Hema HR");
 });
