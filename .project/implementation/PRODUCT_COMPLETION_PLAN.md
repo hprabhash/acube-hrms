@@ -1,0 +1,47 @@
+# Product completion plan
+
+- **Authority:** the owner's full autonomous product completion directive of 2026-12-11 (IMP-058). There are no phase gates. Routine decisions are defaults, recorded in `IMPLEMENTATION_DECISIONS.md`. Push, merge, deploy and real data stay forbidden.
+- **Purpose:** the order in which the remaining product is built, and its status. Detailed evidence stays in the existing records.
+- **Measured on 2026-12-11:** the contract defines 99 operations, of which 17 are served (all identity). Attendance, leave, timesheets, assets, payroll, tax, loans and reports have no contract, tables or screens yet.
+
+## Way of working per unit
+
+1. Database migration with RLS tenant isolation (`app.apply_tenant_policy`). Writes that need a permission go through `app.app_*` definer functions that check it. Database tests are written first.
+2. Contract additions (`openapi/src`), bundled, with every contract rule passing. Go handlers behind `db.Tenant.Do`, with integration tests first, including tenant isolation and permission refusals.
+3. Web screens to the approved design (candidate r1). Component tests, axe checks and Playwright layout checks across 6 viewports and both themes. Journeys run against the real API.
+4. Demo data: `pnpm demo` gains realistic fictional Indian records for the unit.
+5. Records: decisions, evidence, review log (Codex, or a labelled Claude self-review), traceability, limitations, changelog.
+
+## Business rules not yet decided (BR-*)
+
+The directive authorises researched, configurable provisional defaults. Each one is:
+- recorded as **PROVISIONAL (owner directive)** in `.project/BUSINESS_RULE_DECISIONS.md`, with its official source and the date it was checked;
+- stored as configuration (versioned by effective date where it is statutory), never hard-coded;
+- listed in `STATUTORY_COMPLIANCE_MATRIX.md`, when statutory.
+
+No compliance claim is made without evidence.
+
+## Order and status
+
+| # | Unit | Roadmap slice | Status |
+| --- | --- | --- | --- |
+| 1 | Identity: password, two-step, reset, sessions, invitations | S2 W1–W9 | Implemented (Google OIDC deferred: KL-28) |
+| 2 | Organization settings, branches, departments, designations | S5 | Implemented (IMP-059; partial against the design: KL-71, KL-72) |
+| 3 | Roles, permissions, users and user roles | S3 | Next |
+| 4 | Employees: records, positions, IDs, invitations, bank accounts, documents, uploads, directory, My profile | S6 | Planned |
+| 5 | Notifications centre, audit log and export, shell landing with real data | S4, S14 (part) | Planned |
+| 6 | Approval engine: inbox, request detail, decisions | S7 | Planned |
+| 7 | Holiday calendars and weekly offs | S8 | Calendars done in unit 2 (IMP-059); weekly offs planned |
+| 8 | Clients, projects, assignments and rates | S11 | Planned |
+| 9 | Attendance and shifts | S9 | Planned (provisional rules) |
+| 10 | Leave | S10 | Planned (provisional rules) |
+| 11 | Timesheets (clients, Jira references, approval) | S12 | Planned (provisional rules) |
+| 12 | Assets | S13 | Planned (provisional rules) |
+| 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Planned (researched; configurable) |
+| 14 | Salary structures, payroll runs, payslips, locking, revisions, statutory exports | S15 | Planned |
+| 15 | Tax declarations | S16 | Planned |
+| 16 | Loans and advances | S17 | Planned |
+| 17 | Reimbursements, exits and final settlement | S18, S19 | Planned (scope as specified) |
+| 18 | Reports and dashboards | S14, S21 | Planned |
+| 19 | Full demo data set, clean-install check, manual testing guide | — | Planned |
+| 20 | Final audit and owner handoff | AUD | Planned |

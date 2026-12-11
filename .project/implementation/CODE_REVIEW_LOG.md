@@ -272,3 +272,20 @@ Codex is usage-limited until 2026-12-12 13:40. Re-run when available.
 | Race | Acceptance is single-use under the company lock; tested with 4 concurrent calls | No change |
 | Test hook | `/__e2e/invite` exists only in integration-tagged test servers on loopback, behind the per-run secret | No change |
 | Privileged enrolment | Not prompted after acceptance | KL-68 |
+
+## CL-S5-1: Claude subagent review of S5 Organisation (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex: Codex is usage-limited until 2026-12-12 13:40, so CX-S5-1 is owed. Verdict: approve, with no critical or high findings.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | Two settings saves with the same ETag could both pass the version check (row read without a lock) | Fixed: the save locks the row (`FOR NO KEY UPDATE`). Reproduced first by `TestConcurrentSettingsSaves` (two 200s in round 2) |
+| 2 | Medium | A department whose parent was later deactivated could not be edited: the screen hid the parent and the API refused the unchanged parent | Fixed: the API checks the parent only when it changes (`TestEditUnderAnInactiveParent`); the screen lists the current parent marked "(inactive)" (`structure.test.tsx`) |
+| 3 | Medium | The settings screen checked only minimums; the database holds the approved BR-SEC-001 limits (D6), so in-range-looking values were refused | Fixed: the screen applies the same limits (approved in BR-SEC-001, not new rules), tested |
+| 4 | Medium | A calendar manager without `organization.structure.view` lost branch calendars with no explanation | Fixed: a notice says branch calendars need access to branches (`holidays.test.tsx`) |
+| 5 | Low | `/me/holidays` could follow a future-dated position | Fixed: position must have started (`effective_from <= current_date`) |
+| 6 | Low | Published calendars were read-only in the API only | Fixed: restrictive draft-only policies on `holidays` in 00017; `db/tests/47` adds, renames and removes on a published calendar |
+| 7 | Low | Settings without an ETag stayed on "Loading" | Fixed: error state, tested |
+| 8 | Low | `loadCalendars` loads holidays of all calendars when filtering by year | Accepted: correct, small data; revisit with reports |
+| 9 | Low | Unmapped 22023/23514 give a form-level message | Accepted: the dialog shows the general message |
+| 10 | Test gap | `TestOrganizationSettings` accepts 400 or 422; no cross-company test for holidays and publish | Accepted for now: RLS returns 404 there (reviewer checked the path); tests to add with CX-S5-1 |

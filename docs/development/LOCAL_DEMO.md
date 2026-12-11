@@ -21,7 +21,7 @@ When the banner appears, open <http://localhost:3000> in **Chrome or Edge**. The
 
 | Person | Sign in with | Company |
 | --- | --- | --- |
-| Asha A | `asha@tenant-a.example` or `ATS-000001` | Tenant A Pvt Ltd |
+| Asha A (organisation admin) | `asha@tenant-a.example` or `ATS-000001` | Acubetech Solutions Pvt Ltd (fictional) |
 | Bala B | `bala@tenant-b.example` | Tenant B Pvt Ltd |
 
 The password for both is `Correct-Horse-Battery-9`.
@@ -39,11 +39,17 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - turn on two-step verification with any authenticator app (Google Authenticator, Microsoft Authenticator and others). Type in the key it shows, then save the recovery codes. Sign out and sign in again to see the code step, and "Trust this browser";
   - generate new recovery codes, forget a trusted browser, and remove the authenticator.
 
-Screens for other modules are not built yet; their menu items lead to "not found" pages.
+- **Organisation** (Asha A; the menu's Organisation and Settings items):
+  - branches (Chennai head office, Coimbatore, Bengaluru, Pune), departments with sub-departments, and designations: add, edit, deactivate; a duplicate name or code is refused on its field;
+  - holiday calendars: the 2026 organisation-wide calendar is published (read-only); the 2027 draft takes new holidays and can be published. Start a branch calendar from the "Calendar" choice;
+  - Settings: the security settings (password length, lockout, two-step, sessions) within the approved limits.
+- **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
+
+The demo data is synthetic. The 2026 holiday dates are illustrative, not a government notification. Menu items appear only for screens that are built.
 
 ## How it works
 
-`scripts/demo.mjs` runs the integration test `TestServeDemo` (`apps/api/internal/authn/demo_serve_integration_test.go`). The test copies the synthetic test database (`db/tests/_fixtures.sql`) and gives the fixture users the known password. It serves the real API handlers on `127.0.0.1:3298`, loopback only, and runs the real outbox mailer with a console sender instead of an email provider. The web app forwards `/api/v1/*` to it, as in production (ADR-007).
+`scripts/demo.mjs` runs the integration test `TestServeDemo` (`apps/api/internal/serve/demo_integration_test.go`), which seeds demo organization data (`apps/api/internal/apitest/seed.go`). The test copies the synthetic test database (`db/tests/_fixtures.sql`) and gives the fixture users the known password. It serves the real API handlers on `127.0.0.1:3298`, loopback only, and runs the real outbox mailer with a console sender instead of an email provider. The web app forwards `/api/v1/*` to it, as in production (ADR-007).
 
 All of this is test code: none of it is compiled into the API, so the demo password and keys cannot reach a real deployment.
 

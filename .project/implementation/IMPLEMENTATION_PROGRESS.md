@@ -51,3 +51,11 @@
 
 - The owner approved KL-52 (IMP-057) and then issued the full autonomous product completion directive: every documented module, without phase gates (IMP-058).
 - W9: an invitee opens the emailed link, sees the company and expiry, sets a first password and is signed in (IMP-058). `pnpm demo` prints an invitation link for Chitra C.
+
+## 2026-12-11: unit 2, Organisation (S5)
+
+- An organisation admin manages branches, departments (with sub-departments) and designations, the security settings, and holiday calendars per year (organisation-wide or per branch: draft, add holidays, publish). Employees see their published holidays at `/holidays` (IMP-059).
+- Each company's records stay its own: the database refuses writes without the permission (migration 00017), and the API checks it first.
+- `pnpm demo` now starts with fictional organisation data: Acubetech Solutions Pvt Ltd, four branches, departments, designations and a published 2026 calendar; Asha A is the organisation admin.
+- Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
+- Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
