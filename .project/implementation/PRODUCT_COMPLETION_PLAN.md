@@ -34,7 +34,7 @@ No compliance claim is made without evidence.
 | 7 | Holiday calendars and weekly offs | S8 | Calendars done in unit 2 (IMP-059); weekly offs planned |
 | 8 | Clients, projects, assignments and rates | S11 | Implemented (IMP-064; dashboard and resource planner not built: KL-87) |
 | 9 | Attendance and shifts | S9 | Implemented on provisional rules: check-in, days, corrections; shifts and status rules blocked (IMP-067, KL-93) |
-| 10 | Leave | S10 | Implemented on provisional rules (IMP-066, KL-91) |
+| 10 | Leave | S10 | Implemented on provisional rules (IMP-066, KL-91); team leave for line managers as two lists, without the month calendar (IMP-073, KL-99) |
 | 11 | Timesheets (clients, Jira references, approval) | S12 | Implemented on provisional rules: weeks, entries, copy, submit, approval; deadlines, extra hours and Done % blocked (IMP-068, KL-94) |
 | 12 | Assets | S13 | Implemented on provisional rules: inventory, hand-over and acknowledgement, return, requests to IT; recovery, licences and maintenance blocked (IMP-069, KL-95) |
 | 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Not started. First research, with sources and open conflicts (EPF wage ceiling, PT tables, Income-tax Act 2025 sections), is in `STATUTORY_RESEARCH_2026-12-12.md`; waits for the owner to confirm the figures |
