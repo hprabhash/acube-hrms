@@ -616,3 +616,17 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test e2e/employees-pages.spec.ts e2e/security-page.spec.ts e2e/shell.spec.ts --workers=3` | 78 of 78, then 48 of 48 after the review fixes. Screenshots are in `evidence/s6a/` (`*-my-profile`, `*-my-bank-accounts`) |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 28 of 28, including My profile for an administrator with no employee record; the security journeys open Security directly |
 | Gates | `tsc --noEmit`; `pnpm lint` | Passed |
+
+## S11: clients, projects, assignments and billing rates (IMP-064), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Scope and rate policies, red then green | `bash db/scripts/test.sh` | Red first: without 00022, `db/tests/52` failed ("a client code never changes"), and `db/tests/06` saw tenant A's 2 rates as an ordinary employee. Then all database tests passed. The fingerprint moved to 248 (without the two new functions it equals the previous 246) |
+| API | `go test -tags integration ./internal/projects` | `TestClientsAndProjects`, `TestProjectScope`, `TestAssignments`, `TestBillingRates` pass. The malformed-cursor case was red first (500), then 422 |
+| Full Go suite | `go test -tags integration ./... -count=1` | All packages passed |
+| Contract | `pnpm check-api` | ALL CONTRACT CHECKS PASSED (additive `version`; oasdiff: no breaking change) |
+| Web | `npx vitest run` | 290 of 290. `projects.test.tsx` has 11, including the rates reload, which was red first |
+| Layout and accessibility | `npx playwright test --workers=3` | 210 of 210. Screenshots in `evidence/s11/`: projects, clients, new project, project, assign, my projects |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 30 of 30, including the projects journey (client, project, assignment that requires a billing choice, rate set and read back). It failed first on the rates not reloading; that was fixed |
+| Gates | `go vet -tags integration ./...`; `tsc --noEmit`; `pnpm lint` | Passed |
+

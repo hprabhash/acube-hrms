@@ -1560,7 +1560,8 @@
            "endDate": null,
            "allocationPercent": "50.00",
            "billable": true,
-           "roleOnProject": null
+           "roleOnProject": null,
+           "version": "\"1777593600000000\""
           }
          ],
          "page": {
@@ -5808,7 +5809,8 @@
            "id": "00000000-0000-7000-8000-0000000000a7",
            "code": "CL1",
            "name": "Client one",
-           "status": "active"
+           "status": "active",
+           "version": "\"1777593600000000\""
           }
          ],
          "page": {
@@ -5899,7 +5901,8 @@
          "id": "00000000-0000-7000-8000-0000000000a7",
          "code": "CL1",
          "name": "Client one",
-         "status": "active"
+         "status": "active",
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -5999,7 +6002,8 @@
          "id": "00000000-0000-7000-8000-0000000000a7",
          "code": "CL1",
          "name": "Client one",
-         "status": "active"
+         "status": "active",
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -6127,7 +6131,8 @@
            "estimatedHours": null,
            "startDate": "2026-05-01",
            "endDate": null,
-           "status": "active"
+           "status": "active",
+           "version": "\"1777593600000000\""
           }
          ],
          "page": {
@@ -6235,7 +6240,8 @@
          "estimatedHours": null,
          "startDate": "2026-05-01",
          "endDate": null,
-         "status": "active"
+         "status": "active",
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -6322,7 +6328,8 @@
          "estimatedHours": null,
          "startDate": "2026-05-01",
          "endDate": null,
-         "status": "active"
+         "status": "active",
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -6417,7 +6424,8 @@
          "estimatedHours": null,
          "startDate": "2026-05-01",
          "endDate": null,
-         "status": "on_hold"
+         "status": "on_hold",
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -6531,7 +6539,8 @@
            "endDate": null,
            "allocationPercent": "50.00",
            "billable": true,
-           "roleOnProject": null
+           "roleOnProject": null,
+           "version": "\"1777593600000000\""
           }
          ],
          "page": {
@@ -6642,7 +6651,8 @@
          "endDate": null,
          "allocationPercent": "50.00",
          "billable": true,
-         "roleOnProject": null
+         "roleOnProject": null,
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -6766,7 +6776,8 @@
          "endDate": "2026-12-31",
          "allocationPercent": "50.00",
          "billable": true,
-         "roleOnProject": null
+         "roleOnProject": null,
+         "version": "\"1777593600000000\""
         }
        }
       }
@@ -9346,6 +9357,11 @@
     "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
     "description": "Decimal percentage as a string, to avoid floating point (for example `\"50.00\"`)."
    },
+   "Version": {
+    "type": "string",
+    "maxLength": 100,
+    "description": "The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list."
+   },
    "Assignment": {
     "type": "object",
     "required": [
@@ -9356,7 +9372,8 @@
      "endDate",
      "allocationPercent",
      "billable",
-     "roleOnProject"
+     "roleOnProject",
+     "version"
     ],
     "properties": {
      "id": {
@@ -9410,6 +9427,9 @@
        "string",
        "null"
       ]
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
      }
     }
    },
@@ -9811,11 +9831,6 @@
    "OrgCode": {
     "type": "string",
     "pattern": "^[A-Z0-9][A-Z0-9_-]{0,19}$"
-   },
-   "Version": {
-    "type": "string",
-    "maxLength": 100,
-    "description": "The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list."
    },
    "Branch": {
     "type": "object",
@@ -11287,7 +11302,8 @@
      "id",
      "code",
      "name",
-     "status"
+     "status",
+     "version"
     ],
     "properties": {
      "id": {
@@ -11302,6 +11318,9 @@
      },
      "status": {
       "$ref": "#/components/schemas/ActiveStatus"
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
      }
     }
    },
@@ -11383,7 +11402,8 @@
      "estimatedHours",
      "startDate",
      "endDate",
-     "status"
+     "status",
+     "version"
     ],
     "properties": {
      "id": {
@@ -11458,6 +11478,9 @@
      },
      "status": {
       "$ref": "#/components/schemas/ProjectStatus"
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
      }
     }
    },

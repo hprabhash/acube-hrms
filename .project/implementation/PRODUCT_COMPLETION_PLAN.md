@@ -32,7 +32,7 @@ No compliance claim is made without evidence.
 | 5 | Notifications centre, audit log and export, shell landing with real data | S4, S14 (part) | Planned |
 | 6 | Approval engine: inbox, request detail, decisions | S7 | Planned |
 | 7 | Holiday calendars and weekly offs | S8 | Calendars done in unit 2 (IMP-059); weekly offs planned |
-| 8 | Clients, projects, assignments and rates | S11 | Planned |
+| 8 | Clients, projects, assignments and rates | S11 | Implemented (IMP-064; dashboard and resource planner not built: KL-87) |
 | 9 | Attendance and shifts | S9 | Planned (provisional rules) |
 | 10 | Leave | S10 | Planned (provisional rules) |
 | 11 | Timesheets (clients, Jira references, approval) | S12 | Planned (provisional rules) |

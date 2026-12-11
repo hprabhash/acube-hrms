@@ -10,6 +10,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
 )
 
 // Aliases name the embedded fields; each module's type is called Handlers.
@@ -18,6 +19,7 @@ type (
 	Organization = org.Handlers
 	Access       = access.Handlers
 	Employees    = employees.Handlers
+	Projects     = projects.Handlers
 )
 
 // API is every served operation.
@@ -26,6 +28,7 @@ type API struct {
 	*Organization
 	*Access
 	*Employees
+	*Projects
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -34,5 +37,5 @@ var _ api.StrictServerInterface = (*API)(nil)
 func New(a *authn.Handlers) *API {
 	base := module.Base{Auth: a}
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
-		Employees: &employees.Handlers{Base: base}}
+		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base}}
 }

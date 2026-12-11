@@ -52,6 +52,11 @@ export const SESSIONS = {
       "employees.bank.view",
       "employees.bank.manage",
       "organization.settings.view",
+      "projects.master.manage",
+      "projects.assignments.view",
+      "projects.assignments.manage",
+      "projects.billing.view",
+      "projects.billing.manage",
     ].map(grant),
   },
 };
@@ -130,6 +135,33 @@ const holidays = [
   ["2026-08-15", "Independence Day"],
   ["2026-11-08", "Deepavali"],
 ].map(([date, name], i) => ({ id: id(300 + i), date, name }));
+// Clients & projects (S11), with worst-case names.
+const PROJECT = {
+  id: id(951),
+  code: "NW-PORTAL-REBUILD",
+  name: "Customer self-service portal rebuild for the retail and wholesale divisions",
+  description: "Rebuild of the self-service portal, with order tracking, returns and invoices for every region.",
+  client: { id: id(941), code: "NORTHWIND-GLOBAL-01", name: "Northwind Retail and Wholesale Distribution Private Limited" },
+  manager: { id: id(801), employeeCode: "ATS-000101", displayName: "Karthik Raman" },
+  billable: true,
+  estimatedHours: "2400.00",
+  startDate: "2026-04-01",
+  endDate: null,
+  status: "active",
+  version: '"7"',
+};
+const ASSIGNMENT = {
+  id: id(961),
+  project: { id: id(951), code: "NW-PORTAL-REBUILD", name: PROJECT.name },
+  employee: { id: id(802), employeeCode: "ATS-000291", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+  startDate: "2026-04-01",
+  endDate: null,
+  allocationPercent: "60.00",
+  billable: true,
+  roleOnProject: "Technical lead for payments, invoicing and returns",
+  version: '"8"',
+};
+
 Object.assign(LISTS, {
   "/api/v1/branches": {
     data: [
@@ -236,6 +268,42 @@ Object.assign(LISTS, {
     joiningDate: "2026-09-02",
     exitDate: null,
     hasSignIn: true,
+  },
+  "/api/v1/projects": {
+    data: [
+      PROJECT,
+      { ...PROJECT, id: id(952), code: "INT-HRMS", name: "Internal HR system", billable: false, manager: null, status: "on_hold", estimatedHours: null,
+        client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" } },
+      { ...PROJECT, id: id(953), code: "BP-TRACK", name: "Fleet tracking app", endDate: "2027-03-31", status: "closed" },
+    ],
+    page: { limit: 50, nextCursor: null },
+  },
+  "/api/v1/clients": {
+    data: [
+      { id: id(941), code: "NORTHWIND-GLOBAL-01", name: "Northwind Retail and Wholesale Distribution Private Limited", status: "active", version: '"1"' },
+      { id: id(942), code: "INTERNAL", name: "Acubetech internal", status: "inactive", version: '"1"' },
+    ],
+    page: { limit: 100, nextCursor: null },
+  },
+  [`/api/v1/projects/${id(951)}`]: PROJECT,
+  [`/api/v1/projects/${id(951)}/assignments`]: {
+    data: [ASSIGNMENT, { ...ASSIGNMENT, id: id(962), employee: { id: id(803), employeeCode: "ATS-000103", displayName: "Arjun Subramanian" }, allocationPercent: "100.00", billable: false, roleOnProject: null, endDate: "2027-01-31" }],
+    page: { limit: 100, nextCursor: null },
+  },
+  [`/api/v1/projects/${id(951)}/billing/rates`]: {
+    onDate: "2026-12-11",
+    data: [
+      { assignmentId: id(961), employee: ASSIGNMENT.employee, hourlyRate: { amount: "2400.00", currency: "INR" } },
+      { assignmentId: id(963), employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" }, hourlyRate: null },
+    ],
+  },
+  "/api/v1/me/assignments": {
+    data: [
+      ASSIGNMENT,
+      { ...ASSIGNMENT, id: id(964), project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app" }, allocationPercent: "50.00", roleOnProject: null },
+      { ...ASSIGNMENT, id: id(965), project: { id: id(952), code: "INT-HRMS", name: "Internal HR system" }, startDate: "2025-01-06", endDate: "2025-12-31", billable: false },
+    ],
+    page: { limit: 100, nextCursor: null },
   },
   "/api/v1/me/profile": {
     user: { id: id(901), email: "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },

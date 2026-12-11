@@ -44,6 +44,7 @@ export function RecordEditor<T>({
   save,
   onSaved,
   conflictMessages = {},
+  codeTaken,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -58,6 +59,8 @@ export function RecordEditor<T>({
   onSaved: (saved: T) => void;
   /** Messages for conflicts that belong to the whole record, by code. */
   conflictMessages?: Record<string, string>;
+  /** The message for a duplicate code, when the record is not a branch. */
+  codeTaken?: string;
 }) {
   const [values, setValues] = useState<Values>(initial);
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
@@ -97,7 +100,7 @@ export function RecordEditor<T>({
       return;
     }
     if (r.kind === "conflict") {
-      const known = CONFLICTS[r.code ?? ""];
+      const known = r.code === "duplicate_code" && codeTaken ? codeTaken : CONFLICTS[r.code ?? ""];
       if (known || r.code === undefined) setErrors({ [conflictField]: known ?? CONFLICTS.duplicate });
       else setProblem(conflictMessages[r.code] ?? CONFLICTS.duplicate!);
       return;

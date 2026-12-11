@@ -365,3 +365,23 @@ The verdict was approve, with no critical or high findings. The reviewer found n
 | 2 | Low | A person with no linked record sees "No bank account on record" on Bank & IDs | Accepted: Overview explains the missing link. Wording only |
 | 3 | Low | The tab links had no visible focus ring and could clip it | Fixed: focus-visible ring and room for it |
 | 4 | Low | "Bank & IDs" promises identifiers that are not shown | Fixed: the tab says statutory IDs are not shown yet (the label is the design's, 01-11-c1) |
+
+## CL-S11-1: Claude subagent review of S11 clients and projects (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex. CX-S11-1 is owed.
+
+The verdict was approve, with no critical or high findings. The reviewer checked that:
+- scope and tenant isolation hold (the restrictive policies are AND-ed with the tenant policy);
+- no response carries rates, and rate reads and writes need all-scope billing access in both the API and the database;
+- concurrent rate setting serialises on the assignment lock;
+- keyset pagination is consistent;
+- only the seven approved audit names are used.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | A cursor that decodes but carries a bad id (or a bad date for a date sort) reached SQL and answered 500 | Fixed: the cursor id must be a UUID and a date-sort key an ISO date (422 `/cursor`). Red first: `TestClientsAndProjects` got 500 |
+| 2 | Low | Turning an assignment or project non-billable leaves its rates in place; the rate history still shows them | Accepted as an open business question (KL-89); no rule invented. Rates in force are listed only for billable work, so nothing non-billable earns |
+| 3 | Low | Assignments are accepted on closed projects, before the project starts, and for people who have left | Accepted as an open business question (KL-89) |
+| 4 | Low | `listMyAssignments` has no permission check | No change: the contract's permission is `own` (any signed-in user), and the query reads only the caller's linked record |
+
+During the real-API journey, a defect in the rates section was found and fixed: it did not reload after an assignment was added. A red-first unit test now covers it (projects.test.tsx, "reloads the rates after an assignment changes").

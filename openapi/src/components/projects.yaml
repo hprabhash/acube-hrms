@@ -3,7 +3,7 @@
 # endpoints only (BR-PRJ-001).
 Client:
   type: object
-  required: [id, code, name, status]
+  required: [id, code, name, status, version]
   properties:
     id:
       type: string
@@ -14,6 +14,8 @@ Client:
       type: string
     status:
       $ref: "./common.yaml#/schemas/ActiveStatus"
+    version:
+      $ref: "./common.yaml#/schemas/Version"
 ClientCreate:
   type: object
   additionalProperties: false
@@ -65,6 +67,7 @@ Project:
       startDate,
       endDate,
       status,
+      version,
     ]
   properties:
     id:
@@ -105,6 +108,8 @@ Project:
       format: date
     status:
       $ref: "#/ProjectStatus"
+    version:
+      $ref: "./common.yaml#/schemas/Version"
 ProjectCreate:
   type: object
   additionalProperties: false
@@ -185,6 +190,7 @@ Assignment:
       allocationPercent,
       billable,
       roleOnProject,
+      version,
     ]
   properties:
     id:
@@ -217,6 +223,8 @@ Assignment:
       description: Per-assignment billability (BR-PRJ-001).
     roleOnProject:
       type: [string, "null"]
+    version:
+      $ref: "./common.yaml#/schemas/Version"
 AssignmentCreate:
   type: object
   additionalProperties: false

@@ -1819,6 +1819,7 @@ export type components = {
             readonly roleOnProject: string | null;
             /** Format: date */
             readonly startDate: string;
+            readonly version: components["schemas"]["Version"];
         };
         /** @description One employee cannot have overlapping assignments on the same project. */
         readonly AssignmentCreate: {
@@ -1956,6 +1957,7 @@ export type components = {
             readonly id: string;
             readonly name: string;
             readonly status: components["schemas"]["ActiveStatus"];
+            readonly version: components["schemas"]["Version"];
         };
         readonly ClientCreate: {
             readonly code: components["schemas"]["OrgCode"];
@@ -2517,6 +2519,7 @@ export type components = {
             /** Format: date */
             readonly startDate: string;
             readonly status: components["schemas"]["ProjectStatus"];
+            readonly version: components["schemas"]["Version"];
         };
         readonly ProjectCreate: {
             /**
@@ -3995,7 +3998,8 @@ export interface operations {
                      *           "id": "00000000-0000-7000-8000-0000000000a7",
                      *           "code": "CL1",
                      *           "name": "Client one",
-                     *           "status": "active"
+                     *           "status": "active",
+                     *           "version": "\"1777593600000000\""
                      *         }
                      *       ],
                      *       "page": {
@@ -4049,7 +4053,8 @@ export interface operations {
                      *       "id": "00000000-0000-7000-8000-0000000000a7",
                      *       "code": "CL1",
                      *       "name": "Client one",
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Client"];
@@ -4099,7 +4104,8 @@ export interface operations {
                      *       "id": "00000000-0000-7000-8000-0000000000a7",
                      *       "code": "CL1",
                      *       "name": "Client one",
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Client"];
@@ -5444,7 +5450,8 @@ export interface operations {
                      *           "endDate": null,
                      *           "allocationPercent": "50.00",
                      *           "billable": true,
-                     *           "roleOnProject": null
+                     *           "roleOnProject": null,
+                     *           "version": "\"1777593600000000\""
                      *         }
                      *       ],
                      *       "page": {
@@ -6848,7 +6855,8 @@ export interface operations {
                      *           "estimatedHours": null,
                      *           "startDate": "2026-05-01",
                      *           "endDate": null,
-                     *           "status": "active"
+                     *           "status": "active",
+                     *           "version": "\"1777593600000000\""
                      *         }
                      *       ],
                      *       "page": {
@@ -6917,7 +6925,8 @@ export interface operations {
                      *       "estimatedHours": null,
                      *       "startDate": "2026-05-01",
                      *       "endDate": null,
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Project"];
@@ -6966,7 +6975,8 @@ export interface operations {
                      *       "estimatedHours": null,
                      *       "startDate": "2026-05-01",
                      *       "endDate": null,
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Project"];
@@ -7026,7 +7036,8 @@ export interface operations {
                      *       "estimatedHours": null,
                      *       "startDate": "2026-05-01",
                      *       "endDate": null,
-                     *       "status": "on_hold"
+                     *       "status": "on_hold",
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Project"];
@@ -7087,7 +7098,8 @@ export interface operations {
                      *           "endDate": null,
                      *           "allocationPercent": "50.00",
                      *           "billable": true,
-                     *           "roleOnProject": null
+                     *           "roleOnProject": null,
+                     *           "version": "\"1777593600000000\""
                      *         }
                      *       ],
                      *       "page": {
@@ -7159,7 +7171,8 @@ export interface operations {
                      *       "endDate": null,
                      *       "allocationPercent": "50.00",
                      *       "billable": true,
-                     *       "roleOnProject": null
+                     *       "roleOnProject": null,
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Assignment"];
@@ -7223,7 +7236,8 @@ export interface operations {
                      *       "endDate": "2026-12-31",
                      *       "allocationPercent": "50.00",
                      *       "billable": true,
-                     *       "roleOnProject": null
+                     *       "roleOnProject": null,
+                     *       "version": "\"1777593600000000\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Assignment"];

@@ -40,12 +40,12 @@ test("an employee sees the employee portal only", async ({ page }, info) => {
     fullPage: true,
   });
   const nav = await openMenu(page);
-  for (const label of ["Dashboard", "Holidays", "My profile"])
+  for (const label of ["Dashboard", "My projects", "Holidays", "My profile"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
-  // Items whose page is not built yet stay hidden (KL-69).
-  await expect(nav.getByRole("link", { name: "My projects" })).toHaveCount(0);
+  // Items whose page is not built yet stay hidden (KL-69); Projects needs a grant.
+  await expect(nav.getByRole("link", { name: "Projects", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -69,12 +69,12 @@ test("an administrator's menu is the union of their grants", async ({
   const nav = await openMenu(page);
   for (const label of ["Organisation", "Administration"])
     await expect(nav.getByText(label, { exact: true })).toBeVisible();
-  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees"])
+  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
   // Granted, but their pages are not built yet, so hidden until they are (KL-69).
-  for (const label of ["Approvals", "Projects", "Audit log"])
+  for (const label of ["Approvals", "Audit log"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toHaveCount(0);

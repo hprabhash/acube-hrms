@@ -54,6 +54,8 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - open a person, for example Divya Natarajan: details, contact, manager and position history. Edit details, or Change position from a later date; an earlier date is refused;
   - Bank accounts: add one (type the number twice; try IFSC `HDFC0001234`). Only the last four digits are shown afterwards;
   - Send invitation: the demo's console mailer prints the link in the `pnpm demo` terminal. A person without a work email is refused until one is added.
+- **Clients & projects** (Asha, with project and billing access): Projects lists three demo projects; open one to see its assignments and, with billing access, the rate in force today ("No rate: earns nothing" flags billable work without one). Add clients, projects, assignments and rates; codes are unique.
+- **My projects** (any user with an employee record): your own assignments, current and past.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 

@@ -1113,3 +1113,33 @@ Serves `getMyProfile` and `listMyBankAccounts` (PORT-002, HR-009; permission `se
 1. **Own bank accounts in the database (migration 00021).** 00020's restrictive read policy gains one case: the account belongs to the employee linked to the bound user. Writes are unchanged: people do not add or change their own accounts. `db/tests/51` was red first: before 00021 the own account was hidden. A colleague's account stays hidden, and an unbound caller sees nothing. No function changes, so the catalogue fingerprint is unchanged. DEFAULT.
 2. **Read-only.** Self-service edits and bank changes wait for BR-APR-001 (HR-008, contract descriptions), so each tab says to ask HR. A person with no linked employee record sees their account email and an explanation. The record view shows only the directory fields the contract returns (`EmployeeSummary`): name, status, position, manager, work email and ID. DEFAULT.
 3. **Tabs.** A shared header (`MyProfileHeader`) links Overview (`/me/profile`), Bank & IDs (`/me/profile/bank`) and Security. The layout and real-API specs that relied on the old redirect now open Security directly. Statutory identifiers come with payroll (KL-82). DEFAULT.
+
+## IMP-064 — S11: clients, projects, assignments and billing rates (2026-12-11); DEFAULT and INTERPRETATION
+
+Serves the 15 operations of `projects.yaml`, `billing.yaml` and `listMyAssignments` (PRJ-001 to PRJ-004, PRJ-007 with BR-PRJ-001). The web gains Clients & projects (`/projects`, with a projects tab and a clients tab), a project page (`/projects/{id}`) with its assignments and billing rates, and My projects (`/me/projects`).
+
+1. **Scope (INTERPRETATION, DEFAULT).**
+   - The contract's scopes are `project` and `all`, and `team` for reading assignments. A grant has only branches and no scope of its own (KL-80).
+   - So a grant for all branches is all scope, and a grant limited to branches is project scope. Project scope covers the projects whose manager is the caller's own employee record.
+   - Team scope for reading assignments covers the caller's direct reports in the position in effect today.
+   - Clients and billing rates need all scope.
+   - A project outside the caller's scope answers 404. Creating or reassigning a project that would leave the caller's scope answers 403.
+2. **In the database (migration 00022).**
+   - Two definer functions are added, `app.bound_user_all_scope(code)` and `app.bound_user_covers_project(code, manager)`. Both are false when unbound.
+   - Restrictive policies scope the inserts and updates of clients, projects and assignments, and every read and write of `project_assignment_rates`. Rates are visible only to all-scope holders of `projects.billing.view` or `projects.billing.manage`.
+   - Column-level UPDATE grants keep codes, client, project, employee, start dates and rate amounts fixed. Nothing is deleted.
+   - `db/tests/52` was red first. `db/tests/06` now expects an ordinary employee to see no rates (the owner still sees them).
+   - Reads of clients, projects and assignments stay company-wide in the database (internal data, no money). The API narrows them by scope.
+3. **Contract change (additive, the S5 precedent).** `Client`, `Project` and `Assignment` carry `version`, the same value as their ETag. Lists have no ETags, and clients and assignments have no single-record GET, so a screen could not otherwise send `If-Match`. oasdiff reports no breaking change.
+4. **Rates.**
+   - Setting a rate locks the assignment and ends the open rate on the new rate's start date.
+   - A start on or before the open rate's start is a 409 `overlapping_rate`, and so is an overlap with later rates (the exclusion constraint).
+   - Non-billable work is a 409 `not_billable`.
+   - The currency is any ISO 4217 code, as in the contract. The web pre-fills INR (DEFAULT, a convenience; nothing restricts it).
+5. **Other defaults.**
+   - A new project needs an active client.
+   - Allocation is above 0 and up to 100 per assignment, and is not limited across projects (contract). My projects warns when today's total is over 100%.
+   - Assignments have no billable default: the dialog makes you choose (BR-PRJ-001).
+   - Hours logged and project budgets against hours wait for timesheets (S12).
+   - The project manager dashboard (PRJ-005) and resource planner (PRJ-006) are not built (KL-87).
+6. **Demo.** There are three clients, three projects (Karthik Raman manages two), seven assignments and four illustrative rates. The journeys' administrator and the demo's Asha hold every project and billing code, for all branches.

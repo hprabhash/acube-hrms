@@ -110,7 +110,7 @@ SELECT pg_temp.assert_eq(
   -- 00009 D7f: app_request_email_confirmation, app_confirm_email, app_request_email_change and
   -- app_confirm_email_change added.
   -- 00009 D8b: admin_request_company_suspension and admin_cancel_company_suspension_request added.
-  'admin_approve_account_action,admin_approve_role_change,admin_approve_role_grant,admin_cancel_account_action,admin_cancel_company_suspension_request,admin_cancel_role_change,admin_cancel_role_grant,admin_cancel_second_admin_request,admin_grant_user_role,admin_issue_invitation,admin_link_employee_user,admin_reject_account_action,admin_reject_role_change,admin_reject_role_grant,admin_request_account_action,admin_request_company_suspension,admin_request_role_change,admin_request_second_admin,admin_revoke_invitation,admin_revoke_user_role,admin_revoke_user_sessions,admin_set_user_status,app_cancel_clearance_attempt,app_change_employee_position,app_change_password,app_confirm_email,app_confirm_email_change,app_confirm_totp_enrolment,app_create_branch,app_create_employee,app_forget_trusted_device,app_link_google,app_regenerate_recovery_codes,app_remove_totp,app_request_email_change,app_request_email_confirmation,app_revoke_my_session,app_rotate_session,app_sign_out,app_start_totp_enrolment,app_touch_session,app_update_branch,app_update_employee,bind_session,bound_user_covers_employee,current_binding,current_tenant_id,current_user_covers_employee,current_user_covers_user,current_user_has_permission,current_user_id,issue_job_token,permission_catalogue,users_with_two_step',
+  'admin_approve_account_action,admin_approve_role_change,admin_approve_role_grant,admin_cancel_account_action,admin_cancel_company_suspension_request,admin_cancel_role_change,admin_cancel_role_grant,admin_cancel_second_admin_request,admin_grant_user_role,admin_issue_invitation,admin_link_employee_user,admin_reject_account_action,admin_reject_role_change,admin_reject_role_grant,admin_request_account_action,admin_request_company_suspension,admin_request_role_change,admin_request_second_admin,admin_revoke_invitation,admin_revoke_user_role,admin_revoke_user_sessions,admin_set_user_status,app_cancel_clearance_attempt,app_change_employee_position,app_change_password,app_confirm_email,app_confirm_email_change,app_confirm_totp_enrolment,app_create_branch,app_create_employee,app_forget_trusted_device,app_link_google,app_regenerate_recovery_codes,app_remove_totp,app_request_email_change,app_request_email_confirmation,app_revoke_my_session,app_rotate_session,app_sign_out,app_start_totp_enrolment,app_touch_session,app_update_branch,app_update_employee,bind_session,bound_user_all_scope,bound_user_covers_employee,bound_user_covers_project,current_binding,current_tenant_id,current_user_covers_employee,current_user_covers_user,current_user_has_permission,current_user_id,issue_job_token,permission_catalogue,users_with_two_step',
   -- 00012 (P09, IMP-046): issue_job_token added.
   -- 00018 (S3, IMP-060): current_user_covers_user, permission_catalogue and users_with_two_step added.
   -- 00019 (S6a, IMP-061): current_user_covers_employee added.
@@ -232,7 +232,10 @@ SELECT pg_temp.assert_eq(
   -- 00020 (S6b, IMP-062): +2 definer functions, EXECUTE for acube_app: admin_link_employee_user(uuid,
   -- uuid) and bound_user_covers_employee(text, uuid). Verified: without the two, the fingerprint
   -- equals the previous value 244 9c8f158236258f1516232ae929ae9553.
-  '246 4ed14c8f85908305c78a2827c2a134e5', 'app function catalogue fingerprint');
+  -- 00022 (S11, IMP-064): +2 definer functions, EXECUTE for acube_app: bound_user_all_scope(text)
+  -- and bound_user_covers_project(text, uuid). Verified: without the two, the fingerprint equals
+  -- the previous value 246 4ed14c8f85908305c78a2827c2a134e5.
+  '248 78ae2982257804ac05366bb657088456', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

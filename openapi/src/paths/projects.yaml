@@ -65,6 +65,7 @@ _clientA: &clientA
   code: CL1
   name: Client one
   status: active
+  version: '"1777593600000000"'
 _projectA: &projectA
   id: 00000000-0000-7000-8000-0000000000a8
   code: P1
@@ -78,6 +79,7 @@ _projectA: &projectA
   startDate: "2026-05-01"
   endDate: null
   status: active
+  version: '"1777593600000000"'
 _assignmentA: &assignmentA
   id: 00000000-0000-7000-8000-0000000000a9
   project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: P }
@@ -92,6 +94,7 @@ _assignmentA: &assignmentA
   allocationPercent: "50.00"
   billable: true
   roleOnProject: null
+  version: '"1777593600000000"'
 _projectParam: &projectParam
   - name: projectId
     in: path

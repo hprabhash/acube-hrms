@@ -42,6 +42,35 @@ func SeedDemo(e *Env) {
 	    ('2026-11-08', 'Deepavali'), ('2026-12-25', 'Christmas')) h(d, n)`, TenantA)
 	e.Exec(`INSERT INTO holiday_calendars (tenant_id, year) VALUES ($1, 2027)`, TenantA)
 	seedDemoPeople(e)
+	seedDemoProjects(e)
+}
+
+// seedDemoProjects adds fictional clients, projects, assignments and billing rates (S11), so
+// Projects, My projects and billing have something to show. Karthik Raman (ATS-000101)
+// manages two projects. Rates are illustrative demo numbers, not real prices.
+func seedDemoProjects(e *Env) {
+	e.T.Helper()
+	e.Exec(`INSERT INTO clients (id, tenant_id, code, name, status) VALUES
+	    ('00000000-0000-7000-8000-0000000e0001', $1, 'NORTHWIND', 'Northwind Retail', 'active'),
+	    ('00000000-0000-7000-8000-0000000e0002', $1, 'BLUEPEAK', 'Bluepeak Logistics', 'active'),
+	    ('00000000-0000-7000-8000-0000000e0003', $1, 'INTERNAL', 'Acubetech internal', 'active')`, TenantA)
+	e.Exec(`INSERT INTO projects (id, tenant_id, client_id, code, name, description, manager_employee_id, billable, estimated_hours, start_date, end_date, status) VALUES
+	    ('00000000-0000-7000-8000-0000000e0101', $1, '00000000-0000-7000-8000-0000000e0001', 'NW-PORTAL', 'Customer portal rebuild', 'Rebuild of the self-service portal.', '00000000-0000-7000-8000-0000000d0101', true, 2400, '2026-04-01', NULL, 'active'),
+	    ('00000000-0000-7000-8000-0000000e0102', $1, '00000000-0000-7000-8000-0000000e0002', 'BP-TRACK', 'Fleet tracking app', NULL, '00000000-0000-7000-8000-0000000d0101', true, 1200, '2026-07-01', '2027-03-31', 'active'),
+	    ('00000000-0000-7000-8000-0000000e0103', $1, '00000000-0000-7000-8000-0000000e0003', 'INT-HRMS', 'Internal HR system', NULL, NULL, false, NULL, '2026-01-05', NULL, 'on_hold')`, TenantA)
+	e.Exec(`INSERT INTO project_assignments (id, tenant_id, project_id, employee_id, start_date, end_date, allocation_percent, billable, role_on_project) VALUES
+	    ('00000000-0000-7000-8000-0000000e0201', $1, '00000000-0000-7000-8000-0000000e0101', '00000000-0000-7000-8000-0000000d0102', '2026-04-01', NULL, 60, true, 'Tech lead'),
+	    ('00000000-0000-7000-8000-0000000e0202', $1, '00000000-0000-7000-8000-0000000e0101', '00000000-0000-7000-8000-0000000d0103', '2026-04-01', NULL, 100, true, 'Developer'),
+	    ('00000000-0000-7000-8000-0000000e0203', $1, '00000000-0000-7000-8000-0000000e0101', '00000000-0000-7000-8000-0000000d0104', '2026-05-15', NULL, 50, true, 'QA'),
+	    ('00000000-0000-7000-8000-0000000e0204', $1, '00000000-0000-7000-8000-0000000e0102', '00000000-0000-7000-8000-0000000d0105', '2026-07-01', NULL, 80, true, 'Developer'),
+	    ('00000000-0000-7000-8000-0000000e0205', $1, '00000000-0000-7000-8000-0000000e0102', '00000000-0000-7000-8000-0000000d0102', '2026-07-01', NULL, 40, true, 'Reviewer'),
+	    ('00000000-0000-7000-8000-0000000e0206', $1, '00000000-0000-7000-8000-0000000e0103', '00000000-0000-7000-8000-0000000d0112', '2026-01-05', NULL, 30, false, NULL),
+	    ('00000000-0000-7000-8000-0000000e0207', $1, '00000000-0000-7000-8000-0000000e0103', '00000000-0000-7000-8000-0000000000a5', '2026-01-05', NULL, 20, false, 'Product owner')`, TenantA)
+	e.Exec(`INSERT INTO project_assignment_rates (tenant_id, project_assignment_id, effective_from, effective_to, hourly_rate, currency) VALUES
+	    ($1, '00000000-0000-7000-8000-0000000e0201', '2026-04-01', '2026-10-01', 2200, 'INR'),
+	    ($1, '00000000-0000-7000-8000-0000000e0201', '2026-10-01', NULL, 2400, 'INR'),
+	    ($1, '00000000-0000-7000-8000-0000000e0202', '2026-04-01', NULL, 1600, 'INR'),
+	    ($1, '00000000-0000-7000-8000-0000000e0204', '2026-07-01', NULL, 1800, 'INR')`, TenantA)
 }
 
 // seedDemoPeople adds twelve fictional employees to the demo company, with positions across
@@ -92,6 +121,11 @@ var AccessAdminCodes = []string{"users.view", "users.manage", "access.roles.view
 var EmployeeAdminCodes = []string{"employees.directory.view", "employees.records.view", "employees.records.manage",
 	"employees.invitations.create", "employees.bank.view", "employees.bank.manage"}
 
+// ProjectAdminCodes are the client, project, assignment and billing permissions of the
+// journeys' administrator and the demo's Asha (S11), for all branches (all scope).
+var ProjectAdminCodes = []string{"projects.master.view", "projects.master.manage", "projects.assignments.view",
+	"projects.assignments.manage", "projects.billing.view", "projects.billing.manage"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -117,7 +151,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...)
+	codes := append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

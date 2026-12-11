@@ -763,6 +763,9 @@ type Assignment struct {
 	} `json:"project"`
 	RoleOnProject *string            `json:"roleOnProject"`
 	StartDate     openapi_types.Date `json:"startDate"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
 }
 
 // AssignmentCreate One employee cannot have overlapping assignments on the same project.
@@ -921,6 +924,9 @@ type Client struct {
 	Id     openapi_types.UUID `json:"id"`
 	Name   string             `json:"name"`
 	Status ActiveStatus       `json:"status"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
 }
 
 // ClientCreate defines model for ClientCreate.
@@ -1595,6 +1601,9 @@ type Project struct {
 
 	// Status Approved by the owner on 2026-12-05.
 	Status ProjectStatus `json:"status"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
 }
 
 // ProjectCreate defines model for ProjectCreate.

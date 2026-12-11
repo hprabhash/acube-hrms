@@ -60,6 +60,12 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-11: unit 8, clients and projects (S11)
+
+- Administrators add clients and projects, assign people (billable or not, by choice) and set hourly billing rates by date. Project managers with a branch-limited grant see and change only their own projects (IMP-064).
+- Rates are shown only to people with billing access for all branches. Work without a rate is flagged "No rate: earns nothing".
+- Everyone sees their own assignments under My projects. Hours appear once timesheets arrive.
+
 ## 2026-12-11: unit 4c, My profile (S6c)
 
 - Everyone sees their own record (position, manager, ID, work email) and their own bank accounts, masked, under My profile. Security moved under the same tabs (IMP-063).

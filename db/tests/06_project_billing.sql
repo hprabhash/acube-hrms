@@ -56,8 +56,12 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM project_assignment_rates), 0::big
 COMMIT;
 BEGIN; SET LOCAL ROLE acube_app;
 SELECT pg_temp.assert_true(EXISTS (SELECT 1 FROM app.bind_session(repeat('a', 64))), 'bind tenant A');
-SELECT pg_temp.assert_eq((SELECT count(*) FROM project_assignment_rates), 2::bigint, 'tenant A rates');
+-- 00022 (IMP-064): rates are read only by all-scope billing holders, so Asha now sees none
+-- (db/tests/52); the owner still sees both of tenant A's.
+SELECT pg_temp.assert_eq((SELECT count(*) FROM project_assignment_rates), 0::bigint, 'tenant A rates without billing permission');
 COMMIT;
+
+SELECT pg_temp.assert_eq((SELECT count(*) FROM project_assignment_rates WHERE tenant_id = '00000000-0000-7000-8000-00000000000a'), 2::bigint, 'tenant A rates (owner)');
 
 -- Ordinary project tables carry no money columns: rates live only in project_assignment_rates.
 SELECT pg_temp.assert_eq(

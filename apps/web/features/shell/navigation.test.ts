@@ -107,7 +107,8 @@ describe("buildMenu", () => {
     expect(hrefs).toEqual(["/", "/admin/settings"]);
     // The default is the routes built today.
     const built = buildMenu(every).flatMap((s) => s.items.map((i) => i.href));
-    expect(built).not.toContain("/me/projects");
+    expect(built).not.toContain("/team/approvals");
+    expect(built).toContain("/me/projects");
     expect(built).toContain("/organisation/structure");
   });
 });

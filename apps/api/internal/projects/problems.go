@@ -1,0 +1,22 @@
+package projects
+
+import "net/http"
+
+// Each operation writes a refusal as a problem.
+func (x problem) VisitListClientsResponse(w http.ResponseWriter) error            { return x.Write(w) }
+func (x problem) VisitCreateClientResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitUpdateClientResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitListProjectsResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitCreateProjectResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitGetProjectResponse(w http.ResponseWriter) error             { return x.Write(w) }
+func (x problem) VisitUpdateProjectResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitListProjectAssignmentsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitCreateAssignmentResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitUpdateAssignmentResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitListMyAssignmentsResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitListProjectRatesOnResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListAssignmentRatesResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitSetAssignmentRateResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitListAssignmentsWithoutRateResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

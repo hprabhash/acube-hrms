@@ -418,6 +418,7 @@ me-assignments:
                   allocationPercent: "50.00"
                   billable: true
                   roleOnProject: null
+                  version: '"1777593600000000"'
               page: { limit: 25, nextCursor: null }
 
 me-holidays:
