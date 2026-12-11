@@ -40,6 +40,8 @@ tags:
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Timesheets
     description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
+  - name: Assets
+    description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -217,6 +219,26 @@ paths:
     $ref: paths/timesheets.yaml#/timesheets
   /timesheets/{weekId}:
     $ref: paths/timesheets.yaml#/timesheet-week
+  /me/assets:
+    $ref: paths/assets.yaml#/me-assets
+  /me/asset-custody/{custodyId}/acknowledge:
+    $ref: paths/assets.yaml#/me-asset-acknowledge
+  /me/asset-requests:
+    $ref: paths/assets.yaml#/me-asset-requests
+  /me/asset-requests/{requestId}/cancel:
+    $ref: paths/assets.yaml#/me-asset-request-cancel
+  /assets:
+    $ref: paths/assets.yaml#/assets
+  /assets/{assetId}:
+    $ref: paths/assets.yaml#/asset
+  /assets/{assetId}/assign:
+    $ref: paths/assets.yaml#/asset-assign
+  /assets/{assetId}/return:
+    $ref: paths/assets.yaml#/asset-return
+  /asset-requests:
+    $ref: paths/assets.yaml#/asset-requests
+  /asset-requests/{requestId}/advance:
+    $ref: paths/assets.yaml#/asset-request-advance
   /clients:
     $ref: paths/projects.yaml#/clients
   /clients/{clientId}:
@@ -427,6 +449,16 @@ x-acube-permission-catalogue:
       description: "See others' timesheets (IMP-068, provisional name).",
       matrix: "Timesheets (V a)",
     }
+  assets.view:
+    {
+      description: "See the asset inventory, handovers and requests to IT, all branches (IMP-069, provisional name).",
+      matrix: "Asset inventory, custody, maintenance (V a); Assets: own and requests (V for hr)",
+    }
+  assets.manage:
+    {
+      description: "Keep the asset inventory, hand devices over, record returns and move requests to IT, all branches (IMP-069, provisional name).",
+      matrix: "Asset inventory, custody, maintenance (V C E a)",
+    }
   leave.manage:
     {
       description: "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
@@ -487,10 +519,8 @@ x-acube-reserved-modules:
       decision: BR-TIM-001 (needs approved timesheet hours),
     }
   - {
-      module: Assets,
-      custody,
-      licences and maintenance,
-      requirements: AST,
+      module: "Asset recovery for loss or damage, licences, vendors, maintenance, help desk and an approval chain for requests (inventory, custody with acknowledgement and IT-staged requests are built on provisional rules, IMP-069)",
+      requirements: AST-005; AST-006; AST-007,
       decision: BR-AST-001; BR-APR-001,
     }
   - {

@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import { expectClean, signInAs } from "./checks";
+
+// My assets, the asset inventory, a device and asset requests at every size and theme
+// (11-01 to 11-04): layout and accessibility over e2e/mock-api.mjs data with a long model
+// name, long request details and every status. Behaviour runs against the real API in
+// e2e/real-api/assets.spec.ts.
+const EVIDENCE = "../../.project/implementation/evidence/s13";
+
+test("my assets", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-employee");
+  await page.goto("/me/assets");
+  const main = page.getByRole("main");
+  const devices = main.getByRole("list", { name: "Your devices" });
+  await expect(devices).toContainText("Lenovo ThinkPad T14 Gen 4", {
+    timeout: 15_000,
+  });
+  await expect(
+    devices.getByRole("button", { name: /^Acknowledge Lenovo/ }),
+  ).toBeVisible();
+  await expect(main.getByRole("table", { name: "My requests" })).toContainText(
+    "USB-C hub",
+  );
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-my-assets.png`,
+    fullPage: true,
+  });
+  await main
+    .getByRole("button", { name: "Report a problem with LAP-0101" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Ask IT" });
+  await expect(dialog.getByLabel(/^Device/)).toHaveValue(/.+/);
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-ask-it.png`,
+  });
+});
+
+test("asset inventory and a device", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/assets");
+  const main = page.getByRole("main");
+  const table = main.getByRole("table", { name: "Devices" });
+  await expect(table).toContainText("Dell Vostro 3500", { timeout: 15_000 });
+  await expect(table).toContainText("₹98,500");
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-inventory.png`,
+    fullPage: true,
+  });
+  await main.getByRole("button", { name: "Add device" }).click();
+  await expect(page.getByRole("dialog", { name: "Add device" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-add-device.png`,
+  });
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Cancel" })
+    .click();
+  await table.getByRole("link", { name: "Lenovo ThinkPad T14 Gen 4" }).click();
+  const handovers = main.getByRole("table", { name: "Handovers" });
+  await expect(handovers).toContainText("Scratched lid", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-device.png`,
+    fullPage: true,
+  });
+  await main.getByRole("button", { name: "Record return" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Record the return of LAP-0101" }),
+  ).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-return.png`,
+  });
+});
+
+test("asset requests", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/assets/requests");
+  const main = page.getByRole("main");
+  const table = main.getByRole("table", { name: "Requests to IT" });
+  await expect(table).toContainText("The battery drains", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-requests.png`,
+    fullPage: true,
+  });
+  await table
+    .getByRole("button", {
+      name: /^Reject: Arjun Subramanian's repair request/,
+    })
+    .first()
+    .click();
+  await expect(page.getByRole("dialog")).toContainText("Reason");
+  await expectClean(page);
+  await page.screenshot({
+    path: `${EVIDENCE}/${info.project.name}-reject.png`,
+  });
+});

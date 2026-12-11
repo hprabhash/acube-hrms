@@ -92,10 +92,10 @@ TIME-005,TIME,Timesheet approval,Proposed,"Implemented, tested","decideApprovalS
 TIME-006,TIME,Daily hour limit and deadlines,Blocked,Blocked (business rules),,,,
 TIME-007,TIME,Done percentage,Proposed,Not started,,,,
 TIME-008,TIME,Copy last week,Proposed,"Implemented, tested",copyPreviousTimesheetWeek,S12 IMP-068,TestCopyLastWeek; timesheets.test,"Only into an empty week; actual hours start at 0"
-AST-001,AST,Asset inventory,Proposed,Not started,,,,
-AST-002,AST,Asset requests,Proposed,Not started,,,,
-AST-003,AST,Assignment with acknowledgement,Proposed,Not started,,,,
-AST-004,AST,Transfer and return,Proposed,Not started,,,,
+AST-001,AST,Asset inventory,Proposed,"Implemented, tested","listAssets, createAsset, getAsset, replaceAsset; /assets, /assets/{id}",S13 IMP-069,TestInventory; db/tests/57; assets.test; assets-pages.spec; real-api/assets.spec,"All-branch codes only (KL-95)"
+AST-002,AST,Asset requests,Proposed,"Implemented, tested","listMyAssetRequests, createAssetRequest, cancelMyAssetRequest, listAssetRequests, advanceAssetRequest; /me/assets, /assets/requests",S13 IMP-069,TestRequests; db/tests/57; assets.test; real-api/assets.spec,"IT stages only; no approval chain (X-27, KL-95)"
+AST-003,AST,Assignment with acknowledgement,Proposed,"Implemented, tested","assignAsset, listMyAssets, acknowledgeMyAsset",S13 IMP-069,TestCustody; db/tests/57; assets.test; real-api/assets.spec,No acknowledgement document
+AST-004,AST,Transfer and return,Proposed,"Implemented, tested",returnAsset (a transfer is a return then a hand-over),S13 IMP-069,TestCustody; db/tests/57; assets.test; real-api/assets.spec,"No one-step transfer (KL-95)"
 AST-005,AST,Loss and damage recovery,Blocked,Blocked (business rules),,,,
 AST-006,AST,Maintenance,Proposed,Not started,,,,
 AST-007,AST,"Accessories, consumables and components",Proposed,Not started,,,,

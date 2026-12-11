@@ -34,6 +34,8 @@ tags:
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Timesheets
     description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
+  - name: Assets
+    description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -6008,6 +6010,944 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/assets:
+    get:
+      operationId: listMyAssets
+      tags:
+        - Assets
+      summary: My devices
+      description: The devices the caller holds now, with their handover and acknowledgement. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Devices.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAssetList"
+              example:
+                data:
+                  - custodyId: 00000000-0000-7000-8000-0000000000fb
+                    asset:
+                      id: 00000000-0000-7000-8000-0000000000fa
+                      tag: LAP-0042
+                      category: laptop
+                      name: Lenovo ThinkPad T14 Gen 4
+                      serialNumber: PF3XK2LM
+                      purchaseDate: "2025-04-01"
+                      purchaseValue: "98000.00"
+                      vendor: Redington
+                      warrantyEnd: "2028-03-31"
+                      status: assigned
+                      notes: null
+                      holder:
+                        id: 00000000-0000-7000-8000-0000000000a5
+                        employeeCode: ATS-000001
+                        displayName: Asha A
+                      updatedAt: "2026-12-01T05:30:00Z"
+                    assignedOn: "2026-12-01"
+                    conditionOut: new
+                    acknowledgedAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/asset-custody/{custodyId}/acknowledge:
+    parameters:
+      - name: custodyId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: acknowledgeMyAsset
+      tags:
+        - Assets
+      summary: Acknowledge a device
+      description: The holder confirms they received the device; the time is the server's. Once only (409 already_acknowledged).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset.acknowledged
+      responses:
+        "200":
+          description: Acknowledged.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyAsset"
+              example:
+                custodyId: 00000000-0000-7000-8000-0000000000fb
+                asset:
+                  id: 00000000-0000-7000-8000-0000000000fa
+                  tag: LAP-0042
+                  category: laptop
+                  name: Lenovo ThinkPad T14 Gen 4
+                  serialNumber: PF3XK2LM
+                  purchaseDate: "2025-04-01"
+                  purchaseValue: "98000.00"
+                  vendor: Redington
+                  warrantyEnd: "2028-03-31"
+                  status: assigned
+                  notes: null
+                  holder:
+                    id: 00000000-0000-7000-8000-0000000000a5
+                    employeeCode: ATS-000001
+                    displayName: Asha A
+                  updatedAt: "2026-12-01T05:30:00Z"
+                assignedOn: "2026-12-01"
+                conditionOut: new
+                acknowledgedAt: "2026-12-01T06:10:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/asset-requests:
+    get:
+      operationId: listMyAssetRequests
+      tags:
+        - Assets
+      summary: My requests to IT
+      description: Newest first.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequestPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000fc
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    kind: repair
+                    asset:
+                      id: 00000000-0000-7000-8000-0000000000fa
+                      tag: LAP-0042
+                      name: Lenovo ThinkPad T14 Gen 4
+                      category: laptop
+                    details: Two keys stick on the keyboard
+                    urgency: normal
+                    status: submitted
+                    resolutionNote: null
+                    createdAt: "2026-12-08T04:00:00Z"
+                    updatedAt: "2026-12-08T04:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAssetRequest
+      tags:
+        - Assets
+      summary: Ask IT for something
+      description: A new item, or a repair, replacement or return of a device the caller holds (422 /assetId not_held). IT moves it through its stages.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset_request.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetRequestWrite"
+            example:
+              kind: repair
+              assetId: 00000000-0000-7000-8000-0000000000fa
+              details: Two keys stick on the keyboard
+              urgency: normal
+      responses:
+        "201":
+          description: Sent to IT.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fc
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                kind: repair
+                asset:
+                  id: 00000000-0000-7000-8000-0000000000fa
+                  tag: LAP-0042
+                  name: Lenovo ThinkPad T14 Gen 4
+                  category: laptop
+                details: Two keys stick on the keyboard
+                urgency: normal
+                status: submitted
+                resolutionNote: null
+                createdAt: "2026-12-08T04:00:00Z"
+                updatedAt: "2026-12-08T04:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/asset-requests/{requestId}/cancel:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelMyAssetRequest
+      tags:
+        - Assets
+      summary: Cancel my request
+      description: Only while it is submitted (409 not_cancellable).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset_request.cancelled
+      responses:
+        "200":
+          description: Cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fc
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                kind: repair
+                asset:
+                  id: 00000000-0000-7000-8000-0000000000fa
+                  tag: LAP-0042
+                  name: Lenovo ThinkPad T14 Gen 4
+                  category: laptop
+                details: Two keys stick on the keyboard
+                urgency: normal
+                status: cancelled
+                resolutionNote: null
+                createdAt: "2026-12-08T04:00:00Z"
+                updatedAt: "2026-12-08T04:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assets:
+    get:
+      operationId: listAssets
+      tags:
+        - Assets
+      summary: Asset inventory
+      description: Devices by tag. Filter by status, category, or text in the tag, name, serial number or holder's name.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssetStatus"
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssetCategory"
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Devices.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000fa
+                    tag: LAP-0042
+                    category: laptop
+                    name: Lenovo ThinkPad T14 Gen 4
+                    serialNumber: PF3XK2LM
+                    purchaseDate: "2025-04-01"
+                    purchaseValue: "98000.00"
+                    vendor: Redington
+                    warrantyEnd: "2028-03-31"
+                    status: assigned
+                    notes: null
+                    holder:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    updatedAt: "2026-12-01T05:30:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAsset
+      tags:
+        - Assets
+      summary: Add a device
+      description: A new device, in stock. The tag is unique in the company (409 tag_taken).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a").
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetWrite"
+            example:
+              tag: LAP-0042
+              category: laptop
+              name: Lenovo ThinkPad T14 Gen 4
+              serialNumber: PF3XK2LM
+              purchaseDate: "2025-04-01"
+              purchaseValue: "98000.00"
+              vendor: Redington
+              warrantyEnd: "2028-03-31"
+      responses:
+        "201":
+          description: Added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                tag: LAP-0042
+                category: laptop
+                name: Lenovo ThinkPad T14 Gen 4
+                serialNumber: PF3XK2LM
+                purchaseDate: "2025-04-01"
+                purchaseValue: "98000.00"
+                vendor: Redington
+                warrantyEnd: "2028-03-31"
+                status: in_stock
+                notes: null
+                holder: null
+                updatedAt: "2026-12-01T05:30:00Z"
+                custody: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assets/{assetId}:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getAsset
+      tags:
+        - Assets
+      summary: A device and its handovers
+      description: The device, who holds it, and every handover and return, newest first.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The device.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                tag: LAP-0042
+                category: laptop
+                name: Lenovo ThinkPad T14 Gen 4
+                serialNumber: PF3XK2LM
+                purchaseDate: "2025-04-01"
+                purchaseValue: "98000.00"
+                vendor: Redington
+                warrantyEnd: "2028-03-31"
+                status: assigned
+                notes: null
+                holder:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                updatedAt: "2026-12-01T05:30:00Z"
+                custody:
+                  - id: 00000000-0000-7000-8000-0000000000fb
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    conditionOut: new
+                    acknowledgedAt: "2026-12-01T06:10:00Z"
+                    returnedOn: null
+                    conditionIn: null
+                    returnNote: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: replaceAsset
+      tags:
+        - Assets
+      summary: Change a device's details
+      description: Replaces the details. The status changes only while nobody holds it (409 asset_assigned).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a").
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset.updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetWrite"
+            example:
+              tag: LAP-0042
+              category: laptop
+              name: Lenovo ThinkPad T14 Gen 4
+              serialNumber: PF3XK2LM
+              purchaseDate: "2025-04-01"
+              purchaseValue: "98000.00"
+              vendor: Redington
+              warrantyEnd: "2028-03-31"
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                tag: LAP-0042
+                category: laptop
+                name: Lenovo ThinkPad T14 Gen 4
+                serialNumber: PF3XK2LM
+                purchaseDate: "2025-04-01"
+                purchaseValue: "98000.00"
+                vendor: Redington
+                warrantyEnd: "2028-03-31"
+                status: assigned
+                notes: null
+                holder:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                updatedAt: "2026-12-01T05:30:00Z"
+                custody:
+                  - id: 00000000-0000-7000-8000-0000000000fb
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    conditionOut: new
+                    acknowledgedAt: "2026-12-01T06:10:00Z"
+                    returnedOn: null
+                    conditionIn: null
+                    returnNote: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assets/{assetId}/assign:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: assignAsset
+      tags:
+        - Assets
+      summary: Hand a device over
+      description: Hands a device in stock (409 not_in_stock) to an employee, who then acknowledges it. The date is not in the future nor before their joining date (422). Nobody hands a device to themselves (422 /employeeId self).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a").
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset.assigned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetAssign"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+              assignedOn: "2026-12-01"
+              condition: new
+      responses:
+        "200":
+          description: Handed over.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                tag: LAP-0042
+                category: laptop
+                name: Lenovo ThinkPad T14 Gen 4
+                serialNumber: PF3XK2LM
+                purchaseDate: "2025-04-01"
+                purchaseValue: "98000.00"
+                vendor: Redington
+                warrantyEnd: "2028-03-31"
+                status: assigned
+                notes: null
+                holder:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                updatedAt: "2026-12-01T05:30:00Z"
+                custody:
+                  - id: 00000000-0000-7000-8000-0000000000fb
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    conditionOut: new
+                    acknowledgedAt: "2026-12-01T06:10:00Z"
+                    returnedOn: null
+                    conditionIn: null
+                    returnNote: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assets/{assetId}/return:
+    parameters:
+      - name: assetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: returnAsset
+      tags:
+        - Assets
+      summary: Record a return
+      description: Closes the open handover (409 not_assigned) on a date from the handover to today, with the condition, and sets what happens to the device next.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a").
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset.returned
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetReturn"
+            example:
+              returnedOn: "2026-12-10"
+              condition: good
+              note: null
+              nextStatus: in_stock
+      responses:
+        "200":
+          description: Returned.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetDetail"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fa
+                tag: LAP-0042
+                category: laptop
+                name: Lenovo ThinkPad T14 Gen 4
+                serialNumber: PF3XK2LM
+                purchaseDate: "2025-04-01"
+                purchaseValue: "98000.00"
+                vendor: Redington
+                warrantyEnd: "2028-03-31"
+                status: assigned
+                notes: null
+                holder:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                updatedAt: "2026-12-01T05:30:00Z"
+                custody:
+                  - id: 00000000-0000-7000-8000-0000000000fb
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    assignedOn: "2026-12-01"
+                    conditionOut: new
+                    acknowledgedAt: "2026-12-01T06:10:00Z"
+                    returnedOn: null
+                    conditionIn: null
+                    returnNote: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /asset-requests:
+    get:
+      operationId: listAssetRequests
+      tags:
+        - Assets
+      summary: Requests to IT
+      description: Everyone's requests, newest first, by status.
+      x-acube-authorization:
+        permission: assets.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssetRequestStatus"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Requests.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequestPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000fc
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    kind: repair
+                    asset:
+                      id: 00000000-0000-7000-8000-0000000000fa
+                      tag: LAP-0042
+                      name: Lenovo ThinkPad T14 Gen 4
+                      category: laptop
+                    details: Two keys stick on the keyboard
+                    urgency: normal
+                    status: submitted
+                    resolutionNote: null
+                    createdAt: "2026-12-08T04:00:00Z"
+                    updatedAt: "2026-12-08T04:00:00Z"
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /asset-requests/{requestId}/advance:
+    parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: advanceAssetRequest
+      tags:
+        - Assets
+      summary: Move a request to its next stage
+      description: submitted → approved or rejected (with a note); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed. Another move is a 409 bad_stage. Nobody moves their own request (404).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: assets.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "a").
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: asset_request.advanced
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AssetRequestAdvance"
+            example:
+              status: approved
+              note: Booked with the vendor
+      responses:
+        "200":
+          description: Moved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssetRequest"
+              example:
+                id: 00000000-0000-7000-8000-0000000000fc
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                kind: repair
+                asset:
+                  id: 00000000-0000-7000-8000-0000000000fa
+                  tag: LAP-0042
+                  name: Lenovo ThinkPad T14 Gen 4
+                  category: laptop
+                details: Two keys stick on the keyboard
+                urgency: normal
+                status: approved
+                resolutionNote: Booked with the vendor
+                createdAt: "2026-12-08T04:00:00Z"
+                updatedAt: "2026-12-08T04:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /clients:
     get:
       operationId: listClients
@@ -10677,6 +11617,433 @@ components:
           $ref: "#/components/schemas/QuarterHours"
         actualHours:
           $ref: "#/components/schemas/QuarterHours"
+    AssetTag:
+      type: string
+      pattern: ^[A-Z0-9][A-Z0-9-]{1,19}$
+      description: The label on the device, like LAP-0042. Unique in the company.
+    AssetCategory:
+      type: string
+      enum:
+        - laptop
+        - desktop
+        - monitor
+        - phone
+        - tablet
+        - accessory
+        - other
+    AssetStatus:
+      type: string
+      enum:
+        - in_stock
+        - assigned
+        - in_repair
+        - retired
+      description: assigned is set by a handover and cleared by a return; the others are chosen by IT.
+    Asset:
+      type: object
+      required:
+        - id
+        - tag
+        - category
+        - name
+        - serialNumber
+        - purchaseDate
+        - purchaseValue
+        - vendor
+        - warrantyEnd
+        - status
+        - notes
+        - holder
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        tag:
+          $ref: "#/components/schemas/AssetTag"
+        category:
+          $ref: "#/components/schemas/AssetCategory"
+        name:
+          type: string
+        serialNumber:
+          type:
+            - string
+            - "null"
+        purchaseDate:
+          type:
+            - string
+            - "null"
+          format: date
+        purchaseValue:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{1,10}(\.\d{1,2})?$
+          description: Rupees, exact decimal as a string.
+        vendor:
+          type:
+            - string
+            - "null"
+        warrantyEnd:
+          type:
+            - string
+            - "null"
+          format: date
+        status:
+          $ref: "#/components/schemas/AssetStatus"
+        notes:
+          type:
+            - string
+            - "null"
+        holder:
+          description: Who holds it now; null when nobody does.
+          oneOf:
+            - $ref: "#/components/schemas/PersonRef"
+            - type: "null"
+        updatedAt:
+          type: string
+          format: date-time
+    HandoverCondition:
+      type: string
+      enum:
+        - new
+        - good
+        - fair
+        - damaged
+    MyAsset:
+      type: object
+      required:
+        - custodyId
+        - asset
+        - assignedOn
+        - conditionOut
+        - acknowledgedAt
+      properties:
+        custodyId:
+          type: string
+          format: uuid
+        asset:
+          $ref: "#/components/schemas/Asset"
+        assignedOn:
+          type: string
+          format: date
+        conditionOut:
+          $ref: "#/components/schemas/HandoverCondition"
+        acknowledgedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    MyAssetList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyAsset"
+    AssetRequestKind:
+      type: string
+      enum:
+        - new_item
+        - repair
+        - replacement
+        - return
+    AssetRef:
+      type: object
+      required:
+        - id
+        - tag
+        - name
+        - category
+      properties:
+        id:
+          type: string
+          format: uuid
+        tag:
+          type: string
+        name:
+          type: string
+        category:
+          $ref: "#/components/schemas/AssetCategory"
+    Urgency:
+      type: string
+      enum:
+        - low
+        - normal
+        - high
+    AssetRequestStatus:
+      type: string
+      enum:
+        - submitted
+        - approved
+        - rejected
+        - with_vendor
+        - ready
+        - closed
+        - cancelled
+      description: submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
+    AssetRequest:
+      type: object
+      required:
+        - id
+        - employee
+        - kind
+        - asset
+        - details
+        - urgency
+        - status
+        - resolutionNote
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        kind:
+          $ref: "#/components/schemas/AssetRequestKind"
+        asset:
+          oneOf:
+            - $ref: "#/components/schemas/AssetRef"
+            - type: "null"
+        details:
+          type: string
+        urgency:
+          $ref: "#/components/schemas/Urgency"
+        status:
+          $ref: "#/components/schemas/AssetRequestStatus"
+        resolutionNote:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    AssetRequestPage:
+      type: object
+      required:
+        - data
+        - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/AssetRequest"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    AssetRequestWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+        - details
+      properties:
+        kind:
+          $ref: "#/components/schemas/AssetRequestKind"
+        assetId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: A device the caller holds; required except for new_item, which has none.
+        details:
+          type: string
+          minLength: 1
+          maxLength: 1000
+        urgency:
+          $ref: "#/components/schemas/Urgency"
+    AssetPage:
+      type: object
+      required:
+        - data
+        - page
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Asset"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+    AssetWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - tag
+        - category
+        - name
+      properties:
+        tag:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9-]{1,19}$
+          description: Stored in capitals, like LAP-0042. Unique in the company (409 tag_taken).
+        category:
+          $ref: "#/components/schemas/AssetCategory"
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        serialNumber:
+          type:
+            - string
+            - "null"
+          maxLength: 60
+        purchaseDate:
+          type:
+            - string
+            - "null"
+          format: date
+        purchaseValue:
+          type:
+            - string
+            - "null"
+          pattern: ^\d{1,10}(\.\d{1,2})?$
+        vendor:
+          type:
+            - string
+            - "null"
+          maxLength: 120
+        warrantyEnd:
+          type:
+            - string
+            - "null"
+          format: date
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        status:
+          type: string
+          enum:
+            - in_stock
+            - in_repair
+            - retired
+          description: Only when nobody holds the device (409 asset_assigned otherwise). Left out, it is unchanged; a new device starts in stock.
+    ReturnCondition:
+      type: string
+      enum:
+        - good
+        - fair
+        - damaged
+        - lost
+    AssetCustody:
+      type: object
+      required:
+        - id
+        - employee
+        - assignedOn
+        - conditionOut
+        - acknowledgedAt
+        - returnedOn
+        - conditionIn
+        - returnNote
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        assignedOn:
+          type: string
+          format: date
+        conditionOut:
+          $ref: "#/components/schemas/HandoverCondition"
+        acknowledgedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        returnedOn:
+          type:
+            - string
+            - "null"
+          format: date
+        conditionIn:
+          oneOf:
+            - $ref: "#/components/schemas/ReturnCondition"
+            - type: "null"
+        returnNote:
+          type:
+            - string
+            - "null"
+    AssetDetail:
+      allOf:
+        - $ref: "#/components/schemas/Asset"
+        - type: object
+          required:
+            - custody
+          properties:
+            custody:
+              type: array
+              description: Handovers, newest first.
+              items:
+                $ref: "#/components/schemas/AssetCustody"
+    AssetAssign:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+        - assignedOn
+        - condition
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        assignedOn:
+          type: string
+          format: date
+        condition:
+          $ref: "#/components/schemas/HandoverCondition"
+    AssetReturn:
+      type: object
+      additionalProperties: false
+      required:
+        - returnedOn
+        - condition
+        - nextStatus
+      properties:
+        returnedOn:
+          type: string
+          format: date
+        condition:
+          $ref: "#/components/schemas/ReturnCondition"
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+        nextStatus:
+          type: string
+          enum:
+            - in_stock
+            - in_repair
+            - retired
+    AssetRequestAdvance:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - approved
+            - rejected
+            - with_vendor
+            - ready
+            - closed
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
+          description: Shown to the requester. Required to reject.
     Client:
       type: object
       required:
@@ -11741,6 +13108,12 @@ x-acube-permission-catalogue:
   timesheets.view:
     description: See others' timesheets (IMP-068, provisional name).
     matrix: Timesheets (V a)
+  assets.view:
+    description: See the asset inventory, handovers and requests to IT, all branches (IMP-069, provisional name).
+    matrix: "Asset inventory, custody, maintenance (V a); Assets: own and requests (V for hr)"
+  assets.manage:
+    description: Keep the asset inventory, hand devices over, record returns and move requests to IT, all branches (IMP-069, provisional name).
+    matrix: Asset inventory, custody, maintenance (V C E a)
   leave.manage:
     description: Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).
     matrix: "Leave policy (E); Leave and WFH (E: balance adjust)"
@@ -11792,10 +13165,8 @@ x-acube-reserved-modules:
   - module: Project income
     requirements: PRJ-008
     decision: BR-TIM-001 (needs approved timesheet hours)
-  - module: Assets
-    custody: null
-    licences and maintenance: null
-    requirements: AST
+  - module: Asset recovery for loss or damage, licences, vendors, maintenance, help desk and an approval chain for requests (inventory, custody with acknowledgement and IT-staged requests are built on provisional rules, IMP-069)
+    requirements: AST-005; AST-006; AST-007
     decision: BR-AST-001; BR-APR-001
   - module: Payroll and statutory
     requirements: PAY

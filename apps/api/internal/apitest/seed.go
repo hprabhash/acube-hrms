@@ -47,6 +47,51 @@ func SeedDemo(e *Env) {
 	seedDemoLeave(e)
 	seedDemoAttendance(e)
 	seedDemoTimesheets(e)
+	seedDemoAssets(e)
+}
+
+// seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),
+// Arjun (a laptop not yet acknowledged and a monitor), Meena and Farhan; some in stock, one in
+// repair after Meena returned it damaged, one retired; and requests to IT at each stage.
+// Models, values and vendors are illustrative. Synthetic data only.
+func seedDemoAssets(e *Env) {
+	e.T.Helper()
+	e.Exec(`INSERT INTO assets (id, tenant_id, tag, category, name, serial_number, purchase_date, purchase_value, vendor, warranty_end, notes) VALUES
+	    ('00000000-0000-7000-8000-0000000f0501', $1, 'LAP-0101', 'laptop', 'Lenovo ThinkPad T14 Gen 4', 'PF4A1B2C', '2025-06-10', 98500, 'Redington', '2028-06-09', NULL),
+	    ('00000000-0000-7000-8000-0000000f0502', $1, 'LAP-0102', 'laptop', 'Dell Latitude 5440', 'DL5440X91', '2024-02-15', 84000, 'Dell India', '2027-02-14', NULL),
+	    ('00000000-0000-7000-8000-0000000f0503', $1, 'LAP-0103', 'laptop', 'Apple MacBook Air 13 (M2)', 'C02MBA2207', '2024-09-01', 114900, 'Imagine Store', '2025-08-31', 'Design team device'),
+	    ('00000000-0000-7000-8000-0000000f0504', $1, 'MON-0201', 'monitor', 'Dell P2422H 24-inch', 'CN0P24H33', '2025-01-20', 16500, 'Dell India', '2028-01-19', NULL),
+	    ('00000000-0000-7000-8000-0000000f0505', $1, 'PHN-0301', 'phone', 'Samsung Galaxy A54', 'R58T90QWE', '2025-03-05', 38999, 'Samsung Store', '2026-03-04', 'Sales on-call phone'),
+	    ('00000000-0000-7000-8000-0000000f0506', $1, 'LAP-0104', 'laptop', 'HP EliteBook 840 G10', '5CG3401ZX', '2025-11-03', 102000, 'HP World', '2028-11-02', NULL),
+	    ('00000000-0000-7000-8000-0000000f0507', $1, 'LAP-0105', 'laptop', 'Lenovo ThinkPad E14', 'PF2Z9Y8X', '2023-07-12', 62000, 'Redington', '2026-07-11', NULL),
+	    ('00000000-0000-7000-8000-0000000f0508', $1, 'ACC-0401', 'accessory', 'Logitech MX Keys keyboard', NULL, '2025-08-18', 10995, 'Amazon Business', NULL, NULL),
+	    ('00000000-0000-7000-8000-0000000f0509', $1, 'LAP-0090', 'laptop', 'Dell Vostro 3500', 'DV3500K7', '2020-10-01', 52000, 'Dell India', '2023-09-30', 'Battery swollen; disposed through the e-waste vendor')`, TenantA)
+	// Handovers: (asset, employee, assigned, condition, acknowledged, returned, condition back, note).
+	e.Exec(`INSERT INTO asset_custody (tenant_id, asset_id, employee_id, assigned_on, condition_out) VALUES
+	    ($1, '00000000-0000-7000-8000-0000000f0501', '00000000-0000-7000-8000-0000000000a5', '2026-01-05', 'new'),
+	    ($1, '00000000-0000-7000-8000-0000000f0502', '00000000-0000-7000-8000-0000000d0103', '2026-12-01', 'good'),
+	    ($1, '00000000-0000-7000-8000-0000000f0503', '00000000-0000-7000-8000-0000000d0104', '2026-03-02', 'good'),
+	    ($1, '00000000-0000-7000-8000-0000000f0504', '00000000-0000-7000-8000-0000000d0103', '2026-04-15', 'new'),
+	    ($1, '00000000-0000-7000-8000-0000000f0505', '00000000-0000-7000-8000-0000000d0109', '2026-05-04', 'good'),
+	    ($1, '00000000-0000-7000-8000-0000000f0507', '00000000-0000-7000-8000-0000000d0104', '2025-09-01', 'fair')`, TenantA)
+	// Past acknowledgements and a past return, written by the owner connection (no bound user),
+	// which the custody guard lets record history.
+	e.Exec(`UPDATE asset_custody SET acknowledged_at = assigned_on + time '10:00' WHERE tenant_id = $1 AND asset_id <> '00000000-0000-7000-8000-0000000f0502'`, TenantA)
+	e.Exec(`UPDATE asset_custody SET returned_on = '2026-03-02', condition_in = 'damaged', return_note = 'Hinge cracked; sent for repair'
+	         WHERE tenant_id = $1 AND asset_id = '00000000-0000-7000-8000-0000000f0507'`, TenantA)
+	e.Exec(`UPDATE assets a SET status = CASE WHEN a.tag = 'LAP-0105' THEN 'in_repair' WHEN a.tag = 'LAP-0090' THEN 'retired'
+	         WHEN EXISTS (SELECT 1 FROM asset_custody c WHERE c.asset_id = a.id AND c.returned_on IS NULL) THEN 'assigned' ELSE 'in_stock' END
+	         WHERE a.tenant_id = $1`, TenantA)
+	// Requests: (id, employee, kind, asset, details, urgency); stages applied below.
+	e.Exec(`INSERT INTO asset_requests (id, tenant_id, employee_id, kind, asset_id, details, urgency, created_at) VALUES
+	    ('00000000-0000-7000-8000-0000000f0601', $1, '00000000-0000-7000-8000-0000000d0103', 'repair', '00000000-0000-7000-8000-0000000f0502', 'The battery drains in about two hours, even on light work', 'high', now() - interval '1 day'),
+	    ('00000000-0000-7000-8000-0000000f0602', $1, '00000000-0000-7000-8000-0000000d0104', 'new_item', NULL, 'A USB-C hub with HDMI for client demos', 'normal', now() - interval '4 days'),
+	    ('00000000-0000-7000-8000-0000000f0603', $1, '00000000-0000-7000-8000-0000000d0109', 'replacement', '00000000-0000-7000-8000-0000000f0505', 'The screen cracked after a fall; touch works only on the left half', 'high', now() - interval '6 days'),
+	    ('00000000-0000-7000-8000-0000000f0604', $1, '00000000-0000-7000-8000-0000000000a5', 'new_item', NULL, 'A second monitor for code reviews', 'low', now() - interval '20 days')`, TenantA)
+	e.Exec(`UPDATE asset_requests SET status = 'approved', resolution_note = 'Ordered; arriving this week' WHERE id IN ('00000000-0000-7000-8000-0000000f0602', '00000000-0000-7000-8000-0000000f0603', '00000000-0000-7000-8000-0000000f0604')`)
+	e.Exec(`UPDATE asset_requests SET status = 'with_vendor', resolution_note = 'With the Samsung service centre, Anna Nagar' WHERE id = '00000000-0000-7000-8000-0000000f0603'`)
+	e.Exec(`UPDATE asset_requests SET status = 'ready', resolution_note = 'Collect from the IT desk' WHERE id = '00000000-0000-7000-8000-0000000f0604'`)
+	e.Exec(`UPDATE asset_requests SET status = 'closed', resolution_note = 'Collected' WHERE id = '00000000-0000-7000-8000-0000000f0604'`)
 }
 
 // seedDemoTimesheets adds timesheet weeks (S12, IMP-068) relative to today: Asha's last week
@@ -318,6 +363,10 @@ var AttendanceCodes = []string{"attendance.view", "attendance.manage"}
 // timesheets (S12), for all branches.
 var TimesheetCodes = []string{"timesheets.view"}
 
+// AssetCodes let the journeys' administrator and the demo's Asha keep the asset inventory
+// (S13), for all branches.
+var AssetCodes = []string{"assets.view", "assets.manage"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -328,14 +377,29 @@ var TimesheetCodes = []string{"timesheets.view"}
 // refused (delegation_last_admin). Synthetic data only.
 func SeedBrowser(e *Env) {
 	e.T.Helper()
-	for _, t := range []struct{ tenant, email, name, colleague string }{
-		{TenantA, "orgadmin@tenant-a.example", "Org Admin A", "chitra@tenant-a.example"},
-		{TenantB, "orgadmin@tenant-b.example", "Org Admin B", "chitra@tenant-b.example"},
+	for _, t := range []struct{ tenant, email, name, colleague, holder, code, ids string }{
+		{TenantA, "orgadmin@tenant-a.example", "Org Admin A", "chitra@tenant-a.example", "devi@tenant-a.example", "ATS-000900", "a"},
+		{TenantB, "orgadmin@tenant-b.example", "Org Admin B", "chitra@tenant-b.example", "devi@tenant-b.example", "TBX-000900", "b"},
 	} {
 		e.DefaultRoles(t.tenant)
 		e.owner(t.tenant, strings.Replace(t.email, "orgadmin@", "owner@", 1))
 		e.accessAdmin(e.User(t.tenant, t.email, t.name))
 		e.GrantRoleKey(e.User(t.tenant, t.colleague, "Chitra C"), "employee")
+		// An IT administrator for the asset journey (S13): the it_admin role, and the directory
+		// to choose whom to hand a device to. A separate account keeps each identifier under
+		// the sign-in limit (10 in 15 minutes) across the journeys.
+		it := e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "it@", 1), "Ravi IT")
+		e.GrantRoleKey(it, "it_admin")
+		e.Grant(it, "employees.directory.view")
+		// The asset journey's device holder: an employee of their own, so the journey adds no
+		// sign-ins to the accounts the other journeys use.
+		devi := e.User(t.tenant, t.holder, "Devi D")
+		e.GrantRoleKey(devi, "employee")
+		f := "00000000-0000-7000-8000-0000000000" + t.ids
+		e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+		  VALUES ($1, $2, $3, 'Devi', 'D', $4, '2026-01-05', 'active') RETURNING id)
+		  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+		  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, t.tenant, devi, t.code, t.holder, f+"2", f+"3", f+"4")
 	}
 }
 
@@ -343,7 +407,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...), TimesheetCodes...)
+	codes := append(append(append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...), TimesheetCodes...), AssetCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

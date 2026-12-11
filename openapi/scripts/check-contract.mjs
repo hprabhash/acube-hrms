@@ -39,8 +39,6 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 // this list on 2026-12-11: the owner's autonomy directive authorizes it on provisional,
 // recorded rules (IMP-066), and attendance and timesheets the same day (IMP-067, IMP-068).
 const RESERVED_SEGMENTS = [
-  "assets",
-  "asset",
   "payroll",
   "payslips",
   "salary",

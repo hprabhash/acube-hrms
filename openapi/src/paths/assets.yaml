@@ -1,0 +1,540 @@
+# Assets (AST; S13, IMP-069): the caller's devices and acknowledgements, requests to IT, and
+# IT's inventory, handovers, returns and request stages. Provisional (BR-AST-001 option A;
+# X-27 open: no approval chain, IT moves requests itself).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  assetId: &assetId
+    name: assetId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  requestId_: &requestIdParam
+    name: requestId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  custodyId: &custodyId
+    name: custodyId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own devices and requests; another person's IDs return 404.
+_view: &view
+  permission: assets.view
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "a"); assets.manage also reads.
+_manage: &manage
+  permission: assets.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "a").
+
+_person: &person { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+_asset: &asset
+  id: 00000000-0000-7000-8000-0000000000fa
+  tag: LAP-0042
+  category: laptop
+  name: Lenovo ThinkPad T14 Gen 4
+  serialNumber: PF3XK2LM
+  purchaseDate: "2025-04-01"
+  purchaseValue: "98000.00"
+  vendor: Redington
+  warrantyEnd: "2028-03-31"
+  status: assigned
+  notes: null
+  holder: *person
+  updatedAt: "2026-12-01T05:30:00Z"
+_custody: &custody
+  id: 00000000-0000-7000-8000-0000000000fb
+  employee: *person
+  assignedOn: "2026-12-01"
+  conditionOut: new
+  acknowledgedAt: "2026-12-01T06:10:00Z"
+  returnedOn: null
+  conditionIn: null
+  returnNote: null
+_detail: &detail
+  <<: *asset
+  custody: [*custody]
+_myAsset: &myAsset
+  custodyId: 00000000-0000-7000-8000-0000000000fb
+  asset: *asset
+  assignedOn: "2026-12-01"
+  conditionOut: new
+  acknowledgedAt: null
+_request: &request
+  id: 00000000-0000-7000-8000-0000000000fc
+  employee: *person
+  kind: repair
+  asset: { id: 00000000-0000-7000-8000-0000000000fa, tag: LAP-0042, name: Lenovo ThinkPad T14 Gen 4, category: laptop }
+  details: Two keys stick on the keyboard
+  urgency: normal
+  status: submitted
+  resolutionNote: null
+  createdAt: "2026-12-08T04:00:00Z"
+  updatedAt: "2026-12-08T04:00:00Z"
+_assetWrite: &assetWrite
+  tag: LAP-0042
+  category: laptop
+  name: Lenovo ThinkPad T14 Gen 4
+  serialNumber: PF3XK2LM
+  purchaseDate: "2025-04-01"
+  purchaseValue: "98000.00"
+  vendor: Redington
+  warrantyEnd: "2028-03-31"
+
+me-assets:
+  get:
+    operationId: listMyAssets
+    tags: [Assets]
+    summary: My devices
+    description: The devices the caller holds now, with their handover and acknowledgement. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Devices.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/MyAssetList"
+            example: { data: [*myAsset] }
+      "409": *r409
+
+me-asset-acknowledge:
+  parameters:
+    - *custodyId
+  post:
+    operationId: acknowledgeMyAsset
+    tags: [Assets]
+    summary: Acknowledge a device
+    description: The holder confirms they received the device; the time is the server's. Once only (409 already_acknowledged).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.acknowledged
+    responses:
+      <<: *self
+      "200":
+        description: Acknowledged.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/MyAsset"
+            example: { <<: *myAsset, acknowledgedAt: "2026-12-01T06:10:00Z" }
+      "404": *r404
+      "409": *r409
+
+me-asset-requests:
+  get:
+    operationId: listMyAssetRequests
+    tags: [Assets]
+    summary: My requests to IT
+    description: Newest first.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - *cursor
+      - *limit
+    responses:
+      <<: *self
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequestPage"
+            example: { data: [*request], page: { limit: 25, nextCursor: null } }
+      "409": *r409
+      "422": *r422
+  post:
+    operationId: createAssetRequest
+    tags: [Assets]
+    summary: Ask IT for something
+    description: >-
+      A new item, or a repair, replacement or return of a device the caller holds (422
+      /assetId not_held). IT moves it through its stages.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetRequestWrite"
+          example: { kind: repair, assetId: 00000000-0000-7000-8000-0000000000fa, details: Two keys stick on the keyboard, urgency: normal }
+    responses:
+      <<: *self
+      "201":
+        description: Sent to IT.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequest"
+            example: *request
+      "409": *r409
+      "422": *r422
+
+me-asset-request-cancel:
+  parameters:
+    - *requestIdParam
+  post:
+    operationId: cancelMyAssetRequest
+    tags: [Assets]
+    summary: Cancel my request
+    description: Only while it is submitted (409 not_cancellable).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.cancelled
+    responses:
+      <<: *self
+      "200":
+        description: Cancelled.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequest"
+            example: { <<: *request, status: cancelled }
+      "404": *r404
+      "409": *r409
+
+assets:
+  get:
+    operationId: listAssets
+    tags: [Assets]
+    summary: Asset inventory
+    description: Devices by tag. Filter by status, category, or text in the tag, name, serial number or holder's name.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/assets.yaml#/AssetStatus"
+      - name: category
+        in: query
+        schema:
+          $ref: "../components/assets.yaml#/AssetCategory"
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Devices.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetPage"
+            example: { data: [*asset], page: { limit: 25, nextCursor: null } }
+      "422": *r422
+  post:
+    operationId: createAsset
+    tags: [Assets]
+    summary: Add a device
+    description: A new device, in stock. The tag is unique in the company (409 tag_taken).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetWrite"
+          example: *assetWrite
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDetail"
+            example: { <<: *asset, status: in_stock, holder: null, custody: [] }
+      "409": *r409
+      "422": *r422
+
+asset:
+  parameters:
+    - *assetId
+  get:
+    operationId: getAsset
+    tags: [Assets]
+    summary: A device and its handovers
+    description: The device, who holds it, and every handover and return, newest first.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The device.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDetail"
+            example: *detail
+      "404": *r404
+  put:
+    operationId: replaceAsset
+    tags: [Assets]
+    summary: Change a device's details
+    description: Replaces the details. The status changes only while nobody holds it (409 asset_assigned).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetWrite"
+          example: *assetWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+asset-assign:
+  parameters:
+    - *assetId
+  post:
+    operationId: assignAsset
+    tags: [Assets]
+    summary: Hand a device over
+    description: >-
+      Hands a device in stock (409 not_in_stock) to an employee, who then acknowledges it. The
+      date is not in the future nor before their joining date (422). Nobody hands a device to
+      themselves (422 /employeeId self).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.assigned
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetAssign"
+          example: { employeeId: 00000000-0000-7000-8000-0000000000a5, assignedOn: "2026-12-01", condition: new }
+    responses:
+      <<: *guarded
+      "200":
+        description: Handed over.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+asset-return:
+  parameters:
+    - *assetId
+  post:
+    operationId: returnAsset
+    tags: [Assets]
+    summary: Record a return
+    description: >-
+      Closes the open handover (409 not_assigned) on a date from the handover to today, with
+      the condition, and sets what happens to the device next.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset.returned
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetReturn"
+          example: { returnedOn: "2026-12-10", condition: good, note: null, nextStatus: in_stock }
+    responses:
+      <<: *guarded
+      "200":
+        description: Returned.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+asset-requests:
+  get:
+    operationId: listAssetRequests
+    tags: [Assets]
+    summary: Requests to IT
+    description: Everyone's requests, newest first, by status.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/assets.yaml#/AssetRequestStatus"
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequestPage"
+            example: { data: [*request], page: { limit: 25, nextCursor: null } }
+      "422": *r422
+
+asset-request-advance:
+  parameters:
+    - *requestIdParam
+  post:
+    operationId: advanceAssetRequest
+    tags: [Assets]
+    summary: Move a request to its next stage
+    description: >-
+      submitted → approved or rejected (with a note); approved → with_vendor, ready or closed;
+      with_vendor → ready; ready → closed. Another move is a 409 bad_stage. Nobody moves their
+      own request (404).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: asset_request.advanced
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/assets.yaml#/AssetRequestAdvance"
+          example: { status: approved, note: Booked with the vendor }
+    responses:
+      <<: *guarded
+      "200":
+        description: Moved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/assets.yaml#/AssetRequest"
+            example: { <<: *request, status: approved, resolutionNote: Booked with the vendor }
+      "404": *r404
+      "409": *r409
+      "422": *r422

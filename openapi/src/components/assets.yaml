@@ -1,0 +1,291 @@
+# Assets (AST; S13, IMP-069). Provisional, BR-AST-001 option A ("track custody only"): an
+# inventory, who holds each device (handover, the holder's acknowledgement, return), and
+# requests to IT moved through stages by IT without an approval chain (X-27 open). Recovery
+# for loss or damage (AST-005), licences, vendors, maintenance and the help desk are not built.
+AssetCategory:
+  type: string
+  enum: [laptop, desktop, monitor, phone, tablet, accessory, other]
+AssetStatus:
+  type: string
+  enum: [in_stock, assigned, in_repair, retired]
+  description: assigned is set by a handover and cleared by a return; the others are chosen by IT.
+AssetTag:
+  type: string
+  pattern: "^[A-Z0-9][A-Z0-9-]{1,19}$"
+  description: The label on the device, like LAP-0042. Unique in the company.
+HandoverCondition:
+  type: string
+  enum: [new, good, fair, damaged]
+ReturnCondition:
+  type: string
+  enum: [good, fair, damaged, lost]
+AssetRef:
+  type: object
+  required: [id, tag, name, category]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tag:
+      type: string
+    name:
+      type: string
+    category:
+      $ref: "#/AssetCategory"
+Asset:
+  type: object
+  required: [id, tag, category, name, serialNumber, purchaseDate, purchaseValue, vendor, warrantyEnd, status, notes, holder, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    tag:
+      $ref: "#/AssetTag"
+    category:
+      $ref: "#/AssetCategory"
+    name:
+      type: string
+    serialNumber:
+      type: [string, "null"]
+    purchaseDate:
+      type: [string, "null"]
+      format: date
+    purchaseValue:
+      type: [string, "null"]
+      pattern: '^\d{1,10}(\.\d{1,2})?$'
+      description: Rupees, exact decimal as a string.
+    vendor:
+      type: [string, "null"]
+    warrantyEnd:
+      type: [string, "null"]
+      format: date
+    status:
+      $ref: "#/AssetStatus"
+    notes:
+      type: [string, "null"]
+    holder:
+      description: Who holds it now; null when nobody does.
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    updatedAt:
+      type: string
+      format: date-time
+AssetWrite:
+  type: object
+  additionalProperties: false
+  required: [tag, category, name]
+  properties:
+    tag:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9-]{1,19}$"
+      description: Stored in capitals, like LAP-0042. Unique in the company (409 tag_taken).
+    category:
+      $ref: "#/AssetCategory"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 120
+    serialNumber:
+      type: [string, "null"]
+      maxLength: 60
+    purchaseDate:
+      type: [string, "null"]
+      format: date
+    purchaseValue:
+      type: [string, "null"]
+      pattern: '^\d{1,10}(\.\d{1,2})?$'
+    vendor:
+      type: [string, "null"]
+      maxLength: 120
+    warrantyEnd:
+      type: [string, "null"]
+      format: date
+    notes:
+      type: [string, "null"]
+      maxLength: 1000
+    status:
+      type: string
+      enum: [in_stock, in_repair, retired]
+      description: Only when nobody holds the device (409 asset_assigned otherwise). Left out, it is unchanged; a new device starts in stock.
+AssetCustody:
+  type: object
+  required: [id, employee, assignedOn, conditionOut, acknowledgedAt, returnedOn, conditionIn, returnNote]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    assignedOn:
+      type: string
+      format: date
+    conditionOut:
+      $ref: "#/HandoverCondition"
+    acknowledgedAt:
+      type: [string, "null"]
+      format: date-time
+    returnedOn:
+      type: [string, "null"]
+      format: date
+    conditionIn:
+      oneOf:
+        - $ref: "#/ReturnCondition"
+        - type: "null"
+    returnNote:
+      type: [string, "null"]
+AssetDetail:
+  allOf:
+    - $ref: "#/Asset"
+    - type: object
+      required: [custody]
+      properties:
+        custody:
+          type: array
+          description: Handovers, newest first.
+          items:
+            $ref: "#/AssetCustody"
+AssetPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Asset"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+AssetAssign:
+  type: object
+  additionalProperties: false
+  required: [employeeId, assignedOn, condition]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    assignedOn:
+      type: string
+      format: date
+    condition:
+      $ref: "#/HandoverCondition"
+AssetReturn:
+  type: object
+  additionalProperties: false
+  required: [returnedOn, condition, nextStatus]
+  properties:
+    returnedOn:
+      type: string
+      format: date
+    condition:
+      $ref: "#/ReturnCondition"
+    note:
+      type: [string, "null"]
+      maxLength: 1000
+    nextStatus:
+      type: string
+      enum: [in_stock, in_repair, retired]
+MyAsset:
+  type: object
+  required: [custodyId, asset, assignedOn, conditionOut, acknowledgedAt]
+  properties:
+    custodyId:
+      type: string
+      format: uuid
+    asset:
+      $ref: "#/Asset"
+    assignedOn:
+      type: string
+      format: date
+    conditionOut:
+      $ref: "#/HandoverCondition"
+    acknowledgedAt:
+      type: [string, "null"]
+      format: date-time
+MyAssetList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/MyAsset"
+AssetRequestKind:
+  type: string
+  enum: [new_item, repair, replacement, return]
+AssetRequestStatus:
+  type: string
+  enum: [submitted, approved, rejected, with_vendor, ready, closed, cancelled]
+  description: >-
+    submitted → approved, rejected or cancelled (by the requester); approved → with_vendor,
+    ready or closed; with_vendor → ready; ready → closed.
+Urgency:
+  type: string
+  enum: [low, normal, high]
+AssetRequest:
+  type: object
+  required: [id, employee, kind, asset, details, urgency, status, resolutionNote, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    kind:
+      $ref: "#/AssetRequestKind"
+    asset:
+      oneOf:
+        - $ref: "#/AssetRef"
+        - type: "null"
+    details:
+      type: string
+    urgency:
+      $ref: "#/Urgency"
+    status:
+      $ref: "#/AssetRequestStatus"
+    resolutionNote:
+      type: [string, "null"]
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+AssetRequestWrite:
+  type: object
+  additionalProperties: false
+  required: [kind, details]
+  properties:
+    kind:
+      $ref: "#/AssetRequestKind"
+    assetId:
+      type: [string, "null"]
+      format: uuid
+      description: A device the caller holds; required except for new_item, which has none.
+    details:
+      type: string
+      minLength: 1
+      maxLength: 1000
+    urgency:
+      $ref: "#/Urgency"
+AssetRequestPage:
+  type: object
+  required: [data, page]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/AssetRequest"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+AssetRequestAdvance:
+  type: object
+  additionalProperties: false
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [approved, rejected, with_vendor, ready, closed]
+    note:
+      type: [string, "null"]
+      maxLength: 1000
+      description: Shown to the requester. Required to reject.

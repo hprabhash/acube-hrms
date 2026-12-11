@@ -67,6 +67,142 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/asset-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Requests to IT
+         * @description Everyone's requests, newest first, by status.
+         */
+        readonly get: operations["listAssetRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/asset-requests/{requestId}/advance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move a request to its next stage
+         * @description submitted → approved or rejected (with a note); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed. Another move is a 409 bad_stage. Nobody moves their own request (404).
+         */
+        readonly post: operations["advanceAssetRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/assets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Asset inventory
+         * @description Devices by tag. Filter by status, category, or text in the tag, name, serial number or holder's name.
+         */
+        readonly get: operations["listAssets"];
+        readonly put?: never;
+        /**
+         * Add a device
+         * @description A new device, in stock. The tag is unique in the company (409 tag_taken).
+         */
+        readonly post: operations["createAsset"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/assets/{assetId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A device and its handovers
+         * @description The device, who holds it, and every handover and return, newest first.
+         */
+        readonly get: operations["getAsset"];
+        /**
+         * Change a device's details
+         * @description Replaces the details. The status changes only while nobody holds it (409 asset_assigned).
+         */
+        readonly put: operations["replaceAsset"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/assets/{assetId}/assign": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Hand a device over
+         * @description Hands a device in stock (409 not_in_stock) to an employee, who then acknowledges it. The date is not in the future nor before their joining date (422). Nobody hands a device to themselves (422 /employeeId self).
+         */
+        readonly post: operations["assignAsset"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/assets/{assetId}/return": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Record a return
+         * @description Closes the open handover (409 not_assigned) on a date from the handover to today, with the condition, and sets what happens to the device next.
+         */
+        readonly post: operations["returnAsset"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/corrections": {
         readonly parameters: {
             readonly query?: never;
@@ -1010,6 +1146,94 @@ export type paths = {
          * @description Applies to requests made afterwards; existing requests keep their day counts.
          */
         readonly put: operations["updateLeaveSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/asset-custody/{custodyId}/acknowledge": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly custodyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Acknowledge a device
+         * @description The holder confirms they received the device; the time is the server's. Once only (409 already_acknowledged).
+         */
+        readonly post: operations["acknowledgeMyAsset"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/asset-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My requests to IT
+         * @description Newest first.
+         */
+        readonly get: operations["listMyAssetRequests"];
+        readonly put?: never;
+        /**
+         * Ask IT for something
+         * @description A new item, or a repair, replacement or return of a device the caller holds (422 /assetId not_held). IT moves it through its stages.
+         */
+        readonly post: operations["createAssetRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/asset-requests/{requestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my request
+         * @description Only while it is submitted (409 not_cancellable).
+         */
+        readonly post: operations["cancelMyAssetRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/assets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My devices
+         * @description The devices the caller holds now, with their handover and acknowledgement. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["listMyAssets"];
+        readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -2417,6 +2641,141 @@ export type components = {
             readonly status: "pending" | "approved" | "rejected" | "skipped";
             readonly stepNumber: number;
         };
+        readonly Asset: {
+            readonly category: components["schemas"]["AssetCategory"];
+            /** @description Who holds it now; null when nobody does. */
+            readonly holder: components["schemas"]["PersonRef"] | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly notes: string | null;
+            /** Format: date */
+            readonly purchaseDate: string | null;
+            /** @description Rupees, exact decimal as a string. */
+            readonly purchaseValue: string | null;
+            readonly serialNumber: string | null;
+            readonly status: components["schemas"]["AssetStatus"];
+            readonly tag: components["schemas"]["AssetTag"];
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly vendor: string | null;
+            /** Format: date */
+            readonly warrantyEnd: string | null;
+        };
+        readonly AssetAssign: {
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly condition: components["schemas"]["HandoverCondition"];
+            /** Format: uuid */
+            readonly employeeId: string;
+        };
+        /** @enum {string} */
+        readonly AssetCategory: "laptop" | "desktop" | "monitor" | "phone" | "tablet" | "accessory" | "other";
+        readonly AssetCustody: {
+            /** Format: date-time */
+            readonly acknowledgedAt: string | null;
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly conditionIn: components["schemas"]["ReturnCondition"] | null;
+            readonly conditionOut: components["schemas"]["HandoverCondition"];
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly returnedOn: string | null;
+            readonly returnNote: string | null;
+        };
+        readonly AssetDetail: components["schemas"]["Asset"] & {
+            /** @description Handovers, newest first. */
+            readonly custody: readonly components["schemas"]["AssetCustody"][];
+        };
+        readonly AssetPage: {
+            readonly data: readonly components["schemas"]["Asset"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        readonly AssetRef: {
+            readonly category: components["schemas"]["AssetCategory"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+            readonly tag: string;
+        };
+        readonly AssetRequest: {
+            readonly asset: components["schemas"]["AssetRef"] | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly details: string;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["AssetRequestKind"];
+            readonly resolutionNote: string | null;
+            readonly status: components["schemas"]["AssetRequestStatus"];
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly urgency: components["schemas"]["Urgency"];
+        };
+        readonly AssetRequestAdvance: {
+            /** @description Shown to the requester. Required to reject. */
+            readonly note?: string | null;
+            /** @enum {string} */
+            readonly status: "approved" | "rejected" | "with_vendor" | "ready" | "closed";
+        };
+        /** @enum {string} */
+        readonly AssetRequestKind: "new_item" | "repair" | "replacement" | "return";
+        readonly AssetRequestPage: {
+            readonly data: readonly components["schemas"]["AssetRequest"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        /**
+         * @description submitted → approved, rejected or cancelled (by the requester); approved → with_vendor, ready or closed; with_vendor → ready; ready → closed.
+         * @enum {string}
+         */
+        readonly AssetRequestStatus: "submitted" | "approved" | "rejected" | "with_vendor" | "ready" | "closed" | "cancelled";
+        readonly AssetRequestWrite: {
+            /**
+             * Format: uuid
+             * @description A device the caller holds; required except for new_item, which has none.
+             */
+            readonly assetId?: string | null;
+            readonly details: string;
+            readonly kind: components["schemas"]["AssetRequestKind"];
+            readonly urgency?: components["schemas"]["Urgency"];
+        };
+        readonly AssetReturn: {
+            readonly condition: components["schemas"]["ReturnCondition"];
+            /** @enum {string} */
+            readonly nextStatus: "in_stock" | "in_repair" | "retired";
+            readonly note?: string | null;
+            /** Format: date */
+            readonly returnedOn: string;
+        };
+        /**
+         * @description assigned is set by a handover and cleared by a return; the others are chosen by IT.
+         * @enum {string}
+         */
+        readonly AssetStatus: "in_stock" | "assigned" | "in_repair" | "retired";
+        /** @description The label on the device, like LAP-0042. Unique in the company. */
+        readonly AssetTag: string;
+        readonly AssetWrite: {
+            readonly category: components["schemas"]["AssetCategory"];
+            readonly name: string;
+            readonly notes?: string | null;
+            /** Format: date */
+            readonly purchaseDate?: string | null;
+            readonly purchaseValue?: string | null;
+            readonly serialNumber?: string | null;
+            /**
+             * @description Only when nobody holds the device (409 asset_assigned otherwise). Left out, it is unchanged; a new device starts in stock.
+             * @enum {string}
+             */
+            readonly status?: "in_stock" | "in_repair" | "retired";
+            /** @description Stored in capitals, like LAP-0042. Unique in the company (409 tag_taken). */
+            readonly tag: string;
+            readonly vendor?: string | null;
+            /** Format: date */
+            readonly warrantyEnd?: string | null;
+        };
         readonly Assignment: {
             readonly allocationPercent: components["schemas"]["Percent"];
             /** @description Per-assignment billability (BR-PRJ-001). */
@@ -2854,6 +3213,8 @@ export type components = {
          * @enum {string}
          */
         readonly FilePurpose: "employee_document";
+        /** @enum {string} */
+        readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
         readonly Holiday: {
             /** Format: date */
             readonly date: string;
@@ -3058,6 +3419,19 @@ export type components = {
             readonly amount: string;
             /** @description ISO 4217 code. */
             readonly currency: string;
+        };
+        readonly MyAsset: {
+            /** Format: date-time */
+            readonly acknowledgedAt: string | null;
+            readonly asset: components["schemas"]["Asset"];
+            /** Format: date */
+            readonly assignedOn: string;
+            readonly conditionOut: components["schemas"]["HandoverCondition"];
+            /** Format: uuid */
+            readonly custodyId: string;
+        };
+        readonly MyAssetList: {
+            readonly data: readonly components["schemas"]["MyAsset"][];
         };
         readonly MyProfile: {
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
@@ -3430,6 +3804,8 @@ export type components = {
             readonly id: string;
             readonly name: string;
         };
+        /** @enum {string} */
+        readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
         readonly Role: {
             /** Format: uuid */
             readonly id: string;
@@ -3722,6 +4098,8 @@ export type components = {
                 readonly url: string;
             };
         };
+        /** @enum {string} */
+        readonly Urgency: "low" | "normal" | "high";
         readonly UserAccount: {
             /** Format: date-time */
             readonly disabledAt: string | null;
@@ -4180,6 +4558,566 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["ApprovalRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAssetRequests: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly status?: components["schemas"]["AssetRequestStatus"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fc",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "kind": "repair",
+                     *           "asset": {
+                     *             "id": "00000000-0000-7000-8000-0000000000fa",
+                     *             "tag": "LAP-0042",
+                     *             "name": "Lenovo ThinkPad T14 Gen 4",
+                     *             "category": "laptop"
+                     *           },
+                     *           "details": "Two keys stick on the keyboard",
+                     *           "urgency": "normal",
+                     *           "status": "submitted",
+                     *           "resolutionNote": null,
+                     *           "createdAt": "2026-12-08T04:00:00Z",
+                     *           "updatedAt": "2026-12-08T04:00:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequestPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly advanceAssetRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "status": "approved",
+                 *       "note": "Booked with the vendor"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetRequestAdvance"];
+            };
+        };
+        readonly responses: {
+            /** @description Moved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fc",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "kind": "repair",
+                     *       "asset": {
+                     *         "id": "00000000-0000-7000-8000-0000000000fa",
+                     *         "tag": "LAP-0042",
+                     *         "name": "Lenovo ThinkPad T14 Gen 4",
+                     *         "category": "laptop"
+                     *       },
+                     *       "details": "Two keys stick on the keyboard",
+                     *       "urgency": "normal",
+                     *       "status": "approved",
+                     *       "resolutionNote": "Booked with the vendor",
+                     *       "createdAt": "2026-12-08T04:00:00Z",
+                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAssets: {
+        readonly parameters: {
+            readonly query?: {
+                readonly category?: components["schemas"]["AssetCategory"];
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly q?: string;
+                readonly status?: components["schemas"]["AssetStatus"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Devices. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fa",
+                     *           "tag": "LAP-0042",
+                     *           "category": "laptop",
+                     *           "name": "Lenovo ThinkPad T14 Gen 4",
+                     *           "serialNumber": "PF3XK2LM",
+                     *           "purchaseDate": "2025-04-01",
+                     *           "purchaseValue": "98000.00",
+                     *           "vendor": "Redington",
+                     *           "warrantyEnd": "2028-03-31",
+                     *           "status": "assigned",
+                     *           "notes": null,
+                     *           "holder": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "updatedAt": "2026-12-01T05:30:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "tag": "LAP-0042",
+                 *       "category": "laptop",
+                 *       "name": "Lenovo ThinkPad T14 Gen 4",
+                 *       "serialNumber": "PF3XK2LM",
+                 *       "purchaseDate": "2025-04-01",
+                 *       "purchaseValue": "98000.00",
+                 *       "vendor": "Redington",
+                 *       "warrantyEnd": "2028-03-31"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "status": "in_stock",
+                     *       "notes": null,
+                     *       "holder": null,
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The device. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "status": "assigned",
+                     *       "notes": null,
+                     *       "holder": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "returnedOn": null,
+                     *           "conditionIn": null,
+                     *           "returnNote": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly replaceAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "tag": "LAP-0042",
+                 *       "category": "laptop",
+                 *       "name": "Lenovo ThinkPad T14 Gen 4",
+                 *       "serialNumber": "PF3XK2LM",
+                 *       "purchaseDate": "2025-04-01",
+                 *       "purchaseValue": "98000.00",
+                 *       "vendor": "Redington",
+                 *       "warrantyEnd": "2028-03-31"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "status": "assigned",
+                     *       "notes": null,
+                     *       "holder": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "returnedOn": null,
+                     *           "conditionIn": null,
+                     *           "returnNote": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly assignAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "assignedOn": "2026-12-01",
+                 *       "condition": "new"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetAssign"];
+            };
+        };
+        readonly responses: {
+            /** @description Handed over. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "status": "assigned",
+                     *       "notes": null,
+                     *       "holder": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "returnedOn": null,
+                     *           "conditionIn": null,
+                     *           "returnNote": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly returnAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly assetId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "returnedOn": "2026-12-10",
+                 *       "condition": "good",
+                 *       "note": null,
+                 *       "nextStatus": "in_stock"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetReturn"];
+            };
+        };
+        readonly responses: {
+            /** @description Returned. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fa",
+                     *       "tag": "LAP-0042",
+                     *       "category": "laptop",
+                     *       "name": "Lenovo ThinkPad T14 Gen 4",
+                     *       "serialNumber": "PF3XK2LM",
+                     *       "purchaseDate": "2025-04-01",
+                     *       "purchaseValue": "98000.00",
+                     *       "vendor": "Redington",
+                     *       "warrantyEnd": "2028-03-31",
+                     *       "status": "assigned",
+                     *       "notes": null,
+                     *       "holder": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "updatedAt": "2026-12-01T05:30:00Z",
+                     *       "custody": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fb",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": "2026-12-01T06:10:00Z",
+                     *           "returnedOn": null,
+                     *           "conditionIn": null,
+                     *           "returnNote": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetDetail"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
@@ -7054,6 +7992,296 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly acknowledgeMyAsset: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly custodyId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Acknowledged. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "custodyId": "00000000-0000-7000-8000-0000000000fb",
+                     *       "asset": {
+                     *         "id": "00000000-0000-7000-8000-0000000000fa",
+                     *         "tag": "LAP-0042",
+                     *         "category": "laptop",
+                     *         "name": "Lenovo ThinkPad T14 Gen 4",
+                     *         "serialNumber": "PF3XK2LM",
+                     *         "purchaseDate": "2025-04-01",
+                     *         "purchaseValue": "98000.00",
+                     *         "vendor": "Redington",
+                     *         "warrantyEnd": "2028-03-31",
+                     *         "status": "assigned",
+                     *         "notes": null,
+                     *         "holder": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a5",
+                     *           "employeeCode": "ATS-000001",
+                     *           "displayName": "Asha A"
+                     *         },
+                     *         "updatedAt": "2026-12-01T05:30:00Z"
+                     *       },
+                     *       "assignedOn": "2026-12-01",
+                     *       "conditionOut": "new",
+                     *       "acknowledgedAt": "2026-12-01T06:10:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyAsset"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyAssetRequests: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000fc",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "kind": "repair",
+                     *           "asset": {
+                     *             "id": "00000000-0000-7000-8000-0000000000fa",
+                     *             "tag": "LAP-0042",
+                     *             "name": "Lenovo ThinkPad T14 Gen 4",
+                     *             "category": "laptop"
+                     *           },
+                     *           "details": "Two keys stick on the keyboard",
+                     *           "urgency": "normal",
+                     *           "status": "submitted",
+                     *           "resolutionNote": null,
+                     *           "createdAt": "2026-12-08T04:00:00Z",
+                     *           "updatedAt": "2026-12-08T04:00:00Z"
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequestPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createAssetRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "kind": "repair",
+                 *       "assetId": "00000000-0000-7000-8000-0000000000fa",
+                 *       "details": "Two keys stick on the keyboard",
+                 *       "urgency": "normal"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AssetRequestWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Sent to IT. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fc",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "kind": "repair",
+                     *       "asset": {
+                     *         "id": "00000000-0000-7000-8000-0000000000fa",
+                     *         "tag": "LAP-0042",
+                     *         "name": "Lenovo ThinkPad T14 Gen 4",
+                     *         "category": "laptop"
+                     *       },
+                     *       "details": "Two keys stick on the keyboard",
+                     *       "urgency": "normal",
+                     *       "status": "submitted",
+                     *       "resolutionNote": null,
+                     *       "createdAt": "2026-12-08T04:00:00Z",
+                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyAssetRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000fc",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "kind": "repair",
+                     *       "asset": {
+                     *         "id": "00000000-0000-7000-8000-0000000000fa",
+                     *         "tag": "LAP-0042",
+                     *         "name": "Lenovo ThinkPad T14 Gen 4",
+                     *         "category": "laptop"
+                     *       },
+                     *       "details": "Two keys stick on the keyboard",
+                     *       "urgency": "normal",
+                     *       "status": "cancelled",
+                     *       "resolutionNote": null,
+                     *       "createdAt": "2026-12-08T04:00:00Z",
+                     *       "updatedAt": "2026-12-08T04:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssetRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyAssets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Devices. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "custodyId": "00000000-0000-7000-8000-0000000000fb",
+                     *           "asset": {
+                     *             "id": "00000000-0000-7000-8000-0000000000fa",
+                     *             "tag": "LAP-0042",
+                     *             "category": "laptop",
+                     *             "name": "Lenovo ThinkPad T14 Gen 4",
+                     *             "serialNumber": "PF3XK2LM",
+                     *             "purchaseDate": "2025-04-01",
+                     *             "purchaseValue": "98000.00",
+                     *             "vendor": "Redington",
+                     *             "warrantyEnd": "2028-03-31",
+                     *             "status": "assigned",
+                     *             "notes": null,
+                     *             "holder": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a5",
+                     *               "employeeCode": "ATS-000001",
+                     *               "displayName": "Asha A"
+                     *             },
+                     *             "updatedAt": "2026-12-01T05:30:00Z"
+                     *           },
+                     *           "assignedOn": "2026-12-01",
+                     *           "conditionOut": "new",
+                     *           "acknowledgedAt": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyAssetList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

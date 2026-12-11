@@ -145,6 +145,21 @@ func TestSeedDemo(t *testing.T) {
 	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/timesheets", s, nil), 200, "every week"); strings.Count(got, `"weekStart"`) != 5 {
 		t.Fatal(got)
 	}
+	// Demo assets: nine devices; Asha holds one, acknowledged; Arjun has not acknowledged
+	// his laptop; four requests to IT, one per stage.
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/assets", s, nil), 200, "inventory"); strings.Count(got, `"tag"`) != 9 {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/assets", s, nil), 200, "Asha's devices"); !strings.Contains(got, `"LAP-0101"`) || strings.Contains(got, `"acknowledgedAt":null`) {
+		t.Fatal(got)
+	}
+	arjun := e.SignIn("arjun.subramanian@acubetech.example")
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/assets", arjun, nil), 200, "Arjun's devices"); strings.Count(got, `"custodyId"`) != 2 || !strings.Contains(got, `"acknowledgedAt":null`) {
+		t.Fatal(got)
+	}
+	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/asset-requests", s, nil), 200, "requests"); strings.Count(got, `"kind"`) != 4 {
+		t.Fatal(got)
+	}
 }
 
 // The browser journeys' administrator can change a colleague's access without two-step:

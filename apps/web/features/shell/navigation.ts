@@ -26,7 +26,10 @@ export type IconName =
   | "Clock"
   | "History"
   | "FileSpreadsheet"
-  | "ClipboardCheck";
+  | "ClipboardCheck"
+  | "MonitorSmartphone"
+  | "Package"
+  | "RefreshCw";
 
 export interface MenuItem {
   id: string;
@@ -95,6 +98,12 @@ export const MENU: MenuSection[] = [
         label: "My profile",
         href: "/me/profile",
         icon: "CircleUser",
+      },
+      {
+        id: "my-assets",
+        label: "My assets",
+        href: "/me/assets",
+        icon: "MonitorSmartphone",
       },
     ],
   },
@@ -173,6 +182,26 @@ export const MENU: MenuSection[] = [
     ],
   },
   {
+    id: "operations",
+    label: "Operations",
+    items: [
+      {
+        id: "asset-inventory",
+        label: "Asset inventory",
+        href: "/assets",
+        icon: "Package",
+        anyOf: ["assets.view", "assets.manage"],
+      },
+      {
+        id: "asset-requests",
+        label: "Asset requests",
+        href: "/assets/requests",
+        icon: "RefreshCw",
+        anyOf: ["assets.view", "assets.manage"],
+      },
+    ],
+  },
+  {
     id: "insights",
     label: "Insights",
     items: [
@@ -232,6 +261,9 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/hr/attendance",
   "/timesheets",
   "/hr/timesheets",
+  "/me/assets",
+  "/assets",
+  "/assets/requests",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

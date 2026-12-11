@@ -18,7 +18,7 @@ describe("buildMenu", () => {
   it("gives every user the employee portal, dashboard first", () => {
     expect(shape([])).toEqual([
       ["my-workspace", ["dashboard", "attendance", "leave", "timesheets", "my-projects", "holidays"]],
-      ["my-records", ["my-profile"]],
+      ["my-records", ["my-profile", "my-assets"]],
     ]);
   });
 
@@ -35,6 +35,9 @@ describe("buildMenu", () => {
     expect(shape(["attendance.view"])).toContainEqual(["people", ["attendance-corrections"]]);
     // Timesheets (S12): timesheets.view shows everyone's weeks under People.
     expect(shape(["timesheets.view"])).toContainEqual(["people", ["timesheet-weeks"]]);
+    // Assets (S13): either asset code shows the inventory and requests under Operations.
+    expect(shape(["assets.view"])).toContainEqual(["operations", ["asset-inventory", "asset-requests"]]);
+    expect(shape(["assets.manage"])).toContainEqual(["operations", ["asset-inventory", "asset-requests"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
@@ -49,6 +52,7 @@ describe("buildMenu", () => {
       "team",
       "people",
       "organisation",
+      "operations",
       "insights",
       "administration",
     ]);
@@ -76,12 +80,13 @@ describe("buildMenu", () => {
 
   it("lists no reserved or unapproved module", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
-    // Attendance and timesheets left this list on 2026-12-11 (IMP-067, IMP-068), on provisional rules.
+    // Attendance and timesheets left this list on 2026-12-11 (IMP-067, IMP-068), and assets on
+    // 2026-12-12 (IMP-069), on provisional rules; the help desk stays reserved.
     for (const blocked of [
       "/wfh",
       "/payroll",
       "/me/payroll",
-      "/assets",
+      "/helpdesk",
       "/reimbursements",
       "/reports",
     ])

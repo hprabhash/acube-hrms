@@ -20,6 +20,38 @@ func (Unserved) DecideApprovalStep(context.Context, DecideApprovalStepRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAssetRequests(context.Context, ListAssetRequestsRequestObject) (ListAssetRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AdvanceAssetRequest(context.Context, AdvanceAssetRequestRequestObject) (AdvanceAssetRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListAssets(context.Context, ListAssetsRequestObject) (ListAssetsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateAsset(context.Context, CreateAssetRequestObject) (CreateAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetAsset(context.Context, GetAssetRequestObject) (GetAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplaceAsset(context.Context, ReplaceAssetRequestObject) (ReplaceAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AssignAsset(context.Context, AssignAssetRequestObject) (AssignAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReturnAsset(context.Context, ReturnAssetRequestObject) (ReturnAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceCorrections(context.Context, ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -241,6 +273,26 @@ func (Unserved) GetLeaveSettings(context.Context, GetLeaveSettingsRequestObject)
 }
 
 func (Unserved) UpdateLeaveSettings(context.Context, UpdateLeaveSettingsRequestObject) (UpdateLeaveSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AcknowledgeMyAsset(context.Context, AcknowledgeMyAssetRequestObject) (AcknowledgeMyAssetResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyAssetRequests(context.Context, ListMyAssetRequestsRequestObject) (ListMyAssetRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateAssetRequest(context.Context, CreateAssetRequestRequestObject) (CreateAssetRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyAssetRequest(context.Context, CancelMyAssetRequestRequestObject) (CancelMyAssetRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyAssets(context.Context, ListMyAssetsRequestObject) (ListMyAssetsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

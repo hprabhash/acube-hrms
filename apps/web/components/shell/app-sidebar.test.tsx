@@ -82,7 +82,7 @@ describe("AppSidebar", () => {
     renderSidebar(["approvals.decide"]);
     const u = userEvent.setup();
     const seen: string[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await u.tab();
       seen.push(document.activeElement?.textContent ?? "");
     }
@@ -92,6 +92,7 @@ describe("AppSidebar", () => {
       "My projects",
       "Holidays",
       "My profile",
+      "My assets",
       "Approvals",
     ])
       expect(

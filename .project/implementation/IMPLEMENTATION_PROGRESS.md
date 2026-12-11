@@ -116,3 +116,9 @@
 - Grant a role for all or selected branches; revoke a grant; sign a person out everywhere; disable sign-in with a reason, and enable it again. The database decides each change: granted at once, turned into a request for a second approval (sensitive or admin-making roles, re-enabling a protected person), or refused with its reason, which is recorded. Nobody changes their own access.
 - `pnpm demo`: the company has its default roles, a company owner with the Organization admin role, and Asha administers users and roles too.
 - Not yet: approving requests (Security requests tab), another person's sessions, role editing and a single-person page (KL-75 to KL-78).
+
+## 2026-12-12: unit 12, assets (S13), on provisional rules
+
+- IT keeps the company's devices: add and edit them, hand one to an employee, record its return with its condition. Each device keeps its handover history.
+- Everyone sees the devices they hold in My assets, acknowledges each one, and asks IT for a new item, a repair, a replacement or a return. IT moves requests through their stages in Asset requests.
+- Custody only, no recovery for loss or damage, and no approval chain are provisional defaults (IMP-069, KL-95; BR-AST-001 stays open).

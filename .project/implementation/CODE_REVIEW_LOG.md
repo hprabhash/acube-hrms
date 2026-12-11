@@ -484,3 +484,27 @@ It checked these areas and found nothing wrong:
 | 5 | Low | "Last saved" does not move forward when an entry is deleted | Accepted (KL-94). Changing it would need the application role to update a week's `updated_at`, which the grants deliberately withhold |
 | 6 | Low | The projects list merges two separate assignments to the same project, so the dialog offers the gap days | Accepted (KL-94). The server refuses those days with `not_assigned` |
 | 7 | Low | The contract's `jiraRef` pattern does not allow surrounding spaces, although the server trims them | Accepted. The web trims before sending |
+
+## CL-S13-1: Claude subagent review of S13 assets (not independent)
+
+A read-only Claude reviewer subagent ran this review on 2026-12-12, not Codex. Codex is usage-limited until 2026-12-12 13:40, so CX-S13-1 is still owed.
+
+The reviewer read the migration, the assets package and its tests, and the contract. It did not read `db/tests/57`, the web files or the seed, and ran no tests. Verdict: approve; no Critical, High or Medium findings.
+
+It checked these areas and found nothing wrong:
+- tenant isolation (the tenant policy on all three tables, composite foreign keys, restrictive policies only);
+- all-branch scope (a branch-only grant fails both the API and row security);
+- the custody guard's skip when no user is bound: a session of the application role that is not bound sees no rows at all, so only the owner or maintenance role, which bypasses row security anyway, can reach it;
+- hand-over races (the asset row lock and the one-open-custody index), self hand-over;
+- acknowledgement (holder only, once, stamped by the database, never after a return);
+- request stages (forward only, final states, cancel only while new, never one's own);
+- search escaping and cursor validation.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Low | Moving a request to a later stage without a note erased the note IT gave earlier | Fixed: a stage moved without a note keeps the last note. Test in `TestRequests`, red before the fix |
+| 2 | Low | Only the API checked that a repair, replacement or return names a device the requester holds; direct SQL by the application role could name anyone's device | Fixed: the insert policy requires the requester's open custody of the device. Test in `db/tests/57`, red before the fix |
+| 3 | Note | An IT administrator may record the return of a device they hold themselves, though handing one to oneself is refused | Accepted (KL-95); a product question for BR-AST-001 |
+| 4 | Note | Whether the employee is current and joined by the hand-over date is checked by the API, not the database | Accepted (KL-95); the API and the owner-role seed are the only writers |
+| 5 | Note | A device's status is not tied to custody in the database | Accepted: the contract leaves `assigned` out of edits, editing a held device's status is refused (409), and hand-over and return run under the asset lock |
+

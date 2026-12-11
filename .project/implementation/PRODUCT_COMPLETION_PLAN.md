@@ -36,7 +36,7 @@ No compliance claim is made without evidence.
 | 9 | Attendance and shifts | S9 | Implemented on provisional rules: check-in, days, corrections; shifts and status rules blocked (IMP-067, KL-93) |
 | 10 | Leave | S10 | Implemented on provisional rules (IMP-066, KL-91) |
 | 11 | Timesheets (clients, Jira references, approval) | S12 | Implemented on provisional rules: weeks, entries, copy, submit, approval; deadlines, extra hours and Done % blocked (IMP-068, KL-94) |
-| 12 | Assets | S13 | Planned (provisional rules) |
+| 12 | Assets | S13 | Implemented on provisional rules: inventory, hand-over and acknowledgement, return, requests to IT; recovery, licences and maintenance blocked (IMP-069, KL-95) |
 | 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Planned (researched; configurable) |
 | 14 | Salary structures, payroll runs, payslips, locking, revisions, statutory exports | S15 | Planned |
 | 15 | Tax declarations | S16 | Planned |

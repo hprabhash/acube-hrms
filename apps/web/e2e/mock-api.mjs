@@ -62,6 +62,8 @@ export const SESSIONS = {
       "attendance.view",
       "attendance.manage",
       "timesheets.view",
+      "assets.view",
+      "assets.manage",
     ].map(grant),
   },
 };
@@ -509,6 +511,174 @@ const TS_WEEKS = [
     actualHours: 8,
     entryCount: 1,
   },
+];
+
+// Assets (S13): an inventory, Asha's devices and requests to IT at each stage.
+const AS_HOLDER = {
+  id: id(1400),
+  employeeCode: "ATS-000001",
+  displayName: "Asha Raman",
+};
+const AS_ARJUN = {
+  id: id(1401),
+  employeeCode: "ATS-000003",
+  displayName: "Arjun Subramanian",
+};
+const asset = (n, tag, category, name, status, holder, over = {}) => ({
+  id: id(n),
+  tag,
+  category,
+  name,
+  serialNumber: `SN${n}X${tag.slice(-3)}`,
+  purchaseDate: "2025-06-10",
+  purchaseValue: "98500.00",
+  vendor: "Redington",
+  warrantyEnd: "2028-06-09",
+  status,
+  notes: null,
+  holder,
+  updatedAt: "2026-12-01T08:00:00Z",
+  ...over,
+});
+const ASSETS = [
+  asset(
+    1601,
+    "LAP-0101",
+    "laptop",
+    "Lenovo ThinkPad T14 Gen 4",
+    "assigned",
+    AS_HOLDER,
+  ),
+  asset(
+    1602,
+    "LAP-0102",
+    "laptop",
+    "Dell Latitude 5440",
+    "assigned",
+    AS_ARJUN,
+    { purchaseValue: "84000.00", warrantyEnd: "2027-02-14" },
+  ),
+  asset(
+    1603,
+    "MON-0201",
+    "monitor",
+    "Dell P2422H 24-inch",
+    "assigned",
+    AS_HOLDER,
+    { purchaseValue: "16500.00" },
+  ),
+  asset(1604, "PHN-0301", "phone", "Samsung Galaxy A54", "in_stock", null, {
+    purchaseValue: "38999.00",
+    warrantyEnd: "2026-03-04",
+    vendor: "Samsung Store",
+  }),
+  asset(
+    1605,
+    "LAP-0104",
+    "laptop",
+    "HP EliteBook 840 G10 with a deliberately long model name for wrapping",
+    "in_stock",
+    null,
+    { serialNumber: null },
+  ),
+  asset(1606, "LAP-0105", "laptop", "Lenovo ThinkPad E14", "in_repair", null, {
+    warrantyEnd: "2026-07-11",
+  }),
+  asset(1607, "LAP-0090", "laptop", "Dell Vostro 3500", "retired", null, {
+    warrantyEnd: "2023-09-30",
+    notes: "Battery swollen; disposed",
+  }),
+];
+const AS_CUSTODY = [
+  {
+    id: id(1611),
+    employee: AS_HOLDER,
+    assignedOn: "2026-01-05",
+    conditionOut: "new",
+    acknowledgedAt: null,
+    returnedOn: null,
+    conditionIn: null,
+    returnNote: null,
+  },
+  {
+    id: id(1612),
+    employee: AS_ARJUN,
+    assignedOn: "2025-07-01",
+    conditionOut: "good",
+    acknowledgedAt: "2025-07-01T05:00:00Z",
+    returnedOn: "2025-12-20",
+    conditionIn: "fair",
+    returnNote: "Scratched lid; keyboard cleaned",
+  },
+];
+const assetRef = (a) => ({ id: a.id, tag: a.tag, name: a.name });
+const assetRequest = (
+  n,
+  employee,
+  kind,
+  a,
+  details,
+  urgency,
+  status,
+  note,
+  day,
+) => ({
+  id: id(n),
+  employee,
+  kind,
+  asset: a ? assetRef(a) : null,
+  details,
+  urgency,
+  status,
+  resolutionNote: note,
+  createdAt: `2026-12-${day}T04:30:00Z`,
+  updatedAt: `2026-12-${day}T04:30:00Z`,
+});
+const ASSET_REQUESTS = [
+  assetRequest(
+    1621,
+    AS_ARJUN,
+    "repair",
+    ASSETS[1],
+    "The battery drains in about two hours, even on light work",
+    "high",
+    "submitted",
+    null,
+    "11",
+  ),
+  assetRequest(
+    1622,
+    AS_HOLDER,
+    "new_item",
+    null,
+    "A USB-C hub with HDMI for client demos",
+    "normal",
+    "approved",
+    "Ordered; arriving this week",
+    "08",
+  ),
+  assetRequest(
+    1623,
+    AS_ARJUN,
+    "replacement",
+    ASSETS[1],
+    "The screen cracked after a fall; touch works only on the left half of the panel",
+    "high",
+    "with_vendor",
+    "With the service centre, Anna Nagar",
+    "06",
+  ),
+  assetRequest(
+    1624,
+    AS_HOLDER,
+    "repair",
+    ASSETS[2],
+    "Flickers when the laptop wakes",
+    "low",
+    "closed",
+    "Cable replaced",
+    "01",
+  ),
 ];
 
 const leaveReq = (n, over) => ({
@@ -1206,6 +1376,35 @@ Object.assign(LISTS, {
   ...Object.fromEntries(
     LEAVE_REQUESTS.map((r) => [`/api/v1/leave/requests/${r.id}`, r]),
   ),
+  // Assets (S13).
+  "/api/v1/me/assets": {
+    data: [
+      {
+        custodyId: id(1611),
+        asset: ASSETS[0],
+        assignedOn: "2026-01-05",
+        conditionOut: "new",
+        acknowledgedAt: null,
+      },
+      {
+        custodyId: id(1613),
+        asset: ASSETS[2],
+        assignedOn: "2025-04-15",
+        conditionOut: "new",
+        acknowledgedAt: "2025-04-15T05:00:00Z",
+      },
+    ],
+  },
+  "/api/v1/me/asset-requests": {
+    data: ASSET_REQUESTS.filter((r) => r.employee === AS_HOLDER),
+    page: { limit: 25, nextCursor: null },
+  },
+  "/api/v1/assets": { data: ASSETS, page: { limit: 25, nextCursor: null } },
+  [`/api/v1/assets/${id(1601)}`]: { ...ASSETS[0], custody: AS_CUSTODY },
+  "/api/v1/asset-requests": {
+    data: ASSET_REQUESTS,
+    page: { limit: 25, nextCursor: null },
+  },
   // Timesheets (S12): the week itself is answered by pattern below.
   "/api/v1/me/timesheets": {
     data: TS_WEEKS.slice(0, 3),

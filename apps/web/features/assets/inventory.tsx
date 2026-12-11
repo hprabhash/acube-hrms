@@ -1,0 +1,1036 @@
+"use client";
+// Asset inventory (11-03, 11-02; AST-001, AST-003, AST-004): every device with its status and
+// holder, search and filters, Add device; one device's page with its details, handovers and
+// returns, and Edit, Hand over and Record return for assets.manage holders. Provisional
+// rules (IMP-069): custody only; no recovery for loss or damage (AST-005, BR-AST-001).
+import { useEffect, useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { ArrowLeft, CircleAlert, PencilLine, Plus, Search } from "lucide-react";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  SelectField,
+  StatusPill,
+  TextField,
+  buttonClass,
+  cardClass,
+  primaryClass,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import {
+  Avatar,
+  ScrollRegion,
+  tdClass,
+  thClass,
+} from "@/features/employees/employees";
+import { listEmployees } from "@/features/employees/employees-client";
+import { CategoryIcon, WarrantyBar } from "./my-assets";
+import {
+  ASSET_STATUS_WORDS,
+  CATEGORY_WORDS,
+  CONDITION_WORDS,
+  assetTone,
+  assignAsset,
+  createAsset,
+  getAsset,
+  listAssets,
+  longDay,
+  replaceAsset,
+  returnAsset,
+  rupees,
+  type Asset,
+  type AssetCategory,
+  type AssetDetail,
+  type AssetStatus,
+  type AssetWrite,
+  type HandoverCondition,
+  type ReturnCondition,
+} from "./assets-client";
+
+export function AssetStatusPill({ status }: { status: AssetStatus }) {
+  return (
+    <StatusPill status={assetTone(status)} label={ASSET_STATUS_WORDS[status]} />
+  );
+}
+
+const STATUS_FILTERS: { id: AssetStatus | ""; label: string }[] = [
+  { id: "", label: "All" },
+  { id: "assigned", label: "Assigned" },
+  { id: "in_stock", label: "In stock" },
+  { id: "in_repair", label: "In repair" },
+  { id: "retired", label: "Retired" },
+];
+
+export function AssetInventory({
+  api,
+  canManage,
+  today,
+}: {
+  api: ApiClient;
+  canManage: boolean;
+  today: string;
+}) {
+  const [status, setStatus] = useState<AssetStatus | "">("");
+  const [category, setCategory] = useState<AssetCategory | "">("");
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQ(typed.trim()), 300);
+    return () => clearTimeout(t);
+  }, [typed]);
+  const query = {
+    ...(status ? { status } : {}),
+    ...(category ? { category } : {}),
+    ...(q ? { q } : {}),
+  };
+  const qkey = JSON.stringify(query);
+  const [state, reload] = useLoad(() => listAssets(api, query), [api, qkey]);
+  const [more, setMore] = useState<{
+    key: string;
+    data: Asset[];
+    next: string | null;
+    busy: boolean;
+  } | null>(null);
+  const [adding, setAdding] = useState(false);
+  const extra = more?.key === qkey ? more : null;
+  const rows =
+    state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  const next = extra
+    ? extra.next
+    : state.kind === "ok"
+      ? state.data.nextCursor
+      : null;
+
+  async function showMore() {
+    if (!next) return;
+    setMore({ key: qkey, data: extra?.data ?? [], next, busy: true });
+    const r = await listAssets(api, { ...query, cursor: next });
+    if (r.kind === "signed_out") return goToSignIn();
+    setMore(
+      r.kind === "ok"
+        ? {
+            key: qkey,
+            data: [...(extra?.data ?? []), ...r.data.data],
+            next: r.data.nextCursor,
+            busy: false,
+          }
+        : { key: qkey, data: extra?.data ?? [], next, busy: false },
+    );
+  }
+
+  return (
+    <section aria-labelledby="inventory-h" className={cn(cardClass, "min-w-0")}>
+      <div className="grid gap-3 px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="inventory-h" className="text-[15px] font-semibold text-ac-fg">
+            Devices
+          </h2>
+          {canManage && (
+            <button
+              type="button"
+              className={primaryClass}
+              onClick={() => setAdding(true)}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              Add device
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="relative grid min-w-[220px] flex-1 gap-1 text-[12px] font-medium text-ac-fg-2">
+            Search
+            <span className="relative">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ac-muted"
+              />
+              <input
+                type="search"
+                value={typed}
+                placeholder="Tag, name, serial or holder"
+                onChange={(e) => setTyped(e.target.value)}
+                className="h-9 w-full rounded-lg border border-ac-border bg-ac-card pr-3 pl-9 text-[13px] text-ac-fg outline-none focus-visible:ring-2 focus-visible:ring-ac-primary"
+              />
+            </span>
+          </label>
+          <div className="w-[170px]">
+            <SelectField
+              label="Type"
+              value={category}
+              options={[
+                { value: "", label: "All types" },
+                ...Object.entries(CATEGORY_WORDS).map(([value, label]) => ({
+                  value,
+                  label,
+                })),
+              ]}
+              onChange={(e) =>
+                setCategory(e.target.value as AssetCategory | "")
+              }
+            />
+          </div>
+        </div>
+        <div
+          role="group"
+          aria-label="Status"
+          className="flex w-fit flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
+        >
+          {STATUS_FILTERS.map((f) => (
+            <button
+              key={f.label}
+              type="button"
+              aria-pressed={status === f.id}
+              onClick={() => setStatus(f.id)}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-[12px] font-medium",
+                status === f.id
+                  ? "bg-ac-primary-soft text-ac-fg"
+                  : "text-ac-muted hover:text-ac-fg",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {state.kind === "loading" ? (
+        <LoadingRows rows={5} label="Loading devices" />
+      ) : state.kind !== "ok" ? (
+        <ErrorState message={failMessage(state)} onRetry={reload} />
+      ) : rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No devices">
+            {q || status || category
+              ? "Nothing matches. Clear a filter or search for something else."
+              : "Add the first device to start the inventory."}
+          </EmptyState>
+        </div>
+      ) : (
+        <ScrollRegion label="Devices, scrollable">
+          <table
+            aria-label="Devices"
+            className="w-full min-w-[860px] border-t border-ac-border text-[13px]"
+          >
+            <thead>
+              <tr className="border-b border-ac-border">
+                <th scope="col" className={thClass}>
+                  Device
+                </th>
+                <th scope="col" className={thClass}>
+                  Status
+                </th>
+                <th scope="col" className={thClass}>
+                  Held by
+                </th>
+                <th scope="col" className={thClass}>
+                  Warranty
+                </th>
+                <th scope="col" className={cn(thClass, "text-right")}>
+                  Value
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((a) => (
+                <tr
+                  key={a.id}
+                  className="border-b border-ac-border last:border-0"
+                >
+                  <td className={tdClass}>
+                    <div className="flex items-center gap-3">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+                        <CategoryIcon
+                          category={a.category}
+                          className="size-4"
+                        />
+                      </span>
+                      <div className="grid min-w-0">
+                        <a
+                          href={`/assets/${a.id}`}
+                          className="font-medium break-words text-ac-link hover:underline"
+                        >
+                          {a.name}
+                        </a>
+                        <span className="text-[12px] text-ac-muted">
+                          <span className="font-mono">{a.tag}</span>
+                          {a.serialNumber && <> · {a.serialNumber}</>}
+                        </span>
+                      </div>
+                    </div>
+                  </td>
+                  <td className={tdClass}>
+                    <AssetStatusPill status={a.status} />
+                  </td>
+                  <td className={tdClass}>
+                    {a.holder ? (
+                      a.holder.displayName
+                    ) : (
+                      <span className="text-ac-muted">—</span>
+                    )}
+                  </td>
+                  <td className={tdClass}>
+                    <WarrantyBar asset={a} today={today} />
+                  </td>
+                  <td className={cn(tdClass, "text-right whitespace-nowrap")}>
+                    {rupees(a.purchaseValue)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollRegion>
+      )}
+      {state.kind === "ok" && next && (
+        <div className="flex justify-center border-t border-ac-border px-5 py-3">
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={extra?.busy}
+            onClick={() => void showMore()}
+          >
+            <Busy busy={!!extra?.busy} label="Loading…">
+              Show more
+            </Busy>
+          </button>
+        </div>
+      )}
+      {adding && (
+        <AssetDialog
+          api={api}
+          onClose={() => setAdding(false)}
+          onDone={(a) => {
+            window.location.assign(`/assets/${a.id}`);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function AssetDialog({
+  api,
+  asset,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  asset?: AssetDetail;
+  onClose: () => void;
+  onDone: (a: AssetDetail) => void;
+}) {
+  const [f, setF] = useState({
+    tag: asset?.tag ?? "",
+    category: asset?.category ?? "laptop",
+    name: asset?.name ?? "",
+    serialNumber: asset?.serialNumber ?? "",
+    purchaseDate: asset?.purchaseDate ?? "",
+    purchaseValue: asset?.purchaseValue ?? "",
+    vendor: asset?.vendor ?? "",
+    warrantyEnd: asset?.warrantyEnd ?? "",
+    notes: asset?.notes ?? "",
+    status: asset && asset.status !== "assigned" ? asset.status : "",
+  });
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) =>
+    setF((x) => ({ ...x, [k]: e.target.value }));
+
+  async function submit() {
+    const e: Record<string, string> = {};
+    if (!/^[A-Za-z0-9][A-Za-z0-9-]{1,19}$/.test(f.tag.trim()))
+      e.tag = "Use letters, digits and hyphens, like LAP-0042.";
+    if (!f.name.trim()) e.name = "Name the device.";
+    if (
+      f.purchaseValue.trim() &&
+      !/^\d{1,10}(\.\d{1,2})?$/.test(f.purchaseValue.trim())
+    )
+      e.purchaseValue = "Rupees, like 98000 or 98000.50.";
+    if (f.purchaseDate && f.warrantyEnd && f.warrantyEnd < f.purchaseDate)
+      e.warrantyEnd = "The warranty ends on or after the purchase date.";
+    setErrors(e);
+    setProblem(null);
+    if (Object.keys(e).length) return;
+    const body: AssetWrite = {
+      tag: f.tag.trim(),
+      category: f.category as AssetCategory,
+      name: f.name.trim(),
+      serialNumber: f.serialNumber.trim() || null,
+      purchaseDate: f.purchaseDate || null,
+      purchaseValue: f.purchaseValue.trim() || null,
+      vendor: f.vendor.trim() || null,
+      warrantyEnd: f.warrantyEnd || null,
+      notes: f.notes.trim() || null,
+      ...(f.status
+        ? { status: f.status as "in_stock" | "in_repair" | "retired" }
+        : {}),
+    };
+    setBusy(true);
+    const r = asset
+      ? await replaceAsset(api, asset.id, body)
+      : await createAsset(api, body);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "conflict" && r.code === "tag_taken")
+      return setErrors({ tag: "Another device already has this tag." });
+    if (r.kind === "invalid") {
+      const next: Record<string, string> = {};
+      for (const k of Object.keys(r.fields))
+        next[k] =
+          k === "warrantyEnd"
+            ? "The warranty ends on or after the purchase date."
+            : "Check this value.";
+      setErrors(next);
+      return;
+    }
+    setProblem(
+      r.kind === "conflict"
+        ? "Someone holds this device: record its return before changing its status."
+        : failMessage(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={asset ? `Edit ${asset.tag}` : "Add device"}
+      description={
+        asset
+          ? "Change the device's details."
+          : "A new device starts in stock. Hand it over from its page."
+      }
+      submitLabel={asset ? "Save" : "Add device"}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Tag"
+          value={f.tag}
+          required
+          maxLength={20}
+          error={errors.tag}
+          hint="Stored in capitals"
+          onChange={set("tag")}
+        />
+        <SelectField
+          label="Type"
+          value={f.category}
+          options={Object.entries(CATEGORY_WORDS).map(([value, label]) => ({
+            value,
+            label,
+          }))}
+          onChange={set("category")}
+        />
+      </div>
+      <TextField
+        label="Name"
+        value={f.name}
+        required
+        maxLength={120}
+        error={errors.name}
+        hint="Make and model"
+        onChange={set("name")}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Serial number (optional)"
+          value={f.serialNumber}
+          maxLength={60}
+          onChange={set("serialNumber")}
+        />
+        <TextField
+          label="Vendor (optional)"
+          value={f.vendor}
+          maxLength={120}
+          onChange={set("vendor")}
+        />
+        <TextField
+          label="Purchase date (optional)"
+          type="date"
+          value={f.purchaseDate}
+          onChange={set("purchaseDate")}
+        />
+        <TextField
+          label="Value in rupees (optional)"
+          inputMode="decimal"
+          value={f.purchaseValue}
+          error={errors.purchaseValue}
+          onChange={set("purchaseValue")}
+        />
+        <TextField
+          label="Warranty ends (optional)"
+          type="date"
+          value={f.warrantyEnd}
+          error={errors.warrantyEnd}
+          onChange={set("warrantyEnd")}
+        />
+        {asset && asset.status !== "assigned" && (
+          <SelectField
+            label="Status"
+            value={f.status}
+            options={(["in_stock", "in_repair", "retired"] as const).map(
+              (s) => ({ value: s, label: ASSET_STATUS_WORDS[s] }),
+            )}
+            onChange={set("status")}
+          />
+        )}
+      </div>
+      <TextField
+        label="Notes (optional)"
+        value={f.notes}
+        maxLength={1000}
+        onChange={set("notes")}
+      />
+    </FormDialog>
+  );
+}
+
+export function AssetPage({
+  api,
+  assetId,
+  canManage,
+  today,
+}: {
+  api: ApiClient;
+  assetId: string;
+  canManage: boolean;
+  today: string;
+}) {
+  const [state, reload] = useLoad(() => getAsset(api, assetId), [api, assetId]);
+  const [dialog, setDialog] = useState<"edit" | "assign" | "return" | null>(
+    null,
+  );
+  const [message, setMessage] = useState<string | null>(null);
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the device" />;
+  if (state.kind !== "ok")
+    return (
+      <ErrorState
+        message={
+          state.kind === "not_found"
+            ? "This device does not exist."
+            : failMessage(state)
+        }
+        onRetry={reload}
+      />
+    );
+  const a = state.data;
+  const done = (text: string) => {
+    setDialog(null);
+    setMessage(text);
+    reload();
+  };
+  return (
+    <div className="grid gap-6">
+      <a
+        href="/assets"
+        className="flex w-fit items-center gap-1 text-[13px] text-ac-link hover:underline"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        All devices
+      </a>
+      {message && (
+        <p
+          role="status"
+          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          {message}
+        </p>
+      )}
+      <section
+        aria-labelledby="device-h"
+        className={cn(cardClass, "grid gap-4 p-5")}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">
+              <CategoryIcon category={a.category} />
+            </span>
+            <div className="grid min-w-0 gap-1">
+              <h2
+                id="device-h"
+                className="text-[18px] font-semibold break-words text-ac-fg"
+              >
+                {a.name}
+              </h2>
+              <p className="flex flex-wrap items-center gap-2 text-[13px] text-ac-muted">
+                <span className="font-mono">{a.tag}</span> ·{" "}
+                {CATEGORY_WORDS[a.category]}{" "}
+                <AssetStatusPill status={a.status} />
+              </p>
+            </div>
+          </div>
+          {canManage && (
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => setDialog("edit")}
+              >
+                <PencilLine aria-hidden="true" className="size-4" />
+                Edit
+              </button>
+              {a.status === "in_stock" && (
+                <button
+                  type="button"
+                  className={primaryClass}
+                  onClick={() => setDialog("assign")}
+                >
+                  Hand over
+                </button>
+              )}
+              {a.status === "assigned" && (
+                <button
+                  type="button"
+                  className={primaryClass}
+                  onClick={() => setDialog("return")}
+                >
+                  Record return
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+        <dl className="grid gap-x-6 gap-y-3 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            [
+              "Held by",
+              a.holder
+                ? `${a.holder.displayName} · ${a.holder.employeeCode}`
+                : "Nobody",
+            ],
+            ["Serial number", a.serialNumber ?? "—"],
+            ["Vendor", a.vendor ?? "—"],
+            ["Purchased", a.purchaseDate ? longDay(a.purchaseDate) : "—"],
+            ["Value", rupees(a.purchaseValue)],
+          ].map(([k, v]) => (
+            <div key={k} className="grid gap-0.5">
+              <dt className="text-[12px] text-ac-muted">{k}</dt>
+              <dd className="break-words text-ac-fg">{v}</dd>
+            </div>
+          ))}
+          <div className="grid gap-0.5">
+            <dt className="text-[12px] text-ac-muted">Warranty</dt>
+            <dd>
+              <WarrantyBar asset={a} today={today} />
+            </dd>
+          </div>
+          {a.notes && (
+            <div className="grid gap-0.5 sm:col-span-2 lg:col-span-3">
+              <dt className="text-[12px] text-ac-muted">Notes</dt>
+              <dd className="break-words text-ac-fg">{a.notes}</dd>
+            </div>
+          )}
+        </dl>
+      </section>
+
+      <section aria-labelledby="custody-h" className={cn(cardClass, "min-w-0")}>
+        <h2
+          id="custody-h"
+          className="px-5 py-4 text-[15px] font-semibold text-ac-fg"
+        >
+          Handovers
+        </h2>
+        {a.custody.length === 0 ? (
+          <div className="border-t border-ac-border">
+            <EmptyState title="Never handed over">
+              When IT hands this device to someone, the handover and its return
+              are kept here.
+            </EmptyState>
+          </div>
+        ) : (
+          <ScrollRegion label="Handovers, scrollable">
+            <table
+              aria-label="Handovers"
+              className="w-full min-w-[720px] border-t border-ac-border text-[13px]"
+            >
+              <thead>
+                <tr className="border-b border-ac-border">
+                  <th scope="col" className={thClass}>
+                    Holder
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Handed over
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Acknowledged
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Returned
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {a.custody.map((c) => (
+                  <tr
+                    key={c.id}
+                    className="border-b border-ac-border align-top last:border-0"
+                  >
+                    <td className={tdClass}>
+                      <div className="flex items-center gap-3">
+                        <Avatar name={c.employee.displayName} />
+                        <div className="grid min-w-0">
+                          <span className="font-medium text-ac-fg">
+                            {c.employee.displayName}
+                          </span>
+                          <span className="text-[12px] text-ac-muted">
+                            {c.employee.employeeCode}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+                    <td className={tdClass}>
+                      {longDay(c.assignedOn)}
+                      <span className="block text-[12px] text-ac-muted">
+                        {CONDITION_WORDS[c.conditionOut]}
+                      </span>
+                    </td>
+                    <td className={tdClass}>
+                      {c.acknowledgedAt ? (
+                        longDay(c.acknowledgedAt.slice(0, 10))
+                      ) : (
+                        <StatusPill status="pending" label="Not yet" />
+                      )}
+                    </td>
+                    <td className={cn(tdClass, "max-w-[260px]")}>
+                      {c.returnedOn ? (
+                        <>
+                          {longDay(c.returnedOn)}
+                          <span className="block text-[12px] text-ac-muted">
+                            {c.conditionIn
+                              ? CONDITION_WORDS[c.conditionIn]
+                              : ""}
+                          </span>
+                          {c.returnNote && (
+                            <span className="block text-[12px] break-words text-ac-muted">
+                              {c.returnNote}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-ac-muted">Still held</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+      </section>
+
+      {dialog === "edit" && (
+        <AssetDialog
+          api={api}
+          asset={a}
+          onClose={() => setDialog(null)}
+          onDone={() => done(`Saved ${a.tag}.`)}
+        />
+      )}
+      {dialog === "assign" && (
+        <AssignDialog
+          api={api}
+          asset={a}
+          today={today}
+          onClose={() => setDialog(null)}
+          onDone={(d) =>
+            done(
+              `Handed ${a.tag} to ${d.holder?.displayName ?? "them"}. They acknowledge it in My assets.`,
+            )
+          }
+        />
+      )}
+      {dialog === "return" && (
+        <ReturnDialog
+          api={api}
+          asset={a}
+          today={today}
+          onClose={() => setDialog(null)}
+          onDone={() => done(`Recorded the return of ${a.tag}.`)}
+        />
+      )}
+    </div>
+  );
+}
+
+function AssignDialog({
+  api,
+  asset,
+  today,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  asset: AssetDetail;
+  today: string;
+  onClose: () => void;
+  onDone: (d: AssetDetail) => void;
+}) {
+  const [people, setPeople] = useState<
+    { value: string; label: string }[] | null | "none"
+  >(null);
+  const [employeeId, setEmployeeId] = useState("");
+  const [assignedOn, setAssignedOn] = useState(today);
+  const [condition, setCondition] = useState<HandoverCondition>("good");
+  const [errors, setErrors] = useState<{
+    employeeId?: string;
+    assignedOn?: string;
+  }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void listEmployees(api, { limit: 100, status: "active" }).then(
+      (r) =>
+        live &&
+        setPeople(
+          r.kind === "ok"
+            ? r.data.data.map((p) => ({
+                value: p.id,
+                label: `${p.displayName} · ${p.employeeCode}`,
+              }))
+            : "none",
+        ),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (!employeeId) e.employeeId = "Choose who gets it.";
+    if (!assignedOn || assignedOn > today)
+      e.assignedOn = "The handover date is today or earlier.";
+    setErrors(e);
+    setProblem(null);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    const r = await assignAsset(api, asset.id, {
+      employeeId,
+      assignedOn,
+      condition,
+    });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid") {
+      if (r.fields.employeeId)
+        return setErrors({
+          employeeId:
+            r.fields.employeeId === "self"
+              ? "Ask another IT administrator to hand a device to you."
+              : "Choose a current employee.",
+        });
+      if (r.fields.assignedOn)
+        return setErrors({
+          assignedOn:
+            r.fields.assignedOn === "before_joining"
+              ? "The handover date is on or after their joining date."
+              : "The handover date is today or earlier.",
+        });
+    }
+    setProblem(
+      r.kind === "conflict"
+        ? "This device is no longer in stock."
+        : failMessage(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Hand over ${asset.tag}`}
+      description="The person then acknowledges it in My assets."
+      submitLabel="Hand over"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <SelectField
+        label="Person"
+        value={employeeId}
+        required
+        error={errors.employeeId}
+        hint={
+          people === "none"
+            ? "Choosing a person needs access to the employee directory."
+            : "Active people in the directory, first 100"
+        }
+        options={[
+          { value: "", label: people === null ? "Loading…" : "Choose" },
+          ...(Array.isArray(people) ? people : []),
+        ]}
+        onChange={(e) => setEmployeeId(e.target.value)}
+      />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Handover date"
+          type="date"
+          value={assignedOn}
+          max={today}
+          required
+          error={errors.assignedOn}
+          onChange={(e) => setAssignedOn(e.target.value)}
+        />
+        <SelectField
+          label="Condition"
+          value={condition}
+          options={(["new", "good", "fair", "damaged"] as const).map((c) => ({
+            value: c,
+            label: CONDITION_WORDS[c],
+          }))}
+          onChange={(e) => setCondition(e.target.value as HandoverCondition)}
+        />
+      </div>
+    </FormDialog>
+  );
+}
+
+function ReturnDialog({
+  api,
+  asset,
+  today,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  asset: AssetDetail;
+  today: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const open = asset.custody.find((c) => !c.returnedOn);
+  const [returnedOn, setReturnedOn] = useState(today);
+  const [condition, setCondition] = useState<ReturnCondition>("good");
+  const [nextStatus, setNextStatus] = useState<
+    "in_stock" | "in_repair" | "retired"
+  >("in_stock");
+  const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<{
+    returnedOn?: string;
+    nextStatus?: string;
+  }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (
+      !returnedOn ||
+      returnedOn > today ||
+      (open && returnedOn < open.assignedOn)
+    )
+      e.returnedOn = "The return date is from the handover date to today.";
+    if (condition === "lost" && nextStatus !== "retired")
+      e.nextStatus = "A lost device is retired.";
+    setErrors(e);
+    setProblem(null);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    const r = await returnAsset(api, asset.id, {
+      returnedOn,
+      condition,
+      nextStatus,
+      note: note.trim() || null,
+    });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone();
+    if (r.kind === "invalid")
+      return setErrors(
+        r.fields.nextStatus
+          ? { nextStatus: "A lost device is retired." }
+          : {
+              returnedOn: "The return date is from the handover date to today.",
+            },
+      );
+    setProblem(
+      r.kind === "conflict" ? "Nobody holds this device now." : failMessage(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Record the return of ${asset.tag}`}
+      description={
+        open
+          ? `Held by ${open.employee.displayName} since ${longDay(open.assignedOn)}. Recovery for loss or damage is not built: it waits for the asset policy.`
+          : undefined
+      }
+      submitLabel="Record return"
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TextField
+          label="Return date"
+          type="date"
+          value={returnedOn}
+          max={today}
+          required
+          error={errors.returnedOn}
+          onChange={(e) => setReturnedOn(e.target.value)}
+        />
+        <SelectField
+          label="Condition"
+          value={condition}
+          options={(["good", "fair", "damaged", "lost"] as const).map((c) => ({
+            value: c,
+            label: CONDITION_WORDS[c],
+          }))}
+          onChange={(e) => {
+            const c = e.target.value as ReturnCondition;
+            setCondition(c);
+            if (c === "lost") setNextStatus("retired");
+          }}
+        />
+      </div>
+      <SelectField
+        label="Then the device is"
+        value={nextStatus}
+        error={errors.nextStatus}
+        options={(["in_stock", "in_repair", "retired"] as const).map((s) => ({
+          value: s,
+          label: ASSET_STATUS_WORDS[s],
+        }))}
+        onChange={(e) => setNextStatus(e.target.value as typeof nextStatus)}
+      />
+      <TextField
+        label="Note (optional)"
+        value={note}
+        maxLength={1000}
+        onChange={(e) => setNote(e.target.value)}
+      />
+    </FormDialog>
+  );
+}
+
+/** A small alert for pages that refuse (kept here so asset pages share wording). */
+export function AssetsProblem({ text }: { text: string }) {
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
+    >
+      <CircleAlert
+        aria-hidden="true"
+        className="mt-0.5 size-4 shrink-0 text-ac-error"
+      />
+      {text}
+    </p>
+  );
+}

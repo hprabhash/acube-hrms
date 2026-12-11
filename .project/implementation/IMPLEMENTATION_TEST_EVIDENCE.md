@@ -683,3 +683,17 @@ P09 review fixes (CX-P09-3):
 | Full mock layout suite | not run | Not rerun this unit (memory, see S4) |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 38 of 38, including the new timesheet journey: assign a project, refuse 13 hours before sending, add an entry, submit, approve in Approvals, see it in HR's weeks, and confirm the week is locked |
 | Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
+
+## S13: assets (IMP-069), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Asset policies and triggers | `bash db/scripts/test.sh` | All database tests passed. `db/tests/57` was mutation-verified for holder-only acknowledgement and for stages not being skipped. After the review, the test for a request naming only a device the requester holds, and the owner's history write, were red before their fixes. Test 10 fingerprint 259 → 261 (the two guard functions); counts '34 3 8' |
+| API | `go test -tags integration ./internal/assets` | `TestInventory`, `TestCustody` and `TestRequests` pass. The review's note-keeping check was red before its fix |
+| Full Go suite | `go test -tags integration ./... -count=1` | Every package passed before the review fixes; after them `assets`, `serve` (the demo) and `access` were rerun and passed |
+| Web | `npx vitest run` | 345 of 345, including `features/assets` 15 of 15. The sidebar keyboard walk and the menu shape were updated for the new items |
+| Layout and accessibility | `npx playwright test e2e/assets-pages.spec.ts e2e/shell.spec.ts --workers=3` | Assets 18 of 18 and shell 30 of 30. Screenshots are in `evidence/s13` |
+| Full mock layout suite | not run | Not rerun this unit (memory, see S4) |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 40 of 40, including the new asset journey (add a device, hand it over, acknowledge, report a problem, approve the request, record the return). The first full runs failed the timesheet journey with "Too many attempts": the new asset journey's sign-ins took the administrator's and Asha's identifiers past the sign-in limit (10 in 15 minutes). The limit stays; the asset journey now signs in as its own IT administrator and device holder, added to the browser seed |
+| Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
+

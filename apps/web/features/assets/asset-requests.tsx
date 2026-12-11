@@ -1,0 +1,365 @@
+"use client";
+// Asset requests (11-04; AST-002): every request to IT by stage. assets.manage holders move a
+// request on: approve or reject (a reason), send to the vendor, mark ready, close. Provisional
+// rules (IMP-069): IT decides itself; no manager or finance step (X-27); one cannot move one's
+// own request.
+import { useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  TextField,
+  buttonClass,
+  cardClass,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { RequestStatusPill, StageTrack } from "./my-assets";
+import {
+  KIND_WORDS,
+  NEXT_STAGES,
+  REQUEST_STATUS_WORDS,
+  STAGE_ACTIONS,
+  URGENCY_WORDS,
+  advanceRequest,
+  listRequests,
+  longDay,
+  type AssetRequest,
+  type AssetRequestStatus,
+} from "./assets-client";
+
+const FILTERS: { id: AssetRequestStatus | ""; label: string }[] = [
+  { id: "submitted", label: "New" },
+  { id: "approved", label: "Approved" },
+  { id: "with_vendor", label: "With vendor" },
+  { id: "ready", label: "Ready" },
+  { id: "closed", label: "Closed" },
+  { id: "", label: "All" },
+];
+
+export function AssetRequests({
+  api,
+  canManage,
+  myEmployeeId,
+}: {
+  api: ApiClient;
+  canManage: boolean;
+  myEmployeeId: string | null;
+}) {
+  const [status, setStatus] = useState<AssetRequestStatus | "">("submitted");
+  const [state, reload] = useLoad(
+    () => listRequests(api, status ? { status } : {}),
+    [api, status],
+  );
+  const [more, setMore] = useState<{
+    key: string;
+    data: AssetRequest[];
+    next: string | null;
+    busy: boolean;
+  } | null>(null);
+  const [moving, setMoving] = useState<{
+    request: AssetRequest;
+    to: AssetRequestStatus;
+  } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const extra = more?.key === status ? more : null;
+  const rows =
+    state.kind === "ok" ? [...state.data.data, ...(extra?.data ?? [])] : [];
+  const next = extra
+    ? extra.next
+    : state.kind === "ok"
+      ? state.data.nextCursor
+      : null;
+
+  async function showMore() {
+    if (!next) return;
+    setMore({ key: status, data: extra?.data ?? [], next, busy: true });
+    const r = await listRequests(api, {
+      ...(status ? { status } : {}),
+      cursor: next,
+    });
+    if (r.kind === "signed_out") return goToSignIn();
+    setMore(
+      r.kind === "ok"
+        ? {
+            key: status,
+            data: [...(extra?.data ?? []), ...r.data.data],
+            next: r.data.nextCursor,
+            busy: false,
+          }
+        : { key: status, data: extra?.data ?? [], next, busy: false },
+    );
+  }
+
+  return (
+    <div className="grid gap-4">
+      {message && (
+        <p
+          role="status"
+          className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          {message}
+        </p>
+      )}
+      <section
+        aria-labelledby="requests-h"
+        className={cn(cardClass, "min-w-0")}
+      >
+        <div className="grid gap-3 px-5 py-4">
+          <h2 id="requests-h" className="text-[15px] font-semibold text-ac-fg">
+            Requests to IT
+          </h2>
+          <div
+            role="group"
+            aria-label="Stage"
+            className="flex w-fit flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
+          >
+            {FILTERS.map((f) => (
+              <button
+                key={f.label}
+                type="button"
+                aria-pressed={status === f.id}
+                onClick={() => {
+                  setStatus(f.id);
+                  setMessage(null);
+                }}
+                className={cn(
+                  "rounded-md px-2.5 py-1 text-[12px] font-medium",
+                  status === f.id
+                    ? "bg-ac-primary-soft text-ac-fg"
+                    : "text-ac-muted hover:text-ac-fg",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {state.kind === "loading" ? (
+          <LoadingRows rows={4} label="Loading requests" />
+        ) : state.kind !== "ok" ? (
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        ) : rows.length === 0 ? (
+          <div className="border-t border-ac-border">
+            <EmptyState title="No requests">
+              {status === "submitted"
+                ? "Nothing new is waiting for IT."
+                : "No requests at this stage."}
+            </EmptyState>
+          </div>
+        ) : (
+          <ScrollRegion label="Requests to IT, scrollable">
+            <table
+              aria-label="Requests to IT"
+              className="w-full min-w-[900px] border-t border-ac-border text-[13px]"
+            >
+              <thead>
+                <tr className="border-b border-ac-border">
+                  <th scope="col" className={thClass}>
+                    Person
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Request
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Device
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Stage
+                  </th>
+                  <th scope="col" className={thClass}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((q) => {
+                  const own = q.employee.id === myEmployeeId;
+                  const stages =
+                    canManage && !own ? (NEXT_STAGES[q.status] ?? []) : [];
+                  return (
+                    <tr
+                      key={q.id}
+                      className="border-b border-ac-border align-top last:border-0"
+                    >
+                      <td className={tdClass}>
+                        <span className="font-medium text-ac-fg">
+                          {q.employee.displayName}
+                        </span>
+                        <span className="block text-[12px] text-ac-muted">
+                          {q.employee.employeeCode}
+                        </span>
+                      </td>
+                      <td className={cn(tdClass, "max-w-[300px]")}>
+                        <span className="font-medium text-ac-fg">
+                          {KIND_WORDS[q.kind]}
+                        </span>
+                        <span className="block text-[12px] break-words text-ac-fg-2">
+                          {q.details}
+                        </span>
+                        <span
+                          className={cn(
+                            "block text-[12px]",
+                            q.urgency === "high"
+                              ? "font-semibold text-ac-error"
+                              : "text-ac-muted",
+                          )}
+                        >
+                          {URGENCY_WORDS[q.urgency]} urgency ·{" "}
+                          {longDay(q.createdAt.slice(0, 10))}
+                        </span>
+                      </td>
+                      <td className={tdClass}>
+                        {q.asset ? (
+                          <a
+                            href={`/assets/${q.asset.id}`}
+                            className="font-mono text-[12px] text-ac-link hover:underline"
+                          >
+                            {q.asset.tag}
+                          </a>
+                        ) : (
+                          <span className="text-ac-muted">New</span>
+                        )}
+                      </td>
+                      <td className={tdClass}>
+                        <div className="grid justify-items-start gap-1">
+                          <RequestStatusPill status={q.status} />
+                          <StageTrack status={q.status} />
+                          {q.resolutionNote && (
+                            <span className="max-w-[240px] text-[12px] break-words text-ac-muted">
+                              {q.resolutionNote}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className={cn(tdClass, "text-right")}>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          {stages.map((to) => (
+                            <button
+                              key={to}
+                              type="button"
+                              className={buttonClass}
+                              aria-label={`${STAGE_ACTIONS[to]}: ${q.employee.displayName}'s ${KIND_WORDS[q.kind].toLowerCase()} request`}
+                              onClick={() => setMoving({ request: q, to })}
+                            >
+                              {STAGE_ACTIONS[to]}
+                            </button>
+                          ))}
+                          {own && NEXT_STAGES[q.status] && (
+                            <span className="text-[12px] text-ac-muted">
+                              Your own request
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+        {state.kind === "ok" && next && (
+          <div className="flex justify-center border-t border-ac-border px-5 py-3">
+            <button
+              type="button"
+              className={buttonClass}
+              disabled={extra?.busy}
+              onClick={() => void showMore()}
+            >
+              <Busy busy={!!extra?.busy} label="Loading…">
+                Show more
+              </Busy>
+            </button>
+          </div>
+        )}
+      </section>
+      {moving && (
+        <AdvanceDialog
+          api={api}
+          request={moving.request}
+          to={moving.to}
+          onClose={() => setMoving(null)}
+          onDone={(q) => {
+            setMoving(null);
+            setMessage(
+              `${q.employee.displayName}'s request is now: ${REQUEST_STATUS_WORDS[q.status].toLowerCase()}.`,
+            );
+            setMore(null);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AdvanceDialog({
+  api,
+  request,
+  to,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  request: AssetRequest;
+  to: AssetRequestStatus;
+  onClose: () => void;
+  onDone: (q: AssetRequest) => void;
+}) {
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const rejecting = to === "rejected";
+
+  async function submit() {
+    if (rejecting && !note.trim())
+      return setError("Give the reason; the person sees it.");
+    setError(undefined);
+    setProblem(null);
+    setBusy(true);
+    const r = await advanceRequest(api, request.id, {
+      status: to as "approved",
+      note: note.trim() || null,
+    });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid")
+      return setError("Give the reason; the person sees it.");
+    setProblem(
+      r.kind === "conflict"
+        ? "Someone has already moved this request. Close this and look again."
+        : failMessage(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`${STAGE_ACTIONS[to]}: ${KIND_WORDS[request.kind].toLowerCase()} for ${request.employee.displayName}`}
+      description={request.details}
+      submitLabel={STAGE_ACTIONS[to] ?? "Save"}
+      busy={busy}
+      problem={problem}
+      onSubmit={() => void submit()}
+    >
+      <TextField
+        label={rejecting ? "Reason" : "Note for the person (optional)"}
+        value={note}
+        required={rejecting}
+        maxLength={1000}
+        error={error}
+        hint={rejecting ? undefined : "For example, where to collect it."}
+        onChange={(e) => setNote(e.target.value)}
+      />
+    </FormDialog>
+  );
+}

@@ -1,0 +1,17 @@
+package assets
+
+import "net/http"
+
+func (x problem) VisitListAssetsResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitGetAssetResponse(w http.ResponseWriter) error             { return x.Write(w) }
+func (x problem) VisitCreateAssetResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitReplaceAssetResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitAssignAssetResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitReturnAssetResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitListMyAssetsResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitAcknowledgeMyAssetResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListMyAssetRequestsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitCreateAssetRequestResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitCancelMyAssetRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListAssetRequestsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitAdvanceAssetRequestResponse(w http.ResponseWriter) error  { return x.Write(w) }
