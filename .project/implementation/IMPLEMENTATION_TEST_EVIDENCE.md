@@ -583,3 +583,14 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test --workers=3` | 150 of 150 before the review fixes; `access-pages` and `shell` 54 of 54 after; screenshots in `evidence/s3/` |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 26 of 26, including grant for a branch, HR refused with its reason, revoke, sign out everywhere, disable (colleague cannot sign in) and enable (colleague signs in), each company separately |
 | Gates | `go vet -tags integration ./...`; `pnpm check-api`; `node db/scripts/check-*.mjs`; `tsc --noEmit`; `pnpm lint` | all passed |
+
+## S6a: employee records (IMP-061), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Record scope, red then green | `bash db/scripts/test.sh` | Red first: the 00019 function did not exist. Then all database tests passed: `db/tests/49` covers all-branch, branch, future position, no grant, unverified privileged user, another company, and unbound. Catalogue fingerprint 244 9c8f158236258f1516232ae929ae9553; without the new function it equals the previous 243 beb151076e5b623696fef19a95eba362 |
+| API | `go test -tags integration ./...` (full suite, then `./internal/employees ./internal/serve ./internal/access` after the seeds and the review fixes) | All passed. Covers create (201, ID issued, audited, 422 per field, inactive branch), the directory (search, filters, both sorts, paging, cursor tied to sort, no other company), record scope (404 outside branches), edits (428, 412, null clears, no-op without a write), positions (`not_after_current`, history, today's position), and the demo seed. Mutation checks: removing the scope check fails TestRecordScope; removing the null clearing fails TestUpdateEmployee |
+| Web | `npx vitest run` | 270 of 270 (employees: 15, of which 2 for review findings). A mutation check on sending only changed fields failed its test |
+| Layout and accessibility | `npx playwright test e2e/employees-pages.spec.ts e2e/shell.spec.ts --workers=3` | 54 of 54. Screenshots are in `evidence/s6a/` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 26 of 28 on the first run: the two failures were the access journey's check matching two alerts (Next.js's route announcer). After the check was fixed, access and employees passed 4 of 4. The employees journey covers: add with the next ID, nobody from the other company, edit twice with versions, a refused early position date, and a scheduled position, in each company |
+| Gates | `go vet -tags integration ./...`; `pnpm check-api`; `node db/scripts/check-*.mjs`; `tsc --noEmit`; `pnpm lint` | All passed |

@@ -39,3 +39,26 @@ func (e *Env) VerifySessions(userID string) {
 	e.T.Helper()
 	e.Exec(`UPDATE sessions SET mfa_verified_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, userID)
 }
+
+// GrantIn gives a user a test role with the codes for the listed branches only (contract
+// scope branch). Fixture setup only.
+func (e *Env) GrantIn(userID string, branchIDs []string, codes ...string) {
+	e.T.Helper()
+	var roleID, grantID string
+	db := e.D.Owner(e.T)
+	if err := db.QueryRow(context.Background(), `INSERT INTO roles (tenant_id, key, name, is_system, requires_two_step)
+		SELECT tenant_id, 'test_' || translate(substr(md5(random()::text), 1, 12), '0123456789', 'ghijklmnop'), 'Test branch role', false, false
+		  FROM users WHERE id = $1 RETURNING id`, userID).Scan(&roleID); err != nil {
+		e.T.Fatal(err)
+	}
+	for _, c := range codes {
+		e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) SELECT tenant_id, $1, $2, 'use' FROM roles WHERE id = $1`, roleID, c)
+	}
+	if err := db.QueryRow(context.Background(), `INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by)
+		SELECT tenant_id, $1, $2, false, $1 FROM users WHERE id = $1 RETURNING id`, userID, roleID).Scan(&grantID); err != nil {
+		e.T.Fatal(err)
+	}
+	for _, b := range branchIDs {
+		e.Exec(`INSERT INTO user_role_branches (tenant_id, user_role_id, branch_id) SELECT tenant_id, id, $2 FROM user_roles WHERE id = $1`, grantID, b)
+	}
+}

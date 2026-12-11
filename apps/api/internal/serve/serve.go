@@ -7,6 +7,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/access"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
 )
@@ -16,6 +17,7 @@ type (
 	Identity     = authn.Handlers
 	Organization = org.Handlers
 	Access       = access.Handlers
+	Employees    = employees.Handlers
 )
 
 // API is every served operation.
@@ -23,6 +25,7 @@ type API struct {
 	*Identity
 	*Organization
 	*Access
+	*Employees
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -30,5 +33,6 @@ var _ api.StrictServerInterface = (*API)(nil)
 // New builds the API on the identity handlers' database, signer, limiter and keys.
 func New(a *authn.Handlers) *API {
 	base := module.Base{Auth: a}
-	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base}}
+	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
+		Employees: &employees.Handlers{Base: base}}
 }

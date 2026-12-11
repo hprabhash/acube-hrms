@@ -35,10 +35,10 @@ RBAC-003,RBAC,Permission matrix by module and action,Proposed,Partial: catalogue
 RBAC-004,RBAC,Server-side authorization is authoritative,Approved,"Implemented, tested",every operation checks x-acube-authorization in Go and RLS/definer checks in the database,"S2-S5, S3 IMP-060",db/tests; contract authorization tests; access integration tests,
 RBAC-005,RBAC,Permission-aware navigation,Proposed,"Implemented, tested","menu from session permissions, built routes only (BUILT_ROUTES)",S5/S3,navigation tests; e2e/shell.spec,Unbuilt pages hidden (KL-69)
 RBAC-006,RBAC,Team scope,Proposed,Partial: branch scope,branch-scoped grants; people list and grant scopes by branch (current_user_covers_user),S3 IMP-060,TestListUsersByBranch; db/tests/48,Team (manager line) scope comes with S6 positions and approvals
-HR-001,HR,Employee records,Proposed,Not started,,,,
-HR-002,HR,Employee ID generation,Approved,Not started,,,,
+HR-001,HR,Employee records,Proposed,"Partly implemented, tested","employees, employee_positions; getEmployee/createEmployee/updateEmployee/positions; branch-scoped record reads (00019)",S6a IMP-061,"employees_integration_test; db/tests 49; employees.test; real-api/employees.spec","No bank, documents, invitations yet (KL-82); no team scope (KL-80)"
+HR-002,HR,Employee ID generation,Approved,"Implemented, tested","Issued by app_create_employee from the company sequence",S6a IMP-061,"employees_integration_test TestCreateAndReadEmployee; demo_integration_test","Format details remain HR-003 (blocked)"
 HR-003,HR,Employee ID format details,Blocked,Blocked (business rules),,,,
-HR-004,HR,Employee directory,Proposed,Not started,,,,
+HR-004,HR,Employee directory,Proposed,"Implemented, tested","listEmployees: company-wide, search, status/branch/department filters, keyset sort; /hr/employees",S6a IMP-061,"employees_integration_test TestDirectory; employees.test; employees-pages.spec; real-api/employees.spec",Manager picker limited to 100 (KL-81)
 HR-005,HR,Employee provisioning and invitation,Approved,Not started,,,,
 HR-006,HR,Onboarding pipeline,Proposed,Not started,,,,
 HR-007,HR,Onboarding payroll and tax items,Blocked,Blocked (business rules),,,,

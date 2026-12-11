@@ -41,6 +41,41 @@ func SeedDemo(e *Env) {
 	    ('2026-08-15', 'Independence Day'), ('2026-10-02', 'Gandhi Jayanti'), ('2026-10-20', 'Ayudha Pooja'),
 	    ('2026-11-08', 'Deepavali'), ('2026-12-25', 'Christmas')) h(d, n)`, TenantA)
 	e.Exec(`INSERT INTO holiday_calendars (tenant_id, year) VALUES ($1, 2027)`, TenantA)
+	seedDemoPeople(e)
+}
+
+// seedDemoPeople adds twelve fictional employees to the demo company, with positions across
+// its branches and departments and a reporting line, so the directory and profiles have
+// something to show. Synthetic names; not real people. IDs ATS-000101 onwards; the company's
+// ID sequence continues after them.
+func seedDemoPeople(e *Env) {
+	e.T.Helper()
+	e.Exec(`WITH people (n, first, last, status, joined, branch, dept, desig, mgr) AS (VALUES
+	    (101, 'Karthik', 'Raman', 'active', '2017-06-19', 'Chennai head office', 'Engineering', 'Engineering Manager', NULL::int),
+	    (102, 'Divya', 'Natarajan', 'active', '2021-07-12', 'Chennai head office', 'Platform', 'Senior Engineer', 101),
+	    (103, 'Arjun', 'Subramanian', 'active', '2020-11-08', 'Chennai head office', 'Platform', 'Engineer', 101),
+	    (104, 'Meena', 'Krishnan', 'active', '2019-08-01', 'Coimbatore', 'Quality Assurance', 'QA Engineer', 101),
+	    (105, 'Vignesh', 'Murugan', 'active', '2022-04-04', 'Bengaluru', 'Engineering', 'Senior Engineer', 101),
+	    (106, 'Sneha', 'Pillai', 'probation', '2026-10-15', 'Bengaluru', 'Engineering', 'Engineer', 105),
+	    (107, 'Priya', 'Venkatesh', 'active', '2014-03-11', 'Chennai head office', 'Human Resources', 'HR Manager', NULL),
+	    (108, 'Lakshmi', 'Sundaram', 'active', '2013-01-02', 'Chennai head office', 'Finance', 'Accountant', NULL),
+	    (109, 'Farhan', 'Ahmed', 'probation', '2026-09-02', 'Chennai head office', 'Platform', 'Engineer', 102),
+	    (110, 'Karan', 'Mehta', 'on_notice', '2022-01-10', 'Pune', 'Sales', 'Sales Executive', NULL),
+	    (111, 'Nithya', 'Raman', 'probation', '2026-11-30', 'Coimbatore', 'IT Support', 'Intern', 104),
+	    (112, 'Suresh', 'Babu', 'active', '2015-05-05', 'Chennai head office', 'IT Support', 'Lead Engineer', 107))
+	  , ins AS (
+	    INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	    SELECT ('00000000-0000-7000-8000-0000000d' || lpad(n::text, 4, '0'))::uuid, $1, 'ATS-' || lpad(n::text, 6, '0'), first, last,
+	           lower(first || '.' || last) || '@acubetech.example', joined::date, status
+	      FROM people RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id, reporting_manager_id)
+	  SELECT $1, ('00000000-0000-7000-8000-0000000d' || lpad(p.n::text, 4, '0'))::uuid, p.joined::date,
+	         (SELECT id FROM branches WHERE tenant_id = $1 AND name = p.branch),
+	         (SELECT id FROM departments WHERE tenant_id = $1 AND name = p.dept),
+	         (SELECT id FROM designations WHERE tenant_id = $1 AND name = p.desig),
+	         CASE WHEN p.mgr IS NULL THEN NULL ELSE ('00000000-0000-7000-8000-0000000d' || lpad(p.mgr::text, 4, '0'))::uuid END
+	    FROM people p, (SELECT count(*) FROM ins) done`, TenantA)
+	e.Exec(`UPDATE employee_id_sequences SET next_value = 113 WHERE tenant_id = $1`, TenantA)
 }
 
 // OrgAdminCodes are the permissions of the organisation administrator the demo and the
@@ -50,6 +85,10 @@ var OrgAdminCodes = []string{"organization.structure.view", "organization.struct
 
 // AccessAdminCodes are the users and roles permissions of the browser journeys' administrator.
 var AccessAdminCodes = []string{"users.view", "users.manage", "access.roles.view", "access.roles.assign"}
+
+// EmployeeAdminCodes are the employee-record permissions of the journeys' administrator and
+// the demo's Asha (S6a).
+var EmployeeAdminCodes = []string{"employees.directory.view", "employees.records.view", "employees.records.manage"}
 
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
@@ -76,7 +115,8 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	e.Grant(userID, append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...)...)
+	codes := append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...)
+	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'
 	          FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND NOT r.is_system

@@ -1,0 +1,39 @@
+// Browser calls for employee records (03-02 directory, 01-02 a person's profile; HR-001 to
+// HR-004, HR-016). Every answer goes through the shared result mapping (lib/api-result.ts).
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { call, type Result } from "@/lib/api-result";
+
+export type Employee = Schemas["Employee"];
+export type EmployeeSummary = Schemas["EmployeeSummary"];
+export type EmployeePage = Schemas["EmployeePage"];
+export type EmployeeStatus = Schemas["EmployeeStatus"];
+export type EmployeeCreate = Schemas["EmployeeCreate"];
+export type EmployeePatch = Schemas["EmployeePatch"];
+export type Position = Schemas["Position"];
+export type PositionCreate = Schemas["PositionCreate"];
+export type DirectorySort = "lastName" | "-lastName" | "employeeCode" | "-employeeCode";
+
+export type DirectoryQuery = {
+  q?: string;
+  status?: EmployeeStatus;
+  branchId?: string;
+  departmentId?: string;
+  sort?: DirectorySort;
+  cursor?: string;
+  limit?: number;
+};
+
+export const listEmployees = (api: ApiClient, query: DirectoryQuery) =>
+  call<EmployeePage>(() => api.GET("/employees", { params: { query } }));
+export const getEmployee = (api: ApiClient, employeeId: string) =>
+  call<Employee>(() => api.GET("/employees/{employeeId}", { params: { path: { employeeId } } }));
+export const createEmployee = (api: ApiClient, body: EmployeeCreate) => call<Employee>(() => api.POST("/employees", { body }));
+export const updateEmployee = (api: ApiClient, employeeId: string, version: string, body: EmployeePatch) =>
+  call<Employee>(() => api.PATCH("/employees/{employeeId}", { params: { path: { employeeId }, header: { "If-Match": version } }, body }));
+
+export const listPositions = async (api: ApiClient, employeeId: string): Promise<Result<Position[]>> => {
+  const r = await call<{ data: readonly Position[] }>(() => api.GET("/employees/{employeeId}/positions", { params: { path: { employeeId } } }));
+  return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
+};
+export const changePosition = (api: ApiClient, employeeId: string, body: PositionCreate) =>
+  call<Position>(() => api.POST("/employees/{employeeId}/positions", { params: { path: { employeeId } }, body }));

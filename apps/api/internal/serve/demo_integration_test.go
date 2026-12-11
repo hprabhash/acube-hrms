@@ -87,6 +87,18 @@ func TestSeedDemo(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM branches WHERE tenant_id = $1`, apitest.TenantA); n != 4 {
 		t.Fatalf("%d branches", n)
 	}
+	// The demo people: Asha and twelve more, each with a position today, in the directory.
+	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
+	if strings.Count(dir, `"firstName"`) != 13 || strings.Contains(dir, `"position":null`) {
+		t.Fatal(dir)
+	}
+	// Asha can add a person: the next ID follows the demo people.
+	created := apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees", s, map[string]any{"firstName": "New", "lastName": "Joiner",
+		"joiningDate": "2026-12-14", "status": "probation", "position": map[string]any{
+			"branchId": "00000000-0000-7000-8000-0000000000a2", "departmentId": "00000000-0000-7000-8000-0000000000a3", "designationId": "00000000-0000-7000-8000-0000000000a4"}}), 201, "create")
+	if !strings.Contains(created, "ATS-000113") {
+		t.Fatal(created)
+	}
 }
 
 // The browser journeys' administrator can change a colleague's access without two-step:

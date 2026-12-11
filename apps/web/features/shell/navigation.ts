@@ -176,6 +176,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/organisation/holidays",
   "/admin/settings",
   "/admin/users",
+  "/hr/employees",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

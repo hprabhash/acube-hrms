@@ -1,0 +1,48 @@
+import { expect, test } from "@playwright/test";
+import { expectClean, signInAs } from "./checks";
+
+// Employee pages at every size and theme (03-02, 01-02): layout and accessibility over
+// e2e/mock-api.mjs data with worst-case names. Behaviour runs against the real API in
+// e2e/real-api/employees.spec.ts.
+const EVIDENCE = "../../.project/implementation/evidence/s6a";
+const LONG = "Meenakshi Sundaram Ramachandran Venkataraghavan";
+const ID = "0190a0a0-0000-7000-8000-000000000802";
+
+test("the employee directory", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  await expect(page.getByRole("main").getByRole("table", { name: "Employees" })).toContainText("சுப்பிரமணியம்", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-directory.png`, fullPage: true });
+});
+
+test("the add-employee dialog fits", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/hr/employees");
+  await page.getByRole("main").getByRole("button", { name: "Add employee" }).click({ timeout: 15_000 });
+  await expect(page.getByRole("dialog", { name: "Add employee" }).getByLabel("Branch")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-employee.png` });
+});
+
+test("a profile and its position history", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto(`/hr/employees/${ID}`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2, name: LONG })).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-profile.png`, fullPage: true });
+  await main.getByRole("tab", { name: "Employment" }).click();
+  await expect(main.getByRole("table", { name: "Position history" })).toContainText("Scheduled");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-positions.png`, fullPage: true });
+});
+
+test("without the permission, the page says so", async ({ page }) => {
+  await signInAs(page, "e2e-employee");
+  await page.goto("/hr/employees");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access to the employee directory");
+  await expectClean(page);
+});

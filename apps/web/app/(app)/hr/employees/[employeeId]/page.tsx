@@ -1,0 +1,31 @@
+// An employee's profile (01-02 for HR; HR-001, HR-016): details and position history, with
+// edits and position changes for records managers. The API limits it to the caller's branches.
+import type { Metadata } from "next";
+import { AppHeader } from "@/components/shell/app-header";
+import { NoAccess, PageMain } from "@/components/app/kit";
+import { ProfileScreen } from "@/features/employees/screens";
+import { pageSession } from "@/lib/page-access";
+
+export const metadata: Metadata = { title: "Employee" };
+
+export default async function EmployeePage({ params }: { params: Promise<{ employeeId: string }> }) {
+  const { session, can } = await pageSession();
+  const { employeeId } = await params;
+  return (
+    <>
+      <AppHeader title="Employee" />
+      <PageMain>
+        <p className="text-[13px]">
+          <a href="/hr/employees" className="text-ac-link hover:underline">
+            ← Employees
+          </a>
+        </p>
+        {can("employees.records.view") ? (
+          <ProfileScreen csrfToken={session.csrfToken} employeeId={employeeId} canManage={can("employees.records.manage")} />
+        ) : (
+          <NoAccess what="employee records" />
+        )}
+      </PageMain>
+    </>
+  );
+}

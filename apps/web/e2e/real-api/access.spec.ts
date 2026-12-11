@@ -97,7 +97,7 @@ test("an administrator changes a colleague's access", async ({ page, browser }, 
   const other = await browser.newContext({ ...test.info().project.use });
   const colleague = await other.newPage();
   await signIn(colleague, c.colleague);
-  await expect(colleague.getByRole("alert")).toBeVisible();
+  await expect(colleague.getByRole("alert").filter({ hasText: "isn't right" })).toBeVisible();
   await expect(colleague).toHaveURL(/\/sign-in/);
 
   // Enable again: the colleague signs in.

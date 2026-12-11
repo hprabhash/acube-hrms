@@ -9,8 +9,9 @@ INSERT INTO tenants (id, name, slug, employee_id_prefix, status, timezone) VALUE
 
 INSERT INTO organization_settings (tenant_id) VALUES
   ('00000000-0000-7000-8000-00000000000a'), ('00000000-0000-7000-8000-00000000000b');
-INSERT INTO employee_id_sequences (tenant_id) VALUES
-  ('00000000-0000-7000-8000-00000000000a'), ('00000000-0000-7000-8000-00000000000b');
+-- The fixture employees below take ID 000001 in each company, so issuing starts at 2.
+INSERT INTO employee_id_sequences (tenant_id, next_value) VALUES
+  ('00000000-0000-7000-8000-00000000000a', 2), ('00000000-0000-7000-8000-00000000000b', 2);
 
 INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
   ('00000000-0000-7000-8000-0000000000a1', '00000000-0000-7000-8000-00000000000a', 'Asha@tenant-a.example', 'Asha A', 'active'),

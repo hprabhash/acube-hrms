@@ -305,3 +305,25 @@ Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex: Codex is
 | 7 | Low | A success banner could stay beside a new error | Fixed: each action and dialog clears both |
 | 8 | Low | Branch error not tied to the checkboxes; form, table and section shared the name "People" | Fixed: a labelled group; names "Find people", "People list" |
 | 9 | Low | `current_user_covers_user` runs per candidate row on the users list | Accepted: fine at current sizes; revisit with a set-based scope join if large companies appear |
+
+## CL-S6A-1: Claude subagent review of S6a employee records (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex. Codex is usage-limited until 2026-12-12 13:40, so CX-S6A-1 is still owed.
+
+There were no high findings. The reviewer confirmed:
+- the scope check runs before every record and position read;
+- the database re-checks write scope (current, effective and new branch);
+- the keyset cursor is tied to its sort and has an id tiebreak;
+- PATCH distinguishes null from absent;
+- 00019 is a pinned-search-path definer with EXECUTE granted to `acube_app` only.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | After an edit, a position change reloaded the record but the screen kept the edited copy: old position in the header, old version for the next edit | Fixed: a position change drops the edited copy before reloading. The test failed first |
+| 2 | Medium | The manager picker lists the first 100 people only | Accepted as KL-81: a searchable person picker is shared work with approvals and projects |
+| 3 | Medium | While a new filter loaded, the old rows and their next-page cursor stayed. "Show more" could send the old cursor with the new query (422 when the sort changed) | Fixed: rows and Show more are shown only for the query that produced them. The test failed first |
+| 4 | Low | Current, Scheduled and Past use the browser's date, while the server uses the company's time zone, so they can differ around midnight | Accepted: the label is informational, and the server decides every date rule. Revisit if the contract adds a position state |
+| 5 | Low | An edit that changed nothing still made a new version and an `employee.updated` audit event, invalidating other editors' versions | Fixed: nothing different answers the record as it is, with no write. The test failed first; an empty body is refused by the contract (422) |
+| 6 | Low | Moving someone to, or creating them in, a branch outside the caller's scope answers 404 (the database's ACB04) | Accepted: the database is the authority. The screen says "only branches in your scope". Same as KL-77 for grants |
+| 7 | Low | Cursor keys rely on one collation and on fixed-width employee codes | Accepted: the cursor is opaque and tied to the sort, and the code width is the company's configured format (HR-003) |
+| 8 | Low | Choosing a status also applies unsubmitted search, branch and sort edits | Accepted: a status button submits the whole filter form, as designed |

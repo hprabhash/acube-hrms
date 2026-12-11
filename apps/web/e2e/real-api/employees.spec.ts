@@ -1,0 +1,84 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// Employees against the real API (03-02, 01-02; HR-001 to HR-004, HR-016): a records manager
+// adds a person and gets the next employee ID, finds them in the directory (and nobody from
+// the other company), edits their details with the record's version, and schedules a new
+// position. Each project works in its own company (seeded by apitest.SeedBrowser). Synthetic
+// data only; names carry the project so reruns stay distinct.
+const PASSWORD = "Correct-Horse-Battery-9";
+
+const company = (project: string) =>
+  project.startsWith("desktop")
+    ? { admin: "orgadmin@tenant-a.example", branch: "Head office A", prefix: "ATS-", otherPerson: "Bala" }
+    : { admin: "orgadmin@tenant-b.example", branch: "Head office B", prefix: "TBX-", otherPerson: "Asha" };
+
+async function signIn(page: Page, identifier: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email or employee ID").fill(identifier);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+}
+
+test("a records manager adds, finds, edits and moves an employee", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const c = company(info.project.name);
+  const last = `Joseph${info.project.name.startsWith("desktop") ? "Desk" : "Mob"}${Date.now() % 100000}`;
+  await signIn(page, c.admin);
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.goto("/hr/employees");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Employees" })).toBeVisible({ timeout: 15_000 });
+
+  // Add: the server issues the next ID in this company's series.
+  await main.getByRole("button", { name: "Add employee" }).click();
+  const add = page.getByRole("dialog", { name: "Add employee" });
+  await add.getByLabel("First name").fill("Lata");
+  await add.getByLabel("Last name").fill(last);
+  await add.getByLabel("Joining date").fill("2026-12-01");
+  await add.getByLabel("Branch").selectOption({ label: c.branch });
+  await add.getByLabel("Department").selectOption({ label: "Engineering" });
+  await add.getByLabel("Designation").selectOption({ label: "Engineer" });
+  await add.getByRole("button", { name: "Add employee" }).click();
+  await expect(main.getByRole("status")).toContainText(new RegExp(`Lata ${last} added as ${c.prefix}\\d{6}`));
+
+  // Find: this company's people only.
+  await main.getByLabel("Search employees").fill(c.otherPerson);
+  await main.getByRole("button", { name: "Search" }).click();
+  await expect(main.getByText("No one matches")).toBeVisible();
+  await main.getByLabel("Search employees").fill(last);
+  await main.getByRole("button", { name: "Search" }).click();
+  const row = main.getByRole("table", { name: "Employees" }).getByRole("row", { name: new RegExp(last) });
+  await expect(row).toContainText(c.branch);
+  await expect(row).toContainText("Probation");
+  await row.getByRole("link", { name: `Lata ${last}` }).click();
+
+  // Profile, then edit with the record's version.
+  await expect(main.getByRole("heading", { level: 2, name: `Lata ${last}` })).toBeVisible();
+  await main.getByRole("button", { name: "Edit details" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit details" });
+  await edit.getByLabel(/Preferred name/).fill("Lata J");
+  await edit.getByLabel(/Mobile/).fill("+91 90000 12345");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("heading", { level: 2, name: "Lata J" })).toBeVisible();
+  await expect(main.getByRole("list", { name: "Key facts" })).toContainText("+91 90000 12345");
+  // A second edit uses the new version, so it is accepted too.
+  await main.getByRole("button", { name: "Edit details" }).click();
+  await page.getByRole("dialog", { name: "Edit details" }).getByLabel(/Preferred name/).fill("");
+  await page.getByRole("dialog", { name: "Edit details" }).getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("heading", { level: 2, name: `Lata ${last}` })).toBeVisible();
+
+  // Position: a date before the current one is refused; a later one is scheduled.
+  await main.getByRole("tab", { name: "Employment" }).click();
+  await main.getByRole("button", { name: "Change position" }).click();
+  const move = page.getByRole("dialog", { name: "Change position" });
+  await move.getByLabel("Starts on").fill("2026-11-01");
+  await move.getByRole("button", { name: "Change position" }).click();
+  await expect(move.getByText("The new position must start after the current one.")).toBeVisible();
+  await move.getByLabel("Starts on").fill("2030-01-01");
+  await move.getByRole("button", { name: "Change position" }).click();
+  await expect(main.getByRole("status")).toContainText("New position from 1 Jan 2030");
+  const history = main.getByRole("table", { name: "Position history" });
+  await expect(history.getByRole("row")).toHaveCount(3);
+  await expect(history.getByRole("row").nth(1)).toContainText("Scheduled");
+});

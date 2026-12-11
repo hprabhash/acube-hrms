@@ -46,6 +46,8 @@ export const SESSIONS = {
       "access.roles.assign",
       "users.view",
       "users.manage",
+      "employees.records.view",
+      "employees.records.manage",
       "organization.settings.view",
     ].map(grant),
   },
@@ -87,6 +89,35 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const NAMES = {
+  101: "Chennai head office",
+  102: "Coimbatore",
+  103: "Bengaluru Koramangala innovation and delivery centre",
+  201: "Engineering",
+  202: "Quality Assurance and Release Management",
+  203: "Human Resources",
+  250: "Engineer",
+  251: "Senior Engineer",
+  252: "HR Executive",
+  253: "Principal Engineer, Platform Reliability and Developer Experience",
+};
+const pos = (b, d, g, manager) => ({
+  branch: { id: id(b), name: NAMES[b] },
+  department: { id: id(d), name: NAMES[d] },
+  designation: { id: id(g), name: NAMES[g] },
+  reportingManager: manager ? { id: id(800), employeeCode: "ATS-000002", displayName: "Karthik Raman" } : null,
+});
+const emp = (n, code, first, last, status, b, d, g, manager) => ({
+  id: id(n),
+  employeeCode: code,
+  firstName: first,
+  lastName: last,
+  preferredName: null,
+  displayName: `${first} ${last}`,
+  workEmail: `${first.toLowerCase().replace(/\s+/g, ".")}.${last.toLowerCase().replace(/\s+/g, ".")}@ats-technologies-private-limited.example`,
+  status,
+  position: pos(b, d, g, manager),
+});
 const branch = (n, code, name, city, state, status = "active") => ({ id: id(100 + n), code, name, city, state, status, version: `"${n}"` });
 const holidays = [
   ["2026-01-01", "New Year's Day"],
@@ -181,6 +212,32 @@ Object.assign(LISTS, {
     data: [
       { id: id(751), role: { id: id(601), key: "employee", name: "Employee" }, allBranches: true, branchIds: [] },
       { id: id(752), role: { id: id(602), key: "hr", name: "HR" }, allBranches: false, branchIds: [id(101), id(103)] },
+    ],
+  },
+  // Employees (03-02, 01-02): worst-case names, a Tamil name, a long email, no position.
+  "/api/v1/employees": {
+    data: [
+      emp(801, "ATS-000418", "Divya", "Natarajan", "active", 101, 201, 251, true),
+      emp(802, "ATS-000291", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "probation", 103, 202, 253, true),
+      emp(803, "ATS-000688", "சுப்பிரமணியம்", "கார்த்திகேயன்", "on_notice", 102, 203, 252, false),
+      { ...emp(804, "ATS-000700", "Ravi", "Shankar", "active", 101, 201, 251, false), position: null, workEmail: null },
+      emp(805, "ATS-000044", "Kavya", "Iyer", "exited", 102, 201, 250, true),
+    ],
+    page: { limit: 25, nextCursor: "next-page" },
+  },
+  [`/api/v1/employees/${id(802)}`]: {
+    ...emp(802, "ATS-000291", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "probation", 103, 202, 253, true),
+    middleName: null,
+    mobilePhone: "+91 98401 23456",
+    birthDate: "1994-03-14",
+    joiningDate: "2026-09-02",
+    exitDate: null,
+    hasSignIn: true,
+  },
+  [`/api/v1/employees/${id(802)}/positions`]: {
+    data: [
+      { id: id(851), effectiveFrom: "2027-04-01", effectiveTo: null, ...pos(101, 202, 253, true) },
+      { id: id(852), effectiveFrom: "2026-09-02", effectiveTo: "2027-04-01", ...pos(103, 202, 253, true) },
     ],
   },
   "/api/v1/organization/settings": {

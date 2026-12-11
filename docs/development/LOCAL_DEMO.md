@@ -48,6 +48,10 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - People: search by name or email, filter by status, and open a person. Their access shows the grants and what they add up to, by branch;
   - grant Project manager to someone for all or chosen branches: it is granted at once. Try HR: it is refused, because Asha's demo role may not assign HR's sensitive permissions. A company owner (`owner@tenant-a.example`, the demo password) holds the real Organization admin role; signing in as them needs two-step verification first;
   - revoke a grant, sign a person out everywhere, disable sign-in with a reason and enable it again. You cannot change your own access.
+- **Employees** (Asha A; People, then Employees):
+  - the directory: thirteen fictional people across branches. Filter by status (try Probation or On notice), branch or department, search by name or ID, and sort;
+  - Add employee: the next ID (ATS-000113 on a fresh demo) is issued on save;
+  - open a person, for example Divya Natarajan: details, contact, manager and position history. Edit details, or Change position from a later date; an earlier date is refused.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 
 The demo data is synthetic. The 2026 holiday dates are illustrative, not a government notification. Menu items appear only for screens that are built.

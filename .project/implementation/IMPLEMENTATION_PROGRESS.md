@@ -60,6 +60,14 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-11: unit 4a, Employees (S6a)
+
+- HR sees the company directory and can search, filter (status, branch, department), sort and page it. A records manager adds a person and gets the next employee ID (IMP-061).
+- A person's profile shows who they are, their contact details, manager and dates, and their position history (Current, Scheduled, Past). Records managers edit details (with the record's version) and schedule position changes from a date.
+- Records are read only within the caller's branches, and other companies' people are never visible.
+- `pnpm demo`: the company has thirteen people with positions and a reporting line, and Asha manages employee records.
+- Not yet: invitations from a profile, bank accounts, documents, My profile edits (S6b, S6c), team scope, and a searchable manager picker (KL-80 to KL-82).
+
 ## 2026-12-11: unit 3, Users & roles (S3)
 
 - An administrator sees each role's permissions, with use and may assign kept apart and sensitive codes marked, finds people by name, email or status, and opens a person's access: what their grants add up to, by branch, and where each right comes from (IMP-060).

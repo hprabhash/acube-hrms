@@ -1,0 +1,351 @@
+// Employees (03-02 directory, 01-02 a person's profile; HR-001 to HR-004, HR-016): the
+// directory with search, status, branch and sort; adding a person; a profile with its details
+// and position history; edits with the record's version; position changes from a date.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { EmployeeDirectory, EmployeeProfile } from "./employees";
+
+const ref = (id: string, name: string) => ({ id, name });
+const head = ref("b1", "Chennai head office");
+const pune = ref("b2", "Pune");
+const eng = ref("d1", "Engineering");
+const qa = ref("d2", "Quality Assurance and Release Management");
+const se = ref("g1", "Senior Engineer");
+const karthik = { id: "e-k", employeeCode: "ATS-000002", displayName: "Karthik Raman" };
+const summary = (id: string, first: string, last: string, code: string, extra: object = {}) => ({
+  id,
+  employeeCode: code,
+  firstName: first,
+  lastName: last,
+  preferredName: null,
+  displayName: `${first} ${last}`,
+  workEmail: `${first.toLowerCase()}@acube.example`,
+  status: "active",
+  position: { branch: head, department: eng, designation: se, reportingManager: karthik },
+  ...extra,
+});
+const divya = summary("e-d", "Divya", "Natarajan", "ATS-000418");
+const meena = summary("e-m", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "ATS-000291", {
+  status: "probation",
+  position: { branch: pune, department: qa, designation: se, reportingManager: null },
+});
+const nobody = summary("e-n", "Ravi", "Shankar", "ATS-000688", { position: null, workEmail: null });
+const branches = [
+  { id: "b1", code: "CHN", name: "Chennai head office", city: null, state: null, status: "active", version: '"1"' },
+  { id: "b2", code: "PUN", name: "Pune", city: null, state: null, status: "active", version: '"1"' },
+  { id: "b3", code: "OLD", name: "Old office", city: null, state: null, status: "inactive", version: '"1"' },
+];
+const departments = [
+  { id: "d1", name: "Engineering", parentDepartmentId: null, status: "active", version: '"1"' },
+  { id: "d2", name: "Quality Assurance and Release Management", parentDepartmentId: null, status: "active", version: '"1"' },
+];
+const designations = [{ id: "g1", name: "Senior Engineer", status: "active", version: '"1"' }];
+const record = {
+  ...divya,
+  middleName: null,
+  mobilePhone: "+91 98401 23456",
+  birthDate: "1995-03-14",
+  joiningDate: "2021-07-12",
+  exitDate: null,
+  hasSignIn: true,
+  preferredName: "Divya N",
+  displayName: "Divya N",
+};
+const positions = [
+  { id: "p2", effectiveFrom: "2027-01-01", effectiveTo: null, branch: pune, department: eng, designation: se, reportingManager: karthik },
+  { id: "p1", effectiveFrom: "2021-07-12", effectiveTo: "2027-01-01", branch: head, department: eng, designation: se, reportingManager: null },
+];
+
+function org(c: Call): Reply | undefined {
+  if (c.url === "/branches") return [200, { data: branches }];
+  if (c.url === "/departments") return [200, { data: departments }];
+  if (c.url === "/designations") return [200, { data: designations }];
+  return undefined;
+}
+
+function directoryServer(on?: (c: Call) => Reply | undefined) {
+  return routedApi((c) => {
+    const special = on?.(c) ?? org(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/employees") return [200, { data: [divya, meena, nobody], page: { limit: 25, nextCursor: null } }];
+    return [500];
+  });
+}
+
+describe("EmployeeDirectory", () => {
+  it("lists people with their position, manager and status, linking to profiles", async () => {
+    const { api } = directoryServer();
+    const { container } = render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Employees" });
+    const row = within(table).getByRole("row", { name: /Divya Natarajan/ });
+    expect(row.textContent).toMatch(/ATS-000418/);
+    expect(row.textContent).toMatch(/Engineering/);
+    expect(row.textContent).toMatch(/Chennai head office/);
+    expect(row.textContent).toMatch(/Karthik Raman/);
+    expect(within(row).getByRole("link", { name: "Divya Natarajan" }).getAttribute("href")).toBe("/hr/employees/e-d");
+    expect(within(table).getByRole("row", { name: /Ravi Shankar/ }).textContent).toMatch(/No position/);
+    expect(within(table).getByRole("row", { name: /Meenakshi/ }).textContent).toMatch(/Probation/);
+    expect(screen.queryByRole("button", { name: "Add employee" })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("without records access, names are not links", async () => {
+    const { api } = directoryServer();
+    render(<EmployeeDirectory api={api} canViewRecords={false} canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Employees" });
+    expect(within(table).queryByRole("link")).toBeNull();
+  });
+
+  it("filters by status, search, branch and sort through the API, and asks for 2 characters", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = directoryServer();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    await screen.findByRole("table", { name: "Employees" });
+    await user.click(screen.getByRole("button", { name: "Probation" }));
+    await user.type(screen.getByLabelText("Search employees"), "m");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(screen.getByText("Enter at least 2 characters.")).toBeTruthy();
+    await user.type(screen.getByLabelText("Search employees"), "ee");
+    await user.selectOptions(await screen.findByLabelText("Branch"), "b2");
+    await user.selectOptions(screen.getByLabelText("Sort"), "-employeeCode");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    const q = new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search);
+    expect([q.get("status"), q.get("q"), q.get("branchId"), q.get("sort")]).toEqual(["probation", "mee", "b2", "-employeeCode"]);
+    expect(screen.getByRole("button", { name: "Probation" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("loads the next page", async () => {
+    const user = userEvent.setup();
+    const { api } = routedApi((c) => {
+      const o = org(c);
+      if (o) return o;
+      const cursor = new URLSearchParams(c.search).get("cursor");
+      return cursor ? [200, { data: [nobody], page: { limit: 2, nextCursor: null } }] : [200, { data: [divya, meena], page: { limit: 2, nextCursor: "n1" } }];
+    });
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("row", { name: /Ravi Shankar/ })).toBeTruthy();
+  });
+
+  it("hides the previous rows and their next page while a new filter loads (CL-S6A-1 #3)", async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => {};
+    const { api } = routedApi(async (c) => {
+      const o = org(c);
+      if (o) return o;
+      if (new URLSearchParams(c.search).get("status") === "exited") {
+        await new Promise<void>((r) => (release = r));
+        return [200, { data: [], page: { limit: 25, nextCursor: null } }];
+      }
+      return [200, { data: [divya], page: { limit: 25, nextCursor: "n1" } }];
+    });
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    await screen.findByRole("row", { name: /Divya/ });
+    await user.click(screen.getByRole("button", { name: "Exited" }));
+    expect(screen.queryByRole("row", { name: /Divya/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    release();
+    expect(await screen.findByText("No one matches")).toBeTruthy();
+  });
+
+  it("adds an employee: required fields first, then the server's answer, with its new ID", async () => {
+    const user = userEvent.setup();
+    let body: unknown;
+    const { api } = directoryServer((c) => {
+      if (c.method === "POST" && c.url === "/employees") {
+        body = c.body;
+        return [201, { ...record, id: "e-new", employeeCode: "ATS-000700", displayName: "Anu Joseph" }];
+      }
+      return undefined;
+    });
+    render(<EmployeeDirectory api={api} canViewRecords canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add employee" }));
+    const dialog = screen.getByRole("dialog", { name: "Add employee" });
+    await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
+    expect(within(dialog).getByText("Enter a first name.")).toBeTruthy();
+    expect(within(dialog).getByText("Choose a branch.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("First name"), "Anu");
+    await user.type(within(dialog).getByLabelText("Last name"), "Joseph");
+    await user.type(within(dialog).getByLabelText(/Work email/), "anu@acube.example");
+    await user.type(within(dialog).getByLabelText("Joining date"), "2026-12-14");
+    // Closed branches are not offered.
+    expect(within(within(dialog).getByLabelText("Branch")).queryByRole("option", { name: "Old office" })).toBeNull();
+    await user.selectOptions(within(dialog).getByLabelText("Branch"), "b1");
+    await user.selectOptions(within(dialog).getByLabelText("Department"), "d1");
+    await user.selectOptions(within(dialog).getByLabelText("Designation"), "g1");
+    await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Anu Joseph added as ATS-000700/);
+    expect(body).toEqual({
+      firstName: "Anu",
+      lastName: "Joseph",
+      workEmail: "anu@acube.example",
+      joiningDate: "2026-12-14",
+      status: "probation",
+      position: { branchId: "b1", departmentId: "d1", designationId: "g1" },
+    });
+  });
+
+  it("puts the server's field refusal on its field", async () => {
+    const user = userEvent.setup();
+    const { api } = directoryServer((c) =>
+      c.method === "POST" ? [422, { status: 422, errors: [{ pointer: "/position/branchId", code: "inactive" }] }] : undefined,
+    );
+    render(<EmployeeDirectory api={api} canViewRecords canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add employee" }));
+    const dialog = screen.getByRole("dialog", { name: "Add employee" });
+    await user.type(within(dialog).getByLabelText("First name"), "A");
+    await user.type(within(dialog).getByLabelText("Last name"), "B");
+    await user.type(within(dialog).getByLabelText("Joining date"), "2026-12-14");
+    await user.selectOptions(within(dialog).getByLabelText("Branch"), "b1");
+    await user.selectOptions(within(dialog).getByLabelText("Department"), "d1");
+    await user.selectOptions(within(dialog).getByLabelText("Designation"), "g1");
+    await user.click(within(dialog).getByRole("button", { name: "Add employee" }));
+    expect(await within(dialog).findByText("This branch is closed. Choose an active branch.")).toBeTruthy();
+  });
+
+  it("says so when the directory can't be seen", async () => {
+    const { api } = directoryServer((c) => (c.url === "/employees" ? [403, { status: 403, code: "forbidden" }] : undefined));
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/permission/);
+  });
+});
+
+function profileServer(on?: (c: Call) => Reply | undefined) {
+  return routedApi((c) => {
+    const special = on?.(c) ?? org(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/employees/e-d") return [200, record, { etag: '"v1"' }];
+    if (c.method === "GET" && c.url === "/employees/e-d/positions") return [200, { data: positions }];
+    if (c.method === "GET" && c.url === "/employees") return [200, { data: [divya, meena], page: { limit: 100, nextCursor: null } }];
+    return [500];
+  });
+}
+
+describe("EmployeeProfile", () => {
+  it("shows who the person is, their contact details, manager and dates", async () => {
+    const { api } = profileServer();
+    const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Divya N" })).toBeTruthy();
+    const facts = screen.getByRole("list", { name: "Key facts" });
+    expect(facts.textContent).toMatch(/divya@acube.example/);
+    expect(facts.textContent).toMatch(/\+91 98401 23456/);
+    expect(facts.textContent).toMatch(/Karthik Raman/);
+    expect(facts.textContent).toMatch(/ATS-000418/);
+    expect(facts.textContent).toMatch(/12 Jul 2021/);
+    expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("lists positions newest first, marking the scheduled one", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer();
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    await user.click(await screen.findByRole("tab", { name: "Employment" }));
+    const table = await screen.findByRole("table", { name: "Position history" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows[0]!.textContent).toMatch(/Pune/);
+    expect(rows[0]!.textContent).toMatch(/Scheduled/);
+    expect(rows[1]!.textContent).toMatch(/Chennai head office/);
+  });
+
+  it("edits details with the record's version, sending only what changed; null clears", async () => {
+    const user = userEvent.setup();
+    let sent: { body?: unknown; ifMatch?: string | null } = {};
+    const { api } = profileServer((c) => {
+      if (c.method === "PATCH") {
+        sent = { body: c.body, ifMatch: c.headers.get("if-match") };
+        return [200, { ...record, preferredName: null, displayName: "Divya Natarajan", mobilePhone: "+91 90000 00000" }, { etag: '"v2"' }];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.clear(within(dialog).getByLabelText(/Preferred name/));
+    await user.clear(within(dialog).getByLabelText(/Mobile/));
+    await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByRole("heading", { level: 2, name: "Divya Natarajan" })).toBeTruthy();
+    expect(sent).toEqual({ body: { preferredName: null, mobilePhone: "+91 90000 00000" }, ifMatch: '"v1"' });
+  });
+
+  it("after an edit, a position change shows the reloaded record, not the edited copy (CL-S6A-1 #1)", async () => {
+    const user = userEvent.setup();
+    let moved = false;
+    const { api } = profileServer((c) => {
+      if (c.method === "PATCH") return [200, { ...record, mobilePhone: "+91 90000 00000" }, { etag: '"v2"' }];
+      if (c.method === "POST") {
+        moved = true;
+        return [201, positions[0]];
+      }
+      if (c.method === "GET" && c.url === "/employees/e-d" && moved)
+        return [200, { ...record, mobilePhone: "+91 90000 00000", position: { branch: pune, department: eng, designation: se, reportingManager: karthik } }, { etag: '"v3"' }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    let dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.clear(within(dialog).getByLabelText(/Mobile/));
+    await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText("Details saved.");
+    await user.click(screen.getByRole("tab", { name: "Employment" }));
+    await user.click(await screen.findByRole("button", { name: "Change position" }));
+    dialog = screen.getByRole("dialog", { name: "Change position" });
+    await user.type(within(dialog).getByLabelText("Starts on"), "2026-12-01");
+    await user.click(within(dialog).getByRole("button", { name: "Change position" }));
+    expect(await screen.findByText(/Senior Engineer/, { selector: "p" })).toBeTruthy();
+    expect(await screen.findByText(`Engineering · Pune`)).toBeTruthy();
+  });
+
+  it("tells a stale edit to reload", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => (c.method === "PATCH" ? [412, { status: 412, code: "stale" }] : undefined));
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    await user.click(await screen.findByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.type(within(dialog).getByLabelText("First name"), "x");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/changed since you opened it/);
+  });
+
+  it("changes position from a date and shows the refusal on its field", async () => {
+    const user = userEvent.setup();
+    let posted: unknown;
+    let refuse = true;
+    const { api } = profileServer((c) => {
+      if (c.method === "POST" && c.url === "/employees/e-d/positions") {
+        posted = c.body;
+        if (refuse) return [422, { status: 422, errors: [{ pointer: "/effectiveFrom", code: "not_after_current" }] }];
+        return [201, positions[0]];
+      }
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    await user.click(await screen.findByRole("tab", { name: "Employment" }));
+    await user.click(await screen.findByRole("button", { name: "Change position" }));
+    const dialog = screen.getByRole("dialog", { name: "Change position" });
+    // Today's position is offered as the starting point.
+    expect((within(dialog).getByLabelText("Branch") as HTMLSelectElement).value).toBe("b1");
+    await user.type(within(dialog).getByLabelText("Starts on"), "2021-01-01");
+    await user.selectOptions(within(dialog).getByLabelText("Branch"), "b2");
+    await user.selectOptions(within(dialog).getByLabelText(/Reports to/), "e-m");
+    await user.click(within(dialog).getByRole("button", { name: "Change position" }));
+    expect(await within(dialog).findByText("The new position must start after the current one.")).toBeTruthy();
+    refuse = false;
+    await user.clear(within(dialog).getByLabelText("Starts on"));
+    await user.type(within(dialog).getByLabelText("Starts on"), "2027-01-01");
+    await user.click(within(dialog).getByRole("button", { name: "Change position" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/New position from 1 Jan 2027/);
+    expect(posted).toEqual({ effectiveFrom: "2027-01-01", branchId: "b2", departmentId: "d1", designationId: "g1", reportingManagerId: "e-m" });
+  });
+
+  it("shows not found for a record outside the caller's scope", async () => {
+    const { api } = profileServer((c) => (c.url === "/employees/e-d" ? [404, { status: 404 }] : undefined));
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/not found|no longer exists|can't be found/i);
+  });
+});
