@@ -4,7 +4,10 @@ package authn
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -48,6 +51,7 @@ func TestServeDemo(t *testing.T) {
 		Sender:    &consoleSender{origin: cfg.origin, out: os.Stdout},
 		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
+	demoInvite(e)
 	mailed := make(chan struct{})
 	go func() { defer close(mailed); _ = m.Run(ctx, time.Second) }()
 	// Registered after the database's cleanup, so it runs first: the mailer lets go of its
@@ -108,6 +112,26 @@ func serveUntilStopped(t *testing.T, e *env, o serveOptions) {
 		w.WriteHeader(http.StatusNoContent)
 		once.Do(func() { close(stop) })
 	})
+	// Test hook for the browser journeys: creates an invited user with an open invitation and
+	// answers its token. Same secret as shutdown; never part of the API (IMP-058).
+	mux.HandleFunc("POST /__e2e/invite", func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("X-E2E-Shutdown")), []byte(o.secret)) != 1 {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		var in struct{ Email, DisplayName string }
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&in); err != nil || in.Email == "" || in.DisplayName == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		tok, err := insertInvitation(e, in.Email, in.DisplayName)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusConflict)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"token": tok})
+	})
 	mux.Handle("/", e.h)
 
 	ln, err := net.Listen("tcp", o.addr)
@@ -156,8 +180,11 @@ func (s *consoleSender) Send(_ context.Context, m email.Message) (email.Result, 
 	defer s.mu.Unlock()
 	s.n++
 	line := fmt.Sprintf("%s for %s (no demo screen yet)", m.Template, m.To.Email)
-	if m.Template == "password_reset" {
+	switch m.Template {
+	case "password_reset":
 		line = fmt.Sprintf("password reset for %s: %s/reset-password#token=%s", m.To.Email, s.origin, url.QueryEscape(m.Data["token"]))
+	case "invitation", "first_admin_invitation", "second_admin_invitation":
+		line = fmt.Sprintf("invitation for %s: %s/invitation#token=%s", m.To.Email, s.origin, url.QueryEscape(m.Data["token"]))
 	}
 	if _, err := fmt.Fprintf(s.out, "[demo email] %s\n", line); err != nil {
 		return email.Result{}, err
@@ -173,4 +200,40 @@ func unescapeFragment(t *testing.T, s string) string {
 		t.Fatal(err)
 	}
 	return v
+}
+
+const demoInviteeEmail = "chitra@tenant-a.example"
+
+// demoInvite queues an invitation for a new Tenant A user, Chitra C, the way
+// admin_issue_invitation does (invited user, invitation, encrypted outbox row), so the demo
+// prints a link to the acceptance screen. Synthetic data; the token leaves this process only
+// through the console mailer.
+func demoInvite(e *env) {
+	e.t.Helper()
+	tok, err := insertInvitation(e, demoInviteeEmail, "Chitra C")
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	e.exec(`INSERT INTO app.auth_email_outbox (tenant_id, user_id, kind, payload_ciphertext)
+	        SELECT $1, id, 'invitation', app.mailer_encrypt($3) FROM users WHERE tenant_id = $1 AND email = $2`,
+		tenantA, demoInviteeEmail, tok)
+}
+
+// insertInvitation creates an invited Tenant A user with a 7-day invitation from Asha A and
+// returns the raw token. Separate statements: the outbox trigger must see the invitation.
+func insertInvitation(e *env, email, name string) (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	tok := hex.EncodeToString(b)
+	ctx := context.Background()
+	pool := e.d.Owner(e.t)
+	if _, err := pool.Exec(ctx, `INSERT INTO users (tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'invited')`, tenantA, email, name); err != nil {
+		return "", err
+	}
+	_, err := pool.Exec(ctx, `INSERT INTO invitations (tenant_id, user_id, token_hash, invited_by_user_id, expires_at)
+	        SELECT $1, id, app.token_hash($3), $4, now() + interval '7 days' FROM users WHERE tenant_id = $1 AND email = $2`,
+		tenantA, email, tok, userA1)
+	return tok, err
 }

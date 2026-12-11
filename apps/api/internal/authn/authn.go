@@ -155,12 +155,14 @@ func (h *Handlers) SignIn(ctx context.Context, req api.SignInRequestObject) (api
 }
 
 // openSession writes the success audit (action) as the new session's user and reads its body, in
-// one transaction bound to that session.
+// one transaction bound to that session. An empty action writes no audit (the database already did).
 func (h *Handlers) openSession(ctx context.Context, token, action, reqID string) (api.Session, error) {
 	var out api.Session
 	err := h.Tenant.Do(ctx, token, db.Write, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := db.RecordAudit(ctx, tx, b, action, "user", b.UserID, reqID); err != nil {
-			return err
+		if action != "" {
+			if err := db.RecordAudit(ctx, tx, b, action, "user", b.UserID, reqID); err != nil {
+				return err
+			}
 		}
 		v, err := db.LoadSession(ctx, tx, b)
 		if err != nil {

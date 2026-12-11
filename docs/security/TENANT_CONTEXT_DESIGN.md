@@ -1663,3 +1663,10 @@ This addendum records an addition made in implementation; it does not edit the f
 - `auth_password_reset_context(token)` (`acube_auth`, read-only): for a live reset token (unused, unexpired, active user and company, as in `auth_confirm_password_reset`), the company's `password_min_length` and the account's email. The API applies BR-SEC-001 before hashing; `auth_confirm_password_reset` is unchanged.
 
 Decision record: IMP-053.
+
+## Addendum A-2026-12-11-W9 (migration 00016)
+
+This addendum records an addition made in implementation; it does not edit the frozen text above.
+- `auth_invitation_context(token)` (`acube_auth`, read-only): for an open invitation (the conditions of `find_open_invitation`), the company's `password_min_length` and the invitee's email. The API applies BR-SEC-001 before hashing the first password; `auth_accept_invitation` is unchanged.
+
+Decision record: IMP-058.

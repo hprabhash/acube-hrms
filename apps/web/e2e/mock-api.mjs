@@ -1,6 +1,7 @@
 // A stand-in for the Go API in the layout and accessibility browser tests
 // (behaviour runs against the real API: playwright.real-api.config.ts). It
-// answers GET /api/v1/auth/session, /me/sessions and /me/trusted-devices with
+// answers GET /api/v1/auth/session, /me/sessions and /me/trusted-devices, and POST
+// /auth/invitations/inspect, with
 // contract-shaped fixtures (synthetic people, @ats.example), chosen by the
 // session cookie; anything else is a 404 problem. Test infrastructure only: production
 // code talks to the real API through ACUBE_API_INTERNAL_URL.
@@ -84,6 +85,19 @@ const problem = (res, status, code) => {
 
 createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") return res.end("ok");
+  // Any token is a live invitation here (16-03-c1 layout checks only).
+  if (req.method === "POST" && req.url === "/api/v1/auth/invitations/inspect") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(
+      JSON.stringify({
+        organizationName: "ATS Technologies",
+        email: "meena.krishnan.subramaniam@ats.example",
+        displayName: "Meena Krishnan",
+        expiresAt: "2026-12-18T08:30:00Z",
+        methods: ["password"],
+      }),
+    );
+  }
   const known = req.url === "/api/v1/auth/session" || Object.hasOwn(LISTS, req.url ?? "");
   if (req.method !== "GET" || !known) return problem(res, 404, "not_found");
   const token = /(?:^|;\s*)__Host-acube_session=([^;]+)/.exec(

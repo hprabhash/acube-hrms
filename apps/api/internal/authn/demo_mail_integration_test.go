@@ -37,13 +37,25 @@ func TestDemoConsoleSender(t *testing.T) {
 		t.Fatalf("printed %q, want it to end with %q", out.String(), want)
 	}
 
+	// Every invitation kind links to the acceptance screen (W9).
+	for _, kind := range []string{"invitation", "first_admin_invitation", "second_admin_invitation"} {
+		out.Reset()
+		msg.Template, msg.Data = email.TemplateID(kind), map[string]string{"token": "inv+1"}
+		if _, err := s.Send(context.Background(), msg); err != nil {
+			t.Fatal(err)
+		}
+		if want := "invitation for asha@tenant-a.example: http://localhost:3000/invitation#token=inv%2B1\n"; !strings.HasSuffix(out.String(), want) {
+			t.Fatalf("%s: printed %q", kind, out.String())
+		}
+	}
+
 	// Kinds with no screen yet name the kind and recipient only, never the data.
 	out.Reset()
-	msg.Template, msg.Data = "invitation", map[string]string{"token": "secret-invite"}
+	msg.Template, msg.Data = "email_confirmation", map[string]string{"token": "secret-confirm"}
 	if _, err := s.Send(context.Background(), msg); err != nil {
 		t.Fatal(err)
 	}
-	if got := out.String(); !strings.Contains(got, "invitation for asha@tenant-a.example") || strings.Contains(got, "secret-invite") {
+	if got := out.String(); !strings.Contains(got, "email_confirmation for asha@tenant-a.example") || strings.Contains(got, "secret-confirm") {
 		t.Fatalf("printed %q", got)
 	}
 
@@ -88,5 +100,37 @@ func TestDemoResetLinkWorks(t *testing.T) {
 	}
 	if w := e.signIn("ATS-000001", "Fresh-Demo-Password-42"); w.Code != 200 {
 		t.Fatalf("sign in with the new password: %d", w.Code)
+	}
+}
+
+// The demo queues one invitation (Chitra C) through the outbox; the printed link accepts it.
+func TestDemoInvitationLinkWorks(t *testing.T) {
+	e := newEnv(t)
+	key := e.mailerKey()
+	demoInvite(e)
+	dec, err := mailer.NewPGPDecrypter(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	m := &mailer.Mailer{
+		Store:     mailer.NewPGStore(e.d.Pool(t, testdb.Mailer)),
+		Decrypter: dec,
+		Sender:    &consoleSender{origin: origin, out: &out},
+		Log:       slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+	}
+	if worked, err := m.RunOnce(t.Context()); !worked || err != nil {
+		t.Fatalf("mailer: %v %v", worked, err)
+	}
+	link := regexp.MustCompile(`invitation for ` + regexp.QuoteMeta(demoInviteeEmail) + `: ` + regexp.QuoteMeta(origin) + `/invitation#token=(\S+)`).FindStringSubmatch(out.String())
+	if link == nil {
+		t.Fatalf("no invitation link printed: %q", out.String())
+	}
+	tok := unescapeFragment(t, link[1])
+	if w := e.public("/api/v1/auth/invitations/inspect", map[string]any{"token": tok}); w.Code != 200 || !strings.Contains(w.Body.String(), "Chitra C") {
+		t.Fatalf("inspect: %d %s", w.Code, w.Body.String())
+	}
+	if w := e.public("/api/v1/auth/invitations/accept", map[string]any{"token": tok, "newPassword": "Chitra-First-Password-3"}); w.Code != 200 {
+		t.Fatalf("accept: %d %s", w.Code, w.Body.String())
 	}
 }

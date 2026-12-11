@@ -31,6 +31,7 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 ## What you can try
 
 - **Sign in, sign out:** by email or employee ID, with "Keep me signed in". Wrong passwords get one generic message; repeated failures hit the approved limits and lockout.
+- **Accept an invitation:** at start-up the terminal prints `>>> [demo email] invitation for chitra@tenant-a.example: …/invitation#token=…`. Open it (a private window keeps your own session), set a first password, and you are signed in as Chitra C. The link works once.
 - **Forgot password:** request a reset. There is no email provider, so the link appears in the demo's terminal, marked `>>> [demo email]`. Open it in the same browser.
 - **My profile · Security** (the account menu at the bottom of the sidebar, then My profile):
   - your signed-in sessions: sign in from a second browser or a private window, then sign that one out;
