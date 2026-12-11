@@ -15,8 +15,8 @@ export function tokenFromHash(hash: string): string | null {
   return TOKEN.exec(hash)?.[1] ?? null;
 }
 
-const FAILED = { title: "Something went wrong", detail: "Check your connection and try again." };
-const limitedProblem = (minutes: number) => ({
+export const FAILED = { title: "Something went wrong", detail: "Check your connection and try again." };
+export const limitedProblem = (minutes: number) => ({
   title: "Too many attempts",
   detail: `Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
 });
@@ -91,7 +91,7 @@ export function ForgotPasswordForm({ request }: { request: (identifier: string) 
   );
 }
 
-const RULE_TEXT: Record<PasswordRuleCode, string> = {
+export const RULE_TEXT: Record<PasswordRuleCode, string> = {
   too_short: "Too short: your company asks for a longer password.",
   too_long: "Use at most 128 characters.",
   invalid: "Use 3 of: lowercase, uppercase, number, symbol.",

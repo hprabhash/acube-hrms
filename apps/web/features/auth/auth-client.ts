@@ -27,13 +27,13 @@ export type ResetConfirmOutcome =
   | { kind: "error" };
 
 /** Minutes to wait from Retry-After (seconds), at least 1. */
-function waitMinutes(res: Response): number {
+export function waitMinutes(res: Response): number {
   const seconds = Number(res.headers.get("retry-after"));
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds / 60) : 1;
 }
 
 /** Runs a call; a network failure or unreadable answer becomes undefined. */
-async function attempt<T>(call: () => Promise<T>): Promise<T | undefined> {
+export async function attempt<T>(call: () => Promise<T>): Promise<T | undefined> {
   try {
     return await call();
   } catch {

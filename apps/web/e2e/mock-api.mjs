@@ -1,7 +1,8 @@
-// A stand-in for the Go API in browser tests, until the identity slice (S2)
-// serves sessions. It answers only GET /api/v1/auth/session with contract-shaped
-// Session fixtures (synthetic people, @ats.example), chosen by the session
-// cookie; anything else is a 404 problem. Test infrastructure only: production
+// A stand-in for the Go API in the layout and accessibility browser tests
+// (behaviour runs against the real API: playwright.real-api.config.ts). It
+// answers GET /api/v1/auth/session, /me/sessions and /me/trusted-devices with
+// contract-shaped fixtures (synthetic people, @ats.example), chosen by the
+// session cookie; anything else is a 404 problem. Test infrastructure only: production
 // code talks to the real API through ACUBE_API_INTERNAL_URL.
 import { createServer } from "node:http";
 import process from "node:process";
@@ -28,6 +29,7 @@ export const SESSIONS = {
   },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
+    twoStepEnabled: true,
     permissions: [
       "approvals.decide",
       "projects.master.view",
@@ -41,6 +43,40 @@ export const SESSIONS = {
   },
 };
 
+const LISTS = {
+  "/api/v1/me/sessions": {
+    data: [
+      {
+        id: "0190a0a0-0000-7000-8000-0000000000c1",
+        createdAt: "2026-12-08T03:32:00Z",
+        lastSeenAt: "2026-12-08T04:00:00Z",
+        keepSignedIn: false,
+        current: true,
+        userAgent:
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36",
+      },
+      {
+        id: "0190a0a0-0000-7000-8000-0000000000c2",
+        createdAt: "2026-12-01T14:45:00Z",
+        lastSeenAt: "2026-12-07T16:10:00Z",
+        keepSignedIn: true,
+        current: false,
+        userAgent:
+          "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      },
+    ],
+  },
+  "/api/v1/me/trusted-devices": {
+    data: [
+      {
+        id: "0190a0a0-0000-7000-8000-0000000000d1",
+        createdAt: "2026-12-01T04:00:00Z",
+        expiresAt: "2026-12-31T04:00:00Z",
+      },
+    ],
+  },
+};
+
 const problem = (res, status, code) => {
   res.writeHead(status, { "content-type": "application/problem+json" });
   res.end(JSON.stringify({ type: "about:blank", title: code, status, code }));
@@ -48,13 +84,13 @@ const problem = (res, status, code) => {
 
 createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") return res.end("ok");
-  if (req.method !== "GET" || req.url !== "/api/v1/auth/session")
-    return problem(res, 404, "not_found");
+  const known = req.url === "/api/v1/auth/session" || Object.hasOwn(LISTS, req.url ?? "");
+  if (req.method !== "GET" || !known) return problem(res, 404, "not_found");
   const token = /(?:^|;\s*)__Host-acube_session=([^;]+)/.exec(
     req.headers.cookie ?? "",
   )?.[1];
   const session = token && SESSIONS[token];
   if (!session) return problem(res, 401, "unauthenticated");
   res.writeHead(200, { "content-type": "application/json" });
-  res.end(JSON.stringify(session));
+  res.end(JSON.stringify(req.url === "/api/v1/auth/session" ? session : LISTS[req.url]));
 }).listen(port, "127.0.0.1");

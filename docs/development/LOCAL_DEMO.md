@@ -1,0 +1,55 @@
+# Local demo for manual testing
+
+`pnpm demo` starts the real Go API and the web app on this machine, so you can try the finished screens in a browser. The data is synthetic and temporary.
+
+## Before the first run
+
+1. Start the local PostgreSQL: `db/scripts/local-db.sh start` ([LOCAL_DATABASE.md](LOCAL_DATABASE.md)).
+2. Build the Go test template: `db/scripts/go-test-template.sh`. Rebuild it after any migration or fixture change.
+3. Install the web dependencies once: `pnpm install`.
+
+No `.env.local` is needed. The demo creates its own keys and settings, and nothing it uses is a production secret.
+
+## Run it
+
+```sh
+pnpm demo          # production build of the web app, closest to real use (about a minute to build)
+pnpm demo --dev    # next dev, with hot reload while you change the screens
+```
+
+When the banner appears, open <http://localhost:3000> in **Chrome or Edge**. The session cookie is `Secure`; these browsers accept it on `localhost`.
+
+| Person | Sign in with | Company |
+| --- | --- | --- |
+| Asha A | `asha@tenant-a.example` or `ATS-000001` | Tenant A Pvt Ltd |
+| Bala B | `bala@tenant-b.example` | Tenant B Pvt Ltd |
+
+The password for both is `Correct-Horse-Battery-9`.
+
+Press **Ctrl+C** to stop. The API then drops its database, so the next run starts fresh.
+
+## What you can try
+
+- **Sign in, sign out:** by email or employee ID, with "Keep me signed in". Wrong passwords get one generic message; repeated failures hit the approved limits and lockout.
+- **Forgot password:** request a reset. There is no email provider, so the link appears in the demo's terminal, marked `>>> [demo email]`. Open it in the same browser.
+- **My profile · Security** (the account menu at the bottom of the sidebar, then My profile):
+  - your signed-in sessions: sign in from a second browser or a private window, then sign that one out;
+  - change your password;
+  - turn on two-step verification with any authenticator app (Google Authenticator, Microsoft Authenticator and others). Type in the key it shows, then save the recovery codes. Sign out and sign in again to see the code step, and "Trust this browser";
+  - generate new recovery codes, forget a trusted browser, and remove the authenticator.
+
+Screens for other modules are not built yet; their menu items lead to "not found" pages.
+
+## How it works
+
+`scripts/demo.mjs` runs the integration test `TestServeDemo` (`apps/api/internal/authn/demo_serve_integration_test.go`). The test copies the synthetic test database (`db/tests/_fixtures.sql`) and gives the fixture users the known password. It serves the real API handlers on `127.0.0.1:3298`, loopback only, and runs the real outbox mailer with a console sender instead of an email provider. The web app forwards `/api/v1/*` to it, as in production (ADR-007).
+
+All of this is test code: none of it is compiled into the API, so the demo password and keys cannot reach a real deployment.
+
+The demo stops on Ctrl+C or after 8 hours (`ACUBE_DEMO_TTL`). Ports can be changed with `DEMO_WEB_PORT` and `DEMO_API_PORT`.
+
+## If something goes wrong
+
+- **"api stopped unexpectedly":** check that PostgreSQL is running and the Go test template is built (steps 1 and 2).
+- **Another browser does not keep you signed in:** use Chrome or Edge, which are the browsers checked with the demo (see above).
+- **A database named `acube_test_go_…` is left behind:** this happens only if the API was killed before it could clean up. Such databases hold synthetic data only and do not affect later runs. Removing them is a destructive step, so it is left to you.

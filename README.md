@@ -56,6 +56,12 @@ Start development:
 pnpm dev
 ```
 
+Try the finished screens against the real API, with synthetic data that is dropped on exit ([docs/development/LOCAL_DEMO.md](docs/development/LOCAL_DEMO.md)):
+
+```sh
+pnpm demo
+```
+
 Build:
 
 ```sh

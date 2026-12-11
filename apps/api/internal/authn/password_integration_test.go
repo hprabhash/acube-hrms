@@ -15,21 +15,28 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
-// mailerKey installs a throwaway public key, so reset requests can queue their email.
-func (e *env) mailerKey() {
+// mailerKey installs a throwaway public key, so reset requests can queue their email, and
+// returns the armored private key that opens them (the demo's mailer uses it).
+func (e *env) mailerKey() []byte {
 	e.t.Helper()
 	ent, err := openpgp.NewEntity("acube authn test", "", "", &packet.Config{Algorithm: packet.PubKeyAlgoRSA, RSABits: 2048})
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	var raw, out bytes.Buffer
-	if err := ent.Serialize(&raw); err != nil {
-		e.t.Fatal(err)
+	armored := func(blockType string, write func(*bytes.Buffer) error) []byte {
+		var raw, out bytes.Buffer
+		if err := write(&raw); err != nil {
+			e.t.Fatal(err)
+		}
+		w, _ := armor.Encode(&out, blockType, nil)
+		_, _ = w.Write(raw.Bytes())
+		_ = w.Close()
+		return out.Bytes()
 	}
-	w, _ := armor.Encode(&out, openpgp.PublicKeyType, nil)
-	_, _ = w.Write(raw.Bytes())
-	_ = w.Close()
-	e.exec(`SELECT app.install_mailer_key('test-1', $1)`, out.String())
+	pub := armored(openpgp.PublicKeyType, func(b *bytes.Buffer) error { return ent.Serialize(b) })
+	priv := armored(openpgp.PrivateKeyType, func(b *bytes.Buffer) error { return ent.SerializePrivate(b, nil) })
+	e.exec(`SELECT app.install_mailer_key('test-1', $1)`, string(pub))
+	return priv
 }
 
 func (e *env) public(path string, body any, opts ...func(*http.Request)) *httptest.ResponseRecorder {

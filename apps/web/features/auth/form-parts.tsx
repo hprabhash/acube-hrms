@@ -92,17 +92,20 @@ const TONES = {
 export function Notice({
   tone,
   title,
+  live = true,
   children,
 }: {
   tone: keyof typeof TONES;
   title: string;
+  /** false inside a live region the page already keeps. */
+  live?: boolean;
   children?: ReactNode;
 }) {
   const t = TONES[tone];
   const Icon = t.icon;
   return (
     <div
-      role={tone === "error" ? "alert" : "status"}
+      role={live ? (tone === "error" ? "alert" : "status") : undefined}
       className={cn("flex gap-3 rounded-lg p-3 text-[13px] leading-5", t.box)}
     >
       <Icon aria-hidden="true" size={16} strokeWidth={1.75} className={cn("mt-0.5 shrink-0", t.iconClass)} />
