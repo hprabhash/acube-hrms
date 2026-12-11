@@ -22,7 +22,7 @@ Clients must ignore unknown response fields and handle unknown enum values witho
 
 ## Checks
 
-`openapi/scripts/check-breaking.sh` runs oasdiff (ADR-006) against the contract on `origin/develop` and fails on breaking changes. This first version has no baseline. Its self-test proves that removing a path is reported. CI will run it on every pull request (Prompt 12).
+`openapi/scripts/check-breaking.sh` runs oasdiff (ADR-006) against the contract on `origin/develop` and fails on breaking changes. This first version has no baseline. Its self-test proves that removing a path is reported. CI will run it on every pull request (Prompt 12). A breaking change the owner has approved is listed, with its approval, in `openapi/approved-breaking-changes.txt`; the check ignores only that change on that operation, and its self-test runs with the list in effect, so an approval cannot hide another break.
 
 ## Deprecation
 

@@ -1,0 +1,7 @@
+# Breaking changes to /api/v1 that the owner approved while there are no external
+# clients (docs/api/VERSIONING.md). check-breaking.sh passes this file to oasdiff
+# (--err-ignore): a line silences only the change it names, on that operation.
+# Each entry names its approval; remove entries once develop carries the change.
+#
+# KL-52, IMP-052 item 2: removeTotp requires re-authentication. Approved by the owner 2026-12-11.
+DELETE /me/two-step/totp added required request body

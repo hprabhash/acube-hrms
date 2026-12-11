@@ -551,3 +551,12 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility, 6 viewports and themes | `npx playwright test` | 66 passed, 12 skipped (existing narrow-viewport skips). A dark-theme contrast failure on the danger button was found and fixed. Screenshots in `evidence/s2w8/` |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 12 of 12, including sign out of a second browser, a wrong current password refused, password change and restore, two-step on with a real TOTP code, new codes, sign-in with a code, a wrong password refused, and removal (closes KL-58) |
 | Gates | `go vet` (both tags); `go test ./...`; `go test -tags integration -p 1 ./...` (authn re-run after the review fixes); `bash scripts/quality.sh fast`; `pnpm lint`; `pnpm check-types` | all passed |
+
+## Owner approval of KL-52 (IMP-057), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Approved change passes | `bash openapi/scripts/check-breaking.sh` | red before (`request-body-added-required` on `DELETE /me/two-step/totp`); green with the approved list |
+| An unapproved break still fails | the same, after renaming `/me/trusted-devices/{deviceId}` in a scratch edit (reverted) | failed, as it should |
+| Self-test with the list in effect | `check-breaking.sh --self-test` | removing a path is still reported |
+| All contract checks | `bash openapi/scripts/check.sh` | all passed |
