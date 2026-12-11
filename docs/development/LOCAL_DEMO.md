@@ -43,6 +43,11 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - branches (Chennai head office, Coimbatore, Bengaluru, Pune), departments with sub-departments, and designations: add, edit, deactivate; a duplicate name or code is refused on its field;
   - holiday calendars: the 2026 organisation-wide calendar is published (read-only); the 2027 draft takes new holidays and can be published. Start a branch calendar from the "Calendar" choice;
   - Settings: the security settings (password length, lockout, two-step, sessions) within the approved limits.
+- **Users & roles** (Asha A; Administration, then Users & roles):
+  - Roles & permissions: the company's default roles. Each shows what holders may use and what they may assign to others, and which codes are sensitive;
+  - People: search by name or email, filter by status, and open a person. Their access shows the grants and what they add up to, by branch;
+  - grant Project manager to someone for all or chosen branches: it is granted at once. Try HR: it is refused, because Asha's demo role may not assign HR's sensitive permissions. A company owner (`owner@tenant-a.example`, the demo password) holds the real Organization admin role; signing in as them needs two-step verification first;
+  - revoke a grant, sign a person out everywhere, disable sign-in with a reason and enable it again. You cannot change your own access.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 
 The demo data is synthetic. The 2026 holiday dates are illustrative, not a government notification. Menu items appear only for screens that are built.

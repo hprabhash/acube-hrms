@@ -59,3 +59,10 @@
 - `pnpm demo` now starts with fictional organisation data: Acubetech Solutions Pvt Ltd, four branches, departments, designations and a published 2026 calendar; Asha A is the organisation admin.
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
+
+## 2026-12-11: unit 3, Users & roles (S3)
+
+- An administrator sees each role's permissions, with use and may assign kept apart and sensitive codes marked, finds people by name, email or status, and opens a person's access: what their grants add up to, by branch, and where each right comes from (IMP-060).
+- Grant a role for all or selected branches; revoke a grant; sign a person out everywhere; disable sign-in with a reason, and enable it again. The database decides each change: granted at once, turned into a request for a second approval (sensitive or admin-making roles, re-enabling a protected person), or refused with its reason, which is recorded. Nobody changes their own access.
+- `pnpm demo`: the company has its default roles, a company owner with the Organization admin role, and Asha administers users and roles too.
+- Not yet: approving requests (Security requests tab), another person's sessions, role editing and a single-person page (KL-75 to KL-78).

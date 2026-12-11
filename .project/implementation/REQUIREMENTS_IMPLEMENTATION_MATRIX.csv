@@ -17,7 +17,7 @@ AUTH-009,AUTH,Account recovery,Approved,"Implemented, tested",requestPasswordRes
 AUTH-010,AUTH,First sign-in,Proposed,"Implemented, tested (password only)",inspectInvitation; acceptInvitation; 16-03-c1 /invitation,S2 identity (IMP-043 to IMP-058); controls in SECURITY_IMPLEMENTATION_TRACEABILITY.md,TestAcceptInvitation; invitation-form.test.tsx; e2e/real-api/invitation.spec.ts,KL-67; KL-68
 AUTH-011,AUTH,Two-step verification,Approved,"Implemented, tested","TOTP enrolment, recovery codes, two-step sign-in; 01-11-c1",S2 identity (IMP-043 to IMP-058); controls in SECURITY_IMPLEMENTATION_TRACEABILITY.md,TestTotpEnrolment; security-settings.test.tsx; e2e/real-api/security.spec.ts,
 AUTH-012,AUTH,Session management,Approved,"Implemented, tested",sessions with idle and absolute expiry,S2 identity (IMP-043 to IMP-058); controls in SECURITY_IMPLEMENTATION_TRACEABILITY.md,TestGetSessionReturnsTheCallersSession and related,
-AUTH-013,AUTH,Disable sign-in and deactivate,Proposed,Not started,,,,
+AUTH-013,AUTH,Disable sign-in and deactivate,Proposed,"Partial: disable, enable, sign out everywhere",disableUser/enableUser/revokeUserSessions (internal/access); Users & roles person panel,S3 IMP-060,access_integration_test TestDisableEnableAndSignOut; users-roles.test; real-api/access.spec,Deactivation with employee exit comes with S6/exits; reason not stored (KL-74); re-enable approval tab missing (KL-75)
 AUTH-014,AUTH,Active sessions view,Proposed,"Implemented, tested",listMySessions; revokeMySession; trusted browsers; 01-11-c1,S2 identity (IMP-043 to IMP-058); controls in SECURITY_IMPLEMENTATION_TRACEABILITY.md,TestListMySessions; TestRevokeMySession; e2e/real-api/security.spec.ts,KL-63; KL-65
 AUTH-016,AUTH,Globally unique sign-in identifiers,Approved,Not started,,,,
 AUTH-015,AUTH,Microsoft 365 sign-in,Deferred,Deferred,,,,
@@ -29,12 +29,12 @@ ORG-005,ORG,"Departments, designations and grades",Proposed,Partial: departments
 ORG-006,ORG,Master lists,Proposed,Not started,,,,No contract for configurable lists (KL-72)
 ORG-007,ORG,Org chart,Proposed,Not started,,,,
 ORG-008,ORG,Branch scope context,Proposed,Not started,,,,
-RBAC-001,RBAC,Role-based permissions,Proposed,Not started,,,,
-RBAC-002,RBAC,Standard roles,Approved,Not started,,,,
-RBAC-003,RBAC,Permission matrix by module and action,Proposed,Not started,,,,
-RBAC-004,RBAC,Server-side authorization is authoritative,Approved,Not started,,,,
-RBAC-005,RBAC,Permission-aware navigation,Proposed,Not started,,,,
-RBAC-006,RBAC,Team scope,Proposed,Not started,,,,
+RBAC-001,RBAC,Role-based permissions,Proposed,"Implemented, tested","roles, role_permissions (use and may_assign), grants by branch; listRoles/listUserRoles/grant/revoke",S3 IMP-060,"access_integration_test; db/tests 18-20, 48; users-roles.test; real-api/access.spec",Role editing not in contract (KL-78)
+RBAC-002,RBAC,Standard roles,Approved,"Implemented, tested",app.default_roles copied per company (00009 D6a); shown on Roles tab,S3 IMP-060,db/tests/25; TestPermissionsAndRoles; real-api/access.spec,
+RBAC-003,RBAC,Permission matrix by module and action,Proposed,Partial: catalogue and role view,listPermissions catalogue with sensitivity and contract-derived scopes; Roles tab use/may assign table,S3 IMP-060,TestPermissionsAndRoles; contract scopes_test; users-roles.test,Matrix per module grows as modules are served
+RBAC-004,RBAC,Server-side authorization is authoritative,Approved,"Implemented, tested",every operation checks x-acube-authorization in Go and RLS/definer checks in the database,"S2-S5, S3 IMP-060",db/tests; contract authorization tests; access integration tests,
+RBAC-005,RBAC,Permission-aware navigation,Proposed,"Implemented, tested","menu from session permissions, built routes only (BUILT_ROUTES)",S5/S3,navigation tests; e2e/shell.spec,Unbuilt pages hidden (KL-69)
+RBAC-006,RBAC,Team scope,Proposed,Partial: branch scope,branch-scoped grants; people list and grant scopes by branch (current_user_covers_user),S3 IMP-060,TestListUsersByBranch; db/tests/48,Team (manager line) scope comes with S6 positions and approvals
 HR-001,HR,Employee records,Proposed,Not started,,,,
 HR-002,HR,Employee ID generation,Approved,Not started,,,,
 HR-003,HR,Employee ID format details,Blocked,Blocked (business rules),,,,

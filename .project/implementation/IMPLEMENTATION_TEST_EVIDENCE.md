@@ -572,3 +572,14 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test e2e/auth-pages.spec.ts` | 30 of 30 (6 viewports and themes; invitation and dead link); screenshots in `evidence/s2w9/` |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 16 of 16, including accept with the password rule refused first, sign-in, the token out of the address bar, and the used link dead |
 | Gates | `go test -tags integration -p 1 ./...`; `bash scripts/quality.sh fast`; `pnpm check-types`; `pnpm lint` | all passed |
+
+## S3: users and roles (IMP-060), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Access reads, red then green | `bash db/scripts/test.sh` | red: the 00018 functions do not exist; then all database tests pass. Catalogue fingerprint 243 beb151076e5b623696fef19a95eba362; without the three functions it equals the previous 240 1f8391f3067cd143008073db6cfecb49. Review fix CL-S3-1 #5 red first (branch viewer saw another branch's two-step status) |
+| API | `go test -tags integration ./internal/access ./internal/serve` | catalogue and roles, people paging, search and branch scope, grant (201, 202, 403 recorded, 404 foreign, 409, 422), revoke, disable, enable, sign out everywhere, two-step needed for privileged roles, seeded administrator. Mutation checks: removing the branch filter and rolling back refusals each fail a test |
+| Web | `npx vitest run` | 255 of 255 (access: 21, of which 4 for review findings; two mutation-checked) |
+| Layout and accessibility | `npx playwright test --workers=3` | 150 of 150 before the review fixes; `access-pages` and `shell` 54 of 54 after; screenshots in `evidence/s3/` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 26 of 26, including grant for a branch, HR refused with its reason, revoke, sign out everywhere, disable (colleague cannot sign in) and enable (colleague signs in), each company separately |
+| Gates | `go vet -tags integration ./...`; `pnpm check-api`; `node db/scripts/check-*.mjs`; `tsc --noEmit`; `pnpm lint` | all passed |

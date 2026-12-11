@@ -289,3 +289,19 @@ Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex: Codex is
 | 8 | Low | `loadCalendars` loads holidays of all calendars when filtering by year | Accepted: correct, small data; revisit with reports |
 | 9 | Low | Unmapped 22023/23514 give a form-level message | Accepted: the dialog shows the general message |
 | 10 | Test gap | `TestOrganizationSettings` accepts 400 or 422; no cross-company test for holidays and publish | Accepted for now: RLS returns 404 there (reviewer checked the path); tests to add with CX-S5-1 |
+
+## CL-S3-1: Claude subagent review of S3 Users & roles (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex: Codex is usage-limited until 2026-12-12 13:40, so CX-S3-1 is owed. No high findings. It confirmed tenant isolation in the three 00018 functions, the refusal commit before 403, keyset paging and LIKE escaping, and branch-scoped listing in SQL.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | Every 409 showed one fixed sentence ("already holds this role", "already disabled"), even for `invalidated` or another reason | Fixed: messages by code (`no_change`, `invalidated`, other), tested |
+| 2 | Medium | A disabled person's grants showed "Active" and their effective permissions read as in force | Fixed: grants show "Not in effect" and the panel says none apply until sign-in is enabled, tested |
+| 3 | Medium | An account changed on the page overrode every later list load (stale after a new search or another admin's change) | Fixed: each list load clears local changes; test fails without the fix (mutation checked) |
+| 4 | Low | The API refused revoking the Employee role (`409 employee_role`) before the database decided, unrecorded | Fixed by removal: no approved document states this rule, so it was an invented rule. The database decides every revoke. Contract text, ERRORS.md, IMP-060, screen and tests updated; own-grant revoke now asserts the recorded `delegation_self` refusal |
+| 5 | Low | `users_with_two_step` checked `users.view` but not the caller's branch scope | Fixed in 00018: only users the caller's scope covers. `db/tests/48` shows a branch viewer learns nothing outside their branches (red first) |
+| 6 | Low | A "Show more" answer arriving after a new search appended the old query's rows | Fixed: load generation guard; test fails without it (mutation checked) |
+| 7 | Low | A success banner could stay beside a new error | Fixed: each action and dialog clears both |
+| 8 | Low | Branch error not tied to the checkboxes; form, table and section shared the name "People" | Fixed: a labelled group; names "Find people", "People list" |
+| 9 | Low | `current_user_covers_user` runs per candidate row on the users list | Accepted: fine at current sizes; revisit with a set-based scope join if large companies appear |
