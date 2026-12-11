@@ -72,6 +72,18 @@ describe("NotificationBell", () => {
 });
 
 describe("NotificationsPanel", () => {
+  it("opens only paths inside the app, never another site", async () => {
+    const { api } = routedApi((c) =>
+      c.url === "/me/notifications"
+        ? [200, page([note("n1", { linkPath: "//evil.example/x" }), note("n2", { linkPath: "/\\evil.example" }), note("n3")])]
+        : [500],
+    );
+    render(<NotificationsPanel api={api} now={NOW} />);
+    await screen.findByText("Title n3");
+    const opens = screen.getAllByRole("link", { name: /Open/ });
+    expect(opens.map((a) => a.getAttribute("href"))).toEqual(["/me/profile/security"]);
+  });
+
   it("lists notifications, filters unread and marks one read", async () => {
     let read = false;
     const { api, calls } = routedApi((c) => {

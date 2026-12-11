@@ -14,6 +14,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { tdClass, thClass } from "@/features/employees/employees";
 import { countUnread, listNotifications, listPreferences, markRead, type Notification } from "./activity-client";
+import { safePath } from "@/features/dashboard/dashboard-logic";
 
 // The titles of the security notification types (migration 00009's catalogue).
 const TYPE_LABELS: Record<string, string> = {
@@ -171,8 +172,8 @@ export function NotificationsPanel({ api, now }: { api: ApiClient; now?: Date })
                         Mark read
                       </button>
                     )}
-                    {n.linkPath?.startsWith("/") && (
-                      <Link href={n.linkPath} className={buttonClass} onClick={() => unread && void markRead(api, n.id).then(announceChange)}>
+                    {safePath(n.linkPath) && (
+                      <Link href={safePath(n.linkPath)!} className={buttonClass} onClick={() => unread && void markRead(api, n.id).then(announceChange)}>
                         Open
                       </Link>
                     )}
