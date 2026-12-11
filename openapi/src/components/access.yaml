@@ -3,13 +3,18 @@
 # later decision (ADR-008), so roles cannot be created or edited here.
 Permission:
   type: object
-  required: [code, description, scopes]
+  required: [code, description, scopes, sensitive]
   properties:
     code:
       type: string
       pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
     description:
       type: string
+    sensitive:
+      type: boolean
+      description: >-
+        Granting use of this code, or may assign for it, needs a second approval (design v16
+        11.7, Triggers B and C).
     scopes:
       type: array
       items:
@@ -24,7 +29,7 @@ PermissionList:
         $ref: "#/Permission"
 Role:
   type: object
-  required: [id, key, name, isSystem, permissions]
+  required: [id, key, name, isSystem, permissions, mayAssign, version]
   properties:
     id:
       type: string
@@ -38,8 +43,24 @@ Role:
       type: boolean
     permissions:
       type: array
+      description: >-
+        The codes the role lets its holders use. Branch scope belongs to each grant of the role,
+        so every entry here has scope `all` and no branches (design v16 11.5).
       items:
         $ref: "./identity.yaml#/PermissionGrant"
+    mayAssign:
+      type: array
+      description: >-
+        The codes the role lets its holders give to others. May assign never lets the holder
+        use the code (design v16 11.5, D-1).
+      items:
+        type: string
+        pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    version:
+      type: integer
+      format: int64
+      minimum: 1
+      description: The role's permission version, raised by every change to its codes (v16 11.7).
 RoleList:
   type: object
   required: [data]
@@ -142,3 +163,16 @@ UserRoleCreate:
       items:
         type: string
         format: uuid
+PendingRequest:
+  type: object
+  description: >-
+    The change needs a second approval, so a request was created instead (design v16 11.7, 11.13).
+    It takes effect only when an eligible administrator approves it.
+  required: [requestId, status]
+  properties:
+    requestId:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum: [pending]

@@ -5,7 +5,7 @@ import { attempt, waitMinutes } from "@/features/auth/auth-client";
 
 export type Fail =
   | { kind: "signed_out" }
-  | { kind: "forbidden" }
+  | { kind: "forbidden"; code?: string }
   | { kind: "not_found" }
   | { kind: "stale" }
   | { kind: "conflict"; code?: string }
@@ -29,7 +29,8 @@ export async function call<T>(fn: () => Promise<Answer>): Promise<Result<T>> {
     case 401:
       return { kind: "signed_out" };
     case 403:
-      return { kind: "forbidden" };
+      // A recorded refusal names its reason (docs/api/ERRORS.md, access refusals).
+      return problem.code && problem.code !== "forbidden" ? { kind: "forbidden", code: problem.code } : { kind: "forbidden" };
     case 404:
       return { kind: "not_found" };
     case 409:

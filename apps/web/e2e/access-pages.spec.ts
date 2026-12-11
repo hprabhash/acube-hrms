@@ -1,0 +1,55 @@
+import { expect, test } from "@playwright/test";
+import { expectClean, signInAs } from "./checks";
+
+// Users & roles at every size and theme (04-01 to 04-03): layout and accessibility over
+// e2e/mock-api.mjs data with worst-case names. Behaviour runs against the real API in
+// e2e/real-api/access.spec.ts.
+const EVIDENCE = "../../.project/implementation/evidence/s3";
+const LONG = "Meenakshi Sundaram Ramachandran Venkataraghavan";
+
+test("the roles and permissions tab", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=roles");
+  const main = page.getByRole("main");
+  await main.getByRole("list", { name: "Roles" }).getByRole("button", { name: /HR/ }).click({ timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Permissions in the HR role" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-roles.png`, fullPage: true });
+});
+
+test("the people tab and a person's access", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=people");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "People list" })).toContainText("சுப்பிரமணியம்", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-people.png`, fullPage: true });
+  await main.getByRole("button", { name: `Open ${LONG}` }).click();
+  const panel = main.getByRole("region", { name: `${LONG}'s access` });
+  await expect(panel.getByRole("table", { name: "Effective permissions" })).toContainText("Bengaluru Koramangala innovation and delivery centre");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-person.png`, fullPage: true });
+});
+
+test("the grant dialog fits", async ({ page }, info) => {
+  await signInAs(page, "e2e-admin");
+  await page.goto("/admin/users?tab=people");
+  const main = page.getByRole("main");
+  await main.getByRole("button", { name: `Open ${LONG}` }).click({ timeout: 15_000 });
+  await main.getByRole("region", { name: `${LONG}'s access` }).getByRole("button", { name: "Grant role" }).click();
+  const dialog = page.getByRole("dialog", { name: "Grant a role" });
+  await dialog.getByLabel("Role").selectOption({ label: "Project manager and delivery lead for client engagements · version 3" });
+  await dialog.getByRole("radio", { name: /Selected branches/ }).check();
+  await expect(dialog.getByRole("checkbox", { name: "Coimbatore" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-grant.png` });
+});
+
+test("without the permission, the page says so", async ({ page }) => {
+  await signInAs(page, "e2e-employee");
+  await page.goto("/admin/users");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access to users and roles");
+  await expectClean(page);
+});

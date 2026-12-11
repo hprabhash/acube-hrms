@@ -2,12 +2,20 @@
 
 package apitest
 
+import "strings"
+
 // SeedDemo adds the demo's organization data to Tenant A (Acubetech-style fictional company):
 // Asha A becomes the organization administrator. Synthetic data only; each module adds its
 // records here as it is built (docs/development/DEMO_DATA.md).
 func SeedDemo(e *Env) {
 	e.T.Helper()
-	e.Grant(UserA1, OrgAdminCodes...)
+	// Asha administers with a non-privileged demo role (no two-step needed) and holds the
+	// Employee role; the default roles are there to grant (Users & roles).
+	e.DefaultRoles(TenantA)
+	e.DefaultRoles(TenantB)
+	e.accessAdmin(UserA1)
+	e.GrantRoleKey(UserA1, "employee")
+	e.owner(TenantA, "owner@tenant-a.example")
 	e.Exec(`UPDATE tenants SET name = 'Acubetech Solutions Pvt Ltd' WHERE id = $1`, TenantA)
 	e.Exec(`UPDATE branches SET name = 'Chennai head office', city = 'Chennai', state = 'Tamil Nadu' WHERE id = '00000000-0000-7000-8000-0000000000a2'`)
 	e.Exec(`INSERT INTO branches (tenant_id, code, name, city, state) VALUES
@@ -40,15 +48,50 @@ func SeedDemo(e *Env) {
 var OrgAdminCodes = []string{"organization.structure.view", "organization.structure.manage", "organization.settings.view",
 	"organization.settings.manage", "holidays.calendar.manage", "holidays.view"}
 
-// SeedBrowser adds, for each fixture company, an organisation administrator
-// (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password), for the
-// browser journeys. Synthetic data only.
+// AccessAdminCodes are the users and roles permissions of the browser journeys' administrator.
+var AccessAdminCodes = []string{"users.view", "users.manage", "access.roles.view", "access.roles.assign"}
+
+// SeedBrowser adds, for each fixture company, the default roles and an organisation
+// administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
+// for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
+// the journeys change. The administrator's test role is not privileged, so no two-step sign-in
+// is needed; it may assign the Employee and Project manager codes, which makes it dominate
+// the colleague (v16 11.7). A company owner (owner@..., the real Organization admin role)
+// keeps an active administrator in the company, without which every revoke and disable is
+// refused (delegation_last_admin). Synthetic data only.
 func SeedBrowser(e *Env) {
 	e.T.Helper()
-	for _, t := range []struct{ tenant, email, name string }{
-		{TenantA, "orgadmin@tenant-a.example", "Org Admin A"},
-		{TenantB, "orgadmin@tenant-b.example", "Org Admin B"},
+	for _, t := range []struct{ tenant, email, name, colleague string }{
+		{TenantA, "orgadmin@tenant-a.example", "Org Admin A", "chitra@tenant-a.example"},
+		{TenantB, "orgadmin@tenant-b.example", "Org Admin B", "chitra@tenant-b.example"},
 	} {
-		e.Grant(e.User(t.tenant, t.email, t.name), OrgAdminCodes...)
+		e.DefaultRoles(t.tenant)
+		e.owner(t.tenant, strings.Replace(t.email, "orgadmin@", "owner@", 1))
+		e.accessAdmin(e.User(t.tenant, t.email, t.name))
+		e.GrantRoleKey(e.User(t.tenant, t.colleague, "Chitra C"), "employee")
 	}
+}
+
+// accessAdmin gives a user a test role with the organisation administrator's and the users
+// and roles codes, and may assign for the Employee and Project manager codes.
+func (e *Env) accessAdmin(userID string) {
+	e.T.Helper()
+	e.Grant(userID, append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...)...)
+	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
+	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'
+	          FROM user_roles ur JOIN roles r ON r.id = ur.role_id AND NOT r.is_system
+	          JOIN app.default_role_permissions d ON d.role_key IN ('employee', 'project_manager') AND d.grant_kind = 'use'
+	         WHERE ur.user_id = $1`, userID)
+}
+
+// owner adds, once, a company owner holding the default Employee and Organization admin
+// roles: the company's active administrator (v16 11.17). Signing in as them needs two-step.
+func (e *Env) owner(tenantID, email string) {
+	e.T.Helper()
+	if e.Count(`SELECT count(*) FROM users WHERE email = $1`, email) > 0 {
+		return
+	}
+	id := e.User(tenantID, email, "Company Owner")
+	e.GrantRoleKey(id, "employee")
+	e.GrantRoleKey(id, "org_admin")
 }

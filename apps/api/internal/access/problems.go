@@ -1,0 +1,15 @@
+// Problem responses for the access operations; keep in step with access.go.
+
+package access
+
+import "net/http"
+
+func (x problem) VisitListPermissionsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitListRolesResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitListUsersResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitDisableUserResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitEnableUserResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitRevokeUserSessionsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListUserRolesResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGrantUserRoleResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitRevokeUserRoleResponse(w http.ResponseWriter) error     { return x.Write(w) }

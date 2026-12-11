@@ -1,0 +1,39 @@
+// Users & roles (04-01 roles and permissions, 04-02 a person's access, 04-03 grant a role;
+// AUTH-013, RBAC-001 to RBAC-006). Security requests and signed-in sessions (04-04, the
+// "Signed in now" tab) wait for their API operations (KL-75).
+import type { Metadata } from "next";
+import { AppHeader } from "@/components/shell/app-header";
+import { NoAccess, PageHeader, PageMain, TabLinks } from "@/components/app/kit";
+import { PeopleScreen, RolesScreen } from "@/features/access/screens";
+import { pageSession } from "@/lib/page-access";
+
+export const metadata: Metadata = { title: "Users & roles" };
+
+export default async function UsersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const { session, can } = await pageSession();
+  const { tab: raw } = await searchParams;
+  const tabs = [
+    ...(can("access.roles.view") ? [{ id: "roles", label: "Roles & permissions" }] : []),
+    ...(can("users.view") ? [{ id: "people", label: "People" }] : []),
+  ];
+  const tab = tabs.find((t) => t.id === raw)?.id ?? tabs[0]?.id;
+  return (
+    <>
+      <AppHeader title="Users & roles" />
+      <PageMain>
+        <PageHeader
+          title="Users & roles"
+          description="Grant roles and manage sign-in. The database checks every change; this screen only shows what the server answers."
+        />
+        {tab ? (
+          <>
+            <TabLinks label="Users and roles sections" current={tab} tabs={tabs.map((t) => ({ ...t, href: `/admin/users?tab=${t.id}` }))} />
+            {tab === "roles" ? <RolesScreen csrfToken={session.csrfToken} /> : <PeopleScreen csrfToken={session.csrfToken} selfId={session.user.id} />}
+          </>
+        ) : (
+          <NoAccess what="users and roles" />
+        )}
+      </PageMain>
+    </>
+  );
+}

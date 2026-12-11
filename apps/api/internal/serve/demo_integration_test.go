@@ -89,6 +89,34 @@ func TestSeedDemo(t *testing.T) {
 	}
 }
 
+// The browser journeys' administrator can change a colleague's access without two-step:
+// grant Project manager at once, be refused HR (codes it may not assign), revoke, disable and
+// enable sign-in, in its own company only.
+func TestBrowserSeedAdministersAccess(t *testing.T) {
+	e := apitest.New(t)
+	apitest.SeedBrowser(e)
+	s := e.SignIn("orgadmin@tenant-a.example")
+	var chitra, pm, hr, foreign string
+	db := e.D.Owner(t)
+	for q, dst := range map[string]*string{
+		`SELECT id FROM users WHERE email = 'chitra@tenant-a.example'`:                                 &chitra,
+		`SELECT id FROM roles WHERE tenant_id = '` + apitest.TenantA + `' AND key = 'project_manager'`: &pm,
+		`SELECT id FROM roles WHERE tenant_id = '` + apitest.TenantA + `' AND key = 'hr'`:              &hr,
+		`SELECT id FROM users WHERE email = 'chitra@tenant-b.example'`:                                 &foreign,
+	} {
+		if err := db.QueryRow(t.Context(), q).Scan(dst); err != nil {
+			t.Fatal(q, err)
+		}
+	}
+	path := "/api/v1/users/" + chitra
+	g := apitest.JSON[struct{ ID string }](t, e.Do(http.MethodPost, path+"/roles", s, map[string]any{"roleId": pm, "allBranches": true}), 201)
+	apitest.Status(t, e.Do(http.MethodPost, path+"/roles", s, map[string]any{"roleId": hr, "allBranches": true}), 403, "HR, not assignable")
+	apitest.Status(t, e.Do(http.MethodDelete, path+"/roles/"+g.ID, s, nil), 204, "revoke")
+	apitest.Status(t, e.Do(http.MethodPost, path+"/disable", s, map[string]any{"reason": "Demo"}), 200, "disable")
+	apitest.Status(t, e.Do(http.MethodPost, path+"/enable", s, nil), 200, "enable")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/users/"+foreign+"/roles", s, nil), 404, "other company")
+}
+
 func TestDemoConsoleSender(t *testing.T) {
 	var out bytes.Buffer
 	s := &apitest.ConsoleSender{Origin: "http://localhost:3000", Out: &out}

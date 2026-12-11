@@ -43,6 +43,9 @@ export const SESSIONS = {
       "holidays.view",
       "audit.view",
       "access.roles.view",
+      "access.roles.assign",
+      "users.view",
+      "users.manage",
       "organization.settings.view",
     ].map(grant),
   },
@@ -125,6 +128,61 @@ Object.assign(LISTS, {
     ],
   },
   "/api/v1/me/holidays": { data: holidays },
+  // Users & roles (04-01 to 04-03): worst-case names, a Tamil name, a long email.
+  "/api/v1/permissions": {
+    data: [
+      ["employees.directory.view", "See the employee directory", false],
+      ["employees.records.view", "View employee records", true],
+      ["employees.records.manage", "Edit employee records", true],
+      ["employees.invitations.create", "Invite employees to sign in", false],
+      ["holidays.view", "View published holiday calendars", false],
+      ["organization.structure.view", "View branches, departments and designations", false],
+      ["projects.assignments.view", "View project assignments", false],
+    ].map(([code, description, sensitive]) => ({ code, description, sensitive, scopes: ["all", "branch"] })),
+  },
+  "/api/v1/roles": {
+    data: [
+      { key: "employee", name: "Employee", use: ["employees.directory.view", "holidays.view", "organization.structure.view"], may: [] },
+      {
+        key: "hr",
+        name: "HR",
+        use: ["employees.directory.view", "employees.records.view", "employees.records.manage", "employees.invitations.create", "holidays.view"],
+        may: ["holidays.view", "projects.assignments.view"],
+      },
+      { key: "project_manager", name: "Project manager and delivery lead for client engagements", use: ["projects.assignments.view"], may: [] },
+    ].map((r, i) => ({
+      id: id(601 + i),
+      key: r.key,
+      name: r.name,
+      isSystem: true,
+      version: i + 1,
+      mayAssign: r.may,
+      permissions: r.use.map((code) => ({ code, scope: "all", branchIds: [] })),
+    })),
+  },
+  "/api/v1/users": {
+    data: [
+      { n: 701, name: "Karthik Raman", email: "karthik@ats.example", status: "active", two: true, code: "ATS-000087" },
+      { n: 702, name: "Meenakshi Sundaram Ramachandran Venkataraghavan", email: "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example", status: "active", two: false, code: "ATS-000112" },
+      { n: 703, name: "சுப்பிரமணியம் கார்த்திகேயன்", email: "subramaniam@ats.example", status: "invited", two: false, code: null },
+      { n: 704, name: "Ravi Kumar", email: "ravi@ats.example", status: "disabled", two: false, code: "ATS-000044" },
+    ].map((u) => ({
+      id: id(u.n),
+      email: u.email,
+      displayName: u.name,
+      status: u.status,
+      disabledAt: u.status === "disabled" ? "2026-12-01T10:00:00Z" : null,
+      twoStepEnabled: u.two,
+      employee: u.code ? { id: id(u.n + 100), employeeCode: u.code, displayName: u.name } : null,
+    })),
+    page: { limit: 25, nextCursor: "next-page" },
+  },
+  [`/api/v1/users/${id(702)}/roles`]: {
+    data: [
+      { id: id(751), role: { id: id(601), key: "employee", name: "Employee" }, allBranches: true, branchIds: [] },
+      { id: id(752), role: { id: id(602), key: "hr", name: "HR" }, allBranches: false, branchIds: [id(101), id(103)] },
+    ],
+  },
   "/api/v1/organization/settings": {
     passwordMinLength: 12,
     lockoutThreshold: 5,

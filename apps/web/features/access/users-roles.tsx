@@ -1,0 +1,926 @@
+"use client";
+// Users & roles (04-01 Roles and permissions, 04-02 a person's access, 04-03 grant a role;
+// AUTH-013, RBAC-001 to RBAC-006). The database decides every change (design v16 11.5 to
+// 11.17): this screen shows what the server answers, never guesses from a role's name, and is
+// never optimistic. A grant may come back granted (201), as a request for a second approval
+// (202), or refused with its reason (403).
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { Check, Info, Lock, TriangleAlert } from "lucide-react";
+import type { ApiClient } from "@acube/api-client";
+import { Label } from "@/components/ui/label";
+import {
+  Busy,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  SelectField,
+  StatusPill,
+  TextField,
+  buttonClass,
+  cardClass,
+  inputClass,
+  primaryClass,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage, type Fail } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { listBranches, type Branch } from "@/features/organization/org-client";
+import {
+  disableUser,
+  enableUser,
+  grantRole,
+  isPending,
+  listPermissions,
+  listRoles,
+  listUserRoles,
+  listUsers,
+  revokeRole,
+  signOutEverywhere,
+  type Account,
+  type Grant,
+  type Permission,
+  type Role,
+  type UserStatus,
+} from "./access-client";
+import { effectivePermissions, grantNeedsApproval, refusalMessage } from "./access-logic";
+
+const initials = (name: string) =>
+  Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(name.trim()))
+    .map((s) => s.segment)
+    .filter((_, i, all) => i === 0 || all[i - 1] === " ")
+    .filter((c) => c !== " ")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+function Avatar({ name }: { name: string }) {
+  return (
+    <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full bg-ac-primary-soft text-[12px] font-semibold text-ac-primary-soft-fg">
+      {initials(name)}
+    </span>
+  );
+}
+
+function Tick({ on, label }: { on: boolean; label: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={`${label}: ${on ? "yes" : "no"}`}
+      className={cn("grid size-5 place-items-center rounded border", on ? "border-ac-primary bg-ac-primary text-ac-primary-fg" : "border-ac-border")}
+    >
+      {on && <Check aria-hidden="true" className="size-3.5" />}
+    </span>
+  );
+}
+
+function Tag({ children, tone }: { children: string; tone?: "sensitive" }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 items-center rounded-md border px-2 text-[12px] font-medium whitespace-nowrap",
+        tone === "sensitive" ? "border-ac-warning/60 text-ac-warning" : "border-ac-border text-ac-fg-2",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+function Note({ tone, title, children }: { tone: "info" | "warning" | "lock"; title: string; children: React.ReactNode }) {
+  const Icon = tone === "warning" ? TriangleAlert : tone === "lock" ? Lock : Info;
+  return (
+    <div className={cn("flex gap-3 rounded-lg px-4 py-3 text-[13px]", tone === "warning" ? "bg-ac-warning-soft" : "bg-ac-info-soft")}>
+      <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", tone === "warning" ? "text-ac-warning" : "text-ac-info")} />
+      <div className="grid gap-0.5">
+        <p className="font-semibold text-ac-fg">{title}</p>
+        <div className="text-ac-fg-2">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */
+function Scroll({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+    <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+      {children}
+    </div>
+  );
+}
+
+const thClass = "px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase";
+const tdClass = "px-4 py-3 align-middle";
+
+// ---- 04-01 Roles and permissions ----
+
+export function RolesPanel({ api }: { api: ApiClient }) {
+  const [state, reload] = useLoad(async () => {
+    const [roles, perms] = await Promise.all([listRoles(api), listPermissions(api)]);
+    if (roles.kind !== "ok") return roles;
+    if (perms.kind !== "ok") return perms;
+    return { kind: "ok" as const, data: { roles: roles.data, perms: perms.data } };
+  }, [api]);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  if (state.kind === "loading") return <LoadingRows rows={4} label="Loading roles" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const { roles, perms } = state.data;
+  if (roles.length === 0) return <EmptyState title="No roles yet" />;
+  const role = roles.find((r) => r.id === selected) ?? roles[0]!;
+  const catalogue = new Map(perms.map((p) => [p.code, p]));
+  const codes = Array.from(new Set([...role.permissions.map((p) => p.code), ...role.mayAssign])).sort();
+  const use = new Set(role.permissions.map((p) => p.code));
+  const assign = new Set(role.mayAssign);
+  const sensitive = codes.some((c) => catalogue.get(c)?.sensitive);
+
+  return (
+    <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+      <section aria-labelledby="roles-h" className={cn(cardClass, "min-w-0")}>
+        <div className="border-b border-ac-border px-5 py-4">
+          <h2 id="roles-h" className="text-[15px] font-semibold text-ac-fg">
+            Roles
+          </h2>
+          <p className="text-[13px] text-ac-muted">Pick a role to see its permissions</p>
+        </div>
+        <ul aria-label="Roles" className="divide-y divide-ac-border">
+          {roles.map((r) => (
+            <li key={r.id}>
+              <button
+                type="button"
+                aria-pressed={r.id === role.id}
+                onClick={() => setSelected(r.id)}
+                className={cn(
+                  "flex w-full items-center gap-3 px-5 py-3 text-left outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                  r.id === role.id && "bg-ac-selected",
+                )}
+              >
+                <Avatar name={r.name} />
+                <span className="grid min-w-0 flex-1">
+                  <span className="text-[14px] font-medium break-words text-ac-fg">{r.name}</span>
+                  <span className="text-[12px] text-ac-muted">Version {r.version}</span>
+                </span>
+                {r.isSystem && <Tag>Default</Tag>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section aria-labelledby="role-h" className={cn(cardClass, "min-w-0")}>
+        <div className="flex flex-wrap items-center gap-2 border-b border-ac-border px-5 py-4">
+          <h2 id="role-h" className="text-[15px] font-semibold text-ac-fg">
+            {role.name}
+          </h2>
+          {role.isSystem && <Tag>Default</Tag>}
+          {sensitive && <Tag tone="sensitive">Sensitive role</Tag>}
+          <p className="w-full text-[13px] text-ac-muted">Version {role.version}</p>
+        </div>
+        <div className="p-5">
+          <Note tone="info" title="Use and may assign are separate rights">
+            <strong className="font-semibold text-ac-fg">Use</strong> lets holders do the action. <strong className="font-semibold text-ac-fg">May assign</strong> lets holders give
+            that permission to others; it never lets them use it. Branch scope belongs to each grant, not to the role.
+          </Note>
+        </div>
+        <Scroll label={`Permissions in the ${role.name} role, scrollable`}>
+          <table className="w-full min-w-[640px] border-collapse text-[13px]">
+            <caption className="sr-only">Permissions in the {role.name} role</caption>
+            <thead className="bg-ac-surface-2">
+              <tr>
+                <th scope="col" className={thClass}>
+                  Permission code
+                </th>
+                <th scope="col" className={thClass}>
+                  What it allows
+                </th>
+                <th scope="col" className={thClass}>
+                  Use
+                </th>
+                <th scope="col" className={thClass}>
+                  May assign
+                </th>
+                <th scope="col" className={thClass}>
+                  Sensitivity
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ac-border">
+              {codes.map((c) => (
+                <tr key={c}>
+                  <th scope="row" className={cn(tdClass, "font-mono text-[12px] font-normal break-all text-ac-fg")}>
+                    {c}
+                  </th>
+                  <td className={cn(tdClass, "text-ac-fg")}>{catalogue.get(c)?.description ?? c}</td>
+                  <td className={tdClass}>
+                    <Tick on={use.has(c)} label="Use" />
+                  </td>
+                  <td className={tdClass}>
+                    <Tick on={assign.has(c)} label="May assign" />
+                  </td>
+                  <td className={tdClass}>{catalogue.get(c)?.sensitive && <Tag tone="sensitive">Sensitive</Tag>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+        <p className="border-t border-ac-border px-5 py-3 text-[12px] text-ac-muted">
+          {codes.length} permission {codes.length === 1 ? "code" : "codes"} · sensitive codes need a second approval when granted · roles can&apos;t be edited yet
+        </p>
+      </section>
+    </div>
+  );
+}
+
+// ---- People and a person's access (04-02, 04-03) ----
+
+type Directory = { roles: Role[] | null; perms: Permission[] | null; branches: Branch[] | null };
+
+export function PeoplePanel({ api, selfId }: { api: ApiClient; selfId: string }) {
+  const [query, setQuery] = useState<{ q?: string; status?: UserStatus }>({});
+  const [text, setText] = useState("");
+  const [status, setStatus] = useState("");
+  const [textError, setTextError] = useState<string | undefined>();
+  const [more, setMore] = useState<{ rows: Account[]; next: string | null; busy: boolean; fail?: Fail }>({ rows: [], next: null, busy: false });
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [changed, setChanged] = useState<Record<string, Account>>({});
+
+  // Each list load starts a generation: a "show more" answer from an older one is dropped,
+  // and the server's rows replace any account changed here since.
+  const generation = useRef(0);
+  const [page, reload] = useLoad(async () => {
+    const gen = ++generation.current;
+    const r = await listUsers(api, query);
+    if (r.kind === "ok" && gen === generation.current) {
+      setMore({ rows: [], next: r.data.page.nextCursor ?? null, busy: false });
+      setChanged({});
+    }
+    return r;
+  }, [api, query]);
+  // Roles, the catalogue and branches describe grants; each may be out of the viewer's reach.
+  const [dir] = useLoad(async () => {
+    const [roles, perms, branches] = await Promise.all([listRoles(api), listPermissions(api), listBranches(api)]);
+    return {
+      kind: "ok" as const,
+      data: {
+        roles: roles.kind === "ok" ? roles.data : null,
+        perms: perms.kind === "ok" ? perms.data : null,
+        branches: branches.kind === "ok" ? branches.data : null,
+      } satisfies Directory,
+    };
+  }, [api]);
+
+  function search(e: FormEvent) {
+    e.preventDefault();
+    const q = text.trim();
+    if (q.length === 1) {
+      setTextError("Enter at least 2 characters.");
+      return;
+    }
+    setTextError(undefined);
+    setOpenId(null);
+    setQuery({ ...(q ? { q } : {}), ...(status ? { status: status as UserStatus } : {}) });
+  }
+
+  async function showMore() {
+    if (!more.next) return;
+    const gen = generation.current;
+    setMore((m) => ({ ...m, busy: true, fail: undefined }));
+    const r = await listUsers(api, { ...query, cursor: more.next });
+    if (gen !== generation.current) return;
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setMore((m) => ({ ...m, busy: false, fail: r }));
+    setMore((m) => ({ rows: [...m.rows, ...r.data.data], next: r.data.page.nextCursor ?? null, busy: false }));
+  }
+
+  const rows = page.kind === "ok" ? [...page.data.data, ...more.rows].map((a) => changed[a.id] ?? a) : [];
+  const open = rows.find((a) => a.id === openId) ?? null;
+
+  return (
+    <div className="grid min-w-0 gap-6">
+      <section aria-labelledby="people-h" className={cn(cardClass, "min-w-0")}>
+        <div className="grid gap-3 border-b border-ac-border px-5 py-4">
+          <h2 id="people-h" className="text-[15px] font-semibold text-ac-fg">
+            People
+          </h2>
+          <form role="search" aria-label="Find people" onSubmit={search} className="flex flex-wrap items-end gap-3" noValidate>
+            <TextField
+              label="Search people"
+              hint="Name or email"
+              value={text}
+              maxLength={100}
+              onChange={(e) => setText(e.target.value)}
+              error={textError}
+              className="min-w-[220px] flex-1"
+            />
+            <SelectField
+              label="Status"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+              options={[
+                { value: "", label: "Any status" },
+                { value: "active", label: "Active" },
+                { value: "invited", label: "Invited" },
+                { value: "disabled", label: "Disabled" },
+              ]}
+              className="w-[180px]"
+            />
+            <button type="submit" className={cn(buttonClass, "mb-[22px]")}>
+              Search
+            </button>
+          </form>
+        </div>
+        {page.kind === "loading" ? (
+          <div className="p-5">
+            <LoadingRows rows={4} label="Loading people" />
+          </div>
+        ) : page.kind !== "ok" ? (
+          <div className="p-5">
+            <ErrorState message={failMessage(page)} onRetry={reload} />
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="p-5">
+            <EmptyState title="No one matches">Try another name or status.</EmptyState>
+          </div>
+        ) : (
+          <>
+            <div className="overflow-x-auto">
+              <table aria-label="People list" className="w-full min-w-[640px] border-collapse text-[13px]">
+                <thead className="bg-ac-surface-2">
+                  <tr>
+                    <th scope="col" className={thClass}>
+                      Person
+                    </th>
+                    <th scope="col" className={thClass}>
+                      Employee ID
+                    </th>
+                    <th scope="col" className={thClass}>
+                      Status
+                    </th>
+                    <th scope="col" className={thClass}>
+                      Two-step
+                    </th>
+                    <th scope="col" className={thClass}>
+                      <span className="sr-only">Open</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ac-border">
+                  {rows.map((a) => (
+                    <tr key={a.id} className={cn(a.id === openId && "bg-ac-selected")}>
+                      <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                        <span className="flex items-center gap-3">
+                          <Avatar name={a.displayName} />
+                          <span className="grid min-w-0">
+                            <span className="font-medium break-words text-ac-fg">{a.displayName}</span>
+                            <span className="text-[12px] break-all text-ac-muted">{a.email}</span>
+                          </span>
+                        </span>
+                      </th>
+                      <td className={cn(tdClass, "font-mono text-[12px] whitespace-nowrap text-ac-fg")}>{a.employee?.employeeCode ?? "—"}</td>
+                      <td className={tdClass}>
+                        <StatusPill status={a.status} />
+                      </td>
+                      <td className={cn(tdClass, "text-ac-fg")}>{a.twoStepEnabled ? "On" : "Off"}</td>
+                      <td className={cn(tdClass, "text-right")}>
+                        <button type="button" className={buttonClass} aria-expanded={a.id === openId} onClick={() => setOpenId(a.id === openId ? null : a.id)}>
+                          Open <span className="sr-only">{a.displayName}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {(more.next || more.fail) && (
+              <div className="flex items-center gap-3 border-t border-ac-border px-5 py-3">
+                {more.fail && <p className="text-[13px] text-ac-error">{failMessage(more.fail)}</p>}
+                {more.next && (
+                  <button type="button" className={buttonClass} disabled={more.busy} onClick={showMore}>
+                    <Busy busy={more.busy} label="Loading…">
+                      Show more
+                    </Busy>
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {open && (
+        <PersonAccess
+          key={open.id}
+          api={api}
+          account={open}
+          self={open.id === selfId}
+          dir={dir.kind === "ok" ? dir.data : { roles: null, perms: null, branches: null }}
+          onAccount={(a) => setChanged((c) => ({ ...c, [a.id]: a }))}
+        />
+      )}
+    </div>
+  );
+}
+
+type Dialog = { kind: "grant" } | { kind: "revoke"; grant: Grant } | { kind: "disable" } | { kind: "signout" } | null;
+
+function PersonAccess({ api, account, self, dir, onAccount }: { api: ApiClient; account: Account; self: boolean; dir: Directory; onAccount: (a: Account) => void }) {
+  const [grants, reload] = useLoad(() => listUserRoles(api, account.id), [api, account.id]);
+  const [dialog, setDialogState] = useState<Dialog>(null);
+  const setDialog = (d: Dialog) => {
+    if (d) {
+      setMessage(null);
+      setActionFail(null);
+    }
+    setDialogState(d);
+  };
+  const [message, setMessage] = useState<string | null>(null);
+  const [enabling, setEnabling] = useState(false);
+  const [actionFail, setActionFail] = useState<string | null>(null);
+  const branchName = useMemo(() => new Map((dir.branches ?? []).map((b) => [b.id, b.name])), [dir.branches]);
+  const roleById = useMemo(() => new Map((dir.roles ?? []).map((r) => [r.id, r])), [dir.roles]);
+  const sensitive = useMemo(() => new Set((dir.perms ?? []).filter((p) => p.sensitive).map((p) => p.code)), [dir.perms]);
+  const name = account.displayName;
+  const scope = (all: boolean, ids: readonly string[]) =>
+    all ? ["All branches"] : ids.map((id) => branchName.get(id) ?? "A branch outside your view");
+
+  async function enable() {
+    setEnabling(true);
+    setActionFail(null);
+    setMessage(null);
+    const r = await enableUser(api, account.id);
+    setEnabling(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setActionFail(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, `${name} can already sign in.`) : failMessage(r));
+    if (isPending(r.data)) return setMessage(`Re-enabling ${name} needs a second approval. A request was created.`);
+    onAccount(r.data);
+    setMessage(`${name} can sign in again. Old sessions stay signed out.`);
+  }
+
+  return (
+    <section aria-label={`${name}'s access`} className={cn(cardClass, "min-w-0")}>
+      <div className="grid gap-4 border-b border-ac-border px-5 py-4">
+        <div className="flex items-start gap-3">
+          <Avatar name={name} />
+          <div className="grid min-w-0 gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[16px] font-semibold break-words text-ac-fg">{name}</h2>
+              <StatusPill status={account.status} />
+              <Tag>{account.twoStepEnabled ? "Two-step on" : "Two-step off"}</Tag>
+            </div>
+            <p className="text-[13px] break-all text-ac-muted">{[account.employee?.employeeCode, account.email].filter(Boolean).join(" · ")}</p>
+          </div>
+        </div>
+        {self ? (
+          <Note tone="lock" title="You can't change your own access">
+            Ask another administrator to grant or revoke your roles.
+          </Note>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {dir.roles && (
+              <button type="button" className={primaryClass} onClick={() => setDialog({ kind: "grant" })}>
+                Grant role
+              </button>
+            )}
+            {account.status === "active" && (
+              <>
+                <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "signout" })}>
+                  Sign out everywhere
+                </button>
+                <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "disable" })}>
+                  Disable sign-in
+                </button>
+              </>
+            )}
+            {account.status === "disabled" && (
+              <>
+                <button type="button" className={buttonClass} disabled={enabling} onClick={enable}>
+                  <Busy busy={enabling} label="Saving…">
+                    Enable sign-in
+                  </Busy>
+                </button>
+                <button type="button" className={buttonClass} onClick={() => setDialog({ kind: "signout" })}>
+                  Sign out everywhere
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {message && (
+          <p role="status" className="rounded-lg bg-ac-success-soft px-4 py-3 text-[13px] text-ac-fg">
+            {message}
+          </p>
+        )}
+        {actionFail && (
+          <p role="alert" className="rounded-lg bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg">
+            {actionFail}
+          </p>
+        )}
+      </div>
+
+      {grants.kind === "loading" ? (
+        <div className="p-5">
+          <LoadingRows rows={3} label="Loading grants" />
+        </div>
+      ) : grants.kind !== "ok" ? (
+        <div className="p-5">
+          <ErrorState message={grants.kind === "forbidden" ? "You can see this person's account, but not their roles." : failMessage(grants)} onRetry={reload} />
+        </div>
+      ) : (
+        <>
+          <div className="px-5 pt-5 pb-3">
+            <h3 className="text-[15px] font-semibold text-ac-fg">Effective permissions</h3>
+            <p className="text-[13px] text-ac-muted">Combined from every grant. A request waiting for approval gives no access.</p>
+            {account.status === "disabled" && (
+              <p className="mt-2 text-[13px] font-medium text-ac-fg">Sign-in is disabled, so none of these apply until it is enabled again.</p>
+            )}
+          </div>
+          {dir.roles ? (
+            <Scroll label="Effective permissions, scrollable">
+              <table aria-label="Effective permissions" className="w-full min-w-[640px] border-collapse text-[13px]">
+                <thead className="bg-ac-surface-2">
+                  <tr>
+                    <th scope="col" className={thClass}>
+                      Permission code
+                    </th>
+                    <th scope="col" className={thClass}>
+                      Right
+                    </th>
+                    <th scope="col" className={thClass}>
+                      Branch scope
+                    </th>
+                    <th scope="col" className={thClass}>
+                      From
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ac-border">
+                  {effectivePermissions(grants.data, dir.roles).map((p) => (
+                    <tr key={p.code}>
+                      <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[12px] break-all text-ac-fg">{p.code}</span>
+                          {sensitive.has(p.code) && <Tag tone="sensitive">Sensitive</Tag>}
+                        </span>
+                      </th>
+                      <td className={tdClass}>
+                        <span className="flex flex-wrap gap-1.5">
+                          {p.use && <Tag>Use</Tag>}
+                          {p.mayAssign && <Tag>May assign</Tag>}
+                        </span>
+                      </td>
+                      <td className={tdClass}>
+                        <span className="flex flex-wrap gap-1.5">
+                          {scope(p.allBranches, p.branchIds).map((b, i) => (
+                            <Tag key={`${b}-${i}`}>{b}</Tag>
+                          ))}
+                        </span>
+                      </td>
+                      <td className={cn(tdClass, "text-ac-fg")}>{p.from.join(", ")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Scroll>
+          ) : (
+            <p className="px-5 pb-3 text-[13px] text-ac-muted">Seeing what roles allow needs access.roles.view.</p>
+          )}
+
+          <div className="px-5 pt-6 pb-3">
+            <h3 className="text-[15px] font-semibold text-ac-fg">Grants</h3>
+            <p className="text-[13px] text-ac-muted">
+              Revoking removes access at once, with no second approval. It still needs may assign for every code in the role.
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table aria-label="Grants" className="w-full min-w-[560px] border-collapse text-[13px]">
+              <thead className="bg-ac-surface-2">
+                <tr>
+                  <th scope="col" className={thClass}>
+                    Role
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Branches
+                  </th>
+                  <th scope="col" className={thClass}>
+                    Status
+                  </th>
+                  <th scope="col" className={thClass}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-ac-border">
+                {grants.data.map((g) => (
+                  <tr key={g.id}>
+                    <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                      <span className="grid">
+                        <span className="font-medium text-ac-fg">{g.role.name}</span>
+                        {roleById.get(g.role.id) && <span className="text-[12px] text-ac-muted">Version {roleById.get(g.role.id)!.version}</span>}
+                      </span>
+                    </th>
+                    <td className={tdClass}>
+                      <span className="flex flex-wrap gap-1.5">
+                        {scope(g.allBranches, g.branchIds).map((b, i) => (
+                          <Tag key={`${b}-${i}`}>{b}</Tag>
+                        ))}
+                      </span>
+                    </td>
+                    <td className={tdClass}>
+                      <StatusPill status={account.status === "invited" ? "waiting_for_acceptance" : account.status === "disabled" ? "not_in_effect" : "active"} />
+                    </td>
+                    <td className={cn(tdClass, "text-right")}>
+                      {!self && (
+                        <button
+                          type="button"
+                          className={buttonClass}
+                          onClick={() => setDialog({ kind: "revoke", grant: g })}
+                        >
+                          Revoke <span className="sr-only">{g.role.name}</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {dialog?.kind === "grant" && dir.roles && (
+        <GrantDialog
+          api={api}
+          account={account}
+          roles={dir.roles.filter((r) => grants.kind !== "ok" || !grants.data.some((g) => g.role.id === r.id))}
+          branches={(dir.branches ?? []).filter((b) => b.status === "active")}
+          branchesKnown={dir.branches !== null}
+          sensitive={sensitive}
+          onClose={() => setDialog(null)}
+          onDone={(text) => {
+            setDialog(null);
+            setMessage(text);
+            reload();
+          }}
+        />
+      )}
+      {dialog?.kind === "revoke" && (
+        <ConfirmDialog
+          title={`Revoke ${dialog.grant.role.name}?`}
+          description={`${name} loses this role's access at once. No second approval is needed.`}
+          submitLabel="Revoke"
+          run={() => revokeRole(api, account.id, dialog.grant.id)}
+          conflict="This grant was already removed."
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            setMessage(`${dialog.grant.role.name} revoked.`);
+            reload();
+          }}
+        />
+      )}
+      {dialog?.kind === "signout" && (
+        <ConfirmDialog
+          title={`Sign ${name} out everywhere?`}
+          description="Every session ends now. They can sign in again unless their sign-in is disabled."
+          submitLabel="Sign out everywhere"
+          run={() => signOutEverywhere(api, account.id)}
+          onClose={() => setDialog(null)}
+          onDone={() => {
+            setDialog(null);
+            setMessage(`${name} is signed out of every session.`);
+          }}
+        />
+      )}
+      {dialog?.kind === "disable" && (
+        <DisableDialog
+          api={api}
+          account={account}
+          onClose={() => setDialog(null)}
+          onDone={(a) => {
+            setDialog(null);
+            onAccount(a);
+            setMessage(`${name}'s sign-in is disabled. Every session was signed out.`);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+/** A 409's meaning by its code; anything but no_change is the server's other reason. */
+function conflictMessage(code: string | undefined, noChange: string): string {
+  if (code === "no_change") return noChange;
+  if (code === "invalidated") return "The request no longer applies. Refresh the page and try again.";
+  return "This can't be done in the account's current state. Refresh the page and try again.";
+}
+
+function grantProblem(f: Fail, name: string): string {
+  if (f.kind === "forbidden") return refusalMessage(f.code);
+  if (f.kind === "conflict") return conflictMessage(f.code, `${name} already holds this role.`);
+  if (f.kind === "not_found") return "This person, role or branch no longer exists. Refresh the page.";
+  return failMessage(f);
+}
+
+function GrantDialog({
+  api,
+  account,
+  roles,
+  branches,
+  branchesKnown,
+  sensitive,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  account: Account;
+  roles: Role[];
+  branches: Branch[];
+  branchesKnown: boolean;
+  sensitive: ReadonlySet<string>;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const [roleId, setRoleId] = useState("");
+  const [all, setAll] = useState(true);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [errors, setErrors] = useState<{ role?: string; branches?: string }>({});
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const role = roles.find((r) => r.id === roleId);
+  const approval = role ? grantNeedsApproval(role, sensitive) : false;
+  const name = account.displayName;
+
+  async function submit() {
+    const e = { role: role ? undefined : "Choose a role.", branches: !all && picked.length === 0 ? "Choose at least one branch." : undefined };
+    setErrors(e);
+    if (e.role || e.branches || !role) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await grantRole(api, account.id, all ? { roleId: role.id, allBranches: true } : { roleId: role.id, allBranches: false, branchIds: picked });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(grantProblem(r, name));
+    if (isPending(r.data)) return onDone(`Request sent for approval. ${role.name} for ${name} is waiting for a second administrator.`);
+    onDone(`${role.name} granted.`);
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Grant a role"
+      description={`To ${name}`}
+      submitLabel={approval ? "Request approval" : "Grant role"}
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <SelectField
+        label="Role"
+        value={roleId}
+        onChange={(e) => setRoleId(e.target.value)}
+        error={errors.role}
+        options={[{ value: "", label: "Choose a role" }, ...roles.map((r) => ({ value: r.id, label: `${r.name} · version ${r.version}` }))]}
+      />
+      <fieldset className="grid gap-2">
+        <legend className="mb-1.5 text-[13px] text-ac-fg">Branches</legend>
+        <label className={cn("flex items-start gap-3 rounded-lg border p-3", all ? "border-ac-primary" : "border-ac-border")}>
+          <input type="radio" name="scope" checked={all} onChange={() => setAll(true)} className="mt-1" />
+          <span className="grid">
+            <span className="text-[14px] font-medium text-ac-fg">All branches</span>
+            <span className="text-[12px] text-ac-muted">Refused if your own assignment scope is narrower</span>
+          </span>
+        </label>
+        <label className={cn("flex items-start gap-3 rounded-lg border p-3", !all ? "border-ac-primary" : "border-ac-border")}>
+          <input type="radio" name="scope" checked={!all} onChange={() => setAll(false)} disabled={!branchesKnown} className="mt-1" />
+          <span className="grid">
+            <span className="text-[14px] font-medium text-ac-fg">Selected branches</span>
+            <span className="text-[12px] text-ac-muted">
+              {branchesKnown ? "Only branches inside your assignment scope are accepted" : "Choosing branches needs access to the organisation structure"}
+            </span>
+          </span>
+        </label>
+        {!all && (
+          <div role="group" aria-label="Branches to grant" className="grid gap-1.5 pl-1" aria-describedby={errors.branches ? "grant-branches-e" : undefined}>
+            {branches.map((b) => (
+              <label key={b.id} className="flex items-center gap-2 text-[14px] text-ac-fg">
+                <input
+                  type="checkbox"
+                  checked={picked.includes(b.id)}
+                  onChange={(e) => setPicked((p) => (e.target.checked ? [...p, b.id] : p.filter((x) => x !== b.id)))}
+                />
+                {b.name}
+              </label>
+            ))}
+            {errors.branches && (
+              <p id="grant-branches-e" className="text-[12px] text-ac-error">
+                {errors.branches}
+              </p>
+            )}
+          </div>
+        )}
+      </fieldset>
+      {role &&
+        (approval ? (
+          <Note tone="warning" title="Needs a second approval">
+            This role includes sensitive permissions. Another organisation administrator, who is neither you nor {name}, must approve it. {name} gets no access until then.
+          </Note>
+        ) : (
+          <Note tone="info" title="Granted immediately">
+            If you may assign every permission in this role, it is granted at once. If it would make {name} an administrator, it becomes a request for a second approval instead.
+          </Note>
+        ))}
+    </FormDialog>
+  );
+}
+
+function ConfirmDialog({
+  title,
+  description,
+  submitLabel,
+  run,
+  conflict,
+  onClose,
+  onDone,
+}: {
+  title: string;
+  description: string;
+  submitLabel: string;
+  run: () => Promise<import("@/lib/api-result").Result<unknown>>;
+  conflict?: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    setBusy(true);
+    setProblem(null);
+    const r = await run();
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone();
+    setProblem(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, conflict ?? "Nothing to change.") : failMessage(r));
+  }
+  return (
+    <FormDialog open onOpenChange={(o) => !o && onClose()} title={title} description={description} submitLabel={submitLabel} busy={busy} problem={problem} onSubmit={submit} tone="danger">
+      {null}
+    </FormDialog>
+  );
+}
+
+function DisableDialog({ api, account, onClose, onDone }: { api: ApiClient; account: Account; onClose: () => void; onDone: (a: Account) => void }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const name = account.displayName;
+  async function submit() {
+    if (!reason.trim()) return setError("Enter a reason.");
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await disableUser(api, account.id, reason.trim());
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    setProblem(r.kind === "forbidden" ? refusalMessage(r.code) : r.kind === "conflict" ? conflictMessage(r.code, `${name}'s sign-in is already disabled.`) : failMessage(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Disable ${name}'s sign-in?`}
+      description="They are signed out everywhere at once, and can't sign in until their sign-in is enabled again."
+      submitLabel="Disable sign-in"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+      tone="danger"
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor="disable-reason" className="text-[13px] text-ac-fg">
+          Reason
+        </Label>
+        <textarea
+          id="disable-reason"
+          value={reason}
+          maxLength={500}
+          onChange={(e) => setReason(e.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={["disable-reason-c", error ? "disable-reason-e" : ""].filter(Boolean).join(" ")}
+          className={cn(inputClass, "h-auto min-h-24 resize-y py-2")}
+        />
+        <div className="flex justify-between gap-2 text-[12px]">
+          <span id="disable-reason-e" className="text-ac-error">
+            {error}
+          </span>
+          <span id="disable-reason-c" className="text-ac-muted">
+            {reason.length} / 500
+          </span>
+        </div>
+      </div>
+    </FormDialog>
+  );
+}

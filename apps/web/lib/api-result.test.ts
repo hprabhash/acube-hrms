@@ -26,6 +26,11 @@ describe("call", () => {
     expect(await call(answer(status, { status }))).toEqual(want);
   });
 
+  it("keeps a refusal's reason code, never the generic one", async () => {
+    expect(await call(answer(403, { status: 403, code: "not_dominant" }))).toEqual({ kind: "forbidden", code: "not_dominant" });
+    expect(await call(answer(403, { status: 403, code: "forbidden" }))).toEqual({ kind: "forbidden" });
+  });
+
   it("keeps a conflict's code", async () => {
     expect(await call(answer(409, { status: 409, code: "duplicate_name" }))).toEqual({ kind: "conflict", code: "duplicate_name" });
   });

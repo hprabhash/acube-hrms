@@ -28,7 +28,7 @@ export function fakeApi(status: number, body?: unknown, headers: Record<string, 
 export type Reply = [status: number, body?: unknown, headers?: Record<string, string>];
 
 /** A client whose fake fetch asks `route` for each answer, given the call. */
-export function routedApi(route: (c: Call) => Reply) {
+export function routedApi(route: (c: Call) => Reply | Promise<Reply>) {
   const calls: Call[] = [];
   const fetch = vi.fn(async (input: Request | string | URL, init?: RequestInit) => {
     const req = input instanceof Request ? input : new Request(String(input), init);
@@ -36,7 +36,7 @@ export function routedApi(route: (c: Call) => Reply) {
     const u = new URL(req.url);
     const c: Call = { url: u.pathname.replace(/^\/api\/v1/, ""), search: u.search, method: req.method, body: text ? JSON.parse(text) : undefined, headers: req.headers };
     calls.push(c);
-    const [status, body, headers = {}] = route(c);
+    const [status, body, headers = {}] = await route(c);
     return new Response(body === undefined ? null : JSON.stringify(body), {
       status,
       headers: { "content-type": status >= 400 ? "application/problem+json" : "application/json", ...headers },

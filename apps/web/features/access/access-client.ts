@@ -1,0 +1,40 @@
+// Browser calls for Users and roles (04-01 to 04-03; AUTH-013, RBAC-001 to RBAC-006). Every
+// answer goes through the shared result mapping (lib/api-result.ts); a recorded refusal keeps
+// its reason code, and a change that needs a second approval answers with a pending request.
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { call, type Result } from "@/lib/api-result";
+
+export type Permission = Schemas["Permission"];
+export type Role = Schemas["Role"];
+export type Account = Schemas["UserAccount"];
+export type Grant = Schemas["UserRole"];
+export type Pending = Schemas["PendingRequest"];
+export type UsersPage = Schemas["UserAccountPage"];
+export type UserStatus = Account["status"];
+
+const rows = <T,>(r: Result<{ readonly data: readonly T[] }>): Result<T[]> =>
+  r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data), etag: r.etag } : r;
+
+/** A 202 answer: the change became a request for a second approval. */
+export const isPending = (x: unknown): x is Pending =>
+  typeof x === "object" && x !== null && (x as { status?: unknown }).status === "pending" && "requestId" in x;
+
+export const listPermissions = async (api: ApiClient) => rows<Permission>(await call(() => api.GET("/permissions")));
+export const listRoles = async (api: ApiClient) => rows<Role>(await call(() => api.GET("/roles")));
+
+export const listUsers = (api: ApiClient, query: { status?: UserStatus; q?: string; cursor?: string; limit?: number }) =>
+  call<UsersPage>(() => api.GET("/users", { params: { query } }));
+
+export const listUserRoles = async (api: ApiClient, userId: string) =>
+  rows<Grant>(await call(() => api.GET("/users/{userId}/roles", { params: { path: { userId } } })));
+export const grantRole = (api: ApiClient, userId: string, body: Schemas["UserRoleCreate"]) =>
+  call<Grant | Pending>(() => api.POST("/users/{userId}/roles", { params: { path: { userId } }, body }));
+export const revokeRole = (api: ApiClient, userId: string, userRoleId: string) =>
+  call<undefined>(() => api.DELETE("/users/{userId}/roles/{userRoleId}", { params: { path: { userId, userRoleId } } }));
+
+export const disableUser = (api: ApiClient, userId: string, reason: string) =>
+  call<Account>(() => api.POST("/users/{userId}/disable", { params: { path: { userId } }, body: { reason } }));
+export const enableUser = (api: ApiClient, userId: string) =>
+  call<Account | Pending>(() => api.POST("/users/{userId}/enable", { params: { path: { userId } } }));
+export const signOutEverywhere = (api: ApiClient, userId: string) =>
+  call<undefined>(() => api.DELETE("/users/{userId}/sessions", { params: { path: { userId } } }));

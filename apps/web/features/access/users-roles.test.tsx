@@ -1,0 +1,346 @@
+// Users and roles (04-01 to 04-03; AUTH-013, RBAC-001 to RBAC-006): roles with use and may
+// assign kept apart, the people list, a person's access, and every change answered by the
+// server: granted (201), pending a second approval (202), or refused with its reason (403).
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { PeoplePanel, RolesPanel } from "./users-roles";
+
+const permissions = [
+  { code: "employees.records.view", description: "View employee records", sensitive: true, scopes: ["all", "branch"] },
+  { code: "holidays.view", description: "View published holiday calendars", sensitive: false, scopes: ["all"] },
+  { code: "projects.master.view", description: "View clients and projects", sensitive: false, scopes: ["all"] },
+];
+const roles = [
+  { id: "r-emp", key: "employee", name: "Employee", isSystem: true, version: 1, mayAssign: [], permissions: [{ code: "holidays.view", scope: "all", branchIds: [] }] },
+  {
+    id: "r-hr",
+    key: "hr",
+    name: "HR",
+    isSystem: true,
+    version: 4,
+    mayAssign: ["holidays.view"],
+    permissions: [
+      { code: "employees.records.view", scope: "all", branchIds: [] },
+      { code: "holidays.view", scope: "all", branchIds: [] },
+    ],
+  },
+  { id: "r-pm", key: "project_manager", name: "Project manager", isSystem: true, version: 2, mayAssign: [], permissions: [{ code: "projects.master.view", scope: "all", branchIds: [] }] },
+];
+const asha = { id: "u-asha", email: "asha@acube.example", displayName: "Asha A", status: "active", disabledAt: null, twoStepEnabled: true, employee: { id: "e1", employeeCode: "ATS-000001", displayName: "Asha A" } };
+const chitra = { id: "u-chitra", email: "chitra@acube.example", displayName: "Chitra C", status: "active", disabledAt: null, twoStepEnabled: false, employee: null };
+const dev = { id: "u-dev", email: "dev@acube.example", displayName: "Dev D", status: "invited", disabledAt: null, twoStepEnabled: false, employee: null };
+const branches = [
+  { id: "b1", code: "CHN", name: "Chennai head office", city: null, state: null, status: "active", version: '"1"' },
+  { id: "b2", code: "PUN", name: "Pune", city: null, state: null, status: "active", version: '"1"' },
+];
+const empGrant = { id: "g-emp", role: { id: "r-emp", key: "employee", name: "Employee" }, allBranches: true, branchIds: [] };
+
+/** A small server: users, grants per user, and hooks for answers a test wants. */
+function server(opts: { users?: unknown[]; grants?: Record<string, unknown[]>; on?: (c: Call) => Reply | undefined } = {}) {
+  const users = opts.users ?? [asha, chitra, dev];
+  const grants: Record<string, unknown[]> = opts.grants ?? { "u-chitra": [empGrant] };
+  return routedApi((c) => {
+    const special = opts.on?.(c);
+    if (special) return special;
+    if (c.url === "/permissions") return [200, { data: permissions }];
+    if (c.url === "/roles") return [200, { data: roles }];
+    if (c.url === "/branches") return [200, { data: branches }];
+    if (c.method === "GET" && c.url === "/users") return [200, { data: users, page: { limit: 25, nextCursor: null } }];
+    const m = c.url.match(/^\/users\/([^/]+)\/roles(?:\/([^/]+))?$/);
+    if (m) {
+      const id = m[1]!;
+      if (c.method === "GET") return [200, { data: grants[id] ?? [] }];
+      if (c.method === "POST") {
+        const body = c.body as { roleId: string; allBranches: boolean; branchIds?: string[] };
+        const role = roles.find((r) => r.id === body.roleId)!;
+        const g = { id: `g-${role.key}`, role: { id: role.id, key: role.key, name: role.name }, allBranches: body.allBranches, branchIds: body.branchIds ?? [] };
+        grants[id] = [...(grants[id] ?? []), g];
+        return [201, g];
+      }
+      if (c.method === "DELETE") {
+        grants[id] = (grants[id] ?? []).filter((g) => (g as { id: string }).id !== m[2]);
+        return [204];
+      }
+    }
+    return [500];
+  });
+}
+
+async function openPerson(name: string) {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: `Open ${name}` }));
+  return { user, panel: await screen.findByRole("region", { name: `${name}'s access` }) };
+}
+
+describe("RolesPanel", () => {
+  it("lists the roles and shows a role's codes with use, may assign and sensitivity apart", async () => {
+    const user = userEvent.setup();
+    const { api } = server();
+    const { container } = render(<RolesPanel api={api} />);
+    const list = await screen.findByRole("list", { name: "Roles" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    await user.click(within(list).getByRole("button", { name: /HR/ }));
+    const table = screen.getByRole("table", { name: "Permissions in the HR role" });
+    const row = within(table).getByRole("row", { name: /holidays\.view/ });
+    expect(within(row).getByRole("img", { name: "Use: yes" })).toBeTruthy();
+    expect(within(row).getByRole("img", { name: "May assign: yes" })).toBeTruthy();
+    const records = within(table).getByRole("row", { name: /employees\.records\.view/ });
+    expect(within(records).getByText("Sensitive")).toBeTruthy();
+    expect(within(records).getByRole("img", { name: "May assign: no" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "HR" }).textContent).toMatch(/Version 4/);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says so when the roles can't be seen", async () => {
+    const { api } = server({ on: (c) => (c.url === "/roles" ? [403, { status: 403, code: "forbidden" }] : undefined) });
+    render(<RolesPanel api={api} />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/permission/);
+  });
+});
+
+describe("PeoplePanel", () => {
+  it("lists people with status and two-step, and searches and filters through the API", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    const { container } = render(<PeoplePanel api={api} selfId="u-asha" />);
+    const table = await screen.findByRole("table", { name: "People list" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(within(table).getByRole("row", { name: /Asha A/ }).textContent).toMatch(/ATS-000001/);
+    expect(within(table).getByRole("row", { name: /Dev D/ }).textContent).toMatch(/Invited/);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.type(screen.getByLabelText("Search people"), "chi");
+    await user.selectOptions(screen.getByLabelText("Status"), "active");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    const last = calls.filter((c) => c.url === "/users").at(-1)!;
+    expect(new URLSearchParams(last.search).get("q")).toBe("chi");
+    expect(new URLSearchParams(last.search).get("status")).toBe("active");
+  });
+
+  it("loads the next page from the cursor", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = routedApi((c) => {
+      if (c.url !== "/users") return [500];
+      const cursor = new URLSearchParams(c.search).get("cursor");
+      return cursor ? [200, { data: [dev], page: { limit: 2, nextCursor: null } }] : [200, { data: [asha, chitra], page: { limit: 2, nextCursor: "next-1" } }];
+    });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("row", { name: /Dev D/ })).toBeTruthy();
+    expect(new URLSearchParams(calls.at(-1)!.search).get("cursor")).toBe("next-1");
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  it("shows a person's grants and what they add up to", async () => {
+    const { api } = server({ grants: { "u-chitra": [empGrant, { id: "g-hr", role: { id: "r-hr", key: "hr", name: "HR" }, allBranches: false, branchIds: ["b1"] }] } });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { panel } = await openPerson("Chitra C");
+    const effective = await within(panel).findByRole("table", { name: "Effective permissions" });
+    const holidays = within(effective).getByRole("row", { name: /holidays\.view/ });
+    expect(holidays.textContent).toMatch(/All branches/);
+    expect(holidays.textContent).toMatch(/Employee, HR/);
+    expect(within(effective).getByRole("row", { name: /employees\.records\.view/ }).textContent).toMatch(/Chennai head office/);
+    const grantsTable = within(panel).getByRole("table", { name: "Grants" });
+    // Any grant may be revoked; the database decides (no rule keeps the Employee role).
+    const emp = within(grantsTable).getByRole("row", { name: /Employee/ });
+    expect((within(emp).getByRole("button", { name: /Revoke/ }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("never offers actions on your own access", async () => {
+    const { api } = server({ grants: { "u-asha": [empGrant] } });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { panel } = await openPerson("Asha A");
+    expect(await within(panel).findByText("You can't change your own access")).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Grant role" })).toBeNull();
+    expect(within(panel).queryByRole("button", { name: "Disable sign-in" })).toBeNull();
+  });
+
+  it("grants a role for all branches at once", async () => {
+    const { api, calls } = server();
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
+    expect(within(dialog).getByText(/Granted immediately/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
+    expect(await within(within(panel).getByRole("table", { name: "Grants" })).findByRole("row", { name: /Project manager/ })).toBeTruthy();
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(panel).getByRole("status").textContent).toMatch(/Project manager granted/);
+  });
+
+  it("grants for chosen branches only, and asks for at least one", async () => {
+    const { api, calls } = server();
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
+    await user.click(within(dialog).getByRole("radio", { name: /Selected branches/ }));
+    await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
+    expect(within(dialog).getByText("Choose at least one branch.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    await user.click(within(dialog).getByRole("checkbox", { name: "Pune" }));
+    await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
+    await screen.findByRole("status");
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ roleId: "r-pm", allBranches: false, branchIds: ["b2"] });
+  });
+
+  it("says a sensitive role needs a second approval, and shows the request it became", async () => {
+    const { api } = server({ on: (c) => (c.method === "POST" ? [202, { requestId: "req-1", status: "pending" }] : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-hr");
+    expect(within(dialog).getByText("Needs a second approval")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Request approval" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/Request sent for approval/);
+    expect(within(within(panel).getByRole("table", { name: "Grants" })).queryByRole("row", { name: /HR/ })).toBeNull();
+  });
+
+  it("shows a refused grant's reason and saves nothing", async () => {
+    const { api } = server({ on: (c) => (c.method === "POST" ? [403, { status: 403, code: "delegation_missing_may_assign" }] : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
+    await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/never granted in part/);
+  });
+
+  it("revokes a grant after confirming", async () => {
+    const pm = { id: "g-pm", role: { id: "r-pm", key: "project_manager", name: "Project manager" }, allBranches: true, branchIds: [] };
+    const { api, calls } = server({ grants: { "u-chitra": [empGrant, pm] } });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Revoke Project manager" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Revoke Project manager?" })).getByRole("button", { name: "Revoke" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/Project manager revoked/);
+    expect(calls.find((c) => c.method === "DELETE")?.url).toBe("/users/u-chitra/roles/g-pm");
+    expect(within(within(panel).getByRole("table", { name: "Grants" })).queryByRole("row", { name: /Project manager/ })).toBeNull();
+  });
+
+  it("disables sign-in with a reason, and shows a refusal's reason", async () => {
+    let refuse = true;
+    const { api, calls } = server({
+      on: (c) =>
+        c.url.endsWith("/disable")
+          ? refuse
+            ? [403, { status: 403, code: "delegation_last_admin" }]
+            : [200, { ...chitra, status: "disabled", disabledAt: "2026-12-11T10:00:00Z" }]
+          : undefined,
+    });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Disable sign-in" }));
+    const dialog = screen.getByRole("dialog", { name: "Disable Chitra C's sign-in?" });
+    await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
+    expect(within(dialog).getByText("Enter a reason.")).toBeTruthy();
+    await user.type(within(dialog).getByLabelText("Reason"), "Left the organisation.");
+    expect(within(dialog).getByText("22 / 500")).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
+    expect((await within(dialog).findByRole("alert")).textContent).toMatch(/administrator must remain/);
+    refuse = false;
+    await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/sign-in is disabled/);
+    expect(within(panel).getByText("Disabled")).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Enable sign-in" })).toBeTruthy();
+    expect(calls.filter((c) => c.url.endsWith("/disable")).at(-1)?.body).toEqual({ reason: "Left the organisation." });
+  });
+
+  it("re-enabling may need a second approval; signing out everywhere is confirmed", async () => {
+    const off = { ...chitra, status: "disabled", disabledAt: "2026-12-11T10:00:00Z" };
+    const { api, calls } = server({
+      users: [asha, off],
+      on: (c) => (c.url.endsWith("/enable") ? [202, { requestId: "req-2", status: "pending" }] : c.url.endsWith("/sessions") ? [204] : undefined),
+    });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Enable sign-in" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/second approval/);
+    await user.click(within(panel).getByRole("button", { name: "Sign out everywhere" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Sign Chitra C out everywhere?" })).getByRole("button", { name: "Sign out everywhere" }));
+    expect((await within(panel).findByRole("status")).textContent).toMatch(/signed out of every session/);
+    expect(calls.some((c) => c.method === "DELETE" && c.url === "/users/u-chitra/sessions")).toBe(true);
+  });
+
+  // Review CL-S3-1 findings.
+  it("tells a stale request apart from a repeat (409 codes)", async () => {
+    const { api } = server({ on: (c) => (c.method === "POST" ? [409, { status: 409, code: "invalidated" }] : undefined) });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Grant role" }));
+    const dialog = screen.getByRole("dialog", { name: "Grant a role" });
+    await user.selectOptions(within(dialog).getByLabelText("Role"), "r-pm");
+    await user.click(within(dialog).getByRole("button", { name: "Grant role" }));
+    const alert = await within(dialog).findByRole("alert");
+    expect(alert.textContent).toMatch(/no longer applies/);
+    expect(alert.textContent).not.toMatch(/already holds/);
+  });
+
+  it("says a disabled person's grants are not in effect", async () => {
+    const off = { ...chitra, status: "disabled", disabledAt: "2026-12-11T10:00:00Z" };
+    const { api } = server({ users: [asha, off] });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { panel } = await openPerson("Chitra C");
+    const grantsTable = await within(panel).findByRole("table", { name: "Grants" });
+    expect(within(grantsTable).getByRole("row", { name: /Employee/ }).textContent).toMatch(/Not in effect/);
+    expect(within(panel).getByText(/none of these apply/)).toBeTruthy();
+  });
+
+  it("a new search shows the server's rows, not a row changed here before", async () => {
+    let disabled = false;
+    const { api } = server({
+      on: (c) => {
+        if (c.url.endsWith("/disable")) {
+          disabled = true;
+          return [200, { ...chitra, status: "disabled", disabledAt: "2026-12-11T10:00:00Z" }];
+        }
+        // Someone else enabled her again before the next search.
+        if (c.method === "GET" && c.url === "/users" && disabled) return [200, { data: [asha, chitra], page: { limit: 25, nextCursor: null } }];
+        return undefined;
+      },
+    });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    const { user, panel } = await openPerson("Chitra C");
+    await user.click(await within(panel).findByRole("button", { name: "Disable sign-in" }));
+    const dialog = screen.getByRole("dialog", { name: "Disable Chitra C's sign-in?" });
+    await user.type(within(dialog).getByLabelText("Reason"), "Left.");
+    await user.click(within(dialog).getByRole("button", { name: "Disable sign-in" }));
+    await within(panel).findByRole("status");
+    expect(within(screen.getByRole("table", { name: "People list" }).querySelector("tbody")!).getByRole("row", { name: /Chitra C/ }).textContent).toMatch(/Disabled/);
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await vi.waitFor(() =>
+      expect(within(screen.getByRole("table", { name: "People list" }).querySelector("tbody")!).getByRole("row", { name: /Chitra C/ }).textContent).toMatch(/Active/),
+    );
+  });
+
+  it("drops a 'show more' answer that arrives after a new search", async () => {
+    const user = userEvent.setup();
+    let release: () => void = () => {};
+    const { api } = routedApi(async (c) => {
+      if (c.url !== "/users") return [500];
+      const q = new URLSearchParams(c.search);
+      if (q.get("cursor")) {
+        await new Promise<void>((r) => (release = r));
+        return [200, { data: [dev], page: { limit: 2, nextCursor: null } }];
+      }
+      return q.get("q") ? [200, { data: [chitra], page: { limit: 2, nextCursor: null } }] : [200, { data: [asha, chitra], page: { limit: 2, nextCursor: "next-1" } }];
+    });
+    render(<PeoplePanel api={api} selfId="u-asha" />);
+    await user.click(await screen.findByRole("button", { name: "Show more" }));
+    await user.type(screen.getByLabelText("Search people"), "chi");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    await screen.findByRole("button", { name: "Open Chitra C" });
+    await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Open Asha A" })).toBeNull());
+    release();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole("button", { name: "Open Dev D" })).toBeNull();
+  });
+});

@@ -1644,7 +1644,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Disable sign-in
-         * @description Blocks sign-in and revokes every session at once (AUTH-013). A user cannot disable themselves.
+         * @description Blocks sign-in and revokes every session and trusted browser at once (AUTH-013). Refusals are `403` with `delegation_self` (a user cannot disable themselves), `not_dominant` (the caller cannot assign every right the user holds, v16 11.8), `delegation_last_admin` (the last active administrator) or `restricted_actor` (v16 11.17); each is recorded in the audit log. An account already disabled is `409 no_change`.
          */
         readonly post: operations["disableUser"];
         readonly delete?: never;
@@ -1666,7 +1666,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Enable sign-in
-         * @description Allows sign-in again. Old sessions stay revoked.
+         * @description Allows sign-in again. Old sessions stay revoked. Re-enabling a protected account (an administrator, or one holding sensitive rights) needs a second approval, so a request is created instead (`202`, v16 11.13). Refusals are `403` with `delegation_self` or `not_dominant`; an account already enabled is `409 no_change`.
          */
         readonly post: operations["enableUser"];
         readonly delete?: never;
@@ -1692,7 +1692,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Grant a role
-         * @description Grants a role for all branches or listed branches. Platform roles cannot be granted here (X-14), and a user cannot change their own roles.
+         * @description Grants a role for all branches or listed branches. Platform roles cannot be granted here (X-14), and a user cannot change their own roles. The caller needs may assign for every code in the role (D-1). A grant that would make the user an administrator, or give use of or may assign for a sensitive code, becomes a request for a second approval (`202`, v16 11.7). A refused delegation is `403` with one of the codes `delegation_self`, `delegation_missing_may_assign`, `delegation_branch_scope` or `restricted_actor`; it is recorded in the audit log. Holding the role already is `409 no_change`.
          */
         readonly post: operations["grantUserRole"];
         readonly delete?: never;
@@ -1716,7 +1716,7 @@ export type paths = {
         readonly post?: never;
         /**
          * Remove a role
-         * @description The `employee` role cannot be removed, and a user cannot change their own roles.
+         * @description A user cannot change their own roles. Refusals are `403` with `delegation_self`, `not_dominant` (the caller needs may assign for every code in the role) or `delegation_last_admin`, recorded in the audit log.
          */
         readonly delete: operations["revokeUserRole"];
         readonly options?: never;
@@ -1738,7 +1738,7 @@ export type paths = {
         readonly post?: never;
         /**
          * Sign a user out everywhere
-         * @description Revokes all of the user's sessions immediately.
+         * @description Revokes all of the user's sessions immediately. Refusals are `403` with `delegation_self`, `not_dominant` or `restricted_actor`, recorded in the audit log.
          */
         readonly delete: operations["revokeUserSessions"];
         readonly options?: never;
@@ -2328,12 +2328,21 @@ export type components = {
             /** @description Email or employee ID. The response is the same whether or not an account exists. */
             readonly identifier: string;
         };
+        /** @description The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it. */
+        readonly PendingRequest: {
+            /** Format: uuid */
+            readonly requestId: string;
+            /** @enum {string} */
+            readonly status: "pending";
+        };
         /** @description Decimal percentage as a string, to avoid floating point (for example `"50.00"`). */
         readonly Percent: string;
         readonly Permission: {
             readonly code: string;
             readonly description: string;
             readonly scopes: readonly components["schemas"]["Scope"][];
+            /** @description Granting use of this code, or may assign for it, needs a second approval (design v16 11.7, Triggers B and C). */
+            readonly sensitive: boolean;
         };
         readonly PermissionGrant: {
             /** @description Branches for `branch` scope; empty otherwise. */
@@ -2584,8 +2593,16 @@ export type components = {
             readonly id: string;
             readonly isSystem: boolean;
             readonly key: string;
+            /** @description The codes the role lets its holders give to others. May assign never lets the holder use the code (design v16 11.5, D-1). */
+            readonly mayAssign: readonly string[];
             readonly name: string;
+            /** @description The codes the role lets its holders use. Branch scope belongs to each grant of the role, so every entry here has scope `all` and no branches (design v16 11.5). */
             readonly permissions: readonly components["schemas"]["PermissionGrant"][];
+            /**
+             * Format: int64
+             * @description The role's permission version, raised by every change to its codes (v16 11.7).
+             */
+            readonly version: number;
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
@@ -6200,6 +6217,7 @@ export interface operations {
                      *         {
                      *           "code": "employees.directory.view",
                      *           "description": "See the employee directory.",
+                     *           "sensitive": false,
                      *           "scopes": [
                      *             "all"
                      *           ]
@@ -7415,7 +7433,9 @@ export interface operations {
                      *               "scope": "all",
                      *               "branchIds": []
                      *             }
-                     *           ]
+                     *           ],
+                     *           "mayAssign": [],
+                     *           "version": 1
                      *         }
                      *       ]
                      *     }
@@ -7576,6 +7596,22 @@ export interface operations {
                     readonly "application/json": components["schemas"]["UserAccount"];
                 };
             };
+            /** @description A second approval is needed; a request was created. */
+            readonly 202: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "requestId": "00000000-0000-7000-8000-0000000000c9",
+                     *       "status": "pending"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PendingRequest"];
+                };
+            };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
@@ -7679,6 +7715,22 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["UserRole"];
+                };
+            };
+            /** @description A second approval is needed; a request was created. */
+            readonly 202: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "requestId": "00000000-0000-7000-8000-0000000000c9",
+                     *       "status": "pending"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PendingRequest"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

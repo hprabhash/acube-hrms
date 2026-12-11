@@ -199,6 +199,7 @@ export function FormDialog({
   problem,
   onSubmit,
   children,
+  tone,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -209,6 +210,8 @@ export function FormDialog({
   problem?: string | null;
   onSubmit: () => void;
   children: ReactNode;
+  /** "danger" for an action that removes access or data. */
+  tone?: "danger";
 }) {
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -231,7 +234,7 @@ export function FormDialog({
             <button type="button" className={buttonClass} disabled={busy} onClick={() => onOpenChange(false)}>
               Cancel
             </button>
-            <button type="submit" className={primaryClass} disabled={busy}>
+            <button type="submit" className={tone === "danger" ? dangerClass : primaryClass} disabled={busy}>
               <Busy busy={busy} label="Saving…">
                 {submitLabel}
               </Busy>

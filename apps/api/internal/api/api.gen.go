@@ -323,6 +323,21 @@ func (e OperationStatus) Valid() bool {
 	}
 }
 
+// Defines values for PendingRequestStatus.
+const (
+	PendingRequestStatusPending PendingRequestStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the PendingRequestStatus enum.
+func (e PendingRequestStatus) Valid() bool {
+	switch e {
+	case PendingRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlatformTwoStepRequestMethod.
 const (
 	PlatformTwoStepRequestMethodRecoveryCode PlatformTwoStepRequestMethod = "recovery_code"
@@ -1354,6 +1369,15 @@ type PasswordResetRequest struct {
 	Identifier string `json:"identifier"`
 }
 
+// PendingRequest The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it.
+type PendingRequest struct {
+	RequestId openapi_types.UUID   `json:"requestId"`
+	Status    PendingRequestStatus `json:"status"`
+}
+
+// PendingRequestStatus defines model for PendingRequest.Status.
+type PendingRequestStatus string
+
 // Percent Decimal percentage as a string, to avoid floating point (for example `"50.00"`).
 type Percent = string
 
@@ -1362,6 +1386,9 @@ type Permission struct {
 	Code        string  `json:"code"`
 	Description string  `json:"description"`
 	Scopes      []Scope `json:"scopes"`
+
+	// Sensitive Granting use of this code, or may assign for it, needs a second approval (design v16 11.7, Triggers B and C).
+	Sensitive bool `json:"sensitive"`
 }
 
 // PermissionGrant defines model for PermissionGrant.
@@ -1652,11 +1679,19 @@ type Ref struct {
 
 // Role defines model for Role.
 type Role struct {
-	Id          openapi_types.UUID `json:"id"`
-	IsSystem    bool               `json:"isSystem"`
-	Key         string             `json:"key"`
-	Name        string             `json:"name"`
-	Permissions []PermissionGrant  `json:"permissions"`
+	Id       openapi_types.UUID `json:"id"`
+	IsSystem bool               `json:"isSystem"`
+	Key      string             `json:"key"`
+
+	// MayAssign The codes the role lets its holders give to others. May assign never lets the holder use the code (design v16 11.5, D-1).
+	MayAssign []string `json:"mayAssign"`
+	Name      string   `json:"name"`
+
+	// Permissions The codes the role lets its holders use. Branch scope belongs to each grant of the role, so every entry here has scope `all` and no branches (design v16 11.5).
+	Permissions []PermissionGrant `json:"permissions"`
+
+	// Version The role's permission version, raised by every change to its codes (v16 11.7).
+	Version int64 `json:"version"`
 }
 
 // RoleList defines model for RoleList.
@@ -25843,6 +25878,36 @@ func (response EnableUser200JSONResponse) VisitEnableUserResponse(w http.Respons
 	return err
 }
 
+type EnableUser202ResponseHeaders struct {
+	XRequestId *string
+}
+
+type EnableUser202JSONResponse struct {
+	Body    PendingRequest
+	Headers EnableUser202ResponseHeaders
+}
+
+func (response EnableUser202JSONResponse) VisitEnableUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type EnableUser401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
@@ -26270,6 +26335,36 @@ func (response GrantUserRole201JSONResponse) VisitGrantUserRoleResponse(w http.R
 		}
 	}
 	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GrantUserRole202ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GrantUserRole202JSONResponse struct {
+	Body    PendingRequest
+	Headers GrantUserRole202ResponseHeaders
+}
+
+func (response GrantUserRole202JSONResponse) VisitGrantUserRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(202)
 	_, err := buf.WriteTo(w)
 	return err
 }
