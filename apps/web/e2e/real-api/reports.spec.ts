@@ -98,6 +98,9 @@ test("HR reads and exports the reports, then the people overview", async ({ page
   await expect(
     main.getByRole("region", { name: "Department distribution" }),
   ).toBeVisible();
+  await expect(
+    main.getByRole("region", { name: "On leave today" }),
+  ).toContainText("on leave", { timeout: 15_000 });
   await expect(main.getByRole("region", { name: "Waiting for you" })).toHaveCount(
     0,
   );

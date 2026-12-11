@@ -14,10 +14,15 @@ import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import {
+  allPages,
+  dateRange,
   inbox,
+  listRequests,
   type ApprovalRequest,
+  type LeaveRequest,
   type Page,
 } from "@/features/leave/leave-client";
+import { groupTeamLeave } from "@/features/leave/team-leave-logic";
 import type { Result } from "@/lib/api-result";
 import { listBranches, type Branch } from "@/features/organization/org-client";
 import {
@@ -148,6 +153,22 @@ export function PeopleOverview({
       can.approvals ? inbox(api) : { kind: "ok" as const, data: null },
     [api, can.approvals],
   );
+  // Approved leave covering today, within the viewer's leave access. The leave list has no
+  // branch filter, so this card is not narrowed by the branch chosen above, and says so.
+  const [away, retryAway] = useLoad<Page<LeaveRequest> | null>(
+    async (): Promise<Result<Page<LeaveRequest> | null>> =>
+      can.leave
+        ? allPages((cursor) =>
+            listRequests(api, {
+              status: "approved",
+              from: today,
+              to: today,
+              ...(cursor ? { cursor } : {}),
+            }),
+          )
+        : { kind: "ok" as const, data: null },
+    [api, today, can.leave],
+  );
   const branchName = branches.find((b) => b.id === branchId)?.name;
   const where = branchName ?? "all branches";
 
@@ -186,6 +207,8 @@ export function PeopleOverview({
         where={where}
         box={box}
         retryBox={retryBox}
+        away={away}
+        retryAway={retryAway}
       />
     </div>
   );
@@ -200,6 +223,8 @@ function OverviewCards({
   where,
   box,
   retryBox,
+  away,
+  retryAway,
 }: {
   api: ApiClient;
   today: string;
@@ -208,6 +233,8 @@ function OverviewCards({
   where: string;
   box: Loaded<Page<ApprovalRequest> | null>;
   retryBox: () => void;
+  away: Loaded<Page<LeaveRequest> | null>;
+  retryAway: () => void;
 }) {
   const scope = branchId ? { branchId } : {};
   const month = monthToDate(today);
@@ -349,7 +376,12 @@ function OverviewCards({
       </div>
 
       {(can.leave || can.approvals) && (
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div
+          className={cn(
+            "grid gap-5 lg:grid-cols-2",
+            can.leave && can.approvals && "xl:grid-cols-3",
+          )}
+        >
           {can.leave && (
             <Card
               title="Leave this month"
@@ -395,6 +427,57 @@ function OverviewCards({
                           </li>
                         ))}
                       </ul>
+                    </div>
+                  );
+                }}
+              </Body>
+            </Card>
+          )}
+          {can.leave && (
+            <Card
+              title="On leave today"
+              note="Approved leave; not narrowed by the branch filter"
+            >
+              <Body state={away} retry={retryAway} what="leave for today">
+                {(a) => {
+                  const rows = groupTeamLeave(a?.data ?? [], today).today;
+                  // People, not requests: two requests by one person count once.
+                  const people = new Set(rows.map((r) => r.employee.id)).size;
+                  const shown = rows.slice(0, 8);
+                  return (
+                    <div className="grid gap-3">
+                      <p className="flex items-baseline gap-2">
+                        <span className="text-[24px] leading-8 font-bold text-ac-fg">
+                          {people}
+                        </span>
+                        <span className="text-[13px] text-ac-muted">
+                          {a?.nextCursor ? "or more " : ""}
+                          {people === 1 ? "person" : "people"} on leave, for all
+                          or part of the day
+                        </span>
+                      </p>
+                      {shown.length > 0 && (
+                        <ul className="grid gap-1.5 text-[13px]">
+                          {shown.map((r) => (
+                            <li
+                              key={r.id}
+                              className="flex flex-wrap justify-between gap-x-3"
+                            >
+                              <span className="break-words text-ac-fg">
+                                {r.employee.displayName}
+                              </span>
+                              <span className="text-ac-fg-2">
+                                {r.leaveType.name} · {dateRange(r)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      {rows.length > shown.length && (
+                        <p className="text-[12px] text-ac-muted">
+                          and {rows.length - shown.length} more
+                        </p>
+                      )}
                     </div>
                   );
                 }}

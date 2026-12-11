@@ -1337,6 +1337,10 @@ People → People overview (`/hr`, design 03-01) is web only. It reads the repor
    - Branch statistics: people and today's check-ins.
 
    One branch filter narrows every report. The cards are remounted for each branch, so no figure shows under another branch's name while loading (CL-OV-1).
+5. **On leave today (DEFAULT, added later on 2026-12-12).** For readers of `leave.view`, a card counts the people on approved leave covering today and lists up to eight of them, with the leave type and dates.
+   - It reads the existing `GET /leave/requests` (approved, today), which is limited to the viewer's leave access.
+   - It counts people, not requests, and says "for all or part of the day", because half days count (CL-OV-2).
+   - The leave list has no branch filter, so the card is not narrowed by the branch chosen on the page, and says so (KL-98).
 4. **Menu (DEFAULT).** People → People overview shows for `reports.view` together with `employees.directory.view`, as the page requires. The menu gained an all-of rule beside its any-of rule for this (CL-OV-1 #8).
 3. **Not built (KL-98).** Not built:
    - open positions, work from home, on duty, late arrivals and early departures, and geofence flags;

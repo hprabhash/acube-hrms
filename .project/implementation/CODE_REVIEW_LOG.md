@@ -580,3 +580,14 @@ A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Co
 | 4 | Low | `today` is fixed when the page renders | Accepted: as on every page; recorded in KL-99 |
 | 5 | Low | Requests with the same dates had no name order | Fixed: ties are ordered by name. Test red before the fix |
 | 6 | Low | The local variable `window` shadowed the global | Fixed: renamed `range` |
+
+## CL-OV-2: Claude subagent review of the "On leave today" card (not independent)
+
+A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Codex. It is covered by the owed CX-OV-1. The reviewer read the card and its load, and ran nothing. It found no blockers, and confirmed the parent-level load, the dependencies and the second filter on the client.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | The count was of requests, so one person with two requests today counted as two people | Fixed: the count is of distinct people; each request still has its own row. Test red before the fix |
+| 2 | Medium | A half day read as a full absence in the headline | Fixed in words: "on leave, for all or part of the day". Each row already shows the half. Recorded in KL-98 |
+| 3 | Low | "(list incomplete)" did not say the count is a lower bound | Fixed: "N or more people" |
+| 4 | Low | The long note could wrap unevenly in the three-card row | Fixed: the note is shorter |

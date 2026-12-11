@@ -118,6 +118,54 @@ function api(o: Opts = {}) {
           page: { nextCursor: o.more ? "next" : null },
         },
       ];
+    if (c.url === "/leave/requests") {
+      const lr = (
+        id: string,
+        name: string,
+        status: string,
+        startDate: string,
+        endDate: string,
+        emp?: string,
+      ) => ({
+        id,
+        employee: {
+          id: `e-${emp ?? id}`,
+          employeeCode: `ATS-${id}`,
+          displayName: name,
+        },
+        leaveType: { id: "l1", code: "CL", name: "Casual leave", paid: true },
+        startDate,
+        endDate,
+        startHalf: "full",
+        endHalf: "full",
+        days: "2",
+        reason: null,
+        status,
+        approvalRequestId: null,
+        decisionComment: null,
+        createdAt: "2026-12-01T00:00:00Z",
+        version: "1",
+      });
+      return [
+        200,
+        {
+          data: [
+            lr("1", "Divya Natarajan", "approved", "2026-12-11", "2026-12-12"),
+            lr("2", "Ravi Kumar", "pending", "2026-12-12", "2026-12-12"),
+            // A second request by the same person today: still one person (CL-OV-2 #1).
+            lr(
+              "3",
+              "Divya Natarajan",
+              "approved",
+              "2026-12-12",
+              "2026-12-12",
+              "1",
+            ),
+          ],
+          page: { limit: 25, nextCursor: null },
+        },
+      ];
+    }
     return [404, { status: 404, title: "Not found" }];
   });
 }
@@ -257,5 +305,46 @@ describe("PeopleOverview", () => {
     const row = within(table).getByRole("row", { name: /Coimbatore/ });
     expect(within(row).getByText("—")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Key figures" })).toBeTruthy();
+  });
+
+  it("lists who is on approved leave today, whatever the branch filter", async () => {
+    const { api: client, calls } = api();
+    render(<PeopleOverview api={client} today="2026-12-12" can={all} />);
+    const away = await screen.findByRole("region", { name: /^On leave today/ });
+    await within(away).findAllByText("Divya Natarajan");
+    expect(within(away).queryByText("Ravi Kumar")).toBeNull();
+    expect(within(away).getByText("1")).toBeTruthy();
+    expect(
+      within(away).getByText(/person on leave, for all or part of the day/),
+    ).toBeTruthy();
+    expect(within(away).getAllByText("Divya Natarajan").length).toBe(2);
+    expect(
+      within(away).getByText(/not narrowed by the branch filter/),
+    ).toBeTruthy();
+    const q = new URLSearchParams(
+      calls.find((c) => c.url === "/leave/requests")!.search,
+    );
+    expect([
+      q.get("status"),
+      q.get("from"),
+      q.get("to"),
+      q.get("team"),
+    ]).toEqual(["approved", "2026-12-12", "2026-12-12", null]);
+  });
+
+  it("does not ask for today's leave without leave access", async () => {
+    const { api: client, calls } = api();
+    render(
+      <PeopleOverview
+        api={client}
+        today="2026-12-12"
+        can={{ leave: false, attendance: true, approvals: true }}
+      />,
+    );
+    await screen.findByRole("region", { name: "Attendance today" });
+    expect(
+      screen.queryByRole("region", { name: /^On leave today/ }),
+    ).toBeNull();
+    expect(calls.some((c) => c.url === "/leave/requests")).toBe(false);
   });
 });

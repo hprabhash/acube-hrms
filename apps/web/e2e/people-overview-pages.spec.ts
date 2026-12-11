@@ -22,6 +22,9 @@ test("people overview", async ({ page }, info) => {
     "Waiting for you",
   ])
     await expect(main.getByRole("region", { name })).toBeVisible();
+  await expect(
+    main.getByRole("region", { name: "On leave today" }),
+  ).toContainText("on leave");
   await expect(main.getByRole("status")).toHaveCount(0, { timeout: 15_000 });
   await expectClean(page);
   await page.screenshot({

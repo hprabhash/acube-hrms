@@ -737,3 +737,12 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test e2e/team-leave-pages.spec.ts --workers=3` | 12 of 12 after the review fixes, including a refusal for an account with no employee record. Screenshots are in `evidence/team-leave`. Before the fixes, the shell, leave and dashboard specs ran 60 of 60 with the new menu item |
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 42 of 42 after the review fixes, with the new menu item |
 | Team leave against the demo's real API (one-off, 2026-12-12) | `pnpm demo`, then a one-off Playwright script (not in the repository) | Passed. Priya Venkatesh sees the Team leave menu item, and Asha's pending sick leave (Mon 28 – Tue 29 Dec, 2 days) under "Coming up"; "Away today" is empty. Arjun, with only the Employee role, is refused the page. Screenshot: `evidence/team-leave/demo-priya-team-leave.png`. This is not a permanent journey: the journey seed has no reporting manager (KL-99) |
+
+## People overview: "On leave today" card (IMP-072 item 5), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Card | `npx vitest run features/reports` | 21 of 21. The card's test was red before the card existed, and red again before review fix #1 (one person with two requests showed as 2). A second test checks the list is not requested without `leave.view` |
+| Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 394 of 394; passed |
+| Layout and accessibility | `npx playwright test e2e/people-overview-pages.spec.ts --workers=2` | 6 of 6 after the review fixes. Screenshots in `evidence/overview` were retaken |
+| Against the real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/reports.spec.ts` | 2 of 2 after the review fixes: the card loads for the HR account |
