@@ -16,8 +16,7 @@ for (const [who, token, twoStep] of [
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await signInAs(page, token);
-    await page.goto("/me/profile");
-    await expect(page).toHaveURL(/\/me\/profile\/security$/);
+    await page.goto("/me/profile/security");
     const main = page.getByRole("main");
     await expect(main.getByRole("heading", { name: "My profile" })).toBeVisible();
     await expect(main.getByText("Safari on iPhone")).toBeVisible();

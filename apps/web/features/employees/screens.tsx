@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
+import { MyBankAccounts, MyOverview } from "./my-profile";
 
 function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -25,4 +26,12 @@ export function ProfileScreen({
   canManageBank: boolean;
 }) {
   return <EmployeeProfile api={useApi(csrfToken)} {...rights} />;
+}
+
+export function MyOverviewScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyOverview api={useApi(csrfToken)} />;
+}
+
+export function MyBankScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyBankAccounts api={useApi(csrfToken)} />;
 }

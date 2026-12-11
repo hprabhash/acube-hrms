@@ -108,4 +108,10 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await main.getByRole("button", { name: "Send invitation" }).click();
   await expect(main.getByRole("status")).toContainText(`Invitation sent to ${email}`);
   await expect(main.getByRole("button", { name: "Resend invitation" })).toBeVisible();
+
+  // My profile (S6c): this administrator has no employee record, and the page says so.
+  await page.goto("/me/profile");
+  await expect(main.getByText(/not linked to an employee record/)).toBeVisible();
+  await page.goto("/me/profile/bank");
+  await expect(main.getByText("No bank account on record")).toBeVisible();
 });

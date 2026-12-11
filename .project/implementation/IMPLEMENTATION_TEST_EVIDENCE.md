@@ -606,3 +606,13 @@ P09 review fixes (CX-P09-3):
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 28 of 28. The employees journey adds a masked bank account, is refused an invitation without a work email, then sends one, in each company. The first run found the edit-then-invite reload bug, which is now fixed and has a component test |
 | Gates | `go vet -tags integration ./...`; `pnpm check-api`; `node db/scripts/check-*.mjs`; `tsc --noEmit`; `pnpm lint` | All passed |
 
+## S6c: My profile (IMP-063), 2026-12-11
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Own bank read, red then green | `bash db/scripts/test.sh` | Red first: `db/tests/51` without 00021 failed ("a person sees their own account, not a colleague's: expected 1111, got "). Then all database tests passed. The fingerprint is unchanged (no functions) |
+| API | `go test -tags integration ./internal/employees` | `TestMyProfileAndBankAccounts` passes: own record and account only, masked, and a user with no linked record gets the account and no bank accounts |
+| Web | `npx vitest run` | 279 of 279, then employees 24 of 24 after the review fixes |
+| Layout and accessibility | `npx playwright test e2e/employees-pages.spec.ts e2e/security-page.spec.ts e2e/shell.spec.ts --workers=3` | 78 of 78, then 48 of 48 after the review fixes. Screenshots are in `evidence/s6a/` (`*-my-profile`, `*-my-bank-accounts`) |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 28 of 28, including My profile for an administrator with no employee record; the security journeys open Security directly |
+| Gates | `tsc --noEmit`; `pnpm lint` | Passed |

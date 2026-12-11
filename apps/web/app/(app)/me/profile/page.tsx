@@ -1,8 +1,24 @@
-// My profile (01-11-c1). Only the Security tab is served so far: the Overview
-// and Bank & IDs tabs arrive with the employee records slice (S6), so this
-// address opens Security until then (IMP-056).
+// My profile · Overview (01-02 own view, 01-11-c1; PORT-002): the signed-in person's record.
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { AppHeader } from "@/components/shell/app-header";
+import { PageMain } from "@/components/app/kit";
+import { currentSession } from "@/features/session/session";
+import { MyProfileHeader } from "@/features/employees/profile-header";
+import { MyOverviewScreen } from "@/features/employees/screens";
 
-export default function MyProfilePage() {
-  redirect("/me/profile/security");
+export const metadata: Metadata = { title: "My profile" };
+
+export default async function MyProfilePage() {
+  const session = await currentSession();
+  if (!session) redirect("/sign-in");
+  return (
+    <>
+      <AppHeader title="My profile" />
+      <PageMain>
+        <MyProfileHeader current="overview" name={session.user.displayName} company={session.organization.name} />
+        <MyOverviewScreen csrfToken={session.csrfToken} />
+      </PageMain>
+    </>
+  );
 }

@@ -55,6 +55,20 @@ test("bank accounts and the add dialog", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-bank-account.png` });
 });
 
+test("my profile: overview and bank accounts", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-employee");
+  await page.goto("/me/profile");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2, name: LONG })).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-profile.png`, fullPage: true });
+  await main.getByRole("navigation", { name: "Profile sections" }).getByRole("link", { name: "Bank & IDs" }).click();
+  await expect(main.getByRole("table", { name: "My bank accounts" })).toContainText("6789", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-bank-accounts.png`, fullPage: true });
+});
+
 test("without the permission, the page says so", async ({ page }) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/hr/employees");

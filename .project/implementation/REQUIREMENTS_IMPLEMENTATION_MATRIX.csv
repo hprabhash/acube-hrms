@@ -52,7 +52,7 @@ HR-014,HR,HR dashboard,Proposed,Not started,,,,
 HR-015,HR,Holiday calendar,Proposed,"Partial: calendars, holidays, publish",holiday-calendar operations; 03-08 /organisation/holidays,S5 (IMP-059),TestHolidayCalendars; holidays.test.tsx; e2e/real-api/organisation.spec.ts,KL-71
 HR-016,HR,Keep the legacy employee data categories,Proposed,Not started,,,,
 PORT-001,PORT,Employee portal landing,Proposed,Not started,,,,
-PORT-002,PORT,My profile,Proposed,Not started,,,,
+PORT-002,PORT,My profile,Proposed,"Implemented, tested (read-only)","getMyProfile, listMyBankAccounts (own-record policy 00021); /me/profile Overview, Bank & IDs, Security",S6c IMP-063,"me_integration_test; db/tests 51; my-profile.test; employees-pages.spec; real-api/employees.spec",Edits wait for BR-APR-001 (HR-008)
 PORT-003,PORT,Employee holidays view,Proposed,Partial: list only,listMyHolidays; 01-06 /holidays,S5 (IMP-059),TestMyHolidays; holidays.test.tsx,.ics export not built
 PORT-004,PORT,Employee handbook,Blocked,Blocked (business rules),,,,
 PORT-005,PORT,Mobile web portal,Proposed,Not started,,,,

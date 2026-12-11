@@ -32,8 +32,7 @@ async function signIn(page: Page, identifier: string, password = PASSWORD) {
 }
 
 async function openSecurity(page: Page) {
-  await page.goto("/me/profile");
-  await expect(page).toHaveURL(/\/me\/profile\/security$/);
+  await page.goto("/me/profile/security");
   return page.getByRole("main");
 }
 

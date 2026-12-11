@@ -237,6 +237,15 @@ Object.assign(LISTS, {
     exitDate: null,
     hasSignIn: true,
   },
+  "/api/v1/me/profile": {
+    user: { id: id(901), email: "meenakshi.sundaram.ramachandran.venkataraghavan@ats-technologies-private-limited.example", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+    employee: emp(802, "ATS-000291", "Meenakshi Sundaram", "Ramachandran Venkataraghavan", "probation", 103, 202, 253, true),
+  },
+  "/api/v1/me/bank-accounts": {
+    data: [
+      { id: id(861), accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null },
+    ],
+  },
   [`/api/v1/employees/${id(802)}/bank-accounts`]: {
     data: [
       { id: id(861), accountHolderName: "Meenakshi Sundaram Ramachandran Venkataraghavan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null },

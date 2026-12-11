@@ -348,3 +348,20 @@ There were no critical or high findings, and no path leaks a full account number
 | 5 | Low | A failed link answered 404 for a visible employee | Fixed: mapped to `invitation_refused` |
 | 6 | Low | The demoted primary has no event of its own | Accepted: audit names and fields are an approved list. `employee.bank_account_added` records the change |
 | 7 | Low | The server did not cap the holder's name | Fixed: 1 to 200 characters, as the table checks. The number and IFSC are held to the contract's patterns by the request validator |
+
+## CL-S6C-1: Claude subagent review of S6c My profile (not independent)
+
+Run by a read-only Claude reviewer subagent (2026-12-11), not by Codex. CX-S6C-1 is still owed.
+
+The verdict was approve, with no critical or high findings. The reviewer found no cross-person leak:
+- the own-record case is inside the single restrictive policy;
+- `employees` is unique on (tenant, user);
+- an unbound caller matches nothing;
+- writes are unchanged.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | Own bank reads are not audited, although HR reads are | Accepted: the contract sets `x-acube-audit: none` for `listMyBankAccounts`, and the answer is masked. Audit names and their use are approved, not chosen here |
+| 2 | Low | A person with no linked record sees "No bank account on record" on Bank & IDs | Accepted: Overview explains the missing link. Wording only |
+| 3 | Low | The tab links had no visible focus ring and could clip it | Fixed: focus-visible ring and room for it |
+| 4 | Low | "Bank & IDs" promises identifiers that are not shown | Fixed: the tab says statutory IDs are not shown yet (the label is the design's, 01-11-c1) |

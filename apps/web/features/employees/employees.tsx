@@ -75,7 +75,7 @@ const initials = (name: string) =>
     .join("")
     .toUpperCase();
 
-function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
+export function Avatar({ name, size = "md" }: { name: string; size?: "md" | "lg" }) {
   return (
     <span
       aria-hidden="true"
@@ -111,8 +111,8 @@ function employeeFieldMessage(code: string | undefined, label: string): string |
   return fieldMessage(code, label);
 }
 
-const thClass = "px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase";
-const tdClass = "px-4 py-3 align-middle";
+export const thClass = "px-4 py-2.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase";
+export const tdClass = "px-4 py-3 align-middle";
 
 type Choices = {
   branches: { value: string; label: string }[];
@@ -382,7 +382,7 @@ export function EmployeeDirectory({ api, canViewRecords, canManage }: { api: Api
 }
 
 /** A wide table's sideways scroll, reachable by keyboard (WCAG 2.1.1). */
-function ScrollRegion({ label, children }: { label: string; children: ReactNode }) {
+export function ScrollRegion({ label, children }: { label: string; children: ReactNode }) {
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
     <div role="region" aria-label={label} tabIndex={0} className="overflow-x-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
@@ -734,7 +734,7 @@ export function EmployeeProfile({
   );
 }
 
-function Fact({ icon: Icon, label, value }: { icon: typeof Mail; label: string; value: string }) {
+export function Fact({ icon: Icon, label, value }: { icon: typeof Mail; label: string; value: string }) {
   return (
     <li className="flex min-w-0 items-start gap-3">
       <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-muted" />

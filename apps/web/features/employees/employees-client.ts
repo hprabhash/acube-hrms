@@ -14,6 +14,7 @@ export type PositionCreate = Schemas["PositionCreate"];
 export type BankAccount = Schemas["BankAccount"];
 export type BankAccountCreate = Schemas["BankAccountCreate"];
 export type Invitation = Schemas["Invitation"];
+export type MyProfile = Schemas["MyProfile"];
 export type DirectorySort = "lastName" | "-lastName" | "employeeCode" | "-employeeCode";
 
 export type DirectoryQuery = {
@@ -49,3 +50,9 @@ export const addBankAccount = (api: ApiClient, employeeId: string, body: BankAcc
   call<BankAccount>(() => api.POST("/employees/{employeeId}/bank-accounts", { params: { path: { employeeId } }, body }));
 export const inviteEmployee = (api: ApiClient, employeeId: string) =>
   call<Invitation>(() => api.POST("/employees/{employeeId}/invitation", { params: { path: { employeeId } } }));
+
+export const getMyProfile = (api: ApiClient) => call<MyProfile>(() => api.GET("/me/profile"));
+export const listMyBankAccounts = async (api: ApiClient): Promise<Result<BankAccount[]>> => {
+  const r = await call<{ data: readonly BankAccount[] }>(() => api.GET("/me/bank-accounts"));
+  return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
+};

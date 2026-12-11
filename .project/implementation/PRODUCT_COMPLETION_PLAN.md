@@ -28,7 +28,7 @@ No compliance claim is made without evidence.
 | 1 | Identity: password, two-step, reset, sessions, invitations | S2 W1–W9 | Implemented (Google OIDC deferred: KL-28) |
 | 2 | Organization settings, branches, departments, designations | S5 | Implemented (IMP-059; partial against the design: KL-71, KL-72) |
 | 3 | Roles, permissions, users and user roles | S3 | Implemented (IMP-060; security requests and role edits wait for contract operations: KL-75, KL-78) |
-| 4 | Employees: records, positions, IDs, invitations, bank accounts, documents, uploads, directory, My profile | S6 | In progress: records, directory and positions (S6a, IMP-061), bank accounts and invitations (S6b-1, IMP-062) implemented; documents and uploads (S6b-2) next, then My profile (S6c) |
+| 4 | Employees: records, positions, IDs, invitations, bank accounts, documents, uploads, directory, My profile | S6 | Implemented except documents: records, directory, positions (S6a, IMP-061), bank accounts, invitations (S6b-1, IMP-062), My profile (S6c, IMP-063). Documents and uploads (S6b-2) deferred: the D8 upload type and size limits await approval and only a fake malware scanner exists (KL-86) |
 | 5 | Notifications centre, audit log and export, shell landing with real data | S4, S14 (part) | Planned |
 | 6 | Approval engine: inbox, request detail, decisions | S7 | Planned |
 | 7 | Holiday calendars and weekly offs | S8 | Calendars done in unit 2 (IMP-059); weekly offs planned |

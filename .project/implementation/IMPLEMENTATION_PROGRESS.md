@@ -60,6 +60,11 @@
 - Found and fixed while testing: a PATCH could not clear a field (null was read as "unchanged"); menu links to unbuilt pages stalled pages in Chrome (KL-69).
 - Requirements-to-implementation status is now tracked per requirement in `REQUIREMENTS_IMPLEMENTATION_MATRIX.csv`.
 
+## 2026-12-11: unit 4c, My profile (S6c)
+
+- Everyone sees their own record (position, manager, ID, work email) and their own bank accounts, masked, under My profile. Security moved under the same tabs (IMP-063).
+- Read-only: changes go through HR until the approval rules are decided (HR-008).
+
 ## 2026-12-11: unit 4b, bank accounts and invitations (S6b-1)
 
 - HR adds a person's bank accounts: the number is typed twice, stored encrypted, and shown only as its last four digits. Every view is recorded. Accounts are visible only within the viewer's branches, which the database enforces too (IMP-062).
