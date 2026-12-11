@@ -44,6 +44,7 @@ INSERT INTO expected_use VALUES
   ('hr', 'attendance.view'), ('hr', 'attendance.manage'), ('payroll', 'attendance.view'), -- 00025 (S9, IMP-067)
   ('hr', 'timesheets.view'), -- 00026 (S12, IMP-068)
   ('hr', 'assets.view'), ('it_admin', 'assets.view'), ('it_admin', 'assets.manage'), -- 00027 (S13, IMP-069)
+  ('hr', 'reports.view'), -- 00028 (S14, IMP-070)
   ('payroll', 'approvals.decide'), ('payroll', 'holidays.view'), ('payroll', 'organization.settings.view'), ('payroll', 'organization.structure.view'),
   ('finance_viewer', 'holidays.view'), ('finance_viewer', 'projects.billing.view'),
   ('it_admin', 'approvals.decide'), ('it_admin', 'holidays.view'), ('it_admin', 'organization.structure.view'), ('it_admin', 'projects.assignments.manage'),

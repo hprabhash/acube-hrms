@@ -29,7 +29,8 @@ export type IconName =
   | "ClipboardCheck"
   | "MonitorSmartphone"
   | "Package"
-  | "RefreshCw";
+  | "RefreshCw"
+  | "ChartColumn";
 
 export interface MenuItem {
   id: string;
@@ -206,6 +207,13 @@ export const MENU: MenuSection[] = [
     label: "Insights",
     items: [
       {
+        id: "reports",
+        label: "Reports",
+        href: "/reports",
+        icon: "ChartColumn",
+        anyOf: ["reports.view"],
+      },
+      {
         id: "audit-log",
         label: "Audit log",
         href: "/audit",
@@ -264,6 +272,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/me/assets",
   "/assets",
   "/assets/requests",
+  "/reports",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

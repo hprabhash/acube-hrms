@@ -1,0 +1,700 @@
+"use client";
+// Reports & insights (14-01; RPT-001, RPT-004): headcount, joiners and leavers, leave,
+// attendance and timesheet hours, each with branch and department filters, a period, a table
+// with bars and a CSV export. Provisional rules (IMP-070): a report shows only what the
+// viewer's module access also shows; people are grouped by their position on the last day.
+import { useEffect, useState } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { Download } from "lucide-react";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingRows,
+  SelectField,
+  TextField,
+  buttonClass,
+  cardClass,
+} from "@/components/app/kit";
+import { useLoad } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import {
+  listBranches,
+  listDepartments,
+} from "@/features/organization/org-client";
+import {
+  attendance,
+  download,
+  headcount,
+  leave,
+  movement,
+  num,
+  periodProblem,
+  timesheetHours,
+  toCsv,
+  type Period,
+  type Scope,
+} from "./reports-client";
+
+export type ReportId =
+  "headcount" | "movement" | "leave" | "attendance" | "timesheets";
+const TITLES: Record<ReportId, string> = {
+  headcount: "Headcount",
+  movement: "Joiners and leavers",
+  leave: "Leave",
+  attendance: "Attendance",
+  timesheets: "Timesheet hours",
+};
+
+function Bar({ value, max }: { value: number; max: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="block h-2 w-full min-w-[80px] overflow-hidden rounded-full bg-ac-hover"
+    >
+      <span
+        className="block h-full rounded-full bg-ac-primary"
+        style={{
+          width: `${max > 0 && value > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%`,
+        }}
+      />
+    </span>
+  );
+}
+
+function ExportButton({ name, make }: { name: string; make: () => string }) {
+  return (
+    <button
+      type="button"
+      className={buttonClass}
+      onClick={() => download(name, make())}
+    >
+      <Download aria-hidden="true" className="size-4" />
+      Export CSV
+    </button>
+  );
+}
+
+const longDate = (d: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${d}T00:00:00Z`));
+
+const group = (g: { name: string } | null | undefined) =>
+  g?.name ?? "Not recorded";
+
+export function Reports({
+  api,
+  today,
+  available,
+}: {
+  api: ApiClient;
+  today: string;
+  available: ReportId[];
+}) {
+  const [tab, setTab] = useState<ReportId>(available[0] ?? "headcount");
+  const [scope, setScope] = useState<Scope>({});
+  const [from, setFrom] = useState(`${today.slice(0, 4)}-01-01`);
+  const [to, setTo] = useState(today);
+  const [on, setOn] = useState(today);
+  const [branches, setBranches] = useState<
+    { value: string; label: string }[] | null
+  >(null);
+  const [departments, setDepartments] = useState<
+    { value: string; label: string }[] | null
+  >(null);
+  useEffect(() => {
+    let live = true;
+    void listBranches(api).then(
+      (r) =>
+        live &&
+        setBranches(
+          r.kind === "ok"
+            ? r.data.map((b) => ({ value: b.id, label: b.name }))
+            : [],
+        ),
+    );
+    void listDepartments(api).then(
+      (r) =>
+        live &&
+        setDepartments(
+          r.kind === "ok"
+            ? r.data.map((d) => ({ value: d.id, label: d.name }))
+            : [],
+        ),
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+
+  if (available.length === 0)
+    return (
+      <EmptyState title="No reports for you">
+        Each report also needs access to its module, such as leave or
+        attendance. Ask an administrator.
+      </EmptyState>
+    );
+
+  const problem =
+    tab === "headcount"
+      ? on
+        ? null
+        : "Choose a day."
+      : periodProblem(from, to);
+  const period: Period = { from, to, ...scope };
+
+  return (
+    <div className="grid gap-4">
+      <div
+        role="group"
+        aria-label="Report"
+        className="flex w-fit max-w-full flex-wrap gap-1 rounded-lg border border-ac-border p-0.5"
+      >
+        {available.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => setTab(id)}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-[13px] font-medium",
+              tab === id
+                ? "bg-ac-primary-soft text-ac-fg"
+                : "text-ac-muted hover:text-ac-fg",
+            )}
+          >
+            {TITLES[id]}
+          </button>
+        ))}
+      </div>
+      <section
+        aria-label="Filters"
+        className={cn(
+          cardClass,
+          "grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4",
+        )}
+      >
+        {tab === "headcount" ? (
+          <TextField
+            label="On"
+            type="date"
+            value={on}
+            max={today}
+            onChange={(e) => setOn(e.target.value)}
+          />
+        ) : (
+          <>
+            <TextField
+              label="From"
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <TextField
+              label="To"
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </>
+        )}
+        <SelectField
+          label="Branch"
+          value={scope.branchId ?? ""}
+          options={[
+            {
+              value: "",
+              label: branches === null ? "Loading…" : "All branches",
+            },
+            ...(branches ?? []),
+          ]}
+          onChange={(e) =>
+            setScope((s) => ({ ...s, branchId: e.target.value || undefined }))
+          }
+        />
+        <SelectField
+          label="Department"
+          value={scope.departmentId ?? ""}
+          options={[
+            {
+              value: "",
+              label: departments === null ? "Loading…" : "All departments",
+            },
+            ...(departments ?? []),
+          ]}
+          onChange={(e) =>
+            setScope((s) => ({
+              ...s,
+              departmentId: e.target.value || undefined,
+            }))
+          }
+        />
+      </section>
+      {problem ? (
+        <p
+          role="alert"
+          className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          {problem}
+        </p>
+      ) : tab === "headcount" ? (
+        <HeadcountView api={api} on={on} scope={scope} />
+      ) : tab === "movement" ? (
+        <MovementView api={api} period={period} />
+      ) : tab === "leave" ? (
+        <LeaveView api={api} period={period} />
+      ) : tab === "attendance" ? (
+        <AttendanceView api={api} period={period} />
+      ) : (
+        <TimesheetView api={api} period={period} />
+      )}
+    </div>
+  );
+}
+
+function ReportCard({
+  title,
+  note,
+  exportButton,
+  children,
+}: {
+  title: string;
+  note: string;
+  exportButton?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-label={title} className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
+        <div className="grid gap-0.5">
+          <h2 className="text-[15px] font-semibold text-ac-fg">{title}</h2>
+          <p className="text-[12px] text-ac-muted">{note}</p>
+        </div>
+        {exportButton}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function GroupTable<T>({
+  label,
+  rows,
+  columns,
+  measure,
+}: {
+  label: string;
+  rows: T[];
+  columns: {
+    head: string;
+    cell: (r: T) => React.ReactNode;
+    numeric?: boolean;
+  }[];
+  measure: (r: T) => number;
+}) {
+  const max = Math.max(0, ...rows.map(measure));
+  return (
+    <ScrollRegion label={`${label}, scrollable`}>
+      <table
+        aria-label={label}
+        className="w-full min-w-[640px] border-t border-ac-border text-[13px]"
+      >
+        <thead>
+          <tr className="border-b border-ac-border">
+            {columns.map((c) => (
+              <th
+                key={c.head}
+                scope="col"
+                className={cn(thClass, c.numeric && "text-right")}
+              >
+                {c.head}
+              </th>
+            ))}
+            <th scope="col" className={cn(thClass, "w-[28%]")}>
+              <span className="sr-only">Share</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i} className="border-b border-ac-border last:border-0">
+              {columns.map((c) => (
+                <td
+                  key={c.head}
+                  className={cn(
+                    tdClass,
+                    c.numeric && "text-right tabular-nums",
+                  )}
+                >
+                  {c.cell(r)}
+                </td>
+              ))}
+              <td className={tdClass}>
+                <Bar value={measure(r)} max={max} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollRegion>
+  );
+}
+
+function HeadcountView({
+  api,
+  on,
+  scope,
+}: {
+  api: ApiClient;
+  on: string;
+  scope: Scope;
+}) {
+  const [state, reload] = useLoad(
+    () => headcount(api, on, scope),
+    [api, on, scope.branchId, scope.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const r = state.data;
+  const rows = Array.from(r.rows);
+  return (
+    <ReportCard
+      title={`Headcount: ${num(r.total)}`}
+      note={`People employed on ${longDate(on)}, by their branch and department.`}
+      exportButton={
+        rows.length > 0 && (
+          <ExportButton
+            name={`headcount-${on}.csv`}
+            make={() =>
+              toCsv(
+                ["Branch", "Department", "People"],
+                rows.map((x) => [
+                  group(x.branch),
+                  group(x.department),
+                  x.total,
+                ]),
+              )
+            }
+          />
+        )
+      }
+    >
+      {rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="Nobody to count">
+            No one you can report on was employed that day.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Headcount by branch and department"
+          rows={rows}
+          measure={(x) => x.total}
+          columns={[
+            { head: "Branch", cell: (x) => group(x.branch) },
+            { head: "Department", cell: (x) => group(x.department) },
+            { head: "People", cell: (x) => num(x.total), numeric: true },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+function MovementView({ api, period }: { api: ApiClient; period: Period }) {
+  const [state, reload] = useLoad(
+    () => movement(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const r = state.data;
+  const months = Array.from(r.months);
+  const tiles: [string, string][] = [
+    ["Opening headcount", num(r.opening)],
+    ["Closing headcount", num(r.closing)],
+    ["Joiners", num(r.joiners)],
+    ["Leavers", num(r.leavers)],
+    ["Attrition", r.attritionPercent == null ? "—" : `${r.attritionPercent}%`],
+  ];
+  return (
+    <ReportCard
+      title="Joiners and leavers"
+      note="Attrition is leavers divided by the average of opening and closing headcount (a provisional formula). People count in the headcount on their last day, so someone leaving on the first or last day of the period appears in both."
+      exportButton={
+        <ExportButton
+          name={`joiners-leavers-${r.from}-to-${r.to}.csv`}
+          make={() =>
+            toCsv(
+              ["Month", "Joiners", "Leavers"],
+              [
+                ...months.map((m) => [m.month, m.joiners, m.leavers]),
+                ["Total", r.joiners, r.leavers],
+              ],
+            )
+          }
+        />
+      }
+    >
+      <dl className="grid grid-cols-2 gap-3 border-t border-ac-border px-5 py-4 sm:grid-cols-3 lg:grid-cols-5">
+        {tiles.map(([k, v]) => (
+          <div
+            key={k}
+            className="grid gap-0.5 rounded-lg bg-ac-hover px-3 py-2"
+          >
+            <dt className="text-[12px] text-ac-muted">{k}</dt>
+            <dd className="text-[18px] font-semibold text-ac-fg tabular-nums">
+              {v}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <GroupTable
+        label="Joiners and leavers by month"
+        rows={months}
+        measure={(m) => m.joiners + m.leavers}
+        columns={[
+          {
+            head: "Month",
+            cell: (m) =>
+              new Intl.DateTimeFormat("en-GB", {
+                month: "short",
+                year: "numeric",
+                timeZone: "UTC",
+              }).format(new Date(`${m.month}-01T00:00:00Z`)),
+          },
+          { head: "Joiners", cell: (m) => num(m.joiners), numeric: true },
+          { head: "Leavers", cell: (m) => num(m.leavers), numeric: true },
+        ]}
+      />
+    </ReportCard>
+  );
+}
+
+function LeaveView({ api, period }: { api: ApiClient; period: Period }) {
+  const [state, reload] = useLoad(
+    () => leave(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const rows = Array.from(state.data.rows);
+  return (
+    <ReportCard
+      title="Leave by type"
+      note="Requests that start in the period. Waiting requests are counted but their days are not."
+      exportButton={
+        rows.length > 0 && (
+          <ExportButton
+            name={`leave-${period.from}-to-${period.to}.csv`}
+            make={() =>
+              toCsv(
+                [
+                  "Leave type",
+                  "Approved days",
+                  "Approved requests",
+                  "Waiting requests",
+                  "People",
+                ],
+                rows.map((x) => [
+                  x.leaveType.name,
+                  x.approvedDays,
+                  x.approvedRequests,
+                  x.pendingRequests,
+                  x.people,
+                ]),
+              )
+            }
+          />
+        )
+      }
+    >
+      {rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No leave">
+            No approved or waiting leave starts in this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Leave by type"
+          rows={rows}
+          measure={(x) => x.approvedDays}
+          columns={[
+            { head: "Leave type", cell: (x) => x.leaveType.name },
+            {
+              head: "Approved days",
+              cell: (x) => num(x.approvedDays),
+              numeric: true,
+            },
+            {
+              head: "Requests",
+              cell: (x) => num(x.approvedRequests),
+              numeric: true,
+            },
+            {
+              head: "Waiting",
+              cell: (x) => num(x.pendingRequests),
+              numeric: true,
+            },
+            { head: "People", cell: (x) => num(x.people), numeric: true },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+function AttendanceView({ api, period }: { api: ApiClient; period: Period }) {
+  const [state, reload] = useLoad(
+    () => attendance(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const rows = Array.from(state.data.rows);
+  return (
+    <ReportCard
+      title="Attendance"
+      note="Days with a web check-in, by branch and department."
+      exportButton={
+        rows.length > 0 && (
+          <ExportButton
+            name={`attendance-${period.from}-to-${period.to}.csv`}
+            make={() =>
+              toCsv(
+                [
+                  "Branch",
+                  "Department",
+                  "People who checked in",
+                  "Days present",
+                ],
+                rows.map((x) => [
+                  group(x.branch),
+                  group(x.department),
+                  x.people,
+                  x.daysPresent,
+                ]),
+              )
+            }
+          />
+        )
+      }
+    >
+      {rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No check-ins">
+            No one you can report on checked in during this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Attendance by branch and department"
+          rows={rows}
+          measure={(x) => x.daysPresent}
+          columns={[
+            { head: "Branch", cell: (x) => group(x.branch) },
+            { head: "Department", cell: (x) => group(x.department) },
+            { head: "People", cell: (x) => num(x.people), numeric: true },
+            {
+              head: "Days present",
+              cell: (x) => num(x.daysPresent),
+              numeric: true,
+            },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}
+
+function TimesheetView({ api, period }: { api: ApiClient; period: Period }) {
+  const [state, reload] = useLoad(
+    () => timesheetHours(api, period),
+    [api, period.from, period.to, period.branchId, period.departmentId],
+  );
+  if (state.kind === "loading")
+    return <LoadingRows rows={4} label="Loading the report" />;
+  if (state.kind !== "ok")
+    return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const rows = Array.from(state.data.rows);
+  const approved = rows.reduce((n, x) => n + x.approvedHours, 0);
+  return (
+    <ReportCard
+      title={`Timesheet hours: ${num(approved)} h approved`}
+      note="Actual hours on days in the period, from approved weeks and weeks waiting for approval. Nothing is billed from them."
+      exportButton={
+        rows.length > 0 && (
+          <ExportButton
+            name={`timesheet-hours-${period.from}-to-${period.to}.csv`}
+            make={() =>
+              toCsv(
+                [
+                  "Client",
+                  "Project",
+                  "Approved hours",
+                  "Waiting hours",
+                  "People",
+                ],
+                rows.map((x) => [
+                  x.client.name,
+                  x.project.name,
+                  x.approvedHours,
+                  x.awaitingHours,
+                  x.people,
+                ]),
+              )
+            }
+          />
+        )
+      }
+    >
+      {rows.length === 0 ? (
+        <div className="border-t border-ac-border">
+          <EmptyState title="No hours">
+            No submitted or approved hours fall in this period.
+          </EmptyState>
+        </div>
+      ) : (
+        <GroupTable
+          label="Timesheet hours by project"
+          rows={rows}
+          measure={(x) => x.approvedHours}
+          columns={[
+            { head: "Client", cell: (x) => x.client.name },
+            {
+              head: "Project",
+              cell: (x) => (
+                <span className="font-medium text-ac-fg">{x.project.name}</span>
+              ),
+            },
+            {
+              head: "Approved",
+              cell: (x) => `${num(x.approvedHours)} h`,
+              numeric: true,
+            },
+            {
+              head: "Waiting",
+              cell: (x) => `${num(x.awaitingHours)} h`,
+              numeric: true,
+            },
+            { head: "People", cell: (x) => num(x.people), numeric: true },
+          ]}
+        />
+      )}
+    </ReportCard>
+  );
+}

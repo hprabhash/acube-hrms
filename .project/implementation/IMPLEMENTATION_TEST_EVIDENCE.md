@@ -697,3 +697,15 @@ P09 review fixes (CX-P09-3):
 | Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | 40 of 40, including the new asset journey (add a device, hand it over, acknowledge, report a problem, approve the request, record the return). The first full runs failed the timesheet journey with "Too many attempts": the new asset journey's sign-ins took the administrator's and Asha's identifiers past the sign-in limit (10 in 15 minutes). The limit stays; the asset journey now signs in as its own IT administrator and device holder, added to the browser seed |
 | Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
 
+## S14: reports (IMP-070), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Permission code and scope helper | `bash db/scripts/test.sh` | All database tests passed. Test 10: counts '35 3 8'; fingerprint 261 → 262 (`bound_user_covers_branch`, added after review CL-S14-1 #1); the acube_app function list pins it. Test 25: hr gets reports.view |
+| API | `go test -tags integration ./internal/reports` | `TestAttrition`, `TestHeadcount`, `TestMovement` and `TestModuleReports` pass. Because the handlers were written before their tests, the scope filter was mutation-checked: removing the reports.view cover made `TestHeadcount` and `TestMovement` fail. The review's branch-on-the-day case and its permission-before-validation case were each red before their fixes. One off-by-one (a 366-day period counted both ends as 367) was found by the tests and fixed in the API and the web |
+| Full Go suite | `go test -tags integration ./... -count=1 -p 2` | Every package passed after the review fixes. An earlier full run under heavier parallel load failed the timing check `TestRefusalsCostAVerification` (identity) once; it passed three times when run alone, and the code it covers was not touched in this unit |
+| Web | `npx vitest run` | 351 of 351, including `features/reports` 6 of 6 and the menu shape (Reports first under Insights) |
+| Layout and accessibility | `npx playwright test e2e/reports-pages.spec.ts e2e/shell.spec.ts --workers=3` | Reports 6 of 6 (rerun after the note change) and shell 30 of 30. Screenshots are in `evidence/s14` |
+| Journeys against the real API | `npx playwright test -c playwright.real-api.config.ts` | The first full run gave 40 passed and 2 failed: the new reports journey got 403 because its account held the HR system role, which is privileged and holds no permission before two-step (v16 11.5). The journey account now holds a test role with the report codes. The reports journey then passed 2 of 2, and the full rerun 42 of 42 |
+| Gates | `go vet`; `tsc --noEmit`; `pnpm lint`; `pnpm check-api` | Passed |
+

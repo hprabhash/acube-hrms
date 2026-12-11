@@ -1281,3 +1281,21 @@ Serves thirteen asset operations: my devices, acknowledge, my requests, ask IT, 
 6. **Audit.** `asset.created`, `asset.updated`, `asset.assigned`, `asset.returned`, `asset.acknowledged`, `asset_request.created`, `asset_request.cancelled`, `asset_request.advanced`. No notifications (KL-92).
 7. **Not built (KL-95).** Recovery for loss or damage, an approval chain, transfers between people in one step (return, then hand over), licences and software, maintenance schedules, a vendor register, refresh cycles, an acknowledgement document or signature, bulk import, QR labels, depreciation, the help desk and the employee-profile assets tab.
 8. **Demo (illustrative).** Nine devices: Asha's laptop (acknowledged), Arjun's laptop (not yet acknowledged) and monitor, Meena's MacBook, Farhan's phone, devices in stock, one in repair after Meena returned it damaged, and one retired. Four requests: Arjun's battery repair (new), Meena's USB-C hub (approved), Farhan's phone replacement (with the vendor) and Asha's second monitor (closed).
+
+## IMP-070 — S14: reports (2026-12-12); PROVISIONAL DEFAULT under the autonomy directive
+
+Serves five reports: headcount on a day, joiners and leavers with attrition, leave by type, attendance, and timesheet hours by project. The web gains Reports (`/reports`, under Insights). Under the owner's directive of 2026-12-11 the parts below are **provisional defaults**, listed in `BUSINESS_RULE_DECISIONS.md`. None is an approved rule.
+
+1. **Permission (DEFAULT, provisional name).** `reports.view` (role matrix row "Reports", V X b for hr): `hr` uses it, `org_admin` may assign it; existing system roles are backfilled. Branch scope follows IMP-064.
+2. **Access (DEFAULT).** `reports.view` opens the page. Every report also needs `employees.directory.view`, to group people by branch and department, and its module's read code: `leave.view`, `attendance.view`, or `timesheets.view` with `projects.master.view`. Each report runs as one query under the caller's binding, so the module tables' own row security applies; it is further limited to employees the `reports.view` grant covers. A viewer without a module's code does not see that report (the API answers 403). There is no new table and no privileged function.
+3. **Counting (DEFAULT).**
+   - Headcount on a day: people who joined on or before it and had not left before it. Status on a past day is not recorded, so there is no breakdown by status.
+   - Joiners and leavers: joining dates and last days in the period, by month. Attrition = leavers ÷ ((opening + closing) ÷ 2) × 100, to two places, null when both are zero. This formula is a provisional choice; companies use several.
+   - Leave: approved days, approved requests, waiting requests and people, for requests that **start** in the period. A request that spans the period's end counts whole.
+   - Attendance: people who checked in, and person-days with a web check-in.
+   - Timesheet hours: actual hours on days in the period, from approved weeks and from weeks waiting for approval, by client and project.
+   - People are grouped and filtered by their position on the last day of the period (or their last one before it).
+   - Periods are 1 to 366 days (RPT-004).
+4. **Export (DEFAULT, RPT-004).** Each report's table downloads as CSV, built in the browser from what is on screen; text that looks like a spreadsheet formula is prefixed with an apostrophe. No server-side export, so no export audit or export rate limit yet.
+5. **Not built (KL-96).** Payroll, finance, asset, help desk and governance reports; a manager's team scope (V X t) and a project manager's (V X p); saved and scheduled reports (RPT-002); Excel and PDF; charts beyond the bars in each table; drill-down to people.
+6. **Demo.** The demo administrator (Asha) and the journeys' administrators hold `reports.view`; every report reads the demo data.

@@ -38,6 +38,8 @@ describe("buildMenu", () => {
     // Assets (S13): either asset code shows the inventory and requests under Operations.
     expect(shape(["assets.view"])).toContainEqual(["operations", ["asset-inventory", "asset-requests"]]);
     expect(shape(["assets.manage"])).toContainEqual(["operations", ["asset-inventory", "asset-requests"]]);
+    // Reports (S14): reports.view shows Reports first under Insights.
+    expect(shape(["reports.view", "audit.view"])).toContainEqual(["insights", ["reports", "audit-log"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
@@ -81,14 +83,14 @@ describe("buildMenu", () => {
   it("lists no reserved or unapproved module", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
     // Attendance and timesheets left this list on 2026-12-11 (IMP-067, IMP-068), and assets on
-    // 2026-12-12 (IMP-069), on provisional rules; the help desk stays reserved.
+    // 2026-12-12 (IMP-069), and reports on 2026-12-12 (IMP-070), on provisional rules; the
+    // help desk stays reserved.
     for (const blocked of [
       "/wfh",
       "/payroll",
       "/me/payroll",
       "/helpdesk",
       "/reimbursements",
-      "/reports",
     ])
       expect(
         hrefs.some((h) => h === blocked || h.startsWith(blocked + "/")),

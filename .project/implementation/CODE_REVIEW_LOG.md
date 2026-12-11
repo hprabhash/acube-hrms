@@ -508,3 +508,31 @@ It checked these areas and found nothing wrong:
 | 4 | Note | Whether the employee is current and joined by the hand-over date is checked by the API, not the database | Accepted (KL-95); the API and the owner-role seed are the only writers |
 | 5 | Note | A device's status is not tied to custody in the database | Accepted: the contract leaves `assigned` out of edits, editing a held device's status is refused (409), and hand-over and return run under the asset lock |
 
+## CL-S14-1: Claude subagent review of S14 reports (not independent)
+
+A read-only Claude reviewer subagent ran this review on 2026-12-12, not Codex. Codex is usage-limited until 2026-12-12 13:40, so CX-S14-1 is still owed.
+
+The reviewer read:
+- the migration;
+- the reports package and its tests;
+- the contract;
+- the seed diff;
+- the web feature, page and real-API journey.
+
+It ran no tests. It found no Critical or High issues, and nothing wrong in these areas:
+- tenant isolation (only the tenant policy on employees, positions, branches and departments, so the joins cannot drop rows silently);
+- filters that only narrow the covered set;
+- the module codes checked before any aggregate;
+- CSV formula escaping;
+- integer rounding in `Attrition`;
+- the 366-day boundary matching the web;
+- the web's report list matching the API's checks.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | Medium | Coverage used each person's branch today, but rows were grouped and filtered by their branch on the report's day. A Coimbatore-only reader could see someone who has since moved to Coimbatore counted under head office, and a head-office filter returned a count for a branch the reader does not cover | Fixed: a person counts only when the reader covers them today **and** their branch on the report's day. The new definer function `app.bound_user_covers_branch(code, branch)` reveals only the caller's own grants. Test in `TestHeadcount` (Ravi's move on 2 Dec), red before the fix. Test 10 fingerprint 261 → 262 |
+| 2 | Medium | Edge reconciliation: someone leaving on the period's first or last day counts both in the headcount and as a leaver, so opening + joiners − leavers need not equal closing. Attrition is "—" when opening and closing are both 0 even with a leaver | Kept as the stated provisional rule; the movement card now says so in words. Recorded in KL-96 for the owner's exit-day decision |
+| 3 | Low | A malformed period was refused (422) before the permission check (403) | Fixed: permission first in all four period reports. Test in `TestMovement`, red before the fix |
+| 4 | Low | The month series relied on the session time zone (`date_trunc` on a date gives a timestamp with time zone) | Fixed: date arithmetic made explicit (`::date` series, month end as next month's first day − 1). Tests pass |
+| 5 | Low | If a reports reader cannot list branches or departments, the filter lists show only "All" with no message | Accepted (KL-96): HR holds the organisation read code in the default roles |
+| 6 | Note | The headcount date has no upper bound in the API (the web limits it to today) | Accepted: a future date counts people joined by then, which is harmless |

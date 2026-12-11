@@ -127,10 +127,10 @@ NOTIF-004,NOTIF,Teams and Slack delivery,Deferred,Deferred,,,,
 NOTIF-005,NOTIF,Notification events,Proposed,Not started,,,,
 AUD-001,AUD,Audit log,Proposed,"Implemented, tested (no export)","listAuditEvents (all-branch audit.view); /audit; audit_reader policy 00023",S4 IMP-065,"TestAuditLog; db/tests 53, 09, 12, 14; activity.test; activity-pages.spec; real-api/activity.spec",Export not served (KL-90)
 AUD-002,AUD,Audit retention,Blocked,Blocked (business rules),,,,
-RPT-001,RPT,Reports and insights,Proposed,Not started,,,,
+RPT-001,RPT,Reports and insights,Proposed,"Implemented, tested","getHeadcountReport, getMovementReport, getLeaveReport, getAttendanceReport, getTimesheetReport; /reports",S14 IMP-070,TestHeadcount; TestMovement; TestModuleReports; reports.test; reports-pages.spec; real-api/reports.spec,"Five reports; formulas provisional (KL-96)"
 RPT-002,RPT,Saved and scheduled reports,Proposed,Not started,,,,
 RPT-003,RPT,Salary data restriction,Proposed,Not started,,,,
-RPT-004,RPT,Export limits,Proposed,Not started,,,,
+RPT-004,RPT,Export limits,Proposed,"Partly implemented","CSV of one report table, built in the browser; periods at most 366 days",S14 IMP-070,reports.test; TestMovement,"No server export, audit or rate limit yet (KL-96)"
 ADM-001,ADM,Integrations page,Proposed,Not started,,,,
 ADM-002,ADM,First-release integrations,Blocked,Blocked (business rules),,,,
 ADM-003,ADM,System pages,Proposed,Not started,,,,

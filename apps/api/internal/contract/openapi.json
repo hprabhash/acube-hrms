@@ -66,6 +66,10 @@
    "description": "Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068)."
   },
   {
+   "name": "Reports",
+   "description": "Headcount, joiners and leavers, leave, attendance and timesheet hours, computed on request (RPT-001; provisional rules, IMP-070)."
+  },
+  {
    "name": "Assets",
    "description": "Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069)."
   },
@@ -8914,6 +8918,551 @@
     }
    }
   },
+  "/reports/headcount": {
+   "get": {
+    "operationId": "getHeadcountReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Headcount",
+    "description": "People employed on a day, by branch and department. Needs reports.view and employees.directory.view; counts only people both grants cover.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also employees.directory.view; people both grants cover."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "on",
+      "in": "query",
+      "required": true,
+      "description": "The day to count.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only people in this branch, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "departmentId",
+      "in": "query",
+      "description": "Only people in this department, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Headcount.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HeadcountReport"
+        },
+        "example": {
+         "on": "2026-12-12",
+         "total": 12,
+         "rows": [
+          {
+           "branch": {
+            "id": "00000000-0000-7000-8000-0000000000a2",
+            "name": "Head office A"
+           },
+           "department": {
+            "id": "00000000-0000-7000-8000-0000000000a3",
+            "name": "Engineering"
+           },
+           "total": 12
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/reports/movement": {
+   "get": {
+    "operationId": "getMovementReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Joiners and leavers",
+    "description": "Opening and closing headcount, joiners, leavers by month and attrition for a period. Needs reports.view and employees.directory.view; counts only people both grants cover.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also employees.directory.view; people both grants cover."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "description": "First day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only people in this branch, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "departmentId",
+      "in": "query",
+      "description": "Only people in this department, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Movement.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MovementReport"
+        },
+        "example": {
+         "from": "2026-01-01",
+         "to": "2026-12-31",
+         "opening": 10,
+         "closing": 12,
+         "joiners": 3,
+         "leavers": 1,
+         "attritionPercent": "9.09",
+         "months": [
+          {
+           "month": "2026-01",
+           "joiners": 1,
+           "leavers": 0
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/reports/leave": {
+   "get": {
+    "operationId": "getLeaveReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Leave by type",
+    "description": "Approved days and requests, and requests waiting, by leave type, for requests that start in the period. Needs reports.view, employees.directory.view and leave.view; counts only people all grants cover.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also employees.directory.view and leave.view; people the grants cover."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "description": "First day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only people in this branch, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "departmentId",
+      "in": "query",
+      "description": "Only people in this department, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Leave.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LeaveReport"
+        },
+        "example": {
+         "from": "2026-12-01",
+         "to": "2026-12-31",
+         "rows": [
+          {
+           "leaveType": {
+            "id": "00000000-0000-7000-8000-0000000000f1",
+            "code": "CL",
+            "name": "Casual leave",
+            "paid": true
+           },
+           "approvedDays": 6.5,
+           "approvedRequests": 4,
+           "pendingRequests": 1,
+           "people": 3
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/reports/attendance": {
+   "get": {
+    "operationId": "getAttendanceReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Attendance by branch and department",
+    "description": "People who checked in and person-days with a check-in, by branch and department. Needs reports.view, employees.directory.view and attendance.view; counts only people all grants cover.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also employees.directory.view and attendance.view; people the grants cover."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "description": "First day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only people in this branch, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "departmentId",
+      "in": "query",
+      "description": "Only people in this department, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Attendance.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceReport"
+        },
+        "example": {
+         "from": "2026-12-01",
+         "to": "2026-12-31",
+         "rows": [
+          {
+           "branch": {
+            "id": "00000000-0000-7000-8000-0000000000a2",
+            "name": "Head office A"
+           },
+           "department": {
+            "id": "00000000-0000-7000-8000-0000000000a3",
+            "name": "Engineering"
+           },
+           "people": 8,
+           "daysPresent": 64
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/reports/timesheet-hours": {
+   "get": {
+    "operationId": "getTimesheetReport",
+    "tags": [
+     "Reports"
+    ],
+    "summary": "Timesheet hours by project",
+    "description": "Approved hours and hours waiting for approval, by client and project, for entries in the period. Needs reports.view, employees.directory.view, timesheets.view and projects.master.view; counts only people the grants cover.",
+    "x-acube-authorization": {
+     "permission": "reports.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Also employees.directory.view, timesheets.view and projects.master.view; people the grants cover."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "required": true,
+      "description": "First day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "required": true,
+      "description": "Last day of the period; the period is at most 366 days long, counting both ends (422 too_long).",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "branchId",
+      "in": "query",
+      "description": "Only people in this branch, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "departmentId",
+      "in": "query",
+      "description": "Only people in this department, by their position on the last day of the period.",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Timesheet hours.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TimesheetReport"
+        },
+        "example": {
+         "from": "2026-12-01",
+         "to": "2026-12-31",
+         "rows": [
+          {
+           "client": {
+            "id": "00000000-0000-7000-8000-0000000000a7",
+            "code": "CL1",
+            "name": "Client CL1"
+           },
+           "project": {
+            "id": "00000000-0000-7000-8000-0000000000a8",
+            "code": "P1",
+            "name": "Project P1"
+           },
+           "approvedHours": 120.5,
+           "awaitingHours": 16,
+           "people": 3
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/assets": {
    "get": {
     "operationId": "listMyAssets",
@@ -16950,6 +17499,337 @@
      }
     }
    },
+   "HeadcountRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "branch",
+     "department",
+     "total"
+    ],
+    "properties": {
+     "branch": {
+      "description": "Null when the person has no branch recorded.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "department": {
+      "description": "Null when the person has no department recorded.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People employed on the day (joined by then, not yet left). Status on a past day is not recorded, so there is no breakdown by status."
+     }
+    }
+   },
+   "HeadcountReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "on",
+     "total",
+     "rows"
+    ],
+    "properties": {
+     "on": {
+      "type": "string",
+      "format": "date"
+     },
+     "total": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/HeadcountRow"
+      }
+     }
+    }
+   },
+   "MovementMonth": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "month",
+     "joiners",
+     "leavers"
+    ],
+    "properties": {
+     "month": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}$"
+     },
+     "joiners": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "leavers": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "MovementReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "opening",
+     "closing",
+     "joiners",
+     "leavers",
+     "attritionPercent",
+     "months"
+    ],
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "opening": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People employed on the first day."
+     },
+     "closing": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People employed on the last day."
+     },
+     "joiners": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "leavers": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People whose last day falls in the period."
+     },
+     "attritionPercent": {
+      "description": "Leavers divided by the average of opening and closing headcount, as a percentage (a provisional formula, IMP-070); null when both are zero.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Percent"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "months": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/MovementMonth"
+      }
+     }
+    }
+   },
+   "LeaveReportRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "leaveType",
+     "approvedDays",
+     "approvedRequests",
+     "pendingRequests",
+     "people"
+    ],
+    "properties": {
+     "leaveType": {
+      "$ref": "#/components/schemas/LeaveTypeRef"
+     },
+     "approvedDays": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Days of approved requests that start in the period."
+     },
+     "approvedRequests": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "pendingRequests": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "people": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People with an approved request."
+     }
+    }
+   },
+   "LeaveReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "rows"
+    ],
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/LeaveReportRow"
+      }
+     }
+    }
+   },
+   "AttendanceReportRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "branch",
+     "department",
+     "people",
+     "daysPresent"
+    ],
+    "properties": {
+     "branch": {
+      "description": "Null when the person has no branch recorded.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "department": {
+      "description": "Null when the person has no department recorded.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Ref"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "people": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "People who checked in at least once."
+     },
+     "daysPresent": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Person-days with a check-in."
+     }
+    }
+   },
+   "AttendanceReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "rows"
+    ],
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/AttendanceReportRow"
+      }
+     }
+    }
+   },
+   "TimesheetReportRow": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "client",
+     "project",
+     "approvedHours",
+     "awaitingHours",
+     "people"
+    ],
+    "properties": {
+     "client": {
+      "$ref": "#/components/schemas/NamedRef"
+     },
+     "project": {
+      "$ref": "#/components/schemas/NamedRef"
+     },
+     "approvedHours": {
+      "type": "number",
+      "minimum": 0
+     },
+     "awaitingHours": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Hours in weeks waiting for approval."
+     },
+     "people": {
+      "type": "integer",
+      "minimum": 0
+     }
+    }
+   },
+   "TimesheetReport": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "from",
+     "to",
+     "rows"
+    ],
+    "properties": {
+     "from": {
+      "type": "string",
+      "format": "date"
+     },
+     "to": {
+      "type": "string",
+      "format": "date"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TimesheetReportRow"
+      }
+     }
+    }
+   },
    "AssetTag": {
     "type": "string",
     "pattern": "^[A-Z0-9][A-Z0-9-]{1,19}$",
@@ -19054,6 +19934,10 @@
   "timesheets.view": {
    "description": "See others' timesheets (IMP-068, provisional name).",
    "matrix": "Timesheets (V a)"
+  },
+  "reports.view": {
+   "description": "Open the reports; each report also needs the module's own read code (IMP-070, provisional name).",
+   "matrix": "Reports (V X b for hr)"
   },
   "assets.view": {
    "description": "See the asset inventory, handovers and requests to IT, all branches (IMP-069, provisional name).",

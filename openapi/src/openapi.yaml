@@ -40,6 +40,8 @@ tags:
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Timesheets
     description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
+  - name: Reports
+    description: Headcount, joiners and leavers, leave, attendance and timesheet hours, computed on request (RPT-001; provisional rules, IMP-070).
   - name: Assets
     description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Projects
@@ -219,6 +221,16 @@ paths:
     $ref: paths/timesheets.yaml#/timesheets
   /timesheets/{weekId}:
     $ref: paths/timesheets.yaml#/timesheet-week
+  /reports/headcount:
+    $ref: paths/reports.yaml#/headcount
+  /reports/movement:
+    $ref: paths/reports.yaml#/movement
+  /reports/leave:
+    $ref: paths/reports.yaml#/leave
+  /reports/attendance:
+    $ref: paths/reports.yaml#/attendance
+  /reports/timesheet-hours:
+    $ref: paths/reports.yaml#/timesheet-hours
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
   /me/asset-custody/{custodyId}/acknowledge:
@@ -448,6 +460,11 @@ x-acube-permission-catalogue:
     {
       description: "See others' timesheets (IMP-068, provisional name).",
       matrix: "Timesheets (V a)",
+    }
+  reports.view:
+    {
+      description: "Open the reports; each report also needs the module's own read code (IMP-070, provisional name).",
+      matrix: "Reports (V X b for hr)",
     }
   assets.view:
     {

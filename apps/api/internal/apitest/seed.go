@@ -367,6 +367,9 @@ var TimesheetCodes = []string{"timesheets.view"}
 // (S13), for all branches.
 var AssetCodes = []string{"assets.view", "assets.manage"}
 
+// ReportCodes let the journeys' administrator and the demo's Asha open the reports (S14).
+var ReportCodes = []string{"reports.view"}
+
 // SeedBrowser adds, for each fixture company, the default roles and an organisation
 // administrator (orgadmin@tenant-a.example and orgadmin@tenant-b.example, the test password)
 // for the browser journeys, and a colleague with the Employee role (chitra@...) whose access
@@ -393,6 +396,11 @@ func SeedBrowser(e *Env) {
 		e.Grant(it, "employees.directory.view")
 		// The asset journey's device holder: an employee of their own, so the journey adds no
 		// sign-ins to the accounts the other journeys use.
+		// The report journey's reader (S14): a test role with the report codes and each module's
+		// read code. The HR system role would need two-step first (it is privileged, v16 11.5).
+		hr := e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "hr@", 1), "Hema HR")
+		e.Grant(hr, "reports.view", "employees.directory.view", "organization.structure.view", "leave.view",
+			"attendance.view", "timesheets.view", "projects.master.view")
 		devi := e.User(t.tenant, t.holder, "Devi D")
 		e.GrantRoleKey(devi, "employee")
 		f := "00000000-0000-7000-8000-0000000000" + t.ids
@@ -407,7 +415,7 @@ func SeedBrowser(e *Env) {
 // and roles codes, and may assign for the Employee and Project manager codes.
 func (e *Env) accessAdmin(userID string) {
 	e.T.Helper()
-	codes := append(append(append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...), TimesheetCodes...), AssetCodes...)
+	codes := append(append(append(append(append(append(append(append(append(append([]string{}, OrgAdminCodes...), AccessAdminCodes...), EmployeeAdminCodes...), ProjectAdminCodes...), AuditCodes...), LeaveCodes...), AttendanceCodes...), TimesheetCodes...), AssetCodes...), ReportCodes...)
 	e.Grant(userID, codes...)
 	e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind)
 	        SELECT DISTINCT ur.tenant_id, ur.role_id, d.permission_code, 'may_assign'

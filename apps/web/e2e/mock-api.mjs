@@ -64,6 +64,7 @@ export const SESSIONS = {
       "timesheets.view",
       "assets.view",
       "assets.manage",
+      "reports.view",
     ].map(grant),
   },
 };
@@ -1376,6 +1377,120 @@ Object.assign(LISTS, {
   ...Object.fromEntries(
     LEAVE_REQUESTS.map((r) => [`/api/v1/leave/requests/${r.id}`, r]),
   ),
+  // Reports (S14): long branch and project names; a group with no department.
+  "/api/v1/reports/headcount": {
+    on: "2026-12-12",
+    total: 13,
+    rows: [
+      {
+        branch: { id: id(2), name: "Chennai head office" },
+        department: { id: id(101), name: "Engineering" },
+        total: 6,
+      },
+      {
+        branch: { id: id(2), name: "Chennai head office" },
+        department: { id: id(102), name: "Human Resources" },
+        total: 2,
+      },
+      {
+        branch: {
+          id: id(3),
+          name: "Coimbatore Technology Park, Saravanampatti, Phase II",
+        },
+        department: { id: id(103), name: "Quality Assurance" },
+        total: 4,
+      },
+      { branch: { id: id(4), name: "Pune" }, department: null, total: 1 },
+    ],
+  },
+  "/api/v1/reports/movement": {
+    from: "2026-01-01",
+    to: "2026-12-12",
+    opening: 9,
+    closing: 13,
+    joiners: 5,
+    leavers: 1,
+    attritionPercent: "9.09",
+    months: [
+      "01",
+      "02",
+      "03",
+      "04",
+      "05",
+      "06",
+      "07",
+      "08",
+      "09",
+      "10",
+      "11",
+      "12",
+    ].map((m, i) => ({
+      month: `2026-${m}`,
+      joiners: i % 3 === 0 ? 1 : 0,
+      leavers: i === 5 ? 1 : 0,
+    })),
+  },
+  "/api/v1/reports/leave": {
+    from: "2026-01-01",
+    to: "2026-12-12",
+    rows: [
+      {
+        leaveType: {
+          id: id(1701),
+          code: "CL",
+          name: "Casual leave",
+          paid: true,
+        },
+        approvedDays: 24.5,
+        approvedRequests: 15,
+        pendingRequests: 2,
+        people: 9,
+      },
+      {
+        leaveType: { id: id(1702), code: "SL", name: "Sick leave", paid: true },
+        approvedDays: 11,
+        approvedRequests: 7,
+        pendingRequests: 0,
+        people: 5,
+      },
+    ],
+  },
+  "/api/v1/reports/attendance": {
+    from: "2026-01-01",
+    to: "2026-12-12",
+    rows: [
+      {
+        branch: { id: id(2), name: "Chennai head office" },
+        department: { id: id(101), name: "Engineering" },
+        people: 6,
+        daysPresent: 1184,
+      },
+    ],
+  },
+  "/api/v1/reports/timesheet-hours": {
+    from: "2026-01-01",
+    to: "2026-12-12",
+    rows: [
+      {
+        client: {
+          id: id(1501),
+          code: "KAV",
+          name: "Kaveri Retail and Consumer Distribution Private Limited",
+        },
+        project: { id: id(1511), code: "POS", name: "POS Modernisation" },
+        approvedHours: 1240.5,
+        awaitingHours: 32,
+        people: 4,
+      },
+      {
+        client: { id: id(1502), code: "MER", name: "Meridian Health" },
+        project: { id: id(1512), code: "CLM", name: "Claims Portal" },
+        approvedHours: 310,
+        awaitingHours: 0,
+        people: 2,
+      },
+    ],
+  },
   // Assets (S13).
   "/api/v1/me/assets": {
     data: [

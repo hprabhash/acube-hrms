@@ -552,6 +552,26 @@ func (Unserved) ListProjectRatesOn(context.Context, ListProjectRatesOnRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetAttendanceReport(context.Context, GetAttendanceReportRequestObject) (GetAttendanceReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetHeadcountReport(context.Context, GetHeadcountReportRequestObject) (GetHeadcountReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetLeaveReport(context.Context, GetLeaveReportRequestObject) (GetLeaveReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMovementReport(context.Context, GetMovementReportRequestObject) (GetMovementReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTimesheetReport(context.Context, GetTimesheetReportRequestObject) (GetTimesheetReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

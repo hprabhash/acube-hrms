@@ -87,9 +87,10 @@ func TestSeedDemo(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM branches WHERE tenant_id = $1`, apitest.TenantA); n != 4 {
 		t.Fatalf("%d branches", n)
 	}
-	// The demo people: Asha and twelve more, each with a position today, in the directory.
+	// The demo people: Asha and twelve more, and the browser seed's device holder Devi (S13),
+	// each with a position today, in the directory.
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 13 || strings.Contains(dir, `"position":null`) {
+	if strings.Count(dir, `"firstName"`) != 14 || strings.Contains(dir, `"position":null`) {
 		t.Fatal(dir)
 	}
 	// Asha can add a person: the next ID follows the demo people.

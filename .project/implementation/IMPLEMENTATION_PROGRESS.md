@@ -122,3 +122,8 @@
 - IT keeps the company's devices: add and edit them, hand one to an employee, record its return with its condition. Each device keeps its handover history.
 - Everyone sees the devices they hold in My assets, acknowledges each one, and asks IT for a new item, a repair, a replacement or a return. IT moves requests through their stages in Asset requests.
 - Custody only, no recovery for loss or damage, and no approval chain are provisional defaults (IMP-069, KL-95; BR-AST-001 stays open).
+
+## 2026-12-12: unit 13, reports (S14), on provisional rules
+
+- HR opens Reports for headcount on a day, joiners and leavers with attrition, leave by type, attendance and timesheet hours, filtered by branch, department and period, each with a CSV export.
+- Each report shows only what the viewer's own module access also shows. The formulas are provisional defaults (IMP-070, KL-96).

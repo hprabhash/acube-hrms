@@ -16,6 +16,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/reports"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/timesheets"
 )
 
@@ -32,6 +33,7 @@ type (
 	Attendance   = attendance.Handlers
 	Timesheets   = timesheets.Handlers
 	Assets       = assets.Handlers
+	Reports      = reports.Handlers
 )
 
 // API is every served operation.
@@ -47,6 +49,7 @@ type API struct {
 	*Attendance
 	*Timesheets
 	*Assets
+	*Reports
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -57,5 +60,5 @@ func New(a *authn.Handlers) *API {
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
 		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base},
 		Activity: &activity.Handlers{Base: base}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
-		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}}
+		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Reports: &reports.Handlers{Base: base}}
 }

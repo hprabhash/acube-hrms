@@ -37,11 +37,11 @@ No compliance claim is made without evidence.
 | 10 | Leave | S10 | Implemented on provisional rules (IMP-066, KL-91) |
 | 11 | Timesheets (clients, Jira references, approval) | S12 | Implemented on provisional rules: weeks, entries, copy, submit, approval; deadlines, extra hours and Done % blocked (IMP-068, KL-94) |
 | 12 | Assets | S13 | Implemented on provisional rules: inventory, hand-over and acknowledgement, return, requests to IT; recovery, licences and maintenance blocked (IMP-069, KL-95) |
-| 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Planned (researched; configurable) |
+| 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Not started. First research, with sources and open conflicts (EPF wage ceiling, PT tables, Income-tax Act 2025 sections), is in `STATUTORY_RESEARCH_2026-12-12.md`; waits for the owner to confirm the figures |
 | 14 | Salary structures, payroll runs, payslips, locking, revisions, statutory exports | S15 | Planned |
 | 15 | Tax declarations | S16 | Planned |
 | 16 | Loans and advances | S17 | Planned |
 | 17 | Reimbursements, exits and final settlement | S18, S19 | Planned (scope as specified) |
-| 18 | Reports and dashboards | S14, S21 | Planned |
+| 18 | Reports and dashboards | S14, S21 | S14 implemented on provisional rules: headcount, joiners and leavers, leave, attendance and timesheet hours with CSV export; payroll and other reports wait (IMP-070, KL-96) |
 | 19 | Full demo data set, clean-install check, manual testing guide | — | Planned |
 | 20 | Final audit and owner handoff | AUD | Planned |

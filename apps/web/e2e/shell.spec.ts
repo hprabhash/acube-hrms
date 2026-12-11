@@ -69,7 +69,7 @@ test("an administrator's menu is the union of their grants", async ({
   const nav = await openMenu(page);
   for (const label of ["Organisation", "Administration"])
     await expect(nav.getByText(label, { exact: true })).toBeVisible();
-  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log", "Approvals", "Leave policy", "Attendance corrections", "Timesheet weeks", "Asset inventory", "Asset requests"])
+  for (const label of ["Branches & departments", "Holiday calendar", "Settings", "Users & roles", "Employees", "Projects", "Audit log", "Approvals", "Leave policy", "Attendance corrections", "Timesheet weeks", "Asset inventory", "Asset requests", "Reports"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();

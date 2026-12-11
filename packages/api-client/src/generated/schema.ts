@@ -2392,6 +2392,106 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/reports/attendance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Attendance by branch and department
+         * @description People who checked in and person-days with a check-in, by branch and department. Needs reports.view, employees.directory.view and attendance.view; counts only people all grants cover.
+         */
+        readonly get: operations["getAttendanceReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/headcount": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Headcount
+         * @description People employed on a day, by branch and department. Needs reports.view and employees.directory.view; counts only people both grants cover.
+         */
+        readonly get: operations["getHeadcountReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/leave": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leave by type
+         * @description Approved days and requests, and requests waiting, by leave type, for requests that start in the period. Needs reports.view, employees.directory.view and leave.view; counts only people all grants cover.
+         */
+        readonly get: operations["getLeaveReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/movement": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Joiners and leavers
+         * @description Opening and closing headcount, joiners, leavers by month and attrition for a period. Needs reports.view and employees.directory.view; counts only people both grants cover.
+         */
+        readonly get: operations["getMovementReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/reports/timesheet-hours": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Timesheet hours by project
+         * @description Approved hours and hours waiting for approval, by client and project, for entries in the period. Needs reports.view, employees.directory.view, timesheets.view and projects.master.view; counts only people the grants cover.
+         */
+        readonly get: operations["getTimesheetReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -2869,6 +2969,23 @@ export type components = {
             readonly data: readonly components["schemas"]["AttendanceDay"][];
             readonly month: string;
         };
+        readonly AttendanceReport: {
+            /** Format: date */
+            readonly from: string;
+            readonly rows: readonly components["schemas"]["AttendanceReportRow"][];
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly AttendanceReportRow: {
+            /** @description Null when the person has no branch recorded. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** @description Person-days with a check-in. */
+            readonly daysPresent: number;
+            /** @description Null when the person has no department recorded. */
+            readonly department: components["schemas"]["Ref"] | null;
+            /** @description People who checked in at least once. */
+            readonly people: number;
+        };
         readonly AuditEvent: {
             readonly action: string;
             readonly actor: {
@@ -3215,6 +3332,20 @@ export type components = {
         readonly FilePurpose: "employee_document";
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
+        readonly HeadcountReport: {
+            /** Format: date */
+            readonly on: string;
+            readonly rows: readonly components["schemas"]["HeadcountRow"][];
+            readonly total: number;
+        };
+        readonly HeadcountRow: {
+            /** @description Null when the person has no branch recorded. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** @description Null when the person has no department recorded. */
+            readonly department: components["schemas"]["Ref"] | null;
+            /** @description People employed on the day (joined by then, not yet left). Status on a past day is not recorded, so there is no breakdown by status. */
+            readonly total: number;
+        };
         readonly Holiday: {
             /** Format: date */
             readonly date: string;
@@ -3319,6 +3450,22 @@ export type components = {
             readonly data: readonly components["schemas"]["LeaveBalance"][];
             readonly year: number;
         };
+        readonly LeaveReport: {
+            /** Format: date */
+            readonly from: string;
+            readonly rows: readonly components["schemas"]["LeaveReportRow"][];
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly LeaveReportRow: {
+            /** @description Days of approved requests that start in the period. */
+            readonly approvedDays: number;
+            readonly approvedRequests: number;
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            readonly pendingRequests: number;
+            /** @description People with an approved request. */
+            readonly people: number;
+        };
         readonly LeaveRequest: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
@@ -3419,6 +3566,27 @@ export type components = {
             readonly amount: string;
             /** @description ISO 4217 code. */
             readonly currency: string;
+        };
+        readonly MovementMonth: {
+            readonly joiners: number;
+            readonly leavers: number;
+            readonly month: string;
+        };
+        readonly MovementReport: {
+            /** @description Leavers divided by the average of opening and closing headcount, as a percentage (a provisional formula, IMP-070); null when both are zero. */
+            readonly attritionPercent: components["schemas"]["Percent"] | null;
+            /** @description People employed on the last day. */
+            readonly closing: number;
+            /** Format: date */
+            readonly from: string;
+            readonly joiners: number;
+            /** @description People whose last day falls in the period. */
+            readonly leavers: number;
+            readonly months: readonly components["schemas"]["MovementMonth"][];
+            /** @description People employed on the first day. */
+            readonly opening: number;
+            /** Format: date */
+            readonly to: string;
         };
         readonly MyAsset: {
             /** Format: date-time */
@@ -3965,6 +4133,21 @@ export type components = {
         };
         readonly TimesheetProjectList: {
             readonly data: readonly components["schemas"]["TimesheetProject"][];
+        };
+        readonly TimesheetReport: {
+            /** Format: date */
+            readonly from: string;
+            readonly rows: readonly components["schemas"]["TimesheetReportRow"][];
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly TimesheetReportRow: {
+            readonly approvedHours: number;
+            /** @description Hours in weeks waiting for approval. */
+            readonly awaitingHours: number;
+            readonly client: components["schemas"]["NamedRef"];
+            readonly people: number;
+            readonly project: components["schemas"]["NamedRef"];
         };
         /**
          * @description draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
@@ -11329,6 +11512,279 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getAttendanceReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Attendance. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-31",
+                     *       "rows": [
+                     *         {
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "people": 8,
+                     *           "daysPresent": 64
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getHeadcountReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description The day to count. */
+                readonly on: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Headcount. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "on": "2026-12-12",
+                     *       "total": 12,
+                     *       "rows": [
+                     *         {
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "total": 12
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HeadcountReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLeaveReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Leave. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-31",
+                     *       "rows": [
+                     *         {
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f1",
+                     *             "code": "CL",
+                     *             "name": "Casual leave",
+                     *             "paid": true
+                     *           },
+                     *           "approvedDays": 6.5,
+                     *           "approvedRequests": 4,
+                     *           "pendingRequests": 1,
+                     *           "people": 3
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMovementReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Movement. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-01-01",
+                     *       "to": "2026-12-31",
+                     *       "opening": 10,
+                     *       "closing": 12,
+                     *       "joiners": 3,
+                     *       "leavers": 1,
+                     *       "attritionPercent": "9.09",
+                     *       "months": [
+                     *         {
+                     *           "month": "2026-01",
+                     *           "joiners": 1,
+                     *           "leavers": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MovementReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTimesheetReport: {
+        readonly parameters: {
+            readonly query: {
+                /** @description Only people in this branch, by their position on the last day of the period. */
+                readonly branchId?: string;
+                /** @description Only people in this department, by their position on the last day of the period. */
+                readonly departmentId?: string;
+                /** @description First day of the period. */
+                readonly from: string;
+                /** @description Last day of the period; the period is at most 366 days long, counting both ends (422 too_long). */
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Timesheet hours. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "from": "2026-12-01",
+                     *       "to": "2026-12-31",
+                     *       "rows": [
+                     *         {
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client CL1"
+                     *           },
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "Project P1"
+                     *           },
+                     *           "approvedHours": 120.5,
+                     *           "awaitingHours": 16,
+                     *           "people": 3
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
