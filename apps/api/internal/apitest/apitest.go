@@ -1,0 +1,245 @@
+//go:build integration
+
+// Package apitest builds the whole API (every module, internal/serve) over a fresh copy of the
+// synthetic test database, for the modules' integration tests and the browser-test and demo
+// servers. Synthetic data and keys only; nothing here is compiled into the API.
+package apitest
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/identity"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/identity/password"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/testdb"
+)
+
+// Fixture identities (db/tests/_fixtures.sql) and their password.
+const (
+	Origin   = "https://hrms.test"
+	TenantA  = "00000000-0000-7000-8000-00000000000a"
+	TenantB  = "00000000-0000-7000-8000-00000000000b"
+	UserA1   = "00000000-0000-7000-8000-0000000000a1"
+	UserB1   = "00000000-0000-7000-8000-0000000000b1"
+	Password = "Correct-Horse-Battery-9"
+)
+
+// FastParams keeps Argon2id cheap in tests.
+var FastParams = password.Params{MemoryKiB: 1024, Iterations: 1, Parallelism: 1}
+
+// Env is one API over one test database.
+type Env struct {
+	T  *testing.T
+	D  *testdb.DB
+	H  http.Handler
+	mu sync.Mutex
+	lg bytes.Buffer
+}
+
+func (e *Env) Write(p []byte) (int, error) { e.mu.Lock(); defer e.mu.Unlock(); return e.lg.Write(p) }
+
+// Logs is everything the API logged.
+func (e *Env) Logs() string { e.mu.Lock(); defer e.mu.Unlock(); return e.lg.String() }
+
+func repoRoot() string {
+	_, file, _, _ := runtime.Caller(0)
+	return filepath.Join(filepath.Dir(file), "..", "..", "..", "..")
+}
+
+// New builds the API for the test origin.
+func New(t *testing.T) *Env { t.Helper(); return NewFor(t, Origin) }
+
+// NewFor builds the API for another public origin (the web app's, in browser tests).
+func NewFor(t *testing.T, origin string) *Env {
+	t.Helper()
+	e := &Env{T: t, D: testdb.New(t)}
+	sql, err := os.ReadFile(filepath.Join(repoRoot(), "db", "security", "install-approved-parameters.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Exec(string(sql))
+	key := bytes.Repeat([]byte{0x11}, 32)
+	e.Exec(`SELECT app.install_assertion_key('test1', $1)`, key)
+	for _, u := range []string{UserA1, UserB1} {
+		e.SetPassword(u, Password)
+	}
+	signer, err := identity.New("test1", key, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := contract.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	kek, err := fieldcrypt.NewLocal("test-kek", bytes.Repeat([]byte{0x34}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	log := slog.New(slog.NewJSONHandler(e, nil))
+	auth := e.D.Pool(t, testdb.Auth)
+	h := &authn.Handlers{
+		Auth:           db.NewAuth(auth),
+		Tenant:         db.NewTenant(e.D.Pool(t, testdb.App)),
+		Signer:         signer,
+		Limiter:        ratelimit.New(bytes.Repeat([]byte{0x12}, 32), db.NewRateLimitCounter(auth)),
+		CSRFKey:        bytes.Repeat([]byte{0xef}, 32),
+		Fields:         fieldcrypt.New(kek),
+		PasswordParams: FastParams,
+		Log:            log,
+	}
+	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, API: api.Routes(serve.New(h), c, log)})
+	return e
+}
+
+// Exec runs SQL as the database owner (bypassing row-level security), for test set-up.
+func (e *Env) Exec(sql string, args ...any) {
+	e.T.Helper()
+	if _, err := e.D.Owner(e.T).Exec(context.Background(), sql, args...); err != nil {
+		e.T.Fatalf("%s: %v", sql, err)
+	}
+}
+
+// Count runs a counting query as the owner.
+func (e *Env) Count(sql string, args ...any) int {
+	e.T.Helper()
+	var n int
+	if err := e.D.Owner(e.T).QueryRow(context.Background(), sql, args...).Scan(&n); err != nil {
+		e.T.Fatalf("%s: %v", sql, err)
+	}
+	return n
+}
+
+// SetPassword gives a user a password.
+func (e *Env) SetPassword(userID, pw string) {
+	e.T.Helper()
+	hash, err := FastParams.Hash(pw)
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	e.Exec(`INSERT INTO password_credentials (user_id, tenant_id, password_hash)
+	        SELECT id, tenant_id, $2 FROM users WHERE id = $1
+	        ON CONFLICT (user_id) DO UPDATE SET password_hash = EXCLUDED.password_hash`, userID, hash)
+}
+
+// Grant gives a user a new role in their company holding the codes (scope all, all branches).
+func (e *Env) Grant(userID string, codes ...string) {
+	e.T.Helper()
+	var roleID string
+	err := e.D.Owner(e.T).QueryRow(context.Background(), `INSERT INTO roles (tenant_id, key, name, is_system, requires_two_step)
+		SELECT tenant_id, 'test_' || translate(substr(md5(random()::text), 1, 12), '0123456789', 'ghijklmnop'), 'Test role', false, false FROM users WHERE id = $1 RETURNING id`, userID).Scan(&roleID)
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	for _, c := range codes {
+		e.Exec(`INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) SELECT tenant_id, $1, $2, 'use' FROM roles WHERE id = $1`, roleID, c)
+	}
+	e.Exec(`INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) SELECT tenant_id, $1, $2, true, $1 FROM users WHERE id = $1`, userID, roleID)
+}
+
+// User adds an active user with the fixture password to a company and returns its id.
+func (e *Env) User(tenantID, email, name string) string {
+	e.T.Helper()
+	var id string
+	if err := e.D.Owner(e.T).QueryRow(context.Background(), `INSERT INTO users (tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'active') RETURNING id`,
+		tenantID, email, name).Scan(&id); err != nil {
+		e.T.Fatal(err)
+	}
+	e.SetPassword(id, Password)
+	return id
+}
+
+// Session is a signed-in browser: its cookie value and CSRF token.
+type Session struct{ Token, CSRF string }
+
+// SignIn signs a user in with the fixture password.
+func (e *Env) SignIn(identifier string) Session {
+	e.T.Helper()
+	w := e.Do(http.MethodPost, "/api/v1/auth/sign-in", Session{}, map[string]any{"identifier": identifier, "password": Password})
+	var body struct{ Session struct{ CsrfToken string } }
+	_ = json.Unmarshal(w.Body.Bytes(), &body)
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "__Host-acube_session" && w.Code == 200 {
+			return Session{Token: c.Value, CSRF: body.Session.CsrfToken}
+		}
+	}
+	e.T.Fatalf("sign-in for %s failed: %d %s", identifier, w.Code, w.Body.String())
+	return Session{}
+}
+
+// Do sends a request as the session (CSRF header included for unsafe methods). body is JSON
+// unless nil; headers are name, value pairs.
+func (e *Env) Do(method, path string, s Session, body any, headers ...string) *httptest.ResponseRecorder {
+	e.T.Helper()
+	var rd io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			e.T.Fatal(err)
+		}
+		rd = bytes.NewReader(b)
+	}
+	r := httptest.NewRequest(method, path, rd)
+	if body != nil {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	r.Header.Set("Origin", Origin)
+	r.RemoteAddr = "198.51.100.7:4242"
+	if s.Token != "" {
+		r.AddCookie(&http.Cookie{Name: "__Host-acube_session", Value: s.Token})
+		if method != http.MethodGet && method != http.MethodHead {
+			r.Header.Set("X-CSRF-Token", s.CSRF)
+		}
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		r.Header.Set(headers[i], headers[i+1])
+	}
+	w := httptest.NewRecorder()
+	e.H.ServeHTTP(w, r)
+	return w
+}
+
+// JSON decodes a response body, failing the test on a status other than want.
+func JSON[T any](t *testing.T, w *httptest.ResponseRecorder, want int) T {
+	t.Helper()
+	var v T
+	if w.Code != want {
+		t.Fatalf("status %d, want %d: %s", w.Code, want, w.Body.String())
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &v); err != nil {
+		t.Fatalf("decode: %v: %s", err, w.Body.String())
+	}
+	return v
+}
+
+// Status fails the test unless the response has the status; it returns the body for messages.
+func Status(t *testing.T, w *httptest.ResponseRecorder, want int, what string) string {
+	t.Helper()
+	if w.Code != want {
+		t.Fatalf("%s: status %d, want %d: %s", what, w.Code, want, strings.TrimSpace(w.Body.String()))
+	}
+	return w.Body.String()
+}
+
+// Must is fmt.Sprintf for paths.
+func Path(format string, args ...any) string { return fmt.Sprintf(format, args...) }

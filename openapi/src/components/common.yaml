@@ -105,6 +105,12 @@ schemas:
   ActiveStatus:
     type: string
     enum: [active, inactive]
+  Version:
+    type: string
+    maxLength: 100
+    description: >-
+      The record's current version, the same value as its `ETag`. Send it as `If-Match` to change
+      the record, so a screen can edit a row straight from a list.
 parameters:
   Cursor:
     name: cursor

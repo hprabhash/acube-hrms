@@ -1,8 +1,9 @@
 //go:build integration
 
-package authn
+package apitest
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -11,7 +12,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -21,55 +21,23 @@ import (
 	"testing"
 	"time"
 
-	"github.com/hprabhash/acube-hrms/apps/api/internal/mailer"
+	"github.com/ProtonMail/go-crypto/openpgp"
+	"github.com/ProtonMail/go-crypto/openpgp/armor"
+	"github.com/ProtonMail/go-crypto/openpgp/packet"
+
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
-	"github.com/hprabhash/acube-hrms/apps/api/internal/testdb"
 )
 
-// TestServeDemo serves the real API for manual testing on this machine (pnpm demo, which
-// runs scripts/demo.mjs): a fresh copy of the synthetic test database, the fixture users
-// with a known password, and the real outbox mailer with a console sender, so password
-// reset links appear in the terminal. It runs only when ACUBE_DEMO_API_ADDR is set,
-// listens on loopback only, and stops on Ctrl+C, on the launcher's shutdown call or after
-// ACUBE_DEMO_TTL (default 8 hours); the database is then dropped as after any test. Test
-// infrastructure only: none of this is compiled into the API.
-func TestServeDemo(t *testing.T) {
-	addr := os.Getenv("ACUBE_DEMO_API_ADDR")
-	if addr == "" {
-		t.Skip("ACUBE_DEMO_API_ADDR is not set")
-	}
-	cfg := serveConfig(t, addr, os.Getenv("ACUBE_DEMO_ORIGIN"), os.Getenv("ACUBE_DEMO_SHUTDOWN_TOKEN"), os.Getenv("ACUBE_DEMO_TTL"), 8*time.Hour)
-	e := newEnvFor(t, cfg.origin)
-	dec, err := mailer.NewPGPDecrypter(e.mailerKey())
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	m := &mailer.Mailer{
-		Store:     mailer.NewPGStore(e.d.Pool(t, testdb.Mailer)),
-		Decrypter: dec,
-		Sender:    &consoleSender{origin: cfg.origin, out: os.Stdout},
-		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
-	}
-	demoInvite(e)
-	mailed := make(chan struct{})
-	go func() { defer close(mailed); _ = m.Run(ctx, time.Second) }()
-	// Registered after the database's cleanup, so it runs first: the mailer lets go of its
-	// connections before the database is dropped, even when serving fails (M5).
-	t.Cleanup(func() { cancel(); <-mailed })
-	serveUntilStopped(t, e, cfg)
-}
-
-// serveOptions are the checked settings shared by the browser-test and demo servers.
-type serveOptions struct {
-	addr, origin, secret string
+// ServeOptions are the checked settings shared by the browser-test and demo servers.
+type ServeOptions struct {
+	Addr, Origin, secret string
 	ttl                  time.Duration
 	// interrupted is armed before the database exists, so Ctrl+C during setup still ends
 	// the test normally and its cleanups drop the database (M5).
 	interrupted chan os.Signal
 }
 
-func serveConfig(t *testing.T, addr, origin, secret, ttlText string, ttl time.Duration) serveOptions {
+func ServeConfig(t *testing.T, addr, origin, secret, ttlText string, ttl time.Duration) ServeOptions {
 	t.Helper()
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil || host != "127.0.0.1" {
@@ -92,13 +60,13 @@ func serveConfig(t *testing.T, addr, origin, secret, ttlText string, ttl time.Du
 	interrupted := make(chan os.Signal, 1)
 	signal.Notify(interrupted, os.Interrupt)
 	t.Cleanup(func() { signal.Stop(interrupted) })
-	return serveOptions{addr: addr, origin: origin, secret: secret, ttl: ttl, interrupted: interrupted}
+	return ServeOptions{Addr: addr, Origin: origin, secret: secret, ttl: ttl, interrupted: interrupted}
 }
 
-// serveUntilStopped serves e's API on the loopback address until the shutdown call with the
+// ServeUntilStopped serves e's API on the loopback address until the shutdown call with the
 // secret, an interrupt (Ctrl+C) or the time limit, then returns so the test's cleanups drop
 // the database.
-func serveUntilStopped(t *testing.T, e *env, o serveOptions) {
+func ServeUntilStopped(t *testing.T, e *Env, o ServeOptions) {
 	t.Helper()
 	stop := make(chan struct{})
 	var once sync.Once
@@ -124,7 +92,7 @@ func serveUntilStopped(t *testing.T, e *env, o serveOptions) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		tok, err := insertInvitation(e, in.Email, in.DisplayName)
+		tok, err := InsertInvitation(e, in.Email, in.DisplayName)
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusConflict)
 			return
@@ -132,16 +100,16 @@ func serveUntilStopped(t *testing.T, e *env, o serveOptions) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{"token": tok})
 	})
-	mux.Handle("/", e.h)
+	mux.Handle("/", e.H)
 
-	ln, err := net.Listen("tcp", o.addr)
+	ln, err := net.Listen("tcp", o.Addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	served := make(chan error, 1)
 	go func() { served <- srv.Serve(ln) }()
-	t.Logf("serving the API on http://%s (origin %s)", o.addr, o.origin)
+	t.Logf("serving the API on http://%s (origin %s)", o.Addr, o.Origin)
 
 	select {
 	case <-stop:
@@ -162,17 +130,17 @@ func serveUntilStopped(t *testing.T, e *env, o serveOptions) {
 	}
 }
 
-// consoleSender is the demo's email provider: it prints a password reset email as its link
+// ConsoleSender is the demo's email provider: it prints a password reset email as its link
 // on the web origin, and any other email as its kind and recipient only (those screens do
 // not exist yet, so their links would lead nowhere).
-type consoleSender struct {
-	origin string
-	out    io.Writer
+type ConsoleSender struct {
+	Origin string
+	Out    io.Writer
 	mu     sync.Mutex
 	n      int
 }
 
-func (s *consoleSender) Send(_ context.Context, m email.Message) (email.Result, error) {
+func (s *ConsoleSender) Send(_ context.Context, m email.Message) (email.Result, error) {
 	if err := m.Validate(); err != nil {
 		return email.Result{}, err
 	}
@@ -182,18 +150,18 @@ func (s *consoleSender) Send(_ context.Context, m email.Message) (email.Result, 
 	line := fmt.Sprintf("%s for %s (no demo screen yet)", m.Template, m.To.Email)
 	switch m.Template {
 	case "password_reset":
-		line = fmt.Sprintf("password reset for %s: %s/reset-password#token=%s", m.To.Email, s.origin, url.QueryEscape(m.Data["token"]))
+		line = fmt.Sprintf("password reset for %s: %s/reset-password#token=%s", m.To.Email, s.Origin, url.QueryEscape(m.Data["token"]))
 	case "invitation", "first_admin_invitation", "second_admin_invitation":
-		line = fmt.Sprintf("invitation for %s: %s/invitation#token=%s", m.To.Email, s.origin, url.QueryEscape(m.Data["token"]))
+		line = fmt.Sprintf("invitation for %s: %s/invitation#token=%s", m.To.Email, s.Origin, url.QueryEscape(m.Data["token"]))
 	}
-	if _, err := fmt.Fprintf(s.out, "[demo email] %s\n", line); err != nil {
+	if _, err := fmt.Fprintf(s.Out, "[demo email] %s\n", line); err != nil {
 		return email.Result{}, err
 	}
 	return email.Result{ProviderMessageID: fmt.Sprintf("console-%d", s.n), Status: email.StatusAccepted}, nil
 }
 
-// unescapeFragment reads a token back from a printed link.
-func unescapeFragment(t *testing.T, s string) string {
+// UnescapeFragment reads a token back from a printed link.
+func UnescapeFragment(t *testing.T, s string) string {
 	t.Helper()
 	v, err := url.QueryUnescape(s)
 	if err != nil {
@@ -202,38 +170,61 @@ func unescapeFragment(t *testing.T, s string) string {
 	return v
 }
 
-const demoInviteeEmail = "chitra@tenant-a.example"
+const DemoInviteeEmail = "chitra@tenant-a.example"
 
-// demoInvite queues an invitation for a new Tenant A user, Chitra C, the way
+// DemoInvite queues an invitation for a new Tenant A user, Chitra C, the way
 // admin_issue_invitation does (invited user, invitation, encrypted outbox row), so the demo
 // prints a link to the acceptance screen. Synthetic data; the token leaves this process only
 // through the console mailer.
-func demoInvite(e *env) {
-	e.t.Helper()
-	tok, err := insertInvitation(e, demoInviteeEmail, "Chitra C")
+func DemoInvite(e *Env) {
+	e.T.Helper()
+	tok, err := InsertInvitation(e, DemoInviteeEmail, "Chitra C")
 	if err != nil {
-		e.t.Fatal(err)
+		e.T.Fatal(err)
 	}
-	e.exec(`INSERT INTO app.auth_email_outbox (tenant_id, user_id, kind, payload_ciphertext)
+	e.Exec(`INSERT INTO app.auth_email_outbox (tenant_id, user_id, kind, payload_ciphertext)
 	        SELECT $1, id, 'invitation', app.mailer_encrypt($3) FROM users WHERE tenant_id = $1 AND email = $2`,
-		tenantA, demoInviteeEmail, tok)
+		TenantA, DemoInviteeEmail, tok)
 }
 
-// insertInvitation creates an invited Tenant A user with a 7-day invitation from Asha A and
+// InsertInvitation creates an invited Tenant A user with a 7-day invitation from Asha A and
 // returns the raw token. Separate statements: the outbox trigger must see the invitation.
-func insertInvitation(e *env, email, name string) (string, error) {
+func InsertInvitation(e *Env, email, name string) (string, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
 	tok := hex.EncodeToString(b)
 	ctx := context.Background()
-	pool := e.d.Owner(e.t)
-	if _, err := pool.Exec(ctx, `INSERT INTO users (tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'invited')`, tenantA, email, name); err != nil {
+	pool := e.D.Owner(e.T)
+	if _, err := pool.Exec(ctx, `INSERT INTO users (tenant_id, email, display_name, status) VALUES ($1, $2, $3, 'invited')`, TenantA, email, name); err != nil {
 		return "", err
 	}
 	_, err := pool.Exec(ctx, `INSERT INTO invitations (tenant_id, user_id, token_hash, invited_by_user_id, expires_at)
 	        SELECT $1, id, app.token_hash($3), $4, now() + interval '7 days' FROM users WHERE tenant_id = $1 AND email = $2`,
-		tenantA, email, tok, userA1)
+		TenantA, email, tok, UserA1)
 	return tok, err
+}
+
+// MailerKey installs a fresh mailer key pair and returns the armored private key.
+func (e *Env) MailerKey() []byte {
+	e.T.Helper()
+	ent, err := openpgp.NewEntity("acube test", "", "", &packet.Config{Algorithm: packet.PubKeyAlgoRSA, RSABits: 2048})
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	armored := func(blockType string, write func(*bytes.Buffer) error) []byte {
+		var raw, out bytes.Buffer
+		if err := write(&raw); err != nil {
+			e.T.Fatal(err)
+		}
+		w, _ := armor.Encode(&out, blockType, nil)
+		_, _ = w.Write(raw.Bytes())
+		_ = w.Close()
+		return out.Bytes()
+	}
+	pub := armored(openpgp.PublicKeyType, func(b *bytes.Buffer) error { return ent.Serialize(b) })
+	priv := armored(openpgp.PrivateKeyType, func(b *bytes.Buffer) error { return ent.SerializePrivate(b, nil) })
+	e.Exec(`SELECT app.install_mailer_key('test-1', $1)`, string(pub))
+	return priv
 }

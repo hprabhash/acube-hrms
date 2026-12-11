@@ -1,0 +1,188 @@
+//go:build integration
+
+package serve_test
+
+import (
+	"bytes"
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/apitest"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/mailer"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/email"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/testdb"
+)
+
+// TestServeDemo serves the whole API for manual testing on this machine (pnpm demo, which
+// runs scripts/demo.mjs): a fresh copy of the synthetic test database, the fixture users
+// with a known password, and the real outbox mailer with a console sender, so reset and
+// invitation links appear in the terminal. It runs only when ACUBE_DEMO_API_ADDR is set,
+// listens on loopback only, and stops on Ctrl+C, on the launcher's shutdown call or after
+// ACUBE_DEMO_TTL (default 8 hours); the database is then dropped as after any test. Test
+// infrastructure only: none of this is compiled into the API.
+func TestServeDemo(t *testing.T) {
+	addr := os.Getenv("ACUBE_DEMO_API_ADDR")
+	if addr == "" {
+		t.Skip("ACUBE_DEMO_API_ADDR is not set")
+	}
+	cfg := apitest.ServeConfig(t, addr, os.Getenv("ACUBE_DEMO_ORIGIN"), os.Getenv("ACUBE_DEMO_SHUTDOWN_TOKEN"), os.Getenv("ACUBE_DEMO_TTL"), 8*time.Hour)
+	e := apitest.NewFor(t, cfg.Origin)
+	dec, err := mailer.NewPGPDecrypter(e.MailerKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	apitest.SeedDemo(e)
+	ctx, cancel := context.WithCancel(context.Background())
+	m := &mailer.Mailer{
+		Store:     mailer.NewPGStore(e.D.Pool(t, testdb.Mailer)),
+		Decrypter: dec,
+		Sender:    &apitest.ConsoleSender{Origin: cfg.Origin, Out: os.Stdout},
+		Log:       slog.New(slog.NewTextHandler(io.Discard, nil)),
+	}
+	apitest.DemoInvite(e)
+	mailed := make(chan struct{})
+	go func() { defer close(mailed); _ = m.Run(ctx, time.Second) }()
+	// Registered after the database's cleanup, so it runs first: the mailer lets go of its
+	// connections before the database is dropped, even when serving fails (M5).
+	t.Cleanup(func() { cancel(); <-mailed })
+	apitest.ServeUntilStopped(t, e, cfg)
+}
+
+// TestServeForBrowserTests serves the whole API, over a fresh test database with the
+// synthetic fixtures, for the web app's browser tests (apps/web/playwright.real-api.config.ts).
+// It runs only when ACUBE_E2E_API_ADDR is set, listens on loopback only, and stops when the
+// browser tests post to /__e2e/shutdown with the per-run secret in ACUBE_E2E_SHUTDOWN_TOKEN
+// (or on Ctrl+C, or after ACUBE_E2E_TTL, default 30 minutes), so the test database is
+// dropped as usual. Test infrastructure only.
+func TestServeForBrowserTests(t *testing.T) {
+	addr := os.Getenv("ACUBE_E2E_API_ADDR")
+	if addr == "" {
+		t.Skip("ACUBE_E2E_API_ADDR is not set")
+	}
+	o := apitest.ServeConfig(t, addr, os.Getenv("ACUBE_E2E_ORIGIN"), os.Getenv("ACUBE_E2E_SHUTDOWN_TOKEN"), os.Getenv("ACUBE_E2E_TTL"), 30*time.Minute)
+	e := apitest.NewFor(t, o.Origin)
+	e.MailerKey() // reset requests queue their email
+	apitest.SeedBrowser(e)
+	apitest.ServeUntilStopped(t, e, o)
+}
+
+// The demo data loads into a fresh database (the demo would fail to start otherwise), and
+// Asha sees her branch's published holidays.
+func TestSeedDemo(t *testing.T) {
+	e := apitest.New(t)
+	apitest.SeedDemo(e)
+	apitest.SeedBrowser(e)
+	s := e.SignIn("asha@tenant-a.example")
+	got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/holidays?year=2026", s, nil), 200, "my holidays")
+	if !strings.Contains(got, "Pongal") || !strings.Contains(got, "Christmas") {
+		t.Fatal(got)
+	}
+	if n := e.Count(`SELECT count(*) FROM branches WHERE tenant_id = $1`, apitest.TenantA); n != 4 {
+		t.Fatalf("%d branches", n)
+	}
+}
+
+func TestDemoConsoleSender(t *testing.T) {
+	var out bytes.Buffer
+	s := &apitest.ConsoleSender{Origin: "http://localhost:3000", Out: &out}
+	msg := email.Message{
+		IdempotencyKey: "outbox:1",
+		To:             email.Address{Email: "asha@tenant-a.example"},
+		Template:       "password_reset",
+		Locale:         "en",
+		Data:           map[string]string{"token": "ab+/=c"},
+	}
+	r, err := s.Send(context.Background(), msg)
+	if err != nil || r.Status != email.StatusAccepted || r.ProviderMessageID == "" {
+		t.Fatalf("send: %+v %v", r, err)
+	}
+	if want := "password reset for asha@tenant-a.example: http://localhost:3000/reset-password#token=ab%2B%2F%3Dc\n"; !strings.HasSuffix(out.String(), want) {
+		t.Fatalf("printed %q, want it to end with %q", out.String(), want)
+	}
+	// Every invitation kind links to the acceptance screen (W9).
+	for _, kind := range []string{"invitation", "first_admin_invitation", "second_admin_invitation"} {
+		out.Reset()
+		msg.Template, msg.Data = email.TemplateID(kind), map[string]string{"token": "inv+1"}
+		if _, err := s.Send(context.Background(), msg); err != nil {
+			t.Fatal(err)
+		}
+		if want := "invitation for asha@tenant-a.example: http://localhost:3000/invitation#token=inv%2B1\n"; !strings.HasSuffix(out.String(), want) {
+			t.Fatalf("%s: printed %q", kind, out.String())
+		}
+	}
+	// Kinds with no screen yet name the kind and recipient only, never the data.
+	out.Reset()
+	msg.Template, msg.Data = "email_confirmation", map[string]string{"token": "secret-confirm"}
+	if _, err := s.Send(context.Background(), msg); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "email_confirmation for asha@tenant-a.example") || strings.Contains(got, "secret-confirm") {
+		t.Fatalf("printed %q", got)
+	}
+	// An invalid message is refused, as a real provider would.
+	msg.To.Email = ""
+	if _, err := s.Send(context.Background(), msg); err == nil {
+		t.Fatal("an invalid message was accepted")
+	}
+}
+
+// mailOnce runs the real outbox mailer once with the console sender.
+func mailOnce(t *testing.T, e *apitest.Env, key []byte) string {
+	t.Helper()
+	dec, err := mailer.NewPGPDecrypter(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	m := &mailer.Mailer{
+		Store:     mailer.NewPGStore(e.D.Pool(t, testdb.Mailer)),
+		Decrypter: dec,
+		Sender:    &apitest.ConsoleSender{Origin: apitest.Origin, Out: &out},
+		Log:       slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+	}
+	if worked, err := m.RunOnce(t.Context()); !worked || err != nil {
+		t.Fatalf("mailer: %v %v", worked, err)
+	}
+	return out.String()
+}
+
+// The demo's mail path end to end: a reset request is queued encrypted, the real mailer
+// decrypts it with the demo's private key, the console prints the link, and the printed
+// link sets a new password.
+func TestDemoResetLinkWorks(t *testing.T) {
+	e := apitest.New(t)
+	key := e.MailerKey()
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/auth/password-reset", apitest.Session{}, map[string]any{"identifier": "ATS-000001"}), 202, "reset request")
+	out := mailOnce(t, e, key)
+	link := regexp.MustCompile(regexp.QuoteMeta(apitest.Origin) + `/reset-password#token=(\S+)`).FindStringSubmatch(out)
+	if link == nil {
+		t.Fatalf("no reset link printed: %q", out)
+	}
+	tok := apitest.UnescapeFragment(t, link[1])
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/auth/password-reset/confirm", apitest.Session{}, map[string]any{"token": tok, "newPassword": "Fresh-Demo-Password-42"}), 204, "confirm")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/auth/sign-in", apitest.Session{}, map[string]any{"identifier": "ATS-000001", "password": "Fresh-Demo-Password-42"}), 200, "sign in")
+}
+
+// The demo queues one invitation (Chitra C) through the outbox; the printed link accepts it.
+func TestDemoInvitationLinkWorks(t *testing.T) {
+	e := apitest.New(t)
+	key := e.MailerKey()
+	apitest.DemoInvite(e)
+	out := mailOnce(t, e, key)
+	link := regexp.MustCompile(`invitation for ` + regexp.QuoteMeta(apitest.DemoInviteeEmail) + `: ` + regexp.QuoteMeta(apitest.Origin) + `/invitation#token=(\S+)`).FindStringSubmatch(out)
+	if link == nil {
+		t.Fatalf("no invitation link printed: %q", out)
+	}
+	tok := apitest.UnescapeFragment(t, link[1])
+	if b := apitest.Status(t, e.Do(http.MethodPost, "/api/v1/auth/invitations/inspect", apitest.Session{}, map[string]any{"token": tok}), 200, "inspect"); !strings.Contains(b, "Chitra C") {
+		t.Fatal(b)
+	}
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/auth/invitations/accept", apitest.Session{}, map[string]any{"token": tok, "newPassword": "Chitra-First-Password-3"}), 200, "accept")
+}

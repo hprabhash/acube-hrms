@@ -1,0 +1,113 @@
+// Package module holds what every module handler package shares: running an operation
+// bound to the caller's session, permission checks, translating database refusals into
+// problems, and the ETag (record version) format.
+package module
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
+)
+
+// Base is embedded by every module's Handlers.
+type Base struct {
+	Auth *authn.Handlers
+}
+
+// Read runs fn bound to the caller's session in a read-only transaction (standard-read limit).
+func (m Base) Read(ctx context.Context, fn func(context.Context, db.Tx, db.Binding) error) error {
+	return m.Auth.Session(ctx, db.Read, ratelimit.StandardRead, fn)
+}
+
+// Write runs fn bound to the caller's session in a read-write transaction, after the CSRF
+// check (standard-write limit). Database refusals are translated (Translate).
+func (m Base) Write(ctx context.Context, fn func(context.Context, db.Tx, db.Binding) error) error {
+	return Translate(m.Auth.Session(ctx, db.Write, ratelimit.StandardWrite, fn))
+}
+
+// Need refuses with 403 unless the bound user may use code now.
+func Need(ctx context.Context, tx db.Tx, code string) error {
+	ok, err := db.HasPermission(ctx, tx, code)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return authn.Refuse(httpx.Forbidden())
+	}
+	return nil
+}
+
+// Refuse answers with p.
+func Refuse(p httpx.Problem) error { return authn.Refuse(p) }
+
+// NotFound answers 404.
+func NotFound() error { return authn.Refuse(httpx.NotFound()) }
+
+// Conflict answers 409 with a code.
+func Conflict(code, title string) error { return authn.Refuse(httpx.Conflict(code, title)) }
+
+// Invalid answers 422 for one field.
+func Invalid(pointer, code, message string) error {
+	return authn.Refuse(httpx.Validation(httpx.FieldError{Pointer: pointer, Code: code, Message: message}))
+}
+
+// Translate turns the database's refusals into problems: a function's ACB04 is 404 (a row
+// outside the company looks absent; permission is checked first with Need), ACB06 is 412,
+// 22023 is 422, a duplicate is 409, and a row-level security refusal is 403.
+func Translate(err error) error {
+	switch db.SQLState(err) {
+	case "":
+		return err
+	case db.StateNotPermitted:
+		return NotFound()
+	case db.StateStale:
+		return authn.Refuse(httpx.StaleVersion())
+	case db.StateInvalid, db.StateCheck:
+		return authn.Refuse(httpx.Validation(httpx.FieldError{Pointer: "", Code: "invalid", Message: "Check the values and try again."}))
+	case db.StateUnique:
+		return Conflict("duplicate", "Already exists")
+	case db.StateForeignKey:
+		return Invalid("", "not_found", "A referenced record does not exist.")
+	case db.StateRLS:
+		return authn.Refuse(httpx.Forbidden())
+	}
+	return err
+}
+
+// Respond splits an operation's error: a refusal becomes the problem to write.
+func Respond(ctx context.Context, err error) (Problem, bool, error) {
+	if r, p, ok := authn.Refusal(ctx, err); ok {
+		return Problem{R: r, P: p}, true, nil
+	}
+	return Problem{}, false, err
+}
+
+// ETag is a record's version: its updated_at in microseconds, quoted (strong).
+func ETag(t time.Time) string { return `"` + strconv.FormatInt(t.UnixMicro(), 10) + `"` }
+
+// Version reads an If-Match value written by ETag. A malformed one is stale (412).
+func Version(ifMatch string) (time.Time, error) {
+	s := strings.TrimPrefix(strings.TrimSpace(ifMatch), "W/")
+	n, err := strconv.ParseInt(strings.Trim(s, `"`), 10, 64)
+	if err != nil || n <= 0 {
+		return time.Time{}, authn.Refuse(httpx.StaleVersion())
+	}
+	return time.UnixMicro(n).UTC(), nil
+}
+
+// ErrStale is returned by an optimistic update that matched no row of the right version.
+var ErrStale = errors.New("module: stale")
+
+// Ptr returns a pointer to v.
+func Ptr[T any](v T) *T { return &v }
+
+// Location is the path of a created record.
+func Location(format string, args ...any) *string { return Ptr(fmt.Sprintf("/api/v1"+format, args...)) }

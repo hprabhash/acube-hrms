@@ -1,0 +1,159 @@
+"use client";
+// One add/edit dialog for organization records (branches, departments, designations):
+// fields are described, values are kept as text, and the API's refusals land on the field
+// they name or in the dialog's message.
+import { useEffect, useState } from "react";
+import { FormDialog, SelectField, TextField } from "@/components/app/kit";
+import { fieldMessage } from "@/components/app/use-load";
+import { failMessage, type Result } from "@/lib/api-result";
+
+export type FieldSpec = {
+  name: string;
+  label: string;
+  kind?: "text" | "select";
+  options?: { value: string; label: string }[];
+  required?: boolean;
+  maxLength?: number;
+  hint?: string;
+  /** Upper-case as typed (codes). */
+  upper?: boolean;
+  /** Shown when adding only (codes cannot change). */
+  createOnly?: boolean;
+  /** The input's type, such as "date". */
+  inputType?: string;
+};
+
+export type Values = Record<string, string>;
+
+const CONFLICTS: Record<string, string> = {
+  duplicate_code: "Another branch already uses this code.",
+  duplicate_name: "This name is already in use.",
+  duplicate: "This conflicts with an existing record.",
+  date_taken: "This date already has a holiday.",
+};
+
+export function RecordEditor<T>({
+  open,
+  onOpenChange,
+  title,
+  submitLabel,
+  fields,
+  initial,
+  editing,
+  conflictField,
+  save,
+  onSaved,
+  conflictMessages = {},
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  submitLabel: string;
+  fields: FieldSpec[];
+  initial: Values;
+  editing: boolean;
+  /** The field a 409 belongs to (the unique one). */
+  conflictField: string;
+  save: (values: Values) => Promise<Result<T>>;
+  onSaved: (saved: T) => void;
+  /** Messages for conflicts that belong to the whole record, by code. */
+  conflictMessages?: Record<string, string>;
+}) {
+  const [values, setValues] = useState<Values>(initial);
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setValues(initial);
+      setErrors({});
+      setProblem(null);
+    }
+    // The initial values are read when the dialog opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const shown = fields.filter((f) => !(editing && f.createOnly));
+
+  async function submit() {
+    const missing: Record<string, string | undefined> = {};
+    for (const f of shown) {
+      if (f.required && !values[f.name]?.trim()) missing[f.name] = `Enter ${f.label.toLowerCase()}.`;
+    }
+    setErrors(missing);
+    setProblem(null);
+    if (Object.values(missing).some(Boolean)) return;
+    setBusy(true);
+    const r = await save(values);
+    setBusy(false);
+    if (r.kind === "ok") {
+      onSaved(r.data);
+      onOpenChange(false);
+      return;
+    }
+    if (r.kind === "signed_out") {
+      window.location.assign("/sign-in");
+      return;
+    }
+    if (r.kind === "conflict") {
+      const known = CONFLICTS[r.code ?? ""];
+      if (known || r.code === undefined) setErrors({ [conflictField]: known ?? CONFLICTS.duplicate });
+      else setProblem(conflictMessages[r.code] ?? CONFLICTS.duplicate!);
+      return;
+    }
+    if (r.kind === "invalid") {
+      const next: Record<string, string | undefined> = {};
+      let placed = false;
+      for (const f of shown) {
+        const code = r.fields[f.name];
+        if (code) {
+          next[f.name] = fieldMessage(code, f.label);
+          placed = true;
+        }
+      }
+      setErrors(next);
+      if (!placed) setProblem(failMessage(r));
+      return;
+    }
+    setProblem(failMessage(r));
+  }
+
+  return (
+    <FormDialog open={open} onOpenChange={onOpenChange} title={title} submitLabel={submitLabel} busy={busy} problem={problem} onSubmit={submit}>
+      {shown.map((f) =>
+        f.kind === "select" ? (
+          <SelectField
+            key={f.name}
+            label={f.label}
+            hint={f.hint}
+            error={errors[f.name]}
+            options={f.options ?? []}
+            value={values[f.name] ?? ""}
+            onChange={(e) => setValues({ ...values, [f.name]: e.target.value })}
+          />
+        ) : (
+          <TextField
+            key={f.name}
+            label={f.label}
+            hint={f.hint}
+            error={errors[f.name]}
+            maxLength={f.maxLength}
+            required={f.required}
+            type={f.inputType ?? "text"}
+            autoComplete="off"
+            value={values[f.name] ?? ""}
+            onChange={(e) => setValues({ ...values, [f.name]: f.upper ? e.target.value.toUpperCase() : e.target.value })}
+          />
+        ),
+      )}
+    </FormDialog>
+  );
+}
+
+/** Text for an optional field: empty becomes null when editing, absent when adding. */
+export function optional(v: string | undefined, editing: boolean): string | null | undefined {
+  const t = v?.trim() ?? "";
+  if (t) return t;
+  return editing ? null : undefined;
+}

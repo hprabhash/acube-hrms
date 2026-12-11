@@ -1929,6 +1929,7 @@ export type components = {
             readonly name: string;
             readonly state: string | null;
             readonly status: components["schemas"]["ActiveStatus"];
+            readonly version: components["schemas"]["Version"];
         };
         readonly BranchCreate: {
             readonly city?: string;
@@ -1981,6 +1982,7 @@ export type components = {
             /** Format: uuid */
             readonly parentDepartmentId: string | null;
             readonly status: components["schemas"]["ActiveStatus"];
+            readonly version: components["schemas"]["Version"];
         };
         readonly DepartmentCreate: {
             /** @description Unique within the organization, ignoring case. */
@@ -2002,6 +2004,7 @@ export type components = {
             readonly id: string;
             readonly name: string;
             readonly status: components["schemas"]["ActiveStatus"];
+            readonly version: components["schemas"]["Version"];
         };
         readonly DesignationCreate: {
             readonly name: string;
@@ -2799,6 +2802,8 @@ export type components = {
         readonly UserRoleList: {
             readonly data: readonly components["schemas"]["UserRole"][];
         };
+        /** @description The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list. */
+        readonly Version: string;
     };
     responses: {
         /** @description The request conflicts with the current state (for example a duplicate code or an overlapping period). */
@@ -3820,7 +3825,8 @@ export interface operations {
                      *           "name": "Head office A",
                      *           "city": null,
                      *           "state": null,
-                     *           "status": "active"
+                     *           "status": "active",
+                     *           "version": "\"1796962900529416\""
                      *         }
                      *       ]
                      *     }
@@ -3872,7 +3878,8 @@ export interface operations {
                      *       "name": "Head office A",
                      *       "city": null,
                      *       "state": null,
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1796962900529416\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Branch"];
@@ -3924,7 +3931,8 @@ export interface operations {
                      *       "name": "Head office A",
                      *       "city": null,
                      *       "state": null,
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1796962900529416\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Branch"];
@@ -4114,7 +4122,8 @@ export interface operations {
                      *           "id": "00000000-0000-7000-8000-0000000000a3",
                      *           "name": "Engineering",
                      *           "parentDepartmentId": null,
-                     *           "status": "active"
+                     *           "status": "active",
+                     *           "version": "\"1796962900529417\""
                      *         }
                      *       ]
                      *     }
@@ -4163,7 +4172,8 @@ export interface operations {
                      *       "id": "00000000-0000-7000-8000-0000000000a3",
                      *       "name": "Engineering",
                      *       "parentDepartmentId": null,
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1796962900529417\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Department"];
@@ -4213,7 +4223,8 @@ export interface operations {
                      *       "id": "00000000-0000-7000-8000-0000000000a3",
                      *       "name": "Engineering",
                      *       "parentDepartmentId": null,
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1796962900529417\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Department"];
@@ -4252,7 +4263,8 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000a4",
                      *           "name": "Engineer",
-                     *           "status": "active"
+                     *           "status": "active",
+                     *           "version": "\"1796962900529418\""
                      *         }
                      *       ]
                      *     }
@@ -4300,7 +4312,8 @@ export interface operations {
                      * @example {
                      *       "id": "00000000-0000-7000-8000-0000000000a4",
                      *       "name": "Engineer",
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1796962900529418\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Designation"];
@@ -4349,7 +4362,8 @@ export interface operations {
                      * @example {
                      *       "id": "00000000-0000-7000-8000-0000000000a4",
                      *       "name": "Engineer",
-                     *       "status": "active"
+                     *       "status": "active",
+                     *       "version": "\"1796962900529418\""
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Designation"];

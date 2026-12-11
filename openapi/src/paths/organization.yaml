@@ -80,15 +80,18 @@ _branchA: &branchA
   city: null
   state: null
   status: active
+  version: '"1796962900529416"'
 _departmentA: &departmentA
   id: 00000000-0000-7000-8000-0000000000a3
   name: Engineering
   parentDepartmentId: null
   status: active
+  version: '"1796962900529417"'
 _designationA: &designationA
   id: 00000000-0000-7000-8000-0000000000a4
   name: Engineer
   status: active
+  version: '"1796962900529418"'
 _calendarA: &calendarA
   id: 00000000-0000-7000-8000-0000000000c5
   branch: null

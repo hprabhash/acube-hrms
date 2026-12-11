@@ -162,16 +162,35 @@ export const MENU: MenuSection[] = [
   },
 ];
 
+/**
+ * The routes that have a page today. An item stays hidden until its page exists: a link to
+ * a missing page is a dead end, and the router's prefetch of one held a browser connection
+ * without an answer, so enough of them stalled the page's own API calls (KL-69). Add a
+ * route here with its page.
+ */
+export const BUILT_ROUTES: ReadonlySet<string> = new Set([
+  "/",
+  "/holidays",
+  "/me/profile",
+  "/organisation/structure",
+  "/organisation/holidays",
+  "/admin/settings",
+]);
+
+/** Every designed route, for checking the permission rules over the whole menu. */
+export const ALL_ROUTES: ReadonlySet<string> = new Set(MENU.flatMap((s) => s.items.map((i) => i.href)));
+
 /** The menu for a user's effective grants: sections in order, empty ones dropped. */
 export function buildMenu(
   grants: readonly Schemas["PermissionGrant"][],
+  built: ReadonlySet<string> = BUILT_ROUTES,
 ): MenuSection[] {
   const codes = new Set(grants.map((g) => g.code));
   const seen = new Set<string>();
   const out: MenuSection[] = [];
   for (const section of MENU) {
     const items = section.items.filter((i) => {
-      if (seen.has(i.href)) return false;
+      if (seen.has(i.href) || !built.has(i.href)) return false;
       const allowed = !i.anyOf || i.anyOf.some((c) => codes.has(c));
       if (allowed) seen.add(i.href);
       return allowed;

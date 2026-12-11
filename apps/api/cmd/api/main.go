@@ -32,6 +32,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
 )
 
 const (
@@ -201,7 +202,7 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 			return errors.Join(app.Ping(ctx), auth.Ping(ctx), platform.Ping(ctx))
 		},
 		// Modules mount their routes here as they are built; unserved operations answer 404.
-		API: api.Routes(handlers, spec, log),
+		API: api.Routes(serve.New(handlers), spec, log),
 	})
 	log.Info("listening", "addr", ln.Addr().String())
 	err = server.Run(ctx, srv, ln, shutdownGrace)

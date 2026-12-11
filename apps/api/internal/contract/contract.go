@@ -117,7 +117,8 @@ func (c *Contract) BodyMiddleware(next http.Handler) http.Handler {
 			return
 		}
 		r.Body = &validatedBody{Reader: bytes.NewReader(raw), value: value}
-		next.ServeHTTP(w, r)
+		// Which fields were sent, so a PATCH can tell null (clear) from absent (keep).
+		next.ServeHTTP(w, r.WithContext(httpx.WithBodyKeys(r.Context(), value)))
 	})
 }
 

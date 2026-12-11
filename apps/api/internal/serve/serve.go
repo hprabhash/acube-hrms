@@ -1,0 +1,31 @@
+// Package serve composes the module handlers into the one strict server the contract
+// routes call. Identity (authn) also carries the session machinery and api.Unserved, so an
+// operation no module implements still answers 404 unserved.
+package serve
+
+import (
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
+)
+
+// Aliases name the embedded fields; each module's type is called Handlers.
+type (
+	Identity     = authn.Handlers
+	Organization = org.Handlers
+)
+
+// API is every served operation.
+type API struct {
+	*Identity
+	*Organization
+}
+
+var _ api.StrictServerInterface = (*API)(nil)
+
+// New builds the API on the identity handlers' database, signer, limiter and keys.
+func New(a *authn.Handlers) *API {
+	base := module.Base{Auth: a}
+	return &API{Identity: a, Organization: &org.Handlers{Base: base}}
+}

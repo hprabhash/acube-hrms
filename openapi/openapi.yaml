@@ -1473,6 +1473,7 @@ paths:
                     city: null
                     state: null
                     status: active
+                    version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1530,6 +1531,7 @@ paths:
                 city: null
                 state: null
                 status: active
+                version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1596,6 +1598,7 @@ paths:
                 city: null
                 state: null
                 status: active
+                version: '"1796962900529416"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1645,6 +1648,7 @@ paths:
                     name: Engineering
                     parentDepartmentId: null
                     status: active
+                    version: '"1796962900529417"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1699,6 +1703,7 @@ paths:
                 name: Engineering
                 parentDepartmentId: null
                 status: active
+                version: '"1796962900529417"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1763,6 +1768,7 @@ paths:
                 name: Engineering
                 parentDepartmentId: null
                 status: active
+                version: '"1796962900529417"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1811,6 +1817,7 @@ paths:
                   - id: 00000000-0000-7000-8000-0000000000a4
                     name: Engineer
                     status: active
+                    version: '"1796962900529418"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1864,6 +1871,7 @@ paths:
                 id: 00000000-0000-7000-8000-0000000000a4
                 name: Engineer
                 status: active
+                version: '"1796962900529418"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1927,6 +1935,7 @@ paths:
                 id: 00000000-0000-7000-8000-0000000000a4
                 name: Engineer
                 status: active
+                version: '"1796962900529418"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -6598,6 +6607,10 @@ components:
     OrgCode:
       type: string
       pattern: ^[A-Z0-9][A-Z0-9_-]{0,19}$
+    Version:
+      type: string
+      maxLength: 100
+      description: The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
     Branch:
       type: object
       required:
@@ -6607,6 +6620,7 @@ components:
         - city
         - state
         - status
+        - version
       properties:
         id:
           type: string
@@ -6625,6 +6639,8 @@ components:
             - "null"
         status:
           $ref: "#/components/schemas/ActiveStatus"
+        version:
+          $ref: "#/components/schemas/Version"
     BranchList:
       type: object
       required:
@@ -6681,6 +6697,7 @@ components:
         - name
         - parentDepartmentId
         - status
+        - version
       properties:
         id:
           type: string
@@ -6694,6 +6711,8 @@ components:
           format: uuid
         status:
           $ref: "#/components/schemas/ActiveStatus"
+        version:
+          $ref: "#/components/schemas/Version"
     DepartmentList:
       type: object
       required:
@@ -6739,6 +6758,7 @@ components:
         - id
         - name
         - status
+        - version
       properties:
         id:
           type: string
@@ -6747,6 +6767,8 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/ActiveStatus"
+        version:
+          $ref: "#/components/schemas/Version"
     DesignationList:
       type: object
       required:

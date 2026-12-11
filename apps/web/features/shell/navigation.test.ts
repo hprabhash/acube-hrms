@@ -4,13 +4,15 @@
 // call checks again (Session.permissions, RBAC-004).
 import { describe, expect, it } from "vitest";
 import type { Schemas } from "@acube/api-client";
-import { buildMenu, MENU } from "./navigation";
+import { ALL_ROUTES, buildMenu, MENU } from "./navigation";
 
 type Grant = Schemas["PermissionGrant"];
 const grant = (code: string): Grant =>
   ({ code, scope: "all", branchIds: [] }) as Grant;
+// The permission rules are checked over the whole designed menu; which pages exist yet
+// is a separate filter, tested below.
 const shape = (codes: string[]) =>
-  buildMenu(codes.map(grant)).map((s) => [s.id, s.items.map((i) => i.id)]);
+  buildMenu(codes.map(grant), ALL_ROUTES).map((s) => [s.id, s.items.map((i) => i.id)]);
 
 describe("buildMenu", () => {
   it("gives every user the employee portal, dashboard first", () => {
@@ -58,7 +60,7 @@ describe("buildMenu", () => {
       scope: "branch",
       branchIds: ["0190a0a0-0000-7000-8000-000000000001"],
     } as Grant;
-    expect(buildMenu([g]).map((s) => s.id)).toContain("people");
+    expect(buildMenu([g], ALL_ROUTES).map((s) => s.id)).toContain("people");
   });
 
   it("ignores codes it does not know", () => {
@@ -97,5 +99,15 @@ describe("buildMenu", () => {
     for (const i of items)
       for (const c of i.anyOf ?? []) expect(catalogue.has(c), c).toBe(true);
     expect(new Set(items.map((i) => i.icon)).size).toBe(items.length);
+  });
+
+  it("links only to pages that exist, so no link leads to a missing page (KL-69)", () => {
+    const every = MENU.flatMap((s) => s.items.flatMap((i) => i.anyOf ?? [])).map(grant);
+    const hrefs = buildMenu(every, new Set(["/", "/admin/settings"])).flatMap((s) => s.items.map((i) => i.href));
+    expect(hrefs).toEqual(["/", "/admin/settings"]);
+    // The default is the routes built today.
+    const built = buildMenu(every).flatMap((s) => s.items.map((i) => i.href));
+    expect(built).not.toContain("/me/projects");
+    expect(built).toContain("/organisation/structure");
   });
 });

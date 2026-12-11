@@ -1,0 +1,39 @@
+package db
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// SQL states the module handlers translate into problems.
+const (
+	StateNotPermitted = "ACB04" // refused by a database function, or a row outside the company
+	StateStale        = "ACB06" // the record changed since it was read (If-Match)
+	StateInvalid      = "22023" // a value a database function refuses
+	StateUnique       = "23505" // a duplicate (name, code)
+	StateCheck        = "23514" // a table constraint
+	StateForeignKey   = "23503" // a reference to a missing or foreign row
+	StateRLS          = "42501" // row-level security or privilege refusal
+)
+
+// SQLState is the PostgreSQL error code in err, or "".
+func SQLState(err error) string {
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) {
+		return pe.Code
+	}
+	return ""
+}
+
+// HasPermission reports whether the bound user may use the permission code now
+// (app.current_user_has_permission: grants, branch scope aside, and the 11.5 two-step rule).
+func HasPermission(ctx context.Context, tx Tx, code string) (bool, error) {
+	var ok bool
+	if err := tx.QueryRow(ctx, `SELECT app.current_user_has_permission($1)`, code).Scan(&ok); err != nil {
+		return false, fmt.Errorf("db: permission %s: %w", code, err)
+	}
+	return ok, nil
+}

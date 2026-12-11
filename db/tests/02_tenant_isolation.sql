@@ -3,6 +3,15 @@
 -- writes into another tenant.
 -- Fixtures are loaded and committed by db/scripts/test.sh into this file's own database copy.
 
+-- The fixture user a1 manages the structure here, so writes reach the tenant check itself
+-- (since 00017 a user without organization.structure.manage cannot write departments: db/tests/47).
+INSERT INTO roles (id, tenant_id, key, name, is_system, requires_two_step) VALUES
+  ('00000000-0000-7000-8000-000000000a65', '00000000-0000-7000-8000-00000000000a', 'structure', 'Structure', false, false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000a65', 'organization.structure.manage', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a1', '00000000-0000-7000-8000-000000000a65', true, '00000000-0000-7000-8000-0000000000a1');
+
 -- Not bound: nothing is visible.
 SET ROLE acube_app;
 SELECT pg_temp.assert_eq((SELECT count(*) FROM users), 0::bigint, 'users visible without a binding');
@@ -31,7 +40,8 @@ SELECT pg_temp.assert_fails(
 -- directly writable by acube_app at all since G1R-F1: db/tests/14.)
 SELECT pg_temp.assert_fails($$UPDATE employees SET first_name = 'Changed' WHERE id = '00000000-0000-7000-8000-0000000000b5'$$, '42501', 'direct employee update');
 UPDATE departments SET name = 'Changed' WHERE id = '00000000-0000-7000-8000-0000000000b3';
-DELETE FROM departments WHERE id = '00000000-0000-7000-8000-0000000000b3';
+-- Departments are deactivated, never deleted (00017).
+SELECT pg_temp.assert_fails($$DELETE FROM departments WHERE id = '00000000-0000-7000-8000-0000000000b3'$$, '42501', 'direct department delete');
 
 -- Reads and writes in the own company work.
 INSERT INTO departments (tenant_id, name) VALUES ('00000000-0000-7000-8000-00000000000a', 'Finance');

@@ -40,10 +40,12 @@ test("an employee sees the employee portal only", async ({ page }, info) => {
     fullPage: true,
   });
   const nav = await openMenu(page);
-  for (const label of ["Dashboard", "My projects", "Holidays", "My profile"])
+  for (const label of ["Dashboard", "Holidays", "My profile"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
+  // Items whose page is not built yet stay hidden (KL-69).
+  await expect(nav.getByRole("link", { name: "My projects" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Dashboard" })).toHaveAttribute(
     "aria-current",
     "page",
@@ -65,27 +67,17 @@ test("an administrator's menu is the union of their grants", async ({
   await signIn(page, "e2e-admin");
   await page.goto("/");
   const nav = await openMenu(page);
-  for (const label of [
-    "Team",
-    "People",
-    "Organisation",
-    "Insights",
-    "Administration",
-  ])
+  for (const label of ["Organisation", "Administration"])
     await expect(nav.getByText(label, { exact: true })).toBeVisible();
-  for (const label of [
-    "Approvals",
-    "Projects",
-    "Employees",
-    "Branches & departments",
-    "Holiday calendar",
-    "Audit log",
-    "Users & roles",
-    "Settings",
-  ])
+  for (const label of ["Branches & departments", "Holiday calendar", "Settings"])
     await expect(
       nav.getByRole("link", { name: label, exact: true }),
     ).toBeVisible();
+  // Granted, but their pages are not built yet, so hidden until they are (KL-69).
+  for (const label of ["Approvals", "Projects", "Employees", "Audit log", "Users & roles"])
+    await expect(
+      nav.getByRole("link", { name: label, exact: true }),
+    ).toHaveCount(0);
   await page.screenshot({
     path: `${EVIDENCE}/${info.project.name}-admin${isNarrow(page) ? "-menu" : ""}.png`,
   });

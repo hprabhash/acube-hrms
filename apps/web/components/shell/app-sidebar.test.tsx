@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@/components/ui/sidebar";
-import { buildMenu } from "@/features/shell/navigation";
+import { ALL_ROUTES, buildMenu } from "@/features/shell/navigation";
 import { axeViolations } from "@/test/axe";
 import { AppSidebar, isActive } from "./app-sidebar";
 import { initials } from "./user-menu";
@@ -37,7 +37,7 @@ const renderSidebar = (codes: string[]) =>
   render(
     <SidebarProvider>
       <AppSidebar
-        menu={buildMenu(grants(codes))}
+        menu={buildMenu(grants(codes), ALL_ROUTES)}
         user={user}
         organization="ATS Technologies"
         csrfToken="csrf-1"

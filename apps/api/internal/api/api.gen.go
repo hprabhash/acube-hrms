@@ -868,6 +868,9 @@ type Branch struct {
 	Name   string             `json:"name"`
 	State  *string            `json:"state"`
 	Status ActiveStatus       `json:"status"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
 }
 
 // BranchCreate defines model for BranchCreate.
@@ -941,6 +944,9 @@ type Department struct {
 	Name               string              `json:"name"`
 	ParentDepartmentId *openapi_types.UUID `json:"parentDepartmentId"`
 	Status             ActiveStatus        `json:"status"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
 }
 
 // DepartmentCreate defines model for DepartmentCreate.
@@ -967,6 +973,9 @@ type Designation struct {
 	Id     openapi_types.UUID `json:"id"`
 	Name   string             `json:"name"`
 	Status ActiveStatus       `json:"status"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
 }
 
 // DesignationCreate defines model for DesignationCreate.
@@ -1910,6 +1919,9 @@ type UserRoleCreate struct {
 type UserRoleList struct {
 	Data []UserRole `json:"data"`
 }
+
+// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+type Version = string
 
 // Cursor defines model for Cursor.
 type Cursor = string

@@ -42,7 +42,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: "go test -tags integration -count=1 -timeout 0 -run ^TestServeForBrowserTests$ ./internal/authn",
+      command: "go test -tags integration -count=1 -timeout 0 -run ^TestServeForBrowserTests$ ./internal/serve",
       cwd: "../api",
       url: `${API_ORIGIN}/healthz/live`,
       env: {

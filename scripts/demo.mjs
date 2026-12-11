@@ -30,7 +30,7 @@ const secret = process.env.DEMO_SHUTDOWN_TOKEN ?? randomBytes(24).toString("hex"
 const windows = process.platform === "win32";
 
 // The fixture users (db/tests/_fixtures.sql) and the password the test
-// environment gives them (apps/api/internal/authn/signin_integration_test.go).
+// environment gives them (apps/api/internal/apitest/apitest.go).
 const PASSWORD = "Correct-Horse-Battery-9";
 
 const children = [];
@@ -149,7 +149,7 @@ log("starting the API over a fresh synthetic database…");
 start(
   "api",
   "go",
-  ["test", "-tags", "integration", "-count=1", "-timeout", "0", "-v", "-run", "^TestServeDemo$", "./internal/authn"],
+  ["test", "-tags", "integration", "-count=1", "-timeout", "0", "-v", "-run", "^TestServeDemo$", "./internal/serve"],
   {
     cwd: path.join(root, "apps", "api"),
     env: {
