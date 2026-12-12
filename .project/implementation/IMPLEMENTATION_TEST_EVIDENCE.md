@@ -843,3 +843,10 @@ P09 review fixes (CX-P09-3):
 | Types and lint | `tsc --noEmit`; `eslint --max-warnings 0 .` | clean (lint checks no TypeScript: KL-102) |
 | Layout and accessibility | `npx playwright test e2e/payroll-setup-pages.spec.ts --workers=2` | 12 of 12 (2 journeys × 3 sizes × 2 themes). The first run failed on a real label-in-name defect on the revise button and a test's ambiguous text match; both fixed. A screenshot review found the double highlight in the sidebar and a long structure name overflowing its card; both fixed. `payroll-pages.spec.ts` still 12 of 12 with the new fixtures |
 | Not run | real-API end-to-end journey for payroll | pending: the journey seed has no payroll settings or salaries (KL-101) |
+
+## Cross-tenant checks (IMP-083, SEC-001), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Isolation | `go test -tags integration ./internal/isolation/` | ok: 23 by-id calls answer 404, 11 lists and the headcount report hold no tenant A record, no tenant A record changes. Early runs failed only on the test's own bodies (a constraint value, assign and return conditions, the report's required date) |
+| Sensitivity | the same, with the records seeded in the caller's own company and employee | fails as it should: 22 by-id checks, 17 list checks and 5 change checks report. Restored afterwards. The first attempt kept a tenant A employee, and the database's tenant-scoped foreign keys refused the rows, which is isolation working too |
