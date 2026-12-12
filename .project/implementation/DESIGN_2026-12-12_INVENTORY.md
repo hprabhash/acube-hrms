@@ -1,0 +1,81 @@
+# Design export of 2026-12-12: inventory and route map
+
+**Sources:** the owner supplied two archives on 2026-12-12. Neither was modified.
+
+| Archive | SHA-256 (first 16) | What it is | Where it is in the repository |
+| --- | --- | --- | --- |
+| `ACUBE-DESIGN-HANDOFF_2026-12-08.zip` | `DD5B999770480310` | The 2026-12-08 handoff: brand, design system, 426 screenshots, components, interactions, module specs, developer handoff, prototype source | Already at `docs/reference/design-2026-12-08/`, all 525 files identical byte for byte (checked 2026-12-12). Nothing extracted again |
+| `ACUBE HRMS-project.zip` | `A5F03BACE414B009` | A newer export of the whole design project: 49 static HTML pages (`*.dc.html`) running React from `_runtime/`, a canvas file and 2 images | Extracted unchanged to `docs/reference/design-2026-12-12-project/` |
+
+**What the project export is.** It is not a Next.js or npm project. Each page is one self-contained HTML file: a design-system stylesheet, page styles, and a template the bundled runtime renders. Its README says to serve the folder and open a page; it was run that way (`python -m http.server`) and screenshotted with Playwright at 1440×900, 820×1180 and 390×844.
+
+**How it differs from the 2026-12-08 handoff's prototype source (`08-prototype-source/`):**
+- All 49 shared pages differ, mostly only in runtime script paths and image URLs (`/_blob/…` became `./assets/…`).
+- Five pages carry real changes. `Employees`, `Clients`, `Organisation` and `Roles` each lost about 6 KB of profile styles. `Login`, `ResetPassword` and `Activate` carry the "v2" signed-out frame.
+- New in the export: `Activate.dc.html` and `ITApprovals.dc.html`.
+- Missing from the export: `TimesheetMobile.dc.html`.
+
+**Design tokens.** The export's 64 colour, shadow and art variables match `apps/web/app/tokens.css`, which already defines all of them as `--ac-*`. There is one deliberate exception: inputs keep the approved candidate's `--ac-input` (aliased to `--ac-muted`), which gives 3:1 contrast. The export reverts it to `#D5D5D6`.
+
+**Order of precedence (IMP-074).** The export is the reference for composition and look. Where it conflicts with an approved decision, the decision wins and the conflict is recorded:
+- tenant identity before sign-in (X-25);
+- single sign-on (X-12, AUTH-015);
+- contrast;
+- a business rule.
+
+## Route map
+
+Status:
+- **Frame v2:** ported from the export on 2026-12-12.
+- **Built:** the screen exists, but on the earlier candidate frame; a fidelity pass against the export is owed.
+- **Partly:** some of the screen exists.
+- **Not built:** nothing yet.
+
+| Export page | App route(s) | Status | Notes |
+| --- | --- | --- | --- |
+| Login | `/sign-in` | Frame v2 | Holidays, branch chip and SSO tab left out (IMP-074) |
+| ResetPassword | `/forgot-password`, `/reset-password` | Frame v2 | Step chips left out: the flow has no verify step |
+| Activate | `/activate`, `/invitation` | Partly | Frame v2. The five-step wizard (verify, details, bank and IDs, documents) is not built; `/activate` explains the invitation link (KL-100) |
+| Main | `/` | Built | Dashboard (IMP-071, KL-97) |
+| HRDashboard | `/hr` | Built | People overview (IMP-072, KL-98) |
+| PMDashboard | — | Not built | Project manager dashboard (KL-97) |
+| Employees | `/hr/employees`, `/hr/employees/[id]` | Built | |
+| Profile | `/me/profile`, `/me/profile/bank`, `/me/profile/security` | Built | |
+| Organisation | `/organisation/structure` | Built | |
+| Holidays | `/holidays`, `/organisation/holidays` | Built | |
+| Attendance | `/attendance` | Built | |
+| AttendanceAdmin | `/hr/attendance` | Built | |
+| Leave | `/leave`, `/hr/leave`, `/team/leave` | Built | Team calendar is lists (KL-99) |
+| Approvals | `/team/approvals` | Built | |
+| Timesheet | `/timesheets`, `/hr/timesheets` | Built | |
+| MyProjects | `/me/projects` | Built | |
+| Clients, Resources | `/projects`, `/projects/[id]` | Partly | Clients live inside projects; no client directory page |
+| AssetInventory, Assets | `/assets`, `/assets/[id]`, `/assets/requests` | Built | KL-95 |
+| MyAssets | `/me/assets` | Built | |
+| ITApprovals | `/assets/requests` | Partly | Asset requests only |
+| Notifications | `/notifications` | Built | |
+| Audit | `/audit` | Built | |
+| Reports | `/reports` | Built | KL-96 |
+| Roles | `/admin/users` | Partly | Role editor not built (E8) |
+| Settings | `/admin/settings` | Built | 15-01 partly ready |
+| Companies, SuperAdmin | — | Not built | Platform administration screens |
+| Payroll, PayrollSettings, Salary, Payslips, PayrollReports, Statutory, Declarations, ProofVerification | — | Not built | Payroll and the statutory engine |
+| Loans | — | Not built | Loans and advances |
+| Onboarding, Exits | — | Not built | Employee lifecycle |
+| Reimbursements, Tickets, Announcements, Handbook, Learning, Appraisals, Integrations | — | Not built | Outside the module list of the 2026-12-12 directive, except Handbook (policies) |
+| SystemPages | `not-found`, error pages | Built | |
+| DesignSystem | — | Reference only | |
+
+## Obsolete implementations removed
+
+| What | Where | Why | Unit |
+| --- | --- | --- | --- |
+| Turning conic-gradient sign-in card border (`.acube-auth-card`, `--ac-auth-angle`) | `apps/web/app/globals.css` | Replaced by the export's glass stack | IMP-074 |
+| Signed-out theme toggle | `apps/web/features/auth/theme-toggle.tsx` | Replaced by the export's sliding theme switch in `signed-out-frame.tsx` | IMP-074 |
+| Photo panel shown only from 1024px, with no chips | `apps/web/app/(auth)/layout.tsx` | The export shows the panel at every width | IMP-074 |
+
+Kept as history and not active, so they are not obsolete in the app:
+- `docs/reference/design/` (2026-12-02);
+- `docs/reference/design-2026-12-08/`;
+- the candidate overlay;
+- the evidence screenshots of earlier units (`evidence/s2w6`, `evidence/s2w9` and others).

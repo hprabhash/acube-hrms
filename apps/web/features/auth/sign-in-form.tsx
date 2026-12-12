@@ -4,11 +4,12 @@
 // Google sign-in is not offered yet: the API does not serve it (IMP-054).
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { KeyRound, Lock, LogIn, Mail } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { SignInOutcome, TwoStepMethod, TwoStepOutcome } from "./auth-client";
-import { Field, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
+import { Field, FormTile, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 
 export interface SignInActions {
   signIn(input: { identifier: string; password: string; keepSignedIn: boolean }): Promise<SignInOutcome>;
@@ -82,10 +83,13 @@ function Credentials({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-5" aria-describedby="sign-in-lede">
-      <div className="grid gap-1">
+    <form noValidate onSubmit={submit} className="grid gap-[14px]" aria-describedby="sign-in-lede">
+      <div>
+        <FormTile>
+          <LogIn size={19} strokeWidth={1.75} />
+        </FormTile>
         <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Sign in</h1>
-        <p id="sign-in-lede" className="text-[13px] text-ac-muted">
+        <p id="sign-in-lede" className="mt-[3px] text-[13px] text-ac-muted">
           Use your ACUBE work account.
         </p>
       </div>
@@ -106,6 +110,7 @@ function Credentials({
         onChange={(e) => setIdentifier(e.target.value)}
         error={errors.identifier}
         disabled={busy}
+        icon={<Mail size={15} strokeWidth={1.75} />}
       />
       <PasswordField
         ref={passwordRef}
@@ -117,6 +122,9 @@ function Credentials({
         onChange={(e) => setPassword(e.target.value)}
         error={errors.password}
         disabled={busy}
+        icon={<Lock size={15} strokeWidth={1.75} />}
+        capsWarning
+        animatedEye
         aside={
           <Link href="/forgot-password" className={linkClass}>
             Forgot password?
@@ -183,10 +191,13 @@ function TwoStep({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-5">
-      <div className="grid gap-1">
+    <form noValidate onSubmit={submit} className="grid gap-[14px]">
+      <div>
+        <FormTile>
+          <KeyRound size={19} strokeWidth={1.75} />
+        </FormTile>
         <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Two-step verification</h1>
-        <p className="text-[13px] text-ac-muted">
+        <p className="mt-[3px] text-[13px] text-ac-muted">
           {totp ? "Enter the 6-digit code from your authenticator app." : "Enter one of the recovery codes you saved. Each code works once."}
         </p>
       </div>

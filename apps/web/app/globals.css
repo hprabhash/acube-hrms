@@ -223,35 +223,3 @@
   }
 }
 
-/* Sign-in card border (interaction spec §18): a slowly turning 2.25px
-   conic-gradient ring, still under reduced motion. Tokens only. */
-@property --ac-auth-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@layer components {
-  .acube-auth-card {
-    border-radius: var(--radius-2xl);
-    padding: 2.25px;
-    background: conic-gradient(
-      from var(--ac-auth-angle),
-      var(--ac-border) 0deg,
-      var(--ac-primary) 70deg,
-      var(--ac-border) 140deg,
-      var(--ac-border) 360deg
-    );
-    box-shadow: var(--ac-panel-shadow);
-    animation: acube-auth-turn 12s linear infinite;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .acube-auth-card {
-      animation: none;
-    }
-  }
-}
-@keyframes acube-auth-turn {
-  to {
-    --ac-auth-angle: 360deg;
-  }
-}

@@ -1,0 +1,578 @@
+{
+  "artboards": [
+    {
+      "file": "DesignSystem.dc.html",
+      "x": -1640,
+      "y": 0,
+      "w": 1440,
+      "h": 3300,
+      "title": "Design system — tokens, type, components (light + dark)"
+    },
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1440,
+      "h": 1240,
+      "title": "Employee dashboard",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Timesheet.dc.html",
+      "x": 1520,
+      "y": 0,
+      "w": 1440,
+      "h": 1300,
+      "title": "Timesheet",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Approvals.dc.html",
+      "x": 0,
+      "y": 1720,
+      "w": 1440,
+      "h": 1240,
+      "title": "Approvals (manager)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Payroll.dc.html",
+      "x": 1520,
+      "y": 1720,
+      "w": 1440,
+      "h": 1360,
+      "title": "Payroll run — November 2026",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Assets.dc.html",
+      "x": 3040,
+      "y": 1720,
+      "w": 1440,
+      "h": 1200,
+      "title": "IT assets & custody",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "HRDashboard.dc.html",
+      "x": 0,
+      "y": 3500,
+      "w": 1440,
+      "h": 1320,
+      "title": "HR dashboard",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PMDashboard.dc.html",
+      "x": 1520,
+      "y": 3500,
+      "w": 1440,
+      "h": 1300,
+      "title": "Project manager dashboard",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Holidays.dc.html",
+      "x": 3040,
+      "y": 3500,
+      "w": 1440,
+      "h": 1500,
+      "title": "Holiday calendar (HR)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Attendance.dc.html",
+      "x": 1520,
+      "y": 5420,
+      "w": 1440,
+      "h": 1300,
+      "title": "Attendance",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Leave.dc.html",
+      "x": 3040,
+      "y": 5420,
+      "w": 1440,
+      "h": 1200,
+      "title": "Leave & WFH",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Payslips.dc.html",
+      "x": 0,
+      "y": 7140,
+      "w": 1440,
+      "h": 1500,
+      "title": "Payroll — payslips, salary, YTD, IT declaration, proofs, tax statement, Form 16, salary advance",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Loans.dc.html",
+      "x": 1520,
+      "y": 7140,
+      "w": 1440,
+      "h": 1150,
+      "title": "Loans & gratuity",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Profile.dc.html",
+      "x": 3040,
+      "y": 7140,
+      "w": 1440,
+      "h": 1100,
+      "title": "Employee profile",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Employees.dc.html",
+      "x": 0,
+      "y": 8860,
+      "w": 1440,
+      "h": 1150,
+      "title": "Employee directory",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Organisation.dc.html",
+      "x": 1520,
+      "y": 8860,
+      "w": 1440,
+      "h": 1100,
+      "title": "Branches, departments & grades",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Clients.dc.html",
+      "x": 3040,
+      "y": 8860,
+      "w": 1440,
+      "h": 1050,
+      "title": "Clients & projects",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Salary.dc.html",
+      "x": 0,
+      "y": 10580,
+      "w": 1440,
+      "h": 1150,
+      "title": "Salary structures",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Declarations.dc.html",
+      "x": 1520,
+      "y": 10580,
+      "w": 1440,
+      "h": 1100,
+      "title": "Tax declarations (payroll)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Reports.dc.html",
+      "x": 3040,
+      "y": 10580,
+      "w": 1440,
+      "h": 1150,
+      "title": "Reports",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SuperAdmin.dc.html",
+      "x": 0,
+      "y": 12300,
+      "w": 1440,
+      "h": 1050,
+      "title": "Platform overview",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Roles.dc.html",
+      "x": 1520,
+      "y": 12300,
+      "w": 1440,
+      "h": 1250,
+      "title": "Users, roles & permissions",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Settings.dc.html",
+      "x": 3040,
+      "y": 12300,
+      "w": 1440,
+      "h": 1150,
+      "title": "Settings",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Audit.dc.html",
+      "x": 0,
+      "y": 14020,
+      "w": 1440,
+      "h": 1150,
+      "title": "Audit log",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Notifications.dc.html",
+      "x": 1520,
+      "y": 14020,
+      "w": 1440,
+      "h": 1000,
+      "title": "Notifications",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Handbook.dc.html",
+      "x": 3040,
+      "y": 14020,
+      "w": 1440,
+      "h": 1400,
+      "title": "Employee handbook",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MyAssets.dc.html",
+      "x": 3040,
+      "y": 15620,
+      "w": 1440,
+      "h": 1300,
+      "title": "My assets & asset requests (employee / IT admin)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MyProjects.dc.html",
+      "x": 3040,
+      "y": 17120,
+      "w": 1440,
+      "h": 1500,
+      "title": "My projects — clients and projects (employee / PM)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tickets.dc.html",
+      "x": 4680,
+      "y": 0,
+      "w": 1440,
+      "h": 1400,
+      "title": "Help desk — employee tickets / IT·HR·payroll queues",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Appraisals.dc.html",
+      "x": 6320,
+      "y": 0,
+      "w": 1440,
+      "h": 1400,
+      "title": "Appraisals — self-review / team reviews / HR cycle",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Onboarding.dc.html",
+      "x": 4680,
+      "y": 1600,
+      "w": 1440,
+      "h": 1400,
+      "title": "Onboarding — HR pipeline & new joiner checklist",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Exits.dc.html",
+      "x": 6320,
+      "y": 1600,
+      "w": 1440,
+      "h": 1400,
+      "title": "Exits & full-and-final settlement",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ProofVerification.dc.html",
+      "x": 6320,
+      "y": 3200,
+      "w": 1440,
+      "h": 1400,
+      "title": "Payroll — investment proof verification",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Statutory.dc.html",
+      "x": 4680,
+      "y": 4800,
+      "w": 1440,
+      "h": 1400,
+      "title": "Payroll — statutory filings & Form 16",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ITApprovals.dc.html",
+      "x": 4680,
+      "y": 3200,
+      "w": 1440,
+      "h": 1250,
+      "title": "IT admin — approvals (software, purchases, exceptions)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "AssetInventory.dc.html",
+      "x": 6320,
+      "y": 4800,
+      "w": 1440,
+      "h": 1400,
+      "title": "IT — asset inventory, licences, vendors",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "AttendanceAdmin.dc.html",
+      "x": 4680,
+      "y": 6400,
+      "w": 1440,
+      "h": 1400,
+      "title": "HR — attendance corrections & leave policy",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Announcements.dc.html",
+      "x": 6320,
+      "y": 6400,
+      "w": 1440,
+      "h": 1400,
+      "title": "HR — announcements",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Resources.dc.html",
+      "x": 4680,
+      "y": 8000,
+      "w": 1440,
+      "h": 1400,
+      "title": "PM — resource planner",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Learning.dc.html",
+      "x": 6320,
+      "y": 8000,
+      "w": 1440,
+      "h": 1400,
+      "title": "Learning platforms (Udemy, Pluralsight, Claude…)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Integrations.dc.html",
+      "x": 4680,
+      "y": 9600,
+      "w": 1440,
+      "h": 1400,
+      "title": "Super admin — integrations & email templates",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "SystemPages.dc.html",
+      "x": 6320,
+      "y": 9600,
+      "w": 1440,
+      "h": 1400,
+      "title": "System pages — 403, 404, maintenance, offline, empty",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PayrollReports.dc.html",
+      "x": 4680,
+      "y": 11200,
+      "w": 1440,
+      "h": 1300,
+      "title": "Payroll — reports (register, structure, declarations, YTD)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "PayrollSettings.dc.html",
+      "x": 6320,
+      "y": 11200,
+      "w": 1440,
+      "h": 1300,
+      "title": "Payroll — settings (slabs, PT, limits, breakup, components, payslip)",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Companies.dc.html",
+      "x": 4680,
+      "y": 12800,
+      "w": 1440,
+      "h": 1300,
+      "title": "Super admin — companies",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Reimbursements.dc.html",
+      "x": 6320,
+      "y": 12800,
+      "w": 1440,
+      "h": 1300,
+      "title": "Reimbursement claims — employee / manager / payroll",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Login.dc.html",
+      "x": 7960,
+      "y": 0,
+      "w": 1440,
+      "h": 900,
+      "title": "Sign in — header, image card, compact sign-in card",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Activate.dc.html",
+      "x": 7960,
+      "y": 1100,
+      "w": 1440,
+      "h": 900,
+      "title": "New joiner activation — verify, password, details, bank & IDs, documents",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "ResetPassword.dc.html",
+      "x": 7960,
+      "y": 2200,
+      "w": 1440,
+      "h": 900,
+      "title": "Forgot / reset password, first login, 2-step verification",
+      "expand": "fill",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "t_ds",
+      "x": -1640,
+      "y": -300,
+      "w": 240,
+      "maxW": 1440,
+      "text": "Design system",
+      "kind": "title1"
+    },
+    {
+      "id": "t_emp",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 3430,
+      "text": "Employee self-service",
+      "kind": "title1"
+    },
+    {
+      "id": "t_ops",
+      "x": 0,
+      "y": 1420,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Manager, payroll & IT asset admin",
+      "kind": "title1"
+    },
+    {
+      "id": "t_roles",
+      "x": 0,
+      "y": 3200,
+      "w": 240,
+      "maxW": 4480,
+      "text": "HR & project manager views",
+      "kind": "title1"
+    },
+    {
+      "id": "t_self",
+      "x": 0,
+      "y": 5120,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Sign-in & self-service",
+      "kind": "title1"
+    },
+    {
+      "id": "t_people",
+      "x": 0,
+      "y": 8560,
+      "w": 240,
+      "maxW": 4480,
+      "text": "People, organisation & projects",
+      "kind": "title1"
+    },
+    {
+      "id": "t_pay",
+      "x": 0,
+      "y": 10280,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Payroll & insights",
+      "kind": "title1"
+    },
+    {
+      "id": "t_plat",
+      "x": 0,
+      "y": 12000,
+      "w": 240,
+      "maxW": 4480,
+      "text": "Platform & governance (super admin)",
+      "kind": "title1"
+    },
+    {
+      "id": "t_v2",
+      "x": 7960,
+      "y": -300,
+      "w": 240,
+      "maxW": 1440,
+      "text": "Sign-in & onboarding",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

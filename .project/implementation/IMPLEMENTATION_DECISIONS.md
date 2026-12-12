@@ -1359,3 +1359,41 @@ Team → Team leave (`/team/leave`) covers the design's "team leave calendar" (l
    - **Order:** by start date, then end date, then name.
    - **Paging:** every page is read, up to 20. If the list stops before the end, the page says it is incomplete.
 3. **Not built (KL-99).** A month grid, HR's view across teams, leave for a whole department, and work from home.
+
+## IMP-074: signed-out screens in the frame of the 2026-12-12 design export (2026-12-12); DEFAULT under the 2026-12-12 rebuild directive
+
+The owner's directive of 2026-12-12 makes the supplied design project the visual source of truth, and asks for the sign-in screen to be corrected first. The export is at `docs/reference/design-2026-12-12-project/`, unchanged. `DESIGN_2026-12-12_INVENTORY.md` records the archives, their hashes, how the export differs from the 2026-12-08 handoff, and the route map.
+
+1. **Precedence (DEFAULT).** The export governs composition and look. Where it conflicts with an approved decision, the decision wins and the conflict is recorded here.
+2. **Frame (DEFAULT).** `/sign-in`, `/forgot-password`, `/reset-password`, `/invitation` and the new `/activate` share the export's "v2" frame:
+   - a drifting page background with line art;
+   - a header with Help, one outlined link and a sliding theme switch;
+   - the photo panel at every width, with glass chips, an eyebrow, a title and tags;
+   - the glass stack holding the form panel, which has its own line art and an icon tile;
+   - on sign-in only, the "New joiner?" card;
+   - a line under the stack, and the footer.
+
+   The styles are in `apps/web/app/(auth)/signed-out.css`, generated from the second style block of `Login.dc.html`. Class names keep the export's `v2-*` names under `.ac-so`, and variables map to the app's `--ac-*` tokens. A short hand-written section applies the same look to the app's existing form markup through `data-*` hooks. The look is scoped to `.ac-so`, so in-app uses of the same fields are unchanged.
+3. **Conflicts resolved for the decision, not the export:**
+   - **Left out (X-25):** the holiday cards, the Holidays link and dialog, and the branch chip, because they show company data before sign-in.
+   - **Left out (X-12, AUTH-015):** the "Password / Single sign-on" tabs, because no single sign-on is offered.
+   - **Kept:** "Email or employee ID", not "Work email", because both are accepted.
+   - **Kept:** input borders use the approved `--ac-input` (3:1 contrast), not the export's lighter grey.
+   - **Not claimed:** "sessions end after 12 hours of inactivity", because companies set their own timeout. The line reads "Encrypted sign-in · we never email your password".
+   - **Reset copy:** says links expire after 1 hour (owner approval A11), not 30 minutes, and drops "from this device".
+   - **Left out:** the Privacy and Acceptable use links, because those pages do not exist. Help and the footer use the export's support address.
+4. **New joiners (DEFAULT).** Activation is the invitation link (16-03-c1, 7 days, owner approval A12). The export's five-step wizard (verify, password, details, bank and IDs, documents) needs onboarding self-service that is not built (KL-100). So:
+   - "New joiner? Activate" leads to `/activate`, which explains the three real steps and links to sign in;
+   - the join card's step chips name those three steps.
+5. **Additions from the export:**
+   - a Caps Lock warning on the sign-in password, in a polite live region;
+   - the animated eye;
+   - the submit button's gradient and chevron;
+   - the shake on an invalid field.
+
+   Reduced motion stops every loop and entrance, and shows drawn lines complete.
+6. **Obsolete removed:** the turning card border in `globals.css` and the old signed-out theme toggle. The layout spec's screenshots now go to `evidence/signed-out-v2`; `s2w6` and `s2w9` keep the old frame as history.
+7. **Layout check (DEFAULT).** The design bleeds its decorative art past the screen edge.
+   - The off-screen check in `e2e/layout.ts` now skips elements inside a container marked both `data-bleed` and `aria-hidden="true"`.
+   - A `data-bleed` container without `aria-hidden` is itself reported, so content cannot use the marker to hide.
+   - Two containers carry it: the page background art and the form panel art.

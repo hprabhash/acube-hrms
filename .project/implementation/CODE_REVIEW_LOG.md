@@ -591,3 +591,21 @@ A read-only Claude React reviewer subagent ran this review on 2026-12-12, not Co
 | 2 | Medium | A half day read as a full absence in the headline | Fixed in words: "on leave, for all or part of the day". Each row already shows the half. Recorded in KL-98 |
 | 3 | Low | "(list incomplete)" did not say the count is a lower bound | Fixed: "N or more people" |
 | 4 | Low | The long note could wrap unevenly in the three-card row | Fixed: the note is shorter |
+
+## CL-SO-1: Claude subagent review of the signed-out frame (not independent)
+
+Codex was tried first on 2026-12-12 and refused with a usage limit ("try again at 1:40 PM"), so the independent review CX-SO-1 is owed. A read-only Claude React reviewer subagent ran this review instead. It read the files but ran nothing.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | High | The unlayered submit-button styles replaced the button's focus ring, so keyboard focus was invisible | Fixed: a `:focus-visible` ring on `[data-submit]`. Its test in `signed-out-css.test.ts` was red before the fix |
+| 2 | Medium | The photo panel's h2 came before the form's h1 in reading order | Fixed: the stack comes first in the DOM, and CSS `order` shows the photo first. A frame test pins the order |
+| 3 | Medium | "ISO 27001:2022 certified" and "About 2 min" are claims | "About 2 min" replaced by "3 steps". The ISO chip is kept: it is in the owner's logo and design. The certification is a fact only the owner can confirm, recorded in KL-100 |
+| 4 | Medium | The activation help said the email may go to a personal address | Fixed: "to your email address". "Works once" is kept: acceptance consumes the invitation, and the approved invitation page already says it |
+| 5 | Medium | The animated eye was chosen by the `icon` prop | Fixed: an explicit `animatedEye` prop |
+| 6 | Low | The show/hide button both changes its label and sets `aria-pressed` | Not changed: the existing interaction spec §18 behaviour, used across the app; noted for the accessibility pass |
+| 7 | Low | `aria-describedby` on the sign-in form, which has no role | Not changed: it was there before this unit; noted |
+| 8 | Low | Nothing guarded the `.ac-so` scoping of the unlayered CSS | Fixed: `signed-out-css.test.ts` fails on any rule not under `.ac-so` |
+| 9 | Low | The keyframe names are global | Not changed: no collision today; the scoping test covers rules only |
+| 10 | Low | Anything inside a `data-bleed` container is skipped by the layout check | Accepted: both containers hold SVG art only, and the comment in `layout.ts` says so |
+| 11 | Low | Contrast of the eyebrow over the photo cannot be measured by axe | Open: the values are the design's, over its dark gradient. A manual check is owed (KL-100) |

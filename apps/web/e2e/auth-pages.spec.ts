@@ -7,13 +7,15 @@ const EVIDENCE = "../../.project/implementation/evidence";
 // The signed-out screens render cleanly in every viewport and theme: no console
 // errors, no sideways scrolling or clipped content, no WCAG A/AA violations
 // (16-01, 16-04-c1, 16-03-c1; responsive-behavior.md). Their journeys run against the real
-// API in e2e/real-api.
+// API in e2e/real-api. Since the 2026-12-12 design frame (IMP-074) the screenshots go to
+// evidence/signed-out-v2; the s2w6 and s2w9 folders keep the earlier frame as history.
 const PAGES: [path: string, evidence: string, shot: string][] = [
-  ["/sign-in", "s2w6", "sign-in"],
-  ["/forgot-password", "s2w6", "forgot-password"],
-  ["/reset-password", "s2w6", "reset-password"],
-  ["/invitation", "s2w9", "invitation-dead-link"],
-  [`/invitation#token=${"A".repeat(43)}`, "s2w9", "invitation"],
+  ["/sign-in", "signed-out-v2", "sign-in"],
+  ["/forgot-password", "signed-out-v2", "forgot-password"],
+  ["/reset-password", "signed-out-v2", "reset-password"],
+  ["/invitation", "signed-out-v2", "invitation-dead-link"],
+  [`/invitation#token=${"A".repeat(43)}`, "signed-out-v2", "invitation"],
+  ["/activate", "signed-out-v2", "activate"],
 ];
 
 for (const [path, evidence, shot] of PAGES) {

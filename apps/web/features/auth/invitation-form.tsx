@@ -6,7 +6,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { formatDateTime } from "@/features/security/format";
 import type { AcceptOutcome, Invitation } from "./invitation-client";
-import { Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
+import { UserPlus } from "lucide-react";
+import { FormTile, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 import { FAILED, limitedProblem, RULE_TEXT } from "./password-reset-forms";
 
 /** The summary has no time zone; IST is the product default (IMP-058). */
@@ -77,8 +78,11 @@ export function AcceptInvitationForm({
   if (dead || !invitation) return <DeadInvitation />;
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-5">
+    <form noValidate onSubmit={submit} className="grid gap-[14px]">
       <div className="grid gap-1">
+        <FormTile>
+          <UserPlus size={19} strokeWidth={1.75} />
+        </FormTile>
         <p className="text-[13px] font-medium text-ac-muted">Welcome to ACUBE</p>
         <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Join {invitation.organizationName}</h1>
         <p className="text-[14px] text-ac-muted">

@@ -746,3 +746,15 @@ P09 review fixes (CX-P09-3):
 | Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 394 of 394; passed |
 | Layout and accessibility | `npx playwright test e2e/people-overview-pages.spec.ts --workers=2` | 6 of 6 after the review fixes. Screenshots in `evidence/overview` were retaken |
 | Against the real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/reports.spec.ts` | 2 of 2 after the review fixes: the card loads for the HR account |
+
+## Signed-out screens in the 2026-12-12 design frame (IMP-074), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Design source | Archives hashed; the handoff compared file by file with `docs/reference/design-2026-12-08/`; the project export extracted and served with `python -m http.server`; Login, ResetPassword, Activate and Main screenshotted at 1440×900, 820×1180 and 390×844 | 525 of 525 handoff files identical; the export runs. The 64 design variables match `tokens.css` |
+| Review fixes (CL-SO-1) | `npx vitest run features/auth "app/(auth)"`; then the layout spec and the real-API journeys again | 76 of 76; 36 of 36; 8 of 8. The focus-ring test was red before its fix |
+| Frame and activation help | `npx vitest run features/auth` | 73 of 73. The frame's 7 tests and the activation help's 2 were red (module missing) before the code existed. The 3 field tests were written after the field code, so they were never red; this is recorded, not hidden |
+| Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 407 of 407; passed; passed |
+| Layout and accessibility | `npx playwright test e2e/auth-pages.spec.ts --workers=2` | 36 of 36: 6 pages × 3 sizes × 2 themes, with no off-screen content, no sideways scroll, no axe WCAG 2.2 AA violations and no console errors. Screenshots in `evidence/signed-out-v2`. The first two runs failed on the design's decorative art bleeding past the edge (IMP-074 item 7) |
+| Against the real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/auth.spec.ts` | 8 of 8: sign-in, two-step, refusals and recovery still work in the new frame |
+| Visual comparison | Prototype and app screenshots at the same 1440×900 and 390×844 | Matches the export, except for the documented differences (IMP-074 item 3) |

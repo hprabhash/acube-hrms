@@ -6,7 +6,8 @@
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import type { PasswordRuleCode, ResetConfirmOutcome, ResetRequestOutcome } from "./auth-client";
-import { Field, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
+import { KeyRound, Lock, Mail } from "lucide-react";
+import { Field, FormTile, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 
 const TOKEN = /^#token=([A-Za-z0-9._~-]{16,512})$/;
 
@@ -58,10 +59,13 @@ export function ForgotPasswordForm({ request }: { request: (identifier: string) 
     );
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-5">
-      <div className="grid gap-1">
-        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Reset your password</h1>
-        <p className="text-[13px] text-ac-muted">Enter your work email or employee ID.</p>
+    <form noValidate onSubmit={submit} className="grid gap-[14px]">
+      <div>
+        <FormTile>
+          <KeyRound size={19} strokeWidth={1.75} />
+        </FormTile>
+        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Forgot your password?</h1>
+        <p className="mt-[3px] text-[13px] text-ac-muted">Enter your work email or employee ID and we&apos;ll send you a reset link.</p>
       </div>
       {problem && (
         <Notice tone="error" title={problem.title}>
@@ -80,6 +84,7 @@ export function ForgotPasswordForm({ request }: { request: (identifier: string) 
         onChange={(e) => setIdentifier(e.target.value)}
         error={error}
         disabled={busy}
+        icon={<Mail size={15} strokeWidth={1.75} />}
       />
       <SubmitButton busy={busy} busyLabel="Sending…">
         Send reset link
@@ -173,8 +178,13 @@ export function ResetPasswordForm({
     );
 
   return (
-    <form noValidate onSubmit={submit} className="grid gap-5">
-      <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Choose a new password</h1>
+    <form noValidate onSubmit={submit} className="grid gap-[14px]">
+      <div>
+        <FormTile>
+          <Lock size={19} strokeWidth={1.75} />
+        </FormTile>
+        <h1 className="text-[22px] leading-7 font-bold text-ac-fg">Choose a new password</h1>
+      </div>
       {problem && (
         <Notice tone="error" title={problem.title}>
           {problem.detail}

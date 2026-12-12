@@ -1,9 +1,11 @@
 "use client";
 // Shared pieces of the signed-out screens (16-01, 16-04-c1): a labelled field
 // with its error, a password field with a show/hide control (interaction spec
-// §18), a status message and the submit button.
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
-import { CircleAlert, CircleCheck, Eye, EyeOff, Loader2, Mail } from "lucide-react";
+// §18), a status message and the submit button. Inside the signed-out frame
+// (`.ac-so`, signed-out.css) the same markup takes the 2026-12-12 design's look;
+// the leading icon and the Caps Lock note are opt-in, so in-app use is unchanged.
+import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { ChevronRight, CircleAlert, CircleCheck, Eye, EyeOff, Loader2, Mail, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,26 +17,36 @@ type FieldProps = Omit<ComponentProps<typeof Input>, "id"> & {
   hint?: ReactNode;
   aside?: ReactNode;
   trailing?: ReactNode;
+  /** A decorative icon at the start of the input (signed-out frame). */
+  icon?: ReactNode;
+  /** Shown under the input while it applies, in a polite live region (Caps Lock). Pass null to keep the region with nothing in it; leave undefined for no region. */
+  note?: ReactNode | null;
 };
 
-export function Field({ label, error, hint, aside, trailing, className, ...input }: FieldProps) {
+export function Field({ label, error, hint, aside, trailing, icon, note, className, ...input }: FieldProps) {
   const id = useId();
   const described = [hint ? `${id}-hint` : "", error ? `${id}-error` : ""].filter(Boolean).join(" ");
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-2" data-field="">
       <div className="flex items-center justify-between gap-2">
         <Label htmlFor={id} className="text-ac-fg">
           {label}
         </Label>
         {aside}
       </div>
-      <div className="relative">
+      <div className="relative" data-field-control="">
+        {icon && (
+          <span aria-hidden="true" data-field-icon="" className="pointer-events-none absolute top-1/2 left-[11px] -translate-y-1/2 text-ac-muted">
+            {icon}
+          </span>
+        )}
         <Input
           id={id}
           aria-invalid={error ? true : undefined}
           aria-describedby={described || undefined}
           className={cn(
             "h-10 rounded-lg border-ac-input bg-ac-card dark:bg-ac-card text-[14px] text-ac-fg focus-visible:border-ac-ring focus-visible:ring-ac-ring/30 aria-invalid:border-ac-error",
+            icon ? "pl-[35px]" : "",
             trailing ? "pr-11" : "",
             className,
           )}
@@ -48,20 +60,66 @@ export function Field({ label, error, hint, aside, trailing, className, ...input
         </p>
       )}
       {error && (
-        <p id={`${id}-error`} className="text-[12px] leading-[18px] text-ac-error">
+        <p id={`${id}-error`} data-field-error="" className="text-[12px] leading-[18px] text-ac-error">
           {error}
         </p>
+      )}
+      {note !== undefined && (
+      <div role="status" className="empty:hidden">
+        {note && (
+          <p data-field-note="" className="flex items-center gap-1.5 text-[12px] leading-[18px] text-ac-fg-2">
+            <TriangleAlert aria-hidden="true" size={13} strokeWidth={1.75} className="text-ac-warning" />
+            {note}
+          </p>
+        )}
+      </div>
       )}
     </div>
   );
 }
 
-export function PasswordField(props: Omit<FieldProps, "type" | "trailing">) {
+/** The design's 40px icon tile above a signed-out form's title (decorative). */
+export function FormTile({ children }: { children: ReactNode }) {
+  return (
+    <span aria-hidden="true" className="so-tile">
+      {children}
+    </span>
+  );
+}
+
+/** True when the key event says Caps Lock is on (all major browsers report it). */
+export function capsLockOn(e: KeyboardEvent<HTMLInputElement>) {
+  return typeof e.getModifierState === "function" && e.getModifierState("CapsLock");
+}
+
+type PasswordFieldProps = Omit<FieldProps, "type" | "trailing" | "note"> & {
+  /** Warn while Caps Lock is on (sign-in only: other forms show the rules instead). */
+  capsWarning?: boolean;
+  /** The design's animated eye (signed-out frame) instead of the Eye and EyeOff icons. */
+  animatedEye?: boolean;
+};
+
+export function PasswordField({ capsWarning, animatedEye, onKeyUp, onKeyDown, onBlur, ...props }: PasswordFieldProps) {
   const [shown, setShown] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const track = (e: KeyboardEvent<HTMLInputElement>) => capsWarning && setCaps(capsLockOn(e));
   return (
     <Field
       {...props}
       type={shown ? "text" : "password"}
+      onKeyDown={(e) => {
+        track(e);
+        onKeyDown?.(e);
+      }}
+      onKeyUp={(e) => {
+        track(e);
+        onKeyUp?.(e);
+      }}
+      onBlur={(e) => {
+        setCaps(false);
+        onBlur?.(e);
+      }}
+      note={capsWarning ? (caps ? "Caps Lock is on" : null) : undefined}
       trailing={
         <button
           type="button"
@@ -69,9 +127,12 @@ export function PasswordField(props: Omit<FieldProps, "type" | "trailing">) {
           aria-label={shown ? "Hide password" : "Show password"}
           aria-pressed={shown}
           disabled={props.disabled}
+          data-eye=""
           className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:opacity-50"
         >
-          {shown ? (
+          {animatedEye ? (
+            <AnimatedEye />
+          ) : shown ? (
             <EyeOff aria-hidden="true" size={16} strokeWidth={1.75} />
           ) : (
             <Eye aria-hidden="true" size={16} strokeWidth={1.75} />
@@ -79,6 +140,17 @@ export function PasswordField(props: Omit<FieldProps, "type" | "trailing">) {
         </button>
       }
     />
+  );
+}
+
+/** The design's eye: the lid narrows, the pupil shrinks and a slash draws while the password is hidden (aria-pressed=false). */
+function AnimatedEye() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path className="lid" d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+      <circle className="pupil" cx="12" cy="12" r="3" />
+      <path className="slash" d="M4 4l16 16" />
+    </svg>
   );
 }
 
@@ -122,10 +194,12 @@ export function SubmitButton({ busy, busyLabel, children }: { busy: boolean; bus
     <Button
       type="submit"
       disabled={busy}
+      data-submit=""
       className="h-11 w-full rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg hover:bg-ac-primary-hover"
     >
       {busy && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
       {busy ? busyLabel : children}
+      {!busy && <ChevronRight aria-hidden="true" data-submit-chevron="" className="hidden" />}
     </Button>
   );
 }
