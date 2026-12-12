@@ -7,6 +7,10 @@ import {
   leaveSummary,
   recentRequests,
   upcomingHolidays,
+  duration,
+  hoursByProject,
+  weekBars,
+  workedMinutes,
 } from "./dashboard-logic";
 
 describe("greeting", () => {
@@ -147,5 +151,63 @@ describe("recentRequests", () => {
       "l2",
       "w1",
     ]);
+  });
+});
+
+describe("weekBars", () => {
+  const e = (workDate: string, actualHours: number) => ({ workDate, actualHours });
+  it("sums each day's actual hours, Monday to Sunday, and marks today and the days to come", () => {
+    const bars = weekBars([e("2026-12-07", 5), e("2026-12-07", 3), e("2026-12-08", 3.5)], "2026-12-07", "2026-12-08");
+    expect(bars.map((b) => [b.day, b.hours, b.isToday, b.future])).toEqual([
+      ["Mon", 8, false, false],
+      ["Tue", 3.5, true, false],
+      ["Wed", 0, false, true],
+      ["Thu", 0, false, true],
+      ["Fri", 0, false, true],
+      ["Sat", 0, false, true],
+      ["Sun", 0, false, true],
+    ]);
+  });
+
+  it("scales bars to the longest day, never dividing by zero", () => {
+    const bars = weekBars([e("2026-12-07", 8), e("2026-12-08", 2)], "2026-12-07", "2026-12-13");
+    expect(bars[0]!.share).toBe(1);
+    expect(bars[1]!.share).toBe(0.25);
+    expect(weekBars([], "2026-12-07", "2026-12-13").every((b) => b.share === 0)).toBe(true);
+  });
+});
+
+describe("hoursByProject", () => {
+  it("adds the hours of each project, largest first, named with the client", () => {
+    const entry = (project: string, client: string, actualHours: number) => ({
+      project: { id: project, name: project },
+      client: { id: client, name: client },
+      actualHours,
+    });
+    expect(
+      hoursByProject([entry("Claims Portal", "Meridian", 4), entry("POS", "Kaveri", 6), entry("Claims Portal", "Meridian", 8), entry("Idle", "X", 0)]),
+    ).toEqual([
+      { id: "Claims Portal", label: "Meridian · Claims Portal", hours: 12 },
+      { id: "POS", label: "Kaveri · POS", hours: 6 },
+    ]);
+  });
+});
+
+describe("workedMinutes", () => {
+  const p = (direction: "in" | "out", punchedAt: string) => ({ direction, punchedAt });
+  it("adds closed pairs and the open stretch up to now", () => {
+    const now = new Date("2026-12-12T08:00:00Z");
+    expect(workedMinutes([p("in", "2026-12-12T03:30:00Z"), p("out", "2026-12-12T06:30:00Z"), p("in", "2026-12-12T07:00:00Z")], now)).toBe(240);
+  });
+  it("is zero with no punches, and ignores an out without an in", () => {
+    expect(workedMinutes([], new Date())).toBe(0);
+    expect(workedMinutes([p("out", "2026-12-12T06:30:00Z")], new Date("2026-12-12T08:00:00Z"))).toBe(0);
+  });
+});
+
+describe("duration", () => {
+  it("writes hours and minutes as the design does", () => {
+    expect(duration(264)).toBe("4h 24m");
+    expect(duration(45)).toBe("0h 45m");
   });
 });

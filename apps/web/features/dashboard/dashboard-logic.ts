@@ -89,3 +89,66 @@ export function safePath(path: string | null | undefined): string | null {
 export function dayCount(n: number): string {
   return `${n} ${n === 1 ? "day" : "days"}`;
 }
+
+const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export type WeekBar = {
+  date: string;
+  day: string;
+  hours: number;
+  /** The bar's height as a share of the longest day: a display scale, not a target. */
+  share: number;
+  isToday: boolean;
+  future: boolean;
+};
+
+/** "This week" on the design's dashboard (Main.dc.html): actual hours per day, Monday to Sunday. */
+export function weekBars(
+  entries: readonly { workDate: string; actualHours: number | string }[],
+  weekStart: string,
+  today: string,
+): WeekBar[] {
+  const start = Date.parse(`${weekStart}T00:00:00Z`);
+  const days = SHORT_DAYS.map((day, i) => {
+    const date = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+    const hours = entries.filter((e) => e.workDate === date).reduce((s, e) => s + Number(e.actualHours), 0);
+    return { date, day, hours, isToday: date === today, future: date > today };
+  });
+  const longest = Math.max(0, ...days.map((d) => d.hours));
+  return days.map((d) => ({ ...d, share: longest > 0 ? d.hours / longest : 0 }));
+}
+
+/** A week's actual hours by project, largest first; projects with no hours are left out. */
+export function hoursByProject(
+  entries: readonly { project: { id: string; name: string }; client: { name: string }; actualHours: number | string }[],
+): { id: string; label: string; hours: number }[] {
+  const by = new Map<string, { id: string; label: string; hours: number }>();
+  for (const e of entries) {
+    const row = by.get(e.project.id) ?? { id: e.project.id, label: `${e.client.name} · ${e.project.name}`, hours: 0 };
+    row.hours += Number(e.actualHours);
+    by.set(e.project.id, row);
+  }
+  return [...by.values()].filter((r) => r.hours > 0).sort((a, b) => b.hours - a.hours);
+}
+
+/** Minutes worked from a day's punches: each check-in to its check-out, and an open
+ * check-in up to now. A check-out with no check-in before it adds nothing. */
+export function workedMinutes(punches: readonly { direction: "in" | "out"; punchedAt: string }[], now: Date): number {
+  let total = 0;
+  let since: number | null = null;
+  for (const p of punches) {
+    const at = Date.parse(p.punchedAt);
+    if (p.direction === "in") since = since ?? at;
+    else if (since != null) {
+      total += at - since;
+      since = null;
+    }
+  }
+  if (since != null) total += Math.max(0, now.getTime() - since);
+  return Math.floor(total / 60_000);
+}
+
+/** "4h 24m". */
+export function duration(minutes: number): string {
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+}

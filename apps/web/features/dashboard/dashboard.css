@@ -1,0 +1,79 @@
+/* The dashboard's look, ported from the 2026-12-12 design export (Main.dc.html, the
+   .dhero, .dtile, .dhol, .datt and .dpill rules; IMP-076). Scoped under .ac-dash, with
+   acd- keyframes, and still under prefers-reduced-motion. */
+
+.ac-dash .enter { animation: acd-up .4s cubic-bezier(.2,.7,.2,1) backwards; }
+.ac-dash .enter-2 { animation-delay: .06s; }
+.ac-dash .enter-3 { animation-delay: .12s; }
+@keyframes acd-up { from { opacity: 0; transform: translateY(8px); } }
+
+.ac-dash .dhero {
+  position: relative; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 22px;
+  padding: 24px; border: 1px solid var(--ac-border); border-radius: 12px; overflow: hidden;
+  background: radial-gradient(520px 220px at 100% 0%, var(--ac-primary-soft), transparent 70%),
+    radial-gradient(360px 200px at 0% 120%, rgba(236,170,96,.12), transparent 70%), var(--ac-card);
+  box-shadow: var(--ac-shadow);
+}
+.ac-dash .dhero-art { position: absolute; right: 0; top: 0; opacity: .55; pointer-events: none; }
+.ac-dash .dhero-av {
+  position: relative; flex: none; width: 60px; height: 60px; border-radius: 18px; display: grid; place-items: center;
+  background: linear-gradient(150deg, #4C81C7, #23436E); color: #FFFFFF; font-size: 19px; font-weight: 600;
+  box-shadow: 0 0 0 4px var(--ac-card), 0 10px 24px -12px rgba(16,36,62,.55);
+}
+.ac-dash .dhero-av > span {
+  position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; border-radius: 50%;
+  background: var(--ac-success); box-shadow: 0 0 0 3px var(--ac-card);
+}
+.ac-dash .dhero-date {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 12px;
+  background: var(--ac-surface-2); border: 1px solid var(--ac-border); font-size: 12px; font-weight: 500; color: var(--ac-fg-2);
+}
+.ac-dash .dhero-tiles { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+
+.ac-dash .dtile {
+  display: flex; align-items: center; gap: 10px; min-width: 0; padding: 12px; border: 1px solid var(--ac-border);
+  border-radius: 12px; background: color-mix(in srgb, var(--ac-card) 82%, transparent); backdrop-filter: blur(6px);
+  text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease;
+}
+.ac-dash .dtile:hover { border-color: var(--ac-border-strong); box-shadow: 0 8px 18px -14px rgba(16,36,62,.35); }
+.ac-dash .dtile-ic { width: 34px; height: 34px; flex: none; border-radius: 10px; display: grid; place-items: center; }
+.ac-dash .dtile-go { display: grid; color: var(--ac-faint); transition: transform .15s ease, color .15s ease; }
+.ac-dash .dtile:hover .dtile-go, .ac-dash .dhol:hover .dtile-go { transform: translateX(2px); color: var(--ac-fg); }
+
+.ac-dash .dhol {
+  display: flex; align-items: center; gap: 16px; padding: 14px 18px; border: 1px solid var(--ac-border); border-radius: 12px;
+  text-decoration: none; color: inherit; box-shadow: var(--ac-shadow);
+  background: linear-gradient(100deg, color-mix(in srgb, var(--ac-success-soft) 70%, var(--ac-card)) 0%, var(--ac-card) 55%);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.ac-dash .dhol:hover { border-color: var(--ac-border-strong); box-shadow: 0 10px 22px -16px rgba(16,36,62,.35); }
+.ac-dash .dhol-date {
+  width: 56px; height: 60px; flex: none; border-radius: 12px; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; background: var(--ac-card); border: 1px solid var(--ac-border);
+  box-shadow: inset 0 3px 0 var(--ac-success); line-height: 1;
+}
+.ac-dash .dhol-date > span:first-child { font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.ac-dash .dhol-date > span:last-child { margin-top: 3px; font-size: 10px; font-weight: 700; letter-spacing: .16em; color: var(--ac-success); }
+.ac-dash .dhol-chip {
+  height: 20px; padding: 0 8px; border-radius: 10px; background: var(--ac-success-soft); color: var(--ac-success);
+  font-size: 11px; font-weight: 600; line-height: 20px;
+}
+.ac-dash .dhol-next {
+  display: flex; flex-direction: column; align-items: flex-end; gap: 1px; padding-left: 16px;
+  border-left: 1px solid var(--ac-border); text-align: right;
+}
+
+.ac-dash .dpill { display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 10px; border-radius: 13px; font-size: 12px; font-weight: 600; }
+.ac-dash .dpill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ac-dash .dpill-dot.live { animation: acd-pulse 2s ease-in-out infinite; }
+@keyframes acd-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+@media (max-width: 760px) {
+  .ac-dash .dhero-tiles { grid-template-columns: 1fr; }
+  .ac-dash .dhol-next { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-dash .enter, .ac-dash .dpill-dot.live { animation: none; }
+  .ac-dash .dtile, .ac-dash .dhol, .ac-dash .dtile-go { transition: none; }
+}

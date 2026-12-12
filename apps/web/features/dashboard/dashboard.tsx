@@ -4,10 +4,12 @@
 // two cards load once and are shared (review CL-DASH-1 #2). Cards that need an employee record
 // are left out for accounts without one, and none of their endpoints is called. Not shown yet
 // (KL-97): the week's hours chart, the shift ring and timeline (no shifts), location, and the
-// payroll, help desk and handbook links of the design.
+// payroll, help desk and handbook links of the design. The look follows the 2026-12-12 design
+// export (Main.dc.html; IMP-076): the hero with its avatar, the holiday link, and the week's
+// hours by day and by project.
 import Link from "next/link";
 import { useId, useRef, useState, type ReactNode } from "react";
-import { CalendarDays, ChevronRight, Clock, FolderKanban } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock, History, FolderKanban } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import {
   cardClass,
@@ -29,16 +31,22 @@ import { getMyProfile } from "@/features/employees/employees-client";
 import { myBalances, myRequests } from "@/features/leave/leave-client";
 import { listMyHolidays } from "@/features/organization/org-client";
 import { listMyAssignments } from "@/features/projects/projects-client";
-import { mondayOf, myWeeks } from "@/features/timesheets/timesheets-client";
+import { initials } from "@/components/shell/account-menu";
+import { addDays, mondayOf, myWeek, myWeeks, STATUS_WORDS } from "@/features/timesheets/timesheets-client";
 import {
   dayCount,
   daysUntil,
+  duration,
+  hoursByProject,
+  weekBars,
+  workedMinutes,
   leaveSummary,
   recentRequests,
   safePath,
   upcomingHolidays,
   type RecentItem,
 } from "./dashboard-logic";
+import "./dashboard.css";
 
 type Holiday = Schemas["Holiday"];
 type LeaveBalance = Schemas["LeaveBalance"];
@@ -77,6 +85,13 @@ const weekday = (d: string) => WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()];
 /** "Friday, 25 Dec". */
 const dayDate = (d: string) => `${weekday(d)}, ${dayMonth(d)}`;
 const longDate = (d: string) => `${dayDate(d)} ${d.slice(0, 4)}`;
+const FULL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "Saturday, 12 December 2026", as the design's hero writes it. */
+const fullDate = (d: string) => `${weekday(d)}, ${Number(d.slice(8, 10))} ${FULL_MONTHS[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+/** "7 – 13 Dec", or "30 Nov – 6 Dec" across a month. */
+const range = (a: string, b: string) =>
+  a.slice(5, 7) === b.slice(5, 7) ? `${Number(a.slice(8, 10))} – ${dayMonth(b)}` : `${dayMonth(a)} – ${dayMonth(b)}`;
+const hours1 = (h: number) => `${h.toFixed(1)} h`;
 /** The company's calendar date of an instant, as YYYY-MM-DD. */
 const companyDate = (at: string, timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", {
@@ -165,6 +180,8 @@ export type DashboardProps = {
   timeZone: string;
   greeting: string;
   firstName: string;
+  /** For the hero's initials; the first name when absent. */
+  fullName?: string;
   organization: string;
   hasEmployee: boolean;
 };
@@ -173,7 +190,7 @@ export function Dashboard(p: DashboardProps) {
   return p.hasEmployee ? (
     <EmployeeDashboard {...p} />
   ) : (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+    <div className="ac-dash grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       <Hero {...p} role={p.organization}>
         <Muted>
           Your account has no employee record, so leave, attendance, timesheet
@@ -218,11 +235,11 @@ function EmployeeDashboard(p: DashboardProps) {
     ? `${position.designation.name} · ${position.department.name} · ${position.branch.name}`
     : p.organization;
   return (
-    <div className="grid gap-5">
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+    <div className="ac-dash grid gap-5">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         <div className="grid content-start gap-5">
           <Hero {...p} role={role}>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="dhero-tiles">
               <LeaveTile state={balances} retry={retryBalances} />
               <TimesheetTile state={weeks} retry={retryWeeks} today={today} />
             </div>
@@ -231,10 +248,11 @@ function EmployeeDashboard(p: DashboardProps) {
         </div>
         <Today api={api} today={today} timeZone={timeZone} />
       </div>
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Requests api={api} weeks={weeks} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <ThisWeek api={api} today={today} />
         <LeaveBalances state={balances} year={year} />
       </div>
+      <Requests api={api} weeks={weeks} />
       <div className="grid gap-5 lg:grid-cols-3">
         <Projects api={api} today={today} />
         <UpcomingHolidays state={holidays} retry={retryHolidays} />
@@ -244,30 +262,49 @@ function EmployeeDashboard(p: DashboardProps) {
   );
 }
 
+/** The design's hero art: three outlined cubes in the corner (Main.dc.html `.dhero-art`). */
+function HeroArt() {
+  return (
+    <div className="dhero-art" aria-hidden="true" data-bleed>
+      <svg width="360" height="300" viewBox="0 0 360 300" fill="none" stroke="var(--ac-c5)" strokeWidth="1" className="pointer-events-none absolute top-[-30px] right-[-40px] opacity-50">
+        <path d="M220 20 300 66 220 112 140 66Z" />
+        <path d="M140 66v92l80 46v-92M300 66v92l-80 46" />
+        <path d="M290 120 340 149 290 178 240 149Z" />
+        <path d="M240 149v58l50 29v-58M340 149v58l-50 29" />
+        <path d="M120 170 160 193 120 216 80 193Z" />
+        <path d="M80 193v46l40 23v-46M160 193v46l-40 23" />
+      </svg>
+    </div>
+  );
+}
+
 function Hero({
   today,
   greeting,
   firstName,
+  fullName,
   role,
   children,
 }: DashboardProps & { role: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <section
-      aria-label="Welcome"
-      className={cn(
-        cardClass,
-        "grid content-start gap-4 p-5 [background:var(--ac-hero)]",
-      )}
-    >
-      <div className="grid gap-1">
-        <p className="inline-flex w-fit items-center gap-1.5 rounded-full border border-ac-border bg-ac-card px-2.5 py-0.5 text-[12px] text-ac-fg-2">
-          <CalendarDays aria-hidden="true" className="size-3.5" />
-          {longDate(today)}
-        </p>
-        <h1 className="text-[22px] leading-8 font-bold text-ac-fg">
-          {firstName ? `${greeting}, ${firstName}` : greeting}
-        </h1>
-        <p className="text-[13px] text-ac-muted">{role}</p>
+    <section aria-labelledby={id} className="enter dhero">
+      <HeroArt />
+      <div className="relative flex items-center gap-4">
+        <span aria-hidden="true" className="dhero-av">
+          {initials(fullName || firstName || "?")}
+          <span />
+        </span>
+        <div className="min-w-0">
+          <span className="dhero-date">
+            <CalendarDays aria-hidden="true" className="size-3" strokeWidth={1.75} />
+            {fullDate(today)}
+          </span>
+          <h1 id={id} className="mt-1.5 text-[26px] leading-8 font-[650] tracking-[-0.02em] text-ac-fg">
+            {firstName ? `${greeting}, ${firstName}` : greeting}
+          </h1>
+          <p className="mt-0.5 text-[13px] text-ac-fg-2">{role}</p>
+        </div>
       </div>
       {children}
     </section>
@@ -280,35 +317,31 @@ function Tile({
   value,
   detail,
   icon,
+  tone = "primary",
 }: {
   href: string;
   label: string;
   value: string;
   detail: string;
   icon: ReactNode;
+  tone?: "primary" | "warning";
 }) {
   return (
-    <Link
-      href={href}
-      className="flex min-w-0 items-center gap-3 rounded-lg border border-ac-border bg-ac-card px-4 py-3 hover:bg-ac-hover"
-    >
+    <Link href={href} className="dtile">
       <span
         aria-hidden="true"
-        className="grid size-9 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary-soft-fg"
+        className={cn("dtile-ic", tone === "warning" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-primary-soft text-ac-primary-soft-fg")}
       >
         {icon}
       </span>
       <span className="grid min-w-0 flex-1">
         <span className="text-[12px] text-ac-muted">{label}</span>
-        <span className="text-[17px] leading-6 font-semibold text-ac-fg">
-          {value}
-        </span>
-        <span className="truncate text-[12px] text-ac-muted">{detail}</span>
+        <span className="truncate text-[15px] font-[650] text-ac-fg">{value}</span>
+        <span className="truncate text-[11px] text-ac-muted">{detail}</span>
       </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="size-4 shrink-0 text-ac-muted"
-      />
+      <span className="dtile-go" aria-hidden="true">
+        <ChevronRight className="size-3.5" />
+      </span>
     </Link>
   );
 }
@@ -371,6 +404,7 @@ function TimesheetTile({
       label="Timesheet this week"
       value={`${week?.actualHours ?? 0} h`}
       detail={detail}
+      tone="warning"
       icon={<Clock className="size-4" />}
     />
   );
@@ -430,38 +464,56 @@ function Today({
           return (
             <div className="grid gap-4">
               <div className="flex flex-wrap items-center gap-2">
-                <StatusPill
-                  status={t.checkedIn ? "active" : "inactive"}
-                  label={t.checkedIn ? "Checked in" : "Not checked in"}
-                />
+                <span className={cn("dpill", t.checkedIn ? "bg-ac-success-soft text-ac-success" : "bg-ac-surface-2 text-ac-fg-2")}>
+                  <span aria-hidden="true" className={cn("dpill-dot", t.checkedIn && "live")} />
+                  {t.checkedIn ? "Checked in" : "Not checked in"}
+                </span>
                 <p className="text-[14px] font-medium text-ac-fg">{words}</p>
               </div>
               {t.punches.length > 0 && (
-                <ol
-                  aria-label="Today's check-ins"
-                  className="grid gap-1 text-[13px] text-ac-fg-2"
-                >
-                  {t.punches.map((x) => (
-                    <li key={x.id}>
-                      {x.direction === "in" ? "In" : "Out"} ·{" "}
-                      {clock(x.punchedAt, timeZone)}
-                    </li>
+                // The design's facts beside the ring (Main.dc.html `.datt-dl`). The ring,
+                // timeline and location need shifts and geofences, which are not decided (KL-97).
+                <dl className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
+                  {[
+                    { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
+                    { k: t.checkedIn ? "Worked so far" : "Worked today", v: duration(workedMinutes(t.punches, new Date())) },
+                    {
+                      k: "Last check-out",
+                      v: (() => {
+                        const out = t.punches.filter((x) => x.direction === "out").at(-1);
+                        return out ? clock(out.punchedAt, timeZone) : "Not yet";
+                      })(),
+                    },
+                  ].map((f) => (
+                    <div key={f.k} className="min-w-0">
+                      <dt className="text-[11px] text-ac-muted">{f.k}</dt>
+                      <dd className="truncate text-[13px] font-semibold text-ac-fg tabular-nums">{f.v}</dd>
+                    </div>
                   ))}
-                </ol>
+                </dl>
               )}
               {error && (
                 <p role="alert" className="text-[13px] text-ac-error">
                   {error}
                 </p>
               )}
-              <button
-                type="button"
-                className={cn(primaryClass, "w-full")}
-                disabled={busy}
-                onClick={() => void go(t.checkedIn ? "out" : "in")}
-              >
-                {t.checkedIn ? "Check out" : "Check in"}
-              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className={cn(primaryClass, "h-10 flex-1 rounded-[10px] text-[14px]")}
+                  disabled={busy}
+                  onClick={() => void go(t.checkedIn ? "out" : "in")}
+                >
+                  {t.checkedIn ? "Check out" : "Check in"}
+                </button>
+                <Link
+                  href="/attendance"
+                  aria-label="Attendance history"
+                  className="grid size-10 shrink-0 place-items-center rounded-[10px] border border-ac-border-strong bg-ac-card text-ac-fg hover:bg-ac-hover"
+                >
+                  <History aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                </Link>
+              </div>
             </div>
           );
         }}
@@ -479,45 +531,152 @@ function NextHoliday({
   retry: () => void;
   today: string;
 }) {
+  if (state.kind !== "ok" || state.data.list.length === 0)
+    return (
+      <Card title="Next holiday" action={<MoreLink href="/holidays">Holidays</MoreLink>} className="enter enter-2">
+        <Body state={state} retry={retry} what="holidays">
+          {() => <Muted>No more published holidays for your branch.</Muted>}
+        </Body>
+      </Card>
+    );
+  const [next, after] = state.data.list;
+  const n = daysUntil(today, next!.date);
+  const when = n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`;
   return (
-    <Card
-      title="Next holiday"
-      action={<MoreLink href="/holidays">Holidays</MoreLink>}
-    >
-      <Body state={state} retry={retry} what="holidays">
-        {({ list }) => {
-          const [next, after] = list;
-          if (!next)
-            return <Muted>No more published holidays for your branch.</Muted>;
-          const n = daysUntil(today, next.date);
-          return (
-            <div className="flex flex-wrap items-center gap-4">
-              <DateTile date={next.date} />
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold text-ac-fg">
-                  {next.name}
-                </p>
-                <p className="text-[13px] text-ac-muted">
-                  {dayDate(next.date)}
-                </p>
-                <p className="mt-1 w-fit rounded-full bg-ac-success-soft px-2 py-0.5 text-[12px] font-semibold text-ac-success">
-                  {n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}
-                </p>
+    <Link href="/holidays" className="enter enter-2 dhol">
+      <span className="dhol-date" aria-hidden="true">
+        <span>{Number(next!.date.slice(8, 10))}</span>
+        <span>{MONTHS[Number(next!.date.slice(5, 7)) - 1]!.toUpperCase()}</span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold tracking-[0.06em] text-ac-muted uppercase">Next holiday</span>
+          <span className="dhol-chip">{when}</span>
+        </span>
+        <span className="mt-0.5 block text-[16px] font-[650] text-ac-fg">{next!.name}</span>
+        <span className="block text-[12px] text-ac-muted">{dayDate(next!.date)}</span>
+      </span>
+      <span className="dhol-next">
+        <span className="text-[11px] text-ac-muted">After that</span>
+        {after ? (
+          <>
+            <span className="text-[13px] font-semibold text-ac-fg">{after.name}</span>
+            <span className="text-[12px] text-ac-fg-2">{dayMonth(after.date)}</span>
+          </>
+        ) : (
+          <>
+            <span className="text-[13px] font-semibold text-ac-fg">{Number(next!.date.slice(0, 4)) + 1} list</span>
+            <span className="text-[12px] text-ac-fg-2">Not published yet</span>
+          </>
+        )}
+      </span>
+      <span className="dtile-go" aria-hidden="true">
+        <ChevronRight className="size-4" />
+      </span>
+    </Link>
+  );
+}
+
+const BAR_COLOURS = ["var(--ac-c2)", "var(--ac-c4)", "var(--ac-c6)", "var(--ac-c3)", "var(--ac-c5)"];
+const LONG_DAYS: Record<string, string> = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
+
+/** The design's "This week" card: actual hours per day, and last week by project. */
+function ThisWeek({ api, today }: { api: ApiClient; today: string }) {
+  const ws = mondayOf(today);
+  const prev = addDays(ws, -7);
+  const [cur, retry] = useLoad(() => myWeek(api, ws), [api, ws]);
+  const [last, retryLast] = useLoad(() => myWeek(api, prev), [api, prev]);
+  const id = useId();
+  const bars = cur.kind === "ok" ? weekBars(cur.data.entries, ws, today) : [];
+  const total = bars.reduce((s, b) => s + b.hours, 0);
+  const said = bars
+    .map((b) => `${LONG_DAYS[b.day]} ${b.future ? "not yet" : `${b.hours}${b.isToday ? " so far" : ""}`}`)
+    .join(", ");
+  return (
+    <section aria-labelledby={id} className={cn(cardClass, "enter enter-3 flex min-w-0 flex-col")}>
+      <div className="flex items-start gap-3 px-5 pt-[18px] pb-3.5">
+        <div className="min-w-0 flex-1">
+          <h2 id={id} className="text-[15px] leading-[22px] font-semibold text-ac-fg">
+            This week · {range(ws, addDays(ws, 6))}
+          </h2>
+          <p className="mt-0.5 text-[12px] leading-[18px] text-ac-muted">
+            Actual hours from your timesheet entries. No daily minimum is assumed.
+          </p>
+        </div>
+        {cur.kind === "ok" && (
+          <div className="text-right">
+            <div className="text-[22px] leading-7 font-semibold text-ac-fg tabular-nums">{hours1(total)}</div>
+            <div className="text-[12px] text-ac-muted">logged so far</div>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-7 px-5 pt-1 pb-5">
+        <div className="min-w-0 flex-[1.2_1_300px]">
+          <Body state={cur} retry={retry} what="timesheet week">
+            {() => (
+              <div role="img" aria-label={`Hours per day: ${said}`} className="grid h-[168px] grid-cols-7 items-end gap-2.5">
+                {bars.map((b) => (
+                  <div key={b.date} aria-hidden="true" className="flex h-full flex-col items-center justify-end gap-1.5">
+                    <span className={cn("text-[12px] font-semibold tabular-nums", b.future ? "text-ac-faint" : b.hours === 0 ? "text-ac-muted" : "text-ac-fg")}>
+                      {b.future ? "–" : b.hours.toFixed(1)}
+                    </span>
+                    <div
+                      className={cn(
+                        "w-full max-w-[34px] rounded-[3px_3px_1px_1px]",
+                        b.future || b.hours === 0 ? "border border-dashed border-ac-border-strong" : "",
+                      )}
+                      style={{
+                        height: `${b.hours > 0 ? Math.max(4, Math.round(b.share * 96)) : 4}px`,
+                        background: b.hours > 0 ? (b.isToday ? "var(--ac-c4)" : "var(--ac-c2)") : "transparent",
+                      }}
+                    />
+                    <span className={cn("text-[12px]", b.isToday ? "font-semibold text-ac-fg" : "text-ac-muted")}>{b.day}</span>
+                  </div>
+                ))}
               </div>
-              {after && (
-                <p className="text-right text-[12px] text-ac-muted">
-                  After that
-                  <br />
-                  <span className="text-[13px] font-medium text-ac-fg">
-                    {after.name}, {dayMonth(after.date)}
-                  </span>
-                </p>
-              )}
-            </div>
-          );
-        }}
-      </Body>
-    </Card>
+            )}
+          </Body>
+        </div>
+        <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-3">
+          <Body state={last} retry={retryLast} what="last week's timesheet">
+            {(w) => {
+              const rows = hoursByProject(w.entries);
+              const sum = rows.reduce((s, r) => s + r.hours, 0);
+              return (
+                <>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="text-[12px] font-semibold text-ac-fg-2">Last week by project</span>
+                    <span className="text-[12px] text-ac-muted tabular-nums">
+                      {hours1(sum)} · {STATUS_WORDS[w.status].toLowerCase()}
+                    </span>
+                  </div>
+                  {rows.length === 0 ? (
+                    <Muted>Nothing logged last week.</Muted>
+                  ) : (
+                    <>
+                      <div aria-hidden="true" className="flex h-2.5 gap-0.5 overflow-hidden rounded-[2px]">
+                        {rows.map((r, i) => (
+                          <div key={r.id} style={{ flex: r.hours, background: BAR_COLOURS[i % BAR_COLOURS.length] }} />
+                        ))}
+                      </div>
+                      <ul aria-label="Last week by project" className="flex flex-col gap-2 text-[13px]">
+                        {rows.map((r, i) => (
+                          <li key={r.id} className="flex items-center gap-2">
+                            <span aria-hidden="true" className="size-2 shrink-0 rounded-[2px]" style={{ background: BAR_COLOURS[i % BAR_COLOURS.length] }} />
+                            <span className="min-w-0 flex-1 truncate text-ac-fg">{r.label}</span>
+                            <span className="font-semibold text-ac-fg tabular-nums">{hours1(r.hours)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </>
+              );
+            }}
+          </Body>
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -23,6 +23,7 @@ export default async function DashboardPage() {
           timeZone={timeZone}
           greeting={greeting(new Date(), timeZone)}
           firstName={firstName}
+          fullName={session.user.displayName}
           organization={session.organization.name}
           hasEmployee={session.employee != null}
         />

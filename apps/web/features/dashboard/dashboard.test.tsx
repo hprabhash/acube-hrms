@@ -81,6 +81,31 @@ function api(over: { balances?: number; checkedIn?: boolean } = {}) {
           page: { nextCursor: null },
         },
       ];
+    if (c.url === "/me/timesheets/2026-12-07" || c.url === "/me/timesheets/2026-11-30") {
+      const thisWeek = c.url.endsWith("12-07");
+      const entry = (id: string, workDate: string, project: string, client: string, actualHours: number) => ({
+        id,
+        workDate,
+        project: { id: project, name: project },
+        client: { id: client, name: client },
+        jiraRef: null,
+        title: "Work",
+        estimatedHours: 0,
+        actualHours,
+      });
+      return [
+        200,
+        {
+          id: thisWeek ? "w2" : "w1",
+          employee: person,
+          weekStart: thisWeek ? "2026-12-07" : "2026-11-30",
+          status: thisWeek ? "draft" : "submitted",
+          entries: thisWeek
+            ? [entry("e1", "2026-12-07", "POS Modernisation", "Kaveri Retail", 8), entry("e2", "2026-12-08", "Claims Portal", "Meridian Health", 3.5)]
+            : [entry("e3", "2026-11-30", "POS Modernisation", "Kaveri Retail", 26), entry("e4", "2026-12-01", "Claims Portal", "Meridian Health", 14)],
+        },
+      ];
+    }
     if (c.url === "/me/attendance/today")
       return [
         200,
@@ -222,6 +247,7 @@ const props = {
   timeZone: "Asia/Kolkata",
   greeting: "Good morning",
   firstName: "Asha",
+  fullName: "Asha A",
   organization: "Acubetech",
   hasEmployee: true,
 };
@@ -244,8 +270,9 @@ describe("Dashboard", () => {
       name: /Timesheet this week\s*11\.5 h/,
     });
     expect(week.getAttribute("href")).toBe("/timesheets");
-    const next = screen.getByRole("region", { name: "Next holiday" });
-    expect(await within(next).findByText("Christmas")).toBeTruthy();
+    // The design's holiday card is one link to Holidays, named in full (Main.dc.html `.dhol`).
+    const next = await screen.findByRole("link", { name: /^Next holiday\s*in 13 days\s*Christmas\s*Friday, 25 Dec\s*After that\s*Pongal\s*14 Jan$/ });
+    expect(next.getAttribute("href")).toBe("/holidays");
     expect(within(next).getByText("in 13 days")).toBeTruthy();
     // CL-DASH-1 #1: the date itself is in the text, not only in the decorative tile.
     expect(within(next).getByText("Friday, 25 Dec")).toBeTruthy();
@@ -273,11 +300,31 @@ describe("Dashboard", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("draws the design's hero: an avatar beside the greeting", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    const hero = screen.getByRole("region", { name: "Good morning, Asha" });
+    const avatar = await within(hero).findByText("AA");
+    expect(avatar.closest("[aria-hidden=true]")).not.toBeNull();
+  });
+
+  it("charts this week's hours by day and last week's by project (Main.dc.html)", async () => {
+    render(<Dashboard api={api().api} {...props} />);
+    const week = await screen.findByRole("region", { name: "This week · 7 – 13 Dec" });
+    expect(await within(week).findByRole("img", { name: "Hours per day: Monday 8, Tuesday 3.5, Wednesday 0, Thursday 0, Friday 0, Saturday 0 so far, Sunday not yet" })).toBeTruthy();
+    expect(within(week).getByText("11.5 h")).toBeTruthy();
+    expect(within(week).getByText("40.0 h · awaiting approval")).toBeTruthy();
+    const projects = within(week).getByRole("list", { name: "Last week by project" });
+    expect(within(projects).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "Kaveri Retail · POS Modernisation26.0 h",
+      "Meridian Health · Claims Portal14.0 h",
+    ]);
+  });
+
   it("loads each shared list once (CL-DASH-1 #2)", async () => {
     const { api: client, calls } = api();
     render(<Dashboard api={client} {...props} />);
     await screen.findByText("Sick leave · 15 Dec");
-    await screen.findByText("Pongal");
+    await screen.findAllByText("Pongal"); // in the holiday link and the upcoming list
     const count = (u: string) => calls.filter((c) => c.url === u).length;
     expect(count("/me/leave/balances")).toBe(1);
     expect(count("/me/timesheets")).toBe(1);
@@ -318,6 +365,11 @@ describe("Dashboard", () => {
     expect(
       within(today).getByRole("button", { name: "Check out" }),
     ).toBeTruthy();
+    // The design's facts: first check-in, time worked, last check-out.
+    expect(within(today).getByText("First check-in").nextSibling?.textContent).toBe("09:10");
+    expect(within(today).getByText("Worked so far")).toBeTruthy();
+    expect(within(today).getByText("Last check-out").nextSibling?.textContent).toBe("Not yet");
+    expect(within(today).getByRole("link", { name: "Attendance history" }).getAttribute("href")).toBe("/attendance");
     expect(calls.find((c) => c.method === "POST")?.body).toEqual({
       direction: "in",
     });

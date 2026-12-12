@@ -768,3 +768,12 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test e2e/shell.spec.ts e2e/activity-pages.spec.ts e2e/employees-pages.spec.ts e2e/leave-pages.spec.ts --workers=2` | 114 passed, 12 skipped by design (desktop-only checks on smaller projects). The first runs failed on two label-in-name mismatches and on white initials over the dark theme's blue (3.98:1); both fixed (IMP-075 item 5). Screenshots in `evidence/shell-v2` |
 | Against the real API | `npx playwright test -c playwright.real-api.config.ts` with auth, leave, assets, attendance, organisation, reports, security, timesheets and employees | All passed (10, 20 and 10 in three runs): every journey now signs out through the avatar menu |
 | Visual comparison | `evidence/shell-v2/desktop-light-dashboard.png` beside the export's `Main.dc.html` at 1440×900 | The top bar and sidebar match, except the documented differences (IMP-075 items 3 to 6). The dashboard's body is the next unit |
+
+## Dashboard in the 2026-12-12 design (IMP-076), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Test first | `npx vitest run features/dashboard` | `weekBars`, `hoursByProject`, `workedMinutes` and `duration` were red (not a function) before their code; the hero, holiday-link and This week component tests were red before the markup. The Today facts' assertions were added after their code, so they were never red; recorded, not hidden |
+| Dashboard | `npx vitest run features/dashboard` | 24 of 24 |
+| Layout and accessibility | `npx playwright test e2e/dashboard-pages.spec.ts e2e/shell.spec.ts --workers=2` | 42 passed, 12 skipped by design. The first runs failed on the hero art bleeding past the edge (now `data-bleed`) and on faint "0.0" labels under 4.5:1 (now muted). Screenshots in `evidence/dashboard` |
+| Visual comparison | `evidence/dashboard/desktop-light-employee.png` beside the export's `Main.dc.html` at 1440×900 | Hero, tiles, holiday link, This week and Leave balance follow the export; the Today card lacks the ring and timeline (IMP-076 item 4) |
