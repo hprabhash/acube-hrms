@@ -10470,6 +10470,176 @@
     }
    }
   },
+  "/me/payslips": {
+   "get": {
+    "operationId": "listMyPayslips",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My payslips",
+    "description": "The caller's pay in every run marked paid, newest first. Needs an employee record (409 no_employee_record).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Payslips.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayslipList"
+        },
+        "example": {
+         "data": [
+          {
+           "lineId": "00000000-0000-7000-8000-000000000f60",
+           "period": "2026-11",
+           "payDate": "2026-11-30",
+           "gross": "100000.00",
+           "deductions": "15200.00",
+           "net": "84800.00",
+           "tds": "12000.00",
+           "held": false
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/payslips/{lineId}": {
+   "parameters": [
+    {
+     "name": "lineId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getMyPayslip",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "One of my payslips",
+    "description": "Every earning and deduction, the days paid and the employer's contributions. Only the caller's own, and only once the run is marked paid (404 otherwise).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The payslip.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Payslip"
+        },
+        "example": {
+         "lineId": "00000000-0000-7000-8000-000000000f60",
+         "period": "2026-11",
+         "payDate": "2026-11-30",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "branch": "Head office A",
+         "periodDays": 30,
+         "paidDays": 30,
+         "lopDays": 0,
+         "gross": "100000.00",
+         "deductions": "15200.00",
+         "net": "84800.00",
+         "tds": "12000.00",
+         "held": false,
+         "taxable": "100000.00",
+         "projectedTaxable": "1200000.00",
+         "items": [
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "kind": "earning",
+           "value": "40000.00"
+          },
+          {
+           "componentId": null,
+           "code": "EPF",
+           "name": "Employee provident fund",
+           "kind": "deduction",
+           "value": "3000.00"
+          }
+         ],
+         "employer": {
+          "epf": "917.00",
+          "eps": "2083.00",
+          "edli": "125.00",
+          "esi": "0.00",
+          "lwf": "0.00"
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/runs": {
    "get": {
     "operationId": "listPayrollRuns",
@@ -21320,6 +21490,235 @@
      }
     }
    },
+   "SignedRupees": {
+    "type": "string",
+    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
+    "description": "Rupees that may be negative, like \"-1200.00\" (a line whose deductions exceed its pay)."
+   },
+   "PayslipSummary": {
+    "type": "object",
+    "required": [
+     "lineId",
+     "period",
+     "payDate",
+     "gross",
+     "deductions",
+     "net",
+     "tds",
+     "held"
+    ],
+    "properties": {
+     "lineId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "period": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+     },
+     "payDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "deductions": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "net": {
+      "$ref": "#/components/schemas/SignedRupees"
+     },
+     "tds": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "held": {
+      "type": "boolean",
+      "description": "The salary was computed and taxed but held, not paid to the bank."
+     }
+    }
+   },
+   "PayslipList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayslipSummary"
+      },
+      "description": "Paid months, newest first."
+     }
+    }
+   },
+   "RunPeople": {
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "PayslipItem": {
+    "type": "object",
+    "required": [
+     "componentId",
+     "code",
+     "name",
+     "kind",
+     "value"
+    ],
+    "properties": {
+     "componentId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "Null for statutory deductions."
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "earning",
+       "deduction"
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "Payslip": {
+    "type": "object",
+    "required": [
+     "lineId",
+     "period",
+     "payDate",
+     "employee",
+     "branch",
+     "periodDays",
+     "paidDays",
+     "lopDays",
+     "gross",
+     "deductions",
+     "net",
+     "tds",
+     "held",
+     "taxable",
+     "projectedTaxable",
+     "items",
+     "employer"
+    ],
+    "properties": {
+     "lineId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "period": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+     },
+     "payDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "periodDays": {
+      "type": "integer"
+     },
+     "paidDays": {
+      "type": "number",
+      "multipleOf": 0.5
+     },
+     "lopDays": {
+      "type": "number",
+      "multipleOf": 0.5
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "deductions": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "net": {
+      "$ref": "#/components/schemas/SignedRupees"
+     },
+     "tds": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "held": {
+      "type": "boolean"
+     },
+     "taxable": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "projectedTaxable": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayslipItem"
+      }
+     },
+     "employer": {
+      "type": "object",
+      "required": [
+       "epf",
+       "eps",
+       "edli",
+       "esi",
+       "lwf"
+      ],
+      "properties": {
+       "epf": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "eps": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "edli": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "esi": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "lwf": {
+        "$ref": "#/components/schemas/Rupees"
+       }
+      }
+     }
+    }
+   },
    "PayrollRunStatus": {
     "type": "string",
     "enum": [
@@ -21329,11 +21728,6 @@
      "disbursed"
     ],
     "description": "draft: inputs open, not computed since the last change. computed: ready for review and approval. approved: locked; approved by someone other than who computed it. disbursed: paid, payslips released to employees."
-   },
-   "SignedRupees": {
-    "type": "string",
-    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
-    "description": "Rupees that may be negative, like \"-1200.00\" (a line whose deductions exceed its pay)."
    },
    "PayrollRunTotals": {
     "type": "object",
@@ -21485,26 +21879,6 @@
       "type": "string",
       "format": "date",
       "description": "In the month or the next."
-     }
-    }
-   },
-   "RunPeople": {
-    "type": "object",
-    "required": [
-     "id",
-     "code",
-     "name"
-    ],
-    "properties": {
-     "id": {
-      "type": "string",
-      "format": "uuid"
-     },
-     "code": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
      }
     }
    },
@@ -21748,42 +22122,6 @@
        "$ref": "#/components/schemas/PayrollRunLine"
       },
       "description": "By branch, then employee code."
-     }
-    }
-   },
-   "PayslipItem": {
-    "type": "object",
-    "required": [
-     "componentId",
-     "code",
-     "name",
-     "kind",
-     "value"
-    ],
-    "properties": {
-     "componentId": {
-      "type": [
-       "string",
-       "null"
-      ],
-      "format": "uuid",
-      "description": "Null for statutory deductions."
-     },
-     "code": {
-      "type": "string"
-     },
-     "name": {
-      "type": "string"
-     },
-     "kind": {
-      "type": "string",
-      "enum": [
-       "earning",
-       "deduction"
-      ]
-     },
-     "value": {
-      "$ref": "#/components/schemas/Rupees"
      }
     }
    },
@@ -24178,8 +24516,8 @@
    "decision": "BR-AST-001; BR-APR-001"
   },
   {
-   "module": "Payslips, filings, payroll reports, bank advice and journals (settings, components, structures, salary revisions and monthly runs are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 and IMP-079)",
-   "requirements": "PAY-006; PAY-008 to PAY-013",
+   "module": "Filings, payroll reports, bank advice, journals and payslip PDFs (settings, components, structures, salary revisions, monthly runs and payslips are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 to IMP-080)",
+   "requirements": "PAY-006; PAY-009 to PAY-013",
    "decision": "BR-PAY-001; BR-PAY-002; BR-PAY-003"
   },
   {

@@ -810,3 +810,10 @@ P09 review fixes (CX-P09-3):
 | API | `go test -tags integration ./internal/payroll/...` | `TestPayrollRunLifecycle` and `TestYearToDateCarriesIntoNextMonth` pass with the existing four (verified with `-v`) |
 | Go suite | `go test -tags integration -p 2 ./...` | all pass after raising the pinned counts in `access_integration_test.go` (38 to 41 codes) |
 | Web | `npx tsc --noEmit` in `apps/web` | clean |
+
+## Payslips (IMP-080), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Contract | `bash openapi/scripts/check.sh` | all pass; 181 operations |
+| API | `go test -tags integration ./internal/payroll/` | `TestPayrollRunLifecycle` checks: no payslip before the run is marked paid (list empty, detail 404); Asha's payslip after (28 of 30 days, 6 items, held); the payroll person sees only their own, and 404 for Asha's |

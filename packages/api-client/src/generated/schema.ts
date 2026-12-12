@@ -1625,6 +1625,48 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/payslips": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My payslips
+         * @description The caller's pay in every run marked paid, newest first. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["listMyPayslips"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/payslips/{lineId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * One of my payslips
+         * @description Every earning and deduction, the days paid and the employer's contributions. Only the caller's own, and only once the run is marked paid (404 otherwise).
+         */
+        readonly get: operations["getMyPayslip"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/profile": {
         readonly parameters: {
             readonly query?: never;
@@ -4341,6 +4383,33 @@ export type components = {
             readonly pfEnabled: boolean;
             readonly ptCode: components["schemas"]["PtCode"];
         };
+        readonly Payslip: {
+            readonly branch: string | null;
+            readonly deductions: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly employer: {
+                readonly edli: components["schemas"]["Rupees"];
+                readonly epf: components["schemas"]["Rupees"];
+                readonly eps: components["schemas"]["Rupees"];
+                readonly esi: components["schemas"]["Rupees"];
+                readonly lwf: components["schemas"]["Rupees"];
+            };
+            readonly gross: components["schemas"]["Rupees"];
+            readonly held: boolean;
+            readonly items: readonly components["schemas"]["PayslipItem"][];
+            /** Format: uuid */
+            readonly lineId: string;
+            readonly lopDays: number;
+            readonly net: components["schemas"]["SignedRupees"];
+            readonly paidDays: number;
+            /** Format: date */
+            readonly payDate: string;
+            readonly period: string;
+            readonly periodDays: number;
+            readonly projectedTaxable: components["schemas"]["Rupees"];
+            readonly taxable: components["schemas"]["Rupees"];
+            readonly tds: components["schemas"]["Rupees"];
+        };
         readonly PayslipItem: {
             readonly code: string;
             /**
@@ -4352,6 +4421,23 @@ export type components = {
             readonly kind: "earning" | "deduction";
             readonly name: string;
             readonly value: components["schemas"]["Rupees"];
+        };
+        readonly PayslipList: {
+            /** @description Paid months, newest first. */
+            readonly data: readonly components["schemas"]["PayslipSummary"][];
+        };
+        readonly PayslipSummary: {
+            readonly deductions: components["schemas"]["Rupees"];
+            readonly gross: components["schemas"]["Rupees"];
+            /** @description The salary was computed and taxed but held, not paid to the bank. */
+            readonly held: boolean;
+            /** Format: uuid */
+            readonly lineId: string;
+            readonly net: components["schemas"]["SignedRupees"];
+            /** Format: date */
+            readonly payDate: string;
+            readonly period: string;
+            readonly tds: components["schemas"]["Rupees"];
         };
         /** @description The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it. */
         readonly PendingRequest: {
@@ -10357,6 +10443,121 @@ export interface operations {
             readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyPayslips: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Payslips. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "lineId": "00000000-0000-7000-8000-000000000f60",
+                     *           "period": "2026-11",
+                     *           "payDate": "2026-11-30",
+                     *           "gross": "100000.00",
+                     *           "deductions": "15200.00",
+                     *           "net": "84800.00",
+                     *           "tds": "12000.00",
+                     *           "held": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayslipList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyPayslip: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The payslip. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "lineId": "00000000-0000-7000-8000-000000000f60",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "branch": "Head office A",
+                     *       "periodDays": 30,
+                     *       "paidDays": 30,
+                     *       "lopDays": 0,
+                     *       "gross": "100000.00",
+                     *       "deductions": "15200.00",
+                     *       "net": "84800.00",
+                     *       "tds": "12000.00",
+                     *       "held": false,
+                     *       "taxable": "100000.00",
+                     *       "projectedTaxable": "1200000.00",
+                     *       "items": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "kind": "earning",
+                     *           "value": "40000.00"
+                     *         },
+                     *         {
+                     *           "componentId": null,
+                     *           "code": "EPF",
+                     *           "name": "Employee provident fund",
+                     *           "kind": "deduction",
+                     *           "value": "3000.00"
+                     *         }
+                     *       ],
+                     *       "employer": {
+                     *         "epf": "917.00",
+                     *         "eps": "2083.00",
+                     *         "edli": "125.00",
+                     *         "esi": "0.00",
+                     *         "lwf": "0.00"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Payslip"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

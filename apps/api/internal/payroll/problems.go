@@ -34,3 +34,5 @@ func (x problem) VisitReleasePayrollRunSalaryResponse(w http.ResponseWriter) err
 func (x problem) VisitComputePayrollRunResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitApprovePayrollRunResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitDisbursePayrollRunResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitListMyPayslipsResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitGetMyPayslipResponse(w http.ResponseWriter) error            { return x.Write(w) }

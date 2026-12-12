@@ -247,6 +247,10 @@ paths:
     $ref: paths/payroll.yaml#/structure
   /payroll/salary-preview:
     $ref: paths/payroll.yaml#/preview
+  /me/payslips:
+    $ref: paths/payroll.yaml#/me-payslips
+  /me/payslips/{lineId}:
+    $ref: paths/payroll.yaml#/me-payslip
   /payroll/runs:
     $ref: paths/payroll.yaml#/runs
   /payroll/runs/{runId}:
@@ -613,8 +617,8 @@ x-acube-reserved-modules:
       decision: BR-AST-001; BR-APR-001,
     }
   - {
-      module: "Payslips, filings, payroll reports, bank advice and journals (settings, components, structures, salary revisions and monthly runs are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 and IMP-079)",
-      requirements: PAY-006; PAY-008 to PAY-013,
+      module: "Filings, payroll reports, bank advice, journals and payslip PDFs (settings, components, structures, salary revisions, monthly runs and payslips are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 to IMP-080)",
+      requirements: PAY-006; PAY-009 to PAY-013,
       decision: BR-PAY-001; BR-PAY-002; BR-PAY-003,
     }
   - {

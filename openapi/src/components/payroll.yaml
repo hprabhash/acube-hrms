@@ -676,3 +676,94 @@ PayrollRunInputs:
       type: array
       items:
         $ref: "#/SalaryHold"
+# ---- Payslips (PAY-008; IMP-080) ----
+PayslipSummary:
+  type: object
+  required: [lineId, period, payDate, gross, deductions, net, tds, held]
+  properties:
+    lineId:
+      type: string
+      format: uuid
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    payDate:
+      type: string
+      format: date
+    gross:
+      $ref: "#/Rupees"
+    deductions:
+      $ref: "#/Rupees"
+    net:
+      $ref: "#/SignedRupees"
+    tds:
+      $ref: "#/Rupees"
+    held:
+      type: boolean
+      description: The salary was computed and taxed but held, not paid to the bank.
+PayslipList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PayslipSummary"
+      description: Paid months, newest first.
+Payslip:
+  type: object
+  required: [lineId, period, payDate, employee, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer]
+  properties:
+    lineId:
+      type: string
+      format: uuid
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    payDate:
+      type: string
+      format: date
+    employee:
+      $ref: "#/RunPeople"
+    branch:
+      type: [string, "null"]
+    periodDays:
+      type: integer
+    paidDays:
+      type: number
+      multipleOf: 0.5
+    lopDays:
+      type: number
+      multipleOf: 0.5
+    gross:
+      $ref: "#/Rupees"
+    deductions:
+      $ref: "#/Rupees"
+    net:
+      $ref: "#/SignedRupees"
+    tds:
+      $ref: "#/Rupees"
+    held:
+      type: boolean
+    taxable:
+      $ref: "#/Rupees"
+    projectedTaxable:
+      $ref: "#/Rupees"
+    items:
+      type: array
+      items:
+        $ref: "#/PayslipItem"
+    employer:
+      type: object
+      required: [epf, eps, edli, esi, lwf]
+      properties:
+        epf:
+          $ref: "#/Rupees"
+        eps:
+          $ref: "#/Rupees"
+        edli:
+          $ref: "#/Rupees"
+        esi:
+          $ref: "#/Rupees"
+        lwf:
+          $ref: "#/Rupees"

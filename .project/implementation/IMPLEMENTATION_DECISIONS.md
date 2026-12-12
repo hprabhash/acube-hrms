@@ -1517,3 +1517,16 @@ The monthly run of PAY-005 and WF-19: open a month, record its inputs, compute, 
    - The pinned catalogue tests were raised by three codes, six audit actions and four functions: db tests 10, 16, 25 and 58, `access_integration_test.go`, and `check-permission-codes.mjs`.
    - No assertion was loosened.
    - The generated client renamed the `ComponentKind` constants, and `payroll.go` was updated to match.
+
+## IMP-080: employees' payslips (2026-12-12); PROVISIONAL under the owner's payroll decision
+
+`GET /me/payslips` and `GET /me/payslips/{lineId}` (PAY-008), in `apps/api/internal/payroll/payslips.go`.
+
+1. **What an employee sees.** Their own line in every run marked paid, newest first. That is the days paid, every earning and deduction, TDS, the projected taxable salary it was worked out on, and the employer's contributions.
+2. **Before payment, nothing shows.**
+   - A run that is not yet marked paid shows nothing.
+   - Another person's payslip is 404, even for payroll staff calling the /me endpoints.
+   - The database policy (00030) and the query's own employee filter both enforce this.
+3. **A held salary still shows**, marked held. It was computed and taxed.
+4. **No PDF yet.** The design protects the PDF with the PAN as its password. That needs the privacy review of NFP-06 and a PAN field. The web view can be printed instead (KL-101).
+5. `payslips` left the reserved path segments in `check-contract.mjs`.

@@ -39,9 +39,9 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 // this list on 2026-12-11: the owner's autonomy directive authorizes it on provisional,
 // recorded rules (IMP-066), and attendance and timesheets the same day (IMP-067, IMP-068).
 // payroll, salary and salary-structures left on 2026-12-12: the owner unblocked payroll on
-// provisional, versioned statutory defaults (IMP-077, IMP-078).
+// provisional, versioned statutory defaults (IMP-077, IMP-078); payslips followed with the
+// monthly runs (IMP-079, IMP-080).
 const RESERVED_SEGMENTS = [
-  "payslips",
   "tax",
   "tax-declarations",
   "loans",

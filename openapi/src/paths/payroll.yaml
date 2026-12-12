@@ -988,3 +988,73 @@ run-disburse:
             example: *runDetail
       "404": *r404
       "409": *r409
+# ---- Payslips (PAY-008; IMP-080) ----
+_payslip: &payslip
+  lineId: 00000000-0000-7000-8000-000000000f60
+  period: "2026-11"
+  payDate: "2026-11-30"
+  employee: *people
+  branch: Head office A
+  periodDays: 30
+  paidDays: 30
+  lopDays: 0
+  gross: "100000.00"
+  deductions: "15200.00"
+  net: "84800.00"
+  tds: "12000.00"
+  held: false
+  taxable: "100000.00"
+  projectedTaxable: "1200000.00"
+  items:
+    - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, kind: earning, value: "40000.00" }
+    - { componentId: null, code: EPF, name: Employee provident fund, kind: deduction, value: "3000.00" }
+  employer: { epf: "917.00", eps: "2083.00", edli: "125.00", esi: "0.00", lwf: "0.00" }
+
+me-payslips:
+  get:
+    operationId: listMyPayslips
+    tags: [Payroll]
+    summary: My payslips
+    description: The caller's pay in every run marked paid, newest first. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Payslips.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayslipList"
+            example:
+              data:
+                - { lineId: 00000000-0000-7000-8000-000000000f60, period: "2026-11", payDate: "2026-11-30", gross: "100000.00", deductions: "15200.00", net: "84800.00", tds: "12000.00", held: false }
+      "409": *r409
+
+me-payslip:
+  parameters:
+    - *lineId
+  get:
+    operationId: getMyPayslip
+    tags: [Payroll]
+    summary: One of my payslips
+    description: Every earning and deduction, the days paid and the employer's contributions. Only the caller's own, and only once the run is marked paid (404 otherwise).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The payslip.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/Payslip"
+            example: *payslip
+      "404": *r404
+      "409": *r409

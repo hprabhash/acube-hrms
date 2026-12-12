@@ -384,6 +384,14 @@ func (Unserved) ChangeMyPassword(context.Context, ChangeMyPasswordRequestObject)
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyPayslips(context.Context, ListMyPayslipsRequestObject) (ListMyPayslipsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyPayslip(context.Context, GetMyPayslipRequestObject) (GetMyPayslipResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyProfileResponseObject, error) {
 	return nil, ErrNotImplemented
 }

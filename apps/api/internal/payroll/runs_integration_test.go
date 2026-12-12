@@ -26,23 +26,23 @@ type runDetail struct {
 		Employee runPeople
 		Problem  string
 	}
-	Counts struct{ Lop, Held, Variable, NoSalary int }
+	Counts    struct{ Lop, Held, Variable, NoSalary int }
 	Statutory []struct {
 		Code, EmployeeShare, Total string
 		DueBy                      *string
 	}
 }
 type runLine struct {
-	ID                                string
-	Employee                          runPeople
-	PaidDays, LopDays                 float64
-	Gross, Epf, Esi, Pt, Tds, Net     string
-	OtherDeductions                   string
-	Flags                             []string
-	Problem                           *string
-	Held                              bool
-	ProjectedTaxable                  string
-	Items                             []struct{ Code, Kind, Value string }
+	ID                            string
+	Employee                      runPeople
+	PaidDays, LopDays             float64
+	Gross, Epf, Esi, Pt, Tds, Net string
+	OtherDeductions               string
+	Flags                         []string
+	Problem                       *string
+	Held                          bool
+	ProjectedTaxable              string
+	Items                         []struct{ Code, Kind, Value string }
 }
 type runInputs struct {
 	Variable []struct {
@@ -58,6 +58,14 @@ type runInputs struct {
 		Employee runPeople
 		Reason   string
 	}
+}
+
+type payslip struct {
+	LineID, Period, Net, Gross string
+	Held                       bool
+	Employee                   runPeople
+	PaidDays, LopDays          float64
+	Items                      []struct{ Code, Value string }
 }
 
 const payEmployee = "00000000-0000-7000-8000-0000000007e1"
@@ -181,6 +189,12 @@ func TestPayrollRunLifecycle(t *testing.T) {
 	problem(t, e.Do(http.MethodDelete, base+"/holds/"+asha, pay, nil), 409, "run_locked")
 	problem(t, e.Do(http.MethodPost, base+"/approve", chk, nil), 409, "run_locked")
 
+	// Payslips wait for the run to be marked paid.
+	if got := apitest.JSON[list[payslip]](t, e.Do(http.MethodGet, "/api/v1/me/payslips", a, nil), 200); len(got.Data) != 0 {
+		t.Fatalf("payslip before payment: %+v", got)
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+l.ID, a, nil), 404, "not yet")
+
 	// Paid.
 	apitest.Status(t, e.Do(http.MethodPost, base+"/disburse", chk, nil), 403, "an approver alone does not mark it paid")
 	run = apitest.JSON[runDetail](t, e.Do(http.MethodPost, base+"/disburse", pay, nil), 200)
@@ -188,6 +202,21 @@ func TestPayrollRunLifecycle(t *testing.T) {
 		t.Fatalf("paid: %+v", run)
 	}
 	problem(t, e.Do(http.MethodPost, base+"/disburse", pay, nil), 409, "already_disbursed")
+
+	// PAY-008: Asha reads her payslip; the payroll person reads only their own.
+	slips := apitest.JSON[list[payslip]](t, e.Do(http.MethodGet, "/api/v1/me/payslips", a, nil), 200)
+	if len(slips.Data) != 1 || slips.Data[0].Period != "2026-11" || slips.Data[0].Net != "95133.00" || !slips.Data[0].Held {
+		t.Fatalf("Asha's payslips: %+v", slips)
+	}
+	slip := apitest.JSON[payslip](t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+slips.Data[0].LineID, a, nil), 200)
+	if slip.Employee.Code != "ATS-000001" || slip.PaidDays != 28 || slip.LopDays != 2 || len(slip.Items) != 6 || slip.Gross != "98333.00" {
+		t.Fatalf("Asha's payslip: %+v", slip)
+	}
+	own := apitest.JSON[list[payslip]](t, e.Do(http.MethodGet, "/api/v1/me/payslips", pay, nil), 200)
+	if len(own.Data) != 1 || own.Data[0].LineID == slips.Data[0].LineID {
+		t.Fatalf("payroll person's payslips: %+v", own)
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+slips.Data[0].LineID, pay, nil), 404, "not someone else's, even for payroll")
 
 	// Others.
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/runs", a, nil), 403, "an employee reads no runs")
