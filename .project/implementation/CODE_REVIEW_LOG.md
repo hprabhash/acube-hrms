@@ -627,3 +627,14 @@ Reviewer: a Claude subagent (`ecc:react-reviewer`), read-only. This is a Claude 
 | 9 | Low | People's names stayed in state after the palette closed | Fixed: cleared on close |
 | 10 | Low | `replaceState` dropped other parameters and the hash | Fixed: `dropParam` removes only the one parameter and keeps the history state |
 | 11 | Low | An unreachable branch in `crumbsFor` | Fixed: removed |
+
+## CX-SO-1, CX-SH-1, CX-DASH-1: Codex read-only review of 14a8b8c, c90583b and bd1a21a (2026-12-12)
+
+`codex exec --sandbox read-only` over the signed-out screens, the in-app top bar and the dashboard, after its usage limit reset. Two findings; no high-severity issues, and none in the signed-out screens or the top bar.
+
+| # | Severity | Finding | Assessment | Outcome |
+| --- | --- | --- | --- | --- |
+| CX-DASH-1 #1 | Medium | `dashboard.tsx`: "Worked so far" uses `new Date()` during render, so server and browser could disagree (hydration mismatch). | The hydration part does not apply: the Today card starts in the loading state on the server and gets punches only from the browser's fetch (`components/app/use-load.ts`). But the finding exposed a real fault: the value froze at the minute of the fetch. | Fixed: a timer advances it each minute while checked in. Test "advances the time worked each minute while checked in (CX-DASH-1)" failed without the fix and passes with it. |
+| CX-DASH-1 #2 | Low | `dashboard-logic.ts:127` shows corrupted text between client and project names. | False positive: the bytes are UTF-8 `C2 B7` ("·"). Codex read the file through a cp1252 console. The component test and the screenshots show "·". | No change. |
+
+CL-SH-1 (the Claude stand-in review of the top bar) stays as recorded; Codex raised nothing that it had missed.

@@ -8,7 +8,7 @@
 // export (Main.dc.html; IMP-076): the hero with its avatar, the holiday link, and the week's
 // hours by day and by project.
 import Link from "next/link";
-import { useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronRight, Clock, History, FolderKanban } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import {
@@ -424,6 +424,14 @@ function Today({
   const [fresh, setFresh] = useState<Loaded<Schemas["Today"]> | null>(null);
   const state = fresh ?? loaded;
   const [busy, setBusy] = useState(false);
+  // "Worked so far" advances each minute while checked in (CX-DASH-1).
+  const checkedIn = state.kind === "ok" && state.data.checkedIn;
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!checkedIn) return;
+    const timer = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(timer);
+  }, [checkedIn]);
   const [error, setError] = useState<string | null>(null);
   // One punch at a time, even for two clicks in the same tick; the button stays disabled
   // until the day is read again (CL-DASH-1 #5).
@@ -476,7 +484,7 @@ function Today({
                 <dl className="grid grid-cols-3 gap-3 max-sm:grid-cols-1">
                   {[
                     { k: "First check-in", v: clock(t.punches.find((x) => x.direction === "in")?.punchedAt ?? t.punches[0]!.punchedAt, timeZone) },
-                    { k: t.checkedIn ? "Worked so far" : "Worked today", v: duration(workedMinutes(t.punches, new Date())) },
+                    { k: t.checkedIn ? "Worked so far" : "Worked today", v: duration(workedMinutes(t.punches, now)) },
                     {
                       k: "Last check-out",
                       v: (() => {

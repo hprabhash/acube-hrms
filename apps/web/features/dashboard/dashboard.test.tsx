@@ -1,8 +1,8 @@
 // The dashboard (01-01; IMP-071): every card reads an existing endpoint, fails on its own and
 // links to its module. Against the fake API.
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { routedApi } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { Dashboard } from "./dashboard";
@@ -351,6 +351,25 @@ describe("Dashboard", () => {
       /leave balance could not be loaded/i,
     );
     expect(alerts.length).toBe(1);
+  });
+
+  it("advances the time worked each minute while checked in (CX-DASH-1)", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    vi.setSystemTime(new Date("2026-12-12T05:00:00Z"));
+    try {
+      const { api: client } = api();
+      render(<Dashboard api={client} {...props} />);
+      const today = screen.getByRole("region", { name: "Today" });
+      await userEvent.click(await within(today).findByRole("button", { name: "Check in" }));
+      const worked = await within(today).findByText("Worked so far");
+      expect(worked.nextSibling?.textContent).toBe("1h 20m");
+      await act(async () => {
+        vi.advanceTimersByTime(60_000);
+      });
+      expect(worked.nextSibling?.textContent).toBe("1h 21m");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("checks in from the Today card", async () => {
