@@ -17,7 +17,7 @@ export default async function SalaryStructuresPage() {
           title="Salary structures"
           description="Templates that split a CTC into components, and each employee's salary from a date. Nobody records their own salary."
         />
-        {can("payroll.salary.view", "payroll.salary.manage", "payroll.settings.manage") ? (
+        {can("payroll.salary.view", "payroll.salary.manage") ? (
           <SalaryStructuresScreen csrfToken={session.csrfToken} canManage={can("payroll.salary.manage")} />
         ) : (
           <NoAccess what="salary structures" />

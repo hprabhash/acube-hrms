@@ -655,3 +655,10 @@ Codex found the tenant-scoped RLS, permission checks, maker-checker approval and
 
 - **Codex: unavailable.** The Codex agent's shell refused every command, even `echo`, because the per-command environment set-up exceeds the Windows command-line limit (text hooks write to CLAUDE_ENV_FILE). Codex never ran; no Codex finding exists for this unit. The owner can fix it by shortening that set-up.
 - **Fallback:** an independent Claude review (read-only, a separate agent) was requested under the owner's override. Its findings are assessed below once it reports.
+
+Fallback review findings (independent Claude review, read-only), all assessed as valid and fixed test-first:
+
+| ID | Severity | Finding | Fix | Evidence |
+| --- | --- | --- | --- | --- |
+| SR-082-1 | Medium | `GET /payroll/employees` admitted `payroll.settings.manage`, but RLS on `employee_salaries` does not. A settings-only user got 200 with every salary null ("No salary recorded"), the Salary structures page and menu item, and a history button that always failed with 403 | The endpoint, page and menu item need a salary code; Payroll settings stays reachable with settings alone | `TestPayrollEmployees` "settings alone read no salaries" failed with 200, then passes; `navigation.test.ts` asserts settings alone shows only Payroll settings |
+| SR-082-2 | Low | A 422 on a revision with an unmapped pointer or code cleared every field error and showed nothing | Fall back to the general refusal message when no field matches | The `setup.test.tsx` refusal test failed on the old code (checked by restoring it), then passes |

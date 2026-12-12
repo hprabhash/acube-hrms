@@ -20,7 +20,7 @@ import (
 func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEmployeesRequestObject) (api.ListPayrollEmployeesResponseObject, error) {
 	out := api.PayrollEmployeeList{Data: []api.PayrollEmployee{}}
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage, codeSettings); err != nil {
+		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage); err != nil {
 			return err
 		}
 		rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, e.status, br.name, e.joining_date, e.exit_date,

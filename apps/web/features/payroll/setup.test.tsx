@@ -275,6 +275,7 @@ describe("SalaryStructures", () => {
 
   it("explains refusals of a revision", async () => {
     const replies: [number, unknown][] = [
+      [422, { errors: [{ pointer: "/somethingNew", code: "odd" }] }],
       [409, { code: "revision_exists" }],
       [422, { errors: [{ pointer: "/effectiveFrom", code: "before_joining" }] }],
       [403, { code: "forbidden" }],
@@ -287,6 +288,9 @@ describe("SalaryStructures", () => {
     await userEvent.type(within(dialog).getByLabelText("Annual CTC (₹)"), "1300000");
     await userEvent.type(within(dialog).getByLabelText(/Reason/), "Promotion");
     const save = within(dialog).getByRole("button", { name: "Save revision" });
+    await userEvent.click(save);
+    // A refusal on a field the form does not have still says something.
+    expect(await within(dialog).findByRole("alert")).toBeTruthy();
     await userEvent.click(save);
     expect(await within(dialog).findByText("A revision from this date is already recorded. Choose another date.")).toBeTruthy();
     await userEvent.click(save);

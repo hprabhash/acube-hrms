@@ -227,7 +227,8 @@ export const MENU: MenuSection[] = [
         label: "Salary structures",
         href: "/payroll/salary",
         icon: "Layers",
-        anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.settings.manage"],
+        // Not settings alone: salaries are readable with salary codes only (employee_salaries policy).
+        anyOf: ["payroll.salary.view", "payroll.salary.manage"],
       },
       {
         id: "payroll-settings",

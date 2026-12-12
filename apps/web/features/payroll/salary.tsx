@@ -529,12 +529,13 @@ function RevisionDialog({
     if (r.kind === "conflict" && r.code === "revision_exists") return setErrors({ from: SETUP_WORDS.revision_exists });
     if (r.kind === "invalid") {
       const f = r.fields;
-      return setErrors({
-        from: f.effectiveFrom ? SETUP_WORDS[f.effectiveFrom] : undefined,
+      const next = {
+        from: f.effectiveFrom ? (SETUP_WORDS[f.effectiveFrom] ?? "Choose the date it applies from.") : undefined,
         ctc: f.annualCtc ? (SETUP_WORDS[f.annualCtc] ?? "Enter the annual CTC in rupees, above zero.") : undefined,
         structureId: f.structureId ? (SETUP_WORDS[f.structureId] ?? "Choose a structure.") : undefined,
         reason: f.reason ? "Say why the salary changes." : undefined,
-      });
+      };
+      if (Object.values(next).some(Boolean)) return setErrors(next);
     }
     if (r.kind === "forbidden") return setProblem("You can't record your own salary, or you don't have permission to record salaries.");
     setProblem(failMessage(r));

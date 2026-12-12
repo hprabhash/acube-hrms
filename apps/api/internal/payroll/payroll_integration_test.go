@@ -273,6 +273,10 @@ func TestPayrollEmployees(t *testing.T) {
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/employees", other, nil), 403, "others read none")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/employees", a, nil), 403, "nor does an employee")
+	// Settings alone do not show salaries (the employee_salaries policy admits salary and run
+	// codes only), so the list refuses rather than showing everyone without a salary.
+	e.Grant(e.User(apitest.TenantA, "set@tenant-a.example", "Settings only"), "payroll.settings.manage")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/employees", e.SignIn("set@tenant-a.example"), nil), 403, "settings alone read no salaries")
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'employee_salary.viewed' AND entity_type = 'payroll_employees'`); n != 3 {
 		t.Fatalf("list reads audited: %d", n)
 	}

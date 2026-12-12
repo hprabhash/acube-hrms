@@ -80,8 +80,9 @@ describe("buildMenu", () => {
     ]);
     for (const code of ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve"])
       expect(shape([code])).toContainEqual(["payroll", ["payroll-runs"]]);
-    for (const code of ["payroll.salary.view", "payroll.salary.manage", "payroll.settings.manage"])
+    for (const code of ["payroll.salary.view", "payroll.salary.manage"])
       expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "payroll-settings"]]);
+    expect(shape(["payroll.settings.manage"])).toContainEqual(["payroll", ["payroll-settings"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
