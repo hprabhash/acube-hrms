@@ -126,8 +126,8 @@ test("the desktop sidebar collapses to icons and remembers it", async ({
 test("the theme can be chosen from the account menu", async ({ page }) => {
   await signIn(page, "e2e-employee");
   await page.goto("/");
-  await openMenu(page);
-  await page.getByRole("button", { name: /Divya Natarajan/ }).click();
+  // The account menu is on the avatar in the top bar (IMP-075).
+  await page.getByRole("button", { name: /^Account menu: Divya/ }).click();
   await page.getByRole("menuitemradio", { name: "Dark" }).click();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
   await page.keyboard.press("Escape");
@@ -165,4 +165,28 @@ test("the selected item shows its 3px primary bar", async ({ page }) => {
     });
   expect(bar.width).toBe("3px");
   expect(Number.parseFloat(bar.left)).toBeGreaterThanOrEqual(0); // inside the row, so the button's overflow does not clip it
+});
+
+test("the top bar: breadcrumbs, search, the quick action, theme and account", async ({ page }, info) => {
+  await signIn(page, "e2e-employee");
+  await page.goto("/");
+  const bar = page.getByRole("banner");
+  await expect(bar.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Dashboard");
+  await expect(bar.getByRole("link", { name: "Apply leave" })).toHaveAttribute("href", "/leave?apply=1");
+  await expect(bar.getByRole("button", { name: /^Account menu: Divya/ })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `../../.project/implementation/evidence/shell-v2/${info.project.name}-dashboard.png` });
+  await page.keyboard.press("Control+k");
+  const palette = page.getByRole("dialog", { name: "Search pages and actions" });
+  await expect(palette).toBeVisible();
+  await page.keyboard.type("holi");
+  await expect(palette.getByRole("option")).toHaveCount(1);
+  await expectClean(page);
+  await page.screenshot({ path: `../../.project/implementation/evidence/shell-v2/${info.project.name}-search.png` });
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/holidays$/);
+  await expect(page.getByRole("banner").getByRole("navigation", { name: "Breadcrumb" })).toContainText("Holidays");
+  await page.getByRole("banner").getByRole("link", { name: "Apply leave" }).click();
+  await expect(page.getByRole("dialog", { name: "Apply leave" })).toBeVisible();
+  await expect(page).toHaveURL(/\/leave$/);
 });

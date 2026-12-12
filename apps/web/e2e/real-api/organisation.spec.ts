@@ -128,8 +128,8 @@ test("a user without organisation permissions is told so", async ({ page }, info
   await page.goto("/organisation/structure");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access to the organisation structure");
   // Sign out, so this person's session list is as the security journeys expect.
-  if ((page.viewportSize()?.width ?? 0) < 900) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await page.getByRole("button", { name: new RegExp(info.project.metadata.name as string) }).click();
+  // The account menu is on the avatar in the top bar (IMP-075).
+  await page.getByRole("button", { name: new RegExp("^Account menu: " + info.project.metadata.name as string) }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 });

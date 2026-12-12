@@ -36,7 +36,8 @@ Status:
 | Login | `/sign-in` | Frame v2 | Holidays, branch chip and SSO tab left out (IMP-074) |
 | ResetPassword | `/forgot-password`, `/reset-password` | Frame v2 | Step chips left out: the flow has no verify step |
 | Activate | `/activate`, `/invitation` | Partly | Frame v2. The five-step wizard (verify, details, bank and IDs, documents) is not built; `/activate` explains the invitation link (KL-100) |
-| Main | `/` | Built | Dashboard (IMP-071, KL-97) |
+| Main (shell) | every in-app page | Frame v2 | Top bar, search palette, account menu on the avatar, sidebar art and footer (IMP-075) |
+| Main | `/` | Built | Dashboard (IMP-071, KL-97); body fidelity pass next |
 | HRDashboard | `/hr` | Built | People overview (IMP-072, KL-98) |
 | PMDashboard | — | Not built | Project manager dashboard (KL-97) |
 | Employees | `/hr/employees`, `/hr/employees/[id]` | Built | |
@@ -73,6 +74,9 @@ Status:
 | Turning conic-gradient sign-in card border (`.acube-auth-card`, `--ac-auth-angle`) | `apps/web/app/globals.css` | Replaced by the export's glass stack | IMP-074 |
 | Signed-out theme toggle | `apps/web/features/auth/theme-toggle.tsx` | Replaced by the export's sliding theme switch in `signed-out-frame.tsx` | IMP-074 |
 | Photo panel shown only from 1024px, with no chips | `apps/web/app/(auth)/layout.tsx` | The export shows the panel at every width | IMP-074 |
+| 56px translucent header with title and bell only | `apps/web/components/shell/app-header.tsx` | Replaced by the export's top bar | IMP-075 |
+| Sidebar footer user menu | `apps/web/components/shell/user-menu.tsx` | The export puts the account menu on the avatar; the footer names the company | IMP-075 |
+| Count badge on the bell | `apps/web/features/activity/notifications.tsx` | The export draws a dot | IMP-075 |
 
 Kept as history and not active, so they are not obsolete in the app:
 - `docs/reference/design/` (2026-12-02);

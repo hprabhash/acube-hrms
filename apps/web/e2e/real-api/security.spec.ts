@@ -126,8 +126,8 @@ test("turns two-step verification on, regenerates codes, signs in with a code, a
   await card.getByRole("button", { name: "I've saved my codes" }).click();
 
   // Sign out, and sign in again: now a code is asked for.
-  if ((page.viewportSize()?.width ?? 0) < 900) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await page.getByRole("button", { name: new RegExp(name) }).click();
+  // The account menu is on the avatar in the top bar (IMP-075).
+  await page.getByRole("button", { name: new RegExp("^Account menu: " + name) }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.getByLabel("Email or employee ID").fill(identifier);

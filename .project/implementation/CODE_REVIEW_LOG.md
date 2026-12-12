@@ -609,3 +609,21 @@ Codex was tried first on 2026-12-12 and refused with a usage limit ("try again a
 | 9 | Low | The keyframe names are global | Not changed: no collision today; the scoping test covers rules only |
 | 10 | Low | Anything inside a `data-bleed` container is skipped by the layout check | Accepted: both containers hold SVG art only, and the comment in `layout.ts` says so |
 | 11 | Low | Contrast of the eyebrow over the photo cannot be measured by axe | Open: the values are the design's, over its dark gradient. A manual check is owed (KL-100) |
+
+## CL-SH-1: in-app top bar and sidebar (IMP-075), 2026-12-12
+
+Reviewer: a Claude subagent (`ecc:react-reviewer`), read-only. This is a Claude self-review, not an independent Codex review: Codex had reached its usage limit until 13:40. **CX-SH-1 (Codex) is owed**, with CX-SO-1. One review cycle.
+
+| # | Sev | Finding | Disposition |
+| --- | --- | --- | --- |
+| 1 | High | The quick action did nothing when its page was already open: the dialog's state read `?apply=1` / `?new=1` only on first mount | Fixed: on the same page the top bar sends an `acube:quick-action` event and the screen opens its dialog; the parameter still opens it from another page. Tests for the header and both screens, the header's red first |
+| 2 | Medium | Ctrl K (and Ctrl /) opened over a dialog already open, such as a half-filled form | Fixed: ignored while a dialog is open, when another handler took the key, or on key repeat. Test red first |
+| 3 | Medium | "Nobody by that name" showed while people were still loading | Fixed: "Searching…" until the answer for the exact query is in |
+| 4 | Medium | The highlighted row could change when people arrived | Fixed: groups follow the export's order (Pages, Actions, People), so people arrive below what is highlighted |
+| 5 | Medium | A thrown error in the people search went unhandled | Fixed: caught; the palette lists nobody and pages and actions still work |
+| 6 | Low | Enter during IME composition chose a row | Fixed: ignored while composing |
+| 7 | Low | Group headings were presentation, not groups | Fixed: `role="group"` with `aria-labelledby` inside the listbox |
+| 8 | Low | The scroll-into-view effect ran on every render | Fixed: runs when the highlight or the rows change |
+| 9 | Low | People's names stayed in state after the palette closed | Fixed: cleared on close |
+| 10 | Low | `replaceState` dropped other parameters and the hash | Fixed: `dropParam` removes only the one parameter and keeps the history state |
+| 11 | Low | An unreachable branch in `crumbsFor` | Fixed: removed |

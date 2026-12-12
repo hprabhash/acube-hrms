@@ -758,3 +758,13 @@ P09 review fixes (CX-P09-3):
 | Layout and accessibility | `npx playwright test e2e/auth-pages.spec.ts --workers=2` | 36 of 36: 6 pages × 3 sizes × 2 themes, with no off-screen content, no sideways scroll, no axe WCAG 2.2 AA violations and no console errors. Screenshots in `evidence/signed-out-v2`. The first two runs failed on the design's decorative art bleeding past the edge (IMP-074 item 7) |
 | Against the real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/auth.spec.ts` | 8 of 8: sign-in, two-step, refusals and recovery still work in the new frame |
 | Visual comparison | Prototype and app screenshots at the same 1440×900 and 390×844 | Matches the export, except for the documented differences (IMP-074 item 3) |
+
+## In-app top bar and sidebar in the 2026-12-12 design (IMP-075), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Test first | `npx vitest run features/shell/header-logic.test.ts`, `components/shell/app-header.test.tsx`, the quick-action tests in `features/leave` and `features/employees` | Each was red (module missing, or failing assertions) before its code; the review's tests too (CL-SH-1 #1, #2) |
+| Web | `npx vitest run`; `tsc --noEmit`; `pnpm lint` | 445 of 445; passed; passed |
+| Layout and accessibility | `npx playwright test e2e/shell.spec.ts e2e/activity-pages.spec.ts e2e/employees-pages.spec.ts e2e/leave-pages.spec.ts --workers=2` | 114 passed, 12 skipped by design (desktop-only checks on smaller projects). The first runs failed on two label-in-name mismatches and on white initials over the dark theme's blue (3.98:1); both fixed (IMP-075 item 5). Screenshots in `evidence/shell-v2` |
+| Against the real API | `npx playwright test -c playwright.real-api.config.ts` with auth, leave, assets, attendance, organisation, reports, security, timesheets and employees | All passed (10, 20 and 10 in three runs): every journey now signs out through the avatar menu |
+| Visual comparison | `evidence/shell-v2/desktop-light-dashboard.png` beside the export's `Main.dc.html` at 1440×900 | The top bar and sidebar match, except the documented differences (IMP-075 items 3 to 6). The dashboard's body is the next unit |

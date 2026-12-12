@@ -1,12 +1,15 @@
-// The application shell (design-implementation-guide §3): canvas, floating
-// sidebar and floating content panel. The menu is the union of the session's
-// permission codes; the API still checks every call.
+// The application shell (design export 2026-12-12, Main.dc.html; IMP-075): canvas,
+// floating sidebar and floating content panel, with the session's shell context for
+// the top bar of every page. The menu is the union of the session's permission codes;
+// the API still checks every call.
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { buildMenu } from "@/features/shell/navigation";
 import type { Session } from "@/features/session/read-session";
 import { AppSidebar } from "./app-sidebar";
+import { ShellProvider } from "./shell-context";
+import "./shell.css";
 
 export async function AppShell({
   session,
@@ -18,15 +21,22 @@ export async function AppShell({
   const jar = await cookies();
   // The collapse state is remembered (spec §22); expanded on a first visit.
   const open = jar.get("sidebar_state")?.value !== "false";
+  const menu = buildMenu(session.permissions);
   return (
     <SidebarProvider defaultOpen={open} className="min-h-svh p-2 max-md:p-0">
-      <AppSidebar
-        menu={buildMenu(session.permissions)}
-        user={{ name: session.user.displayName, email: session.user.email }}
-        organization={session.organization.name}
-        csrfToken={session.csrfToken}
-      />
-      <SidebarInset className="acube-panel">{children}</SidebarInset>
+      <ShellProvider
+        value={{
+          user: { name: session.user.displayName, email: session.user.email },
+          organization: session.organization.name,
+          csrfToken: session.csrfToken,
+          menu,
+          codes: [...new Set(session.permissions.map((p) => p.code))],
+          hasEmployee: session.employee != null,
+        }}
+      >
+        <AppSidebar menu={menu} organization={session.organization.name} />
+        <SidebarInset className="acube-panel">{children}</SidebarInset>
+      </ShellProvider>
     </SidebarProvider>
   );
 }

@@ -7,15 +7,19 @@ import { pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Employees" };
 
-export default async function EmployeesPage() {
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function EmployeesPage({ searchParams }: { searchParams: Search }) {
   const { session, can } = await pageSession();
+  // ?new=1 comes from the top bar's quick action (IMP-075).
+  const { new: addNew } = await searchParams;
   return (
     <>
       <AppHeader title="Employees" />
       <PageMain>
         <PageHeader title="Employees" description={`Everyone at ${session.organization.name}. Open a person to see their profile.`} />
         {can("employees.directory.view") ? (
-          <DirectoryScreen csrfToken={session.csrfToken} canViewRecords={can("employees.records.view")} canManage={can("employees.records.manage")} />
+          <DirectoryScreen csrfToken={session.csrfToken} canViewRecords={can("employees.records.view")} canManage={can("employees.records.manage")} startAdding={addNew === "1"} />
         ) : (
           <NoAccess what="the employee directory" />
         )}

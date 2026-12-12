@@ -33,9 +33,8 @@ async function signIn(page: Page, identifier: string) {
 }
 
 async function signOut(page: Page, name: string) {
-  if ((page.viewportSize()?.width ?? 0) < 900)
-    await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await page.getByRole("button", { name: new RegExp(name) }).click();
+  // The account menu is on the avatar in the top bar (IMP-075).
+  await page.getByRole("button", { name: new RegExp("^Account menu: " + name) }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
 }

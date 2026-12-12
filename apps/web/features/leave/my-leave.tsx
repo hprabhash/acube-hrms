@@ -3,6 +3,7 @@
 // with cancel, and Apply leave with a live day count and the balance after. Work from home,
 // attachments, the team's absences and carry-forward notes are not built: their rules are
 // open (BR-LVE-001/002, IMP-066). Allowances are the company's settings, shown as configured.
+import { dropParam, onQuickAction } from "@/features/shell/header-logic";
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { CalendarDays, CircleAlert, HeartPulse, Sun, Wallet } from "lucide-react";
@@ -99,11 +100,17 @@ export function BalanceCells({ balances, label }: { balances: LeaveBalance[]; la
   );
 }
 
-export function MyLeave({ api, today }: { api: ApiClient; today: string }) {
+export function MyLeave({ api, today, startApplying = false }: { api: ApiClient; today: string; /** Opened from the top bar's quick action (IMP-075). */ startApplying?: boolean }) {
   const year = Number(today.slice(0, 4));
   const [balances, reloadBalances] = useLoad(() => myBalances(api, year), [api, year]);
   const [requests, reloadRequests] = useLoad(() => allPages((c) => myRequests(api, c)), [api]);
-  const [applying, setApplying] = useState(false);
+  const [applying, setApplying] = useState(startApplying);
+  // The quick action's ?apply=1 has done its work: a reload should not reopen the dialog.
+  useEffect(() => {
+    if (startApplying) dropParam("apply");
+  }, [startApplying]);
+  // On this page already, the top bar's Apply leave asks by event (IMP-075).
+  useEffect(() => onQuickAction("apply-leave", () => setApplying(true)), []);
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<string | null>(null);

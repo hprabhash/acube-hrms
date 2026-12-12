@@ -1,0 +1,41 @@
+/* The in-app shell's decorative art, ported from the 2026-12-12 design export
+   (Main.dc.html lines 57-67 and the .ac-side background; IMP-075). Everything is scoped
+   under .ac-shell-* and the keyframes carry an acsh- prefix, so nothing leaks. The art
+   is aria-hidden and stops moving for prefers-reduced-motion. */
+
+.ac-shell-side [data-slot="sidebar-inner"] {
+  background-image: linear-gradient(225deg, color-mix(in srgb, var(--ac-side-glow) 55%, transparent) 0%, transparent 30%);
+}
+
+.ac-shell-logo { position: relative; isolation: isolate; }
+.ac-shell-logo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(var(--ac-art-dot) 1px, transparent 1.3px);
+  background-size: 9px 9px;
+  background-position: 3px 3px;
+  -webkit-mask: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.35) 35%, #000 75%);
+  mask: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.35) 35%, #000 75%);
+}
+.ac-shell-logo-art { position: absolute; right: 0; top: 0; z-index: -1; pointer-events: none; }
+.ac-shell-logo-art .spin { transform-origin: 120px 0; animation: acsh-spin 40s linear infinite; }
+.ac-shell-logo-art .spin.rev { animation-direction: reverse; animation-duration: 55s; }
+.ac-shell-logo-art .draw { stroke-dasharray: 90; stroke-dashoffset: 90; animation: acsh-draw 8s cubic-bezier(.65,0,.35,1) infinite; }
+.ac-shell-logo-art .draw.d1 { animation-delay: .35s; }
+.ac-shell-logo-art .fl { animation: acsh-float 6s ease-in-out infinite; }
+.ac-shell-logo-art .sq { transform-box: fill-box; transform-origin: center; animation: acsh-sq 12s ease-in-out infinite; }
+/* Collapsed to icons, the art would sit behind the mark: hide it. */
+[data-collapsible="icon"] .ac-shell-logo-art, [data-collapsible="icon"] .ac-shell-logo::before { display: none; }
+
+@keyframes acsh-spin { to { transform: rotate(360deg); } }
+@keyframes acsh-draw { 0% { stroke-dashoffset: 90; } 30%, 75% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -90; } }
+@keyframes acsh-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes acsh-sq { 0%, 100% { transform: rotate(12deg); } 50% { transform: rotate(57deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ac-shell-logo-art * { animation: none !important; }
+  .ac-shell-logo-art .draw { stroke-dashoffset: 0; }
+}

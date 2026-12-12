@@ -1397,3 +1397,23 @@ The owner's directive of 2026-12-12 makes the supplied design project the visual
    - The off-screen check in `e2e/layout.ts` now skips elements inside a container marked both `data-bleed` and `aria-hidden="true"`.
    - A `data-bleed` container without `aria-hidden` is itself reported, so content cannot use the marker to hide.
    - Two containers carry it: the page background art and the form panel art.
+
+## IMP-075: the in-app top bar and sidebar of the 2026-12-12 design export (2026-12-12); DEFAULT under the 2026-12-12 rebuild directive and the final design authority override
+
+The design export's shell (`Main.dc.html`, the header at lines 946-1010 and the sidebar at 860-943) replaces the old 56px header. The owner's override of 2026-12-12 makes the export the final visual authority; functionality and security still come from the approved rules.
+
+1. **Top bar (DEFAULT).** In design order: the sidebar toggle (Ctrl B), a divider, breadcrumbs with the design's icons, the search button (Ctrl K), one quick action, the theme switch (Ctrl Shift L), the bell and the avatar with the account menu. 60px high on the card colour, as the export draws it. Below 768px the search keeps only its icon; below 640px the crumbs keep only the page and the quick action only its icon. Hidden text keeps every name for assistive technology.
+2. **Breadcrumbs (DEFAULT).** Built from the permission-filtered menu: the section, then the page (`People > Employees`). The dashboard and pages outside the menu sit under Home. A sub-page links back to its section's page. Sections are not links, because the app has no section pages.
+3. **Search palette (DEFAULT).** The export's "Search and commands" dialog, as a combobox with a listbox:
+   - pages come from the user's menu, so it never offers a page the sidebar hides;
+   - people come from `GET /employees` (5 active people, 200 ms after typing stops, at least 2 characters), only for holders of `employees.directory.view`; others are never queried;
+   - the actions are the theme and the sidebar;
+   - a live region announces the count, or that nothing matches.
+
+   **Conflict with the design (recorded):** the export's placeholder reads "Search people, requests, assets". No request or asset search exists, so the label says what is searched: "Search people, pages and actions", or "Search pages and actions" without directory access. The design's "Switch view" group is left out: there are no views to switch (BR-AUTH-002, permission union).
+4. **Quick action (DEFAULT).** The export picks one by role (`QUICK`). Without role names, the app picks by codes: `employees.records.manage` with `employees.directory.view` gives **Add employee** (opens the dialog through `?new=1`); otherwise `approvals.decide` gives **Review approvals**; otherwise an employee record gives **Apply leave** (opens the dialog through `?apply=1`). The parameter is removed from the address once used, so a reload does not reopen the dialog. When the page is already open, the top bar sends an `acube:quick-action` event instead, because a link to the same page does not remount the screen (CL-SH-1 #1). "Apply leave" keeps the app's own term rather than the export's "Request leave".
+5. **Account menu (DEFAULT).** Moved from the sidebar footer to the avatar, as the export draws it: My profile, Account & security, Notifications, the theme (Light, Dark, System) and Sign out, with the same honest failure message. The export's "My assets" item is in the sidebar already; its "Keyboard shortcuts" item opens the dialog the export draws (also Ctrl /), listing only shortcuts the app implements. The avatar takes the export's colour palette, hashed from the name. One colour, #4C81C7, gave white initials 3.98:1, so it is #3F72B5 (4.9:1). The green dot marks the signed-in user, as in the export.
+6. **Sidebar footer (DEFAULT).** The export's footer switches branch and "viewing as" role. A user belongs to one company (BR-AUTH-002), and the menu is the union of their grants, so nothing can be switched: the footer is a plain card naming the company, in the export's gradient tile.
+7. **Bell (DEFAULT).** The count badge becomes the export's dot; the count stays in the link's name.
+8. **Sidebar look.** The logo's line art and dot grid, the corner glow, 11px group labels and 38px rows come from the export (`components/shell/shell.css`, keyframes prefixed `acsh-`, still under reduced motion).
+9. **Tests changed with the design.** The journeys that signed out through the sidebar now open the avatar menu; the sheet no longer has to be opened first on phones. No assertion was weakened.

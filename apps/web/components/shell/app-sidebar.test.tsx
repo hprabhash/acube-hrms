@@ -7,15 +7,11 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import { ALL_ROUTES, buildMenu } from "@/features/shell/navigation";
 import { axeViolations } from "@/test/axe";
 import { AppSidebar, isActive } from "./app-sidebar";
-import { initials } from "./user-menu";
+import { avatarColour, initials } from "./account-menu";
 
 let pathname = "/";
 vi.mock("next/navigation", () => ({ usePathname: () => pathname }));
-const signOut = vi.fn(async (_api: unknown) => true);
-vi.mock("@/features/auth/auth-client", () => ({ signOut: (api: unknown) => signOut(api) }));
-vi.mock("next-themes", () => ({
-  useTheme: () => ({ theme: "system", setTheme: vi.fn() }),
-}));
+
 
 beforeEach(() => {
   pathname = "/";
@@ -30,7 +26,7 @@ beforeEach(() => {
   });
 });
 
-const user = { name: "Divya Natarajan", email: "divya@ats.example" };
+
 const grants = (codes: string[]) =>
   codes.map((code) => ({ code, scope: "all" as const, branchIds: [] }));
 const renderSidebar = (codes: string[]) =>
@@ -38,9 +34,7 @@ const renderSidebar = (codes: string[]) =>
     <SidebarProvider>
       <AppSidebar
         menu={buildMenu(grants(codes), ALL_ROUTES)}
-        user={user}
         organization="ATS Technologies"
-        csrfToken="csrf-1"
       />
     </SidebarProvider>,
   );
@@ -101,47 +95,18 @@ describe("AppSidebar", () => {
       ).toBe(true);
   });
 
+  it("names the company in the footer, with nothing to switch", () => {
+    renderSidebar([]);
+    expect(screen.getByText("ATS Technologies")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /ATS Technologies/ })).toBeNull();
+  });
+
   it("has no accessibility violations", async () => {
     const { container } = renderSidebar([
       "employees.directory.view",
       "organization.settings.view",
     ]);
     expect(await axeViolations(container)).toEqual([]);
-  });
-});
-
-describe("sign-out", () => {
-  it("signs out from the user menu and goes to sign-in", async () => {
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
-    try {
-      renderSidebar([]);
-      const u = userEvent.setup();
-      await u.click(screen.getByRole("button", { name: /Divya Natarajan/ }));
-      await u.click(await screen.findByRole("menuitem", { name: "Sign out" }));
-      expect(signOut).toHaveBeenCalledOnce();
-      await vi.waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in"));
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-});
-
-describe("failed sign-out", () => {
-  it("stays signed in and says so when the API did not sign out", async () => {
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
-    signOut.mockResolvedValueOnce(false);
-    try {
-      renderSidebar([]);
-      const u = userEvent.setup();
-      await u.click(screen.getByRole("button", { name: /Divya Natarajan/ }));
-      await u.click(await screen.findByRole("menuitem", { name: "Sign out" }));
-      expect(await screen.findByRole("menuitem", { name: "Couldn't sign out. Try again" })).toBeTruthy();
-      expect(assign).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
   });
 });
 
@@ -161,5 +126,16 @@ describe("initials", () => {
     expect(initials("Prabhash")).toBe("P");
     expect(initials("அருண் குமார்")).toBe("அக");
     expect(initials("")).toBe("?");
+  });
+});
+
+describe("avatarColour", () => {
+  it("follows the design's name hash, so a person keeps one colour", () => {
+    // Main.dc.html person("Divya Natarajan") picks AV[h % 8] with h = (h*31 + code) % 997.
+    let h = 0;
+    for (const ch of "Divya Natarajan") h = (h * 31 + ch.charCodeAt(0)) % 997;
+    const design = ["#3766A2", "#23436E", "#355D92", "#264B7C", "#4C81C7", "#424245", "#203C60", "#646467"][h % 8];
+    expect(avatarColour("Divya Natarajan")).toBe(design === "#4C81C7" ? "#3F72B5" : design);
+    expect(avatarColour("Divya Natarajan")).toBe(avatarColour("Divya Natarajan"));
   });
 });

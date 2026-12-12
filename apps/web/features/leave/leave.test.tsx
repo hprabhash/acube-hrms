@@ -1,7 +1,7 @@
 // Leave (07-01, 06-03; LVE) and approvals (05-01; APR): date formatting, balances, applying
 // with a live day count and the API's refusals, cancelling, approving and rejecting with a
 // reason, the policy's types and weekly offs, and an employee's adjustments.
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -95,6 +95,22 @@ describe("MyLeave", () => {
     await screen.findByRole("table");
     await user.click(screen.getByRole("button", { name: /^Rejected/ }));
     expect(within(screen.getByRole("table")).getAllByRole("row")).toHaveLength(2);
+  });
+
+  it("opens Apply leave straight away when the top bar's quick action asked for it", async () => {
+    const { api } = myLeaveApi();
+    render(<MyLeave api={api} today="2026-12-11" startApplying />);
+    expect(await screen.findByRole("dialog", { name: "Apply leave" })).toBeTruthy();
+  });
+
+  it("opens Apply leave when the top bar asks on this page", async () => {
+    const { api } = myLeaveApi();
+    render(<MyLeave api={api} today="2026-12-11" />);
+    await screen.findByRole("table");
+    act(() => {
+      window.dispatchEvent(new CustomEvent("acube:quick-action", { detail: "apply-leave" }));
+    });
+    expect(await screen.findByRole("dialog", { name: "Apply leave" })).toBeTruthy();
   });
 
   it("applies with a live day count and the balance after", async () => {

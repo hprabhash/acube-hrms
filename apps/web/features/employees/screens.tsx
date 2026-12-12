@@ -12,8 +12,8 @@ function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function DirectoryScreen({ csrfToken, canViewRecords, canManage }: { csrfToken: string; canViewRecords: boolean; canManage: boolean }) {
-  return <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} />;
+export function DirectoryScreen({ csrfToken, canViewRecords, canManage, startAdding }: { csrfToken: string; canViewRecords: boolean; canManage: boolean; startAdding?: boolean }) {
+  return <EmployeeDirectory api={useApi(csrfToken)} canViewRecords={canViewRecords} canManage={canManage} startAdding={startAdding} />;
 }
 
 export function ProfileScreen({

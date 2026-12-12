@@ -1,7 +1,7 @@
 // Employees (03-02 directory, 01-02 a person's profile; HR-001 to HR-004, HR-016): the
 // directory with search, status, branch and sort; adding a person; a profile with its details
 // and position history; edits with the record's version; position changes from a date.
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { routedApi, type Call, type Reply } from "@/lib/fake-api";
@@ -206,6 +206,29 @@ describe("EmployeeDirectory", () => {
     expect(await within(dialog).findByText("This branch is closed. Choose an active branch.")).toBeTruthy();
   });
 
+  it("opens Add employee straight away when the top bar's quick action asked for it, only for a manager", async () => {
+    const { api } = directoryServer(() => undefined);
+    const { unmount } = render(<EmployeeDirectory api={api} canViewRecords canManage startAdding />);
+    expect(await screen.findByRole("dialog", { name: "Add employee" })).toBeTruthy();
+    unmount();
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} startAdding />);
+    await screen.findByRole("table");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens Add employee when the top bar asks on this page, only for a manager", async () => {
+    const { api } = directoryServer(() => undefined);
+    const ask = () => act(() => void window.dispatchEvent(new CustomEvent("acube:quick-action", { detail: "add-employee" })));
+    const { unmount } = render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    await screen.findByRole("table");
+    ask();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    unmount();
+    render(<EmployeeDirectory api={api} canViewRecords canManage />);
+    await screen.findByRole("table");
+    ask();
+    expect(await screen.findByRole("dialog", { name: "Add employee" })).toBeTruthy();
+  });
   it("says so when the directory can't be seen", async () => {
     const { api } = directoryServer((c) => (c.url === "/employees" ? [403, { status: 403, code: "forbidden" }] : undefined));
     render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);

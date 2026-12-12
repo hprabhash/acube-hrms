@@ -7,14 +7,18 @@ import { businessDate, pageSession } from "@/lib/page-access";
 
 export const metadata: Metadata = { title: "Leave" };
 
-export default async function LeavePage() {
+type Search = Promise<Record<string, string | string[] | undefined>>;
+
+export default async function LeavePage({ searchParams }: { searchParams: Search }) {
   const { session } = await pageSession();
+  // ?apply=1 comes from the top bar's quick action (IMP-075).
+  const { apply } = await searchParams;
   return (
     <>
       <AppHeader title="Leave" />
       <PageMain>
         <PageHeader title="Leave" description="Your balances and requests. Weekly offs and your branch's holidays are left out automatically." />
-        <MyLeaveScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} />
+        <MyLeaveScreen csrfToken={session.csrfToken} today={businessDate(session.organization.timezone)} startApplying={apply === "1" && session.employee != null} />
       </PageMain>
     </>
   );

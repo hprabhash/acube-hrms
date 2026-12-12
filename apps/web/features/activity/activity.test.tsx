@@ -33,12 +33,12 @@ describe("relativeTime", () => {
 });
 
 describe("NotificationBell", () => {
-  it("shows the unread count in its name and badge", async () => {
+  it("says the unread count in its name and shows the design's dot (IMP-075)", async () => {
     const { api } = routedApi((c) => (c.url === "/me/notifications/unread-count" ? [200, { unread: 3 }] : [500]));
     render(<NotificationBell api={api} />);
     const link = await screen.findByRole("link", { name: "Notifications, 3 unread" });
     expect(link.getAttribute("href")).toBe("/notifications");
-    expect(link.textContent).toContain("3");
+    expect(link.querySelector("[data-unread-dot]")).not.toBeNull();
   });
 
   it("counts again when a notification is marked read", async () => {

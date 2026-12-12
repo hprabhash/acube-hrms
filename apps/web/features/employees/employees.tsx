@@ -4,7 +4,8 @@
 // caller's branch scope allows, its position history, and, for records managers, edits with
 // the record's version and position changes from a date. The server decides and answers;
 // nothing here is optimistic.
-import { useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { dropParam, onQuickAction } from "@/features/shell/header-logic";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { BadgeCheck, CalendarDays, CircleAlert, IdCard, Mail, Phone, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
@@ -135,7 +136,18 @@ function useChoices(api: ApiClient) {
 
 type Query = { q?: string; status?: EmployeeStatus; branchId?: string; departmentId?: string; sort?: DirectorySort };
 
-export function EmployeeDirectory({ api, canViewRecords, canManage }: { api: ApiClient; canViewRecords: boolean; canManage: boolean }) {
+export function EmployeeDirectory({
+  api,
+  canViewRecords,
+  canManage,
+  startAdding = false,
+}: {
+  api: ApiClient;
+  canViewRecords: boolean;
+  canManage: boolean;
+  /** Opened from the top bar's quick action (IMP-075); only for someone who may add. */
+  startAdding?: boolean;
+}) {
   const [query, setQuery] = useState<Query>({});
   const [text, setText] = useState("");
   const [branch, setBranch] = useState("");
@@ -143,7 +155,13 @@ export function EmployeeDirectory({ api, canViewRecords, canManage }: { api: Api
   const [sort, setSort] = useState<DirectorySort>("lastName");
   const [textError, setTextError] = useState<string | undefined>();
   const [more, setMore] = useState<{ rows: EmployeeSummary[]; next: string | null; busy: boolean; fail?: Fail }>({ rows: [], next: null, busy: false });
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(startAdding && canManage);
+  // The quick action's ?new=1 has done its work: a reload should not reopen the dialog.
+  useEffect(() => {
+    if (startAdding) dropParam("new");
+  }, [startAdding]);
+  // On this page already, the top bar's Add employee asks by event (IMP-075).
+  useEffect(() => (canManage ? onQuickAction("add-employee", () => setAdding(true)) : undefined), [canManage]);
   const [message, setMessage] = useState<string | null>(null);
   const choices = useChoices(api);
   const generation = useRef(0);

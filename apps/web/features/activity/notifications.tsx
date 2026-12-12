@@ -61,13 +61,16 @@ export function NotificationBell({ api }: { api: ApiClient }) {
     <Link
       href="/notifications"
       aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-      className="relative ml-auto inline-flex size-9 items-center justify-center rounded-md text-ac-fg-2 outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 md:size-8"
+      className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-[4px] border border-transparent text-ac-fg-2 outline-none transition-colors hover:bg-ac-hover hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
     >
-      <Bell aria-hidden="true" className="size-4" />
+      <Bell aria-hidden="true" className="size-4" strokeWidth={1.75} />
+      {/* The design's unread dot (Main.dc.html); the count is in the link's name. */}
       {unread > 0 && (
-        <span aria-hidden="true" className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-ac-primary px-1 text-center text-[10px] leading-4 font-semibold text-ac-primary-fg">
-          {unread > 99 ? "99+" : unread}
-        </span>
+        <span
+          data-unread-dot
+          aria-hidden="true"
+          className="absolute top-1.5 right-[7px] size-[7px] rounded-full bg-ac-primary shadow-[0_0_0_2px_var(--ac-card)]"
+        />
       )}
     </Link>
   );

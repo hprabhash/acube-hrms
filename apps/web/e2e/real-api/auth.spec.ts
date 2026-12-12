@@ -23,9 +23,8 @@ test("signs in, reaches the app with an HttpOnly session cookie, and signs out",
   await page.goto("/sign-in");
   await expect(page).toHaveURL(/\/$/);
 
-  // Below 900px the sidebar is a sheet behind "Toggle navigation" (shell.spec.ts).
-  if ((page.viewportSize()?.width ?? 0) < 900) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await page.getByRole("button", { name: new RegExp(name) }).click();
+  // The account menu is on the avatar in the top bar (IMP-075).
+  await page.getByRole("button", { name: new RegExp("^Account menu: " + name) }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/sign-in$/);
   await page.goto("/");

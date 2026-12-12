@@ -2,6 +2,13 @@
 // stroke 1.75 (design-implementation-guide §1.5).
 import {
   Briefcase,
+  Building2,
+  Folder,
+  House,
+  LayoutGrid,
+  Server,
+  TrendingUp,
+  Wrench,
   Calendar,
   CalendarCheck,
   CalendarDays,
@@ -27,6 +34,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
 import type { IconName } from "@/features/shell/navigation";
 
 const ICONS: Record<IconName, LucideIcon> = {
@@ -56,7 +64,24 @@ const ICONS: Record<IconName, LucideIcon> = {
   Users,
 };
 
-export function NavIcon({ name }: { name: IconName }) {
+export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {
   const Icon = ICONS[name];
-  return <Icon aria-hidden="true" size={16} strokeWidth={1.75} />;
+  return <Icon aria-hidden="true" size={size} strokeWidth={1.75} />;
+}
+
+/** The design's group icons (Main.dc.html GRPI), for the breadcrumbs. */
+const SECTION_ICONS: Record<string, LucideIcon> = {
+  "my-workspace": LayoutGrid,
+  "my-records": Folder,
+  team: Users,
+  people: Network,
+  organisation: Building2,
+  operations: Wrench,
+  insights: TrendingUp,
+  administration: Server,
+};
+
+export function CrumbIcon({ icon }: { icon: CrumbIconSpec }) {
+  const Icon = "home" in icon ? House : "section" in icon ? (SECTION_ICONS[icon.section] ?? Folder) : ICONS[icon.item];
+  return <Icon aria-hidden="true" size={14} strokeWidth={1.9} className="shrink-0 opacity-85" />;
 }

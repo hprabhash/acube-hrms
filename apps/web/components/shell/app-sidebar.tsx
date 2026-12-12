@@ -19,7 +19,7 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { NavIcon } from "./icons";
-import { UserMenu } from "./user-menu";
+import { initials } from "./account-menu";
 
 export function isActive(pathname: string, href: string): boolean {
   return href === "/"
@@ -27,16 +27,55 @@ export function isActive(pathname: string, href: string): boolean {
     : pathname === href || pathname.startsWith(href + "/");
 }
 
+/** The design's brand art behind the logo (Main.dc.html `.ac-logo-art`), decorative. */
+function LogoArt() {
+  return (
+    <svg className="ac-shell-logo-art" aria-hidden="true" width="120" height="59" viewBox="0 0 120 59" fill="none">
+      <g style={{ stroke: "var(--ac-art-line)" }} strokeWidth="1">
+        <circle cx="120" cy="0" r="22" />
+        <circle className="spin" cx="120" cy="0" r="38" strokeDasharray="2 5" />
+        <circle cx="120" cy="0" r="56" />
+        <circle className="spin rev" cx="120" cy="0" r="76" strokeDasharray="1 6" />
+        <path className="draw" d="M80 59 L98 22 L116 59" />
+        <path className="draw d1" d="M88 59 L98 38 L108 59" />
+      </g>
+      <g className="fl">
+        <circle cx="70" cy="16" r="2" style={{ fill: "var(--ac-primary)" }} opacity=".55" />
+        <circle cx="70" cy="16" r="5" style={{ stroke: "var(--ac-primary)" }} opacity=".22" />
+      </g>
+      <rect className="sq" x="104" y="40" width="8" height="8" rx="2.5" style={{ stroke: "var(--ac-art-line)" }} />
+    </svg>
+  );
+}
+
+/**
+ * The design's sidebar footer card (Main.dc.html `.ac-sidefoot`). A user belongs to one
+ * company only (BR-AUTH-002) and the menu is the union of their grants, so the design's
+ * branch and "viewing as" switcher has nothing to switch: the card names the company.
+ */
+export function OrganizationCard({ organization }: { organization: string }) {
+  return (
+    <div className="flex h-full items-center gap-2.5 pr-3.5 pl-[17px] group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+      <span
+        aria-hidden="true"
+        className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-[linear-gradient(150deg,var(--ac-logo-b),var(--ac-logo-c))] text-[10.5px] font-bold text-white"
+      >
+        {initials(organization)}
+      </span>
+      <span className="grid min-w-0 leading-tight group-data-[collapsible=icon]:hidden">
+        <span className="truncate text-[13px] font-semibold text-ac-fg">{organization}</span>
+        <span className="truncate text-[11px] text-ac-muted">Your company</span>
+      </span>
+    </div>
+  );
+}
+
 export function AppSidebar({
   menu,
-  user,
   organization,
-  csrfToken,
 }: {
   menu: MenuSection[];
-  user: { name: string; email: string };
   organization: string;
-  csrfToken: string;
 }) {
   const pathname = usePathname();
   const { setOpen } = useSidebar();
@@ -50,8 +89,9 @@ export function AppSidebar({
       setOpen(false);
   }, [setOpen]);
   return (
-    <Sidebar variant="floating" collapsible="icon">
-      <SidebarHeader className="h-[59px] justify-center border-b border-sidebar-border px-3">
+    <Sidebar variant="floating" collapsible="icon" className="ac-shell-side">
+      <SidebarHeader className="ac-shell-logo h-[59px] justify-center border-b border-sidebar-border px-3">
+        <LogoArt />
         <Link
           href="/"
           className="flex items-center gap-2.5 rounded-md outline-offset-2"
@@ -90,7 +130,7 @@ export function AppSidebar({
               key={section.id}
               className="py-1 group-data-[collapsible=icon]:py-[5.5px]"
             >
-              <SidebarGroupLabel className="text-[12px] font-semibold uppercase tracking-[0.08em] text-ac-muted">
+              <SidebarGroupLabel className="h-[22px] text-[11px] font-semibold uppercase tracking-[0.07em] text-ac-muted">
                 {section.label}
               </SidebarGroupLabel>
               <SidebarGroupContent>
@@ -103,7 +143,7 @@ export function AppSidebar({
                           asChild
                           isActive={active}
                           tooltip={item.label}
-                          className="acube-nav-item h-9 gap-2.5 text-[14px] font-medium"
+                          className="acube-nav-item h-[38px] gap-2.5 rounded-[10px] text-[13px] font-medium"
                         >
                           <Link
                             href={item.href}
@@ -124,8 +164,8 @@ export function AppSidebar({
           ))}
         </nav>
       </SidebarContent>
-      <SidebarFooter className="border-t border-sidebar-border p-0">
-        <UserMenu user={user} organization={organization} csrfToken={csrfToken} />
+      <SidebarFooter className="h-14 justify-center border-t border-sidebar-border p-0">
+        <OrganizationCard organization={organization} />
       </SidebarFooter>
     </Sidebar>
   );
