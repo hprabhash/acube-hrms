@@ -1,0 +1,102 @@
+# Payroll statutory values: provisional defaults and their sources
+
+Status: **PROVISIONAL. Not approved by the owner. No compliance is claimed** (owner decision, 2026-12-12; AGENTS.md).
+
+Research date: 2026-12-12, for wages paid in FY 2026-27 (tax year 2026-27). The research was done by a delegated research agent. Many .gov.in sites refused automated fetches (incometaxindia.gov.in and labour.gov.in returned 403). Each value is tagged:
+
+- **P**: read in a primary text (Gazette, Finance Bill, PIB factsheet, state department site).
+- **S**: secondary sources only (payroll vendors, law-firm alerts, tax portals).
+- **K**: the statute as the researcher knew it, not re-read in this research.
+- **C**: sources conflict. The engine stores the value used and the alternative.
+
+The payroll engine stores each value as a versioned rule-set row with `effective_from`, `source` and this tag. Changing a value creates a new version; it never edits an old one.
+
+## Owner verification needed before any real payroll run
+
+1. The Gazette text of S.O. 5109(E), 17 Sep 2026 (EPF wage ceiling of ₹25,000), especially whether EPS uses the same ceiling and how September 2026 is prorated.
+2. The ESI re-notification under the Code on Social Security (reported as S.O. 6339(E), 20 Nov 2026).
+3. S.O. 4710(E) and 4711(E), 25 Aug 2026 (bonus), and whether the employer's state has notified its own.
+4. The Income-tax Act, 2025 sections 19, 156 and 202, the HRA rule of the Income-tax Rules, 2026, the gratuity exemption section, and how an employee opts out of the default regime.
+5. The official schedules for Tamil Nadu LWF, Karnataka PT and Telangana PT.
+
+## 1. Income tax on salary
+
+| Item | Value used | Effective | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Governing law | Income-tax Act, 2025; salary TDS under s.392 (replaces s.192) | 1 Apr 2026 | Finance Bill 2026 cl.2(10), egazette.gov.in/WriteReadData/2026/269757.pdf; CBDT press release (title only) | P |
+| Default regime | New regime, s.202 (was 115BAC) | tax year 2026-27 | as above | S |
+| New regime slabs | 0–4L nil; 4–8L 5%; 8–12L 10%; 12–16L 15%; 16–20L 20%; 20–24L 25%; above 24L 30% | tax year 2026-27 (unchanged from FY 2025-26) | secondary reports of Budget 2026 | S |
+| Standard deduction | ₹75,000 new regime; ₹50,000 old regime | as above | secondary | S |
+| Rebate (s.156, was 87A) | New: up to ₹60,000 where total income ≤ ₹12L, with marginal relief above ₹12L. Old: up to ₹12,500 where income ≤ ₹5L | as above | secondary; one table names s.191 | C (section number only) |
+| Cess | 4% Health and Education Cess on tax plus surcharge | as above | Finance Bill 2026 | P |
+| Surcharge | 10% above ₹50L; 15% above ₹1Cr; 25% above ₹2Cr; 37% above ₹5Cr; capped at 25% under the new regime; marginal relief on each threshold | as above | Finance Bill 2026, First Schedule Part III Para F | P (25% cap inferred) |
+| Old regime slabs (under 60) | 0–2.5L nil; 2.5–5L 5%; 5–10L 20%; above 10L 30% | as above | Finance Bill 2026, First Schedule Part III Para A | P |
+| Old regime slabs (60–79; 80+) | Nil up to ₹3L; nil up to ₹5L; then as above | as above | Finance Bill 2026 (lines not read in full) | K |
+| 80C (s.123) cap | ₹1,50,000 | as above | secondary | S |
+| 80D (s.126) caps | ₹25,000 (₹50,000 senior), plus the same for parents | as above | secondary | S |
+| Home-loan interest, self-occupied | ₹2,00,000 | as above | secondary; section variously s.22, 26 or 72 | C (section number only) |
+| HRA exemption (old regime) | Least of HRA received; rent minus 10% of salary; 50% of salary in Mumbai, Delhi, Kolkata, Chennai, Bengaluru, Hyderabad, Pune, Ahmedabad, else 40% | 1 Apr 2026 | Income-tax Rules, 2026 (notified 20 Mar 2026), reported as Rule 279 | S |
+| Opting out of the default regime | The employee declares the old regime to the employer for TDS | — | CBDT Circular 04/2023 under the 1961 Act; 2025 Act equivalent not found | K |
+
+## 2. EPF, EPS and EDLI
+
+| Item | Value used | Effective | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Labour Codes in force | All four Codes | 21 Nov 2025 | PIB factsheet, static.pib.gov.in/WriteReadData/specificdocs/documents/2025/nov/doc20251122702601.pdf | P |
+| Wages (Code s.2(88)) | Basic + DA + retaining allowance; excluded components above 50% of total remuneration are added back | 21 Nov 2025 | PIB factsheet | P |
+| Employee PF | 12% of PF wages | unchanged | secondary | S |
+| Employer | 3.67% EPF + 8.33% EPS | unchanged | secondary | S |
+| Wage ceiling | ₹25,000 a month (was ₹15,000 until 16 Sep 2026) | 17 Sep 2026 | S.O. 5109(E), 17 Sep 2026, supersedes S.O. 2702(E) of 29 May 2026 | S (consistent across sources) |
+| EPS maximum | ₹2,083 a month (₹1,250 before 17 Sep 2026) | 17 Sep 2026 | as above | S |
+| EDLI | 0.50%, maximum ₹125 a month | 17 Sep 2026 | as above | S |
+| PF admin charge | 0.50%, minimum ₹500 per establishment a month | 1 Jun 2018 | — | K |
+| EDLI admin charge | Nil | 1 Apr 2017 | — | K |
+
+## 3. ESI
+
+| Item | Value used | Effective | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Rates | Employee 0.75%; employer 3.25% | 1 Jul 2019 | secondary | S |
+| Wage ceiling | ₹21,000 a month (₹25,000 for persons with disability) | re-notified 21 Nov 2026, amount unchanged | reported S.O. 6339(E), 20 Nov 2026 | S |
+| Contribution periods | 1 Apr–30 Sep and 1 Oct–31 Mar; coverage continues to the period's end when wages rise above the ceiling | — | ESI Act s.2(9) proviso | K |
+
+## 4. Professional tax (Art. 276(2) cap ₹2,500 a year)
+
+| State | Value used | Effective | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Maharashtra, men | ≤ ₹7,500 nil; ₹7,501–10,000 ₹175 a month; above ₹10,000 ₹200 a month, ₹300 in February | 1 Apr 2023 | MahaGST rate schedule, Profession Tax Act 1975 | P |
+| Maharashtra, women | ≤ ₹25,000 nil; above ₹25,000 ₹200 a month, ₹300 in February | 1 Apr 2023 | as above | P |
+| Karnataka | Below ₹25,000 nil; from ₹25,000 ₹200 a month, ₹300 in February | 1 Apr 2025 | Karnataka Act No. 33 of 2025 (copy on taxguru.in) | C (threshold < ₹25,000 or ≤ ₹24,999; equal for whole rupees) |
+| Telangana | ≤ ₹15,000 nil; ₹15,001–20,000 ₹150 a month; above ₹20,000 ₹200 a month | — | secondary | S |
+| Tamil Nadu, Greater Chennai Corporation | Half-yearly income: ≤ ₹21,000 nil; ₹21,001–30,000 ₹180; ₹30,001–45,000 ₹425; ₹45,001–60,000 ₹930; ₹60,001–75,000 ₹1,025; ₹75,001 and above ₹1,250 | second half of 2024-25 | Circular R.D.(HQ).C.No.PT/SPL/2024, 20 Jan 2025 (secondary) | C (top boundary ₹75,000 or ₹75,001) |
+| Tamil Nadu, other local bodies | Not configured; each local body has its own table | — | — | — |
+
+## 5. Labour Welfare Fund
+
+| State | Value used | Periodicity | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Maharashtra | Employee ₹25, employer ₹75 | Half-yearly, June and December wages | Deloitte alert, payroll guides | S |
+| Karnataka | Employee ₹50, employer ₹100 (government ₹50) | Yearly, December wages | Karnataka LWF (Amendment) Act 2024, Gazette 10 Jan 2025 | S |
+| Telangana | Employee ₹2, employer ₹5 | Yearly, December | secondary | S |
+| Tamil Nadu | Employee ₹20, employer ₹40 (alternative on the official page: ₹10 and ₹20 under G.O. Ms. No. 16 of 2015) | Yearly, December, due 31 Jan | TN LWF (Amendment) Act 2021 and G.O.(Ms) No. 161 (secondary); labour.tn.gov.in (primary, possibly stale) | C |
+
+## 6. Gratuity
+
+| Item | Value used | Effective | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Eligibility | 5 years' continuous service (not needed on death or disablement); fixed-term employees after 1 year, pro rata | 21 Nov 2025 | Code on Social Security s.53, PIB factsheet | P |
+| Formula | 15 days' wages per completed year (part above 6 months counts as a year); monthly wage ÷ 26 | — | carried over from Payment of Gratuity Act s.4 | K |
+| Wages | Code s.2(88) with the 50% add-back | 21 Nov 2025 | PIB factsheet | P |
+| Tax-free ceiling | ₹20,00,000 (a claimed rise to ₹25 lakh for private employees is treated as unreliable) | 29 Mar 2018 | old s.10(10)(iii); 2025 Act section not verified | S |
+
+## 7. Bonus
+
+| Item | Value used | Effective | Source | Tag |
+| --- | --- | --- | --- | --- |
+| Eligibility | Wages ≤ ₹21,000 a month and at least 30 days' work in the year | 21 Nov 2025 (central sphere only) | S.O. 4710(E) and 4711(E), 25 Aug 2026; Khaitan & Co alert 4 Sep 2026 | S |
+| Calculation ceiling | ₹7,000 a month or the minimum wage, whichever is higher | as above | as above | S |
+| Rates | Minimum 8.33% (or ₹100), maximum 20% | — | Code on Wages ss.26 and 31 | K |
+
+## 8. Minimum wages
+
+State-specific and schedule-specific; not configured as defaults. No national floor wage had been notified as of July 2026 (Wages (Central) Rules 2026, G.S.R. 343(E), 8 May 2026; secondary). The engine warns when an employee's configured minimum wage is above their wages, but holds no minimum-wage table.
