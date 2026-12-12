@@ -785,3 +785,16 @@ P09 review fixes (CX-P09-3):
 | Test first | `go test ./internal/payroll/...` in `apps/api` | Failed to build (`undefined: Paise`) before the code. The expected figures were worked by hand in the tests: for example, new regime ₹15,75,000 gives ₹1,09,200; ₹12,10,000 taxable gives ₹10,400 after marginal relief; ₹50,10,000 gives surcharge ₹7,000 after relief; PF at the ₹25,000 ceiling gives 3,000 / 2,083 / 917 / 125. `HRAExemption`'s test was written after its code, so it was never red |
 | Engine | `go test ./internal/payroll/...` | 14 tests pass |
 | Architecture and vet | `go vet ./internal/payroll/...`; `go test ./internal/archtest/...` | clean; pass |
+
+## Payroll setup (IMP-078), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Test first, database | `ACUBE_MIGRATE_TO=28 bash db/scripts/test.sh` | `58_payroll_setup.sql` FAILED before migration 00029 (no tables); every other test passed |
+| Database | `bash db/scripts/test.sh` | 58 of 58 test files pass, plus the two-connection and concurrency checks. The first full run failed on tests 10, 16 and 25 (pinned catalogues, updated as IMP-078 item 7 says) and on 58 itself (a salary and its lines inserted in one statement; the API uses two) |
+| Catalogue checks | `node db/scripts/check-permission-codes.mjs`; `node db/scripts/check-audit-actions.mjs` | 41 codes equal the contract (11 sensitive); audit names match the contract |
+| Contract | `bash openapi/scripts/check.sh`; `bash openapi/scripts/check-go-codegen.sh` | all pass; 164 operations; breaking-change check passes (additions only) |
+| CTC split | `go test ./internal/payroll/...` | pass. The split tests were written in the same step as `split.go` and failed only to build, so they were not red on logic; recorded, not hidden |
+| API | `go test -tags integration ./internal/payroll/...` | 4 tests pass. The first run failed: Asha's own salary came back empty because the structure join was hidden from her; fixed by letting an employee read the structure named on their own salary (pinned in `58_payroll_setup.sql`) |
+| Go suite | `go test -tags integration -p 2 ./...` | all pass after raising the pinned catalogue counts in `access_integration_test.go` (35 to 38 codes; payroll codes asserted sensitive) |
+| Web | `npx tsc --noEmit` in `apps/web` | clean with the regenerated client types |

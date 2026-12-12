@@ -638,3 +638,9 @@ Reviewer: a Claude subagent (`ecc:react-reviewer`), read-only. This is a Claude 
 | CX-DASH-1 #2 | Low | `dashboard-logic.ts:127` shows corrupted text between client and project names. | False positive: the bytes are UTF-8 `C2 B7` ("·"). Codex read the file through a cp1252 console. The component test and the screenshots show "·". | No change. |
 
 CL-SH-1 (the Claude stand-in review of the top bar) stays as recorded; Codex raised nothing that it had missed.
+
+## CX-PAY-1: Codex read-only review of payroll setup (IMP-078), 2026-12-12
+
+`codex exec --sandbox read-only` over the uncommitted migration 00029, the payroll handlers, the CTC split, the tests, and the catalogue and guard changes. Result: **no serious findings.**
+
+Codex saw no tenant-isolation or salary-access bypass. Revisions are protected by insert-only grants and the self-assignment checks, and uniqueness is enforced by a database constraint. The decimal parser's range fits `numeric(12,2)`, and the split arithmetic stays within int64. The catalogue tests raise expected counts without weakening their assertions. Nothing to change.

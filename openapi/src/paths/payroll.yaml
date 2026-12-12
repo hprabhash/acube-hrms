@@ -1,0 +1,490 @@
+# Payroll setup (PAY-003, PAY-004, PAY-007; IMP-078): settings, salary components, salary
+# structures with a CTC preview, and employees' salary revisions. Provisional under the
+# owner's decision of 2026-12-12; no compliance is claimed. Salary data is sensitive
+# (RPT-003, SEC-005): reading another person's salary is audited, and salary amounts are
+# never logged.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  componentId: &componentId
+    name: componentId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  structureId: &structureId
+    name: structureId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  employeeId: &employeeId
+    name: employeeId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own salary.
+_settings: &settings
+  permission: payroll.settings.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "Payroll settings", payroll V E a).
+_salaryView: &salaryView
+  permission: payroll.salary.view
+  scopes: [all]
+  resourceCheck: All-branch grants only. payroll.salary.manage and payroll.settings.manage also read.
+_salaryManage: &salaryManage
+  permission: payroll.salary.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "Salary structures", HR V E a and payroll V C E A a). Never the caller's own salary.
+
+_settingsEx: &settingsEx
+  payDay: 1
+  payableDaysBasis: calendar
+  pfEnabled: true
+  esiEnabled: true
+  ptCode: KA
+  lwfState: KA
+  defaultRegime: new
+_component: &component
+  id: 00000000-0000-7000-8000-000000000e20
+  code: BASIC
+  name: Basic
+  kind: earning
+  wageClass: wages
+  taxable: true
+  active: true
+_structure: &structure
+  id: 00000000-0000-7000-8000-000000000e30
+  name: Standard
+  description: Basic 40% of CTC, HRA half of basic, the rest special allowance
+  active: true
+  lines:
+    - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, calc: percent_ctc, value: "40.00" }
+    - { componentId: 00000000-0000-7000-8000-000000000e21, code: HRA, name: House rent allowance, calc: percent_basic, value: "50.00" }
+    - { componentId: 00000000-0000-7000-8000-000000000e22, code: SPECIAL, name: Special allowance, calc: balance, value: null }
+_structureWrite: &structureWrite
+  name: Standard
+  description: Basic 40% of CTC, HRA half of basic, the rest special allowance
+  active: true
+  lines:
+    - { componentId: 00000000-0000-7000-8000-000000000e20, calc: percent_ctc, value: "40.00" }
+    - { componentId: 00000000-0000-7000-8000-000000000e21, calc: percent_basic, value: "50.00" }
+    - { componentId: 00000000-0000-7000-8000-000000000e22, calc: balance, value: null }
+_lines: &lines
+  - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, monthly: "40000.00" }
+  - { componentId: 00000000-0000-7000-8000-000000000e21, code: HRA, name: House rent allowance, monthly: "20000.00" }
+  - { componentId: 00000000-0000-7000-8000-000000000e22, code: SPECIAL, name: Special allowance, monthly: "40000.00" }
+_salary: &salary
+  id: 00000000-0000-7000-8000-000000000e40
+  effectiveFrom: "2026-04-01"
+  annualCtc: "1200000.00"
+  monthlyCtc: "100000.00"
+  structure: { id: 00000000-0000-7000-8000-000000000e30, name: Standard }
+  reason: Annual revision
+  lines: *lines
+  createdAt: "2026-03-20T05:30:00Z"
+
+settings:
+  get:
+    operationId: getPayrollSettings
+    tags: [Payroll]
+    summary: Payroll settings
+    description: The company's payroll settings; the provisional defaults until first saved (updatedAt null).
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Settings.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollSettings"
+            example: { <<: *settingsEx, updatedAt: "2026-12-12T05:30:00Z" }
+  put:
+    operationId: replacePayrollSettings
+    tags: [Payroll]
+    summary: Change payroll settings
+    description: Replaces the settings.
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_settings.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/PayrollSettingsWrite"
+          example: *settingsEx
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollSettings"
+            example: { <<: *settingsEx, updatedAt: "2026-12-12T05:30:00Z" }
+      "422": *r422
+
+components:
+  get:
+    operationId: listSalaryComponents
+    tags: [Payroll]
+    summary: Salary components
+    description: Every component, active first, then by code.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Components.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryComponentList"
+            example: { data: [*component] }
+  post:
+    operationId: createSalaryComponent
+    tags: [Payroll]
+    summary: Add a salary component
+    description: A code is unique (409 code_taken). A deduction's wage class is none (422 /wageClass).
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: salary_component.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryComponentCreate"
+          example: { code: BASIC, name: Basic, kind: earning, wageClass: wages, taxable: true }
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryComponent"
+            example: *component
+      "409": *r409
+      "422": *r422
+
+component:
+  parameters:
+    - *componentId
+  put:
+    operationId: replaceSalaryComponent
+    tags: [Payroll]
+    summary: Change a salary component
+    description: The name, whether it is taxable, and whether it is active. The code, kind and wage class never change.
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: salary_component.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryComponentUpdate"
+          example: { name: Basic salary, taxable: true, active: true }
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryComponent"
+            example: *component
+      "404": *r404
+      "422": *r422
+
+structures:
+  get:
+    operationId: listSalaryStructures
+    tags: [Payroll]
+    summary: Salary structures
+    description: Every structure with its lines, active first, then by name.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Structures.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryStructureList"
+            example: { data: [*structure] }
+  post:
+    operationId: createSalaryStructure
+    tags: [Payroll]
+    summary: Add a salary structure
+    description: >-
+      Lines name active earning components, each once (422 /lines). At most one balance line;
+      a percent_basic line needs a BASIC line that is not itself percent_basic (422 /lines).
+      A name is unique (409 name_taken).
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: salary_structure.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryStructureWrite"
+          example: *structureWrite
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryStructure"
+            example: *structure
+      "409": *r409
+      "422": *r422
+
+structure:
+  parameters:
+    - *structureId
+  get:
+    operationId: getSalaryStructure
+    tags: [Payroll]
+    summary: A salary structure
+    description: The structure and its lines.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The structure.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryStructure"
+            example: *structure
+      "404": *r404
+  put:
+    operationId: replaceSalaryStructure
+    tags: [Payroll]
+    summary: Change a salary structure
+    description: >-
+      Replaces the name, description, active flag and lines, with the same rules as adding one.
+      Salary revisions already recorded keep their amounts: a revision stores its own lines.
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: salary_structure.updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryStructureWrite"
+          example: *structureWrite
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryStructure"
+            example: *structure
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+preview:
+  post:
+    operationId: previewSalary
+    tags: [Payroll]
+    summary: Preview a CTC split
+    description: >-
+      Splits an annual CTC into monthly amounts by a structure, without saving anything. Each
+      line is rounded to the rupee and the balance line takes the rest (422 /annualCtc when
+      the lines come to more than the CTC, or do not add up and there is no balance line).
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryPreviewRequest"
+          example: { annualCtc: "1200000.00", structureId: 00000000-0000-7000-8000-000000000e30 }
+    responses:
+      <<: *guarded
+      "200":
+        description: The split.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryPreview"
+            example: { annualCtc: "1200000.00", monthlyCtc: "100000.00", lines: *lines }
+      "404": *r404
+      "422": *r422
+
+employee-salaries:
+  parameters:
+    - *employeeId
+  get:
+    operationId: listEmployeeSalaries
+    tags: [Payroll]
+    summary: An employee's salary revisions
+    description: Every revision, newest effective date first. Reading another person's salary is audited.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee_salary.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: Revisions.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/EmployeeSalaryList"
+            example: { data: [*salary] }
+      "404": *r404
+  post:
+    operationId: createEmployeeSalary
+    tags: [Payroll]
+    summary: Record a salary revision
+    description: >-
+      Records the employee's salary from a date, split by the structure (the same rules and
+      422s as the preview). One revision per date (409 revision_exists). Not before the
+      employee joined (422 /effectiveFrom). Nobody records their own salary (403). A revision
+      is never edited; a later one supersedes it.
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee_salary.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/EmployeeSalaryCreate"
+          example: { effectiveFrom: "2026-04-01", annualCtc: "1200000.00", structureId: 00000000-0000-7000-8000-000000000e30, reason: Annual revision }
+    responses:
+      <<: *guarded
+      "201":
+        description: Recorded.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/EmployeeSalary"
+            example: *salary
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-salary:
+  get:
+    operationId: listMySalary
+    tags: [Payroll]
+    summary: My salary
+    description: The caller's salary revisions, newest effective date first. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Revisions.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/EmployeeSalaryList"
+            example: { data: [*salary] }
+      "409": *r409

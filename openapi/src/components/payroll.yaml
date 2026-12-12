@@ -1,0 +1,310 @@
+# Payroll setup (PAY-003, PAY-004, PAY-007; IMP-078). Provisional under the owner's decision
+# of 2026-12-12 ("Payroll unblocked (provisional)"): statutory values are versioned defaults
+# with their sources (PAYROLL_STATUTORY_SOURCES.md) and no compliance is claimed. BR-PAY-002
+# and BR-PAY-003 are open, so the payable-days basis and the structure rules are configurable.
+Rupees:
+  type: string
+  pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+  description: Indian rupees as a decimal string, like "40000.00".
+PayableDaysBasis:
+  type: string
+  enum: [calendar, fixed_26, fixed_30]
+  description: How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open).
+PtCode:
+  type: [string, "null"]
+  enum: [MH, KA, TS, TN-CHENNAI, null]
+  description: The professional-tax scheme the statutory engine has rules for; null when none applies.
+LwfState:
+  type: [string, "null"]
+  enum: [MH, KA, TS, TN, null]
+TaxRegime:
+  type: string
+  enum: [new, old]
+PayrollSettingsWrite:
+  type: object
+  additionalProperties: false
+  required: [payDay, payableDaysBasis, pfEnabled, esiEnabled, ptCode, lwfState, defaultRegime]
+  properties:
+    payDay:
+      type: integer
+      minimum: 1
+      maximum: 31
+      description: The day of the month salaries are paid; the month's last day when shorter.
+    payableDaysBasis:
+      $ref: "#/PayableDaysBasis"
+    pfEnabled:
+      type: boolean
+    esiEnabled:
+      type: boolean
+    ptCode:
+      $ref: "#/PtCode"
+    lwfState:
+      $ref: "#/LwfState"
+    defaultRegime:
+      $ref: "#/TaxRegime"
+PayrollSettings:
+  type: object
+  required: [payDay, payableDaysBasis, pfEnabled, esiEnabled, ptCode, lwfState, defaultRegime, updatedAt]
+  properties:
+    payDay:
+      type: integer
+    payableDaysBasis:
+      $ref: "#/PayableDaysBasis"
+    pfEnabled:
+      type: boolean
+    esiEnabled:
+      type: boolean
+    ptCode:
+      $ref: "#/PtCode"
+    lwfState:
+      $ref: "#/LwfState"
+    defaultRegime:
+      $ref: "#/TaxRegime"
+    updatedAt:
+      type: [string, "null"]
+      format: date-time
+      description: Null until the settings are first saved; the values are then the defaults.
+ComponentKind:
+  type: string
+  enum: [earning, deduction]
+WageClass:
+  type: string
+  enum: [wages, excluded, none]
+  description: >-
+    For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other
+    allowances). A deduction is none.
+ComponentCode:
+  type: string
+  pattern: "^[A-Z][A-Z0-9_]{1,19}$"
+  description: Unique in the company. BASIC is the line percent-of-basic lines refer to.
+SalaryComponent:
+  type: object
+  required: [id, code, name, kind, wageClass, taxable, active]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      $ref: "#/ComponentCode"
+    name:
+      type: string
+    kind:
+      $ref: "#/ComponentKind"
+    wageClass:
+      $ref: "#/WageClass"
+    taxable:
+      type: boolean
+    active:
+      type: boolean
+SalaryComponentCreate:
+  type: object
+  additionalProperties: false
+  required: [code, name, kind, wageClass, taxable]
+  properties:
+    code:
+      $ref: "#/ComponentCode"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    kind:
+      $ref: "#/ComponentKind"
+    wageClass:
+      $ref: "#/WageClass"
+    taxable:
+      type: boolean
+SalaryComponentUpdate:
+  type: object
+  additionalProperties: false
+  required: [name, taxable, active]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    taxable:
+      type: boolean
+    active:
+      type: boolean
+SalaryComponentList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/SalaryComponent"
+LineCalc:
+  type: string
+  enum: [fixed, percent_ctc, percent_basic, balance]
+  description: >-
+    fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC;
+    percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
+StructureLineWrite:
+  type: object
+  additionalProperties: false
+  required: [componentId, calc, value]
+  properties:
+    componentId:
+      type: string
+      format: uuid
+    calc:
+      $ref: "#/LineCalc"
+    value:
+      type: [string, "null"]
+      pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+      description: Rupees for fixed, a percentage 0 to 100 for the percentages, null for balance.
+StructureLine:
+  type: object
+  required: [componentId, code, name, calc, value]
+  properties:
+    componentId:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
+    calc:
+      $ref: "#/LineCalc"
+    value:
+      type: [string, "null"]
+SalaryStructureWrite:
+  type: object
+  additionalProperties: false
+  required: [name, description, active, lines]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    description:
+      type: [string, "null"]
+      maxLength: 500
+    active:
+      type: boolean
+    lines:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items:
+        $ref: "#/StructureLineWrite"
+      description: In order. Earnings only.
+SalaryStructure:
+  type: object
+  required: [id, name, description, active, lines]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    description:
+      type: [string, "null"]
+    active:
+      type: boolean
+    lines:
+      type: array
+      items:
+        $ref: "#/StructureLine"
+SalaryStructureList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/SalaryStructure"
+SalaryPreviewRequest:
+  type: object
+  additionalProperties: false
+  required: [annualCtc, structureId]
+  properties:
+    annualCtc:
+      $ref: "#/Rupees"
+    structureId:
+      type: string
+      format: uuid
+SalaryLine:
+  type: object
+  required: [componentId, code, name, monthly]
+  properties:
+    componentId:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
+    monthly:
+      $ref: "#/Rupees"
+SalaryPreview:
+  type: object
+  required: [annualCtc, monthlyCtc, lines]
+  properties:
+    annualCtc:
+      $ref: "#/Rupees"
+    monthlyCtc:
+      $ref: "#/Rupees"
+    lines:
+      type: array
+      items:
+        $ref: "#/SalaryLine"
+EmployeeSalaryCreate:
+  type: object
+  additionalProperties: false
+  required: [effectiveFrom, annualCtc, structureId, reason]
+  properties:
+    effectiveFrom:
+      type: string
+      format: date
+    annualCtc:
+      $ref: "#/Rupees"
+    structureId:
+      type: string
+      format: uuid
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500
+EmployeeSalary:
+  type: object
+  required: [id, effectiveFrom, annualCtc, monthlyCtc, structure, reason, lines, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    effectiveFrom:
+      type: string
+      format: date
+    annualCtc:
+      $ref: "#/Rupees"
+    monthlyCtc:
+      $ref: "#/Rupees"
+    structure:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    reason:
+      type: string
+    lines:
+      type: array
+      items:
+        $ref: "#/SalaryLine"
+    createdAt:
+      type: string
+      format: date-time
+EmployeeSalaryList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/EmployeeSalary"
+      description: Newest effective date first. The first whose date has come is the current salary.

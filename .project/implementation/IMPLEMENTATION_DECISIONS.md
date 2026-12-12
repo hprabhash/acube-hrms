@@ -1444,3 +1444,29 @@ Owner decision of 2026-12-12 (BUSINESS_RULE_DECISIONS approval log, "Payroll unb
    - Bonus refuses a rate outside 8.33% to 20%.
    - Professional tax in Tamil Nadu outside Chennai is not configured, so it is refused.
 5. **Not decided, so not built in the engine:** payable days, LOP and proration, arrears, and salary structures and their components (BR-PAY-002 and BR-PAY-003 remain open). The run layer will make these configurable defaults and record them in a later IMP entry.
+
+## IMP-078: payroll setup (2026-12-12); PROVISIONAL under the owner's payroll decision
+
+Settings, salary components, salary structures with a CTC preview, and employees' salary revisions (PAY-003, PAY-004, PAY-007). Migration 00029, `apps/api/internal/payroll`, `openapi/src/paths/payroll.yaml`. Payroll runs, payslips, filings and reports are not built yet (they stay listed in `x-acube-reserved-modules`).
+
+1. **Permission codes**, mapped onto the role matrix:
+   - `payroll.settings.manage`: the payroll role ("Payroll settings", V E a).
+   - `payroll.salary.manage`: HR and payroll ("Salary structures", HR V E a; payroll V C E A a).
+   - `payroll.salary.view`: the finance viewer ("Salary structures" V; "Salary data in reports" V a).
+   - All three are all-branch only, and org admin may assign them.
+   - An employee reads their own salary revisions and the name of the structure on them, but not the structure's lines.
+2. **The three codes are sensitive. This extends an approved list; recorded for the owner's review.**
+   - The approved list of sensitive permissions (ROLE_PERMISSION_MATRIX section 4, approved 2026-12-07) predates payroll, which was blocked then. Salary data is sensitive (RPT-003, SEC-005), so the codes are marked sensitive.
+   - Consequence: granting the payroll or finance-viewer role, or HR as before, now needs a second admin's approval.
+   - This is the stricter reading. The approved matrix text is unchanged.
+   - `db/scripts/check-permission-codes.mjs` and `db/tests/25_tenant_creation.sql` now name the payroll role and codes, citing this entry.
+3. **Salary revisions are insert-only.** The database grants no UPDATE or DELETE on revisions or their lines. A revision gives a reason, starts on or after the joining date, and there is one per date. Nobody records their own salary: the database policy and the API's 403 both refuse it.
+4. **Reading another person's salary is audited** (`employee_salary.viewed`). Salary amounts are never logged; the integration test checks the logs.
+5. **The CTC split** (`structure.Split`):
+   - The monthly CTC is the annual figure over 12, half up to the paisa.
+   - Fixed and percent-of-CTC lines are worked out first, then percent-of-basic lines (from the BASIC line). Each is rounded half up to the rupee.
+   - The single balance line takes the rest, so the lines add up exactly.
+   - A structure without a balance line must add up exactly.
+   - **Provisional (BR-PAY-002 open):** the CTC is the sum of earnings; employer PF and ESI will be shown beside it by the run, not carved out of it.
+6. **Settings defaults (BR-PAY-003 open):** pay day 1; payable days by the calendar month, with fixed 26 or 30 as options; PF and ESI off until the company turns them on; professional tax and LWF only for the schemes the statutory engine has rules for (MH, KA, TS, Chennai; LWF MH, KA, TS, TN); default tax regime new.
+7. **Contract guards.** `payroll`, `salary` and `salary-structures` left the reserved path segments in `check-contract.mjs`. The pinned catalogue counts (db tests 10, 16 and 25; `access_integration_test.go`) were raised by the three codes and seven audit actions. No assertion was removed or loosened beyond the new codes.

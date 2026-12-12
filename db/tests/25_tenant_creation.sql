@@ -44,6 +44,8 @@ INSERT INTO expected_use VALUES
   ('hr', 'attendance.view'), ('hr', 'attendance.manage'), ('payroll', 'attendance.view'), -- 00025 (S9, IMP-067)
   ('hr', 'timesheets.view'), -- 00026 (S12, IMP-068)
   ('hr', 'assets.view'), ('it_admin', 'assets.view'), ('it_admin', 'assets.manage'), -- 00027 (S13, IMP-069)
+  ('payroll', 'payroll.settings.manage'), ('payroll', 'payroll.salary.manage'), ('hr', 'payroll.salary.manage'),
+  ('finance_viewer', 'payroll.salary.view'), -- 00029 (IMP-078)
   ('hr', 'reports.view'), -- 00028 (S14, IMP-070)
   ('payroll', 'approvals.decide'), ('payroll', 'holidays.view'), ('payroll', 'organization.settings.view'), ('payroll', 'organization.structure.view'),
   ('finance_viewer', 'holidays.view'), ('finance_viewer', 'projects.billing.view'),
@@ -60,7 +62,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(role_key || '=' || n, ',' ORDER BY r
   'org_admin=' || (SELECT count(*) FROM app.permission_codes WHERE scope = 'tenant'), 'may_assign: org_admin holds every tenant code; no other role holds any (matrix 5a)');
 SELECT pg_temp.assert_eq((SELECT string_agg(DISTINCT d.role_key, ',' ORDER BY d.role_key) FROM app.default_role_permissions d
     JOIN app.permission_codes pc ON pc.code = d.permission_code WHERE d.grant_kind = 'use' AND pc.sensitive),
-  'finance_viewer,hr,org_admin', 'only hr, org_admin and finance_viewer carry sensitive use rights (matrix: those grants need approval)');
+  'finance_viewer,hr,org_admin,payroll', 'only hr, org_admin, finance_viewer and payroll carry sensitive use rights (matrix: those grants need approval; payroll since IMP-078)');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.default_role_permissions d JOIN app.permission_codes pc ON pc.code = d.permission_code WHERE pc.scope <> 'tenant'),
   0::bigint, 'no platform code in a default role');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM information_schema.role_table_grants WHERE table_schema = 'app' AND table_name IN ('default_roles', 'default_role_permissions')

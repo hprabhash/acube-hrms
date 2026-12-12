@@ -74,6 +74,10 @@
    "description": "Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069)."
   },
   {
+   "name": "Payroll",
+   "description": "Payroll settings, salary components and structures, and salary revisions (PAY; IMP-078). Provisional; no compliance is claimed."
+  },
+  {
    "name": "Projects",
    "description": "Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates."
   },
@@ -9541,6 +9545,1236 @@
     }
    }
   },
+  "/payroll/settings": {
+   "get": {
+    "operationId": "getPayrollSettings",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Payroll settings",
+    "description": "The company's payroll settings; the provisional defaults until first saved (updatedAt null).",
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll settings\", payroll V E a)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollSettings"
+        },
+        "example": {
+         "payDay": 1,
+         "payableDaysBasis": "calendar",
+         "pfEnabled": true,
+         "esiEnabled": true,
+         "ptCode": "KA",
+         "lwfState": "KA",
+         "defaultRegime": "new",
+         "updatedAt": "2026-12-12T05:30:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "replacePayrollSettings",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Change payroll settings",
+    "description": "Replaces the settings.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll settings\", payroll V E a)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "payroll_settings.updated",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PayrollSettingsWrite"
+       },
+       "example": {
+        "payDay": 1,
+        "payableDaysBasis": "calendar",
+        "pfEnabled": true,
+        "esiEnabled": true,
+        "ptCode": "KA",
+        "lwfState": "KA",
+        "defaultRegime": "new"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollSettings"
+        },
+        "example": {
+         "payDay": 1,
+         "payableDaysBasis": "calendar",
+         "pfEnabled": true,
+         "esiEnabled": true,
+         "ptCode": "KA",
+         "lwfState": "KA",
+         "defaultRegime": "new",
+         "updatedAt": "2026-12-12T05:30:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/components": {
+   "get": {
+    "operationId": "listSalaryComponents",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Salary components",
+    "description": "Every component, active first, then by code.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Components.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryComponentList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "kind": "earning",
+           "wageClass": "wages",
+           "taxable": true,
+           "active": true
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createSalaryComponent",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Add a salary component",
+    "description": "A code is unique (409 code_taken). A deduction's wage class is none (422 /wageClass).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll settings\", payroll V E a)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "salary_component.created",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryComponentCreate"
+       },
+       "example": {
+        "code": "BASIC",
+        "name": "Basic",
+        "kind": "earning",
+        "wageClass": "wages",
+        "taxable": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Added.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryComponent"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-000000000e20",
+         "code": "BASIC",
+         "name": "Basic",
+         "kind": "earning",
+         "wageClass": "wages",
+         "taxable": true,
+         "active": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/components/{componentId}": {
+   "parameters": [
+    {
+     "name": "componentId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "put": {
+    "operationId": "replaceSalaryComponent",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Change a salary component",
+    "description": "The name, whether it is taxable, and whether it is active. The code, kind and wage class never change.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll settings\", payroll V E a)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "salary_component.updated",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryComponentUpdate"
+       },
+       "example": {
+        "name": "Basic salary",
+        "taxable": true,
+        "active": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryComponent"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-000000000e20",
+         "code": "BASIC",
+         "name": "Basic",
+         "kind": "earning",
+         "wageClass": "wages",
+         "taxable": true,
+         "active": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/salary-structures": {
+   "get": {
+    "operationId": "listSalaryStructures",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Salary structures",
+    "description": "Every structure with its lines, active first, then by name.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Structures.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryStructureList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-000000000e30",
+           "name": "Standard",
+           "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+           "active": true,
+           "lines": [
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e20",
+             "code": "BASIC",
+             "name": "Basic",
+             "calc": "percent_ctc",
+             "value": "40.00"
+            },
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e21",
+             "code": "HRA",
+             "name": "House rent allowance",
+             "calc": "percent_basic",
+             "value": "50.00"
+            },
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e22",
+             "code": "SPECIAL",
+             "name": "Special allowance",
+             "calc": "balance",
+             "value": null
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createSalaryStructure",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Add a salary structure",
+    "description": "Lines name active earning components, each once (422 /lines). At most one balance line; a percent_basic line needs a BASIC line that is not itself percent_basic (422 /lines). A name is unique (409 name_taken).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "salary_structure.created",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryStructureWrite"
+       },
+       "example": {
+        "name": "Standard",
+        "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+        "active": true,
+        "lines": [
+         {
+          "componentId": "00000000-0000-7000-8000-000000000e20",
+          "calc": "percent_ctc",
+          "value": "40.00"
+         },
+         {
+          "componentId": "00000000-0000-7000-8000-000000000e21",
+          "calc": "percent_basic",
+          "value": "50.00"
+         },
+         {
+          "componentId": "00000000-0000-7000-8000-000000000e22",
+          "calc": "balance",
+          "value": null
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Added.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryStructure"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-000000000e30",
+         "name": "Standard",
+         "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+         "active": true,
+         "lines": [
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "calc": "percent_ctc",
+           "value": "40.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e21",
+           "code": "HRA",
+           "name": "House rent allowance",
+           "calc": "percent_basic",
+           "value": "50.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e22",
+           "code": "SPECIAL",
+           "name": "Special allowance",
+           "calc": "balance",
+           "value": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/salary-structures/{structureId}": {
+   "parameters": [
+    {
+     "name": "structureId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getSalaryStructure",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "A salary structure",
+    "description": "The structure and its lines.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The structure.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryStructure"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-000000000e30",
+         "name": "Standard",
+         "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+         "active": true,
+         "lines": [
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "calc": "percent_ctc",
+           "value": "40.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e21",
+           "code": "HRA",
+           "name": "House rent allowance",
+           "calc": "percent_basic",
+           "value": "50.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e22",
+           "code": "SPECIAL",
+           "name": "Special allowance",
+           "calc": "balance",
+           "value": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "replaceSalaryStructure",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Change a salary structure",
+    "description": "Replaces the name, description, active flag and lines, with the same rules as adding one. Salary revisions already recorded keep their amounts: a revision stores its own lines.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "salary_structure.updated",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryStructureWrite"
+       },
+       "example": {
+        "name": "Standard",
+        "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+        "active": true,
+        "lines": [
+         {
+          "componentId": "00000000-0000-7000-8000-000000000e20",
+          "calc": "percent_ctc",
+          "value": "40.00"
+         },
+         {
+          "componentId": "00000000-0000-7000-8000-000000000e21",
+          "calc": "percent_basic",
+          "value": "50.00"
+         },
+         {
+          "componentId": "00000000-0000-7000-8000-000000000e22",
+          "calc": "balance",
+          "value": null
+         }
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryStructure"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-000000000e30",
+         "name": "Standard",
+         "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+         "active": true,
+         "lines": [
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "calc": "percent_ctc",
+           "value": "40.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e21",
+           "code": "HRA",
+           "name": "House rent allowance",
+           "calc": "percent_basic",
+           "value": "50.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e22",
+           "code": "SPECIAL",
+           "name": "Special allowance",
+           "calc": "balance",
+           "value": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/salary-preview": {
+   "post": {
+    "operationId": "previewSalary",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Preview a CTC split",
+    "description": "Splits an annual CTC into monthly amounts by a structure, without saving anything. Each line is rounded to the rupee and the balance line takes the rest (422 /annualCtc when the lines come to more than the CTC, or do not add up and there is no balance line).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryPreviewRequest"
+       },
+       "example": {
+        "annualCtc": "1200000.00",
+        "structureId": "00000000-0000-7000-8000-000000000e30"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The split.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryPreview"
+        },
+        "example": {
+         "annualCtc": "1200000.00",
+         "monthlyCtc": "100000.00",
+         "lines": [
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "monthly": "40000.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e21",
+           "code": "HRA",
+           "name": "House rent allowance",
+           "monthly": "20000.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e22",
+           "code": "SPECIAL",
+           "name": "Special allowance",
+           "monthly": "40000.00"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/employees/{employeeId}/salaries": {
+   "parameters": [
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "listEmployeeSalaries",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "An employee's salary revisions",
+    "description": "Every revision, newest effective date first. Reading another person's salary is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee_salary.viewed",
+    "responses": {
+     "200": {
+      "description": "Revisions.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeSalaryList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-000000000e40",
+           "effectiveFrom": "2026-04-01",
+           "annualCtc": "1200000.00",
+           "monthlyCtc": "100000.00",
+           "structure": {
+            "id": "00000000-0000-7000-8000-000000000e30",
+            "name": "Standard"
+           },
+           "reason": "Annual revision",
+           "lines": [
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e20",
+             "code": "BASIC",
+             "name": "Basic",
+             "monthly": "40000.00"
+            },
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e21",
+             "code": "HRA",
+             "name": "House rent allowance",
+             "monthly": "20000.00"
+            },
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e22",
+             "code": "SPECIAL",
+             "name": "Special allowance",
+             "monthly": "40000.00"
+            }
+           ],
+           "createdAt": "2026-03-20T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createEmployeeSalary",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Record a salary revision",
+    "description": "Records the employee's salary from a date, split by the structure (the same rules and 422s as the preview). One revision per date (409 revision_exists). Not before the employee joined (422 /effectiveFrom). Nobody records their own salary (403). A revision is never edited; a later one supersedes it.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Salary structures\", HR V E a and payroll V C E A a). Never the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee_salary.created",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmployeeSalaryCreate"
+       },
+       "example": {
+        "effectiveFrom": "2026-04-01",
+        "annualCtc": "1200000.00",
+        "structureId": "00000000-0000-7000-8000-000000000e30",
+        "reason": "Annual revision"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Recorded.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeSalary"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-000000000e40",
+         "effectiveFrom": "2026-04-01",
+         "annualCtc": "1200000.00",
+         "monthlyCtc": "100000.00",
+         "structure": {
+          "id": "00000000-0000-7000-8000-000000000e30",
+          "name": "Standard"
+         },
+         "reason": "Annual revision",
+         "lines": [
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e20",
+           "code": "BASIC",
+           "name": "Basic",
+           "monthly": "40000.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e21",
+           "code": "HRA",
+           "name": "House rent allowance",
+           "monthly": "20000.00"
+          },
+          {
+           "componentId": "00000000-0000-7000-8000-000000000e22",
+           "code": "SPECIAL",
+           "name": "Special allowance",
+           "monthly": "40000.00"
+          }
+         ],
+         "createdAt": "2026-03-20T05:30:00Z"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/salary": {
+   "get": {
+    "operationId": "listMySalary",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My salary",
+    "description": "The caller's salary revisions, newest effective date first. Needs an employee record (409 no_employee_record).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own salary."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Revisions.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmployeeSalaryList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-000000000e40",
+           "effectiveFrom": "2026-04-01",
+           "annualCtc": "1200000.00",
+           "monthlyCtc": "100000.00",
+           "structure": {
+            "id": "00000000-0000-7000-8000-000000000e30",
+            "name": "Standard"
+           },
+           "reason": "Annual revision",
+           "lines": [
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e20",
+             "code": "BASIC",
+             "name": "Basic",
+             "monthly": "40000.00"
+            },
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e21",
+             "code": "HRA",
+             "name": "House rent allowance",
+             "monthly": "20000.00"
+            },
+            {
+             "componentId": "00000000-0000-7000-8000-000000000e22",
+             "code": "SPECIAL",
+             "name": "Special allowance",
+             "monthly": "40000.00"
+            }
+           ],
+           "createdAt": "2026-03-20T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/asset-custody/{custodyId}/acknowledge": {
    "parameters": [
     {
@@ -18004,6 +19238,575 @@
      }
     }
    },
+   "PayableDaysBasis": {
+    "type": "string",
+    "enum": [
+     "calendar",
+     "fixed_26",
+     "fixed_30"
+    ],
+    "description": "How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open)."
+   },
+   "PtCode": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "enum": [
+     "MH",
+     "KA",
+     "TS",
+     "TN-CHENNAI",
+     null
+    ],
+    "description": "The professional-tax scheme the statutory engine has rules for; null when none applies."
+   },
+   "LwfState": {
+    "type": [
+     "string",
+     "null"
+    ],
+    "enum": [
+     "MH",
+     "KA",
+     "TS",
+     "TN",
+     null
+    ]
+   },
+   "TaxRegime": {
+    "type": "string",
+    "enum": [
+     "new",
+     "old"
+    ]
+   },
+   "PayrollSettings": {
+    "type": "object",
+    "required": [
+     "payDay",
+     "payableDaysBasis",
+     "pfEnabled",
+     "esiEnabled",
+     "ptCode",
+     "lwfState",
+     "defaultRegime",
+     "updatedAt"
+    ],
+    "properties": {
+     "payDay": {
+      "type": "integer"
+     },
+     "payableDaysBasis": {
+      "$ref": "#/components/schemas/PayableDaysBasis"
+     },
+     "pfEnabled": {
+      "type": "boolean"
+     },
+     "esiEnabled": {
+      "type": "boolean"
+     },
+     "ptCode": {
+      "$ref": "#/components/schemas/PtCode"
+     },
+     "lwfState": {
+      "$ref": "#/components/schemas/LwfState"
+     },
+     "defaultRegime": {
+      "$ref": "#/components/schemas/TaxRegime"
+     },
+     "updatedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "Null until the settings are first saved; the values are then the defaults."
+     }
+    }
+   },
+   "PayrollSettingsWrite": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "payDay",
+     "payableDaysBasis",
+     "pfEnabled",
+     "esiEnabled",
+     "ptCode",
+     "lwfState",
+     "defaultRegime"
+    ],
+    "properties": {
+     "payDay": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 31,
+      "description": "The day of the month salaries are paid; the month's last day when shorter."
+     },
+     "payableDaysBasis": {
+      "$ref": "#/components/schemas/PayableDaysBasis"
+     },
+     "pfEnabled": {
+      "type": "boolean"
+     },
+     "esiEnabled": {
+      "type": "boolean"
+     },
+     "ptCode": {
+      "$ref": "#/components/schemas/PtCode"
+     },
+     "lwfState": {
+      "$ref": "#/components/schemas/LwfState"
+     },
+     "defaultRegime": {
+      "$ref": "#/components/schemas/TaxRegime"
+     }
+    }
+   },
+   "ComponentCode": {
+    "type": "string",
+    "pattern": "^[A-Z][A-Z0-9_]{1,19}$",
+    "description": "Unique in the company. BASIC is the line percent-of-basic lines refer to."
+   },
+   "ComponentKind": {
+    "type": "string",
+    "enum": [
+     "earning",
+     "deduction"
+    ]
+   },
+   "WageClass": {
+    "type": "string",
+    "enum": [
+     "wages",
+     "excluded",
+     "none"
+    ],
+    "description": "For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other allowances). A deduction is none."
+   },
+   "SalaryComponent": {
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name",
+     "kind",
+     "wageClass",
+     "taxable",
+     "active"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "$ref": "#/components/schemas/ComponentCode"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ComponentKind"
+     },
+     "wageClass": {
+      "$ref": "#/components/schemas/WageClass"
+     },
+     "taxable": {
+      "type": "boolean"
+     },
+     "active": {
+      "type": "boolean"
+     }
+    }
+   },
+   "SalaryComponentList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SalaryComponent"
+      }
+     }
+    }
+   },
+   "SalaryComponentCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "code",
+     "name",
+     "kind",
+     "wageClass",
+     "taxable"
+    ],
+    "properties": {
+     "code": {
+      "$ref": "#/components/schemas/ComponentCode"
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "kind": {
+      "$ref": "#/components/schemas/ComponentKind"
+     },
+     "wageClass": {
+      "$ref": "#/components/schemas/WageClass"
+     },
+     "taxable": {
+      "type": "boolean"
+     }
+    }
+   },
+   "SalaryComponentUpdate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "taxable",
+     "active"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "taxable": {
+      "type": "boolean"
+     },
+     "active": {
+      "type": "boolean"
+     }
+    }
+   },
+   "LineCalc": {
+    "type": "string",
+    "enum": [
+     "fixed",
+     "percent_ctc",
+     "percent_basic",
+     "balance"
+    ],
+    "description": "fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure)."
+   },
+   "StructureLine": {
+    "type": "object",
+    "required": [
+     "componentId",
+     "code",
+     "name",
+     "calc",
+     "value"
+    ],
+    "properties": {
+     "componentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "calc": {
+      "$ref": "#/components/schemas/LineCalc"
+     },
+     "value": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "SalaryStructure": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "description",
+     "active",
+     "lines"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     },
+     "description": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/StructureLine"
+      }
+     }
+    }
+   },
+   "SalaryStructureList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SalaryStructure"
+      }
+     }
+    }
+   },
+   "StructureLineWrite": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "componentId",
+     "calc",
+     "value"
+    ],
+    "properties": {
+     "componentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "calc": {
+      "$ref": "#/components/schemas/LineCalc"
+     },
+     "value": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+      "description": "Rupees for fixed, a percentage 0 to 100 for the percentages, null for balance."
+     }
+    }
+   },
+   "SalaryStructureWrite": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "description",
+     "active",
+     "lines"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "description": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "active": {
+      "type": "boolean"
+     },
+     "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+       "$ref": "#/components/schemas/StructureLineWrite"
+      },
+      "description": "In order. Earnings only."
+     }
+    }
+   },
+   "Rupees": {
+    "type": "string",
+    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+    "description": "Indian rupees as a decimal string, like \"40000.00\"."
+   },
+   "SalaryPreviewRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "annualCtc",
+     "structureId"
+    ],
+    "properties": {
+     "annualCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "structureId": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   },
+   "SalaryLine": {
+    "type": "object",
+    "required": [
+     "componentId",
+     "code",
+     "name",
+     "monthly"
+    ],
+    "properties": {
+     "componentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "monthly": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "SalaryPreview": {
+    "type": "object",
+    "required": [
+     "annualCtc",
+     "monthlyCtc",
+     "lines"
+    ],
+    "properties": {
+     "annualCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "monthlyCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SalaryLine"
+      }
+     }
+    }
+   },
+   "EmployeeSalary": {
+    "type": "object",
+    "required": [
+     "id",
+     "effectiveFrom",
+     "annualCtc",
+     "monthlyCtc",
+     "structure",
+     "reason",
+     "lines",
+     "createdAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "annualCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "monthlyCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "structure": {
+      "type": "object",
+      "required": [
+       "id",
+       "name"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "reason": {
+      "type": "string"
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SalaryLine"
+      }
+     },
+     "createdAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "EmployeeSalaryList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/EmployeeSalary"
+      },
+      "description": "Newest effective date first. The first whose date has come is the current salary."
+     }
+    }
+   },
+   "EmployeeSalaryCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "effectiveFrom",
+     "annualCtc",
+     "structureId",
+     "reason"
+    ],
+    "properties": {
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "annualCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "structureId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 500
+     }
+    }
+   },
    "AssetRequestKind": {
     "type": "string",
     "enum": [
@@ -19947,6 +21750,18 @@
    "description": "Keep the asset inventory, hand devices over, record returns and move requests to IT, all branches (IMP-069, provisional name).",
    "matrix": "Asset inventory, custody, maintenance (V C E a)"
   },
+  "payroll.settings.manage": {
+   "description": "Keep the company's payroll settings and salary components, all branches (IMP-078, provisional name). Sensitive.",
+   "matrix": "Payroll settings (V E a)"
+  },
+  "payroll.salary.view": {
+   "description": "See salary structures and every employee's salary revisions, all branches (IMP-078, provisional name). Sensitive.",
+   "matrix": "Salary structures (V for finance); Salary data in reports (V a)"
+  },
+  "payroll.salary.manage": {
+   "description": "Keep salary structures and record employees' salary revisions, never one's own, all branches (IMP-078, provisional name). Sensitive.",
+   "matrix": "Salary structures (V E a for hr; V C E A a for payroll)"
+  },
   "leave.manage": {
    "description": "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
    "matrix": "Leave policy (E); Leave and WFH (E: balance adjust)"
@@ -20025,14 +21840,9 @@
    "decision": "BR-AST-001; BR-APR-001"
   },
   {
-   "module": "Payroll and statutory",
-   "requirements": "PAY",
+   "module": "Payroll runs, payslips, filings and reports (settings, components, structures and salary revisions are built on provisional rules under the owner's 2026-12-12 decision, IMP-078)",
+   "requirements": "PAY-005 to PAY-013",
    "decision": "BR-PAY-001; BR-PAY-002; BR-PAY-003"
-  },
-  {
-   "module": "Salary structures",
-   "requirements": "PAY",
-   "decision": "BR-PAY-002; BR-TAX-001"
   },
   {
    "module": "Tax declarations and proofs",

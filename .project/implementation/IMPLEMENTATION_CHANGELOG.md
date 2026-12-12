@@ -85,3 +85,4 @@
 - Dashboard (IMP-076): the export's hero (avatar, art, full date, glass tiles), the holiday link with date tile and "After that", a new This week card (hours per day, last week by project) from `/me/timesheets/{weekStart}`, and the Today card's pill, facts and history button; `dashboard.css` under `.ac-dash`; logic `weekBars`, `hoursByProject`, `workedMinutes`, `duration`. KL-97 narrowed.
 - Payroll statutory engine (IMP-077): a pure, versioned and sourced computation of PF, ESI, professional tax, LWF, gratuity, bonus and income tax (both regimes) with monthly TDS and the HRA exemption. Provisional; no compliance claimed.
 - Dashboard: time worked advances each minute while checked in (Codex CX-DASH-1).
+- Payroll setup (IMP-078): migration 00029, the payroll settings, components, structures, CTC preview and salary revision endpoints, and the employee's own salary. Payroll codes are sensitive (recorded for owner review). Provisional; no compliance claimed.

@@ -909,6 +909,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/salaries": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An employee's salary revisions
+         * @description Every revision, newest effective date first. Reading another person's salary is audited.
+         */
+        readonly get: operations["listEmployeeSalaries"];
+        readonly put?: never;
+        /**
+         * Record a salary revision
+         * @description Records the employee's salary from a date, split by the structure (the same rules and 422s as the preview). One revision per date (409 revision_exists). Not before the employee joined (422 /effectiveFrom). Nobody records their own salary (403). A revision is never edited; a later one supersedes it.
+         */
+        readonly post: operations["createEmployeeSalary"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/files/{fileId}/complete": {
         readonly parameters: {
             readonly query?: never;
@@ -1619,6 +1645,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/salary": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My salary
+         * @description The caller's salary revisions, newest effective date first. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["listMySalary"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/sessions": {
         readonly parameters: {
             readonly query?: never;
@@ -1972,6 +2018,146 @@ export type paths = {
          * @description Changes take effect for new sign-ins and sessions. Allowed ranges beyond the database limits are pending Prompt 06.
          */
         readonly patch: operations["updateOrganizationSettings"];
+        readonly trace?: never;
+    };
+    readonly "/payroll/components": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Salary components
+         * @description Every component, active first, then by code.
+         */
+        readonly get: operations["listSalaryComponents"];
+        readonly put?: never;
+        /**
+         * Add a salary component
+         * @description A code is unique (409 code_taken). A deduction's wage class is none (422 /wageClass).
+         */
+        readonly post: operations["createSalaryComponent"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/components/{componentId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly componentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a salary component
+         * @description The name, whether it is taxable, and whether it is active. The code, kind and wage class never change.
+         */
+        readonly put: operations["replaceSalaryComponent"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/salary-preview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Preview a CTC split
+         * @description Splits an annual CTC into monthly amounts by a structure, without saving anything. Each line is rounded to the rupee and the balance line takes the rest (422 /annualCtc when the lines come to more than the CTC, or do not add up and there is no balance line).
+         */
+        readonly post: operations["previewSalary"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/salary-structures": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Salary structures
+         * @description Every structure with its lines, active first, then by name.
+         */
+        readonly get: operations["listSalaryStructures"];
+        readonly put?: never;
+        /**
+         * Add a salary structure
+         * @description Lines name active earning components, each once (422 /lines). At most one balance line; a percent_basic line needs a BASIC line that is not itself percent_basic (422 /lines). A name is unique (409 name_taken).
+         */
+        readonly post: operations["createSalaryStructure"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/salary-structures/{structureId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly structureId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A salary structure
+         * @description The structure and its lines.
+         */
+        readonly get: operations["getSalaryStructure"];
+        /**
+         * Change a salary structure
+         * @description Replaces the name, description, active flag and lines, with the same rules as adding one. Salary revisions already recorded keep their amounts: a revision stores its own lines.
+         */
+        readonly put: operations["replaceSalaryStructure"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Payroll settings
+         * @description The company's payroll settings; the provisional defaults until first saved (updatedAt null).
+         */
+        readonly get: operations["getPayrollSettings"];
+        /**
+         * Change payroll settings
+         * @description Replaces the settings.
+         */
+        readonly put: operations["replacePayrollSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
         readonly trace?: never;
     };
     readonly "/permissions": {
@@ -3091,6 +3277,10 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        /** @description Unique in the company. BASIC is the line percent-of-basic lines refer to. */
+        readonly ComponentCode: string;
+        /** @enum {string} */
+        readonly ComponentKind: "earning" | "deduction";
         readonly Correction: {
             /** Format: uuid */
             readonly approvalRequestId: string | null;
@@ -3281,6 +3471,35 @@ export type components = {
             readonly preferredName?: string | null;
             /** Format: email */
             readonly workEmail?: string | null;
+        };
+        readonly EmployeeSalary: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly lines: readonly components["schemas"]["SalaryLine"][];
+            readonly monthlyCtc: components["schemas"]["Rupees"];
+            readonly reason: string;
+            readonly structure: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+        };
+        readonly EmployeeSalaryCreate: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly reason: string;
+            /** Format: uuid */
+            readonly structureId: string;
+        };
+        readonly EmployeeSalaryList: {
+            /** @description Newest effective date first. The first whose date has come is the current salary. */
+            readonly data: readonly components["schemas"]["EmployeeSalary"][];
         };
         /**
          * @description Status changes are not exposed yet; they arrive with the onboarding and exit slices.
@@ -3546,8 +3765,15 @@ export type components = {
             readonly name: string;
             readonly paid: boolean;
         };
+        /**
+         * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
+         * @enum {string}
+         */
+        readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
         /** @description A time of day in the company's time zone, 24-hour `HH:MM`. */
         readonly LocalTime: string;
+        /** @enum {string|null} */
+        readonly LwfState: "MH" | "KA" | "TS" | "TN" | null;
         readonly MissingRate: {
             /** Format: uuid */
             readonly assignmentId: string;
@@ -3691,6 +3917,35 @@ export type components = {
         readonly PasswordResetRequest: {
             /** @description Email or employee ID. The response is the same whether or not an account exists. */
             readonly identifier: string;
+        };
+        /**
+         * @description How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open).
+         * @enum {string}
+         */
+        readonly PayableDaysBasis: "calendar" | "fixed_26" | "fixed_30";
+        readonly PayrollSettings: {
+            readonly defaultRegime: components["schemas"]["TaxRegime"];
+            readonly esiEnabled: boolean;
+            readonly lwfState: components["schemas"]["LwfState"];
+            readonly payableDaysBasis: components["schemas"]["PayableDaysBasis"];
+            readonly payDay: number;
+            readonly pfEnabled: boolean;
+            readonly ptCode: components["schemas"]["PtCode"];
+            /**
+             * Format: date-time
+             * @description Null until the settings are first saved; the values are then the defaults.
+             */
+            readonly updatedAt: string | null;
+        };
+        readonly PayrollSettingsWrite: {
+            readonly defaultRegime: components["schemas"]["TaxRegime"];
+            readonly esiEnabled: boolean;
+            readonly lwfState: components["schemas"]["LwfState"];
+            readonly payableDaysBasis: components["schemas"]["PayableDaysBasis"];
+            /** @description The day of the month salaries are paid; the month's last day when shorter. */
+            readonly payDay: number;
+            readonly pfEnabled: boolean;
+            readonly ptCode: components["schemas"]["PtCode"];
         };
         /** @description The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it. */
         readonly PendingRequest: {
@@ -3934,6 +4189,11 @@ export type components = {
          * @enum {string}
          */
         readonly ProjectStatus: "active" | "on_hold" | "closed";
+        /**
+         * @description The professional-tax scheme the statutory engine has rules for; null when none applies.
+         * @enum {string|null}
+         */
+        readonly PtCode: "MH" | "KA" | "TS" | "TN-CHENNAI" | null;
         readonly Punch: {
             /** @enum {string} */
             readonly direction: "in" | "out";
@@ -3992,6 +4252,68 @@ export type components = {
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
+        };
+        /** @description Indian rupees as a decimal string, like "40000.00". */
+        readonly Rupees: string;
+        readonly SalaryComponent: {
+            readonly active: boolean;
+            readonly code: components["schemas"]["ComponentCode"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["ComponentKind"];
+            readonly name: string;
+            readonly taxable: boolean;
+            readonly wageClass: components["schemas"]["WageClass"];
+        };
+        readonly SalaryComponentCreate: {
+            readonly code: components["schemas"]["ComponentCode"];
+            readonly kind: components["schemas"]["ComponentKind"];
+            readonly name: string;
+            readonly taxable: boolean;
+            readonly wageClass: components["schemas"]["WageClass"];
+        };
+        readonly SalaryComponentList: {
+            readonly data: readonly components["schemas"]["SalaryComponent"][];
+        };
+        readonly SalaryComponentUpdate: {
+            readonly active: boolean;
+            readonly name: string;
+            readonly taxable: boolean;
+        };
+        readonly SalaryLine: {
+            readonly code: string;
+            /** Format: uuid */
+            readonly componentId: string;
+            readonly monthly: components["schemas"]["Rupees"];
+            readonly name: string;
+        };
+        readonly SalaryPreview: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            readonly lines: readonly components["schemas"]["SalaryLine"][];
+            readonly monthlyCtc: components["schemas"]["Rupees"];
+        };
+        readonly SalaryPreviewRequest: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            /** Format: uuid */
+            readonly structureId: string;
+        };
+        readonly SalaryStructure: {
+            readonly active: boolean;
+            readonly description: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly lines: readonly components["schemas"]["StructureLine"][];
+            readonly name: string;
+        };
+        readonly SalaryStructureList: {
+            readonly data: readonly components["schemas"]["SalaryStructure"][];
+        };
+        readonly SalaryStructureWrite: {
+            readonly active: boolean;
+            readonly description: string | null;
+            /** @description In order. Earnings only. */
+            readonly lines: readonly components["schemas"]["StructureLineWrite"][];
+            readonly name: string;
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
@@ -4055,6 +4377,23 @@ export type components = {
          * @enum {string}
          */
         readonly StartHalf: "full" | "second_half";
+        readonly StructureLine: {
+            readonly calc: components["schemas"]["LineCalc"];
+            readonly code: string;
+            /** Format: uuid */
+            readonly componentId: string;
+            readonly name: string;
+            readonly value: string | null;
+        };
+        readonly StructureLineWrite: {
+            readonly calc: components["schemas"]["LineCalc"];
+            /** Format: uuid */
+            readonly componentId: string;
+            /** @description Rupees for fixed, a percentage 0 to 100 for the percentages, null for balance. */
+            readonly value: string | null;
+        };
+        /** @enum {string} */
+        readonly TaxRegime: "new" | "old";
         readonly Tenant: {
             /** Format: date-time */
             readonly createdAt: string;
@@ -4329,6 +4668,11 @@ export type components = {
         };
         /** @description The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list. */
         readonly Version: string;
+        /**
+         * @description For the Code on Wages test: wages (basic, DA, retaining allowance) or excluded (other allowances). A deduction is none.
+         * @enum {string}
+         */
+        readonly WageClass: "wages" | "excluded" | "none";
         /** @description ISO weekday, 1 is Monday and 7 is Sunday. */
         readonly Weekday: number;
         /**
@@ -7468,6 +7812,153 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listEmployeeSalaries: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Revisions. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000e40",
+                     *           "effectiveFrom": "2026-04-01",
+                     *           "annualCtc": "1200000.00",
+                     *           "monthlyCtc": "100000.00",
+                     *           "structure": {
+                     *             "id": "00000000-0000-7000-8000-000000000e30",
+                     *             "name": "Standard"
+                     *           },
+                     *           "reason": "Annual revision",
+                     *           "lines": [
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *               "code": "BASIC",
+                     *               "name": "Basic",
+                     *               "monthly": "40000.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *               "code": "HRA",
+                     *               "name": "House rent allowance",
+                     *               "monthly": "20000.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *               "code": "SPECIAL",
+                     *               "name": "Special allowance",
+                     *               "monthly": "40000.00"
+                     *             }
+                     *           ],
+                     *           "createdAt": "2026-03-20T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeSalaryList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createEmployeeSalary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "effectiveFrom": "2026-04-01",
+                 *       "annualCtc": "1200000.00",
+                 *       "structureId": "00000000-0000-7000-8000-000000000e30",
+                 *       "reason": "Annual revision"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeSalaryCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Recorded. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e40",
+                     *       "effectiveFrom": "2026-04-01",
+                     *       "annualCtc": "1200000.00",
+                     *       "monthlyCtc": "100000.00",
+                     *       "structure": {
+                     *         "id": "00000000-0000-7000-8000-000000000e30",
+                     *         "name": "Standard"
+                     *       },
+                     *       "reason": "Annual revision",
+                     *       "lines": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "monthly": "40000.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *           "code": "HRA",
+                     *           "name": "House rent allowance",
+                     *           "monthly": "20000.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *           "code": "SPECIAL",
+                     *           "name": "Special allowance",
+                     *           "monthly": "40000.00"
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-03-20T05:30:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeSalary"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly completeUpload: {
         readonly parameters: {
             readonly query?: never;
@@ -9459,6 +9950,69 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listMySalary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Revisions. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000e40",
+                     *           "effectiveFrom": "2026-04-01",
+                     *           "annualCtc": "1200000.00",
+                     *           "monthlyCtc": "100000.00",
+                     *           "structure": {
+                     *             "id": "00000000-0000-7000-8000-000000000e30",
+                     *             "name": "Standard"
+                     *           },
+                     *           "reason": "Annual revision",
+                     *           "lines": [
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *               "code": "BASIC",
+                     *               "name": "Basic",
+                     *               "monthly": "40000.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *               "code": "HRA",
+                     *               "name": "House rent allowance",
+                     *               "monthly": "20000.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *               "code": "SPECIAL",
+                     *               "name": "Special allowance",
+                     *               "monthly": "40000.00"
+                     *             }
+                     *           ],
+                     *           "createdAt": "2026-03-20T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeSalaryList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMySessions: {
         readonly parameters: {
             readonly query?: never;
@@ -10298,6 +10852,605 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listSalaryComponents: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Components. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "kind": "earning",
+                     *           "wageClass": "wages",
+                     *           "taxable": true,
+                     *           "active": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryComponentList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createSalaryComponent: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "BASIC",
+                 *       "name": "Basic",
+                 *       "kind": "earning",
+                 *       "wageClass": "wages",
+                 *       "taxable": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryComponentCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e20",
+                     *       "code": "BASIC",
+                     *       "name": "Basic",
+                     *       "kind": "earning",
+                     *       "wageClass": "wages",
+                     *       "taxable": true,
+                     *       "active": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryComponent"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly replaceSalaryComponent: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly componentId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Basic salary",
+                 *       "taxable": true,
+                 *       "active": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryComponentUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e20",
+                     *       "code": "BASIC",
+                     *       "name": "Basic",
+                     *       "kind": "earning",
+                     *       "wageClass": "wages",
+                     *       "taxable": true,
+                     *       "active": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryComponent"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly previewSalary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "annualCtc": "1200000.00",
+                 *       "structureId": "00000000-0000-7000-8000-000000000e30"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryPreviewRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The split. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "annualCtc": "1200000.00",
+                     *       "monthlyCtc": "100000.00",
+                     *       "lines": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "monthly": "40000.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *           "code": "HRA",
+                     *           "name": "House rent allowance",
+                     *           "monthly": "20000.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *           "code": "SPECIAL",
+                     *           "name": "Special allowance",
+                     *           "monthly": "40000.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryPreview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listSalaryStructures: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Structures. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000e30",
+                     *           "name": "Standard",
+                     *           "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+                     *           "active": true,
+                     *           "lines": [
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *               "code": "BASIC",
+                     *               "name": "Basic",
+                     *               "calc": "percent_ctc",
+                     *               "value": "40.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *               "code": "HRA",
+                     *               "name": "House rent allowance",
+                     *               "calc": "percent_basic",
+                     *               "value": "50.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *               "code": "SPECIAL",
+                     *               "name": "Special allowance",
+                     *               "calc": "balance",
+                     *               "value": null
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryStructureList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createSalaryStructure: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Standard",
+                 *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+                 *       "active": true,
+                 *       "lines": [
+                 *         {
+                 *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                 *           "calc": "percent_ctc",
+                 *           "value": "40.00"
+                 *         },
+                 *         {
+                 *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                 *           "calc": "percent_basic",
+                 *           "value": "50.00"
+                 *         },
+                 *         {
+                 *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                 *           "calc": "balance",
+                 *           "value": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryStructureWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e30",
+                     *       "name": "Standard",
+                     *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+                     *       "active": true,
+                     *       "lines": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "calc": "percent_ctc",
+                     *           "value": "40.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *           "code": "HRA",
+                     *           "name": "House rent allowance",
+                     *           "calc": "percent_basic",
+                     *           "value": "50.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *           "code": "SPECIAL",
+                     *           "name": "Special allowance",
+                     *           "calc": "balance",
+                     *           "value": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryStructure"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getSalaryStructure: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly structureId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The structure. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e30",
+                     *       "name": "Standard",
+                     *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+                     *       "active": true,
+                     *       "lines": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "calc": "percent_ctc",
+                     *           "value": "40.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *           "code": "HRA",
+                     *           "name": "House rent allowance",
+                     *           "calc": "percent_basic",
+                     *           "value": "50.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *           "code": "SPECIAL",
+                     *           "name": "Special allowance",
+                     *           "calc": "balance",
+                     *           "value": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryStructure"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly replaceSalaryStructure: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly structureId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Standard",
+                 *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+                 *       "active": true,
+                 *       "lines": [
+                 *         {
+                 *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                 *           "calc": "percent_ctc",
+                 *           "value": "40.00"
+                 *         },
+                 *         {
+                 *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                 *           "calc": "percent_basic",
+                 *           "value": "50.00"
+                 *         },
+                 *         {
+                 *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                 *           "calc": "balance",
+                 *           "value": null
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryStructureWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000e30",
+                     *       "name": "Standard",
+                     *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
+                     *       "active": true,
+                     *       "lines": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "calc": "percent_ctc",
+                     *           "value": "40.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *           "code": "HRA",
+                     *           "name": "House rent allowance",
+                     *           "calc": "percent_basic",
+                     *           "value": "50.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *           "code": "SPECIAL",
+                     *           "name": "Special allowance",
+                     *           "calc": "balance",
+                     *           "value": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryStructure"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Settings. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "payDay": 1,
+                     *       "payableDaysBasis": "calendar",
+                     *       "pfEnabled": true,
+                     *       "esiEnabled": true,
+                     *       "ptCode": "KA",
+                     *       "lwfState": "KA",
+                     *       "defaultRegime": "new",
+                     *       "updatedAt": "2026-12-12T05:30:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly replacePayrollSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "payDay": 1,
+                 *       "payableDaysBasis": "calendar",
+                 *       "pfEnabled": true,
+                 *       "esiEnabled": true,
+                 *       "ptCode": "KA",
+                 *       "lwfState": "KA",
+                 *       "defaultRegime": "new"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollSettingsWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "payDay": 1,
+                     *       "payableDaysBasis": "calendar",
+                     *       "pfEnabled": true,
+                     *       "esiEnabled": true,
+                     *       "ptCode": "KA",
+                     *       "lwfState": "KA",
+                     *       "defaultRegime": "new",
+                     *       "updatedAt": "2026-12-12T05:30:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

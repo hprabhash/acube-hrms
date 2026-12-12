@@ -220,6 +220,14 @@ func (Unserved) ChangeEmployeePosition(context.Context, ChangeEmployeePositionRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListEmployeeSalaries(context.Context, ListEmployeeSalariesRequestObject) (ListEmployeeSalariesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateEmployeeSalary(context.Context, CreateEmployeeSalaryRequestObject) (CreateEmployeeSalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) CreateUpload(context.Context, CreateUploadRequestObject) (CreateUploadResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -380,6 +388,10 @@ func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyP
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMySalary(context.Context, ListMySalaryRequestObject) (ListMySalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMySessions(context.Context, ListMySessionsRequestObject) (ListMySessionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -453,6 +465,46 @@ func (Unserved) GetOrganizationSettings(context.Context, GetOrganizationSettings
 }
 
 func (Unserved) UpdateOrganizationSettings(context.Context, UpdateOrganizationSettingsRequestObject) (UpdateOrganizationSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListSalaryComponents(context.Context, ListSalaryComponentsRequestObject) (ListSalaryComponentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateSalaryComponent(context.Context, CreateSalaryComponentRequestObject) (CreateSalaryComponentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplaceSalaryComponent(context.Context, ReplaceSalaryComponentRequestObject) (ReplaceSalaryComponentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) PreviewSalary(context.Context, PreviewSalaryRequestObject) (PreviewSalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListSalaryStructures(context.Context, ListSalaryStructuresRequestObject) (ListSalaryStructuresResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateSalaryStructure(context.Context, CreateSalaryStructureRequestObject) (CreateSalaryStructureResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetSalaryStructure(context.Context, GetSalaryStructureRequestObject) (GetSalaryStructureResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplaceSalaryStructure(context.Context, ReplaceSalaryStructureRequestObject) (ReplaceSalaryStructureResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayrollSettings(context.Context, GetPayrollSettingsRequestObject) (GetPayrollSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReplacePayrollSettings(context.Context, ReplacePayrollSettingsRequestObject) (ReplacePayrollSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

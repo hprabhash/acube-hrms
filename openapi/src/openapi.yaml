@@ -44,6 +44,8 @@ tags:
     description: Headcount, joiners and leavers, leave, attendance and timesheet hours, computed on request (RPT-001; provisional rules, IMP-070).
   - name: Assets
     description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
+  - name: Payroll
+    description: Payroll settings, salary components and structures, and salary revisions (PAY; IMP-078). Provisional; no compliance is claimed.
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -233,6 +235,22 @@ paths:
     $ref: paths/reports.yaml#/timesheet-hours
   /me/assets:
     $ref: paths/assets.yaml#/me-assets
+  /payroll/settings:
+    $ref: paths/payroll.yaml#/settings
+  /payroll/components:
+    $ref: paths/payroll.yaml#/components
+  /payroll/components/{componentId}:
+    $ref: paths/payroll.yaml#/component
+  /payroll/salary-structures:
+    $ref: paths/payroll.yaml#/structures
+  /payroll/salary-structures/{structureId}:
+    $ref: paths/payroll.yaml#/structure
+  /payroll/salary-preview:
+    $ref: paths/payroll.yaml#/preview
+  /employees/{employeeId}/salaries:
+    $ref: paths/payroll.yaml#/employee-salaries
+  /me/salary:
+    $ref: paths/payroll.yaml#/me-salary
   /me/asset-custody/{custodyId}/acknowledge:
     $ref: paths/assets.yaml#/me-asset-acknowledge
   /me/asset-requests:
@@ -476,6 +494,21 @@ x-acube-permission-catalogue:
       description: "Keep the asset inventory, hand devices over, record returns and move requests to IT, all branches (IMP-069, provisional name).",
       matrix: "Asset inventory, custody, maintenance (V C E a)",
     }
+  payroll.settings.manage:
+    {
+      description: "Keep the company's payroll settings and salary components, all branches (IMP-078, provisional name). Sensitive.",
+      matrix: "Payroll settings (V E a)",
+    }
+  payroll.salary.view:
+    {
+      description: "See salary structures and every employee's salary revisions, all branches (IMP-078, provisional name). Sensitive.",
+      matrix: "Salary structures (V for finance); Salary data in reports (V a)",
+    }
+  payroll.salary.manage:
+    {
+      description: "Keep salary structures and record employees' salary revisions, never one's own, all branches (IMP-078, provisional name). Sensitive.",
+      matrix: "Salary structures (V E a for hr; V C E A a for payroll)",
+    }
   leave.manage:
     {
       description: "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
@@ -541,14 +574,9 @@ x-acube-reserved-modules:
       decision: BR-AST-001; BR-APR-001,
     }
   - {
-      module: Payroll and statutory,
-      requirements: PAY,
+      module: "Payroll runs, payslips, filings and reports (settings, components, structures and salary revisions are built on provisional rules under the owner's 2026-12-12 decision, IMP-078)",
+      requirements: PAY-005 to PAY-013,
       decision: BR-PAY-001; BR-PAY-002; BR-PAY-003,
-    }
-  - {
-      module: Salary structures,
-      requirements: PAY,
-      decision: BR-PAY-002; BR-TAX-001,
     }
   - {
       module: Tax declarations and proofs,

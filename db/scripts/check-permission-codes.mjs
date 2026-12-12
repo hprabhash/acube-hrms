@@ -40,6 +40,9 @@ const designSensitive = new Set([
   "employees.records.view", "employees.records.manage",
   "employees.documents.view", "employees.documents.manage",
   "projects.billing.view", "projects.billing.manage",
+  // Salary data (IMP-078; RPT-003, SEC-005): an extension of the approved list, recorded
+  // for the owner's review. Granting the payroll role now needs a second admin's approval.
+  "payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage",
 ]);
 
 const failures = [];

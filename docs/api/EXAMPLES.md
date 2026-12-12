@@ -57,5 +57,10 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000fa` | Asset LAP-0042 (S13, IMP-069)       | Lenovo ThinkPad T14 Gen 4, held by Asha                          |
 | `00000000-0000-7000-8000-0000000000fb` | Asha's handover of LAP-0042         | 2026-12-01, new                                                  |
 | `00000000-0000-7000-8000-0000000000fc` | Asha's request to IT                | repair of LAP-0042                                               |
+| `00000000-0000-7000-8000-000000000e20` | Salary component BASIC (IMP-078) | earning, wages |
+| `00000000-0000-7000-8000-000000000e21` | Salary component HRA | earning, excluded |
+| `00000000-0000-7000-8000-000000000e22` | Salary component SPECIAL | earning, excluded |
+| `00000000-0000-7000-8000-000000000e30` | Salary structure Standard | basic 40% of CTC, HRA 50% of basic, balance special |
+| `00000000-0000-7000-8000-000000000e40` | Asha's salary revision | from 2026-04-01, CTC 12,00,000 |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.
