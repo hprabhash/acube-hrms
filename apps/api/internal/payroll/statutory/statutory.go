@@ -1,0 +1,436 @@
+// Package statutory computes Indian payroll statutory amounts from versioned rule sets.
+//
+// Every rate, ceiling and threshold is a PROVISIONAL default with its source and a
+// confidence tag (owner decision, 2026-12-12; .project/implementation/PAYROLL_STATUTORY_SOURCES.md).
+// No compliance is claimed. A rule set is chosen by the date the wages relate to; a change
+// is a new version, never an edit of an old one. Money is held in integer paise, and every
+// rounding to the rupee is explicit.
+package statutory
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"time"
+)
+
+// Paise is an amount of money in paise.
+type Paise int64
+
+// Rupees converts whole rupees to paise.
+func Rupees(r int64) Paise { return Paise(r * 100) }
+
+// String writes the amount as a decimal string of rupees, "1234.50".
+func (p Paise) String() string {
+	sign := ""
+	if p < 0 {
+		sign, p = "-", -p
+	}
+	return fmt.Sprintf("%s%d.%02d", sign, int64(p)/100, int64(p)%100)
+}
+
+// BP is a rate in basis points: 1200 is 12%.
+type BP int64
+
+// Tag says how well a value is sourced.
+type Tag string
+
+const (
+	TagPrimary   Tag = "P" // read in a primary text
+	TagSecondary Tag = "S" // secondary sources only
+	TagKnown     Tag = "K" // the statute as known, not re-read
+	TagConflict  Tag = "C" // sources conflict; Alternative holds the other reading
+)
+
+// Source records where a value comes from.
+type Source struct {
+	Ref         string
+	Tag         Tag
+	Alternative string
+}
+
+// Version is a rule version's effective date and source.
+type Version struct {
+	EffectiveFrom time.Time
+	Source        Source
+}
+
+// ErrNoRule means no rule version is in force for the date, state or code asked for.
+var ErrNoRule = errors.New("statutory: no rule in force")
+
+type versioned interface{ version() Version }
+
+// pick returns the latest version in force on the date.
+func pick[T versioned](list []T, on time.Time) (T, error) {
+	var zero T
+	sorted := append([]T(nil), list...)
+	sort.Slice(sorted, func(i, j int) bool {
+		return sorted[i].version().EffectiveFrom.Before(sorted[j].version().EffectiveFrom)
+	})
+	found := false
+	var out T
+	for _, v := range sorted {
+		if !v.version().EffectiveFrom.After(on) {
+			out, found = v, true
+		}
+	}
+	if !found {
+		return zero, fmt.Errorf("%w on %s", ErrNoRule, on.Format("2006-01-02"))
+	}
+	return out, nil
+}
+
+// divRound divides with half-up rounding, for non-negative values.
+func divRound(n, d int64) int64 { return (n + d/2) / d }
+
+// divCeil divides rounding up, for non-negative values.
+func divCeil(n, d int64) int64 { return (n + d - 1) / d }
+
+// pct is base × rate, in paise, rounded half up to the paisa.
+func pct(base Paise, r BP) Paise { return Paise(divRound(int64(base)*int64(r), 10000)) }
+
+// pctRupee is base × rate rounded half up to the rupee.
+func pctRupee(base Paise, r BP) Paise {
+	return Paise(divRound(int64(base)*int64(r), 10000*100) * 100)
+}
+
+// pctRupeeUp is base × rate rounded up to the next rupee.
+func pctRupeeUp(base Paise, r BP) Paise {
+	return Paise(divCeil(int64(base)*int64(r), 10000*100) * 100)
+}
+
+// roundRupee rounds paise half up to the rupee.
+func roundRupee(p Paise) Paise {
+	if p < 0 {
+		return -roundRupee(-p)
+	}
+	return Paise(divRound(int64(p), 100) * 100)
+}
+
+// CodeWages applies the Code on Wages "wages" test: when the excluded components exceed
+// the given share of all remuneration, the excess counts as wages (PIB factsheet, 21 Nov 2025).
+func CodeWages(wages, excluded Paise, maxExcludedShare BP) Paise {
+	limit := pct(wages+excluded, maxExcludedShare)
+	if excluded > limit {
+		return wages + excluded - limit
+	}
+	return wages
+}
+
+// ---- PF ----
+
+// PFRule is one version of the EPF, EPS and EDLI rates and ceiling.
+type PFRule struct {
+	Version
+	Ceiling      Paise
+	EmployeeBP   BP // employee's share
+	EmployerBP   BP // employer's total share, EPS included
+	EPSBP        BP
+	EDLIBP       BP
+	AdminBP      BP
+	AdminMinimum Paise
+}
+
+func (r PFRule) version() Version { return r.Version }
+
+// PFResult is one month's PF for one employee.
+type PFResult struct {
+	Wages       Paise // the wages contributions are computed on, after the ceiling
+	Employee    Paise
+	EmployerEPF Paise
+	EPS         Paise
+	EDLI        Paise
+	Admin       Paise // employer's admin charge on these wages; the minimum is per establishment
+	Version     Version
+}
+
+// PF computes the month's contributions on PF wages, capped at the ceiling in force.
+func (r *Rules) PF(wages Paise, on time.Time) (PFResult, error) {
+	rule, err := pick(r.PFRules, on)
+	if err != nil {
+		return PFResult{}, err
+	}
+	base := min(wages, rule.Ceiling)
+	employee := pctRupee(base, rule.EmployeeBP)
+	employer := pctRupee(base, rule.EmployerBP)
+	eps := pctRupee(base, rule.EPSBP)
+	return PFResult{
+		Wages:       base,
+		Employee:    employee,
+		EmployerEPF: employer - eps,
+		EPS:         eps,
+		EDLI:        pctRupee(base, rule.EDLIBP),
+		Admin:       pctRupee(base, rule.AdminBP),
+		Version:     rule.Version,
+	}, nil
+}
+
+// ---- ESI ----
+
+// ESIRule is one version of the ESI rates and ceilings.
+type ESIRule struct {
+	Version
+	Ceiling         Paise
+	DisabledCeiling Paise
+	EmployeeBP      BP
+	EmployerBP      BP
+}
+
+func (r ESIRule) version() Version { return r.Version }
+
+// ESIResult is one month's ESI for one employee.
+type ESIResult struct {
+	Employee Paise
+	Employer Paise
+	Version  Version
+}
+
+// ESIPeriod is the contribution period the date falls in: April to September, or October to March.
+func ESIPeriod(on time.Time) (from, to time.Time) {
+	y := on.Year()
+	if on.Month() >= time.April && on.Month() <= time.September {
+		return time.Date(y, time.April, 1, 0, 0, 0, 0, time.UTC), time.Date(y, time.September, 30, 0, 0, 0, 0, time.UTC)
+	}
+	if on.Month() < time.April {
+		y--
+	}
+	return time.Date(y, time.October, 1, 0, 0, 0, 0, time.UTC), time.Date(y+1, time.March, 31, 0, 0, 0, 0, time.UTC)
+}
+
+// ESICovered says whether gross wages at the start of a contribution period bring the
+// employee under ESI for that whole period.
+func (r *Rules) ESICovered(gross Paise, disabled bool, periodStart time.Time) (bool, error) {
+	rule, err := pick(r.ESIRules, periodStart)
+	if err != nil {
+		return false, err
+	}
+	if disabled {
+		return gross <= rule.DisabledCeiling, nil
+	}
+	return gross <= rule.Ceiling, nil
+}
+
+// ESI computes the month's contributions; each is rounded up to the next rupee.
+func (r *Rules) ESI(gross Paise, covered bool, on time.Time) (ESIResult, error) {
+	rule, err := pick(r.ESIRules, on)
+	if err != nil {
+		return ESIResult{}, err
+	}
+	if !covered {
+		return ESIResult{Version: rule.Version}, nil
+	}
+	return ESIResult{
+		Employee: pctRupeeUp(gross, rule.EmployeeBP),
+		Employer: pctRupeeUp(gross, rule.EmployerBP),
+		Version:  rule.Version,
+	}, nil
+}
+
+// ---- Professional tax ----
+
+// PTBand applies when the income is above Above.
+type PTBand struct {
+	Above    Paise
+	Amount   Paise
+	February Paise // the February amount, when it differs; zero means Amount
+}
+
+// PTRule is one version of a state's or local body's professional tax.
+type PTRule struct {
+	Version
+	Code       string // "MH", "KA", "TS", "TN-CHENNAI"
+	HalfYearly bool   // levied on half-yearly income
+	Bands      []PTBand
+	Women      []PTBand // when women have their own table
+}
+
+func (r PTRule) version() Version { return r.Version }
+
+func (r *Rules) ptRule(code string, on time.Time) (PTRule, error) {
+	var list []PTRule
+	for _, p := range r.PTRules {
+		if p.Code == code {
+			list = append(list, p)
+		}
+	}
+	if len(list) == 0 {
+		return PTRule{}, fmt.Errorf("%w: professional tax for %q is not configured", ErrNoRule, code)
+	}
+	return pick(list, on)
+}
+
+func band(bands []PTBand, income Paise) (PTBand, bool) {
+	var hit PTBand
+	ok := false
+	for _, b := range bands {
+		if income > b.Above && (!ok || b.Above >= hit.Above) {
+			hit, ok = b, true
+		}
+	}
+	return hit, ok
+}
+
+// PTMonthly is a month's professional tax on the month's gross in a monthly scheme.
+func (r *Rules) PTMonthly(code string, gross Paise, month time.Month, female bool, on time.Time) (Paise, error) {
+	rule, err := r.ptRule(code, on)
+	if err != nil {
+		return 0, err
+	}
+	if rule.HalfYearly {
+		return 0, fmt.Errorf("statutory: professional tax for %q is half-yearly", code)
+	}
+	bands := rule.Bands
+	if female && rule.Women != nil {
+		bands = rule.Women
+	}
+	b, ok := band(bands, gross)
+	if !ok {
+		return 0, nil
+	}
+	if month == time.February && b.February != 0 {
+		return b.February, nil
+	}
+	return b.Amount, nil
+}
+
+// PTHalfYearly is the professional tax on a half-year's income in a half-yearly scheme.
+func (r *Rules) PTHalfYearly(code string, income Paise, on time.Time) (Paise, error) {
+	rule, err := r.ptRule(code, on)
+	if err != nil {
+		return 0, err
+	}
+	if !rule.HalfYearly {
+		return 0, fmt.Errorf("statutory: professional tax for %q is monthly", code)
+	}
+	b, ok := band(rule.Bands, income)
+	if !ok {
+		return 0, nil
+	}
+	return b.Amount, nil
+}
+
+// ---- Labour Welfare Fund ----
+
+// LWFRule is one version of a state's Labour Welfare Fund contributions.
+type LWFRule struct {
+	Version
+	State    string
+	Months   []time.Month // the wage months the contribution is deducted from
+	Employee Paise
+	Employer Paise
+}
+
+func (r LWFRule) version() Version { return r.Version }
+
+// LWFResult is the contribution for a wage month; zero outside the state's months.
+type LWFResult struct {
+	Employee Paise
+	Employer Paise
+	Version  Version
+}
+
+// LWF is the contribution deducted from the given wage month.
+func (r *Rules) LWF(state string, month time.Month, on time.Time) (LWFResult, error) {
+	var list []LWFRule
+	for _, l := range r.LWFRules {
+		if l.State == state {
+			list = append(list, l)
+		}
+	}
+	if len(list) == 0 {
+		return LWFResult{}, fmt.Errorf("%w: Labour Welfare Fund for %q is not configured", ErrNoRule, state)
+	}
+	rule, err := pick(list, on)
+	if err != nil {
+		return LWFResult{}, err
+	}
+	for _, m := range rule.Months {
+		if m == month {
+			return LWFResult{Employee: rule.Employee, Employer: rule.Employer, Version: rule.Version}, nil
+		}
+	}
+	return LWFResult{Version: rule.Version}, nil
+}
+
+// ---- Gratuity ----
+
+// GratuityRule is one version of the gratuity formula.
+type GratuityRule struct {
+	Version
+	DaysPerYear       int64
+	Divisor           int64
+	MinYears          int
+	FixedTermMinYears int
+	TaxFreeCap        Paise
+}
+
+func (r GratuityRule) version() Version { return r.Version }
+
+// GratuityResult is a gratuity estimate.
+type GratuityResult struct {
+	Eligible bool
+	Years    int // completed years, with a part above six months counted as a year
+	Amount   Paise
+	TaxFree  Paise
+	Version  Version
+}
+
+// Gratuity estimates gratuity on the last monthly wages for the service given.
+// Death and disablement, which waive the minimum service, are decided by the caller.
+func (r *Rules) Gratuity(monthlyWages Paise, years, months int, fixedTerm bool, on time.Time) (GratuityResult, error) {
+	rule, err := pick(r.GratuityRules, on)
+	if err != nil {
+		return GratuityResult{}, err
+	}
+	need := rule.MinYears
+	if fixedTerm {
+		need = rule.FixedTermMinYears
+	}
+	res := GratuityResult{Version: rule.Version, Years: years}
+	if months > 6 {
+		res.Years++
+	}
+	if years < need {
+		return res, nil
+	}
+	res.Eligible = true
+	res.Amount = roundRupee(Paise(divRound(int64(monthlyWages)*rule.DaysPerYear*int64(res.Years), rule.Divisor)))
+	res.TaxFree = min(res.Amount, rule.TaxFreeCap)
+	return res, nil
+}
+
+// ---- Bonus ----
+
+// BonusRule is one version of the statutory bonus limits.
+type BonusRule struct {
+	Version
+	EligibleWageLimit Paise
+	CalculationFloor  Paise
+	MinBP             BP
+	MaxBP             BP
+}
+
+func (r BonusRule) version() Version { return r.Version }
+
+// BonusResult is a statutory bonus for the months worked.
+type BonusResult struct {
+	Eligible bool
+	Amount   Paise
+	Version  Version
+}
+
+// Bonus computes the bonus on the higher of the calculation floor and the minimum wage.
+func (r *Rules) Bonus(monthlyWages, minimumWage Paise, rate BP, months int64, on time.Time) (BonusResult, error) {
+	rule, err := pick(r.BonusRules, on)
+	if err != nil {
+		return BonusResult{}, err
+	}
+	if rate < rule.MinBP || rate > rule.MaxBP {
+		return BonusResult{}, fmt.Errorf("statutory: bonus rate %d bp is outside %d–%d bp", rate, rule.MinBP, rule.MaxBP)
+	}
+	if monthlyWages > rule.EligibleWageLimit {
+		return BonusResult{Version: rule.Version}, nil
+	}
+	base := max(rule.CalculationFloor, minimumWage)
+	return BonusResult{Eligible: true, Amount: pctRupee(base*Paise(months), rate), Version: rule.Version}, nil
+}

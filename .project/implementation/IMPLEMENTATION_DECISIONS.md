@@ -1427,3 +1427,20 @@ The dashboard's body follows `Main.dc.html` (lines 1040-1140 and the `.dhero`, `
 3. **This week (new).** The export's card, from `GET /me/timesheets/{weekStart}` for this week and last: actual hours per day, Monday to Sunday, today in the lighter bar, days to come dashed; bar heights are a share of the longest day, a display scale and not a target ("No daily minimum is assumed", as the export says); the week's total; and last week by project as a stacked bar and a list, largest first, with the week's status. The chart is one image with a spoken summary ("Monday 8, ... Saturday 0 so far, Sunday not yet").
 4. **Today.** The export's status pill (a pulsing dot while checked in), the facts the app can state (first check-in, time worked from the day's punches, last check-out), the 40px button and the Attendance history button. **Not drawn (KL-97):** the ring "of 9h shift", the shift timeline, "on time" and the location with its geofence chip, because shifts, grace periods and geofences are not decided (BR-ATT-001, BR-DATA-001).
 5. **Layout.** The export's rows: hero and holiday beside Today; This week beside Leave balance; then Requests across; then projects, upcoming holidays and notifications.
+
+## IMP-077: the payroll statutory engine (2026-12-12); PROVISIONAL under the owner's payroll decision
+
+Owner decision of 2026-12-12 (BUSINESS_RULE_DECISIONS approval log, "Payroll unblocked (provisional)") overrides PAY-001's "payroll stays blocked". Every statutory value is a provisional default with its source; no compliance is claimed. Values and sources: `PAYROLL_STATUTORY_SOURCES.md`.
+
+1. **A pure package**, `apps/api/internal/payroll/statutory`, with no database or HTTP. It computes PF, EPS, EDLI and the admin charge; ESI coverage, period and contributions; professional tax (monthly for MH, KA, TS; half-yearly for Chennai); Labour Welfare Fund by wage month; gratuity; statutory bonus; the Code on Wages 50% test; annual income tax under both regimes, with rebate, marginal relief, surcharge relief and cess; monthly TDS; and the HRA exemption.
+2. **Versioned rules.** Each rule is a version with an effective date, a source and a tag (P, S, K, C; C carries the alternative reading). The version in force on the wage date is used, and every result returns the version it used, so a payslip can name its source. A date before any version, or a state with no configured rule, is refused. It never silently computes zero.
+3. **Money** is integer paise inside the engine. The database and API keep `numeric(12,2)` and decimal strings, as elsewhere.
+4. **Provisional computation choices** (tag K; for the owner to confirm):
+   - PF parts are rounded half up to the rupee, and employer EPF is 12% less EPS. This gives EPS ₹2,083 at the ₹25,000 ceiling, as the sources report.
+   - ESI is rounded up to the next rupee.
+   - Income tax is rounded to the rupee, not to ten rupees.
+   - Monthly TDS spreads the tax still due over the months left, and deducts nothing once it is covered.
+   - Gratuity counts a part year above six months as a year.
+   - Bonus refuses a rate outside 8.33% to 20%.
+   - Professional tax in Tamil Nadu outside Chennai is not configured, so it is refused.
+5. **Not decided, so not built in the engine:** payable days, LOP and proration, arrears, and salary structures and their components (BR-PAY-002 and BR-PAY-003 remain open). The run layer will make these configurable defaults and record them in a later IMP entry.

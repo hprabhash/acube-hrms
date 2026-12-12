@@ -777,3 +777,11 @@ P09 review fixes (CX-P09-3):
 | Dashboard | `npx vitest run features/dashboard` | 24 of 24 |
 | Layout and accessibility | `npx playwright test e2e/dashboard-pages.spec.ts e2e/shell.spec.ts --workers=2` | 42 passed, 12 skipped by design. The first runs failed on the hero art bleeding past the edge (now `data-bleed`) and on faint "0.0" labels under 4.5:1 (now muted). Screenshots in `evidence/dashboard` |
 | Visual comparison | `evidence/dashboard/desktop-light-employee.png` beside the export's `Main.dc.html` at 1440×900 | Hero, tiles, holiday link, This week and Leave balance follow the export; the Today card lacks the ring and timeline (IMP-076 item 4) |
+
+## Payroll statutory engine (IMP-077), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Test first | `go test ./internal/payroll/...` in `apps/api` | Failed to build (`undefined: Paise`) before the code. The expected figures were worked by hand in the tests: for example, new regime ₹15,75,000 gives ₹1,09,200; ₹12,10,000 taxable gives ₹10,400 after marginal relief; ₹50,10,000 gives surcharge ₹7,000 after relief; PF at the ₹25,000 ceiling gives 3,000 / 2,083 / 917 / 125. `HRAExemption`'s test was written after its code, so it was never red |
+| Engine | `go test ./internal/payroll/...` | 14 tests pass |
+| Architecture and vet | `go vet ./internal/payroll/...`; `go test ./internal/archtest/...` | clean; pass |
