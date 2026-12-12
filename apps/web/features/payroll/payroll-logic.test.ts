@@ -1,0 +1,116 @@
+// Payroll run and payslip words and figures (IMP-081): money in the Indian grouping, the
+// month's name, the six steps of a run, and the review checks built from the run's counts.
+import { describe, expect, it } from "vitest";
+import {
+  money,
+  monthName,
+  nextPeriod,
+  reviewChecks,
+  runSteps,
+  taxYearOf,
+  taxYearSlips,
+  type RunLike,
+} from "./payroll-logic";
+
+const run = (over: Partial<RunLike> = {}): RunLike => ({
+  status: "draft",
+  computedAt: null,
+  approvedAt: null,
+  disbursedAt: null,
+  youComputed: false,
+  totals: {
+    employees: 0,
+    gross: "0.00",
+    deductions: "0.00",
+    net: "0.00",
+    employerContributions: "0.00",
+    held: 0,
+    heldNet: "0.00",
+  },
+  ...over,
+});
+
+describe("money", () => {
+  it("groups rupees the Indian way and drops zero paise", () => {
+    expect(money("24863400.00")).toBe("₹2,48,63,400");
+    expect(money("95133.00")).toBe("₹95,133");
+    expect(money("999.00")).toBe("₹999");
+    expect(money("0.00")).toBe("₹0");
+  });
+  it("keeps paise when there are some, and marks a negative", () => {
+    expect(money("1234.50")).toBe("₹1,234.50");
+    expect(money("-1500.00")).toBe("−₹1,500");
+  });
+});
+
+describe("months", () => {
+  it("names a period", () => {
+    expect(monthName("2026-11")).toBe("November 2026");
+  });
+  it("suggests the month after the newest run, or the current month", () => {
+    expect(nextPeriod(["2026-10", "2026-11"], "2026-12-12")).toBe("2026-12");
+    expect(nextPeriod(["2026-12"], "2026-12-12")).toBe("2027-01");
+    expect(nextPeriod([], "2026-12-12")).toBe("2026-12");
+  });
+  it("places a period in its April-to-March tax year", () => {
+    expect(taxYearOf("2026-11")).toBe(2026);
+    expect(taxYearOf("2027-03")).toBe(2026);
+    expect(taxYearOf("2027-04")).toBe(2027);
+  });
+  it("keeps the payslips of one tax year, oldest first", () => {
+    const s = (period: string) => ({ period });
+    expect(taxYearSlips([s("2026-11"), s("2026-10"), s("2026-03")], "2026-11").map((x) => x.period)).toEqual([
+      "2026-10",
+      "2026-11",
+    ]);
+  });
+});
+
+describe("runSteps", () => {
+  const states = (r: RunLike) => runSteps(r).map((s) => s.state);
+  it("starts at the inputs while a run is a draft", () => {
+    expect(runSteps(run()).map((s) => s.label)).toEqual(["Inputs", "Compute", "Statutory", "Review", "Approve", "Disburse"]);
+    expect(states(run())).toEqual(["current", "todo", "todo", "todo", "todo", "todo"]);
+  });
+  it("is at review once computed", () => {
+    expect(states(run({ status: "computed", computedAt: "2026-11-27T08:00:00Z" }))).toEqual([
+      "done",
+      "done",
+      "done",
+      "current",
+      "todo",
+      "todo",
+    ]);
+  });
+  it("is at disburse once approved, and done once paid", () => {
+    expect(states(run({ status: "approved" }))).toEqual(["done", "done", "done", "done", "done", "current"]);
+    expect(states(run({ status: "disbursed" }))).toEqual(["done", "done", "done", "done", "done", "done"]);
+  });
+  it("says a draft that was computed before needs computing again", () => {
+    expect(runSteps(run({ computedAt: "2026-11-27T08:00:00Z" }))[1]!.sub).toBe("Changed since; compute again");
+  });
+});
+
+describe("reviewChecks", () => {
+  const counts = { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 };
+  it("lists blocking problems first, then what to look at", () => {
+    const checks = reviewChecks({
+      problems: [
+        { employee: { id: "e1", code: "ATS-000001", name: "Asha A" }, problem: "no_bank" },
+        { employee: { id: "e2", code: "ATS-000002", name: "Ravi S" }, problem: "negative_net" },
+      ],
+      counts: { ...counts, lop: 3, joiners: 2, noSalary: 1, held: 1 },
+    });
+    expect(checks.map((c) => [c.tag, c.text])).toEqual([
+      ["Error", "2 payslips can't be approved"],
+      ["Salary", "1 employee has no salary on record"],
+      ["LOP", "3 employees have loss-of-pay days"],
+      ["New", "2 joiners prorated from their joining date"],
+      ["Hold", "1 salary on hold"],
+    ]);
+    expect(checks[0]!.sub).toBe("Asha A: no primary bank account · Ravi S: deductions are more than pay");
+  });
+  it("is empty when there is nothing to look at", () => {
+    expect(reviewChecks({ problems: [], counts })).toEqual([]);
+  });
+});

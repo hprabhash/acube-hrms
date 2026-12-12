@@ -817,3 +817,14 @@ P09 review fixes (CX-P09-3):
 | --- | --- | --- |
 | Contract | `bash openapi/scripts/check.sh` | all pass; 181 operations |
 | API | `go test -tags integration ./internal/payroll/` | `TestPayrollRunLifecycle` checks: no payslip before the run is marked paid (list empty, detail 404); Asha's payslip after (28 of 30 days, 6 items, held); the payroll person sees only their own, and 404 for Asha's |
+
+## Payroll screens (IMP-081), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Logic, test-first | `vitest run features/payroll/payroll-logic.test.ts` | Failed first (module missing), then 12 pass: Indian money format, months, tax year, steps, review checks |
+| Screens | `vitest run features/payroll` | 17 component tests pass, with axe on the runs list, the run page, the payroll page and the payslip. **Written after the screens, not before** (a TDD deviation). Mitigated by deliberately breaking the code six times: maker-checker disable, the half-day check, locked-month editing, a viewer opening runs, the tax-year filter, and zero employer rows. A test failed each time |
+| Web suite | `vitest run` (apps/web) | 483 pass after two shell fixture fixes. "payroll" was the search test's word that matched nothing, and the sidebar keyboard test needed one more tab for the new item. Both assertions are unchanged |
+| Types | `tsc --noEmit` | clean |
+| Lint | `eslint --max-warnings 0 .` | passes, but **checks no TypeScript**: see KL-102 |
+| Not run | real-API end-to-end, visual comparison with the export, responsive screenshots | pending (KL-101) |

@@ -31,7 +31,7 @@ describe("buildMenu", () => {
           "holidays",
         ],
       ],
-      ["my-records", ["my-profile", "my-assets"]],
+      ["my-records", ["my-profile", "my-payroll", "my-assets"]],
     ]);
   });
 
@@ -78,6 +78,8 @@ describe("buildMenu", () => {
       "insights",
       ["reports", "audit-log"],
     ]);
+    for (const code of ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve"])
+      expect(shape([code])).toContainEqual(["payroll", ["payroll-runs"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
       ["projects"],
@@ -92,6 +94,7 @@ describe("buildMenu", () => {
       "team",
       "people",
       "organisation",
+      "payroll",
       "operations",
       "insights",
       "administration",
@@ -115,18 +118,16 @@ describe("buildMenu", () => {
   });
 
   it("ignores codes it does not know", () => {
-    expect(shape(["payroll.runs.manage", "nonsense.code"])).toEqual(shape([]));
+    expect(shape(["nonsense.code"])).toEqual(shape([]));
   });
 
   it("lists no reserved or unapproved module", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
     // Attendance and timesheets left this list on 2026-12-11 (IMP-067, IMP-068), and assets on
-    // 2026-12-12 (IMP-069), and reports on 2026-12-12 (IMP-070), on provisional rules; the
-    // help desk stays reserved.
+    // 2026-12-12 (IMP-069), reports on 2026-12-12 (IMP-070), and payroll on 2026-12-12
+    // (IMP-081), on provisional rules; the help desk stays reserved.
     for (const blocked of [
       "/wfh",
-      "/payroll",
-      "/me/payroll",
       "/helpdesk",
       "/reimbursements",
     ])

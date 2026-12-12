@@ -1,0 +1,1007 @@
+"use client";
+// One payroll run (PAY-005, WF-19; Payroll.dc.html): the month's header with its lock, the
+// six steps, the totals, and four tabs (Review, Employees, This month's changes, Statutory).
+// Compute, approve (maker-checker, X-35) and mark paid are the API's; this screen only asks.
+// Not drawn, because they are not built: the register, off-cycle runs, journal and bank
+// advice exports, arrears and variance against last month (KL-101).
+import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
+import {
+  ArrowLeft,
+  Banknote,
+  CalendarDays,
+  Check,
+  CircleAlert,
+  Landmark,
+  LockKeyhole,
+  LockKeyholeOpen,
+  ReceiptIndianRupee,
+  Trash2,
+  Users,
+  Wallet,
+} from "lucide-react";
+import type { ApiClient } from "@acube/api-client";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Busy,
+  buttonClass,
+  cardClass,
+  dangerClass,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  primaryClass,
+  SelectField,
+  TextField,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage, type Fail } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import {
+  addVariable,
+  approve,
+  clearLossOfPay,
+  components,
+  compute,
+  getRun,
+  hold,
+  markPaid,
+  release,
+  removeVariable,
+  runInputs,
+  runLine,
+  runLines,
+  runRefusal,
+  setLossOfPay,
+  type PayrollRun,
+  type PayrollRunDetail,
+  type PayrollRunInputs,
+  type PayrollRunLine,
+} from "./payroll-client";
+import {
+  days,
+  FLAG_WORDS,
+  LINE_PROBLEM_WORDS,
+  money,
+  monthName,
+  reviewChecks,
+  runSteps,
+  STATUS_WORDS,
+  STATUTORY_WORDS,
+  type Check as ReviewCheck,
+} from "./payroll-logic";
+
+const refusal = (r: Fail) => ((r.kind === "conflict" || r.kind === "forbidden" ? runRefusal(r.code) : "") || failMessage(r));
+
+export function RunStatus({ status }: { status: PayrollRun["status"] }) {
+  const tone =
+    status === "disbursed"
+      ? "bg-ac-success-soft text-ac-success"
+      : status === "approved"
+        ? "bg-ac-surface-2 text-ac-fg-2"
+        : status === "computed"
+          ? "bg-ac-info-soft text-ac-info"
+          : "bg-ac-warning-soft text-ac-warning";
+  return (
+    <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold whitespace-nowrap", tone)}>
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+      {STATUS_WORDS[status]}
+    </span>
+  );
+}
+
+type Tab = "review" | "employees" | "changes" | "statutory";
+
+export function PayrollRunPage({
+  api,
+  runId,
+  canManage,
+  canApprove,
+}: {
+  api: ApiClient;
+  runId: string;
+  canManage: boolean;
+  canApprove: boolean;
+}) {
+  const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
+  const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
+  const [tab, setTab] = useState<Tab>("review");
+  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
+
+  if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the payroll run" />;
+  if (state.kind === "not_found") return <EmptyState title="This payroll run doesn't exist">It may belong to another company, or the link is wrong.</EmptyState>;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const run = state.data;
+  const open = run.status === "draft" || run.status === "computed";
+  const editable = canManage && open;
+
+  async function act(what: "compute" | "approve" | "paid") {
+    setBusy(what);
+    setProblem(null);
+    setNotice(null);
+    const r = await (what === "compute" ? compute : what === "approve" ? approve : markPaid)(api, runId);
+    setBusy(null);
+    setConfirm(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") {
+      setProblem(refusal(r));
+      reload();
+      return;
+    }
+    setNotice(
+      what === "compute"
+        ? "Computed. Review the problems and changes before approval."
+        : what === "approve"
+          ? "Approved. The month is locked."
+          : "Marked paid. Employees can now see their payslips.",
+    );
+    reload();
+    reloadLines();
+  }
+
+  const checks = reviewChecks(run);
+  const lineCount = lines.kind === "ok" ? lines.data.length : undefined;
+  const approveBlock = !canApprove
+    ? null
+    : run.status !== "computed"
+      ? null
+      : run.youComputed
+        ? "You computed this run, so someone else must approve it."
+        : run.problems.length
+          ? "Fix the problems under Review, then compute again."
+          : null;
+
+  return (
+    <div className="grid gap-5">
+      <Link href="/payroll" className="inline-flex w-fit items-center gap-1.5 text-[13px] text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        All payroll runs
+      </Link>
+
+      <section className={cn(cardClass, "grid gap-4 p-5 shadow-sm")}>
+        <div className="flex flex-wrap items-end gap-4">
+          <div className="grid min-w-0 flex-[1_1_360px] gap-2">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-[24px] leading-8 font-semibold tracking-tight text-ac-fg">{monthName(run.period)} payroll</h1>
+              <span
+                className={cn(
+                  "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold",
+                  open ? "bg-ac-info-soft text-ac-info" : "bg-ac-surface-2 text-ac-fg-2",
+                )}
+                title={open ? "Month open for changes" : "Month locked. Approved runs are not unlocked."}
+              >
+                {open ? <LockKeyholeOpen aria-hidden="true" className="size-3.5" /> : <LockKeyhole aria-hidden="true" className="size-3.5" />}
+                {open ? "Open for changes" : "Locked"}
+              </span>
+              <RunStatus status={run.status} />
+            </div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ac-muted">
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays aria-hidden="true" className="size-3.5" />
+                Pay date {formatDate(run.payDate)}
+              </span>
+              {run.status !== "draft" && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Users aria-hidden="true" className="size-3.5" />
+                  {run.totals.employees} {run.totals.employees === 1 ? "employee" : "employees"}
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {canManage && open && (
+              <button type="button" className={run.status === "draft" ? primaryClass : buttonClass} disabled={busy !== null} onClick={() => act("compute")}>
+                <Busy busy={busy === "compute"} label="Computing…">
+                  {run.computedAt ? "Compute again" : "Compute"}
+                </Busy>
+              </button>
+            )}
+            {canApprove && run.status === "computed" && (
+              <button
+                type="button"
+                className={primaryClass}
+                disabled={busy !== null || approveBlock !== null}
+                aria-describedby={approveBlock ? "approve-why" : undefined}
+                onClick={() => setConfirm("approve")}
+              >
+                <Check aria-hidden="true" className="size-4" />
+                Approve and lock
+              </button>
+            )}
+            {canManage && run.status === "approved" && (
+              <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => setConfirm("paid")}>
+                <Banknote aria-hidden="true" className="size-4" />
+                Mark paid
+              </button>
+            )}
+          </div>
+        </div>
+        {approveBlock && (
+          <p id="approve-why" className="text-[12.5px] text-ac-muted">
+            {approveBlock}
+          </p>
+        )}
+        <div role="tablist" aria-label="Run sections" className="-mx-1 flex gap-1 overflow-x-auto border-t border-ac-border px-1 pt-2">
+          {(
+            [
+              ["review", "Review", checks.length || undefined],
+              ["employees", "Employees", lineCount],
+              ["changes", "This month's changes", undefined],
+              ["statutory", "Statutory", run.statutory.length || undefined],
+            ] as const
+          ).map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              id={`tab-${id}`}
+              aria-selected={tab === id}
+              aria-controls={`pane-${id}`}
+              onClick={() => setTab(id)}
+              className={cn(
+                "flex h-9 shrink-0 items-center gap-2 rounded-lg px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                tab === id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:bg-ac-hover hover:text-ac-fg",
+              )}
+            >
+              {label}
+              {n !== undefined && <span className="rounded-full bg-ac-card px-1.5 text-[11px] tabular-nums">{n}</span>}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {notice && (
+        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
+          {notice}
+        </p>
+      )}
+      {problem && <ErrorState message={problem} />}
+
+      <Steps run={run} />
+      <Totals run={run} />
+
+      <div role="tabpanel" id={`pane-${tab}`} aria-labelledby={`tab-${tab}`}>
+        {tab === "review" && <Review run={run} checks={checks} onEmployees={() => setTab("employees")} />}
+        {tab === "employees" && <Employees api={api} runId={runId} lines={lines} reload={reloadLines} computed={run.status !== "draft" || !!run.computedAt} />}
+        {tab === "changes" && (
+          <Changes api={api} runId={runId} editable={editable} lines={lines.kind === "ok" ? lines.data : []} onChanged={reload} />
+        )}
+        {tab === "statutory" && <Statutory run={run} />}
+      </div>
+
+      {confirm && (
+        <FormDialog
+          open
+          onOpenChange={(o) => !o && setConfirm(null)}
+          title={confirm === "approve" ? `Approve ${monthName(run.period)} payroll?` : `Mark ${monthName(run.period)} payroll paid?`}
+          description={
+            confirm === "approve"
+              ? `Net pay of ${money(run.totals.net)} for ${run.totals.employees} employees. Approval locks the month: nothing in it can change afterwards.`
+              : "Do this once the bank has paid the salaries. Employees then see their payslips."
+          }
+          submitLabel={confirm === "approve" ? "Approve and lock" : "Mark paid"}
+          busy={busy !== null}
+          onSubmit={() => act(confirm)}
+        >
+          {null}
+        </FormDialog>
+      )}
+    </div>
+  );
+}
+
+function Steps({ run }: { run: PayrollRunDetail }) {
+  return (
+    <section className={cn(cardClass, "overflow-hidden shadow-sm")}>
+      <ol aria-label="Payroll run progress" className="grid grid-cols-6 max-lg:grid-cols-3 max-sm:grid-cols-2">
+        {runSteps(run).map((s, i) => (
+          <li
+            key={s.label}
+            aria-current={s.state === "current" ? "step" : undefined}
+            className={cn(
+              "flex items-center gap-2.5 border-r border-b border-ac-border px-4 py-3.5 last:border-r-0",
+              s.state === "current" && "bg-ac-primary-soft shadow-[inset_0_-2px_0_var(--color-ac-primary)]",
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                "grid size-[22px] shrink-0 place-items-center rounded-full border text-[11px] font-bold",
+                s.state === "done"
+                  ? "border-ac-primary bg-ac-primary text-ac-primary-fg"
+                  : s.state === "current"
+                    ? "border-ac-primary-soft-fg text-ac-primary-soft-fg"
+                    : "border-ac-border-strong text-ac-muted",
+              )}
+            >
+              {s.state === "done" ? <Check className="size-3" /> : i + 1}
+            </span>
+            <span className="min-w-0">
+              <span className={cn("block text-[13px] text-ac-fg", s.state === "current" ? "font-semibold" : "font-medium")}>
+                {s.label}
+                <span className="sr-only">{s.state === "done" ? ", done" : s.state === "current" ? ", current step" : ""}</span>
+              </span>
+              <span className="block text-[11px] text-ac-muted">{s.sub}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Stat({ icon, tone, label, value, sub }: { icon: ReactNode; tone: string; label: string; value: string; sub: string }) {
+  return (
+    <div className="flex min-w-0 items-start gap-3 border-r border-b border-ac-border p-4 last:border-r-0">
+      <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-lg", tone)}>
+        {icon}
+      </span>
+      <span className="grid min-w-0 gap-0.5">
+        <span className="text-[12px] text-ac-muted">{label}</span>
+        <span className="text-[20px] leading-7 font-semibold text-ac-fg tabular-nums">{value}</span>
+        <span className="text-[12px] text-ac-muted">{sub}</span>
+      </span>
+    </div>
+  );
+}
+
+function Totals({ run }: { run: PayrollRunDetail }) {
+  const t = run.totals;
+  const none = run.status === "draft" && !run.computedAt;
+  const v = (x: string) => (none ? "—" : money(x));
+  const paidTo = t.employees - t.held;
+  return (
+    <section aria-label="Run totals" className={cn(cardClass, "grid grid-cols-4 overflow-hidden shadow-sm max-lg:grid-cols-2 max-sm:grid-cols-1")}>
+      <Stat icon={<Wallet className="size-4" />} tone="bg-ac-primary-soft text-ac-primary" label="Gross earnings" value={v(t.gross)} sub={`${t.employees} ${t.employees === 1 ? "employee" : "employees"}`} />
+      <Stat icon={<ReceiptIndianRupee className="size-4" />} tone="bg-ac-warning-soft text-ac-warning" label="Employee deductions" value={v(t.deductions)} sub="EPF, ESI, PT, LWF, TDS and one-time deductions" />
+      <Stat
+        icon={<Banknote className="size-4" />}
+        tone="bg-ac-success-soft text-ac-success"
+        label="Net pay"
+        value={v(t.net)}
+        sub={`To ${paidTo} bank ${paidTo === 1 ? "account" : "accounts"}${t.held ? ` · ${t.held} on hold (${money(t.heldNet)})` : ""}`}
+      />
+      <Stat icon={<Landmark className="size-4" />} tone="bg-ac-info-soft text-ac-info" label="Employer contributions" value={v(t.employerContributions)} sub="EPF, EPS, EDLI, PF admin, ESI and LWF" />
+    </section>
+  );
+}
+
+const TONES: Record<ReviewCheck["tone"], string> = {
+  error: "bg-ac-error-soft text-ac-error",
+  warning: "bg-ac-warning-soft text-ac-warning",
+  info: "bg-ac-info-soft text-ac-info",
+};
+
+function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: ReviewCheck[]; onEmployees: () => void }) {
+  const [title, sub, tone] =
+    run.status === "disbursed"
+      ? ["Run paid", "Employees can see their payslips.", "success"]
+      : run.status === "approved"
+        ? ["Run approved · ready to pay", "Pay through the bank, then mark the run paid.", "success"]
+        : run.status === "draft"
+          ? run.computedAt
+            ? ["Changed since the last compute", "Compute again to review the new figures.", "warning"]
+            : ["Not computed yet", "Add this month's changes, then compute.", "warning"]
+          : run.problems.length
+            ? [`${run.problems.length} ${run.problems.length === 1 ? "problem" : "problems"} to fix before you can approve`, "Fix the employee's record or hold their salary, then compute again.", "error"]
+            : ["Ready for approval", "Someone other than the person who computed it approves the run.", "success"];
+  return (
+    <div className="grid gap-4">
+      <div
+        role="status"
+        className={cn(
+          "flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3",
+          tone === "error" ? "border-ac-error/30 bg-ac-error-soft" : tone === "warning" ? "border-ac-warning/30 bg-ac-warning-soft" : "border-ac-success/30 bg-ac-success-soft",
+        )}
+      >
+        <CircleAlert aria-hidden="true" className={cn("size-5 shrink-0", tone === "error" ? "text-ac-error" : tone === "warning" ? "text-ac-warning" : "text-ac-success")} />
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <strong className="text-[14px] text-ac-fg">{title}</strong>
+          <small className="text-[12.5px] text-ac-fg-2">{sub}</small>
+        </span>
+        {run.status !== "draft" && (
+          <button type="button" className={buttonClass} onClick={onEmployees}>
+            See employees
+          </button>
+        )}
+      </div>
+      {checks.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 max-md:grid-cols-1" aria-label="Checks">
+          {checks.map((c) => (
+            <li key={c.tag} className={cn(cardClass, "flex items-start gap-3 p-4")}>
+              <span className={cn("rounded-md px-2 py-0.5 text-[11px] font-bold", TONES[c.tone])}>{c.tag}</span>
+              <span className="grid min-w-0 gap-0.5">
+                <span className="text-[13px] font-semibold text-ac-fg">{c.text}</span>
+                <span className="text-[12px] text-ac-muted">{c.sub}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Employees({
+  api,
+  runId,
+  lines,
+  reload,
+  computed,
+}: {
+  api: ApiClient;
+  runId: string;
+  lines: ReturnType<typeof useLoad<PayrollRunLine[]>>[0];
+  reload: () => void;
+  computed: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<PayrollRunLine | null>(null);
+  if (!computed) return <EmptyState title="No payslips yet">Compute the run to see each employee&apos;s pay.</EmptyState>;
+  if (lines.kind === "loading") return <LoadingRows label="Loading employees" />;
+  if (lines.kind !== "ok") return <ErrorState message={failMessage(lines)} onRetry={reload} />;
+  const q = query.trim().toLowerCase();
+  const shown = q ? lines.data.filter((l) => `${l.employee.name} ${l.employee.code} ${l.branch ?? ""}`.toLowerCase().includes(q)) : lines.data;
+  return (
+    <div className="grid gap-3">
+      <TextField label="Find an employee" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or branch" className="max-w-[360px]" />
+      {shown.length === 0 ? (
+        <EmptyState title="No one matches">Try another name or code.</EmptyState>
+      ) : (
+        <section className={cn(cardClass, "overflow-hidden")} aria-label="Employees in this run">
+          <ScrollRegion label="Employees table">
+            <table className="w-full min-w-[900px] border-collapse text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-surface-2">
+                <tr>
+                  <th scope="col" className={thClass}>Employee</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Paid days</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Gross</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Deductions</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Net pay</th>
+                  <th scope="col" className={thClass}>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((l) => (
+                  <tr key={l.id} className="border-b border-ac-border last:border-0 hover:bg-ac-hover">
+                    <td className={tdClass}>
+                      <button
+                        type="button"
+                        className="grid text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+                        onClick={() => setOpen(l)}
+                        aria-label={`Open ${l.employee.name}'s pay`}
+                      >
+                        <span className="font-semibold text-ac-link hover:underline">{l.employee.name}</span>
+                        <span className="text-[12px] text-ac-muted">
+                          {l.employee.code}
+                          {l.branch ? ` · ${l.branch}` : ""}
+                        </span>
+                      </button>
+                    </td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>
+                      {days(l.paidDays)} of {l.periodDays}
+                    </td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>{l.problem === "no_salary" ? "—" : money(l.gross)}</td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>{l.problem === "no_salary" ? "—" : money(l.deductions)}</td>
+                    <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>{l.problem === "no_salary" ? "—" : money(l.net)}</td>
+                    <td className={tdClass}>
+                      <span className="flex flex-wrap gap-1">
+                        {l.problem && <span className="rounded-md bg-ac-error-soft px-1.5 py-0.5 text-[11px] font-semibold text-ac-error">{LINE_PROBLEM_WORDS[l.problem]}</span>}
+                        {l.flags.map((f) => (
+                          <span key={f} className="rounded-md bg-ac-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-ac-fg-2">
+                            {FLAG_WORDS[f]}
+                          </span>
+                        ))}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </section>
+      )}
+      {open && <LineDetail api={api} runId={runId} line={open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function LineDetail({ api, runId, line, onClose }: { api: ApiClient; runId: string; line: PayrollRunLine; onClose: () => void }) {
+  const [state, reload] = useLoad(() => runLine(api, runId, line.id), [api, runId, line.id]);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[560px]">
+        <DialogTitle>{line.employee.name}</DialogTitle>
+        <DialogDescription>
+          {line.employee.code} · paid {days(line.paidDays)} of {line.periodDays} days
+          {line.lopDays ? ` · ${days(line.lopDays)} days loss of pay` : ""}
+        </DialogDescription>
+        {state.kind === "loading" ? (
+          <LoadingRows rows={3} label="Loading pay" />
+        ) : state.kind !== "ok" ? (
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        ) : (
+          <PayBreakdown
+            items={state.data.items}
+            gross={state.data.gross}
+            deductions={state.data.deductions}
+            net={state.data.net}
+            employer={[
+              ["EPF (employer)", state.data.employer.epf],
+              ["EPS", state.data.employer.eps],
+              ["EDLI", state.data.employer.edli],
+              ["PF admin charges", state.data.employer.pfAdmin],
+              ["ESI (employer)", state.data.employer.esi],
+              ["LWF (employer)", state.data.employer.lwf],
+            ]}
+            taxable={state.data.taxable}
+            projected={state.data.projectedTaxable}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Earnings, deductions, net pay and the employer's share: shared with the payslip. */
+export function PayBreakdown({
+  items,
+  gross,
+  deductions,
+  net,
+  employer,
+  taxable,
+  projected,
+}: {
+  items: readonly { code: string; name: string; kind: "earning" | "deduction"; value: string }[];
+  gross: string;
+  deductions: string;
+  net: string;
+  employer: [string, string][];
+  taxable: string;
+  projected: string;
+}) {
+  const group = (kind: "earning" | "deduction") => items.filter((i) => i.kind === kind);
+  const table = (caption: string, rows: { code: string; name: string; value: string }[], total: [string, string]) => (
+    <table className="w-full border-collapse text-[13px]">
+      <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">{caption}</caption>
+      <tbody>
+        {rows.length === 0 ? (
+          <tr>
+            <td className="py-1.5 text-ac-muted">None</td>
+          </tr>
+        ) : (
+          rows.map((i) => (
+            <tr key={i.code} className="border-b border-ac-border">
+              <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+                {i.name}
+              </th>
+              <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(i.value)}</td>
+            </tr>
+          ))
+        )}
+        <tr>
+          <th scope="row" className="py-1.5 text-left font-semibold text-ac-fg">
+            {total[0]}
+          </th>
+          <td className="py-1.5 text-right font-semibold text-ac-fg tabular-nums">{money(total[1])}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+  const shown = employer.filter(([, v]) => !/^0+(\.0+)?$/.test(v));
+  return (
+    <div className="grid gap-5">
+      <div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
+        {table("Earnings", group("earning"), ["Gross earnings", gross])}
+        {table("Deductions", group("deduction"), ["Total deductions", deductions])}
+      </div>
+      <div className="flex items-center justify-between rounded-lg bg-ac-primary-soft px-4 py-3">
+        <span className="text-[14px] font-semibold text-ac-primary-soft-fg">Net pay</span>
+        <span className="text-[20px] font-semibold text-ac-primary-soft-fg tabular-nums">{money(net)}</span>
+      </div>
+      {shown.length > 0 && (
+        <table className="w-full border-collapse text-[13px]">
+          <caption className="pb-1.5 text-left text-[12px] font-semibold tracking-wide text-ac-muted uppercase">Paid by the company, on top</caption>
+          <tbody>
+            {shown.map(([name, value]) => (
+              <tr key={name} className="border-b border-ac-border last:border-0">
+                <th scope="row" className="py-1.5 text-left font-normal text-ac-fg">
+                  {name}
+                </th>
+                <td className="py-1.5 text-right text-ac-fg tabular-nums">{money(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <p className="text-[12px] text-ac-muted">
+        Taxable pay this month {money(taxable)}. Income tax is worked out on a projected taxable salary of {money(projected)} for the tax year (provisional rules).
+      </p>
+    </div>
+  );
+}
+
+function Statutory({ run }: { run: PayrollRunDetail }) {
+  if (run.statutory.length === 0)
+    return <EmptyState title="Nothing to deposit yet">{run.status === "draft" ? "Compute the run to see what is due." : "No statutory amounts this month."}</EmptyState>;
+  return (
+    <section className={cn(cardClass, "overflow-hidden")} aria-label="Statutory dues">
+      <ScrollRegion label="Statutory dues table">
+        <table className="w-full min-w-[760px] border-collapse text-[13px]">
+          <thead className="border-b border-ac-border bg-ac-surface-2">
+            <tr>
+              <th scope="col" className={thClass}>Deposit</th>
+              <th scope="col" className={cn(thClass, "text-right")}>Employees</th>
+              <th scope="col" className={cn(thClass, "text-right")}>Employee share</th>
+              <th scope="col" className={cn(thClass, "text-right")}>Employer share</th>
+              <th scope="col" className={cn(thClass, "text-right")}>Total</th>
+              <th scope="col" className={thClass}>Due by</th>
+            </tr>
+          </thead>
+          <tbody>
+            {run.statutory.map((s) => (
+              <tr key={s.code} className="border-b border-ac-border last:border-0">
+                <th scope="row" className={cn(tdClass, "text-left font-semibold text-ac-fg")}>
+                  {STATUTORY_WORDS[s.code]}
+                </th>
+                <td className={cn(tdClass, "text-right tabular-nums")}>{s.employees}</td>
+                <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.employeeShare)}</td>
+                <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.employerShare)}</td>
+                <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>{money(s.total)}</td>
+                <td className={tdClass}>{s.dueBy ? formatDate(s.dueBy) : "Depends on the state"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
+      <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">Due dates are provisional defaults; confirm them before filing.</p>
+    </section>
+  );
+}
+
+type Sub = "variable" | "lop" | "holds";
+
+function Changes({
+  api,
+  runId,
+  editable,
+  lines,
+  onChanged,
+}: {
+  api: ApiClient;
+  runId: string;
+  editable: boolean;
+  lines: PayrollRunLine[];
+  onChanged: () => void;
+}) {
+  const [state, reload] = useLoad(() => runInputs(api, runId), [api, runId]);
+  const [sub, setSub] = useState<Sub>("variable");
+  const [adding, setAdding] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const people = useMemo(
+    () =>
+      [...lines]
+        .sort((a, b) => a.employee.name.localeCompare(b.employee.name))
+        .map((l) => ({ value: l.employee.id, label: `${l.employee.name} · ${l.employee.code}` })),
+    [lines],
+  );
+
+  if (state.kind === "loading") return <LoadingRows label="Loading this month's changes" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const inputs = state.data;
+
+  async function remove(id: string, fn: () => ReturnType<typeof release>) {
+    setRemoving(id);
+    setProblem(null);
+    const r = await fn();
+    setRemoving(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") return setProblem(refusal(r));
+    reload();
+    onChanged();
+  }
+
+  const counts: Record<Sub, number> = { variable: inputs.variable.length, lop: inputs.lossOfPay.length, holds: inputs.holds.length };
+  const addLabel = { variable: "Add one-time pay", lop: "Record loss of pay", holds: "Hold a salary" }[sub];
+
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="Kind of change" className="inline-flex rounded-lg border border-ac-border bg-ac-card p-0.5">
+          {(
+            [
+              ["variable", "One-time pay"],
+              ["lop", "Loss of pay"],
+              ["holds", "On hold"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={sub === id}
+              onClick={() => setSub(id)}
+              className={cn(
+                "h-8 rounded-md px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                sub === id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:text-ac-fg",
+              )}
+            >
+              {label} <span className="tabular-nums">{counts[id]}</span>
+            </button>
+          ))}
+        </div>
+        {editable && (
+          <button type="button" className={primaryClass} onClick={() => setAdding(true)} disabled={people.length === 0}>
+            {addLabel}
+          </button>
+        )}
+      </div>
+      {editable && people.length === 0 && <p className="text-[12.5px] text-ac-muted">Compute the run once to list its employees, then record changes.</p>}
+      {!editable && <p className="text-[12.5px] text-ac-muted">This month is locked, or you can only view it.</p>}
+      {problem && <ErrorState message={problem} />}
+
+      {sub === "variable" &&
+        (inputs.variable.length === 0 ? (
+          <EmptyState title="No one-time pay this month">Bonuses, incentives or one-time deductions. They are not prorated.</EmptyState>
+        ) : (
+          <InputTable
+            head={["Employee", "Component", "Amount", "Note"]}
+            rows={inputs.variable.map((v) => ({
+              id: v.id,
+              cells: [
+                v.employee.name,
+                `${v.component.name} (${v.component.kind === "earning" ? "earning" : "deduction"})`,
+                money(v.value),
+                v.note ?? "—",
+              ],
+              remove: editable ? () => remove(v.id, () => removeVariable(api, runId, v.id)) : undefined,
+              label: `Remove ${v.component.name} for ${v.employee.name}`,
+            }))}
+            removing={removing}
+          />
+        ))}
+      {sub === "lop" &&
+        (inputs.lossOfPay.length === 0 ? (
+          <EmptyState title="No loss of pay this month">Entered by hand until attendance feeds it.</EmptyState>
+        ) : (
+          <InputTable
+            head={["Employee", "Days"]}
+            rows={inputs.lossOfPay.map((l) => ({
+              id: l.employee.id,
+              cells: [l.employee.name, days(l.days)],
+              remove: editable ? () => remove(`lop-${l.employee.id}`, () => clearLossOfPay(api, runId, l.employee.id)) : undefined,
+              removeId: `lop-${l.employee.id}`,
+              label: `Clear loss of pay for ${l.employee.name}`,
+            }))}
+            removing={removing}
+          />
+        ))}
+      {sub === "holds" &&
+        (inputs.holds.length === 0 ? (
+          <EmptyState title="No salaries on hold">A held salary is computed and taxed, but not paid.</EmptyState>
+        ) : (
+          <InputTable
+            head={["Employee", "Reason", "Since"]}
+            rows={inputs.holds.map((h) => ({
+              id: h.employee.id,
+              cells: [h.employee.name, h.reason, formatDate(h.createdAt.slice(0, 10))],
+              remove: editable ? () => remove(`hold-${h.employee.id}`, () => release(api, runId, h.employee.id)) : undefined,
+              removeId: `hold-${h.employee.id}`,
+              label: `Release ${h.employee.name}'s salary`,
+              removeText: "Release",
+            }))}
+            removing={removing}
+          />
+        ))}
+
+      {adding && (
+        <AddChange
+          api={api}
+          runId={runId}
+          kind={sub}
+          people={people}
+          inputs={inputs}
+          onClose={() => setAdding(false)}
+          onSaved={() => {
+            setAdding(false);
+            reload();
+            onChanged();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function InputTable({
+  head,
+  rows,
+  removing,
+}: {
+  head: string[];
+  rows: { id: string; cells: string[]; remove?: () => void; removeId?: string; label: string; removeText?: string }[];
+  removing: string | null;
+}) {
+  const canRemove = rows.some((r) => r.remove);
+  return (
+    <section className={cn(cardClass, "overflow-hidden")}>
+      <ScrollRegion label="Changes table">
+        <table className="w-full min-w-[640px] border-collapse text-[13px]">
+          <thead className="border-b border-ac-border bg-ac-surface-2">
+            <tr>
+              {head.map((h) => (
+                <th key={h} scope="col" className={thClass}>
+                  {h}
+                </th>
+              ))}
+              {canRemove && (
+                <th scope="col" className={thClass}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} className="border-b border-ac-border last:border-0">
+                {r.cells.map((c, i) => (
+                  <td key={i} className={cn(tdClass, i === 0 && "font-semibold text-ac-fg")}>
+                    {c}
+                  </td>
+                ))}
+                {canRemove && (
+                  <td className={cn(tdClass, "text-right")}>
+                    {r.remove && (
+                      <button type="button" className={dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
+                        <Busy busy={removing === (r.removeId ?? r.id)} label="Removing…">
+                          {r.removeText ?? <Trash2 aria-hidden="true" className="size-4" />}
+                        </Busy>
+                      </button>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollRegion>
+    </section>
+  );
+}
+
+function AddChange({
+  api,
+  runId,
+  kind,
+  people,
+  inputs,
+  onClose,
+  onSaved,
+}: {
+  api: ApiClient;
+  runId: string;
+  kind: Sub;
+  people: { value: string; label: string }[];
+  inputs: PayrollRunInputs;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [comps] = useLoad(() => (kind === "variable" ? components(api) : Promise.resolve({ kind: "ok" as const, data: [] })), [api, kind]);
+  const [employeeId, setEmployeeId] = useState("");
+  const [componentId, setComponentId] = useState("");
+  const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
+  const [dayCount, setDayCount] = useState("");
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const active = comps.kind === "ok" ? comps.data.filter((c) => c.active) : [];
+
+  async function submit() {
+    const e: Record<string, string> = {};
+    if (!employeeId) e.employeeId = "Choose the employee.";
+    if (kind === "variable") {
+      if (!componentId) e.componentId = "Choose the component.";
+      if (!/^\d{1,10}(\.\d{1,2})?$/.test(value) || Number(value) <= 0) e.value = "Enter an amount in rupees, more than zero.";
+      if (note.length > 200) e.note = "Keep the note to 200 characters.";
+    } else if (kind === "lop") {
+      const n = Number(dayCount);
+      if (!dayCount || Number.isNaN(n) || n <= 0 || n > 31 || (n * 2) % 1 !== 0) e.days = "Enter days in halves, from 0.5 to 31.";
+    } else if (reason.trim().length < 3 || reason.trim().length > 300) e.reason = "Give a reason of 3 to 300 characters.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    setProblem(null);
+    const r =
+      kind === "variable"
+        ? await addVariable(api, runId, { employeeId, componentId, value: Number(value).toFixed(2), note: note.trim() || null })
+        : kind === "lop"
+          ? await setLossOfPay(api, runId, employeeId, Number(dayCount))
+          : await hold(api, runId, employeeId, reason.trim());
+    setBusy(false);
+    if (r.kind === "ok") return onSaved();
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") {
+      const f = r.fields;
+      setErrors({
+        employeeId: f.employeeId ? "This employee isn't employed in the month." : undefined,
+        componentId: f.componentId ? "Choose an active component." : undefined,
+        value: f.value ? "Enter a valid amount." : undefined,
+        days: f.days ? "More days than the employee was employed this month." : undefined,
+        reason: f.reason ? "Give a reason of 3 to 300 characters." : undefined,
+      });
+      if (!Object.values(f).length) setProblem(failMessage(r));
+      return;
+    }
+    setProblem(refusal(r));
+  }
+
+  const title = { variable: "Add one-time pay", lop: "Record loss of pay", holds: "Hold a salary" }[kind];
+  const existing = kind === "lop" ? new Set(inputs.lossOfPay.map((l) => l.employee.id)) : kind === "holds" ? new Set(inputs.holds.map((h) => h.employee.id)) : null;
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={title}
+      description={
+        kind === "variable"
+          ? "Added to this month only, and not prorated."
+          : kind === "lop"
+            ? "Unpaid days this month, in halves. Recording again replaces the days."
+            : "The salary is computed and taxed, but not paid to the bank."
+      }
+      submitLabel="Save"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <SelectField
+        label="Employee"
+        value={employeeId}
+        error={errors.employeeId}
+        onChange={(e) => setEmployeeId(e.target.value)}
+        options={[
+          { value: "", label: "Choose an employee" },
+          ...people.map((p) => (existing?.has(p.value) ? { ...p, label: `${p.label} (recorded)` } : p)),
+        ]}
+      />
+      {kind === "variable" &&
+        (comps.kind === "loading" ? (
+          <LoadingRows rows={1} label="Loading components" />
+        ) : comps.kind !== "ok" ? (
+          <p role="alert" className="text-[13px] text-ac-error">
+            Salary components could not be loaded. {failMessage(comps)}
+          </p>
+        ) : (
+          <SelectField
+            label="Component"
+            value={componentId}
+            error={errors.componentId}
+            onChange={(e) => setComponentId(e.target.value)}
+            options={[
+              { value: "", label: "Choose a component" },
+              ...active.map((c) => ({ value: c.id, label: `${c.name} (${c.kind === "earning" ? "earning" : "deduction"})` })),
+            ]}
+          />
+        ))}
+      {kind === "variable" && (
+        <>
+          <TextField label="Amount (₹)" inputMode="decimal" value={value} error={errors.value} onChange={(e) => setValue(e.target.value)} />
+          <TextField label="Note (optional)" value={note} error={errors.note} maxLength={200} onChange={(e) => setNote(e.target.value)} />
+        </>
+      )}
+      {kind === "lop" && (
+        <TextField label="Days" inputMode="decimal" value={dayCount} error={errors.days} hint="For example 2 or 1.5." onChange={(e) => setDayCount(e.target.value)} />
+      )}
+      {kind === "holds" && <TextField label="Reason" value={reason} error={errors.reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />}
+    </FormDialog>
+  );
+}

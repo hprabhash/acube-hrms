@@ -1,0 +1,365 @@
+// Payroll screens (PAY-005, PAY-008; IMP-081) against the fake API: the runs list and
+// opening a run, a run's review, approval (maker-checker), this month's changes and statutory
+// dues, and the employee's payslips.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { routedApi, type Call } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { PayrollRunPage } from "./run";
+import { PayrollRuns } from "./runs";
+import { MyPayroll, MyPayslip } from "./payslips";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+
+const asha = { id: "e1", code: "ATS-000001", name: "Asha A" };
+const ravi = { id: "e2", code: "ATS-000002", name: "Ravi S" };
+const totals = {
+  employees: 2,
+  gross: "198333.00",
+  deductions: "6400.00",
+  net: "191933.00",
+  employerContributions: "7800.00",
+  held: 0,
+  heldNet: "0.00",
+};
+const zero = { ...totals, employees: 0, gross: "0.00", deductions: "0.00", net: "0.00", employerContributions: "0.00" };
+const runRow = (over: Record<string, unknown> = {}) => ({
+  id: "r1",
+  period: "2026-11",
+  payDate: "2026-11-30",
+  status: "computed",
+  computedAt: "2026-11-27T08:00:00Z",
+  computedBy: "u9",
+  approvedAt: null,
+  approvedBy: null,
+  disbursedAt: null,
+  disbursedBy: null,
+  youComputed: false,
+  totals,
+  ...over,
+});
+const counts = { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 };
+const detail = (over: Record<string, unknown> = {}) => ({
+  ...runRow(),
+  problems: [],
+  counts,
+  statutory: [
+    { code: "EPF", dueBy: "2026-12-15", employees: 2, employeeShare: "3600.00", employerShare: "3600.00", total: "7200.00" },
+    { code: "PT", dueBy: null, employees: 2, employeeShare: "400.00", employerShare: "0.00", total: "400.00" },
+  ],
+  ...over,
+});
+const line = (who: typeof asha, over: Record<string, unknown> = {}) => ({
+  id: `l-${who.id}`,
+  employee: who,
+  branch: "Head office",
+  periodDays: 30,
+  paidDays: 30,
+  lopDays: 0,
+  gross: "98333.00",
+  epf: "1800.00",
+  esi: "0.00",
+  pt: "200.00",
+  lwf: "0.00",
+  tds: "0.00",
+  otherDeductions: "0.00",
+  deductions: "2000.00",
+  net: "96333.00",
+  flags: [],
+  held: false,
+  problem: null,
+  ...over,
+});
+const inputs = { variable: [], lossOfPay: [], holds: [] };
+
+function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
+  return routedApi((c) => {
+    const o = over(c);
+    if (o) return o;
+    if (c.url === "/payroll/runs" && c.method === "GET") return [200, { data: [runRow(), runRow({ id: "r0", period: "2026-10", status: "disbursed" })] }];
+    if (c.url === "/payroll/runs/r1" && c.method === "GET") return [200, detail()];
+    if (c.url === "/payroll/runs/r1/lines") return [200, { data: [line(asha), line(ravi)] }];
+    if (c.url === "/payroll/runs/r1/inputs") return [200, inputs];
+    if (c.url === "/payroll/components") return [200, { data: [] }];
+    return [404];
+  });
+}
+
+describe("PayrollRuns", () => {
+  it("lists runs and opens the next month", async () => {
+    const { api: client, calls } = api((c) =>
+      c.url === "/payroll/runs" && c.method === "POST" ? [201, runRow({ id: "r2", period: "2026-12", status: "draft", totals: zero })] : undefined,
+    );
+    const { container } = render(<PayrollRuns api={client} canManage today="2026-12-12" />);
+    expect((await screen.findByRole("link", { name: "November 2026" })).getAttribute("href")).toBe("/payroll/runs/r1");
+    expect(screen.getByRole("link", { name: "October 2026" })).toBeTruthy();
+    expect(screen.getAllByText("₹1,91,933")).toHaveLength(2);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Open a run" }));
+    expect((screen.getByLabelText("Month") as HTMLInputElement).value).toBe("2026-12");
+    expect((screen.getByLabelText("Pay date") as HTMLInputElement).value).toBe("2026-12-31");
+    await userEvent.click(screen.getByRole("button", { name: "Open run" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({ period: "2026-12", payDate: "2026-12-31" });
+    expect(push).toHaveBeenCalledWith("/payroll/runs/r2");
+  });
+
+  it("explains a refusal to open a run before settings exist", async () => {
+    const { api: client } = api((c) => (c.method === "POST" ? [409, { code: "no_settings" }] : c.url === "/payroll/runs" ? [200, { data: [] }] : undefined));
+    render(<PayrollRuns api={client} canManage today="2026-12-12" />);
+    expect(await screen.findByText("No payroll runs yet")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Open a run" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open run" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Payroll settings are not saved yet");
+  });
+
+  it("offers no opening to a viewer", async () => {
+    render(<PayrollRuns api={api().api} canManage={false} today="2026-12-12" />);
+    await screen.findByRole("link", { name: "November 2026" });
+    expect(screen.queryByRole("button", { name: "Open a run" })).toBeNull();
+  });
+});
+
+describe("PayrollRunPage", () => {
+  it("shows the steps, totals, checks and statutory dues of a computed run", async () => {
+    const { api: client } = api((c) =>
+      c.url === "/payroll/runs/r1" && c.method === "GET"
+        ? [200, detail({ problems: [{ employee: asha, problem: "no_bank" }], counts: { ...counts, lop: 1 } })]
+        : undefined,
+    );
+    const { container } = render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    expect(await screen.findByRole("heading", { name: "November 2026 payroll" })).toBeTruthy();
+    expect(screen.getByText("Open for changes")).toBeTruthy();
+    const steps = screen.getByRole("list", { name: "Payroll run progress" });
+    expect(within(steps).getByText("Review").closest("li")!.getAttribute("aria-current")).toBe("step");
+    expect(screen.getByText("₹1,98,333")).toBeTruthy();
+    expect(screen.getByText("1 problem to fix before you can approve")).toBeTruthy();
+    expect(screen.getByText("Asha A: no primary bank account")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Approve and lock/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole("tab", { name: /Statutory/ }));
+    expect(screen.getByRole("rowheader", { name: "Provident fund (EPF, EPS, EDLI)" })).toBeTruthy();
+    expect(screen.getByText("15 Dec 2026")).toBeTruthy();
+    expect(screen.getByText("Depends on the state")).toBeTruthy();
+  });
+
+  it("keeps approval from whoever computed the run", async () => {
+    const { api: client } = api((c) => (c.url === "/payroll/runs/r1" && c.method === "GET" ? [200, detail({ youComputed: true })] : undefined));
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    expect((await screen.findByRole("button", { name: /Approve and lock/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("You computed this run, so someone else must approve it.")).toBeTruthy();
+  });
+
+  it("approves after confirmation, then offers marking it paid", async () => {
+    let status = "computed";
+    const { api: client, calls } = api((c) => {
+      if (c.url === "/payroll/runs/r1/approve") {
+        status = "approved";
+        return [200, detail({ status })];
+      }
+      if (c.url === "/payroll/runs/r1" && c.method === "GET") return [200, detail({ status, approvedAt: status === "approved" ? "2026-11-28T09:00:00Z" : null })];
+      return undefined;
+    });
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("button", { name: /Approve and lock/ }));
+    const dialog = screen.getByRole("dialog");
+    expect((dialog).textContent).toContain("Approval locks the month");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Approve and lock" }));
+    expect(calls.some((c) => c.url === "/payroll/runs/r1/approve" && c.method === "POST")).toBe(true);
+    expect(await screen.findByText("Approved. The month is locked.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Mark paid" })).toBeTruthy();
+    expect(screen.getByText("Locked")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Compute/ })).toBeNull();
+  });
+
+  it("says why the API refused approval", async () => {
+    const { api: client } = api((c) => (c.url === "/payroll/runs/r1/approve" ? [403, { code: "maker_checker" }] : undefined));
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("button", { name: /Approve and lock/ }));
+    await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Approve and lock" }));
+    expect(await screen.findByText("You computed this run, so someone else must approve it.")).toBeTruthy();
+  });
+
+  it("computes a draft", async () => {
+    const { api: client, calls } = api((c) =>
+      c.url === "/payroll/runs/r1" && c.method === "GET"
+        ? [200, detail({ status: "draft", computedAt: null, totals: zero, statutory: [] })]
+        : c.url === "/payroll/runs/r1/compute"
+          ? [200, detail()]
+          : undefined,
+    );
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove={false} />);
+    expect((await screen.findAllByText("Not computed yet")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Compute" }));
+    expect(calls.some((c) => c.url === "/payroll/runs/r1/compute" && c.method === "POST")).toBe(true);
+    expect(await screen.findByText("Computed. Review the problems and changes before approval.")).toBeTruthy();
+  });
+
+  it("lists employees and opens one's pay", async () => {
+    const { api: client } = api((c) =>
+      c.url === "/payroll/runs/r1/lines/l-e1"
+        ? [
+            200,
+            {
+              ...line(asha),
+              items: [
+                { componentId: "c1", code: "BASIC", name: "Basic", kind: "earning", value: "40000.00" },
+                { componentId: null, code: "EPF", name: "Employee provident fund", kind: "deduction", value: "1800.00" },
+              ],
+              taxable: "98333.00",
+              projectedTaxable: "1180000.00",
+              employer: { epf: "550.00", eps: "1250.00", edli: "75.00", pfAdmin: "75.00", esi: "0.00", lwf: "0.00" },
+            },
+          ]
+        : undefined,
+    );
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /Employees/ }));
+    await userEvent.type(screen.getByLabelText("Find an employee"), "ravi");
+    expect(screen.queryByRole("button", { name: "Open Asha A's pay" })).toBeNull();
+    await userEvent.clear(screen.getByLabelText("Find an employee"));
+    await userEvent.click(screen.getByRole("button", { name: "Open Asha A's pay" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(await within(dialog).findByRole("rowheader", { name: "Basic" })).toBeTruthy();
+    expect(within(dialog).getByText("₹96,333")).toBeTruthy();
+    expect(within(dialog).getByRole("rowheader", { name: "EPS" })).toBeTruthy();
+    expect(within(dialog).queryByRole("rowheader", { name: "ESI (employer)" })).toBeNull();
+  });
+
+  it("records loss of pay and checks the days first", async () => {
+    let saved = false;
+    const { api: client, calls } = api((c) => {
+      if (c.url === "/payroll/runs/r1/loss-of-pay/e2" && c.method === "PUT") {
+        saved = true;
+        return [200, { employee: ravi, days: 1.5 }];
+      }
+      if (c.url === "/payroll/runs/r1/inputs") return [200, saved ? { ...inputs, lossOfPay: [{ employee: ravi, days: 1.5 }] } : inputs];
+      return undefined;
+    });
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /This month's changes/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Loss of pay/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Record loss of pay" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Employee"), "e2");
+    await userEvent.type(within(dialog).getByLabelText("Days"), "1.3");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Enter days in halves, from 0.5 to 31.")).toBeTruthy();
+    await userEvent.clear(within(dialog).getByLabelText("Days"));
+    await userEvent.type(within(dialog).getByLabelText("Days"), "1.5");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ days: 1.5 });
+    expect(await screen.findByRole("cell", { name: "1½" })).toBeTruthy();
+  });
+
+  it("shows a locked month's changes without editing", async () => {
+    const { api: client } = api((c) =>
+      c.url === "/payroll/runs/r1" && c.method === "GET"
+        ? [200, detail({ status: "approved", approvedAt: "2026-11-28T09:00:00Z" })]
+        : c.url === "/payroll/runs/r1/inputs"
+          ? [200, { ...inputs, holds: [{ employee: ravi, reason: "Exit in progress", createdAt: "2026-11-20T08:00:00Z" }] }]
+          : undefined,
+    );
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /This month's changes/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /On hold/ }));
+    expect(screen.getByRole("cell", { name: "Exit in progress" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Release/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Hold a salary" })).toBeNull();
+  });
+
+  it("says when a run does not exist", async () => {
+    const { api: client } = api((c) => (c.url === "/payroll/runs/r1" ? [404] : undefined));
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    expect(await screen.findByText("This payroll run doesn't exist")).toBeTruthy();
+  });
+});
+
+const slip = (period: string, over: Record<string, unknown> = {}) => ({
+  lineId: `p-${period}`,
+  period,
+  payDate: `${period}-28`,
+  gross: "100000.00",
+  deductions: "15200.00",
+  net: "84800.00",
+  tds: "12000.00",
+  held: false,
+  ...over,
+});
+
+describe("MyPayroll", () => {
+  it("shows the latest net pay, tax this year, the trend and every payslip", async () => {
+    const { api: client } = routedApi(() => [200, { data: [slip("2026-11"), slip("2026-10", { net: "109800.00" }), slip("2026-03")] }]);
+    const { container } = render(<MyPayroll api={client} />);
+    expect(await screen.findByText("November 2026 · net pay")).toBeTruthy();
+    expect((screen.getByRole("link", { name: "View payslip" })).getAttribute("href")).toBe("/me/payroll/p-2026-11");
+    expect(screen.getByText("Tax year 2026–27")).toBeTruthy();
+    expect(screen.getByText("₹24,000")).toBeTruthy();
+    expect(screen.getByText(/over 2 months/)).toBeTruthy();
+    expect(within(screen.getByRole("list", { name: "Net pay by month" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.getByRole("link", { name: "March 2026" })).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("marks a held salary", async () => {
+    const { api: client } = routedApi(() => [200, { data: [slip("2026-11", { held: true })] }]);
+    render(<MyPayroll api={client} />);
+    expect(await screen.findByText("On hold: not paid to your bank. Ask payroll why.")).toBeTruthy();
+  });
+
+  it("explains an account without an employee record, and an empty history", async () => {
+    const { unmount } = render(<MyPayroll api={routedApi(() => [409, { code: "no_employee_record" }]).api} />);
+    expect(await screen.findByText("No payslips for this account")).toBeTruthy();
+    unmount();
+    render(<MyPayroll api={routedApi(() => [200, { data: [] }]).api} />);
+    expect(await screen.findByText("No payslips yet")).toBeTruthy();
+  });
+});
+
+describe("MyPayslip", () => {
+  it("shows every earning and deduction, and prints", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => {});
+    const { api: client } = routedApi(() => [
+      200,
+      {
+        lineId: "p1",
+        period: "2026-11",
+        payDate: "2026-11-30",
+        employee: asha,
+        branch: "Head office",
+        periodDays: 30,
+        paidDays: 28,
+        lopDays: 2,
+        gross: "98333.00",
+        deductions: "3200.00",
+        net: "95133.00",
+        tds: "0.00",
+        held: false,
+        taxable: "98333.00",
+        projectedTaxable: "1180000.00",
+        items: [
+          { componentId: "c1", code: "BASIC", name: "Basic", kind: "earning", value: "40000.00" },
+          { componentId: null, code: "PT", name: "Professional tax", kind: "deduction", value: "200.00" },
+        ],
+        employer: { epf: "917.00", eps: "2083.00", edli: "125.00", esi: "0.00", lwf: "0.00" },
+      },
+    ]);
+    const { container } = render(<MyPayslip api={client} lineId="p1" organization="Acube Technologies" />);
+    expect(await screen.findByRole("heading", { name: "Payslip for November 2026" })).toBeTruthy();
+    expect(screen.getByText("28 of 30 (2 loss of pay)")).toBeTruthy();
+    expect(screen.getByRole("rowheader", { name: "Professional tax" })).toBeTruthy();
+    expect(screen.getByText("₹95,133")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+    await userEvent.click(screen.getByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalled();
+  });
+
+  it("says when the payslip is not the caller's or not paid yet", async () => {
+    render(<MyPayslip api={routedApi(() => [404]).api} lineId="p9" organization="Acube" />);
+    expect(await screen.findByText("Payslip not found")).toBeTruthy();
+  });
+});

@@ -60,7 +60,9 @@ Status:
 | Roles | `/admin/users` | Partly | Role editor not built (E8) |
 | Settings | `/admin/settings` | Built | 15-01 partly ready |
 | Companies, SuperAdmin | — | Not built | Platform administration screens |
-| Payroll, PayrollSettings, Salary, Payslips, PayrollReports, Statutory, Declarations, ProofVerification | — | Not built | Payroll and the statutory engine |
+| Payroll | `/payroll`, `/payroll/runs/[runId]` | Built | Runs and the run page (IMP-081); register, off-cycle, journal and bank advice not built (KL-101) |
+| Payslips | `/me/payroll`, `/me/payroll/[lineId]` | Built | Employee payroll page and payslip (IMP-081); no PDF, advances or declarations (KL-101) |
+| PayrollSettings, Salary, PayrollReports, Statutory, Declarations, ProofVerification | — | Not built | API for settings and salaries exists (IMP-078); screens next |
 | Loans | — | Not built | Loans and advances |
 | Onboarding, Exits | — | Not built | Employee lifecycle |
 | Reimbursements, Tickets, Announcements, Handbook, Learning, Appraisals, Integrations | — | Not built | Outside the module list of the 2026-12-12 directive, except Handbook (policies) |

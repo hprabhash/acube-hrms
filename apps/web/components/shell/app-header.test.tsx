@@ -163,7 +163,8 @@ describe("search palette", () => {
     const u = userEvent.setup();
     renderHeader();
     await u.keyboard("{Control>}k{/Control}");
-    await u.type(screen.getByRole("combobox"), "payroll");
+    // "payroll" was the unmatched word until the Payroll page joined the menu (IMP-081).
+    await u.type(screen.getByRole("combobox"), "zebra crossing");
     expect(screen.getByRole("status").textContent).toMatch(/No pages or actions match/);
   });
 

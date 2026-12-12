@@ -1,0 +1,37 @@
+"use client";
+// Client entry points for payroll; each gets the session's CSRF token.
+import { useMemo } from "react";
+import { createApiClient } from "@acube/api-client";
+import { MyPayroll, MyPayslip } from "./payslips";
+import { PayrollRunPage } from "./run";
+import { PayrollRuns } from "./runs";
+
+function useApi(csrfToken?: string) {
+  return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
+}
+
+export function PayrollRunsScreen({ csrfToken, canManage, today }: { csrfToken: string; canManage: boolean; today: string }) {
+  return <PayrollRuns api={useApi(csrfToken)} canManage={canManage} today={today} />;
+}
+
+export function PayrollRunScreen({
+  csrfToken,
+  runId,
+  canManage,
+  canApprove,
+}: {
+  csrfToken: string;
+  runId: string;
+  canManage: boolean;
+  canApprove: boolean;
+}) {
+  return <PayrollRunPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} />;
+}
+
+export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyPayroll api={useApi(csrfToken)} />;
+}
+
+export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId: string; organization: string }) {
+  return <MyPayslip api={useApi(csrfToken)} lineId={lineId} organization={organization} />;
+}

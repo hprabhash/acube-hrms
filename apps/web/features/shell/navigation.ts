@@ -1,8 +1,8 @@
 // The sidebar menu (navigation-flows.md §4, candidate r1; icons from
 // 04-components/nav-icons.csv). Only modules that are approved and in the
-// contract are listed (IMP-042). Reserved modules (work from home, payroll,
-// assets, claims, reports and the rest) are absent until
-// their business rules are approved. Platform administration is a separate
+// contract are listed (IMP-042). Reserved modules (work from home, claims, the
+// help desk and the rest) are absent until their business rules are approved;
+// payroll joined on provisional rules on 2026-12-12 (IMP-081). Platform administration is a separate
 // zone with its own shell.
 //
 // The menu is a convenience, never authorization: the API checks every call.
@@ -32,7 +32,9 @@ export type IconName =
   | "RefreshCw"
   | "ChartColumn"
   | "Gauge"
-  | "CalendarRange";
+  | "CalendarRange"
+  | "FileText"
+  | "IndianRupee";
 
 export interface MenuItem {
   id: string;
@@ -103,6 +105,12 @@ export const MENU: MenuSection[] = [
         label: "My profile",
         href: "/me/profile",
         icon: "CircleUser",
+      },
+      {
+        id: "my-payroll",
+        label: "Payroll",
+        href: "/me/payroll",
+        icon: "FileText",
       },
       {
         id: "my-assets",
@@ -202,6 +210,19 @@ export const MENU: MenuSection[] = [
     ],
   },
   {
+    id: "payroll",
+    label: "Payroll",
+    items: [
+      {
+        id: "payroll-runs",
+        label: "Payroll runs",
+        href: "/payroll",
+        icon: "IndianRupee",
+        anyOf: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve"],
+      },
+    ],
+  },
+  {
     id: "operations",
     label: "Operations",
     items: [
@@ -294,6 +315,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/reports",
   "/hr",
   "/team/leave",
+  "/me/payroll",
+  "/payroll",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

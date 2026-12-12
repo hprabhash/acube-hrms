@@ -1530,3 +1530,29 @@ The monthly run of PAY-005 and WF-19: open a month, record its inputs, compute, 
 3. **A held salary still shows**, marked held. It was computed and taxed.
 4. **No PDF yet.** The design protects the PDF with the PAN as its password. That needs the privacy review of NFP-06 and a PAN field. The web view can be printed instead (KL-101).
 5. `payslips` left the reserved path segments in `check-contract.mjs`.
+
+## IMP-081: payroll screens (2026-12-12); PROVISIONAL under the owner's payroll decision
+
+The payroll run screens and the employee's payroll page, against `Payroll.dc.html` and `Payslips.dc.html`. Code is in `apps/web/features/payroll`. The routes are `/payroll`, `/payroll/runs/[runId]`, `/me/payroll` and `/me/payroll/[lineId]`.
+
+1. **Menu.**
+   - A Payroll section with "Payroll runs", for any of the three run codes.
+   - Under My records, "Payroll" for everyone. Accounts without an employee record see an explanation, not an error.
+   - `/payroll` and `/me/payroll` left the reserved-route test, because the owner unblocked payroll.
+2. **The run page** follows the export: a header with the month's lock chip, metadata and actions, the six steps, four totals, and the tabs Review, Employees, This month's changes and Statutory.
+3. **Only real operations are drawn.**
+   - Shown: Compute (or Compute again), Approve and lock, and Mark paid.
+   - Not drawn: Register, Off-cycle, Journal and Bank advice, because they are not built (KL-101). There is no dead button.
+   - Approve is disabled, with the reason shown, for whoever computed the run (X-35) and while problems remain. The API refuses either way.
+4. **This month's changes.**
+   - One-time pay, loss of pay and holds replace the export's Variable pay, Arrears, On hold and Variance tabs. Arrears and variance are not computed (KL-101).
+   - Employees are chosen from the run's computed lines, so no directory permission is needed. A run is computed once before its changes are recorded.
+5. **Statutory due dates** are shown as the provisional defaults they are.
+6. **The employee's payroll page** shows:
+   - the latest net pay and its pay date (or "on hold");
+   - take-home, deductions and gross;
+   - TDS deducted in the tax year;
+   - a net pay trend for the tax year;
+   - every payslip.
+
+   The page adds up TDS from amounts the API already computed, in paise, for display only. A payslip prints with the browser. There is no PDF (KL-101).
