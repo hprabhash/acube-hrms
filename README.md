@@ -56,11 +56,7 @@ Start development:
 pnpm dev
 ```
 
-Try the finished screens against the real API, with synthetic data that is dropped on exit ([docs/development/LOCAL_DEMO.md](docs/development/LOCAL_DEMO.md)):
-
-```sh
-pnpm demo
-```
+To try the finished screens in a browser, see [Test it by hand](#test-it-by-hand) below.
 
 Build:
 
@@ -76,6 +72,45 @@ pnpm check-types
 ```
 
 Run tests using the scripts provided by each application and package.
+
+## Test it by hand
+
+The local demo runs the real Go API and the web app on your machine, with synthetic data only. It is for manual testing, not for production or real employee data.
+
+On Windows, run these in **Git Bash**, from the repository root. In PowerShell, `bash` is the WSL shell and the database scripts fail.
+
+1. Start the local PostgreSQL (first-time setup is in [docs/development/LOCAL_DATABASE.md](docs/development/LOCAL_DATABASE.md)):
+
+   ```sh
+   db/scripts/local-db.sh start
+   ```
+
+2. Build the database template the demo copies. Repeat this after any migration change:
+
+   ```sh
+   db/scripts/go-test-template.sh
+   ```
+
+3. Install dependencies, once:
+
+   ```sh
+   pnpm install
+   ```
+
+4. Start the demo. The first start takes about a minute to build:
+
+   ```sh
+   pnpm demo
+   ```
+
+5. When the banner appears, open <http://localhost:3000> in **Chrome or Edge**.
+6. Sign in as `asha@tenant-a.example` with the password `Correct-Horse-Battery-9`. The other demo accounts are listed in the demo guide.
+7. Press **Ctrl+C** in the terminal to stop. The demo then drops its database, so the next run starts fresh.
+
+What to do next:
+
+- [docs/development/LOCAL_DEMO.md](docs/development/LOCAL_DEMO.md): the demo accounts, what you can try in each module, and what to do if something goes wrong.
+- [docs/testing/MANUAL_TEST_CHECKLIST.md](docs/testing/MANUAL_TEST_CHECKLIST.md): the steps to test, each with its expected result.
 
 ## Architecture Principles
 
