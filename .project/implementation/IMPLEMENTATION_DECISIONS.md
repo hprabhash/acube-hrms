@@ -1580,3 +1580,18 @@ Findings: no leak. One ordering note, not a leak: asset assign and return valida
 NFR-002 names 390, 768 and 1280+ px. The everyday Playwright run covers 1440, 834 and 390 px in light and dark. `apps/web/playwright.breakpoints.config.ts` reuses that configuration and runs every mock journey at 768 px (touch) and 1280 px, light and dark: `pnpm exec playwright test -c playwright.breakpoints.config.ts`. It is a separate run, so the everyday gate does not grow by two thirds. Its screenshots (`w768-*`, `w1280-*`) are reviewed but kept out of git (`.gitignore`), so the evidence folders do not double.
 
 Result: 258 passed and 6 skipped (the tests that only apply at other widths). Each journey's checks ran: no horizontal page overflow, no axe violations, no console errors. A by-eye review of the payroll review, timesheet, employee directory and salary screenshots found no layout fault; wide tables scroll inside their own region, as designed.
+
+## IMP-085: system pages, 403, 404 and 500 (ADM-003), 2026-12-12
+
+The design's SystemPages.dc.html shows each state on one stage: a glow in the state's tone, an icon tile with the status code, a kicker, a title, plain words, the ways out and a foot line. `components/app/system-state.tsx` draws it.
+
+1. **403.** `NoAccess`, used by every page a person may not open, now draws the stage: "No access", "You don't have access to …", who can help, and "Go to your dashboard". It keeps `role="alert"` and its title words, so the existing tests still hold.
+2. **404.** A signed-in user's unknown URL renders inside the shell (`app/(app)/[...missing]/page.tsx` calls `notFound()`; `app/(app)/not-found.tsx`), with HTTP 404, the requested path and the search hint. A signed-out visitor goes to sign-in first, as for every signed-in page, so the answer does not say which pages exist. Without a session cookie no API call is made. `app/not-found.tsx` covers the rest.
+3. **500.** `app/(app)/error.tsx` keeps the shell; `app/error.tsx` covers the signed-out pages; `app/global-error.tsx` brings its own document. They show only the error's digest as the error ID, never its message, and offer Try again (`retry`) and the dashboard.
+4. **Left out, not faked:**
+   - The design's "Request access", "Report a broken link" and "Contact support" open the help desk, which is not built.
+   - Its "Our team has been alerted automatically" and "Your data is safe" claim more than the app does. The words say to tell the administrator and give the error ID.
+   - 503 maintenance and offline wait for a maintenance mode and offline saving, which do not exist. 401 is the existing redirect to sign-in. The expired-link and locked states are already in the sign-in and activation pages.
+5. **Dark theme.** The code badge's white text failed contrast on the dark theme's lighter tones; it now uses the card colour (white in light, dark in dark). This is an accessibility correction to the design (IMP-074 rule).
+
+Review: Codex could not run (CLAUDE_ENV_FILE set-up too long for the Windows shell). The fallback Claude review found nothing high. Fixed: the overclaiming copy (test first) and a stale comment. Checked, no change: unknown URLs make no API call without a session cookie. Kept: `role="alert"` on the 403, as before.

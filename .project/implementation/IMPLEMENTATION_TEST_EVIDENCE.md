@@ -857,3 +857,12 @@ P09 review fixes (CX-P09-3):
 | --- | --- | --- |
 | Mock journeys at 768 and 1280 px, light and dark | `pnpm exec playwright test -c playwright.breakpoints.config.ts --workers=2` (production build, mock API) | 258 passed, 6 skipped, 19.3 min |
 | Screenshot review | by eye: payroll review and salaries, timesheet, employee directory | no layout fault |
+
+## System pages (IMP-085, ADM-003), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Component tests, written first | `pnpm exec vitest run features/system` | RED (module missing), then 6 passed. The copy fix was RED first too |
+| Browser, 6 projects | `pnpm exec playwright test e2e/system-pages.spec.ts` | RED on the old build (3 failed), then 18 passed after fixing the page title and the dark-theme badge contrast |
+| Whole web suite | `pnpm exec vitest run`; `tsc --noEmit`; `pnpm lint` | 502 passed; clean; clean |
+| Full mock browser suite after the NoAccess change | `pnpm exec playwright test --workers=2` | Not completed: stopped by the host for low memory. The pages that show NoAccess have their own no-access specs, not re-run since; to re-run |

@@ -4,7 +4,8 @@
 // and a form dialog. Every module page builds from these, so they behave the same.
 import { useId, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { CircleAlert, Inbox, Loader2 } from "lucide-react";
+import { CircleAlert, Inbox, Loader2, Lock } from "lucide-react";
+import { SystemState } from "@/components/app/system-state";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -246,14 +247,25 @@ export function FormDialog({
   );
 }
 
-/** The page a signed-in user sees without the permission a page needs. */
+/** The 403 state of SystemPages.dc.html, inside a page whose header is already shown. */
 export function NoAccess({ what }: { what: string }) {
   return (
-    <div role="alert" className={cn(cardClass, "grid justify-items-center gap-2 px-6 py-12 text-center")}>
-      <CircleAlert aria-hidden="true" className="size-8 text-ac-muted" />
-      <p className="text-[15px] font-semibold text-ac-fg">You don&apos;t have access to {what}</p>
-      <p className="max-w-[420px] text-[13px] text-ac-muted">Ask your organisation administrator if you need it.</p>
-    </div>
+    <SystemState
+      role="alert"
+      tone="warn"
+      code="403"
+      icon={Lock}
+      kicker="No access"
+      title={`You don't have access to ${what}`}
+      level={2}
+      actions={
+        <Link href="/" className={primaryClass}>
+          Go to your dashboard
+        </Link>
+      }
+    >
+      <p>If you need it for your work, ask your organisation administrator for access.</p>
+    </SystemState>
   );
 }
 

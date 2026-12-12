@@ -133,7 +133,7 @@ RPT-003,RPT,Salary data restriction,Proposed,"Implemented, tested","Payroll sett
 RPT-004,RPT,Export limits,Proposed,"Partly implemented","CSV of one report table, built in the browser; periods at most 366 days",S14 IMP-070,reports.test; TestMovement,"No server export, audit or rate limit yet (KL-96)"
 ADM-001,ADM,Integrations page,Proposed,Not started,,,,
 ADM-002,ADM,First-release integrations,Blocked,Blocked (business rules),,,,
-ADM-003,ADM,System pages,Proposed,"Partly implemented, tested",Per-screen empty/error/no-permission states only,IMP-059 #8,real-api/organisation.spec.ts 'a user without organisation permissions is told so'; employees.test 'shows not found...',Evidence sweep 2026-12-12 (RETROSPECTIVE_BASELINE_2026-12-12.md); gaps: No not-found/error/403/503/offline pages in apps/web/app
+ADM-003,ADM,System pages,Proposed,"Partly implemented, tested","403 stage (NoAccess), 404 in and outside the shell, 500 error pages",IMP-085,features/system/system-pages.test.tsx; e2e/system-pages.spec.ts; per-module no-access specs,"503 maintenance and offline not built (no maintenance mode or offline saving); help-desk buttons wait for the help desk"
 ADM-004,ADM,Security settings,Proposed,"Partly implemented, tested","Lockout, idle/absolute timeouts, password length, trusted devices within BR-SEC-001 limits; audited",IMP-059 #7,"TestOrganizationSettings (out-of-range 422, audit row); settings-form.test.tsx; real-api/organisation.spec.ts",Evidence sweep 2026-12-12 (RETROSPECTIVE_BASELINE_2026-12-12.md); gaps: No IP allow-list; two-step policy not configurable
 ADM-005,ADM,Compliance claims on screens,Blocked,Blocked (business rules),,,,
 HELP-001,HELP,Help desk,Proposed,Not started,,,,
