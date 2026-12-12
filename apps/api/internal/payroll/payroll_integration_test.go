@@ -214,3 +214,69 @@ func TestNoSelfSalary(t *testing.T) {
 		t.Fatalf("a salary was recorded: %d", n)
 	}
 }
+
+// IMP-082 (matrix "Employee records V b (payroll fields)"): payroll reads every employee of
+// its own company with the salary in force, and nothing more; others read none; the read is
+// audited; no amount is logged.
+func TestPayrollEmployees(t *testing.T) {
+	e, pay, hr, fin, other, a := setup(t)
+	ids := components(t, e, pay)
+	st := apitest.JSON[structure](t, e.Do(http.MethodPost, "/api/v1/payroll/salary-structures", pay, standard(ids)), 201)
+	old := map[string]any{"effectiveFrom": "2026-01-05", "annualCtc": "960000.00", "structureId": st.ID, "reason": "Joining"}
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/salaries", hr, old), 201, "an old revision")
+	now := map[string]any{"effectiveFrom": "2026-04-01", "annualCtc": "1200000.00", "structureId": st.ID, "reason": "Annual revision"}
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/salaries", hr, now), 201, "the revision in force")
+	// Two more people with no salary, one exited, named to sort before and after Asha.
+	e.Exec(`INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date, status, exit_date) VALUES
+		('00000000-0000-7000-8000-0000000e0e01', $1, 'ATS-000201', 'Aaron', 'Zachariah', '2025-01-06', 'exited', '2026-06-30'),
+		('00000000-0000-7000-8000-0000000e0e02', $1, 'ATS-000202', 'Zara', 'Bhatt', '2025-01-06', 'active', NULL)`, apitest.TenantA)
+	later := map[string]any{"effectiveFrom": "2099-04-01", "annualCtc": "9900000.00", "structureId": st.ID, "reason": "Far future"}
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/salaries", hr, later), 201, "a future revision")
+
+	type person struct {
+		ID, Code, Name, Status, JoiningDate string
+		Branch, ExitDate                    *string
+		Salary                              *struct {
+			EffectiveFrom, AnnualCtc, MonthlyCtc string
+			Structure                            struct{ Name string }
+		}
+	}
+	for _, who := range []apitest.Session{pay, hr, fin} {
+		got := apitest.JSON[list[person]](t, e.Do(http.MethodGet, "/api/v1/payroll/employees", who, nil), 200)
+		want := e.Count(`SELECT count(*) FROM employees WHERE tenant_id = $1`, apitest.TenantA)
+		if len(got.Data) != want || want < 2 {
+			t.Fatalf("employees: got %d, tenant A has %d", len(got.Data), want)
+		}
+		var found bool
+		for i, p := range got.Data {
+			if i > 0 && strings.ToLower(got.Data[i-1].Name) > strings.ToLower(p.Name) {
+				t.Fatalf("not by name: %q before %q", got.Data[i-1].Name, p.Name)
+			}
+			if p.ID != asha {
+				if p.Salary != nil {
+					t.Fatalf("%s has a salary nobody recorded: %+v", p.Code, p.Salary)
+				}
+				continue
+			}
+			found = true
+			if p.Salary == nil || p.Salary.EffectiveFrom != "2026-04-01" || p.Salary.AnnualCtc != "1200000.00" ||
+				p.Salary.MonthlyCtc != "100000.00" || p.Salary.Structure.Name != "Standard" || p.JoiningDate == "" || p.Status == "" {
+				t.Fatalf("Asha: %+v %+v", p, p.Salary)
+			}
+		}
+		if !found {
+			t.Fatal("Asha is missing")
+		}
+	}
+	if n := e.Count(`SELECT count(*) FROM employees WHERE tenant_id = $1`, apitest.TenantB); n == 0 {
+		t.Fatal("tenant B has no employees, so isolation is untested")
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/employees", other, nil), 403, "others read none")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/employees", a, nil), 403, "nor does an employee")
+	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'employee_salary.viewed' AND entity_type = 'payroll_employees'`); n != 3 {
+		t.Fatalf("list reads audited: %d", n)
+	}
+	if logs := e.Logs(); strings.Contains(logs, "1200000") || strings.Contains(logs, "9900000") {
+		t.Fatal("a salary amount reached the logs (SEC-005)")
+	}
+}

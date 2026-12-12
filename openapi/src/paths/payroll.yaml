@@ -1058,3 +1058,41 @@ me-payslip:
             example: *payslip
       "404": *r404
       "409": *r409
+# ---- Payroll people (IMP-082) ----
+employees:
+  get:
+    operationId: listPayrollEmployees
+    tags: [Payroll]
+    summary: Employees with their salary
+    description: >-
+      Every employee with the payroll fields only (code, name, status, branch, joining and exit
+      dates, and the salary revision in force), so payroll can record salaries without the
+      employee-records permission. Reading it is audited (employee_salary.viewed).
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee_salary.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: Employees.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollEmployeeList"
+            example:
+              data:
+                - id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                  status: active
+                  branch: Head office A
+                  joiningDate: "2024-06-03"
+                  exitDate: null
+                  salary:
+                    id: 00000000-0000-7000-8000-000000000e40
+                    effectiveFrom: "2026-04-01"
+                    annualCtc: "1200000.00"
+                    monthlyCtc: "100000.00"
+                    structure: { id: 00000000-0000-7000-8000-000000000e30, name: Standard }

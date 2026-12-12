@@ -10640,6 +10640,78 @@
     }
    }
   },
+  "/payroll/employees": {
+   "get": {
+    "operationId": "listPayrollEmployees",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Employees with their salary",
+    "description": "Every employee with the payroll fields only (code, name, status, branch, joining and exit dates, and the salary revision in force), so payroll can record salaries without the employee-records permission. Reading it is audited (employee_salary.viewed).",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee_salary.viewed",
+    "responses": {
+     "200": {
+      "description": "Employees.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollEmployeeList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a5",
+           "code": "ATS-000001",
+           "name": "Asha A",
+           "status": "active",
+           "branch": "Head office A",
+           "joiningDate": "2024-06-03",
+           "exitDate": null,
+           "salary": {
+            "id": "00000000-0000-7000-8000-000000000e40",
+            "effectiveFrom": "2026-04-01",
+            "annualCtc": "1200000.00",
+            "monthlyCtc": "100000.00",
+            "structure": {
+             "id": "00000000-0000-7000-8000-000000000e30",
+             "name": "Standard"
+            }
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/runs": {
    "get": {
     "operationId": "listPayrollRuns",
@@ -21716,6 +21788,123 @@
         "$ref": "#/components/schemas/Rupees"
        }
       }
+     }
+    }
+   },
+   "PayrollEmployee": {
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name",
+     "status",
+     "branch",
+     "joiningDate",
+     "exitDate",
+     "salary"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "probation",
+       "active",
+       "on_notice",
+       "exited"
+      ]
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The branch of the position in force today."
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "exitDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "salary": {
+      "description": "The revision in force today, or the next one when none is in force yet; null when none is recorded.",
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "required": [
+         "id",
+         "effectiveFrom",
+         "annualCtc",
+         "monthlyCtc",
+         "structure"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "format": "uuid"
+         },
+         "effectiveFrom": {
+          "type": "string",
+          "format": "date"
+         },
+         "annualCtc": {
+          "$ref": "#/components/schemas/Rupees"
+         },
+         "monthlyCtc": {
+          "$ref": "#/components/schemas/Rupees"
+         },
+         "structure": {
+          "type": "object",
+          "required": [
+           "id",
+           "name"
+          ],
+          "properties": {
+           "id": {
+            "type": "string",
+            "format": "uuid"
+           },
+           "name": {
+            "type": "string"
+           }
+          }
+         }
+        }
+       }
+      ]
+     }
+    }
+   },
+   "PayrollEmployeeList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayrollEmployee"
+      },
+      "description": "Every employee of the company, by name."
      }
     }
    },

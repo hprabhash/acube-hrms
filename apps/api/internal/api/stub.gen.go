@@ -488,6 +488,10 @@ func (Unserved) ReplaceSalaryComponent(context.Context, ReplaceSalaryComponentRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListPayrollRuns(context.Context, ListPayrollRunsRequestObject) (ListPayrollRunsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

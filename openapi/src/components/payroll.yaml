@@ -767,3 +767,62 @@ Payslip:
           $ref: "#/Rupees"
         lwf:
           $ref: "#/Rupees"
+# ---- Payroll people (IMP-082): the matrix's "Employee records V b (payroll fields)" ----
+PayrollEmployee:
+  type: object
+  required: [id, code, name, status, branch, joiningDate, exitDate, salary]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
+    status:
+      type: string
+      enum: [probation, active, on_notice, exited]
+    branch:
+      type: [string, "null"]
+      description: The branch of the position in force today.
+    joiningDate:
+      type: string
+      format: date
+    exitDate:
+      type: [string, "null"]
+      format: date
+    salary:
+      description: The revision in force today, or the next one when none is in force yet; null when none is recorded.
+      oneOf:
+        - type: "null"
+        - type: object
+          required: [id, effectiveFrom, annualCtc, monthlyCtc, structure]
+          properties:
+            id:
+              type: string
+              format: uuid
+            effectiveFrom:
+              type: string
+              format: date
+            annualCtc:
+              $ref: "#/Rupees"
+            monthlyCtc:
+              $ref: "#/Rupees"
+            structure:
+              type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                name:
+                  type: string
+PayrollEmployeeList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PayrollEmployee"
+      description: Every employee of the company, by name.

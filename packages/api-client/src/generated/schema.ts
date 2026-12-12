@@ -2108,6 +2108,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/employees": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Employees with their salary
+         * @description Every employee with the payroll fields only (code, name, status, branch, joining and exit dates, and the salary revision in force), so payroll can record salaries without the employee-records permission. Reading it is audited (employee_salary.viewed).
+         */
+        readonly get: operations["listPayrollEmployees"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs": {
         readonly parameters: {
             readonly query?: never;
@@ -4250,6 +4270,38 @@ export type components = {
          * @enum {string}
          */
         readonly PayableDaysBasis: "calendar" | "fixed_26" | "fixed_30";
+        readonly PayrollEmployee: {
+            /** @description The branch of the position in force today. */
+            readonly branch: string | null;
+            readonly code: string;
+            /** Format: date */
+            readonly exitDate: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly name: string;
+            /** @description The revision in force today, or the next one when none is in force yet; null when none is recorded. */
+            readonly salary: null | {
+                readonly annualCtc: components["schemas"]["Rupees"];
+                /** Format: date */
+                readonly effectiveFrom: string;
+                /** Format: uuid */
+                readonly id: string;
+                readonly monthlyCtc: components["schemas"]["Rupees"];
+                readonly structure: {
+                    /** Format: uuid */
+                    readonly id: string;
+                    readonly name: string;
+                };
+            };
+            /** @enum {string} */
+            readonly status: "probation" | "active" | "on_notice" | "exited";
+        };
+        readonly PayrollEmployeeList: {
+            /** @description Every employee of the company, by name. */
+            readonly data: readonly components["schemas"]["PayrollEmployee"][];
+        };
         readonly PayrollRun: {
             /** Format: date-time */
             readonly approvedAt: string | null;
@@ -11669,6 +11721,56 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollEmployees: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Employees. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a5",
+                     *           "code": "ATS-000001",
+                     *           "name": "Asha A",
+                     *           "status": "active",
+                     *           "branch": "Head office A",
+                     *           "joiningDate": "2024-06-03",
+                     *           "exitDate": null,
+                     *           "salary": {
+                     *             "id": "00000000-0000-7000-8000-000000000e40",
+                     *             "effectiveFrom": "2026-04-01",
+                     *             "annualCtc": "1200000.00",
+                     *             "monthlyCtc": "100000.00",
+                     *             "structure": {
+                     *               "id": "00000000-0000-7000-8000-000000000e30",
+                     *               "name": "Standard"
+                     *             }
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollEmployeeList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
