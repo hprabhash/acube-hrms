@@ -5,6 +5,8 @@ import { createApiClient } from "@acube/api-client";
 import { MyPayroll, MyPayslip } from "./payslips";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
+import { SalaryStructures } from "./salary";
+import { PayrollSettings } from "./settings";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
@@ -34,4 +36,11 @@ export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {
 
 export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId: string; organization: string }) {
   return <MyPayslip api={useApi(csrfToken)} lineId={lineId} organization={organization} />;
+}
+export function PayrollSettingsScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
+  return <PayrollSettings api={useApi(csrfToken)} canManage={canManage} />;
+}
+
+export function SalaryStructuresScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
+  return <SalaryStructures api={useApi(csrfToken)} canManage={canManage} />;
 }

@@ -34,7 +34,9 @@ export type IconName =
   | "Gauge"
   | "CalendarRange"
   | "FileText"
-  | "IndianRupee";
+  | "IndianRupee"
+  | "Layers"
+  | "Scale";
 
 export interface MenuItem {
   id: string;
@@ -220,6 +222,20 @@ export const MENU: MenuSection[] = [
         icon: "IndianRupee",
         anyOf: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve"],
       },
+      {
+        id: "salary-structures",
+        label: "Salary structures",
+        href: "/payroll/salary",
+        icon: "Layers",
+        anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.settings.manage"],
+      },
+      {
+        id: "payroll-settings",
+        label: "Payroll settings",
+        href: "/payroll/settings",
+        icon: "Scale",
+        anyOf: ["payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage"],
+      },
     ],
   },
   {
@@ -317,6 +333,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/team/leave",
   "/me/payroll",
   "/payroll",
+  "/payroll/salary",
+  "/payroll/settings",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

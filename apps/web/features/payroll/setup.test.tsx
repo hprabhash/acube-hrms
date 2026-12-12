@@ -1,0 +1,320 @@
+// Payroll setup (PAY-003, PAY-004, PAY-007; PayrollSettings.dc.html, Salary.dc.html; IMP-082),
+// written before the screens: settings with provisional defaults, salary components,
+// structures with a CTC preview, and each employee's salary with revisions.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi, type Call } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { PayrollSettings } from "./settings";
+import { SalaryStructures } from "./salary";
+
+const defaults = {
+  payDay: 1,
+  payableDaysBasis: "calendar",
+  pfEnabled: false,
+  esiEnabled: false,
+  ptCode: null,
+  lwfState: null,
+  defaultRegime: "new",
+  updatedAt: null,
+};
+const basic = { id: "c1", code: "BASIC", name: "Basic", kind: "earning", wageClass: "wages", taxable: true, active: true };
+const hra = { id: "c2", code: "HRA", name: "House rent allowance", kind: "earning", wageClass: "excluded", taxable: true, active: true };
+const special = { id: "c3", code: "SPECIAL", name: "Special allowance", kind: "earning", wageClass: "excluded", taxable: true, active: true };
+const canteen = { id: "c4", code: "CANTEEN", name: "Canteen", kind: "deduction", wageClass: "none", taxable: false, active: false };
+
+function settingsApi(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
+  return routedApi((c) => {
+    const o = over(c);
+    if (o) return o;
+    if (c.url === "/payroll/settings") return [200, defaults];
+    if (c.url === "/payroll/components") return [200, { data: [basic, hra, canteen] }];
+    return [404];
+  });
+}
+
+describe("PayrollSettings", () => {
+  it("says the defaults are provisional until saved, and saves every setting", async () => {
+    const { api, calls } = settingsApi((c) => (c.method === "PUT" ? [200, { ...defaults, payDay: 28, updatedAt: "2026-12-12T08:00:00Z" }] : undefined));
+    const { container } = render(<PayrollSettings api={api} canManage />);
+    expect(await screen.findByText(/provisional defaults/i)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole("radio", { name: "Fixed 26 days" }));
+    await userEvent.selectOptions(screen.getByLabelText("Pay day"), "28");
+    await userEvent.click(screen.getByRole("checkbox", { name: /provident fund/i }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /ESI/ }));
+    await userEvent.selectOptions(screen.getByLabelText("Professional tax"), "KA");
+    await userEvent.selectOptions(screen.getByLabelText("Labour Welfare Fund"), "KA");
+    await userEvent.click(screen.getByRole("radio", { name: "Old regime" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save settings" }));
+    expect(calls.find((c) => c.method === "PUT")?.body).toEqual({
+      payDay: 28,
+      payableDaysBasis: "fixed_26",
+      pfEnabled: true,
+      esiEnabled: true,
+      ptCode: "KA",
+      lwfState: "KA",
+      defaultRegime: "old",
+    });
+    expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
+  });
+
+  it("lists components and adds one, refusing a code in use", async () => {
+    const { api, calls } = settingsApi((c) =>
+      c.method === "POST" && c.url === "/payroll/components" ? [409, { code: "code_taken" }] : undefined,
+    );
+    render(<PayrollSettings api={api} canManage />);
+    const table = await screen.findByRole("table", { name: "Salary components" });
+    expect(within(table).getByRole("cell", { name: "House rent allowance" })).toBeTruthy();
+    expect(within(table).getByText("Inactive")).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Add component" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a salary component" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add component" }));
+    expect(within(dialog).getByText("Give a code of capital letters and digits, up to 20.")).toBeTruthy();
+    expect(within(dialog).getByText("Give the component a name.")).toBeTruthy();
+    await userEvent.type(within(dialog).getByLabelText("Code"), "HRA");
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Housing");
+    await userEvent.selectOptions(within(dialog).getByLabelText("PF wages"), "excluded");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add component" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      code: "HRA",
+      name: "Housing",
+      kind: "earning",
+      wageClass: "excluded",
+      taxable: true,
+    });
+    expect(await within(dialog).findByText("Another component has this code.")).toBeTruthy();
+  });
+
+  it("makes a deduction's wage class none", async () => {
+    const { api, calls } = settingsApi((c) => (c.method === "POST" ? [201, canteen] : undefined));
+    render(<PayrollSettings api={api} canManage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Add component" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Code"), "CANTEEN");
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Canteen");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Kind"), "deduction");
+    expect(within(dialog).queryByLabelText("PF wages")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Taxable" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add component" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ kind: "deduction", wageClass: "none", taxable: false });
+  });
+
+  it("edits a component's name, tax and whether it is active", async () => {
+    const { api, calls } = settingsApi((c) => (c.method === "PUT" && c.url === "/payroll/components/c2" ? [200, { ...hra, active: false }] : undefined));
+    render(<PayrollSettings api={api} canManage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit House rent allowance" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit HRA" });
+    await userEvent.click(within(dialog).getByRole("checkbox", { name: "Active" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(calls.find((c) => c.url === "/payroll/components/c2")?.body).toEqual({ name: "House rent allowance", taxable: true, active: false });
+  });
+
+  it("shows components read-only, and no settings, to someone who may only view salaries", async () => {
+    const { api, calls } = settingsApi();
+    render(<PayrollSettings api={api} canManage={false} />);
+    expect(await screen.findByRole("table", { name: "Salary components" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add component" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save settings" })).toBeNull();
+    expect(calls.some((c) => c.url === "/payroll/settings")).toBe(false);
+  });
+});
+
+const standard = {
+  id: "s1",
+  name: "Standard",
+  description: "Most salaried staff",
+  active: true,
+  lines: [
+    { componentId: "c1", code: "BASIC", name: "Basic", calc: "percent_ctc", value: "40" },
+    { componentId: "c2", code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50" },
+    { componentId: "c3", code: "SPECIAL", name: "Special allowance", calc: "balance", value: null },
+  ],
+};
+const interns = { ...standard, id: "s2", name: "Interns", description: null, active: false, lines: [{ componentId: "c1", code: "BASIC", name: "Basic", calc: "fixed", value: "15000.00" }] };
+const people = [
+  {
+    id: "e1",
+    code: "ATS-000001",
+    name: "Asha A",
+    status: "active",
+    branch: "Head office",
+    joiningDate: "2026-01-05",
+    exitDate: null,
+    salary: { id: "r1", effectiveFrom: "2026-04-01", annualCtc: "1200000.00", monthlyCtc: "100000.00", structure: { id: "s1", name: "Standard" } },
+  },
+  { id: "e2", code: "ATS-000002", name: "Ravi S", status: "probation", branch: null, joiningDate: "2026-11-02", exitDate: null, salary: null },
+];
+
+function salaryApi(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
+  return routedApi((c) => {
+    const o = over(c);
+    if (o) return o;
+    if (c.url === "/payroll/salary-structures" && c.method === "GET") return [200, { data: [standard, interns] }];
+    if (c.url === "/payroll/components") return [200, { data: [basic, hra, special, canteen] }];
+    if (c.url === "/payroll/employees") return [200, { data: people }];
+    return [404];
+  });
+}
+
+describe("SalaryStructures", () => {
+  it("shows a structure's rules and previews a CTC", async () => {
+    const { api, calls } = salaryApi((c) =>
+      c.url === "/payroll/salary-preview"
+        ? [
+            200,
+            {
+              annualCtc: "1200000.00",
+              monthlyCtc: "100000.00",
+              lines: [
+                { componentId: "c1", code: "BASIC", name: "Basic", monthly: "40000.00" },
+                { componentId: "c2", code: "HRA", name: "House rent allowance", monthly: "20000.00" },
+                { componentId: "c3", code: "SPECIAL", name: "Special allowance", monthly: "40000.00" },
+              ],
+            },
+          ]
+        : undefined,
+    );
+    const { container } = render(<SalaryStructures api={api} canManage />);
+    const rules = await screen.findByRole("table", { name: "Standard: components" });
+    expect(within(rules).getByRole("cell", { name: "40% of CTC" })).toBeTruthy();
+    expect(within(rules).getByRole("cell", { name: "50% of Basic" })).toBeTruthy();
+    expect(within(rules).getByRole("cell", { name: "The rest of the CTC" })).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.type(screen.getByLabelText("Annual CTC (₹)"), "1200000");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(calls.find((c) => c.url === "/payroll/salary-preview")?.body).toEqual({ annualCtc: "1200000.00", structureId: "s1" });
+    const preview = await screen.findByRole("table", { name: "Preview for ₹12,00,000 a year" });
+    expect(within(preview).getAllByRole("cell", { name: "₹40,000" })).toHaveLength(2);
+    expect(within(preview).getAllByRole("cell", { name: "₹4,80,000" })).toHaveLength(2);
+    expect(within(preview).getByRole("cell", { name: "₹2,40,000" })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: /Interns/ }));
+    expect(await screen.findByRole("table", { name: "Interns: components" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "₹15,000 a month" })).toBeTruthy();
+  });
+
+  it("explains a CTC the structure can't split", async () => {
+    const { api } = salaryApi((c) => (c.url === "/payroll/salary-preview" ? [422, { errors: [{ pointer: "/annualCtc", code: "over_ctc" }] }] : undefined));
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.type(await screen.findByLabelText("Annual CTC (₹)"), "1000");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText("The structure's fixed amounts come to more than this CTC.")).toBeTruthy();
+  });
+
+  it("adds a structure with its lines, and refuses a percentage of basic without a BASIC line", async () => {
+    const { api, calls } = salaryApi((c) =>
+      c.method === "POST" && c.url === "/payroll/salary-structures" ? [422, { errors: [{ pointer: "/lines", code: "no_basic" }] }] : undefined,
+    );
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.click(await screen.findByRole("button", { name: "New structure" }));
+    const dialog = screen.getByRole("dialog", { name: "New salary structure" });
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Leadership");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Component 1"), "c2");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Rule 1"), "percent_basic");
+    await userEvent.type(within(dialog).getByLabelText("Value 1"), "50");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add line" }));
+    await userEvent.selectOptions(within(dialog).getByLabelText("Component 2"), "c3");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Rule 2"), "balance");
+    expect(within(dialog).queryByLabelText("Value 2")).toBeNull();
+    expect(within(within(dialog).getByLabelText("Component 1")).queryByRole("option", { name: "Canteen" })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save structure" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      name: "Leadership",
+      description: null,
+      active: true,
+      lines: [
+        { componentId: "c2", calc: "percent_basic", value: "50" },
+        { componentId: "c3", calc: "balance", value: null },
+      ],
+    });
+    expect(await within(dialog).findByText("A percentage of basic needs a BASIC line that is not itself a percentage of basic.")).toBeTruthy();
+  });
+
+  it("lets a viewer read structures without previews or changes", async () => {
+    render(<SalaryStructures api={salaryApi().api} canManage={false} />);
+    expect(await screen.findByRole("table", { name: "Standard: components" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New structure" })).toBeNull();
+    expect(screen.queryByLabelText("Annual CTC (₹)")).toBeNull();
+  });
+
+  it("lists employees with the salary in force and records a revision", async () => {
+    const { api, calls } = salaryApi((c) =>
+      c.method === "POST" && c.url === "/employees/e2/salaries"
+        ? [201, { id: "r9", effectiveFrom: "2026-11-02", annualCtc: "600000.00", monthlyCtc: "50000.00", reason: "Joining", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-12-12T08:00:00Z" }]
+        : undefined,
+    );
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    const table = await screen.findByRole("table", { name: "Employees' salaries" });
+    expect(within(table).getByRole("cell", { name: "₹12,00,000" })).toBeTruthy();
+    expect(within(table).getByText("No salary recorded")).toBeTruthy();
+
+    await userEvent.click(within(table).getByRole("button", { name: "Revise the salary of Ravi S" }));
+    const dialog = screen.getByRole("dialog", { name: "Salary revision for Ravi S" });
+    expect((within(dialog).getByLabelText("Effective from") as HTMLInputElement).value).toBe("2026-11-02");
+    expect(within(within(dialog).getByLabelText("Structure")).queryByRole("option", { name: "Interns" })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save revision" }));
+    expect(within(dialog).getByText("Enter the annual CTC in rupees, above zero.")).toBeTruthy();
+    expect(within(dialog).getByText("Say why the salary changes.")).toBeTruthy();
+    await userEvent.type(within(dialog).getByLabelText("Annual CTC (₹)"), "600000");
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), "Joining");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save revision" }));
+    expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+      structureId: "s1",
+      annualCtc: "600000.00",
+      effectiveFrom: "2026-11-02",
+      reason: "Joining",
+    });
+    expect((await screen.findByRole("status")).textContent).toContain("Salary recorded for Ravi S");
+  });
+
+  it("explains refusals of a revision", async () => {
+    const replies: [number, unknown][] = [
+      [409, { code: "revision_exists" }],
+      [422, { errors: [{ pointer: "/effectiveFrom", code: "before_joining" }] }],
+      [403, { code: "forbidden" }],
+    ];
+    const { api } = salaryApi((c) => (c.method === "POST" && c.url === "/employees/e1/salaries" ? replies.shift() : undefined));
+    render(<SalaryStructures api={api} canManage />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Revise the salary of Asha A" }));
+    const dialog = screen.getByRole("dialog");
+    await userEvent.type(within(dialog).getByLabelText("Annual CTC (₹)"), "1300000");
+    await userEvent.type(within(dialog).getByLabelText(/Reason/), "Promotion");
+    const save = within(dialog).getByRole("button", { name: "Save revision" });
+    await userEvent.click(save);
+    expect(await within(dialog).findByText("A revision from this date is already recorded. Choose another date.")).toBeTruthy();
+    await userEvent.click(save);
+    expect(await within(dialog).findByText("The date is on or after their joining date.")).toBeTruthy();
+    await userEvent.click(save);
+    expect(await within(dialog).findByText("You can't record your own salary, or you don't have permission to record salaries.")).toBeTruthy();
+  });
+
+  it("shows an employee's revision history", async () => {
+    const { api } = salaryApi((c) =>
+      c.url === "/employees/e1/salaries"
+        ? [
+            200,
+            {
+              data: [
+                { id: "r1", effectiveFrom: "2026-04-01", annualCtc: "1200000.00", monthlyCtc: "100000.00", reason: "Annual revision", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-03-20T08:00:00Z" },
+                { id: "r0", effectiveFrom: "2026-01-05", annualCtc: "960000.00", monthlyCtc: "80000.00", reason: "Joining", structure: { id: "s1", name: "Standard" }, lines: [], createdAt: "2026-01-02T08:00:00Z" },
+              ],
+            },
+          ]
+        : undefined,
+    );
+    render(<SalaryStructures api={api} canManage={false} />);
+    await userEvent.click(await screen.findByRole("tab", { name: "Employees' salaries" }));
+    expect(screen.queryByRole("button", { name: /Revise the salary/ })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Salary history of Asha A" }));
+    const dialog = await screen.findByRole("dialog", { name: "Salary history of Asha A" });
+    expect(await within(dialog).findByRole("cell", { name: "₹9,60,000" })).toBeTruthy();
+    expect(within(dialog).getByRole("cell", { name: "Annual revision" })).toBeTruthy();
+  });
+});

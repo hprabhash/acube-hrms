@@ -51,6 +51,54 @@ export const release = (api: ApiClient, runId: string, employeeId: string) =>
 export const components = async (api: ApiClient) =>
   list<SalaryComponent>(await call(() => api.GET("/payroll/components")));
 
+// ---- Setup (PAY-003, PAY-004, PAY-007; IMP-078, IMP-082) ----
+export type PayrollSettingsData = Schemas["PayrollSettings"];
+export type SettingsWrite = Schemas["PayrollSettingsWrite"];
+export type SalaryStructure = Schemas["SalaryStructure"];
+export type StructureWrite = Schemas["SalaryStructureWrite"];
+export type SalaryPreview = Schemas["SalaryPreview"];
+export type PayrollEmployee = Schemas["PayrollEmployee"];
+export type EmployeeSalary = Schemas["EmployeeSalary"];
+
+export const getSettings = (api: ApiClient) => call<PayrollSettingsData>(() => api.GET("/payroll/settings"));
+export const saveSettings = (api: ApiClient, body: SettingsWrite) => call<PayrollSettingsData>(() => api.PUT("/payroll/settings", { body }));
+export const addComponent = (api: ApiClient, body: Schemas["SalaryComponentCreate"]) =>
+  call<SalaryComponent>(() => api.POST("/payroll/components", { params: { header: key() }, body }));
+export const updateComponent = (api: ApiClient, componentId: string, body: Schemas["SalaryComponentUpdate"]) =>
+  call<SalaryComponent>(() => api.PUT("/payroll/components/{componentId}", { params: { path: { componentId } }, body }));
+export const structures = async (api: ApiClient) => list<SalaryStructure>(await call(() => api.GET("/payroll/salary-structures")));
+export const addStructure = (api: ApiClient, body: StructureWrite) =>
+  call<SalaryStructure>(() => api.POST("/payroll/salary-structures", { params: { header: key() }, body }));
+export const updateStructure = (api: ApiClient, structureId: string, body: StructureWrite) =>
+  call<SalaryStructure>(() => api.PUT("/payroll/salary-structures/{structureId}", { params: { path: { structureId } }, body }));
+export const preview = (api: ApiClient, body: Schemas["SalaryPreviewRequest"]) =>
+  call<SalaryPreview>(() => api.POST("/payroll/salary-preview", { body }));
+export const payrollEmployees = async (api: ApiClient) => list<PayrollEmployee>(await call(() => api.GET("/payroll/employees")));
+export const salaries = async (api: ApiClient, employeeId: string) =>
+  list<EmployeeSalary>(await call(() => api.GET("/employees/{employeeId}/salaries", { params: { path: { employeeId } } })));
+export const recordSalary = (api: ApiClient, employeeId: string, body: Schemas["EmployeeSalaryCreate"]) =>
+  call<EmployeeSalary>(() => api.POST("/employees/{employeeId}/salaries", { params: { path: { employeeId }, header: key() }, body }));
+
+/** Words for the setup refusals: field codes from 422s and conflict codes from 409s. */
+export const SETUP_WORDS: Record<string, string> = {
+  code_taken: "Another component has this code.",
+  name_taken: "Another structure has this name.",
+  revision_exists: "A revision from this date is already recorded. Choose another date.",
+  balances: "Use at most one balance line.",
+  no_basic: "A percentage of basic needs a BASIC line that is not itself a percentage of basic.",
+  duplicate: "Use each component once.",
+  not_earning: "Choose an active earning.",
+  unknown: "Choose from the list.",
+  inactive: "Choose an active structure.",
+  over_ctc: "The structure's fixed amounts come to more than this CTC.",
+  no_balance: "The structure's lines do not add up to this CTC, and it has no balance line.",
+  before_joining: "The date is on or after their joining date.",
+  balance: "A balance line has no value.",
+  format: "Give a number with up to two decimal places.",
+  range: "Give a value in range.",
+  required: "Fill this in.",
+};
+
 // ---- The caller's payslips ----
 export const myPayslips = async (api: ApiClient) => list<PayslipSummary>(await call(() => api.GET("/me/payslips")));
 export const myPayslip = (api: ApiClient, lineId: string) =>

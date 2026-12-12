@@ -118,6 +118,14 @@ describe("isActive", () => {
     expect(isActive("/hr/employees/x", "/hr/employees")).toBe(true);
     expect(isActive("/hr/employeesx", "/hr/employees")).toBe(false);
   });
+
+  it("marks only the longest matching link when one menu link sits under another", () => {
+    const hrefs = ["/", "/payroll", "/payroll/salary", "/payroll/settings"];
+    expect(isActive("/payroll/salary", "/payroll", hrefs)).toBe(false);
+    expect(isActive("/payroll/salary", "/payroll/salary", hrefs)).toBe(true);
+    expect(isActive("/payroll/runs/7", "/payroll", hrefs)).toBe(true);
+    expect(isActive("/payroll/settings", "/payroll/salary", hrefs)).toBe(false);
+  });
 });
 
 describe("initials", () => {

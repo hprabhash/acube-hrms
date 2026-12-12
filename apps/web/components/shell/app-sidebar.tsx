@@ -21,10 +21,16 @@ import {
 import { NavIcon } from "./icons";
 import { initials } from "./account-menu";
 
-export function isActive(pathname: string, href: string): boolean {
-  return href === "/"
-    ? pathname === "/"
-    : pathname === href || pathname.startsWith(href + "/");
+const covers = (pathname: string, href: string) =>
+  href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
+
+/**
+ * Whether a menu link is the current page's. When one link sits under another (Payroll
+ * runs at /payroll, Salary structures at /payroll/salary), only the longest match is
+ * current, as the breadcrumb chooses (header-logic owner).
+ */
+export function isActive(pathname: string, href: string, hrefs: readonly string[] = []): boolean {
+  return covers(pathname, href) && !hrefs.some((h) => h.length > href.length && covers(pathname, h));
 }
 
 /** The design's brand art behind the logo (Main.dc.html `.ac-logo-art`), decorative. */
@@ -79,6 +85,7 @@ export function AppSidebar({
 }) {
   const pathname = usePathname();
   const { setOpen } = useSidebar();
+  const hrefs = menu.flatMap((s) => s.items.map((i) => i.href));
   // 900–1099px: collapsed on a first visit (responsive-behavior.md); after that
   // the remembered state wins.
   useEffect(() => {
@@ -136,7 +143,7 @@ export function AppSidebar({
               <SidebarGroupContent>
                 <SidebarMenu>
                   {section.items.map((item) => {
-                    const active = isActive(pathname, item.href);
+                    const active = isActive(pathname, item.href, hrefs);
                     return (
                       <SidebarMenuItem key={item.id}>
                         <SidebarMenuButton

@@ -1,0 +1,610 @@
+"use client";
+// Salary structures and employees' salaries (PAY-003, PAY-004; Salary.dc.html; IMP-078,
+// IMP-082). Structures split a CTC into components, with a preview for any CTC. Each
+// employee's salary is a revision from a date with a reason; revisions are never edited, and
+// nobody records their own (the API refuses). Not drawn, because they are not built: positions
+// a structure applies to, per-employee overrides and optional components, and CFO approval of
+// out-of-range changes (BR-PAY-002, BR-APR-001 open; KL-101).
+import { useMemo, useState } from "react";
+import { History, Plus, Trash2 } from "lucide-react";
+import type { ApiClient } from "@acube/api-client";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  Busy,
+  buttonClass,
+  cardClass,
+  EmptyState,
+  ErrorState,
+  FormDialog,
+  LoadingRows,
+  primaryClass,
+  SelectField,
+  TextField,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import {
+  addStructure,
+  components,
+  payrollEmployees,
+  preview,
+  recordSalary,
+  salaries,
+  SETUP_WORDS,
+  structures,
+  updateStructure,
+  type PayrollEmployee,
+  type SalaryComponent,
+  type SalaryPreview,
+  type SalaryStructure,
+  type StructureWrite,
+} from "./payroll-client";
+import { money } from "./payroll-logic";
+
+type Calc = SalaryStructure["lines"][number]["calc"];
+
+/** A line's rule in words. */
+export function ruleWords(calc: Calc, value: string | null): string {
+  switch (calc) {
+    case "fixed":
+      return `${money(value ?? "0")} a month`;
+    case "percent_ctc":
+      return `${Number(value)}% of CTC`;
+    case "percent_basic":
+      return `${Number(value)}% of Basic`;
+    default:
+      return "The rest of the CTC";
+  }
+}
+
+/** Twelve times a monthly amount, exactly (in paise). */
+const annual = (monthly: string) => {
+  const p = Math.round(Number(monthly) * 100) * 12;
+  return `${Math.floor(p / 100)}.${String(p % 100).padStart(2, "0")}`;
+};
+
+const CTC = /^\d{1,10}(\.\d{1,2})?$/;
+
+export function SalaryStructures({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+  const [tab, setTab] = useState<"structures" | "people">("structures");
+  const [state, reload] = useLoad(() => structures(api), [api]);
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4">
+      <div role="tablist" aria-label="Salary sections" className="flex gap-1 border-b border-ac-border">
+        {(
+          [
+            ["structures", "Structures"],
+            ["people", "Employees' salaries"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            id={`stab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`spane-${id}`}
+            onClick={() => setTab(id)}
+            className={cn(
+              "-mb-px border-b-2 px-3 py-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+              tab === id ? "border-ac-primary font-semibold text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`spane-${tab}`} aria-labelledby={`stab-${tab}`}>
+        {state.kind === "loading" ? (
+          <LoadingRows label="Loading salary structures" />
+        ) : state.kind !== "ok" ? (
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        ) : tab === "structures" ? (
+          <Structures api={api} canManage={canManage} list={state.data} reload={reload} />
+        ) : (
+          <People api={api} canManage={canManage} list={state.data} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Structures({ api, canManage, list, reload }: { api: ApiClient; canManage: boolean; list: SalaryStructure[]; reload: () => void }) {
+  const [pick, setPick] = useState<string | null>(null);
+  const [editing, setEditing] = useState<SalaryStructure | "new" | null>(null);
+  const current = list.find((s) => s.id === pick) ?? list[0];
+  return (
+    <div className="grid gap-4">
+      {canManage && (
+        <div>
+          <button type="button" className={primaryClass} onClick={() => setEditing("new")}>
+            <Plus aria-hidden="true" className="size-4" />
+            New structure
+          </button>
+        </div>
+      )}
+      {list.length === 0 || !current ? (
+        <EmptyState title="No salary structures yet">{canManage ? "Add one to split a CTC into components." : "Payroll adds them."}</EmptyState>
+      ) : (
+        <div className="grid grid-cols-[260px_minmax(0,1fr)] gap-4 max-md:grid-cols-1">
+          <ul aria-label="Structures" className={cn(cardClass, "grid grid-cols-[minmax(0,1fr)] content-start gap-1 p-2")}>
+            {list.map((s) => (
+              <li key={s.id}>
+                <button
+                  type="button"
+                  aria-current={s.id === current.id ? "true" : undefined}
+                  onClick={() => setPick(s.id)}
+                  className={cn(
+                    "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+                    s.id === current.id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-fg hover:bg-ac-hover",
+                  )}
+                >
+                  <span className="min-w-0 truncate" title={s.name}>
+                    {s.name}
+                  </span>
+                  {!s.active && <span className="rounded bg-ac-surface-2 px-1.5 text-[11px] text-ac-muted">Inactive</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <StructureDetail key={current.id} api={api} structure={current} canManage={canManage} onEdit={() => setEditing(current)} />
+        </div>
+      )}
+      {editing && (
+        <StructureDialog
+          api={api}
+          structure={editing === "new" ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={(s) => {
+            setEditing(null);
+            setPick(s.id);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function StructureDetail({ api, structure, canManage, onEdit }: { api: ApiClient; structure: SalaryStructure; canManage: boolean; onEdit: () => void }) {
+  const [ctc, setCtc] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<SalaryPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function run() {
+    if (!CTC.test(ctc.trim()) || Number(ctc) <= 0) return setError("Enter the annual CTC in rupees, above zero.");
+    setBusy(true);
+    setError(null);
+    const r = await preview(api, { annualCtc: Number(ctc).toFixed(2), structureId: structure.id });
+    setBusy(false);
+    if (r.kind === "ok") return setResult(r.data);
+    if (r.kind === "signed_out") return goToSignIn();
+    setResult(null);
+    const code = r.kind === "invalid" ? (r.fields.annualCtc ?? r.fields.structureId) : undefined;
+    setError((code && SETUP_WORDS[code]) || failMessage(r));
+  }
+
+  return (
+    <section aria-label={structure.name} className={cn(cardClass, "grid content-start gap-4 p-5 shadow-sm")}>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <h2 className="text-[18px] font-semibold text-ac-fg">{structure.name}</h2>
+          {structure.description && <p className="text-[13px] text-ac-muted">{structure.description}</p>}
+        </div>
+        {canManage && (
+          <button type="button" className={buttonClass} onClick={onEdit}>
+            Edit structure
+          </button>
+        )}
+      </div>
+      <div className="overflow-hidden rounded-lg border border-ac-border">
+        <table aria-label={`${structure.name}: components`} className="w-full border-collapse text-[13px]">
+          <thead className="border-b border-ac-border bg-ac-surface-2">
+            <tr>
+              <th scope="col" className={thClass}>Component</th>
+              <th scope="col" className={thClass}>Rule</th>
+            </tr>
+          </thead>
+          <tbody>
+            {structure.lines.map((l) => (
+              <tr key={l.componentId} className="border-b border-ac-border last:border-0">
+                <td className={cn(tdClass, "font-semibold text-ac-fg")}>{l.name}</td>
+                <td className={tdClass}>{ruleWords(l.calc, l.value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {canManage && (
+        <form
+          noValidate
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy) void run();
+          }}
+        >
+          <div className="flex flex-wrap items-end gap-2">
+            <TextField label="Annual CTC (₹)" inputMode="decimal" value={ctc} error={error ?? undefined} onChange={(e) => setCtc(e.target.value)} className="w-[240px]" />
+            <button type="submit" className={buttonClass} disabled={busy}>
+              <Busy busy={busy} label="Working…">
+                Preview
+              </Busy>
+            </button>
+          </div>
+          {result && (
+            <div className="overflow-hidden rounded-lg border border-ac-border">
+              <table aria-label={`Preview for ${money(result.annualCtc)} a year`} className="w-full border-collapse text-[13px]">
+                <thead className="border-b border-ac-border bg-ac-surface-2">
+                  <tr>
+                    <th scope="col" className={thClass}>Component</th>
+                    <th scope="col" className={cn(thClass, "text-right")}>Monthly</th>
+                    <th scope="col" className={cn(thClass, "text-right")}>Annual</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {result.lines.map((l) => (
+                    <tr key={l.componentId} className="border-b border-ac-border">
+                      <td className={tdClass}>{l.name}</td>
+                      <td className={cn(tdClass, "text-right tabular-nums")}>{money(l.monthly)}</td>
+                      <td className={cn(tdClass, "text-right tabular-nums")}>{money(annual(l.monthly))}</td>
+                    </tr>
+                  ))}
+                  <tr>
+                    <th scope="row" className={cn(tdClass, "text-left font-semibold text-ac-fg")}>
+                      CTC
+                    </th>
+                    <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>{money(result.monthlyCtc)}</td>
+                    <td className={cn(tdClass, "text-right font-semibold tabular-nums")}>{money(result.annualCtc)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </form>
+      )}
+    </section>
+  );
+}
+
+type Line = { componentId: string; calc: Calc; value: string };
+
+function StructureDialog({
+  api,
+  structure,
+  onClose,
+  onSaved,
+}: {
+  api: ApiClient;
+  structure: SalaryStructure | null;
+  onClose: () => void;
+  onSaved: (s: SalaryStructure) => void;
+}) {
+  const [comps] = useLoad(() => components(api), [api]);
+  const [name, setName] = useState(structure?.name ?? "");
+  const [description, setDescription] = useState(structure?.description ?? "");
+  const [active, setActive] = useState(structure?.active ?? true);
+  const [lines, setLines] = useState<Line[]>(
+    structure?.lines.map((l) => ({ componentId: l.componentId, calc: l.calc, value: l.value ?? "" })) ?? [{ componentId: "", calc: "fixed", value: "" }],
+  );
+  const [errors, setErrors] = useState<{ name?: string; lines?: string }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const earnings = useMemo(() => (comps.kind === "ok" ? comps.data.filter((c: SalaryComponent) => c.kind === "earning" && c.active) : []), [comps]);
+  const setLine = (i: number, l: Partial<Line>) => setLines(lines.map((x, j) => (j === i ? { ...x, ...l } : x)));
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (!name.trim()) e.name = "Give the structure a name.";
+    if (lines.length === 0) e.lines = "Add at least one line.";
+    else if (lines.some((l) => !l.componentId)) e.lines = "Choose a component on every line.";
+    else if (lines.some((l) => l.calc !== "balance" && !/^\d{1,10}(\.\d{1,2})?$/.test(l.value.trim())))
+      e.lines = "Give every line except the balance a number with up to two decimal places.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    const body: StructureWrite = {
+      name: name.trim(),
+      description: description.trim() || null,
+      active,
+      lines: lines.map((l) => ({ componentId: l.componentId, calc: l.calc, value: l.calc === "balance" ? null : l.value.trim() })),
+    };
+    setBusy(true);
+    setProblem(null);
+    const r = structure ? await updateStructure(api, structure.id, body) : await addStructure(api, body);
+    setBusy(false);
+    if (r.kind === "ok") return onSaved(r.data);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "conflict" && r.code === "name_taken") return setErrors({ name: SETUP_WORDS.name_taken });
+    if (r.kind === "invalid") {
+      const [field, code] = Object.entries(r.fields)[0] ?? [];
+      if (field === "name") return setErrors({ name: "Give the structure a name." });
+      const at = field?.match(/^lines\/(\d+)/);
+      return setProblem(`${at ? `Line ${Number(at[1]) + 1}: ` : ""}${(code && SETUP_WORDS[code]) || "Check the lines."}`);
+    }
+    setProblem(failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={structure ? `Edit ${structure.name}` : "New salary structure"}
+      description="Fixed amounts and percentages of CTC are worked out first, then percentages of Basic; one balance line takes the rest. Salaries already recorded keep their amounts."
+      submitLabel="Save structure"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField label="Name" value={name} error={errors.name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+      <TextField label="Description (optional)" value={description} maxLength={300} onChange={(e) => setDescription(e.target.value)} />
+      {structure && (
+        <label className="flex items-center gap-2.5 text-[13px] text-ac-fg">
+          <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} className="size-4 accent-ac-primary" />
+          Active
+        </label>
+      )}
+      <fieldset className="grid gap-3">
+        <legend className="mb-1 text-[13px] font-medium text-ac-fg">Lines</legend>
+        {comps.kind === "loading" ? (
+          <LoadingRows rows={1} label="Loading components" />
+        ) : comps.kind !== "ok" ? (
+          <p role="alert" className="text-[13px] text-ac-error">
+            Components could not be loaded. {failMessage(comps)}
+          </p>
+        ) : (
+          lines.map((l, i) => (
+            <div key={i} className="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_auto] items-end gap-2 max-sm:grid-cols-1">
+              <SelectField
+                label={`Component ${i + 1}`}
+                value={l.componentId}
+                onChange={(e) => setLine(i, { componentId: e.target.value })}
+                options={[{ value: "", label: "Choose" }, ...earnings.map((c) => ({ value: c.id, label: c.name }))]}
+              />
+              <SelectField
+                label={`Rule ${i + 1}`}
+                value={l.calc}
+                onChange={(e) => setLine(i, { calc: e.target.value as Calc })}
+                options={[
+                  { value: "fixed", label: "Fixed ₹ a month" },
+                  { value: "percent_ctc", label: "% of CTC" },
+                  { value: "percent_basic", label: "% of Basic" },
+                  { value: "balance", label: "The rest (balance)" },
+                ]}
+              />
+              {l.calc === "balance" ? (
+                <span className="pb-2.5 text-[12px] text-ac-muted">No value</span>
+              ) : (
+                <TextField label={`Value ${i + 1}`} inputMode="decimal" value={l.value} onChange={(e) => setLine(i, { value: e.target.value })} />
+              )}
+              <button type="button" className={buttonClass} aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
+                <Trash2 aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+          ))
+        )}
+        {errors.lines && <p className="text-[12px] text-ac-error">{errors.lines}</p>}
+        <div>
+          <button type="button" className={buttonClass} onClick={() => setLines([...lines, { componentId: "", calc: "fixed", value: "" }])}>
+            <Plus aria-hidden="true" className="size-4" />
+            Add line
+          </button>
+        </div>
+      </fieldset>
+    </FormDialog>
+  );
+}
+
+const STATUS_WORDS: Record<PayrollEmployee["status"], string> = { probation: "Probation", active: "Active", on_notice: "On notice", exited: "Exited" };
+
+function People({ api, canManage, list }: { api: ApiClient; canManage: boolean; list: SalaryStructure[] }) {
+  const [state, reload] = useLoad(() => payrollEmployees(api), [api]);
+  const [query, setQuery] = useState("");
+  const [recording, setRecording] = useState<PayrollEmployee | null>(null);
+  const [history, setHistory] = useState<PayrollEmployee | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  if (state.kind === "loading") return <LoadingRows label="Loading employees" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const q = query.trim().toLowerCase();
+  const shown = q ? state.data.filter((p) => `${p.name} ${p.code} ${p.branch ?? ""}`.toLowerCase().includes(q)) : state.data;
+  return (
+    <div className="grid gap-3">
+      <TextField label="Find an employee" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, code or branch" className="max-w-[360px]" />
+      {notice && (
+        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
+          {notice}
+        </p>
+      )}
+      {shown.length === 0 ? (
+        <EmptyState title="No one matches">Try another name or code.</EmptyState>
+      ) : (
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <ScrollRegion label="Employees' salaries table">
+            <table aria-label="Employees' salaries" className="w-full min-w-[900px] border-collapse text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-surface-2">
+                <tr>
+                  <th scope="col" className={thClass}>Employee</th>
+                  <th scope="col" className={thClass}>Status</th>
+                  <th scope="col" className={thClass}>Structure</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Annual CTC</th>
+                  <th scope="col" className={thClass}>From</th>
+                  <th scope="col" className={thClass}>
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((p) => (
+                  <tr key={p.id} className="border-b border-ac-border last:border-0">
+                    <td className={tdClass}>
+                      <span className="grid">
+                        <span className="font-semibold text-ac-fg">{p.name}</span>
+                        <span className="text-[12px] text-ac-muted">
+                          {p.code}
+                          {p.branch ? ` · ${p.branch}` : ""}
+                        </span>
+                      </span>
+                    </td>
+                    <td className={tdClass}>{STATUS_WORDS[p.status]}</td>
+                    <td className={tdClass}>{p.salary ? p.salary.structure.name : <span className="text-ac-muted">No salary recorded</span>}</td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>{p.salary ? money(p.salary.annualCtc) : "—"}</td>
+                    <td className={tdClass}>{p.salary ? formatDate(p.salary.effectiveFrom) : "—"}</td>
+                    <td className={cn(tdClass, "text-right")}>
+                      <span className="inline-flex gap-2">
+                        <button type="button" className={buttonClass} aria-label={`Salary history of ${p.name}`} onClick={() => setHistory(p)}>
+                          <History aria-hidden="true" className="size-4" />
+                        </button>
+                        {canManage && p.status !== "exited" && (
+                          <button type="button" className={buttonClass} aria-label={`Revise the salary of ${p.name}`} onClick={() => setRecording(p)}>
+                            Revise
+                          </button>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </section>
+      )}
+      {recording && (
+        <RevisionDialog
+          api={api}
+          person={recording}
+          structures={list.filter((s) => s.active)}
+          onClose={() => setRecording(null)}
+          onSaved={(from) => {
+            setNotice(`Salary recorded for ${recording.name} from ${formatDate(from)}.`);
+            setRecording(null);
+            reload();
+          }}
+        />
+      )}
+      {history && <HistoryDialog api={api} person={history} onClose={() => setHistory(null)} />}
+    </div>
+  );
+}
+
+const today = () => new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+function RevisionDialog({
+  api,
+  person,
+  structures: options,
+  onClose,
+  onSaved,
+}: {
+  api: ApiClient;
+  person: PayrollEmployee;
+  structures: SalaryStructure[];
+  onClose: () => void;
+  onSaved: (from: string) => void;
+}) {
+  const [structureId, setStructureId] = useState(person.salary?.structure.id && options.some((s) => s.id === person.salary!.structure.id) ? person.salary.structure.id : (options[0]?.id ?? ""));
+  const [ctc, setCtc] = useState("");
+  const [from, setFrom] = useState(person.salary ? today() : person.joiningDate);
+  const [reason, setReason] = useState("");
+  const [errors, setErrors] = useState<{ structureId?: string; ctc?: string; from?: string; reason?: string }>({});
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const e: typeof errors = {};
+    if (!structureId) e.structureId = "Choose a structure.";
+    if (!CTC.test(ctc.trim()) || Number(ctc) <= 0) e.ctc = "Enter the annual CTC in rupees, above zero.";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from)) e.from = "Choose the date it applies from.";
+    else if (from < person.joiningDate) e.from = SETUP_WORDS.before_joining;
+    if (reason.trim().length < 3) e.reason = "Say why the salary changes.";
+    setErrors(e);
+    if (Object.keys(e).length) return;
+    setBusy(true);
+    setProblem(null);
+    const r = await recordSalary(api, person.id, { structureId, annualCtc: Number(ctc).toFixed(2), effectiveFrom: from, reason: reason.trim() });
+    setBusy(false);
+    if (r.kind === "ok") return onSaved(from);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "conflict" && r.code === "revision_exists") return setErrors({ from: SETUP_WORDS.revision_exists });
+    if (r.kind === "invalid") {
+      const f = r.fields;
+      return setErrors({
+        from: f.effectiveFrom ? SETUP_WORDS[f.effectiveFrom] : undefined,
+        ctc: f.annualCtc ? (SETUP_WORDS[f.annualCtc] ?? "Enter the annual CTC in rupees, above zero.") : undefined,
+        structureId: f.structureId ? (SETUP_WORDS[f.structureId] ?? "Choose a structure.") : undefined,
+        reason: f.reason ? "Say why the salary changes." : undefined,
+      });
+    }
+    if (r.kind === "forbidden") return setProblem("You can't record your own salary, or you don't have permission to record salaries.");
+    setProblem(failMessage(r));
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Salary revision for ${person.name}`}
+      description="Split by the structure from the date given. A revision is never edited; a later one replaces it."
+      submitLabel="Save revision"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      {options.length === 0 ? (
+        <p role="alert" className="text-[13px] text-ac-error">
+          There is no active salary structure. Add one first.
+        </p>
+      ) : (
+        <SelectField label="Structure" value={structureId} error={errors.structureId} onChange={(e) => setStructureId(e.target.value)} options={options.map((s) => ({ value: s.id, label: s.name }))} />
+      )}
+      <TextField label="Annual CTC (₹)" inputMode="decimal" value={ctc} error={errors.ctc} onChange={(e) => setCtc(e.target.value)} />
+      <TextField label="Effective from" type="date" value={from} min={person.joiningDate} error={errors.from} onChange={(e) => setFrom(e.target.value)} />
+      <TextField label="Reason (shown in the audit log)" value={reason} error={errors.reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+    </FormDialog>
+  );
+}
+
+function HistoryDialog({ api, person, onClose }: { api: ApiClient; person: PayrollEmployee; onClose: () => void }) {
+  const [state, reload] = useLoad(() => salaries(api, person.id), [api, person.id]);
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-[680px]">
+        <DialogTitle>Salary history of {person.name}</DialogTitle>
+        <DialogDescription>Every revision, newest first. Opening this is recorded in the audit log.</DialogDescription>
+        {state.kind === "loading" ? (
+          <LoadingRows rows={2} label="Loading salary history" />
+        ) : state.kind !== "ok" ? (
+          <ErrorState message={failMessage(state)} onRetry={reload} />
+        ) : state.data.length === 0 ? (
+          <EmptyState title="No salary recorded" />
+        ) : (
+          <ScrollRegion label="Salary history table">
+            <table aria-label="Salary history" className="w-full min-w-[560px] border-collapse text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-surface-2">
+                <tr>
+                  <th scope="col" className={thClass}>From</th>
+                  <th scope="col" className={thClass}>Structure</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Annual CTC</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Monthly</th>
+                  <th scope="col" className={thClass}>Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {state.data.map((s) => (
+                  <tr key={s.id} className="border-b border-ac-border last:border-0">
+                    <td className={tdClass}>{formatDate(s.effectiveFrom)}</td>
+                    <td className={tdClass}>{s.structure.name}</td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.annualCtc)}</td>
+                    <td className={cn(tdClass, "text-right tabular-nums")}>{money(s.monthlyCtc)}</td>
+                    <td className={tdClass}>{s.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

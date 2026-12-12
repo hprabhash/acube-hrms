@@ -1,0 +1,46 @@
+import { expect, test } from "@playwright/test";
+import { expectClean, signInAs } from "./checks";
+
+// Payroll settings and salary structures at every size and theme (PayrollSettings.dc.html,
+// Salary.dc.html; IMP-082): layout and accessibility over e2e/mock-api.mjs data with a long
+// structure name, an inactive component and an employee without a salary. Behaviour is
+// covered by features/payroll/setup.test.tsx and the API's integration tests.
+const EVIDENCE = "../../.project/implementation/evidence/payroll";
+
+test("payroll settings", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/settings");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Salary components" })).toContainText("Notice period recovery", { timeout: 15_000 });
+  await expect(main.getByText(/nothing is saved yet/)).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-settings.png`, fullPage: true });
+  await main.getByRole("button", { name: "Add component" }).click();
+  await expect(page.getByRole("dialog", { name: "Add a salary component" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-add-component.png` });
+});
+
+test("salary structures and employees' salaries", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/salary");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: /: components$/ })).toContainText("50% of Basic", { timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-structures.png`, fullPage: true });
+  await main.getByRole("button", { name: "New structure" }).click();
+  await expect(page.getByRole("dialog", { name: "New salary structure" })).toBeVisible();
+  await expectClean(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+
+  await main.getByRole("tab", { name: "Employees' salaries" }).click();
+  await expect(main.getByRole("table", { name: "Employees' salaries" })).toContainText("No salary recorded");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-salaries.png`, fullPage: true });
+  await main.getByRole("button", { name: "Revise the salary of Ravi Shankar" }).click();
+  await expect(page.getByRole("dialog", { name: "Salary revision for Ravi Shankar" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-revision.png` });
+});

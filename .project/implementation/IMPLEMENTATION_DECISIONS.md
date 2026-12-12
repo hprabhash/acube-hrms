@@ -1556,3 +1556,15 @@ The payroll run screens and the employee's payroll page, against `Payroll.dc.htm
    - every payslip.
 
    The page adds up TDS from amounts the API already computed, in paise, for display only. A payslip prints with the browser. There is no PDF (KL-101).
+
+## IMP-082: payroll setup screens and payroll's employee list (2026-12-12); PROVISIONAL under the owner's payroll decision
+
+Payroll settings and salary structures, against `PayrollSettings.dc.html` and `Salary.dc.html`. The API part is commit f3321b0; the screens are in `apps/web/features/payroll/settings.tsx` and `salary.tsx`, at `/payroll/settings` and `/payroll/salary`.
+
+1. **`GET /payroll/employees`.** The matrix gives payroll "Employee records V b (payroll fields)". Rather than granting `employees.records.view`, a narrow endpoint returns only what payroll needs: code, name, status, branch, joining and exit dates, and the salary in force today (or the earliest future one) with its structure. It needs any of the salary view, salary manage or settings codes with all-branch scope. Each read is audited as `employee_salary.viewed` on `payroll_employees`; amounts never reach the logs. Monthly CTC is derived from the structure, as the revision endpoints do.
+2. **Settings.** Pay schedule (payable days basis, pay day), statutory switches (EPF, ESI, professional tax and LWF state) and the default tax regime, saved with PUT. Until saved, a notice says the values are provisional defaults. Only `payroll.settings.manage` sees the form; salary viewers see the components read-only.
+3. **Components.** List, add (code, kind and PF wage class fixed once added; a deduction's wage class is always none) and edit (name, taxable, active).
+4. **Structures.** A list and the selected structure's rules in words, a CTC preview from the API, and add or edit with lines (fixed, % of CTC, % of Basic, balance). Only active earnings can be chosen. The API's refusals (name taken, one balance, BASIC needed) are shown in words.
+5. **Employees' salaries.** Payroll's employee list with the salary in force, each employee's revision history, and recording a revision (structure, annual CTC, date, reason). Only active structures are offered; the date defaults to the joining date for a first salary. A 403 explains that nobody records their own salary (X-35 pattern; the API refuses).
+6. **Not drawn, because not built:** statutory registrations, payslip templates, the pay date's non-working-day rule, positions a structure applies to, per-employee overrides, and CFO approval of out-of-range changes (BR-PAY-002 and BR-APR-001 open; KL-101).
+7. **Sidebar.** With Salary structures at `/payroll/salary`, Payroll runs at `/payroll` was also highlighted. The sidebar now marks only the longest matching link, as the breadcrumb does.

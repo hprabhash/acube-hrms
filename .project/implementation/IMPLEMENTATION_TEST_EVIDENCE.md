@@ -829,3 +829,17 @@ P09 review fixes (CX-P09-3):
 | Lint | `eslint --max-warnings 0 .` | passes, but **checks no TypeScript**: see KL-102 |
 | Layout and accessibility | `npx playwright test e2e/payroll-pages.spec.ts --workers=2` | 12 of 12 (2 journeys × 3 sizes × 2 themes): no off-screen content, no axe WCAG 2.2 AA violations, no console errors. The first runs failed on two real defects, both fixed: the employee buttons' label hid their visible text (label-in-name), and the run page was 786px wide on a phone (grid track not constrained). Screenshots are in `evidence/payroll` |
 | Not run | real-API end-to-end journey for payroll | pending: the journey seed has no payroll settings or salaries (KL-101) |
+
+## Payroll setup (IMP-082), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| API, test-first | `go test -tags integration ./internal/payroll/ -run TestPayrollEmployees` | Failed first (404 from the generated stub), then passes: payroll, HR and finance see every tenant A employee sorted by name with only Asha's salary in force (not her old or future revision); other tenant's employees absent; a user without the codes and an employee get 403; three audit events; no amounts in the logs. Breaking it twice (no permission check; no audit) failed the test each time |
+| API package | `go test -tags integration ./internal/payroll/` | ok |
+| Contract | `openapi/scripts/check.sh`, `check-go-codegen.sh`, `check-audit-actions.mjs` | pass; 182 operations |
+| Screens, test-first | `vitest run features/payroll/setup.test.tsx` | Failed first (modules missing), then 12 pass, with axe on both pages. One test fix: two preview lines share an amount, so the test now asserts both. Breaking it three times (a deduction's wage class, revisions offered to a viewer, a balance line's value) failed a test each time |
+| Sidebar, test-first | `vitest run components/shell/app-sidebar.test.tsx` | The new longest-match test failed first, then passes |
+| Web suite | `vitest run` (apps/web) | 496 pass |
+| Types and lint | `tsc --noEmit`; `eslint --max-warnings 0 .` | clean (lint checks no TypeScript: KL-102) |
+| Layout and accessibility | `npx playwright test e2e/payroll-setup-pages.spec.ts --workers=2` | 12 of 12 (2 journeys × 3 sizes × 2 themes). The first run failed on a real label-in-name defect on the revise button and a test's ambiguous text match; both fixed. A screenshot review found the double highlight in the sidebar and a long structure name overflowing its card; both fixed. `payroll-pages.spec.ts` still 12 of 12 with the new fixtures |
+| Not run | real-API end-to-end journey for payroll | pending: the journey seed has no payroll settings or salaries (KL-101) |

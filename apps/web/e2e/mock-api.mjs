@@ -41,7 +41,7 @@ export const SESSIONS = {
   "e2e-payroll": {
     ...base("Lakshmi Sundaram", "lakshmi@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0163", employeeCode: "ATS-000063", displayName: "Lakshmi Sundaram" },
-    permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view"].map(grant),
+    permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.manage", "payroll.settings.manage"].map(grant),
   },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
@@ -1583,9 +1583,53 @@ Object.assign(LISTS, {
   },
   "/api/v1/payroll/components": {
     data: [
-      { id: id(1730), code: "BONUS", name: "Performance bonus", kind: "earning", active: true },
-      { id: id(1731), code: "RECOV", name: "Notice recovery", kind: "deduction", active: true },
+      { id: id(1750), code: "BASIC", name: "Basic", kind: "earning", wageClass: "wages", taxable: true, active: true },
+      { id: id(1751), code: "HRA", name: "House rent allowance", kind: "earning", wageClass: "excluded", taxable: true, active: true },
+      { id: id(1752), code: "SPECIAL", name: "Special allowance", kind: "earning", wageClass: "excluded", taxable: true, active: true },
+      { id: id(1730), code: "BONUS", name: "Performance bonus", kind: "earning", wageClass: "excluded", taxable: true, active: true },
+      { id: id(1731), code: "RECOV", name: "Notice period recovery for early release", kind: "deduction", wageClass: "none", taxable: false, active: false },
     ],
+  },
+  "/api/v1/payroll/settings": {
+    payDay: 28,
+    payableDaysBasis: "calendar",
+    pfEnabled: true,
+    esiEnabled: true,
+    ptCode: "TN-CHENNAI",
+    lwfState: "TN",
+    defaultRegime: "new",
+    updatedAt: null,
+  },
+  "/api/v1/payroll/salary-structures": {
+    data: [
+      {
+        id: id(1770),
+        name: "Standard salaried staff across all delivery centres",
+        description: "Most salaried staff; HRA at half of Basic",
+        active: true,
+        lines: [
+          { componentId: id(1750), code: "BASIC", name: "Basic", calc: "percent_ctc", value: "40" },
+          { componentId: id(1751), code: "HRA", name: "House rent allowance", calc: "percent_basic", value: "50" },
+          { componentId: id(1752), code: "SPECIAL", name: "Special allowance", calc: "balance", value: null },
+        ],
+      },
+      { id: id(1771), name: "Interns", description: null, active: false, lines: [{ componentId: id(1750), code: "BASIC", name: "Basic", calc: "fixed", value: "15000.00" }] },
+    ],
+  },
+  "/api/v1/payroll/employees": {
+    data: PAY_PEOPLE.map((p, i) => ({
+      id: p.id,
+      code: p.code,
+      name: p.name,
+      status: ["active", "probation", "on_notice"][i],
+      branch: i === 0 ? "Chennai Head Office and Delivery Centre" : null,
+      joiningDate: "2025-06-02",
+      exitDate: i === 2 ? "2027-01-15" : null,
+      salary:
+        i === 1
+          ? null
+          : { id: id(1780 + i), effectiveFrom: "2026-04-01", annualCtc: i === 0 ? "3600000.00" : "780000.00", monthlyCtc: i === 0 ? "300000.00" : "65000.00", structure: { id: id(1770), name: "Standard salaried staff across all delivery centres" } },
+    })),
   },
   "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
