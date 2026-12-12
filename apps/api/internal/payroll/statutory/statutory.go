@@ -259,6 +259,12 @@ func (r *Rules) ptRule(code string, on time.Time) (PTRule, error) {
 	return pick(list, on)
 }
 
+// PTIsHalfYearly says whether the scheme in force on the date is levied half-yearly.
+func (r *Rules) PTIsHalfYearly(code string, on time.Time) (bool, error) {
+	rule, err := r.ptRule(code, on)
+	return rule.HalfYearly, err
+}
+
 func band(bands []PTBand, income Paise) (PTBand, bool) {
 	var hit PTBand
 	ok := false

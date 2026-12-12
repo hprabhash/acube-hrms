@@ -45,7 +45,7 @@ tags:
   - name: Assets
     description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Payroll
-    description: Payroll settings, salary components and structures, and salary revisions (PAY; IMP-078). Provisional; no compliance is claimed.
+    description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -247,6 +247,30 @@ paths:
     $ref: paths/payroll.yaml#/structure
   /payroll/salary-preview:
     $ref: paths/payroll.yaml#/preview
+  /payroll/runs:
+    $ref: paths/payroll.yaml#/runs
+  /payroll/runs/{runId}:
+    $ref: paths/payroll.yaml#/run
+  /payroll/runs/{runId}/lines:
+    $ref: paths/payroll.yaml#/run-lines
+  /payroll/runs/{runId}/lines/{lineId}:
+    $ref: paths/payroll.yaml#/run-line
+  /payroll/runs/{runId}/inputs:
+    $ref: paths/payroll.yaml#/run-inputs
+  /payroll/runs/{runId}/variable:
+    $ref: paths/payroll.yaml#/run-variable
+  /payroll/runs/{runId}/variable/{entryId}:
+    $ref: paths/payroll.yaml#/run-variable-entry
+  /payroll/runs/{runId}/loss-of-pay/{employeeId}:
+    $ref: paths/payroll.yaml#/run-lop
+  /payroll/runs/{runId}/holds/{employeeId}:
+    $ref: paths/payroll.yaml#/run-hold
+  /payroll/runs/{runId}/compute:
+    $ref: paths/payroll.yaml#/run-compute
+  /payroll/runs/{runId}/approve:
+    $ref: paths/payroll.yaml#/run-approve
+  /payroll/runs/{runId}/disburse:
+    $ref: paths/payroll.yaml#/run-disburse
   /employees/{employeeId}/salaries:
     $ref: paths/payroll.yaml#/employee-salaries
   /me/salary:
@@ -509,6 +533,21 @@ x-acube-permission-catalogue:
       description: "Keep salary structures and record employees' salary revisions, never one's own, all branches (IMP-078, provisional name). Sensitive.",
       matrix: "Salary structures (V E a for hr; V C E A a for payroll)",
     }
+  payroll.runs.view:
+    {
+      description: "See payroll runs, their inputs and every employee's line, all branches (IMP-079, provisional name). Sensitive.",
+      matrix: "Payroll runs (V a for payroll and finance)",
+    }
+  payroll.runs.manage:
+    {
+      description: "Open payroll runs, record their inputs (never one's own), compute them and mark them paid, all branches (IMP-079, provisional name). Sensitive.",
+      matrix: "Payroll runs (C E X a for payroll)",
+    }
+  payroll.runs.approve:
+    {
+      description: "Approve a computed payroll run, which locks the month; never one the caller last computed (IMP-079, X-35, provisional name). Sensitive.",
+      matrix: "Payroll runs (A a for payroll)",
+    }
   leave.manage:
     {
       description: "Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).",
@@ -574,8 +613,8 @@ x-acube-reserved-modules:
       decision: BR-AST-001; BR-APR-001,
     }
   - {
-      module: "Payroll runs, payslips, filings and reports (settings, components, structures and salary revisions are built on provisional rules under the owner's 2026-12-12 decision, IMP-078)",
-      requirements: PAY-005 to PAY-013,
+      module: "Payslips, filings, payroll reports, bank advice and journals (settings, components, structures, salary revisions and monthly runs are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 and IMP-079)",
+      requirements: PAY-006; PAY-008 to PAY-013,
       decision: BR-PAY-001; BR-PAY-002; BR-PAY-003,
     }
   - {

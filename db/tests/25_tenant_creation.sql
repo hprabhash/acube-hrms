@@ -46,6 +46,8 @@ INSERT INTO expected_use VALUES
   ('hr', 'assets.view'), ('it_admin', 'assets.view'), ('it_admin', 'assets.manage'), -- 00027 (S13, IMP-069)
   ('payroll', 'payroll.settings.manage'), ('payroll', 'payroll.salary.manage'), ('hr', 'payroll.salary.manage'),
   ('finance_viewer', 'payroll.salary.view'), -- 00029 (IMP-078)
+  ('payroll', 'payroll.runs.view'), ('payroll', 'payroll.runs.manage'), ('payroll', 'payroll.runs.approve'),
+  ('finance_viewer', 'payroll.runs.view'), -- 00030 (IMP-079)
   ('hr', 'reports.view'), -- 00028 (S14, IMP-070)
   ('payroll', 'approvals.decide'), ('payroll', 'holidays.view'), ('payroll', 'organization.settings.view'), ('payroll', 'organization.structure.view'),
   ('finance_viewer', 'holidays.view'), ('finance_viewer', 'projects.billing.view'),

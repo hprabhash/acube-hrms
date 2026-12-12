@@ -308,3 +308,371 @@ EmployeeSalaryList:
       items:
         $ref: "#/EmployeeSalary"
       description: Newest effective date first. The first whose date has come is the current salary.
+
+# ---- Payroll runs (PAY-005, WF-19; IMP-079) ----
+SignedRupees:
+  type: string
+  pattern: "^-?\\d{1,12}(\\.\\d{1,2})?$"
+  description: Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
+PayrollRunStatus:
+  type: string
+  enum: [draft, computed, approved, disbursed]
+  description: >-
+    draft: inputs open, not computed since the last change. computed: ready for review and
+    approval. approved: locked; approved by someone other than who computed it. disbursed: paid,
+    payslips released to employees.
+RunPeople:
+  type: object
+  required: [id, code, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
+PayrollRunTotals:
+  type: object
+  required: [employees, gross, deductions, net, employerContributions, held, heldNet]
+  properties:
+    employees:
+      type: integer
+      description: Lines computed (employees without a salary are left out).
+    gross:
+      $ref: "#/Rupees"
+    deductions:
+      $ref: "#/Rupees"
+    net:
+      $ref: "#/SignedRupees"
+    employerContributions:
+      $ref: "#/Rupees"
+      description: Employer EPF, EPS, EDLI and admin charges, ESI and LWF.
+    held:
+      type: integer
+    heldNet:
+      $ref: "#/SignedRupees"
+PayrollRun:
+  type: object
+  required: [id, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals]
+  properties:
+    id:
+      type: string
+      format: uuid
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+      description: The month, like "2026-11".
+    payDate:
+      type: string
+      format: date
+    status:
+      $ref: "#/PayrollRunStatus"
+    computedAt:
+      type: [string, "null"]
+      format: date-time
+    computedBy:
+      type: [string, "null"]
+      description: Display name.
+    youComputed:
+      type: boolean
+      description: The caller last computed the run, so may not approve it (maker-checker).
+    approvedAt:
+      type: [string, "null"]
+      format: date-time
+    approvedBy:
+      type: [string, "null"]
+    disbursedAt:
+      type: [string, "null"]
+      format: date-time
+    disbursedBy:
+      type: [string, "null"]
+    totals:
+      $ref: "#/PayrollRunTotals"
+PayrollRunList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PayrollRun"
+      description: Newest month first.
+PayrollRunCreate:
+  type: object
+  additionalProperties: false
+  required: [period, payDate]
+  properties:
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    payDate:
+      type: string
+      format: date
+      description: In the month or the next.
+RunProblem:
+  type: object
+  required: [employee, problem]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    problem:
+      type: string
+      enum: [no_bank, negative_net]
+      description: no_bank, unless held; negative_net, deductions above pay. Each blocks approval.
+StatutoryDue:
+  type: object
+  required: [code, employees, employeeShare, employerShare, total, dueBy]
+  properties:
+    code:
+      type: string
+      enum: [EPF, ESI, PT, LWF, TDS]
+    employees:
+      type: integer
+    employeeShare:
+      $ref: "#/Rupees"
+    employerShare:
+      $ref: "#/Rupees"
+    total:
+      $ref: "#/Rupees"
+    dueBy:
+      type: [string, "null"]
+      format: date
+      description: The deposit date under the provisional rules (PAYROLL_STATUTORY_SOURCES.md); null where it depends on the state.
+PayrollRunDetail:
+  allOf:
+    - $ref: "#/PayrollRun"
+    - type: object
+      required: [problems, counts, statutory]
+      properties:
+        problems:
+          type: array
+          items:
+            $ref: "#/RunProblem"
+        counts:
+          type: object
+          required: [lop, joiners, leavers, held, noSalary, variable]
+          properties:
+            lop:
+              type: integer
+            joiners:
+              type: integer
+            leavers:
+              type: integer
+            held:
+              type: integer
+            noSalary:
+              type: integer
+              description: Employees employed in the month with no salary recorded; left out of the run.
+            variable:
+              type: integer
+              description: One-time pay entries.
+        statutory:
+          type: array
+          items:
+            $ref: "#/StatutoryDue"
+PayrollRunLine:
+  type: object
+  required: [id, employee, branch, periodDays, paidDays, lopDays, gross, epf, esi, pt, lwf, tds, otherDeductions, deductions, net, held, flags, problem]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "#/RunPeople"
+    branch:
+      type: [string, "null"]
+    periodDays:
+      type: integer
+    paidDays:
+      type: number
+      multipleOf: 0.5
+    lopDays:
+      type: number
+      multipleOf: 0.5
+    gross:
+      $ref: "#/Rupees"
+    epf:
+      $ref: "#/Rupees"
+    esi:
+      $ref: "#/Rupees"
+    pt:
+      $ref: "#/Rupees"
+    lwf:
+      $ref: "#/Rupees"
+    tds:
+      $ref: "#/Rupees"
+    otherDeductions:
+      $ref: "#/Rupees"
+    deductions:
+      $ref: "#/Rupees"
+    net:
+      $ref: "#/SignedRupees"
+    held:
+      type: boolean
+    flags:
+      type: array
+      items:
+        type: string
+        enum: [joiner, leaver, lop, held]
+    problem:
+      type: [string, "null"]
+      enum: [no_salary, no_bank, negative_net, null]
+PayrollRunLineList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/PayrollRunLine"
+      description: By branch, then employee code.
+PayslipItem:
+  type: object
+  required: [componentId, code, name, kind, value]
+  properties:
+    componentId:
+      type: [string, "null"]
+      format: uuid
+      description: Null for statutory deductions.
+    code:
+      type: string
+    name:
+      type: string
+    kind:
+      type: string
+      enum: [earning, deduction]
+    value:
+      $ref: "#/Rupees"
+PayrollRunLineDetail:
+  allOf:
+    - $ref: "#/PayrollRunLine"
+    - type: object
+      required: [items, taxable, projectedTaxable, employer]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/PayslipItem"
+        taxable:
+          $ref: "#/Rupees"
+        projectedTaxable:
+          $ref: "#/Rupees"
+          description: The tax year's projected taxable salary the month's TDS was worked out on.
+        employer:
+          type: object
+          required: [epf, eps, edli, pfAdmin, esi, lwf]
+          properties:
+            epf:
+              $ref: "#/Rupees"
+            eps:
+              $ref: "#/Rupees"
+            edli:
+              $ref: "#/Rupees"
+            pfAdmin:
+              $ref: "#/Rupees"
+            esi:
+              $ref: "#/Rupees"
+            lwf:
+              $ref: "#/Rupees"
+VariablePay:
+  type: object
+  required: [id, employee, component, value, note, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "#/RunPeople"
+    component:
+      type: object
+      required: [id, code, name, kind]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [earning, deduction]
+    value:
+      $ref: "#/Rupees"
+    note:
+      type: [string, "null"]
+    createdAt:
+      type: string
+      format: date-time
+VariablePayCreate:
+  type: object
+  additionalProperties: false
+  required: [employeeId, componentId, value]
+  properties:
+    employeeId:
+      type: string
+      format: uuid
+    componentId:
+      type: string
+      format: uuid
+    value:
+      $ref: "#/Rupees"
+    note:
+      type: [string, "null"]
+      maxLength: 200
+LossOfPay:
+  type: object
+  required: [employee, days]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    days:
+      type: number
+      multipleOf: 0.5
+LossOfPayWrite:
+  type: object
+  additionalProperties: false
+  required: [days]
+  properties:
+    days:
+      type: number
+      multipleOf: 0.5
+      exclusiveMinimum: 0
+      maximum: 31
+SalaryHold:
+  type: object
+  required: [employee, reason, createdAt]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    reason:
+      type: string
+    createdAt:
+      type: string
+      format: date-time
+SalaryHoldWrite:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 300
+PayrollRunInputs:
+  type: object
+  required: [variable, lossOfPay, holds]
+  properties:
+    variable:
+      type: array
+      items:
+        $ref: "#/VariablePay"
+    lossOfPay:
+      type: array
+      items:
+        $ref: "#/LossOfPay"
+    holds:
+      type: array
+      items:
+        $ref: "#/SalaryHold"

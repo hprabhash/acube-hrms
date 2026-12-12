@@ -480,6 +480,66 @@ func (Unserved) ReplaceSalaryComponent(context.Context, ReplaceSalaryComponentRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListPayrollRuns(context.Context, ListPayrollRunsRequestObject) (ListPayrollRunsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreatePayrollRun(context.Context, CreatePayrollRunRequestObject) (CreatePayrollRunResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayrollRun(context.Context, GetPayrollRunRequestObject) (GetPayrollRunResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApprovePayrollRun(context.Context, ApprovePayrollRunRequestObject) (ApprovePayrollRunResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ComputePayrollRun(context.Context, ComputePayrollRunRequestObject) (ComputePayrollRunResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DisbursePayrollRun(context.Context, DisbursePayrollRunRequestObject) (DisbursePayrollRunResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReleasePayrollRunSalary(context.Context, ReleasePayrollRunSalaryRequestObject) (ReleasePayrollRunSalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) HoldPayrollRunSalary(context.Context, HoldPayrollRunSalaryRequestObject) (HoldPayrollRunSalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayrollRunInputs(context.Context, GetPayrollRunInputsRequestObject) (GetPayrollRunInputsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollRunLines(context.Context, ListPayrollRunLinesRequestObject) (ListPayrollRunLinesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayrollRunLine(context.Context, GetPayrollRunLineRequestObject) (GetPayrollRunLineResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ClearPayrollRunLossOfPay(context.Context, ClearPayrollRunLossOfPayRequestObject) (ClearPayrollRunLossOfPayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetPayrollRunLossOfPay(context.Context, SetPayrollRunLossOfPayRequestObject) (SetPayrollRunLossOfPayResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddPayrollRunVariable(context.Context, AddPayrollRunVariableRequestObject) (AddPayrollRunVariableResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemovePayrollRunVariable(context.Context, RemovePayrollRunVariableRequestObject) (RemovePayrollRunVariableResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) PreviewSalary(context.Context, PreviewSalaryRequestObject) (PreviewSalaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }

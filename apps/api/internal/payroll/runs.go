@@ -1,0 +1,1288 @@
+package payroll
+
+// Monthly payroll runs (PAY-005, WF-19; IMP-079) on provisional rules. Payroll opens a month,
+// records its inputs (never their own), computes every employee's line with package payrun,
+// and someone other than whoever computed it approves, which locks the month (migration
+// 00030 enforces the lifecycle). Marking the run paid releases payslips to employees. Salary
+// amounts are never logged; reading the lines is audited.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+const (
+	codeRunsView    = "payroll.runs.view"
+	codeRunsManage  = "payroll.runs.manage"
+	codeRunsApprove = "payroll.runs.approve"
+)
+
+func needRunRead(ctx context.Context, tx db.Tx) error {
+	return needAll(ctx, tx, codeRunsView, codeRunsManage, codeRunsApprove)
+}
+
+// runAnswer is answer, with the database's lifecycle refusal (55000, a race the handlers'
+// own checks did not see) as 409.
+func runAnswer(ctx context.Context, err error) (problem, bool, error) {
+	if db.SQLState(err) == "55000" {
+		err = module.Conflict("run_locked", "This payroll run is locked: it has been approved.")
+	}
+	return answer(ctx, err)
+}
+
+func errLocked() error {
+	return module.Conflict("run_locked", "This payroll run is locked: it has been approved.")
+}
+
+const personName = `concat_ws(' ', coalesce(nullif(e.preferred_name, ''), e.first_name), e.last_name)`
+
+// ---- Reading ----
+
+const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status,
+	r.computed_at, cu.display_name, coalesce(r.computed_by = app.current_user_id(), false),
+	r.approved_at, au.display_name, r.disbursed_at, du.display_name,
+	coalesce(t.employees, 0), coalesce(t.gross, 0.00)::text, coalesce(t.deductions, 0.00)::text,
+	coalesce(t.net, 0.00)::text, coalesce(t.employer, 0.00)::text, coalesce(t.held, 0), coalesce(t.held_net, 0.00)::text
+	FROM payroll_runs r
+	LEFT JOIN users cu ON cu.tenant_id = r.tenant_id AND cu.id = r.computed_by
+	LEFT JOIN users au ON au.tenant_id = r.tenant_id AND au.id = r.approved_by
+	LEFT JOIN users du ON du.tenant_id = r.tenant_id AND du.id = r.disbursed_by
+	LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE l.error IS DISTINCT FROM 'no_salary')::int AS employees,
+	    sum(l.gross) AS gross, sum(l.deductions) AS deductions, sum(l.net) AS net,
+	    sum(l.pf_employer_epf + l.pf_eps + l.pf_edli + l.pf_admin + l.esi_employer + l.lwf_employer) AS employer,
+	    count(*) FILTER (WHERE l.held)::int AS held, sum(l.net) FILTER (WHERE l.held) AS held_net
+	  FROM payroll_run_lines l WHERE l.tenant_id = r.tenant_id AND l.run_id = r.id) t ON true`
+
+func scanRun(row pgx.Row) (api.PayrollRun, error) {
+	var r api.PayrollRun
+	var pay time.Time
+	var status string
+	err := row.Scan(&r.Id, &r.Period, &pay, &status, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
+		&r.ApprovedAt, &r.ApprovedBy, &r.DisbursedAt, &r.DisbursedBy,
+		&r.Totals.Employees, &r.Totals.Gross, &r.Totals.Deductions, &r.Totals.Net, &r.Totals.EmployerContributions,
+		&r.Totals.Held, &r.Totals.HeldNet)
+	r.PayDate = openapi_types.Date{Time: pay}
+	r.Status = api.PayrollRunStatus(status)
+	return r, err
+}
+
+func readRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.PayrollRun, error) {
+	r, err := scanRun(tx.QueryRow(ctx, runSelect+` WHERE r.id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, module.NotFound()
+	}
+	return r, err
+}
+
+func people(id openapi_types.UUID, code, name string) api.RunPeople {
+	return api.RunPeople{Id: id, Code: code, Name: name}
+}
+
+// detail adds the review: problems blocking approval, counts and statutory dues.
+func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDetail, error) {
+	d := api.PayrollRunDetail{
+		Id: r.Id, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
+		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
+		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
+		Totals: r.Totals, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
+	}
+	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, l.error FROM payroll_run_lines l
+		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
+		WHERE l.run_id = $1 AND l.error IN ('no_bank', 'negative_net') ORDER BY e.employee_code`, r.Id)
+	if err != nil {
+		return d, err
+	}
+	for rows.Next() {
+		var p api.RunProblem
+		var problem string
+		if err := rows.Scan(&p.Employee.Id, &p.Employee.Code, &p.Employee.Name, &problem); err != nil {
+			rows.Close()
+			return d, err
+		}
+		p.Problem = api.RunProblemProblem(problem)
+		d.Problems = append(d.Problems, p)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return d, err
+	}
+	var s [11]int64
+	var t [8]string
+	if err := tx.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE 'lop' = ANY (flags)), count(*) FILTER (WHERE 'joiner' = ANY (flags)),
+		count(*) FILTER (WHERE 'leaver' = ANY (flags)), count(*) FILTER (WHERE held),
+		count(*) FILTER (WHERE error = 'no_salary'),
+		(SELECT count(*) FROM payroll_run_variable v WHERE v.run_id = $1),
+		count(*) FILTER (WHERE pf_employee > 0 OR pf_eps > 0 OR pf_employer_epf > 0),
+		count(*) FILTER (WHERE esi_employee > 0 OR esi_employer > 0),
+		count(*) FILTER (WHERE pt > 0), count(*) FILTER (WHERE lwf_employee > 0 OR lwf_employer > 0),
+		count(*) FILTER (WHERE tds > 0),
+		coalesce(sum(pf_employee), 0.00)::text, coalesce(sum(pf_employer_epf + pf_eps + pf_edli + pf_admin), 0.00)::text,
+		coalesce(sum(esi_employee), 0.00)::text, coalesce(sum(esi_employer), 0.00)::text,
+		coalesce(sum(pt), 0.00)::text, coalesce(sum(lwf_employee), 0.00)::text, coalesce(sum(lwf_employer), 0.00)::text,
+		coalesce(sum(tds), 0.00)::text
+		FROM payroll_run_lines WHERE run_id = $1`, r.Id).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10],
+		&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7]); err != nil {
+		return d, err
+	}
+	d.Counts.Lop, d.Counts.Joiners, d.Counts.Leavers, d.Counts.Held = int(s[0]), int(s[1]), int(s[2]), int(s[3])
+	d.Counts.NoSalary, d.Counts.Variable = int(s[4]), int(s[5])
+
+	period, err := time.Parse("2006-01", r.Period)
+	if err != nil {
+		return d, err
+	}
+	next := period.AddDate(0, 1, 0)
+	day := func(n int) *openapi_types.Date {
+		return &openapi_types.Date{Time: time.Date(next.Year(), next.Month(), n, 0, 0, 0, 0, time.UTC)}
+	}
+	// Provisional deposit dates (PAYROLL_STATUTORY_SOURCES.md): EPF and ESI by the 15th of the
+	// next month; TDS by the 7th, or 30 April for March. PT and LWF depend on the state.
+	tdsDue := day(7)
+	if period.Month() == time.March {
+		tdsDue = day(30)
+	}
+	add := func(code string, n int64, employee, employer string, due *openapi_types.Date) error {
+		if n == 0 {
+			return nil
+		}
+		a, err := ParseDecimal(employee)
+		if err != nil {
+			return err
+		}
+		b, err := ParseDecimal(employer)
+		if err != nil {
+			return err
+		}
+		d.Statutory = append(d.Statutory, api.StatutoryDue{Code: api.StatutoryDueCode(code), Employees: int(n),
+			EmployeeShare: employee, EmployerShare: employer, Total: decimal(a + b), DueBy: due})
+		return nil
+	}
+	for _, x := range []struct {
+		code               string
+		n                  int64
+		employee, employer string
+		due                *openapi_types.Date
+	}{
+		{"EPF", s[6], t[0], t[1], day(15)}, {"ESI", s[7], t[2], t[3], day(15)}, {"PT", s[8], t[4], "0.00", nil},
+		{"LWF", s[9], t[5], t[6], nil}, {"TDS", s[10], t[7], "0.00", tdsDue},
+	} {
+		if err := add(x.code, x.n, x.employee, x.employer, x.due); err != nil {
+			return d, err
+		}
+	}
+	return d, nil
+}
+
+func (h *Handlers) ListPayrollRuns(ctx context.Context, _ api.ListPayrollRunsRequestObject) (api.ListPayrollRunsResponseObject, error) {
+	out := api.PayrollRunList{Data: []api.PayrollRun{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needRunRead(ctx, tx); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, runSelect+` ORDER BY r.period DESC`)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			r, err := scanRun(rows)
+			if err != nil {
+				return err
+			}
+			out.Data = append(out.Data, r)
+		}
+		return rows.Err()
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListPayrollRuns200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetPayrollRun(ctx context.Context, req api.GetPayrollRunRequestObject) (api.GetPayrollRunResponseObject, error) {
+	var out api.PayrollRunDetail
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needRunRead(ctx, tx); err != nil {
+			return err
+		}
+		r, err := readRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		out, err = detail(ctx, tx, r)
+		return err
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollRun200JSONResponse{Body: out}, nil
+}
+
+// ---- Lines ----
+
+type lineRow struct {
+	line     api.PayrollRunLine
+	taxable  string
+	project  string
+	employer [6]string
+}
+
+func readLines(ctx context.Context, tx db.Tx, run openapi_types.UUID, only *openapi_types.UUID) ([]lineRow, error) {
+	rows, err := tx.Query(ctx, `SELECT l.id, e.id, e.employee_code, `+personName+`, br.name,
+		l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.pf_employee::text, l.esi_employee::text,
+		l.pt::text, l.lwf_employee::text, l.tds::text,
+		(l.deductions - l.pf_employee - l.esi_employee - l.pt - l.lwf_employee - l.tds)::text,
+		l.deductions::text, l.net::text, l.held, l.flags, l.error, l.taxable::text, l.projected_taxable::text,
+		l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text, l.pf_admin::text, l.esi_employer::text, l.lwf_employer::text
+		FROM payroll_run_lines l
+		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
+		JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
+		LEFT JOIN LATERAL (SELECT b.name FROM employee_positions p JOIN branches b ON b.tenant_id = p.tenant_id AND b.id = p.branch_id
+		    WHERE p.tenant_id = l.tenant_id AND p.employee_id = l.employee_id
+		      AND p.effective_from <= (r.period + interval '1 month - 1 day')::date
+		    ORDER BY p.effective_from DESC LIMIT 1) br ON true
+		WHERE l.run_id = $1 AND ($2::uuid IS NULL OR l.id = $2)
+		ORDER BY br.name NULLS LAST, e.employee_code`, run, only)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []lineRow{}
+	for rows.Next() {
+		var x lineRow
+		l := &x.line
+		var paid, lop string
+		var flags []string
+		var problem *string
+		if err := rows.Scan(&l.Id, &l.Employee.Id, &l.Employee.Code, &l.Employee.Name, &l.Branch,
+			&l.PeriodDays, &paid, &lop, &l.Gross, &l.Epf, &l.Esi, &l.Pt, &l.Lwf, &l.Tds, &l.OtherDeductions,
+			&l.Deductions, &l.Net, &l.Held, &flags, &problem, &x.taxable, &x.project,
+			&x.employer[0], &x.employer[1], &x.employer[2], &x.employer[3], &x.employer[4], &x.employer[5]); err != nil {
+			return nil, err
+		}
+		p, err := strconv.ParseFloat(paid, 32)
+		if err != nil {
+			return nil, err
+		}
+		o, err := strconv.ParseFloat(lop, 32)
+		if err != nil {
+			return nil, err
+		}
+		l.PaidDays, l.LopDays = float32(p), float32(o)
+		l.Flags = make([]api.PayrollRunLineFlags, 0, len(flags))
+		for _, f := range flags {
+			l.Flags = append(l.Flags, api.PayrollRunLineFlags(f))
+		}
+		if problem != nil {
+			l.Problem = module.Ptr(api.PayrollRunLineProblem(*problem))
+		}
+		out = append(out, x)
+	}
+	return out, rows.Err()
+}
+
+func (h *Handlers) ListPayrollRunLines(ctx context.Context, req api.ListPayrollRunLinesRequestObject) (api.ListPayrollRunLinesResponseObject, error) {
+	out := api.PayrollRunLineList{Data: []api.PayrollRunLine{}}
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needRunRead(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := readRun(ctx, tx, req.RunId); err != nil {
+			return err
+		}
+		lines, err := readLines(ctx, tx, req.RunId, nil)
+		if err != nil {
+			return err
+		}
+		for _, l := range lines {
+			out.Data = append(out.Data, l.line)
+		}
+		return audit(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListPayrollRunLines200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetPayrollRunLine(ctx context.Context, req api.GetPayrollRunLineRequestObject) (api.GetPayrollRunLineResponseObject, error) {
+	var out api.PayrollRunLineDetail
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needRunRead(ctx, tx); err != nil {
+			return err
+		}
+		lines, err := readLines(ctx, tx, req.RunId, &req.LineId)
+		if err != nil {
+			return err
+		}
+		if len(lines) == 0 {
+			return module.NotFound()
+		}
+		x := lines[0]
+		l := x.line
+		out = api.PayrollRunLineDetail{Id: l.Id, Employee: l.Employee, Branch: l.Branch, PeriodDays: l.PeriodDays,
+			PaidDays: l.PaidDays, LopDays: l.LopDays, Gross: l.Gross, Epf: l.Epf, Esi: l.Esi, Pt: l.Pt, Lwf: l.Lwf, Tds: l.Tds,
+			OtherDeductions: l.OtherDeductions, Deductions: l.Deductions, Net: l.Net, Held: l.Held,
+			Taxable: x.taxable, ProjectedTaxable: x.project, Items: []api.PayslipItem{},
+			Flags: make([]api.PayrollRunLineDetailFlags, 0, len(l.Flags))}
+		for _, f := range l.Flags {
+			out.Flags = append(out.Flags, api.PayrollRunLineDetailFlags(f))
+		}
+		if l.Problem != nil {
+			out.Problem = module.Ptr(api.PayrollRunLineDetailProblem(*l.Problem))
+		}
+		out.Employer.Epf, out.Employer.Eps, out.Employer.Edli = x.employer[0], x.employer[1], x.employer[2]
+		out.Employer.PfAdmin, out.Employer.Esi, out.Employer.Lwf = x.employer[3], x.employer[4], x.employer[5]
+		if out.Items, err = readItems(ctx, tx, l.Id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.viewed", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollRunLine200JSONResponse{Body: out}, nil
+}
+
+func readItems(ctx context.Context, tx db.Tx, line openapi_types.UUID) ([]api.PayslipItem, error) {
+	rows, err := tx.Query(ctx, `SELECT component_id, code, name, kind, amount::text FROM payroll_run_line_items
+		WHERE line_id = $1 ORDER BY position`, line)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.PayslipItem{}
+	for rows.Next() {
+		var i api.PayslipItem
+		var kind string
+		if err := rows.Scan(&i.ComponentId, &i.Code, &i.Name, &kind, &i.Value); err != nil {
+			return nil, err
+		}
+		i.Kind = api.PayslipItemKind(kind)
+		out = append(out, i)
+	}
+	return out, rows.Err()
+}
+
+// ---- Inputs ----
+
+func readInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID) (api.PayrollRunInputs, error) {
+	out := api.PayrollRunInputs{Variable: []api.VariablePay{}, LossOfPay: []api.LossOfPay{}, Holds: []api.SalaryHold{}}
+	rows, err := tx.Query(ctx, `SELECT v.id, e.id, e.employee_code, `+personName+`, c.id, c.code, c.name, c.kind,
+		v.amount::text, v.note, v.created_at FROM payroll_run_variable v
+		JOIN employees e ON e.tenant_id = v.tenant_id AND e.id = v.employee_id
+		JOIN salary_components c ON c.tenant_id = v.tenant_id AND c.id = v.component_id
+		WHERE v.run_id = $1 ORDER BY v.created_at, v.id`, run)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var v api.VariablePay
+		var kind string
+		if err := rows.Scan(&v.Id, &v.Employee.Id, &v.Employee.Code, &v.Employee.Name, &v.Component.Id, &v.Component.Code,
+			&v.Component.Name, &kind, &v.Value, &v.Note, &v.CreatedAt); err != nil {
+			rows.Close()
+			return out, err
+		}
+		v.Component.Kind = api.VariablePayComponentKind(kind)
+		out.Variable = append(out.Variable, v)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	rows, err = tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, x.days::text FROM payroll_run_lop x
+		JOIN employees e ON e.tenant_id = x.tenant_id AND e.id = x.employee_id WHERE x.run_id = $1 ORDER BY e.employee_code`, run)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var l api.LossOfPay
+		var days string
+		if err := rows.Scan(&l.Employee.Id, &l.Employee.Code, &l.Employee.Name, &days); err != nil {
+			rows.Close()
+			return out, err
+		}
+		f, err := strconv.ParseFloat(days, 32)
+		if err != nil {
+			rows.Close()
+			return out, err
+		}
+		l.Days = float32(f)
+		out.LossOfPay = append(out.LossOfPay, l)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	rows, err = tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, x.reason, x.created_at FROM payroll_run_holds x
+		JOIN employees e ON e.tenant_id = x.tenant_id AND e.id = x.employee_id WHERE x.run_id = $1 ORDER BY e.employee_code`, run)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s api.SalaryHold
+		if err := rows.Scan(&s.Employee.Id, &s.Employee.Code, &s.Employee.Name, &s.Reason, &s.CreatedAt); err != nil {
+			return out, err
+		}
+		out.Holds = append(out.Holds, s)
+	}
+	return out, rows.Err()
+}
+
+func (h *Handlers) GetPayrollRunInputs(ctx context.Context, req api.GetPayrollRunInputsRequestObject) (api.GetPayrollRunInputsResponseObject, error) {
+	var out api.PayrollRunInputs
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needRunRead(ctx, tx); err != nil {
+			return err
+		}
+		if _, err := readRun(ctx, tx, req.RunId); err != nil {
+			return err
+		}
+		var err error
+		out, err = readInputs(ctx, tx, req.RunId)
+		return err
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPayrollRunInputs200JSONResponse{Body: out}, nil
+}
+
+// openRun locks the run for a change and returns its month and status.
+func openRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (time.Time, string, error) {
+	var period time.Time
+	var status string
+	err := tx.QueryRow(ctx, `SELECT period, status FROM payroll_runs WHERE id = $1 FOR UPDATE`, id).Scan(&period, &status)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return period, status, module.NotFound()
+	}
+	return period, status, err
+}
+
+// editableRun locks a run whose inputs are about to change: payroll.runs.manage, and open.
+func editableRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (time.Time, error) {
+	if err := needAll(ctx, tx, codeRunsManage); err != nil {
+		return time.Time{}, err
+	}
+	period, status, err := openRun(ctx, tx, id)
+	if err != nil {
+		return period, err
+	}
+	if status != "draft" && status != "computed" {
+		return period, errLocked()
+	}
+	return period, nil
+}
+
+func lastOfMonth(period time.Time) time.Time { return period.AddDate(0, 1, -1) }
+
+// runEmployee checks that the employee exists, is not the caller, and was employed in the
+// month; it returns the calendar days they were employed in it.
+func runEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID, period time.Time, pointer string) (int, error) {
+	var joined time.Time
+	var exited *time.Time
+	var self bool
+	err := tx.QueryRow(ctx, `SELECT joining_date, exit_date, app.bound_user_is_employee(id) FROM employees WHERE id = $1`, id).
+		Scan(&joined, &exited, &self)
+	if errors.Is(err, pgx.ErrNoRows) {
+		if pointer != "" {
+			return 0, module.Invalid(pointer, "not_found", "Choose an employee.")
+		}
+		return 0, module.NotFound()
+	}
+	if err != nil {
+		return 0, err
+	}
+	if self {
+		return 0, module.Refuse(httpx.Refused("own_pay", "You cannot change your own pay. Ask a colleague in payroll."))
+	}
+	end := lastOfMonth(period)
+	from, to := period, end
+	if joined.After(from) {
+		from = joined
+	}
+	if exited != nil && exited.Before(to) {
+		to = *exited
+	}
+	if from.After(to) {
+		return 0, module.Invalid(pointer, "not_employed", "They were not employed in this month.")
+	}
+	return int(to.Sub(from).Hours()/24) + 1, nil
+}
+
+func inputsChanged(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID) (api.PayrollRunInputs, error) {
+	if err := audit(ctx, tx, b, "payroll_run.inputs_changed", "payroll_run", run.String()); err != nil {
+		return api.PayrollRunInputs{}, err
+	}
+	return readInputs(ctx, tx, run)
+}
+
+func (h *Handlers) AddPayrollRunVariable(ctx context.Context, req api.AddPayrollRunVariableRequestObject) (api.AddPayrollRunVariableResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	in := *req.Body
+	var out api.PayrollRunInputs
+	var id openapi_types.UUID
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		period, err := editableRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		if _, err := runEmployee(ctx, tx, in.EmployeeId, period, "/employeeId"); err != nil {
+			return err
+		}
+		value, err := ParseDecimal(in.Value)
+		if err != nil || value <= 0 {
+			return module.Invalid("/value", "range", "Enter an amount above zero.")
+		}
+		var active bool
+		err = tx.QueryRow(ctx, `SELECT active FROM salary_components WHERE id = $1`, in.ComponentId).Scan(&active)
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !active) {
+			return module.Invalid("/componentId", "not_found", "Choose an active salary component.")
+		}
+		if err != nil {
+			return err
+		}
+		var note *string
+		if in.Note != nil && strings.TrimSpace(*in.Note) != "" {
+			note = module.Ptr(strings.TrimSpace(*in.Note))
+		}
+		if err := tx.QueryRow(ctx, `INSERT INTO payroll_run_variable (tenant_id, run_id, employee_id, component_id, amount, note)
+			VALUES ($1, $2, $3, $4, $5::numeric, $6) RETURNING id`,
+			b.TenantID, req.RunId, in.EmployeeId, in.ComponentId, decimal(value), note).Scan(&id); err != nil {
+			return err
+		}
+		out, err = inputsChanged(ctx, tx, b, req.RunId)
+		return err
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.AddPayrollRunVariable201JSONResponse{Body: out, Headers: api.AddPayrollRunVariable201ResponseHeaders{
+		ETag: module.Ptr(fmt.Sprintf(`"%s"`, id)), Location: module.Location("/payroll/runs/%s/inputs", req.RunId)}}, nil
+}
+
+func (h *Handlers) RemovePayrollRunVariable(ctx context.Context, req api.RemovePayrollRunVariableRequestObject) (api.RemovePayrollRunVariableResponseObject, error) {
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if _, err := editableRun(ctx, tx, req.RunId); err != nil {
+			return err
+		}
+		var self bool
+		err := tx.QueryRow(ctx, `SELECT app.bound_user_is_employee(employee_id) FROM payroll_run_variable WHERE id = $1 AND run_id = $2`,
+			req.EntryId, req.RunId).Scan(&self)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if self {
+			return module.Refuse(httpx.Refused("own_pay", "You cannot change your own pay. Ask a colleague in payroll."))
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM payroll_run_variable WHERE id = $1`, req.EntryId); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.inputs_changed", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.RemovePayrollRunVariable204Response{}, nil
+}
+
+func (h *Handlers) SetPayrollRunLossOfPay(ctx context.Context, req api.SetPayrollRunLossOfPayRequestObject) (api.SetPayrollRunLossOfPayResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	var out api.PayrollRunInputs
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		period, err := editableRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		employed, err := runEmployee(ctx, tx, req.EmployeeId, period, "")
+		if err != nil {
+			return err
+		}
+		halves := float64(req.Body.Days) * 2
+		if halves != float64(int64(halves)) || halves <= 0 {
+			return module.Invalid("/days", "range", "Enter whole or half days above zero.")
+		}
+		if halves > float64(employed*2) {
+			return module.Invalid("/days", "range", fmt.Sprintf("They were employed for %d days this month.", employed))
+		}
+		days := strconv.FormatFloat(halves/2, 'f', 1, 64)
+		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lop (tenant_id, run_id, employee_id, days) VALUES ($1, $2, $3, $4::numeric)
+			ON CONFLICT (tenant_id, run_id, employee_id) DO UPDATE SET days = EXCLUDED.days`,
+			b.TenantID, req.RunId, req.EmployeeId, days); err != nil {
+			return err
+		}
+		out, err = inputsChanged(ctx, tx, b, req.RunId)
+		return err
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.SetPayrollRunLossOfPay200JSONResponse{Body: out}, nil
+}
+
+// removeInput deletes the employee's loss of pay or hold; 404 when there is none.
+func (h *Handlers) removeInput(ctx context.Context, run, employee openapi_types.UUID, table string) error {
+	return h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		period, err := editableRun(ctx, tx, run)
+		if err != nil {
+			return err
+		}
+		if _, err := runEmployeeExists(ctx, tx, employee, period); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, `DELETE FROM `+table+` WHERE run_id = $1 AND employee_id = $2`, run, employee)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return module.NotFound()
+		}
+		return audit(ctx, tx, b, "payroll_run.inputs_changed", "payroll_run", run.String())
+	})
+}
+
+// runEmployeeExists is runEmployee for removing an input: the employee need not still be
+// employed in the month (their dates may have changed), but is never the caller.
+func runEmployeeExists(ctx context.Context, tx db.Tx, id openapi_types.UUID, _ time.Time) (bool, error) {
+	var self bool
+	err := tx.QueryRow(ctx, `SELECT app.bound_user_is_employee(id) FROM employees WHERE id = $1`, id).Scan(&self)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, module.NotFound()
+	}
+	if err != nil {
+		return false, err
+	}
+	if self {
+		return false, module.Refuse(httpx.Refused("own_pay", "You cannot change your own pay. Ask a colleague in payroll."))
+	}
+	return true, nil
+}
+
+func (h *Handlers) ClearPayrollRunLossOfPay(ctx context.Context, req api.ClearPayrollRunLossOfPayRequestObject) (api.ClearPayrollRunLossOfPayResponseObject, error) {
+	err := h.removeInput(ctx, req.RunId, req.EmployeeId, "payroll_run_lop")
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ClearPayrollRunLossOfPay204Response{}, nil
+}
+
+func (h *Handlers) HoldPayrollRunSalary(ctx context.Context, req api.HoldPayrollRunSalaryRequestObject) (api.HoldPayrollRunSalaryResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	var out api.PayrollRunInputs
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		period, err := editableRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		if _, err := runEmployee(ctx, tx, req.EmployeeId, period, ""); err != nil {
+			return err
+		}
+		reason := strings.TrimSpace(req.Body.Reason)
+		if len(reason) < 3 {
+			return module.Invalid("/reason", "required", "Say why the salary is held.")
+		}
+		// A hold is replaced rather than edited: the reason has no update grant.
+		if _, err := tx.Exec(ctx, `DELETE FROM payroll_run_holds WHERE run_id = $1 AND employee_id = $2`, req.RunId, req.EmployeeId); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_holds (tenant_id, run_id, employee_id, reason) VALUES ($1, $2, $3, $4)`,
+			b.TenantID, req.RunId, req.EmployeeId, reason); err != nil {
+			return err
+		}
+		out, err = inputsChanged(ctx, tx, b, req.RunId)
+		return err
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.HoldPayrollRunSalary200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) ReleasePayrollRunSalary(ctx context.Context, req api.ReleasePayrollRunSalaryRequestObject) (api.ReleasePayrollRunSalaryResponseObject, error) {
+	err := h.removeInput(ctx, req.RunId, req.EmployeeId, "payroll_run_holds")
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ReleasePayrollRunSalary204Response{}, nil
+}
+
+// ---- Lifecycle ----
+
+func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRunRequestObject) (api.CreatePayrollRunResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	in := *req.Body
+	var out api.PayrollRunDetail
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeRunsManage); err != nil {
+			return err
+		}
+		period, err := time.Parse("2006-01", in.Period)
+		if err != nil {
+			return module.Invalid("/period", "format", "Choose a month.")
+		}
+		if in.PayDate.Before(period) || !in.PayDate.Before(period.AddDate(0, 2, 0)) {
+			return module.Invalid("/payDate", "range", "The pay date is in the month or the next.")
+		}
+		var settings bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_settings)`).Scan(&settings); err != nil {
+			return err
+		}
+		if !settings {
+			return module.Conflict("no_settings", "Save the payroll settings before running payroll.")
+		}
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('payroll-run:' || $1::text, 0))`, b.TenantID); err != nil {
+			return err
+		}
+		var exists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_runs WHERE period = $1)`, period).Scan(&exists); err != nil {
+			return err
+		}
+		if exists {
+			return module.Conflict("run_exists", "This month already has a payroll run.")
+		}
+		var id openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO payroll_runs (tenant_id, period, pay_date) VALUES ($1, $2, $3) RETURNING id`,
+			b.TenantID, period, in.PayDate.Time).Scan(&id); err != nil {
+			return err
+		}
+		r, err := readRun(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if out, err = detail(ctx, tx, r); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.created", "payroll_run", id.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.CreatePayrollRun201JSONResponse{Body: out, Headers: api.CreatePayrollRun201ResponseHeaders{
+		ETag: module.Ptr(fmt.Sprintf(`"%s"`, out.Id)), Location: module.Location("/payroll/runs/%s", out.Id)}}, nil
+}
+
+func (h *Handlers) ComputePayrollRun(ctx context.Context, req api.ComputePayrollRunRequestObject) (api.ComputePayrollRunResponseObject, error) {
+	var out api.PayrollRunDetail
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		period, err := editableRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		if err := compute(ctx, tx, b, req.RunId, period); err != nil {
+			return err
+		}
+		r, err := readRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		if out, err = detail(ctx, tx, r); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.computed", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ComputePayrollRun200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayrollRunRequestObject) (api.ApprovePayrollRunResponseObject, error) {
+	var out api.PayrollRunDetail
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeRunsApprove); err != nil {
+			return err
+		}
+		_, status, err := openRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		switch status {
+		case "draft":
+			return module.Conflict("not_computed", "Compute the run before approving it: something changed since it was last computed.")
+		case "approved", "disbursed":
+			return errLocked()
+		}
+		r, err := readRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		if r.YouComputed {
+			return module.Refuse(httpx.Refused("maker_checker", "You computed this run, so someone else approves it."))
+		}
+		d, err := detail(ctx, tx, r)
+		if err != nil {
+			return err
+		}
+		if len(d.Problems) > 0 {
+			return module.Conflict("run_problems", "Fix the problems listed on the review, compute again, then approve.")
+		}
+		if r.Totals.Employees == 0 {
+			return module.Conflict("nothing_to_pay", "Nobody in this run has a salary recorded.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'approved' WHERE id = $1`, req.RunId); err != nil {
+			return err
+		}
+		if r, err = readRun(ctx, tx, req.RunId); err != nil {
+			return err
+		}
+		if out, err = detail(ctx, tx, r); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.approved", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ApprovePayrollRun200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) DisbursePayrollRun(ctx context.Context, req api.DisbursePayrollRunRequestObject) (api.DisbursePayrollRunResponseObject, error) {
+	var out api.PayrollRunDetail
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeRunsManage); err != nil {
+			return err
+		}
+		_, status, err := openRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		switch status {
+		case "disbursed":
+			return module.Conflict("already_disbursed", "This run is already marked paid.")
+		case "draft", "computed":
+			return module.Conflict("not_approved", "The run is approved before it is marked paid.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'disbursed' WHERE id = $1`, req.RunId); err != nil {
+			return err
+		}
+		r, err := readRun(ctx, tx, req.RunId)
+		if err != nil {
+			return err
+		}
+		if out, err = detail(ctx, tx, r); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "payroll_run.disbursed", "payroll_run", req.RunId.String())
+	})
+	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.DisbursePayrollRun200JSONResponse{Body: out}, nil
+}
+
+// ---- Computing ----
+
+func taxYearStart(p time.Time) time.Time {
+	y := p.Year()
+	if p.Month() < time.April {
+		y--
+	}
+	return time.Date(y, time.April, 1, 0, 0, 0, 0, time.UTC)
+}
+
+// halfYearStart is the start of the professional-tax half-year: April or October.
+func halfYearStart(p time.Time) time.Time {
+	switch m := p.Month(); {
+	case m >= time.April && m <= time.September:
+		return time.Date(p.Year(), time.April, 1, 0, 0, 0, 0, time.UTC)
+	case m >= time.October:
+		return time.Date(p.Year(), time.October, 1, 0, 0, 0, 0, time.UTC)
+	default:
+		return time.Date(p.Year()-1, time.October, 1, 0, 0, 0, 0, time.UTC)
+	}
+}
+
+func component(id openapi_types.UUID, code, name, kind, class string, taxable bool) payrun.Component {
+	return payrun.Component{ID: id.String(), Code: code, Name: name, Kind: kind, Class: class, Taxable: taxable}
+}
+
+func paise(s string) (statutory.Paise, error) {
+	v, err := ParseDecimal(strings.TrimPrefix(s, "-"))
+	if strings.HasPrefix(s, "-") {
+		v = -v
+	}
+	return statutory.Paise(v), err
+}
+
+func tenths(t int64) string { return fmt.Sprintf("%d.%d", t/10, t%10) }
+
+// compute replaces the run's lines with a fresh computation.
+func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time) error {
+	end := lastOfMonth(period)
+	var s payrun.Settings
+	var basis, regime string
+	var pt, lwf *string
+	err := tx.QueryRow(ctx, `SELECT payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime FROM payroll_settings`).
+		Scan(&basis, &s.PF, &s.ESI, &pt, &lwf, &regime)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return module.Conflict("no_settings", "Save the payroll settings before running payroll.")
+	}
+	if err != nil {
+		return err
+	}
+	s.Basis, s.Regime = payrun.Basis(basis), statutory.Regime(regime)
+	if pt != nil {
+		s.PTCode = *pt
+	}
+	if lwf != nil {
+		s.LWFState = *lwf
+	}
+
+	// Everyone employed at some point in the month.
+	people := map[string]*payrun.Employee{}
+	codes := map[string]string{}
+	var order []string
+	rows, err := tx.Query(ctx, `SELECT id, employee_code, joining_date, exit_date, birth_date FROM employees
+		WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $2) ORDER BY employee_code`, end, period)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id openapi_types.UUID
+		var code string
+		e := &payrun.Employee{}
+		if err := rows.Scan(&id, &code, &e.Joined, &e.Exited, &e.Born); err != nil {
+			rows.Close()
+			return err
+		}
+		e.ID = id.String()
+		people[e.ID], codes[e.ID] = e, code
+		order = append(order, e.ID)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// The salary in force on each one's last day employed in the month.
+	salaryOf := map[string]string{}
+	rows, err = tx.Query(ctx, `SELECT DISTINCT ON (s.employee_id) s.employee_id, s.id FROM employee_salaries s
+		JOIN employees e ON e.tenant_id = s.tenant_id AND e.id = s.employee_id
+		WHERE s.employee_id = ANY ($1::uuid[]) AND s.effective_from <= LEAST($2::date, coalesce(e.exit_date, $2::date))
+		ORDER BY s.employee_id, s.effective_from DESC`, order, end)
+	if err != nil {
+		return err
+	}
+	var salaries []string
+	for rows.Next() {
+		var emp, sal openapi_types.UUID
+		if err := rows.Scan(&emp, &sal); err != nil {
+			rows.Close()
+			return err
+		}
+		salaryOf[emp.String()] = sal.String()
+		salaries = append(salaries, sal.String())
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	bySalary := map[string]string{}
+	for e, sal := range salaryOf {
+		bySalary[sal] = e
+	}
+	rows, err = tx.Query(ctx, `SELECT l.salary_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, l.monthly_amount::text
+		FROM employee_salary_lines l JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id
+		WHERE l.salary_id = ANY ($1::uuid[]) ORDER BY l.salary_id, l.id`, salaries)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var sal, cid openapi_types.UUID
+		var code, name, kind, class, monthly string
+		var taxable bool
+		if err := rows.Scan(&sal, &cid, &code, &name, &kind, &class, &taxable, &monthly); err != nil {
+			rows.Close()
+			return err
+		}
+		amount, err := paise(monthly)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		if e := people[bySalary[sal.String()]]; e != nil {
+			e.Salary = append(e.Salary, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// The month's inputs.
+	rows, err = tx.Query(ctx, `SELECT v.employee_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, v.amount::text
+		FROM payroll_run_variable v JOIN salary_components c ON c.tenant_id = v.tenant_id AND c.id = v.component_id
+		WHERE v.run_id = $1 ORDER BY v.created_at, v.id`, run)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp, cid openapi_types.UUID
+		var code, name, kind, class, value string
+		var taxable bool
+		if err := rows.Scan(&emp, &cid, &code, &name, &kind, &class, &taxable, &value); err != nil {
+			rows.Close()
+			return err
+		}
+		amount, err := paise(value)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.Variable = append(e.Variable, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `SELECT employee_id, days::text FROM payroll_run_lop WHERE run_id = $1`, run)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var days string
+		if err := rows.Scan(&emp, &days); err != nil {
+			rows.Close()
+			return err
+		}
+		v, err := ParseDecimal(days)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.LOPTenths = v / 10
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `SELECT employee_id FROM payroll_run_holds WHERE run_id = $1`, run)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		if err := rows.Scan(&emp); err != nil {
+			rows.Close()
+			return err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.Held = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	rows, err = tx.Query(ctx, `SELECT app.payroll_employees_with_bank($1::uuid[])`, order)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		if err := rows.Scan(&emp); err != nil {
+			rows.Close()
+			return err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.HasBank = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// What earlier approved runs in the tax year paid.
+	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
+		coalesce(sum(l.gross) FILTER (WHERE p.period >= $3), 0.00)::text
+		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
+		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1 AND p.period < $2
+		GROUP BY l.employee_id`, taxYearStart(period), period, halfYearStart(period))
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var taxable, tds, half string
+		if err := rows.Scan(&emp, &taxable, &tds, &half); err != nil {
+			rows.Close()
+			return err
+		}
+		e := people[emp.String()]
+		if e == nil {
+			continue
+		}
+		var errs [3]error
+		e.YTD.Taxable, errs[0] = paise(taxable)
+		e.YTD.TDS, errs[1] = paise(tds)
+		e.YTD.HalfGross, errs[2] = paise(half)
+		if err := errors.Join(errs[:]...); err != nil {
+			rows.Close()
+			return err
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	// Compute, then replace the lines in two statements.
+	rules := statutory.Defaults()
+	var l lineArrays
+	var it itemArrays
+	for _, id := range order {
+		e := people[id]
+		line, err := payrun.Compute(rules, period, s, *e)
+		if errors.Is(err, payrun.ErrInput) {
+			return module.Conflict("invalid_inputs", fmt.Sprintf("Loss of pay for %s is more than the days they can be paid this month. Change it and compute again.", codes[id]))
+		}
+		if err != nil {
+			return err
+		}
+		lineID, err := uuid.NewV7()
+		if err != nil {
+			return err
+		}
+		l.add(lineID.String(), salaryOf[id], line)
+		for i, x := range line.Items {
+			it.add(lineID.String(), x, i+1)
+		}
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM payroll_run_lines WHERE run_id = $1`, run); err != nil {
+		return err
+	}
+	if len(l.id) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
+			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
+			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error)
+			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err
+			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
+			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
+			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[])
+			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
+			       tds, proj, held, flags, err)`,
+			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err); err != nil {
+			return err
+		}
+	}
+	if len(it.line) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_line_items (tenant_id, line_id, component_id, code, name, kind, amount, position)
+			SELECT $1, u.l, u.c, u.code, u.name, u.kind, u.amt, u.pos
+			FROM unnest($2::uuid[], $3::uuid[], $4::text[], $5::text[], $6::text[], $7::numeric[], $8::int[]) AS u(l, c, code, name, kind, amt, pos)`,
+			b.TenantID, it.line, it.comp, it.code, it.name, it.kind, it.amt, it.pos); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(ctx, `UPDATE payroll_runs SET status = 'computed' WHERE id = $1`, run)
+	return err
+}
+
+// lineArrays holds the computed lines column by column for one INSERT.
+type lineArrays struct {
+	id, emp                                                       []string
+	sal, err                                                      []*string
+	pd                                                            []int32
+	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
+	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags             []string
+	held                                                          []bool
+}
+
+func (a *lineArrays) add(id, salary string, l payrun.Line) {
+	a.id = append(a.id, id)
+	a.emp = append(a.emp, l.EmployeeID)
+	if salary == "" || l.Error == payrun.ErrNoSalary {
+		a.sal = append(a.sal, nil)
+	} else {
+		a.sal = append(a.sal, module.Ptr(salary))
+	}
+	if l.Error == "" {
+		a.err = append(a.err, nil)
+	} else {
+		a.err = append(a.err, module.Ptr(l.Error))
+	}
+	a.pd = append(a.pd, int32(l.PeriodDays))
+	a.paid = append(a.paid, tenths(l.PaidTenths))
+	a.lop = append(a.lop, tenths(l.LOPTenths))
+	for _, x := range []struct {
+		to *[]string
+		v  statutory.Paise
+	}{
+		{&a.gross, l.Gross}, {&a.taxable, l.Taxable}, {&a.ded, l.Deductions}, {&a.net, l.Net},
+		{&a.pfw, l.PF.Wages}, {&a.pfe, l.PF.Employee}, {&a.epf, l.PF.EmployerEPF}, {&a.eps, l.PF.EPS},
+		{&a.edli, l.PF.EDLI}, {&a.adm, l.PF.Admin}, {&a.esie, l.ESIEmployee}, {&a.esir, l.ESIEmployer},
+		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
+	} {
+		*x.to = append(*x.to, x.v.String())
+	}
+	a.held = append(a.held, l.Error != payrun.ErrNoSalary && contains(l.Flags, payrun.FlagHeld))
+	a.flags = append(a.flags, strings.Join(l.Flags, ","))
+}
+
+func contains(list []string, s string) bool {
+	for _, x := range list {
+		if x == s {
+			return true
+		}
+	}
+	return false
+}
+
+// itemArrays holds the lines' items column by column for one INSERT.
+type itemArrays struct {
+	line                  []string
+	comp                  []*string
+	code, name, kind, amt []string
+	pos                   []int32
+}
+
+func (a *itemArrays) add(line string, x payrun.Item, pos int) {
+	a.line = append(a.line, line)
+	if x.ComponentID == "" {
+		a.comp = append(a.comp, nil)
+	} else {
+		a.comp = append(a.comp, module.Ptr(x.ComponentID))
+	}
+	a.code = append(a.code, x.Code)
+	a.name = append(a.name, x.Name)
+	a.kind = append(a.kind, x.Kind)
+	a.amt = append(a.amt, x.Amount.String())
+	a.pos = append(a.pos, int32(pos))
+}

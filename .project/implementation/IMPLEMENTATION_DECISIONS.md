@@ -1470,3 +1470,50 @@ Settings, salary components, salary structures with a CTC preview, and employees
    - **Provisional (BR-PAY-002 open):** the CTC is the sum of earnings; employer PF and ESI will be shown beside it by the run, not carved out of it.
 6. **Settings defaults (BR-PAY-003 open):** pay day 1; payable days by the calendar month, with fixed 26 or 30 as options; PF and ESI off until the company turns them on; professional tax and LWF only for the schemes the statutory engine has rules for (MH, KA, TS, Chennai; LWF MH, KA, TS, TN); default tax regime new.
 7. **Contract guards.** `payroll`, `salary` and `salary-structures` left the reserved path segments in `check-contract.mjs`. The pinned catalogue counts (db tests 10, 16 and 25; `access_integration_test.go`) were raised by the three codes and seven audit actions. No assertion was removed or loosened beyond the new codes.
+
+## IMP-079: monthly payroll runs (2026-12-12); PROVISIONAL under the owner's payroll decision
+
+The monthly run of PAY-005 and WF-19: open a month, record its inputs, compute, review, approve (which locks the month) and mark it paid. Migration 00030, `apps/api/internal/payroll/payrun` (the computation), `apps/api/internal/payroll/runs.go`, 15 operations under `/payroll/runs`. Still to come: payslips for employees (PAY-008), bank advice and journal exports (PAY-011), filings and reports, and the run screens.
+
+1. **Permission codes**, from the matrix row "Payroll runs" (payroll V C E A X a; finance V X a):
+   - `payroll.runs.view`: payroll and the finance viewer.
+   - `payroll.runs.manage`: payroll. Covers opening a run, recording inputs, computing it and marking it paid.
+   - `payroll.runs.approve`: payroll.
+   - All are all-branch only and sensitive (X-34, kept by the owner on 2026-12-12). Org admin may assign them.
+2. **Approval is maker-checker (X-35).** PAY-005 says "finance sign-off", but the matrix gives finance no approval right. The secure default:
+   - The approve code sits with payroll.
+   - The person who approves is never the one who last computed the run. A database CHECK and the API's 403 `maker_checker` both enforce this.
+   - Org admin can assign the approve code to anyone, so a finance approver needs only an assignment.
+   - Unlocking an approved run is not offered.
+3. **The database enforces the lifecycle.**
+   - The states run draft, computed, approved, then disbursed.
+   - Any change to an input or a line sends a computed run back to draft.
+   - Nothing in an approved run changes, except marking it disbursed.
+   - Approval needs computed lines and no blocking problem.
+   - The trigger stamps who acted and when; the application cannot write those columns.
+4. **Inputs.**
+   - **One-time pay** is an earning or a deduction on an active component. It is not prorated.
+   - **Loss-of-pay days** are entered in half days, at most the days employed. They are entered by hand until attendance feeds them (KL-101).
+   - **A hold** is computed and taxed as usual, but not paid.
+   - Nobody records inputs for themselves (database policy and 403 `own_pay`).
+5. **Computation (provisional; `payrun.go` and PAYROLL_STATUTORY_SOURCES.md section 9).**
+   - **Who is included:** everyone employed on some day of the month, paid on the salary revision in force on their last day employed in it.
+   - **Paid days:** the period's days (calendar, 26 or 30), less the calendar days not employed and the loss-of-pay days.
+   - **Salary components:** each is prorated and rounded to the rupee, half up.
+   - **PF wages:** the Code on Wages test.
+   - **ESI:** coverage is judged on the full monthly salary.
+   - **Professional tax:** half-yearly schemes are charged in September and March, on the half-year's income.
+   - **TDS:** projects the tax year from the year to date of approved runs and spreads what is still due.
+   - **No salary on record:** the employee gets a line with `no_salary` and is left out of the totals, so they are not silently dropped.
+6. **What blocks approval:**
+   - no primary bank account, unless the salary is held;
+   - deductions above pay.
+   - The bank check uses a definer function that says only whether an account exists (`app.payroll_employees_with_bank`).
+7. **Reading data.**
+   - Run managers read the settings, components and salaries the computation needs; migration 00030 extends those read policies. They write none of them.
+   - Reading the lines is audited (`payroll_run.viewed`), and amounts are never logged.
+   - An employee reads their own line and its items only once the run is disbursed. The API for that comes with payslips.
+8. **Contract and catalogue.**
+   - The pinned catalogue tests were raised by three codes, six audit actions and four functions: db tests 10, 16, 25 and 58, `access_integration_test.go`, and `check-permission-codes.mjs`.
+   - No assertion was loosened.
+   - The generated client renamed the `ComponentKind` constants, and `payroll.go` was updated to match.

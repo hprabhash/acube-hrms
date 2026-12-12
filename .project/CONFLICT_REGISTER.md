@@ -72,7 +72,7 @@ Recorded in [DESIGN_INVENTORY.md](DESIGN_INVENTORY.md). Listed here so every con
 | X-32 | Sample values | `KNOWN-GAPS.md` C7: loan terms, net-pay guideline, repair budget, leave totals. | Not rules; modules stay blocked | Corrected in candidate r1: labelled illustrative; modules stay blocked |
 | X-33 | Password reset channel | 16-02 and PRD AUTH-009: one-time code. Contract `confirmPasswordReset` and design v16 11.6: emailed single-use token. Carried over, not new. | Owner decision before the 16-02 build | Corrected in candidate r1: emailed-token reset (16-04-c1); PRD discrepancy recorded; contract unchanged |
 
-## X-34: payroll permission codes and the approved sensitive list (2026-12-12; awaiting owner review)
+## X-34: payroll permission codes and the approved sensitive list (2026-12-12; resolved: owner kept the flag, 2026-12-12)
 
 - **Conflicting statements.**
   - The role matrix's sensitive list was approved 2026-12-07, while payroll was blocked. It names bank, records, documents and billing codes only.
@@ -80,5 +80,10 @@ Recorded in [DESIGN_INVENTORY.md](DESIGN_INVENTORY.md). Listed here so every con
   - The owner unblocked payroll on 2026-12-12.
 - **What was done (IMP-078 item 2).** `payroll.settings.manage`, `payroll.salary.view` and `payroll.salary.manage` are marked sensitive. Granting the payroll role, or the finance viewer, now needs a second organization admin's approval, as HR already did.
 - **Why.** This is the stricter of the two readings. The approved matrix text is unchanged.
-- **Decision needed.** The owner confirms, or tells us to drop the sensitive flag from the payroll codes.
+- **Decision (owner, 2026-12-12).** "Keep the sensitive flag." The payroll run codes of IMP-079 are sensitive too.
 
+## X-35: who signs off a payroll run (2026-12-12; secure default, owner to confirm)
+
+- **Conflicting statements.** PAY-005 and WF-19: "approve (finance sign-off, locks the month)". The role matrix, row "Payroll runs": payroll V C E A X a; finance V X a, with no approval right.
+- **What was done (IMP-079 item 2).** `payroll.runs.approve` sits with the payroll role. Whoever last computed a run never approves it (maker-checker, enforced by the database). Org admin may assign the approve code to any role, so finance sign-off needs only an assignment.
+- **Decision needed.** Whether finance must approve (then the matrix gains A for finance and payroll loses it), or the maker-checker default stands.

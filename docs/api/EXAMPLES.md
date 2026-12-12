@@ -62,5 +62,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-000000000e22` | Salary component SPECIAL | earning, excluded |
 | `00000000-0000-7000-8000-000000000e30` | Salary structure Standard | basic 40% of CTC, HRA 50% of basic, balance special |
 | `00000000-0000-7000-8000-000000000e40` | Asha's salary revision | from 2026-04-01, CTC 12,00,000 |
+| `00000000-0000-7000-8000-000000000f50` | Tenant A's November 2026 payroll run (IMP-079) | pay date 2026-11-30 |
+| `00000000-0000-7000-8000-000000000f60` | Asha's line in that run | gross 1,00,000 |
+| `00000000-0000-7000-8000-000000000f70` | One-time pay for Asha in that run | spot award 5,000 |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

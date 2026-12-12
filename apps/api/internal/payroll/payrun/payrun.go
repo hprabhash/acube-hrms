@@ -1,0 +1,361 @@
+// Package payrun computes one employee's pay for one month (PAY-005, IMP-079) from their
+// salary revision, the month's loss-of-pay days and one-time pay, and the statutory engine.
+// It is pure: the caller loads the inputs and stores the result.
+//
+// The proration and projection rules here are provisional defaults (owner decision
+// 2026-12-12; BR-PAY-003 open), recorded in .project/implementation/PAYROLL_STATUTORY_SOURCES.md:
+//   - Days in the period are the calendar days of the month, or a fixed 26 or 30.
+//   - Paid days are those days less the calendar days not employed (before joining, after
+//     exit) and the loss-of-pay days, never below zero. Each salary component is prorated by
+//     paid days over the period's days and rounded to the rupee, half up.
+//   - One-time pay is not prorated.
+//   - PF wages are the "wages" components, with excluded components above half of all
+//     remuneration counted back as wages (Code on Wages).
+//   - ESI coverage is decided on the full monthly salary; contributions on the month's gross.
+//   - TDS projects the tax year as the year so far, this month, and the full regular salary
+//     for each month left before March or the exit; the tax still due is spread over the
+//     months left, this one included.
+package payrun
+
+import (
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+)
+
+type Paise = statutory.Paise
+
+// Basis is how many days a month's pay is spread over.
+type Basis string
+
+const (
+	Calendar Basis = "calendar"
+	Fixed26  Basis = "fixed_26"
+	Fixed30  Basis = "fixed_30"
+)
+
+const (
+	Earning   = "earning"
+	Deduction = "deduction"
+
+	ClassWages    = "wages"
+	ClassExcluded = "excluded"
+	ClassNone     = "none"
+)
+
+// Problems that stop a line from being paid. A line with ErrNoSalary is left out of the
+// run's totals; the others block approval until fixed (or, for ErrNoBank, held).
+const (
+	ErrNoSalary    = "no_salary"
+	ErrNoBank      = "no_bank"
+	ErrNegativeNet = "negative_net"
+)
+
+// Flags explain a line on the review tab.
+const (
+	FlagJoiner = "joiner"
+	FlagLeaver = "leaver"
+	FlagLOP    = "lop"
+	FlagHeld   = "held"
+)
+
+// excludedShare is the Code on Wages limit on excluded components: 50%.
+const excludedShare statutory.BP = 5000
+
+// Settings are the company's payroll settings that the computation reads.
+type Settings struct {
+	Basis    Basis
+	PF, ESI  bool
+	PTCode   string // empty when the company deducts no professional tax
+	LWFState string // empty when no Labour Welfare Fund applies
+	Regime   statutory.Regime
+}
+
+// Component is a salary component as configured.
+type Component struct {
+	ID, Code, Name string
+	Kind           string // Earning or Deduction
+	Class          string // ClassWages, ClassExcluded or ClassNone
+	Taxable        bool
+}
+
+// Pay is an amount of one component: monthly for a salary line, as entered for one-time pay.
+type Pay struct {
+	Component
+	Amount Paise
+}
+
+// YTD is what earlier approved runs in the same tax year paid.
+type YTD struct {
+	Taxable   Paise // taxable earnings
+	TDS       Paise
+	HalfGross Paise // gross in the current professional-tax half-year
+}
+
+// Employee is everything the month's computation needs about one person.
+type Employee struct {
+	ID        string
+	Joined    time.Time
+	Exited    *time.Time
+	Born      *time.Time
+	Salary    []Pay // the revision in force on the last day employed in the period; nil if none
+	LOPTenths int64 // loss-of-pay days, in tenths of a day
+	Variable  []Pay // one-time pay for the month
+	Held      bool
+	HasBank   bool
+	YTD       YTD
+}
+
+// Item is one earning or deduction on the payslip. Statutory deductions have no component.
+type Item struct {
+	ComponentID string
+	Code, Name  string
+	Kind        string
+	Amount      Paise
+}
+
+// Line is one employee's result for the month.
+type Line struct {
+	EmployeeID       string
+	PeriodDays       int
+	PaidTenths       int64
+	LOPTenths        int64
+	Items            []Item
+	Gross            Paise
+	Taxable          Paise
+	ProjectedTaxable Paise
+	PF               statutory.PFResult
+	ESIEmployee      Paise
+	ESIEmployer      Paise
+	PT               Paise
+	LWFEmployee      Paise
+	LWFEmployer      Paise
+	TDS              Paise
+	Deductions       Paise
+	Net              Paise
+	Flags            []string
+	Error            string
+}
+
+// ErrInput reports inputs that cannot be computed; the caller validates them first.
+var ErrInput = errors.New("payrun: invalid input")
+
+func lastDay(period time.Time) time.Time { return period.AddDate(0, 1, -1) }
+
+// days is the number of calendar days from a to b inclusive.
+func days(a, b time.Time) int { return int(b.Sub(a).Hours()/24) + 1 }
+
+// prorate is amount × paid / total, rounded to the rupee, half up.
+func prorate(amount Paise, paid, total int64) Paise {
+	if paid == total {
+		return amount
+	}
+	p := int64(amount) * paid
+	r := (p + total*50) / (total * 100) // whole rupees, half up
+	return Paise(r * 100)
+}
+
+// Compute works out one employee's pay for the month starting on period.
+func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (Line, error) {
+	if period.Day() != 1 {
+		return Line{}, fmt.Errorf("%w: the period starts on the first of a month", ErrInput)
+	}
+	end := lastDay(period)
+	if e.Joined.After(end) || (e.Exited != nil && e.Exited.Before(period)) {
+		return Line{}, fmt.Errorf("%w: employee %s was not employed in the period", ErrInput, e.ID)
+	}
+	if e.LOPTenths < 0 {
+		return Line{}, fmt.Errorf("%w: negative loss of pay", ErrInput)
+	}
+
+	l := Line{EmployeeID: e.ID, LOPTenths: e.LOPTenths}
+	monthDays := days(period, end)
+	switch s.Basis {
+	case Fixed26:
+		l.PeriodDays = 26
+	case Fixed30:
+		l.PeriodDays = 30
+	case Calendar, "":
+		l.PeriodDays = monthDays
+	default:
+		return Line{}, fmt.Errorf("%w: unknown basis %q", ErrInput, s.Basis)
+	}
+	from, to := period, end
+	if e.Joined.After(from) {
+		from = e.Joined
+		l.Flags = append(l.Flags, FlagJoiner)
+	}
+	if e.Exited != nil && e.Exited.Before(to) {
+		to = *e.Exited
+		l.Flags = append(l.Flags, FlagLeaver)
+	}
+	notEmployed := int64(monthDays - days(from, to))
+	available := max(0, int64(l.PeriodDays)-notEmployed) * 10
+	if e.LOPTenths > available {
+		return Line{}, fmt.Errorf("%w: loss of pay is more than the days employed", ErrInput)
+	}
+	l.PaidTenths = available - e.LOPTenths
+	if e.LOPTenths > 0 {
+		l.Flags = append(l.Flags, FlagLOP)
+	}
+	if e.Held {
+		l.Flags = append(l.Flags, FlagHeld)
+	}
+	if len(e.Salary) == 0 {
+		l.Error = ErrNoSalary
+		return l, nil
+	}
+
+	total := int64(l.PeriodDays) * 10
+	var wages, excluded, regular, regularTaxable, deductions Paise
+	add := func(p Pay, amount Paise) {
+		l.Items = append(l.Items, Item{ComponentID: p.ID, Code: p.Code, Name: p.Name, Kind: p.Kind, Amount: amount})
+		if p.Kind == Deduction {
+			deductions += amount
+			return
+		}
+		l.Gross += amount
+		if p.Taxable {
+			l.Taxable += amount
+		}
+		switch p.Class {
+		case ClassWages:
+			wages += amount
+		case ClassExcluded:
+			excluded += amount
+		}
+	}
+	for _, p := range e.Salary {
+		if p.Kind == Deduction {
+			return Line{}, fmt.Errorf("%w: salary line %s is a deduction", ErrInput, p.Code)
+		}
+		regular += p.Amount
+		if p.Taxable {
+			regularTaxable += p.Amount
+		}
+		add(p, prorate(p.Amount, l.PaidTenths, total))
+	}
+	for _, p := range e.Variable {
+		add(p, p.Amount)
+	}
+	statutoryItem := func(code, name string, amount Paise) {
+		if amount > 0 {
+			l.Items = append(l.Items, Item{Code: code, Name: name, Kind: Deduction, Amount: amount})
+			deductions += amount
+		}
+	}
+
+	if s.PF {
+		pf, err := rules.PF(statutory.CodeWages(wages, excluded, excludedShare), end)
+		if err != nil {
+			return Line{}, err
+		}
+		l.PF = pf
+		statutoryItem("EPF", "Employee provident fund", pf.Employee)
+	}
+	if s.ESI {
+		esiFrom, _ := statutory.ESIPeriod(period)
+		covered, err := rules.ESICovered(regular, false, esiFrom)
+		if err != nil {
+			return Line{}, err
+		}
+		esi, err := rules.ESI(l.Gross, covered, end)
+		if err != nil {
+			return Line{}, err
+		}
+		l.ESIEmployee, l.ESIEmployer = esi.Employee, esi.Employer
+		statutoryItem("ESI", "Employee state insurance", esi.Employee)
+	}
+	if s.PTCode != "" {
+		pt, err := professionalTax(rules, s.PTCode, l.Gross, e.YTD.HalfGross, period)
+		if err != nil {
+			return Line{}, err
+		}
+		l.PT = pt
+		statutoryItem("PT", "Professional tax", pt)
+	}
+	if s.LWFState != "" {
+		lwf, err := rules.LWF(s.LWFState, period.Month(), end)
+		if err != nil {
+			return Line{}, err
+		}
+		l.LWFEmployee, l.LWFEmployer = lwf.Employee, lwf.Employer
+		statutoryItem("LWF", "Labour welfare fund", lwf.Employee)
+	}
+
+	future, left := projection(period, e.Exited)
+	l.ProjectedTaxable = e.YTD.Taxable + l.Taxable + regularTaxable*Paise(future)
+	tax, err := rules.AnnualTax(statutory.TaxInput{
+		Regime:       s.Regime,
+		GrossSalary:  l.ProjectedTaxable,
+		Age:          age(e.Born, taxYearEnd(period)),
+		TaxYearStart: taxYearStart(period),
+	})
+	if err != nil {
+		return Line{}, err
+	}
+	l.TDS = statutory.MonthlyTDS(tax.Total, e.YTD.TDS, left)
+	statutoryItem("TDS", "Income tax (TDS)", l.TDS)
+
+	l.Deductions = deductions
+	l.Net = l.Gross - deductions
+	switch {
+	case l.Net < 0:
+		l.Error = ErrNegativeNet
+	case !e.HasBank && !e.Held:
+		l.Error = ErrNoBank
+	}
+	return l, nil
+}
+
+// professionalTax is the month's tax: monthly schemes every month, half-yearly schemes in
+// September and March on the half-year's income.
+func professionalTax(rules *statutory.Rules, code string, gross, halfSoFar Paise, period time.Time) (Paise, error) {
+	half, err := rules.PTIsHalfYearly(code, period)
+	if err != nil {
+		return 0, err
+	}
+	if !half {
+		return rules.PTMonthly(code, gross, period.Month(), false, lastDay(period))
+	}
+	if m := period.Month(); m != time.September && m != time.March {
+		return 0, nil
+	}
+	return rules.PTHalfYearly(code, halfSoFar+gross, lastDay(period))
+}
+
+func taxYearStart(period time.Time) time.Time {
+	y := period.Year()
+	if period.Month() < time.April {
+		y--
+	}
+	return time.Date(y, time.April, 1, 0, 0, 0, 0, time.UTC)
+}
+
+func taxYearEnd(period time.Time) time.Time { return taxYearStart(period).AddDate(1, 0, -1) }
+
+// projection counts the months after this one, to March, that the employee is still
+// employed at the start of, and the months over which the remaining tax is spread.
+func projection(period time.Time, exited *time.Time) (future, left int64) {
+	end := taxYearEnd(period)
+	for m := period.AddDate(0, 1, 0); !m.After(end); m = m.AddDate(0, 1, 0) {
+		if exited != nil && exited.Before(m) {
+			break
+		}
+		future++
+	}
+	return future, future + 1
+}
+
+func age(born *time.Time, on time.Time) int {
+	if born == nil {
+		return 0
+	}
+	a := on.Year() - born.Year()
+	if on.Month() < born.Month() || (on.Month() == born.Month() && on.Day() < born.Day()) {
+		a--
+	}
+	return a
+}

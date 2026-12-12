@@ -100,3 +100,13 @@ The payroll engine stores each value as a versioned rule-set row with `effective
 ## 8. Minimum wages
 
 State-specific and schedule-specific; not configured as defaults. No national floor wage had been notified as of July 2026 (Wages (Central) Rules 2026, G.S.R. 343(E), 8 May 2026; secondary). The engine warns when an employee's configured minimum wage is above their wages, but holds no minimum-wage table.
+
+## 9. Run computation and deposit dates (IMP-079; tag P, owner to confirm)
+
+- **Paid days.** The period's days are the calendar days of the month, or a fixed 26 or 30 (settings; BR-PAY-003 open). Paid days are those days less the calendar days before joining or after exit and the loss-of-pay days, never below zero. Each salary component is prorated by paid days over the period's days and rounded to the rupee, half up. One-time pay is not prorated.
+- **Mid-month revisions.** The revision in force on the last day employed in the month applies to the whole month; arrears for back-dated revisions are not computed yet (KL-101).
+- **PF wages.** "Wages" components, plus any excess of excluded components above 50% of all remuneration (Code on Wages, section 2 above).
+- **ESI coverage.** Judged on the full monthly salary each month, not fixed for the contribution period (KL-101).
+- **Professional tax.** Monthly schemes every month. Half-yearly schemes (Chennai) in September and March, on the half-year's gross from approved runs plus the month's gross. The women's concession is not applied: there is no gender field (KL-101).
+- **TDS.** Projected taxable salary = taxable pay in approved runs this tax year + this month's taxable pay + the full monthly taxable salary for each later month to March in which the employee is still employed. Tax on it, in the company's default regime (declarations are not built), less TDS already deducted, spread over the months left including this one. No PAN check (no PAN field; s.206AA not applied; KL-101).
+- **Deposit dates shown on the run.** EPF and ESI by the 15th of the next month; TDS by the 7th of the next month, or 30 April for March. Professional tax and LWF depend on the state and show no date.

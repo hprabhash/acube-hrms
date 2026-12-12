@@ -644,3 +644,9 @@ CL-SH-1 (the Claude stand-in review of the top bar) stays as recorded; Codex rai
 `codex exec --sandbox read-only` over the uncommitted migration 00029, the payroll handlers, the CTC split, the tests, and the catalogue and guard changes. Result: **no serious findings.**
 
 Codex saw no tenant-isolation or salary-access bypass. Revisions are protected by insert-only grants and the self-assignment checks, and uniqueness is enforced by a database constraint. The decimal parser's range fits `numeric(12,2)`, and the split arithmetic stays within int64. The catalogue tests raise expected counts without weakening their assertions. Nothing to change.
+
+## CX-RUN-1: Codex read-only review of payroll runs (IMP-079), 2026-12-12
+
+`codex exec --sandbox read-only` over the uncommitted migration 00030, the `payrun` computation, the run handlers, the contract and the tests. Result: **no serious findings.**
+
+Codex found the tenant-scoped RLS, permission checks, maker-checker approval and run locking sound, and computation serialised on the run row before it reads inputs and replaces lines. Its one note: the API tests do not show an employee reading their own line after disbursal. Assessment: that access is pinned in `db/tests/59_payroll_runs.sql` (refused before disbursal, allowed after, others and another company refused). The employee-facing API comes with payslips (PAY-008), with its own test. Nothing to change.

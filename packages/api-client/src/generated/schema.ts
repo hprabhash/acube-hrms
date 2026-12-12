@@ -2066,6 +2066,284 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Payroll runs
+         * @description Every month's run with its status and totals, newest first.
+         */
+        readonly get: operations["listPayrollRuns"];
+        readonly put?: never;
+        /**
+         * Open a month's payroll run
+         * @description Opens the month as a draft. One run a month (409 run_exists). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
+         */
+        readonly post: operations["createPayrollRun"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A payroll run
+         * @description The run with its totals, the problems that block approval, the review counts and the statutory dues.
+         */
+        readonly get: operations["getPayrollRun"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a payroll run
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker).
+         */
+        readonly post: operations["approvePayrollRun"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/compute": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Compute a payroll run
+         * @description Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings).
+         */
+        readonly post: operations["computePayrollRun"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/disburse": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Mark a payroll run paid
+         * @description Records that the approved run was paid (409 not_approved); employees then see their payslips. No payment is made by this service.
+         */
+        readonly post: operations["disbursePayrollRun"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/holds/{employeeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Hold a salary
+         * @description Holds the employee's salary this month: computed and taxed as usual, not sent to the bank. Not one's own (403). Only while the run is open (409 run_locked).
+         */
+        readonly put: operations["holdPayrollRunSalary"];
+        readonly post?: never;
+        /**
+         * Release a held salary
+         * @description Removes the hold while the run is open (409 run_locked). Not one's own (403).
+         */
+        readonly delete: operations["releasePayrollRunSalary"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/inputs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A run's inputs
+         * @description One-time pay, loss-of-pay days and holds recorded for the month.
+         */
+        readonly get: operations["getPayrollRunInputs"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/lines": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Employees in a payroll run
+         * @description Every employee's line, by branch then employee code. Reading salaries is audited.
+         */
+        readonly get: operations["listPayrollRunLines"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/lines/{lineId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * One employee's pay in a run
+         * @description The line with every earning and deduction and the employer's contributions. Audited.
+         */
+        readonly get: operations["getPayrollRunLine"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/loss-of-pay/{employeeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set loss-of-pay days
+         * @description Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
+         */
+        readonly put: operations["setPayrollRunLossOfPay"];
+        readonly post?: never;
+        /**
+         * Clear loss-of-pay days
+         * @description Only while the run is open (409 run_locked). Not one's own (403).
+         */
+        readonly delete: operations["clearPayrollRunLossOfPay"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/variable": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add one-time pay
+         * @description Adds a one-time earning or deduction for an employee employed in the month, using an active component (422 /componentId). Not for oneself (403). Only while the run is open (409 run_locked); the run goes back to draft until computed again.
+         */
+        readonly post: operations["addPayrollRunVariable"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/variable/{entryId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly entryId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Remove one-time pay
+         * @description Only while the run is open (409 run_locked). Not one's own (403).
+         */
+        readonly delete: operations["removePayrollRunVariable"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/salary-preview": {
         readonly parameters: {
             readonly query?: never;
@@ -3772,6 +4050,13 @@ export type components = {
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
         /** @description A time of day in the company's time zone, 24-hour `HH:MM`. */
         readonly LocalTime: string;
+        readonly LossOfPay: {
+            readonly days: number;
+            readonly employee: components["schemas"]["RunPeople"];
+        };
+        readonly LossOfPayWrite: {
+            readonly days: number;
+        };
         /** @enum {string|null} */
         readonly LwfState: "MH" | "KA" | "TS" | "TN" | null;
         readonly MissingRate: {
@@ -3923,6 +4208,115 @@ export type components = {
          * @enum {string}
          */
         readonly PayableDaysBasis: "calendar" | "fixed_26" | "fixed_30";
+        readonly PayrollRun: {
+            /** Format: date-time */
+            readonly approvedAt: string | null;
+            readonly approvedBy: string | null;
+            /** Format: date-time */
+            readonly computedAt: string | null;
+            /** @description Display name. */
+            readonly computedBy: string | null;
+            /** Format: date-time */
+            readonly disbursedAt: string | null;
+            readonly disbursedBy: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly payDate: string;
+            /** @description The month, like "2026-11". */
+            readonly period: string;
+            readonly status: components["schemas"]["PayrollRunStatus"];
+            readonly totals: components["schemas"]["PayrollRunTotals"];
+            /** @description The caller last computed the run, so may not approve it (maker-checker). */
+            readonly youComputed: boolean;
+        };
+        readonly PayrollRunCreate: {
+            /**
+             * Format: date
+             * @description In the month or the next.
+             */
+            readonly payDate: string;
+            readonly period: string;
+        };
+        readonly PayrollRunDetail: components["schemas"]["PayrollRun"] & {
+            readonly counts: {
+                readonly held: number;
+                readonly joiners: number;
+                readonly leavers: number;
+                readonly lop: number;
+                /** @description Employees employed in the month with no salary recorded; left out of the run. */
+                readonly noSalary: number;
+                /** @description One-time pay entries. */
+                readonly variable: number;
+            };
+            readonly problems: readonly components["schemas"]["RunProblem"][];
+            readonly statutory: readonly components["schemas"]["StatutoryDue"][];
+        };
+        readonly PayrollRunInputs: {
+            readonly holds: readonly components["schemas"]["SalaryHold"][];
+            readonly lossOfPay: readonly components["schemas"]["LossOfPay"][];
+            readonly variable: readonly components["schemas"]["VariablePay"][];
+        };
+        readonly PayrollRunLine: {
+            readonly branch: string | null;
+            readonly deductions: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly epf: components["schemas"]["Rupees"];
+            readonly esi: components["schemas"]["Rupees"];
+            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held")[];
+            readonly gross: components["schemas"]["Rupees"];
+            readonly held: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            readonly lopDays: number;
+            readonly lwf: components["schemas"]["Rupees"];
+            readonly net: components["schemas"]["SignedRupees"];
+            readonly otherDeductions: components["schemas"]["Rupees"];
+            readonly paidDays: number;
+            readonly periodDays: number;
+            /** @enum {string|null} */
+            readonly problem: "no_salary" | "no_bank" | "negative_net" | null;
+            readonly pt: components["schemas"]["Rupees"];
+            readonly tds: components["schemas"]["Rupees"];
+        };
+        readonly PayrollRunLineDetail: components["schemas"]["PayrollRunLine"] & {
+            readonly employer: {
+                readonly edli: components["schemas"]["Rupees"];
+                readonly epf: components["schemas"]["Rupees"];
+                readonly eps: components["schemas"]["Rupees"];
+                readonly esi: components["schemas"]["Rupees"];
+                readonly lwf: components["schemas"]["Rupees"];
+                readonly pfAdmin: components["schemas"]["Rupees"];
+            };
+            readonly items: readonly components["schemas"]["PayslipItem"][];
+            /** @description The tax year's projected taxable salary the month's TDS was worked out on. */
+            readonly projectedTaxable: components["schemas"]["Rupees"];
+            readonly taxable: components["schemas"]["Rupees"];
+        };
+        readonly PayrollRunLineList: {
+            /** @description By branch, then employee code. */
+            readonly data: readonly components["schemas"]["PayrollRunLine"][];
+        };
+        readonly PayrollRunList: {
+            /** @description Newest month first. */
+            readonly data: readonly components["schemas"]["PayrollRun"][];
+        };
+        /**
+         * @description draft: inputs open, not computed since the last change. computed: ready for review and approval. approved: locked; approved by someone other than who computed it. disbursed: paid, payslips released to employees.
+         * @enum {string}
+         */
+        readonly PayrollRunStatus: "draft" | "computed" | "approved" | "disbursed";
+        readonly PayrollRunTotals: {
+            readonly deductions: components["schemas"]["Rupees"];
+            /** @description Lines computed (employees without a salary are left out). */
+            readonly employees: number;
+            /** @description Employer EPF, EPS, EDLI and admin charges, ESI and LWF. */
+            readonly employerContributions: components["schemas"]["Rupees"];
+            readonly gross: components["schemas"]["Rupees"];
+            readonly held: number;
+            readonly heldNet: components["schemas"]["SignedRupees"];
+            readonly net: components["schemas"]["SignedRupees"];
+        };
         readonly PayrollSettings: {
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
@@ -3946,6 +4340,18 @@ export type components = {
             readonly payDay: number;
             readonly pfEnabled: boolean;
             readonly ptCode: components["schemas"]["PtCode"];
+        };
+        readonly PayslipItem: {
+            readonly code: string;
+            /**
+             * Format: uuid
+             * @description Null for statutory deductions.
+             */
+            readonly componentId: string | null;
+            /** @enum {string} */
+            readonly kind: "earning" | "deduction";
+            readonly name: string;
+            readonly value: components["schemas"]["Rupees"];
         };
         /** @description The change needs a second approval, so a request was created instead (design v16 11.7, 11.13). It takes effect only when an eligible administrator approves it. */
         readonly PendingRequest: {
@@ -4253,6 +4659,20 @@ export type components = {
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
         };
+        readonly RunPeople: {
+            readonly code: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        readonly RunProblem: {
+            readonly employee: components["schemas"]["RunPeople"];
+            /**
+             * @description no_bank, unless held; negative_net, deductions above pay. Each blocks approval.
+             * @enum {string}
+             */
+            readonly problem: "no_bank" | "negative_net";
+        };
         /** @description Indian rupees as a decimal string, like "40000.00". */
         readonly Rupees: string;
         readonly SalaryComponent: {
@@ -4279,6 +4699,15 @@ export type components = {
             readonly active: boolean;
             readonly name: string;
             readonly taxable: boolean;
+        };
+        readonly SalaryHold: {
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly reason: string;
+        };
+        readonly SalaryHoldWrite: {
+            readonly reason: string;
         };
         readonly SalaryLine: {
             readonly code: string;
@@ -4361,6 +4790,8 @@ export type components = {
             readonly outcome: "signed_in";
             readonly session: components["schemas"]["Session"];
         };
+        /** @description Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay). */
+        readonly SignedRupees: string;
         readonly SignInRequest: {
             /** @description Registered email or employee ID (`ATS-000001`), both unique across the platform (BR-AUTH-004). */
             readonly identifier: string;
@@ -4377,6 +4808,19 @@ export type components = {
          * @enum {string}
          */
         readonly StartHalf: "full" | "second_half";
+        readonly StatutoryDue: {
+            /** @enum {string} */
+            readonly code: "EPF" | "ESI" | "PT" | "LWF" | "TDS";
+            /**
+             * Format: date
+             * @description The deposit date under the provisional rules (PAYROLL_STATUTORY_SOURCES.md); null where it depends on the state.
+             */
+            readonly dueBy: string | null;
+            readonly employees: number;
+            readonly employeeShare: components["schemas"]["Rupees"];
+            readonly employerShare: components["schemas"]["Rupees"];
+            readonly total: components["schemas"]["Rupees"];
+        };
         readonly StructureLine: {
             readonly calc: components["schemas"]["LineCalc"];
             readonly code: string;
@@ -4665,6 +5109,31 @@ export type components = {
         };
         readonly UserRoleList: {
             readonly data: readonly components["schemas"]["UserRole"][];
+        };
+        readonly VariablePay: {
+            readonly component: {
+                readonly code: string;
+                /** Format: uuid */
+                readonly id: string;
+                /** @enum {string} */
+                readonly kind: "earning" | "deduction";
+                readonly name: string;
+            };
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly employee: components["schemas"]["RunPeople"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string | null;
+            readonly value: components["schemas"]["Rupees"];
+        };
+        readonly VariablePayCreate: {
+            /** Format: uuid */
+            readonly componentId: string;
+            /** Format: uuid */
+            readonly employeeId: string;
+            readonly note?: string | null;
+            readonly value: components["schemas"]["Rupees"];
         };
         /** @description The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list. */
         readonly Version: string;
@@ -10999,6 +11468,1032 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollRuns: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Runs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f50",
+                     *           "period": "2026-11",
+                     *           "payDate": "2026-11-30",
+                     *           "status": "computed",
+                     *           "computedAt": "2026-11-27T06:30:00Z",
+                     *           "computedBy": "Payroll",
+                     *           "youComputed": true,
+                     *           "approvedAt": null,
+                     *           "approvedBy": null,
+                     *           "disbursedAt": null,
+                     *           "disbursedBy": null,
+                     *           "totals": {
+                     *             "employees": 1,
+                     *             "gross": "100000.00",
+                     *             "deductions": "15200.00",
+                     *             "net": "84800.00",
+                     *             "employerContributions": "3125.00",
+                     *             "held": 0,
+                     *             "heldNet": "0.00"
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createPayrollRun: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "period": "2026-11",
+                 *       "payDate": "2026-11-30"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollRunCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Opened. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "computed",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": true,
+                     *       "approvedAt": null,
+                     *       "approvedBy": null,
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00"
+                     *       },
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollRun: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The run. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "computed",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": true,
+                     *       "approvedAt": null,
+                     *       "approvedBy": null,
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00"
+                     *       },
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approvePayrollRun: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Approved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "computed",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": true,
+                     *       "approvedAt": null,
+                     *       "approvedBy": null,
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00"
+                     *       },
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly computePayrollRun: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Computed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "computed",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": true,
+                     *       "approvedAt": null,
+                     *       "approvedBy": null,
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00"
+                     *       },
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly disbursePayrollRun: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Marked paid. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "computed",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": true,
+                     *       "approvedAt": null,
+                     *       "approvedBy": null,
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00"
+                     *       },
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly holdPayrollRunSalary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Bank details pending"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryHoldWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Held; the run's inputs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "variable": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f70",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "component": {
+                     *             "id": "00000000-0000-7000-8000-000000000e20",
+                     *             "code": "BASIC",
+                     *             "name": "Basic",
+                     *             "kind": "earning"
+                     *           },
+                     *           "value": "5000.00",
+                     *           "note": "Spot award",
+                     *           "createdAt": "2026-11-25T09:00:00Z"
+                     *         }
+                     *       ],
+                     *       "lossOfPay": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "days": 1.5
+                     *         }
+                     *       ],
+                     *       "holds": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunInputs"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly releasePayrollRunSalary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollRunInputs: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Inputs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "variable": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f70",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "component": {
+                     *             "id": "00000000-0000-7000-8000-000000000e20",
+                     *             "code": "BASIC",
+                     *             "name": "Basic",
+                     *             "kind": "earning"
+                     *           },
+                     *           "value": "5000.00",
+                     *           "note": "Spot award",
+                     *           "createdAt": "2026-11-25T09:00:00Z"
+                     *         }
+                     *       ],
+                     *       "lossOfPay": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "days": 1.5
+                     *         }
+                     *       ],
+                     *       "holds": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunInputs"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollRunLines: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Lines. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f60",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "branch": "Head office A",
+                     *           "periodDays": 30,
+                     *           "paidDays": 30,
+                     *           "lopDays": 0,
+                     *           "gross": "100000.00",
+                     *           "epf": "3000.00",
+                     *           "esi": "0.00",
+                     *           "pt": "200.00",
+                     *           "lwf": "0.00",
+                     *           "tds": "12000.00",
+                     *           "otherDeductions": "0.00",
+                     *           "deductions": "15200.00",
+                     *           "net": "84800.00",
+                     *           "held": false,
+                     *           "flags": [],
+                     *           "problem": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunLineList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollRunLine: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly lineId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The line. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f60",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "branch": "Head office A",
+                     *       "periodDays": 30,
+                     *       "paidDays": 30,
+                     *       "lopDays": 0,
+                     *       "gross": "100000.00",
+                     *       "epf": "3000.00",
+                     *       "esi": "0.00",
+                     *       "pt": "200.00",
+                     *       "lwf": "0.00",
+                     *       "tds": "12000.00",
+                     *       "otherDeductions": "0.00",
+                     *       "deductions": "15200.00",
+                     *       "net": "84800.00",
+                     *       "held": false,
+                     *       "flags": [],
+                     *       "problem": null,
+                     *       "items": [
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *           "code": "BASIC",
+                     *           "name": "Basic",
+                     *           "kind": "earning",
+                     *           "value": "40000.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *           "code": "HRA",
+                     *           "name": "House rent allowance",
+                     *           "kind": "earning",
+                     *           "value": "20000.00"
+                     *         },
+                     *         {
+                     *           "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *           "code": "SPECIAL",
+                     *           "name": "Special allowance",
+                     *           "kind": "earning",
+                     *           "value": "40000.00"
+                     *         },
+                     *         {
+                     *           "componentId": null,
+                     *           "code": "EPF",
+                     *           "name": "Employee provident fund",
+                     *           "kind": "deduction",
+                     *           "value": "3000.00"
+                     *         },
+                     *         {
+                     *           "componentId": null,
+                     *           "code": "PT",
+                     *           "name": "Professional tax",
+                     *           "kind": "deduction",
+                     *           "value": "200.00"
+                     *         },
+                     *         {
+                     *           "componentId": null,
+                     *           "code": "TDS",
+                     *           "name": "Income tax (TDS)",
+                     *           "kind": "deduction",
+                     *           "value": "12000.00"
+                     *         }
+                     *       ],
+                     *       "taxable": "100000.00",
+                     *       "projectedTaxable": "1200000.00",
+                     *       "employer": {
+                     *         "epf": "917.00",
+                     *         "eps": "2083.00",
+                     *         "edli": "125.00",
+                     *         "pfAdmin": "0.00",
+                     *         "esi": "0.00",
+                     *         "lwf": "0.00"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunLineDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setPayrollRunLossOfPay: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "days": 1.5
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LossOfPayWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Set; the run's inputs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "variable": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f70",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "component": {
+                     *             "id": "00000000-0000-7000-8000-000000000e20",
+                     *             "code": "BASIC",
+                     *             "name": "Basic",
+                     *             "kind": "earning"
+                     *           },
+                     *           "value": "5000.00",
+                     *           "note": "Spot award",
+                     *           "createdAt": "2026-11-25T09:00:00Z"
+                     *         }
+                     *       ],
+                     *       "lossOfPay": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "days": 1.5
+                     *         }
+                     *       ],
+                     *       "holds": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunInputs"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly clearPayrollRunLossOfPay: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addPayrollRunVariable: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "componentId": "00000000-0000-7000-8000-000000000e20",
+                 *       "value": "5000.00",
+                 *       "note": "Spot award"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["VariablePayCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added; the run's inputs. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "variable": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f70",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "component": {
+                     *             "id": "00000000-0000-7000-8000-000000000e20",
+                     *             "code": "BASIC",
+                     *             "name": "Basic",
+                     *             "kind": "earning"
+                     *           },
+                     *           "value": "5000.00",
+                     *           "note": "Spot award",
+                     *           "createdAt": "2026-11-25T09:00:00Z"
+                     *         }
+                     *       ],
+                     *       "lossOfPay": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "days": 1.5
+                     *         }
+                     *       ],
+                     *       "holds": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunInputs"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly removePayrollRunVariable: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly entryId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

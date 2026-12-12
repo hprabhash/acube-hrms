@@ -39,7 +39,7 @@ tags:
   - name: Assets
     description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Payroll
-    description: Payroll settings, salary components and structures, and salary revisions (PAY; IMP-078). Provisional; no compliance is claimed.
+    description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -7066,6 +7066,1139 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /payroll/runs:
+    get:
+      operationId: listPayrollRuns
+      tags:
+        - Payroll
+      summary: Payroll runs
+      description: Every month's run with its status and totals, newest first.
+      x-acube-authorization:
+        permission: payroll.runs.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Runs.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-000000000f50
+                    period: 2026-11
+                    payDate: "2026-11-30"
+                    status: computed
+                    computedAt: "2026-11-27T06:30:00Z"
+                    computedBy: Payroll
+                    youComputed: true
+                    approvedAt: null
+                    approvedBy: null
+                    disbursedAt: null
+                    disbursedBy: null
+                    totals:
+                      employees: 1
+                      gross: "100000.00"
+                      deductions: "15200.00"
+                      net: "84800.00"
+                      employerContributions: "3125.00"
+                      held: 0
+                      heldNet: "0.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createPayrollRun
+      tags:
+        - Payroll
+      summary: Open a month's payroll run
+      description: Opens the month as a draft. One run a month (409 run_exists). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll_run.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayrollRunCreate"
+            example:
+              period: 2026-11
+              payDate: "2026-11-30"
+      responses:
+        "201":
+          description: Opened.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunDetail"
+              example:
+                id: 00000000-0000-7000-8000-000000000f50
+                period: 2026-11
+                payDate: "2026-11-30"
+                status: computed
+                computedAt: "2026-11-27T06:30:00Z"
+                computedBy: Payroll
+                youComputed: true
+                approvedAt: null
+                approvedBy: null
+                disbursedAt: null
+                disbursedBy: null
+                totals:
+                  employees: 1
+                  gross: "100000.00"
+                  deductions: "15200.00"
+                  net: "84800.00"
+                  employerContributions: "3125.00"
+                  held: 0
+                  heldNet: "0.00"
+                problems: []
+                counts:
+                  lop: 0
+                  joiners: 0
+                  leavers: 0
+                  held: 0
+                  noSalary: 0
+                  variable: 0
+                statutory:
+                  - code: EPF
+                    employees: 1
+                    employeeShare: "3000.00"
+                    employerShare: "3125.00"
+                    total: "6125.00"
+                    dueBy: "2026-12-15"
+                  - code: PT
+                    employees: 1
+                    employeeShare: "200.00"
+                    employerShare: "0.00"
+                    total: "200.00"
+                    dueBy: null
+                  - code: TDS
+                    employees: 1
+                    employeeShare: "12000.00"
+                    employerShare: "0.00"
+                    total: "12000.00"
+                    dueBy: "2026-12-07"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPayrollRun
+      tags:
+        - Payroll
+      summary: A payroll run
+      description: The run with its totals, the problems that block approval, the review counts and the statutory dues.
+      x-acube-authorization:
+        permission: payroll.runs.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The run.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunDetail"
+              example:
+                id: 00000000-0000-7000-8000-000000000f50
+                period: 2026-11
+                payDate: "2026-11-30"
+                status: computed
+                computedAt: "2026-11-27T06:30:00Z"
+                computedBy: Payroll
+                youComputed: true
+                approvedAt: null
+                approvedBy: null
+                disbursedAt: null
+                disbursedBy: null
+                totals:
+                  employees: 1
+                  gross: "100000.00"
+                  deductions: "15200.00"
+                  net: "84800.00"
+                  employerContributions: "3125.00"
+                  held: 0
+                  heldNet: "0.00"
+                problems: []
+                counts:
+                  lop: 0
+                  joiners: 0
+                  leavers: 0
+                  held: 0
+                  noSalary: 0
+                  variable: 0
+                statutory:
+                  - code: EPF
+                    employees: 1
+                    employeeShare: "3000.00"
+                    employerShare: "3125.00"
+                    total: "6125.00"
+                    dueBy: "2026-12-15"
+                  - code: PT
+                    employees: 1
+                    employeeShare: "200.00"
+                    employerShare: "0.00"
+                    total: "200.00"
+                    dueBy: null
+                  - code: TDS
+                    employees: 1
+                    employeeShare: "12000.00"
+                    employerShare: "0.00"
+                    total: "12000.00"
+                    dueBy: "2026-12-07"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/lines:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: listPayrollRunLines
+      tags:
+        - Payroll
+      summary: Employees in a payroll run
+      description: Every employee's line, by branch then employee code. Reading salaries is audited.
+      x-acube-authorization:
+        permission: payroll.runs.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.viewed
+      responses:
+        "200":
+          description: Lines.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunLineList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-000000000f60
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    branch: Head office A
+                    periodDays: 30
+                    paidDays: 30
+                    lopDays: 0
+                    gross: "100000.00"
+                    epf: "3000.00"
+                    esi: "0.00"
+                    pt: "200.00"
+                    lwf: "0.00"
+                    tds: "12000.00"
+                    otherDeductions: "0.00"
+                    deductions: "15200.00"
+                    net: "84800.00"
+                    held: false
+                    flags: []
+                    problem: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/lines/{lineId}:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPayrollRunLine
+      tags:
+        - Payroll
+      summary: One employee's pay in a run
+      description: The line with every earning and deduction and the employer's contributions. Audited.
+      x-acube-authorization:
+        permission: payroll.runs.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.viewed
+      responses:
+        "200":
+          description: The line.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunLineDetail"
+              example:
+                id: 00000000-0000-7000-8000-000000000f60
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                branch: Head office A
+                periodDays: 30
+                paidDays: 30
+                lopDays: 0
+                gross: "100000.00"
+                epf: "3000.00"
+                esi: "0.00"
+                pt: "200.00"
+                lwf: "0.00"
+                tds: "12000.00"
+                otherDeductions: "0.00"
+                deductions: "15200.00"
+                net: "84800.00"
+                held: false
+                flags: []
+                problem: null
+                items:
+                  - componentId: 00000000-0000-7000-8000-000000000e20
+                    code: BASIC
+                    name: Basic
+                    kind: earning
+                    value: "40000.00"
+                  - componentId: 00000000-0000-7000-8000-000000000e21
+                    code: HRA
+                    name: House rent allowance
+                    kind: earning
+                    value: "20000.00"
+                  - componentId: 00000000-0000-7000-8000-000000000e22
+                    code: SPECIAL
+                    name: Special allowance
+                    kind: earning
+                    value: "40000.00"
+                  - componentId: null
+                    code: EPF
+                    name: Employee provident fund
+                    kind: deduction
+                    value: "3000.00"
+                  - componentId: null
+                    code: PT
+                    name: Professional tax
+                    kind: deduction
+                    value: "200.00"
+                  - componentId: null
+                    code: TDS
+                    name: Income tax (TDS)
+                    kind: deduction
+                    value: "12000.00"
+                taxable: "100000.00"
+                projectedTaxable: "1200000.00"
+                employer:
+                  epf: "917.00"
+                  eps: "2083.00"
+                  edli: "125.00"
+                  pfAdmin: "0.00"
+                  esi: "0.00"
+                  lwf: "0.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/inputs:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getPayrollRunInputs
+      tags:
+        - Payroll
+      summary: A run's inputs
+      description: One-time pay, loss-of-pay days and holds recorded for the month.
+      x-acube-authorization:
+        permission: payroll.runs.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Inputs.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunInputs"
+              example:
+                variable:
+                  - id: 00000000-0000-7000-8000-000000000f70
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    component:
+                      id: 00000000-0000-7000-8000-000000000e20
+                      code: BASIC
+                      name: Basic
+                      kind: earning
+                    value: "5000.00"
+                    note: Spot award
+                    createdAt: "2026-11-25T09:00:00Z"
+                lossOfPay:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    days: 1.5
+                holds: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/variable:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addPayrollRunVariable
+      tags:
+        - Payroll
+      summary: Add one-time pay
+      description: Adds a one-time earning or deduction for an employee employed in the month, using an active component (422 /componentId). Not for oneself (403). Only while the run is open (409 run_locked); the run goes back to draft until computed again.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.inputs_changed
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VariablePayCreate"
+            example:
+              employeeId: 00000000-0000-7000-8000-0000000000a5
+              componentId: 00000000-0000-7000-8000-000000000e20
+              value: "5000.00"
+              note: Spot award
+      responses:
+        "201":
+          description: Added; the run's inputs.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunInputs"
+              example:
+                variable:
+                  - id: 00000000-0000-7000-8000-000000000f70
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    component:
+                      id: 00000000-0000-7000-8000-000000000e20
+                      code: BASIC
+                      name: Basic
+                      kind: earning
+                    value: "5000.00"
+                    note: Spot award
+                    createdAt: "2026-11-25T09:00:00Z"
+                lossOfPay:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    days: 1.5
+                holds: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/variable/{entryId}:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    delete:
+      operationId: removePayrollRunVariable
+      tags:
+        - Payroll
+      summary: Remove one-time pay
+      description: Only while the run is open (409 run_locked). Not one's own (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll_run.inputs_changed
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/loss-of-pay/{employeeId}:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: setPayrollRunLossOfPay
+      tags:
+        - Payroll
+      summary: Set loss-of-pay days
+      description: Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.inputs_changed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LossOfPayWrite"
+            example:
+              days: 1.5
+      responses:
+        "200":
+          description: Set; the run's inputs.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunInputs"
+              example:
+                variable:
+                  - id: 00000000-0000-7000-8000-000000000f70
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    component:
+                      id: 00000000-0000-7000-8000-000000000e20
+                      code: BASIC
+                      name: Basic
+                      kind: earning
+                    value: "5000.00"
+                    note: Spot award
+                    createdAt: "2026-11-25T09:00:00Z"
+                lossOfPay:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    days: 1.5
+                holds: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: clearPayrollRunLossOfPay
+      tags:
+        - Payroll
+      summary: Clear loss-of-pay days
+      description: Only while the run is open (409 run_locked). Not one's own (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll_run.inputs_changed
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/holds/{employeeId}:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: holdPayrollRunSalary
+      tags:
+        - Payroll
+      summary: Hold a salary
+      description: "Holds the employee's salary this month: computed and taxed as usual, not sent to the bank. Not one's own (403). Only while the run is open (409 run_locked)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll_run.inputs_changed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalaryHoldWrite"
+            example:
+              reason: Bank details pending
+      responses:
+        "200":
+          description: Held; the run's inputs.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunInputs"
+              example:
+                variable:
+                  - id: 00000000-0000-7000-8000-000000000f70
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    component:
+                      id: 00000000-0000-7000-8000-000000000e20
+                      code: BASIC
+                      name: Basic
+                      kind: earning
+                    value: "5000.00"
+                    note: Spot award
+                    createdAt: "2026-11-25T09:00:00Z"
+                lossOfPay:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    days: 1.5
+                holds: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: releasePayrollRunSalary
+      tags:
+        - Payroll
+      summary: Release a held salary
+      description: Removes the hold while the run is open (409 run_locked). Not one's own (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: payroll_run.inputs_changed
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/compute:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: computePayrollRun
+      tags:
+        - Payroll
+      summary: Compute a payroll run
+      description: Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.computed
+      responses:
+        "200":
+          description: Computed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunDetail"
+              example:
+                id: 00000000-0000-7000-8000-000000000f50
+                period: 2026-11
+                payDate: "2026-11-30"
+                status: computed
+                computedAt: "2026-11-27T06:30:00Z"
+                computedBy: Payroll
+                youComputed: true
+                approvedAt: null
+                approvedBy: null
+                disbursedAt: null
+                disbursedBy: null
+                totals:
+                  employees: 1
+                  gross: "100000.00"
+                  deductions: "15200.00"
+                  net: "84800.00"
+                  employerContributions: "3125.00"
+                  held: 0
+                  heldNet: "0.00"
+                problems: []
+                counts:
+                  lop: 0
+                  joiners: 0
+                  leavers: 0
+                  held: 0
+                  noSalary: 0
+                  variable: 0
+                statutory:
+                  - code: EPF
+                    employees: 1
+                    employeeShare: "3000.00"
+                    employerShare: "3125.00"
+                    total: "6125.00"
+                    dueBy: "2026-12-15"
+                  - code: PT
+                    employees: 1
+                    employeeShare: "200.00"
+                    employerShare: "0.00"
+                    total: "200.00"
+                    dueBy: null
+                  - code: TDS
+                    employees: 1
+                    employeeShare: "12000.00"
+                    employerShare: "0.00"
+                    total: "12000.00"
+                    dueBy: "2026-12-07"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/approve:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: approvePayrollRun
+      tags:
+        - Payroll
+      summary: Approve a payroll run
+      description: Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.approve
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll A a; X-35). Never a run the caller last computed.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.approved
+      responses:
+        "200":
+          description: Approved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunDetail"
+              example:
+                id: 00000000-0000-7000-8000-000000000f50
+                period: 2026-11
+                payDate: "2026-11-30"
+                status: computed
+                computedAt: "2026-11-27T06:30:00Z"
+                computedBy: Payroll
+                youComputed: true
+                approvedAt: null
+                approvedBy: null
+                disbursedAt: null
+                disbursedBy: null
+                totals:
+                  employees: 1
+                  gross: "100000.00"
+                  deductions: "15200.00"
+                  net: "84800.00"
+                  employerContributions: "3125.00"
+                  held: 0
+                  heldNet: "0.00"
+                problems: []
+                counts:
+                  lop: 0
+                  joiners: 0
+                  leavers: 0
+                  held: 0
+                  noSalary: 0
+                  variable: 0
+                statutory:
+                  - code: EPF
+                    employees: 1
+                    employeeShare: "3000.00"
+                    employerShare: "3125.00"
+                    total: "6125.00"
+                    dueBy: "2026-12-15"
+                  - code: PT
+                    employees: 1
+                    employeeShare: "200.00"
+                    employerShare: "0.00"
+                    total: "200.00"
+                    dueBy: null
+                  - code: TDS
+                    employees: 1
+                    employeeShare: "12000.00"
+                    employerShare: "0.00"
+                    total: "12000.00"
+                    dueBy: "2026-12-07"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/runs/{runId}/disburse:
+    parameters:
+      - name: runId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: disbursePayrollRun
+      tags:
+        - Payroll
+      summary: Mark a payroll run paid
+      description: Records that the approved run was paid (409 not_approved); employees then see their payslips. No payment is made by this service.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.runs.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: payroll_run.disbursed
+      responses:
+        "200":
+          description: Marked paid.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollRunDetail"
+              example:
+                id: 00000000-0000-7000-8000-000000000f50
+                period: 2026-11
+                payDate: "2026-11-30"
+                status: computed
+                computedAt: "2026-11-27T06:30:00Z"
+                computedBy: Payroll
+                youComputed: true
+                approvedAt: null
+                approvedBy: null
+                disbursedAt: null
+                disbursedBy: null
+                totals:
+                  employees: 1
+                  gross: "100000.00"
+                  deductions: "15200.00"
+                  net: "84800.00"
+                  employerContributions: "3125.00"
+                  held: 0
+                  heldNet: "0.00"
+                problems: []
+                counts:
+                  lop: 0
+                  joiners: 0
+                  leavers: 0
+                  held: 0
+                  noSalary: 0
+                  variable: 0
+                statutory:
+                  - code: EPF
+                    employees: 1
+                    employeeShare: "3000.00"
+                    employerShare: "3125.00"
+                    total: "6125.00"
+                    dueBy: "2026-12-15"
+                  - code: PT
+                    employees: 1
+                    employeeShare: "200.00"
+                    employerShare: "0.00"
+                    total: "200.00"
+                    dueBy: null
+                  - code: TDS
+                    employees: 1
+                    employeeShare: "12000.00"
+                    employerShare: "0.00"
+                    total: "12000.00"
+                    dueBy: "2026-12-07"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /employees/{employeeId}/salaries:
     parameters:
       - name: employeeId
@@ -13518,6 +14651,515 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalaryLine"
+    PayrollRunStatus:
+      type: string
+      enum:
+        - draft
+        - computed
+        - approved
+        - disbursed
+      description: "draft: inputs open, not computed since the last change. computed: ready for review and approval. approved: locked; approved by someone other than who computed it. disbursed: paid, payslips released to employees."
+    SignedRupees:
+      type: string
+      pattern: ^-?\d{1,12}(\.\d{1,2})?$
+      description: Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
+    PayrollRunTotals:
+      type: object
+      required:
+        - employees
+        - gross
+        - deductions
+        - net
+        - employerContributions
+        - held
+        - heldNet
+      properties:
+        employees:
+          type: integer
+          description: Lines computed (employees without a salary are left out).
+        gross:
+          $ref: "#/components/schemas/Rupees"
+        deductions:
+          $ref: "#/components/schemas/Rupees"
+        net:
+          $ref: "#/components/schemas/SignedRupees"
+        employerContributions:
+          $ref: "#/components/schemas/Rupees"
+          description: Employer EPF, EPS, EDLI and admin charges, ESI and LWF.
+        held:
+          type: integer
+        heldNet:
+          $ref: "#/components/schemas/SignedRupees"
+    PayrollRun:
+      type: object
+      required:
+        - id
+        - period
+        - payDate
+        - status
+        - computedAt
+        - computedBy
+        - youComputed
+        - approvedAt
+        - approvedBy
+        - disbursedAt
+        - disbursedBy
+        - totals
+      properties:
+        id:
+          type: string
+          format: uuid
+        period:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+          description: The month, like "2026-11".
+        payDate:
+          type: string
+          format: date
+        status:
+          $ref: "#/components/schemas/PayrollRunStatus"
+        computedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        computedBy:
+          type:
+            - string
+            - "null"
+          description: Display name.
+        youComputed:
+          type: boolean
+          description: The caller last computed the run, so may not approve it (maker-checker).
+        approvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        approvedBy:
+          type:
+            - string
+            - "null"
+        disbursedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        disbursedBy:
+          type:
+            - string
+            - "null"
+        totals:
+          $ref: "#/components/schemas/PayrollRunTotals"
+    PayrollRunList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollRun"
+          description: Newest month first.
+    PayrollRunCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - period
+        - payDate
+      properties:
+        period:
+          type: string
+          pattern: ^\d{4}-(0[1-9]|1[0-2])$
+        payDate:
+          type: string
+          format: date
+          description: In the month or the next.
+    RunPeople:
+      type: object
+      required:
+        - id
+        - code
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    RunProblem:
+      type: object
+      required:
+        - employee
+        - problem
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        problem:
+          type: string
+          enum:
+            - no_bank
+            - negative_net
+          description: no_bank, unless held; negative_net, deductions above pay. Each blocks approval.
+    StatutoryDue:
+      type: object
+      required:
+        - code
+        - employees
+        - employeeShare
+        - employerShare
+        - total
+        - dueBy
+      properties:
+        code:
+          type: string
+          enum:
+            - EPF
+            - ESI
+            - PT
+            - LWF
+            - TDS
+        employees:
+          type: integer
+        employeeShare:
+          $ref: "#/components/schemas/Rupees"
+        employerShare:
+          $ref: "#/components/schemas/Rupees"
+        total:
+          $ref: "#/components/schemas/Rupees"
+        dueBy:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The deposit date under the provisional rules (PAYROLL_STATUTORY_SOURCES.md); null where it depends on the state.
+    PayrollRunDetail:
+      allOf:
+        - $ref: "#/components/schemas/PayrollRun"
+        - type: object
+          required:
+            - problems
+            - counts
+            - statutory
+          properties:
+            problems:
+              type: array
+              items:
+                $ref: "#/components/schemas/RunProblem"
+            counts:
+              type: object
+              required:
+                - lop
+                - joiners
+                - leavers
+                - held
+                - noSalary
+                - variable
+              properties:
+                lop:
+                  type: integer
+                joiners:
+                  type: integer
+                leavers:
+                  type: integer
+                held:
+                  type: integer
+                noSalary:
+                  type: integer
+                  description: Employees employed in the month with no salary recorded; left out of the run.
+                variable:
+                  type: integer
+                  description: One-time pay entries.
+            statutory:
+              type: array
+              items:
+                $ref: "#/components/schemas/StatutoryDue"
+    PayrollRunLine:
+      type: object
+      required:
+        - id
+        - employee
+        - branch
+        - periodDays
+        - paidDays
+        - lopDays
+        - gross
+        - epf
+        - esi
+        - pt
+        - lwf
+        - tds
+        - otherDeductions
+        - deductions
+        - net
+        - held
+        - flags
+        - problem
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        branch:
+          type:
+            - string
+            - "null"
+        periodDays:
+          type: integer
+        paidDays:
+          type: number
+          multipleOf: 0.5
+        lopDays:
+          type: number
+          multipleOf: 0.5
+        gross:
+          $ref: "#/components/schemas/Rupees"
+        epf:
+          $ref: "#/components/schemas/Rupees"
+        esi:
+          $ref: "#/components/schemas/Rupees"
+        pt:
+          $ref: "#/components/schemas/Rupees"
+        lwf:
+          $ref: "#/components/schemas/Rupees"
+        tds:
+          $ref: "#/components/schemas/Rupees"
+        otherDeductions:
+          $ref: "#/components/schemas/Rupees"
+        deductions:
+          $ref: "#/components/schemas/Rupees"
+        net:
+          $ref: "#/components/schemas/SignedRupees"
+        held:
+          type: boolean
+        flags:
+          type: array
+          items:
+            type: string
+            enum:
+              - joiner
+              - leaver
+              - lop
+              - held
+        problem:
+          type:
+            - string
+            - "null"
+          enum:
+            - no_salary
+            - no_bank
+            - negative_net
+            - null
+    PayrollRunLineList:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollRunLine"
+          description: By branch, then employee code.
+    PayslipItem:
+      type: object
+      required:
+        - componentId
+        - code
+        - name
+        - kind
+        - value
+      properties:
+        componentId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Null for statutory deductions.
+        code:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+            - earning
+            - deduction
+        value:
+          $ref: "#/components/schemas/Rupees"
+    PayrollRunLineDetail:
+      allOf:
+        - $ref: "#/components/schemas/PayrollRunLine"
+        - type: object
+          required:
+            - items
+            - taxable
+            - projectedTaxable
+            - employer
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PayslipItem"
+            taxable:
+              $ref: "#/components/schemas/Rupees"
+            projectedTaxable:
+              $ref: "#/components/schemas/Rupees"
+              description: The tax year's projected taxable salary the month's TDS was worked out on.
+            employer:
+              type: object
+              required:
+                - epf
+                - eps
+                - edli
+                - pfAdmin
+                - esi
+                - lwf
+              properties:
+                epf:
+                  $ref: "#/components/schemas/Rupees"
+                eps:
+                  $ref: "#/components/schemas/Rupees"
+                edli:
+                  $ref: "#/components/schemas/Rupees"
+                pfAdmin:
+                  $ref: "#/components/schemas/Rupees"
+                esi:
+                  $ref: "#/components/schemas/Rupees"
+                lwf:
+                  $ref: "#/components/schemas/Rupees"
+    VariablePay:
+      type: object
+      required:
+        - id
+        - employee
+        - component
+        - value
+        - note
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        component:
+          type: object
+          required:
+            - id
+            - code
+            - name
+            - kind
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            name:
+              type: string
+            kind:
+              type: string
+              enum:
+                - earning
+                - deduction
+        value:
+          $ref: "#/components/schemas/Rupees"
+        note:
+          type:
+            - string
+            - "null"
+        createdAt:
+          type: string
+          format: date-time
+    LossOfPay:
+      type: object
+      required:
+        - employee
+        - days
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        days:
+          type: number
+          multipleOf: 0.5
+    SalaryHold:
+      type: object
+      required:
+        - employee
+        - reason
+        - createdAt
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    PayrollRunInputs:
+      type: object
+      required:
+        - variable
+        - lossOfPay
+        - holds
+      properties:
+        variable:
+          type: array
+          items:
+            $ref: "#/components/schemas/VariablePay"
+        lossOfPay:
+          type: array
+          items:
+            $ref: "#/components/schemas/LossOfPay"
+        holds:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalaryHold"
+    VariablePayCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+        - componentId
+        - value
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        componentId:
+          type: string
+          format: uuid
+        value:
+          $ref: "#/components/schemas/Rupees"
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+    LossOfPayWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - days
+      properties:
+        days:
+          type: number
+          multipleOf: 0.5
+          exclusiveMinimum: 0
+          maximum: 31
+    SalaryHoldWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
     EmployeeSalary:
       type: object
       required:
@@ -14974,6 +16616,15 @@ x-acube-permission-catalogue:
   payroll.salary.manage:
     description: Keep salary structures and record employees' salary revisions, never one's own, all branches (IMP-078, provisional name). Sensitive.
     matrix: Salary structures (V E a for hr; V C E A a for payroll)
+  payroll.runs.view:
+    description: See payroll runs, their inputs and every employee's line, all branches (IMP-079, provisional name). Sensitive.
+    matrix: Payroll runs (V a for payroll and finance)
+  payroll.runs.manage:
+    description: Open payroll runs, record their inputs (never one's own), compute them and mark them paid, all branches (IMP-079, provisional name). Sensitive.
+    matrix: Payroll runs (C E X a for payroll)
+  payroll.runs.approve:
+    description: Approve a computed payroll run, which locks the month; never one the caller last computed (IMP-079, X-35, provisional name). Sensitive.
+    matrix: Payroll runs (A a for payroll)
   leave.manage:
     description: Change leave settings and types, and adjust balances with a reason (IMP-066, provisional name).
     matrix: "Leave policy (E); Leave and WFH (E: balance adjust)"
@@ -15028,8 +16679,8 @@ x-acube-reserved-modules:
   - module: Asset recovery for loss or damage, licences, vendors, maintenance, help desk and an approval chain for requests (inventory, custody with acknowledgement and IT-staged requests are built on provisional rules, IMP-069)
     requirements: AST-005; AST-006; AST-007
     decision: BR-AST-001; BR-APR-001
-  - module: Payroll runs, payslips, filings and reports (settings, components, structures and salary revisions are built on provisional rules under the owner's 2026-12-12 decision, IMP-078)
-    requirements: PAY-005 to PAY-013
+  - module: Payslips, filings, payroll reports, bank advice and journals (settings, components, structures, salary revisions and monthly runs are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 and IMP-079)
+    requirements: PAY-006; PAY-008 to PAY-013
     decision: BR-PAY-001; BR-PAY-002; BR-PAY-003
   - module: Tax declarations and proofs
     requirements: TAX

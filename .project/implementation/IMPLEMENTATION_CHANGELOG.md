@@ -86,3 +86,4 @@
 - Payroll statutory engine (IMP-077): a pure, versioned and sourced computation of PF, ESI, professional tax, LWF, gratuity, bonus and income tax (both regimes) with monthly TDS and the HRA exemption. Provisional; no compliance claimed.
 - Dashboard: time worked advances each minute while checked in (Codex CX-DASH-1).
 - Payroll setup (IMP-078): migration 00029, the payroll settings, components, structures, CTC preview and salary revision endpoints, and the employee's own salary. Payroll codes are sensitive (recorded for owner review). Provisional; no compliance claimed.
+- Payroll runs (IMP-079): migration 00030, the `payrun` computation, and 15 run operations (open, inputs, compute, review, maker-checker approval that locks, mark paid). X-34 resolved (owner kept the sensitive flag); X-35 recorded. Provisional; no compliance claimed.

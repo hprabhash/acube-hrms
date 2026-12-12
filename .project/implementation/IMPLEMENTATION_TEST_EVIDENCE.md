@@ -798,3 +798,15 @@ P09 review fixes (CX-P09-3):
 | API | `go test -tags integration ./internal/payroll/...` | 4 tests pass. The first run failed: Asha's own salary came back empty because the structure join was hidden from her; fixed by letting an employee read the structure named on their own salary (pinned in `58_payroll_setup.sql`) |
 | Go suite | `go test -tags integration -p 2 ./...` | all pass after raising the pinned catalogue counts in `access_integration_test.go` (35 to 38 codes; payroll codes asserted sensitive) |
 | Web | `npx tsc --noEmit` in `apps/web` | clean with the regenerated client types |
+
+## Payroll runs (IMP-079), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Computation | `go test ./internal/payroll/...` | 21 hand-worked `payrun` cases pass (full month, joiner, leaver, loss of pay on fixed 30 and 26, ESI, TDS projection in both regimes, leaver TDS, variable pay, no salary, no bank and hold, negative net, half-yearly PT, LWF). Written in the same step as `payrun.go`; they failed only to build (a dot-import clash), not on logic |
+| Database | `bash db/scripts/test.sh` | 59 of 59 test files pass, plus two-connection and concurrency. Before the pinned updates, tests 10, 16, 25 and 58 failed on the new codes, actions and functions (IMP-079 item 8), and 59 failed once on the order of checks (locked before forbidden), fixed by checking the permission first in the guard |
+| Catalogue | `check-permission-codes.mjs`; `check-audit-actions.mjs` | 44 codes equal the contract (14 sensitive); audit names match |
+| Contract | `bash openapi/scripts/check.sh`; `check-go-codegen.sh` | all pass; 179 operations; breaking-change check passes |
+| API | `go test -tags integration ./internal/payroll/...` | `TestPayrollRunLifecycle` and `TestYearToDateCarriesIntoNextMonth` pass with the existing four (verified with `-v`) |
+| Go suite | `go test -tags integration -p 2 ./...` | all pass after raising the pinned counts in `access_integration_test.go` (38 to 41 codes) |
+| Web | `npx tsc --noEmit` in `apps/web` | clean |

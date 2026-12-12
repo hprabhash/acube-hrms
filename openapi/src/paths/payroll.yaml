@@ -64,6 +64,42 @@ _shared:
       type: string
       format: uuid
 
+  runId: &runId
+    name: runId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  lineId: &lineId
+    name: lineId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  entryId: &entryId
+    name: entryId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+
+_runsView: &runsView
+  permission: payroll.runs.view
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "Payroll runs", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read.
+_runsManage: &runsManage
+  permission: payroll.runs.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "Payroll runs", payroll C E a). Never the caller's own inputs.
+_runsApprove: &runsApprove
+  permission: payroll.runs.approve
+  scopes: [all]
+  resourceCheck: All-branch grants only (matrix "Payroll runs", payroll A a; X-35). Never a run the caller last computed.
 _own: &own
   permission: self
   scopes: [own]
@@ -487,4 +523,468 @@ me-salary:
             schema:
               $ref: "../components/payroll.yaml#/EmployeeSalaryList"
             example: { data: [*salary] }
+      "409": *r409
+
+# ---- Payroll runs (PAY-005, WF-19; IMP-079) ----
+_people: &people { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
+_run: &run
+  id: 00000000-0000-7000-8000-000000000f50
+  period: "2026-11"
+  payDate: "2026-11-30"
+  status: computed
+  computedAt: "2026-11-27T06:30:00Z"
+  computedBy: Payroll
+  youComputed: true
+  approvedAt: null
+  approvedBy: null
+  disbursedAt: null
+  disbursedBy: null
+  totals: { employees: 1, gross: "100000.00", deductions: "15200.00", net: "84800.00", employerContributions: "3125.00", held: 0, heldNet: "0.00" }
+_runDetail: &runDetail
+  <<: *run
+  problems: []
+  counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 }
+  statutory:
+    - { code: EPF, employees: 1, employeeShare: "3000.00", employerShare: "3125.00", total: "6125.00", dueBy: "2026-12-15" }
+    - { code: PT, employees: 1, employeeShare: "200.00", employerShare: "0.00", total: "200.00", dueBy: null }
+    - { code: TDS, employees: 1, employeeShare: "12000.00", employerShare: "0.00", total: "12000.00", dueBy: "2026-12-07" }
+_runLine: &runLine
+  id: 00000000-0000-7000-8000-000000000f60
+  employee: *people
+  branch: Head office A
+  periodDays: 30
+  paidDays: 30
+  lopDays: 0
+  gross: "100000.00"
+  epf: "3000.00"
+  esi: "0.00"
+  pt: "200.00"
+  lwf: "0.00"
+  tds: "12000.00"
+  otherDeductions: "0.00"
+  deductions: "15200.00"
+  net: "84800.00"
+  held: false
+  flags: []
+  problem: null
+_runLineDetail: &runLineDetail
+  <<: *runLine
+  items:
+    - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, kind: earning, value: "40000.00" }
+    - { componentId: 00000000-0000-7000-8000-000000000e21, code: HRA, name: House rent allowance, kind: earning, value: "20000.00" }
+    - { componentId: 00000000-0000-7000-8000-000000000e22, code: SPECIAL, name: Special allowance, kind: earning, value: "40000.00" }
+    - { componentId: null, code: EPF, name: Employee provident fund, kind: deduction, value: "3000.00" }
+    - { componentId: null, code: PT, name: Professional tax, kind: deduction, value: "200.00" }
+    - { componentId: null, code: TDS, name: Income tax (TDS), kind: deduction, value: "12000.00" }
+  taxable: "100000.00"
+  projectedTaxable: "1200000.00"
+  employer: { epf: "917.00", eps: "2083.00", edli: "125.00", pfAdmin: "0.00", esi: "0.00", lwf: "0.00" }
+_inputs: &inputs
+  variable:
+    - id: 00000000-0000-7000-8000-000000000f70
+      employee: *people
+      component: { id: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, kind: earning }
+      value: "5000.00"
+      note: Spot award
+      createdAt: "2026-11-25T09:00:00Z"
+  lossOfPay: [{ employee: *people, days: 1.5 }]
+  holds: []
+
+runs:
+  get:
+    operationId: listPayrollRuns
+    tags: [Payroll]
+    summary: Payroll runs
+    description: Every month's run with its status and totals, newest first.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Runs.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunList"
+            example: { data: [*run] }
+  post:
+    operationId: createPayrollRun
+    tags: [Payroll]
+    summary: Open a month's payroll run
+    description: >-
+      Opens the month as a draft. One run a month (409 run_exists). The pay date is in the month
+      or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_run.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/PayrollRunCreate"
+          example: { period: "2026-11", payDate: "2026-11-30" }
+    responses:
+      <<: *guarded
+      "201":
+        description: Opened.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example: *runDetail
+      "409": *r409
+      "422": *r422
+
+run:
+  parameters:
+    - *runId
+  get:
+    operationId: getPayrollRun
+    tags: [Payroll]
+    summary: A payroll run
+    description: The run with its totals, the problems that block approval, the review counts and the statutory dues.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The run.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example: *runDetail
+      "404": *r404
+
+run-lines:
+  parameters:
+    - *runId
+  get:
+    operationId: listPayrollRunLines
+    tags: [Payroll]
+    summary: Employees in a payroll run
+    description: Every employee's line, by branch then employee code. Reading salaries is audited.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: Lines.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunLineList"
+            example: { data: [*runLine] }
+      "404": *r404
+
+run-line:
+  parameters:
+    - *runId
+    - *lineId
+  get:
+    operationId: getPayrollRunLine
+    tags: [Payroll]
+    summary: One employee's pay in a run
+    description: The line with every earning and deduction and the employer's contributions. Audited.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The line.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunLineDetail"
+            example: *runLineDetail
+      "404": *r404
+
+run-inputs:
+  parameters:
+    - *runId
+  get:
+    operationId: getPayrollRunInputs
+    tags: [Payroll]
+    summary: A run's inputs
+    description: One-time pay, loss-of-pay days and holds recorded for the month.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Inputs.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunInputs"
+            example: *inputs
+      "404": *r404
+
+run-variable:
+  parameters:
+    - *runId
+  post:
+    operationId: addPayrollRunVariable
+    tags: [Payroll]
+    summary: Add one-time pay
+    description: >-
+      Adds a one-time earning or deduction for an employee employed in the month, using an active
+      component (422 /componentId). Not for oneself (403). Only while the run is open (409 run_locked);
+      the run goes back to draft until computed again.
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.inputs_changed
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/VariablePayCreate"
+          example: { employeeId: 00000000-0000-7000-8000-0000000000a5, componentId: 00000000-0000-7000-8000-000000000e20, value: "5000.00", note: Spot award }
+    responses:
+      <<: *guarded
+      "201":
+        description: Added; the run's inputs.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunInputs"
+            example: *inputs
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+run-variable-entry:
+  parameters:
+    - *runId
+    - *entryId
+  delete:
+    operationId: removePayrollRunVariable
+    tags: [Payroll]
+    summary: Remove one-time pay
+    description: Only while the run is open (409 run_locked). Not one's own (403).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_run.inputs_changed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+run-lop:
+  parameters:
+    - *runId
+    - *employeeId
+  put:
+    operationId: setPayrollRunLossOfPay
+    tags: [Payroll]
+    summary: Set loss-of-pay days
+    description: >-
+      Sets the employee's loss-of-pay days for the month, in half days, at most the days they
+      were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.inputs_changed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/LossOfPayWrite"
+          example: { days: 1.5 }
+    responses:
+      <<: *guarded
+      "200":
+        description: Set; the run's inputs.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunInputs"
+            example: *inputs
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: clearPayrollRunLossOfPay
+    tags: [Payroll]
+    summary: Clear loss-of-pay days
+    description: Only while the run is open (409 run_locked). Not one's own (403).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_run.inputs_changed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+run-hold:
+  parameters:
+    - *runId
+    - *employeeId
+  put:
+    operationId: holdPayrollRunSalary
+    tags: [Payroll]
+    summary: Hold a salary
+    description: >-
+      Holds the employee's salary this month: computed and taxed as usual, not sent to the bank.
+      Not one's own (403). Only while the run is open (409 run_locked).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_run.inputs_changed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryHoldWrite"
+          example: { reason: Bank details pending }
+    responses:
+      <<: *guarded
+      "200":
+        description: Held; the run's inputs.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunInputs"
+            example: *inputs
+      "404": *r404
+      "409": *r409
+      "422": *r422
+  delete:
+    operationId: releasePayrollRunSalary
+    tags: [Payroll]
+    summary: Release a held salary
+    description: Removes the hold while the run is open (409 run_locked). Not one's own (403).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: payroll_run.inputs_changed
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409
+
+run-compute:
+  parameters:
+    - *runId
+  post:
+    operationId: computePayrollRun
+    tags: [Payroll]
+    summary: Compute a payroll run
+    description: >-
+      Computes every employee employed in the month from their salary in force on their last
+      day employed in it, the inputs and the statutory rules in force; replaces earlier lines.
+      Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.computed
+    responses:
+      <<: *guarded
+      "200":
+        description: Computed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example: *runDetail
+      "404": *r404
+      "409": *r409
+
+run-approve:
+  parameters:
+    - *runId
+  post:
+    operationId: approvePayrollRun
+    tags: [Payroll]
+    summary: Approve a payroll run
+    description: >-
+      Approves and locks the month. The run must be computed (409 not_computed) with no problem
+      left (409 run_problems). Not by whoever last computed it (403 maker_checker).
+    security: *unsafe
+    x-acube-authorization: *runsApprove
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.approved
+    responses:
+      <<: *guarded
+      "200":
+        description: Approved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example: *runDetail
+      "404": *r404
+      "409": *r409
+
+run-disburse:
+  parameters:
+    - *runId
+  post:
+    operationId: disbursePayrollRun
+    tags: [Payroll]
+    summary: Mark a payroll run paid
+    description: >-
+      Records that the approved run was paid (409 not_approved); employees then see their payslips.
+      No payment is made by this service.
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.disbursed
+    responses:
+      <<: *guarded
+      "200":
+        description: Marked paid.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example: *runDetail
+      "404": *r404
       "409": *r409
