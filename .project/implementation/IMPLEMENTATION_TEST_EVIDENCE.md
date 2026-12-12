@@ -850,3 +850,10 @@ P09 review fixes (CX-P09-3):
 | --- | --- | --- |
 | Isolation | `go test -tags integration ./internal/isolation/` | ok: 23 by-id calls answer 404, 11 lists and the headcount report hold no tenant A record, no tenant A record changes. Early runs failed only on the test's own bodies (a constraint value, assign and return conditions, the report's required date) |
 | Sensitivity | the same, with the records seeded in the caller's own company and employee | fails as it should: 22 by-id checks, 17 list checks and 5 change checks report. Restored afterwards. The first attempt kept a tenant A employee, and the database's tenant-scoped foreign keys refused the rows, which is isolation working too |
+
+## Breakpoint run (IMP-084, NFR-002), 2026-12-12
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Mock journeys at 768 and 1280 px, light and dark | `pnpm exec playwright test -c playwright.breakpoints.config.ts --workers=2` (production build, mock API) | 258 passed, 6 skipped, 19.3 min |
+| Screenshot review | by eye: payroll review and salaries, timesheet, employee directory | no layout fault |

@@ -92,3 +92,4 @@
 - Payroll setup screens (IMP-082): `GET /payroll/employees` (payroll fields only, audited), Payroll settings (schedule, statutory switches, tax regime, components) and Salary structures (structures with CTC preview, employees' salaries, revisions and history). The sidebar highlights only the longest matching link. Provisional; no compliance claimed.
 - Retrospective baseline (RETROSPECTIVE_BASELINE_2026-12-12.md): fresh gate results, status of all 164 requirements by module, and what the tests do and do not prove. The evidence sweep corrected 32 stale matrix rows, each with its tests and gaps.
 - Cross-tenant checks (IMP-083): one test covering assets, asset requests, leave, attendance, timesheets, projects, payroll and reports for SEC-001. No leak found.
+- Breakpoint run (IMP-084, NFR-002): every mock journey also runs at 768 and 1280 px, light and dark, through `playwright.breakpoints.config.ts`. 258 passed.

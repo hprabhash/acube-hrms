@@ -40,4 +40,5 @@ next-env.d.ts
 /playwright-report/
 /test-results-real-api/
 /playwright-report-real-api/
+/test-results-breakpoints/
 /blob-report/
