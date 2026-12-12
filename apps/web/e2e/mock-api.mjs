@@ -37,6 +37,12 @@ export const SESSIONS = {
     employee: { id: "01937000-0000-7000-8000-0000000d0102", employeeCode: "ATS-000102", displayName: "Divya Natarajan" },
     permissions: [],
   },
+  // Payroll staff with an employee record of their own (IMP-081).
+  "e2e-payroll": {
+    ...base("Lakshmi Sundaram", "lakshmi@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0163", employeeCode: "ATS-000063", displayName: "Lakshmi Sundaram" },
+    permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view"].map(grant),
+  },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
     twoStepEnabled: true,
@@ -113,6 +119,33 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
+const PAY_PEOPLE = [
+  { id: id(1761), code: "ATS-000041", name: "Venkataraghavan Srinivasaraghavan Iyengar" },
+  { id: id(1762), code: "ATS-000052", name: "Ravi Shankar" },
+  { id: id(1763), code: "ATS-000118", name: "Nithya Raman" },
+];
+const PAY_RUN = {
+  id: id(1701),
+  period: "2026-11",
+  payDate: "2026-11-30",
+  status: "computed",
+  computedAt: "2026-11-27T08:00:00Z",
+  computedBy: id(1790),
+  approvedAt: null,
+  approvedBy: null,
+  disbursedAt: null,
+  disbursedBy: null,
+  youComputed: false,
+  totals: {
+    employees: 3,
+    gross: "361666.00",
+    deductions: "37363.00",
+    net: "324303.00",
+    employerContributions: "16688.00",
+    held: 1,
+    heldNet: "96333.00",
+  },
+};
 const NAMES = {
   101: "Chennai head office",
   102: "Coimbatore",
@@ -1498,6 +1531,100 @@ Object.assign(LISTS, {
         people: 2,
       },
     ],
+  },
+  // Payroll (IMP-081): a computed run with problems, a long name and every flag.
+  "/api/v1/payroll/runs": { data: [PAY_RUN, { ...PAY_RUN, id: id(1702), period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false }] },
+  [`/api/v1/payroll/runs/${id(1701)}`]: {
+    ...PAY_RUN,
+    problems: [{ employee: PAY_PEOPLE[1], problem: "no_bank" }],
+    counts: { lop: 1, joiners: 1, leavers: 0, held: 1, noSalary: 0, variable: 1 },
+    statutory: [
+      { code: "EPF", dueBy: "2026-12-15", employees: 3, employeeShare: "5400.00", employerShare: "5400.00", total: "10800.00" },
+      { code: "ESI", dueBy: "2026-12-15", employees: 1, employeeShare: "113.00", employerShare: "488.00", total: "601.00" },
+      { code: "PT", dueBy: null, employees: 3, employeeShare: "600.00", employerShare: "0.00", total: "600.00" },
+      { code: "TDS", dueBy: "2026-12-07", employees: 2, employeeShare: "31250.00", employerShare: "0.00", total: "31250.00" },
+    ],
+  },
+  [`/api/v1/payroll/runs/${id(1701)}/lines`]: {
+    data: PAY_PEOPLE.map((employee, i) => ({
+      id: id(1710 + i),
+      employee,
+      branch: i === 0 ? "Chennai Head Office and Delivery Centre" : "Bengaluru",
+      periodDays: 30,
+      paidDays: i === 2 ? 17.5 : 30,
+      lopDays: i === 2 ? 1.5 : 0,
+      gross: ["248333.00", "98333.00", "15000.00"][i],
+      epf: "1800.00",
+      esi: i === 2 ? "113.00" : "0.00",
+      pt: "200.00",
+      lwf: "0.00",
+      tds: ["31250.00", "0.00", "0.00"][i],
+      otherDeductions: "0.00",
+      deductions: ["33250.00", "2000.00", "2113.00"][i],
+      net: ["215083.00", "96333.00", "12887.00"][i],
+      flags: i === 2 ? ["joiner", "lop"] : i === 1 ? ["held"] : [],
+      held: i === 1,
+      problem: i === 1 ? "no_bank" : null,
+    })),
+  },
+  [`/api/v1/payroll/runs/${id(1701)}/inputs`]: {
+    variable: [
+      {
+        id: id(1720),
+        employee: PAY_PEOPLE[0],
+        component: { id: id(1730), code: "BONUS", name: "Performance bonus", kind: "earning" },
+        value: "25000.00",
+        note: "Q3 delivery of the claims platform migration, approved by the delivery head",
+        createdAt: "2026-11-20T05:00:00Z",
+      },
+    ],
+    lossOfPay: [{ employee: PAY_PEOPLE[2], days: 1.5 }],
+    holds: [{ employee: PAY_PEOPLE[1], reason: "No bank account on record", createdAt: "2026-11-21T05:00:00Z" }],
+  },
+  "/api/v1/payroll/components": {
+    data: [
+      { id: id(1730), code: "BONUS", name: "Performance bonus", kind: "earning", active: true },
+      { id: id(1731), code: "RECOV", name: "Notice recovery", kind: "deduction", active: true },
+    ],
+  },
+  "/api/v1/me/payslips": {
+    data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
+      lineId: id(1740 + i),
+      period,
+      payDate: `${period}-${period === "2026-09" || period === "2026-06" || period === "2026-04" ? "30" : "28"}`,
+      gross: i === 1 ? "123333.00" : "98333.00",
+      deductions: "8200.00",
+      net: i === 1 ? "115133.00" : "90133.00",
+      tds: "6000.00",
+      held: false,
+    })),
+  },
+  [`/api/v1/me/payslips/${id(1740)}`]: {
+    lineId: id(1740),
+    period: "2026-11",
+    payDate: "2026-11-28",
+    employee: { id: "01937000-0000-7000-8000-0000000d0102", code: "ATS-000102", name: "Divya Natarajan" },
+    branch: "Chennai Head Office and Delivery Centre",
+    periodDays: 30,
+    paidDays: 28.5,
+    lopDays: 1.5,
+    gross: "98333.00",
+    deductions: "8200.00",
+    net: "90133.00",
+    tds: "6000.00",
+    held: false,
+    taxable: "98333.00",
+    projectedTaxable: "1180000.00",
+    items: [
+      { componentId: id(1750), code: "BASIC", name: "Basic", kind: "earning", value: "39333.00" },
+      { componentId: id(1751), code: "HRA", name: "House rent allowance", kind: "earning", value: "19667.00" },
+      { componentId: id(1752), code: "SPECIAL", name: "Special allowance", kind: "earning", value: "39333.00" },
+      { componentId: null, code: "EPF", name: "Employee provident fund", kind: "deduction", value: "1800.00" },
+      { componentId: null, code: "PT", name: "Professional tax", kind: "deduction", value: "200.00" },
+      { componentId: null, code: "TDS", name: "Income tax (TDS)", kind: "deduction", value: "6000.00" },
+      { componentId: id(1753), code: "CANTEEN", name: "Canteen", kind: "deduction", value: "200.00" },
+    ],
+    employer: { epf: "550.00", eps: "1250.00", edli: "75.00", esi: "0.00", lwf: "0.00" },
   },
   // Assets (S13).
   "/api/v1/me/assets": {

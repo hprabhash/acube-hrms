@@ -157,7 +157,7 @@ export function PayrollRunPage({
           : null;
 
   return (
-    <div className="grid gap-5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
       <Link href="/payroll" className="inline-flex w-fit items-center gap-1.5 text-[13px] text-ac-muted outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
         <ArrowLeft aria-hidden="true" className="size-4" />
         All payroll runs
@@ -165,7 +165,7 @@ export function PayrollRunPage({
 
       <section className={cn(cardClass, "grid gap-4 p-5 shadow-sm")}>
         <div className="flex flex-wrap items-end gap-4">
-          <div className="grid min-w-0 flex-[1_1_360px] gap-2">
+          <div className="grid min-w-0 flex-[1_1_280px] gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="text-[24px] leading-8 font-semibold tracking-tight text-ac-fg">{monthName(run.period)} payroll</h1>
               <span
@@ -474,13 +474,13 @@ function Employees({
                         type="button"
                         className="grid text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
                         onClick={() => setOpen(l)}
-                        aria-label={`Open ${l.employee.name}'s pay`}
                       >
                         <span className="font-semibold text-ac-link hover:underline">{l.employee.name}</span>
                         <span className="text-[12px] text-ac-muted">
                           {l.employee.code}
                           {l.branch ? ` · ${l.branch}` : ""}
                         </span>
+                        <span className="sr-only">, open pay</span>
                       </button>
                     </td>
                     <td className={cn(tdClass, "text-right tabular-nums")}>

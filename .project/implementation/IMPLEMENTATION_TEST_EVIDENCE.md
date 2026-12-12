@@ -827,4 +827,5 @@ P09 review fixes (CX-P09-3):
 | Web suite | `vitest run` (apps/web) | 483 pass after two shell fixture fixes. "payroll" was the search test's word that matched nothing, and the sidebar keyboard test needed one more tab for the new item. Both assertions are unchanged |
 | Types | `tsc --noEmit` | clean |
 | Lint | `eslint --max-warnings 0 .` | passes, but **checks no TypeScript**: see KL-102 |
-| Not run | real-API end-to-end, visual comparison with the export, responsive screenshots | pending (KL-101) |
+| Layout and accessibility | `npx playwright test e2e/payroll-pages.spec.ts --workers=2` | 12 of 12 (2 journeys × 3 sizes × 2 themes): no off-screen content, no axe WCAG 2.2 AA violations, no console errors. The first runs failed on two real defects, both fixed: the employee buttons' label hid their visible text (label-in-name), and the run page was 786px wide on a phone (grid track not constrained). Screenshots are in `evidence/payroll` |
+| Not run | real-API end-to-end journey for payroll | pending: the journey seed has no payroll settings or salaries (KL-101) |

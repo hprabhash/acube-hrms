@@ -220,9 +220,9 @@ describe("PayrollRunPage", () => {
     render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
     await userEvent.click(await screen.findByRole("tab", { name: /Employees/ }));
     await userEvent.type(screen.getByLabelText("Find an employee"), "ravi");
-    expect(screen.queryByRole("button", { name: "Open Asha A's pay" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Asha A.*open pay$/ })).toBeNull();
     await userEvent.clear(screen.getByLabelText("Find an employee"));
-    await userEvent.click(screen.getByRole("button", { name: "Open Asha A's pay" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Asha A.*open pay$/ }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByRole("rowheader", { name: "Basic" })).toBeTruthy();
     expect(within(dialog).getByText("₹96,333")).toBeTruthy();
