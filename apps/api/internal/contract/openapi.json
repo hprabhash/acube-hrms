@@ -12759,7 +12759,7 @@
      "Payroll"
     ],
     "summary": "Export the bank advice of a payroll run",
-    "description": "The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.",
+    "description": "The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. With everyone due pay still on hold there is nothing to export, and no empty batch is recorded (409 all_held). Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.",
     "security": [
      {
       "session": [],

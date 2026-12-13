@@ -98,6 +98,13 @@ describe("the run page's bank advice button", () => {
     expect(saved.files).toHaveLength(0);
   });
 
+  it("says when everyone is on hold, so there is nothing to pay yet (IMP-090)", async () => {
+    page("approved", true, [409, { code: "all_held" }]);
+    await userEvent.click(await screen.findByRole("button", { name: "Bank advice (CSV download)" }));
+    expect(await screen.findByText(/Everyone due pay in this run is on hold\. Release a salary under This month's changes, then export\./)).toBeTruthy();
+    expect(saved.files).toHaveLength(0);
+  });
+
   it("offers a retry after a failure, which repeats the same batch", async () => {
     let tries = 0;
     const { api, calls } = routedApi((c) => {

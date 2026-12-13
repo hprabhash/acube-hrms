@@ -962,3 +962,11 @@ P09 review fixes (CX-P09-3):
 | Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed (with default workers, timeouts under memory pressure) |
 | Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed, incl. the payroll journey's hold, release and batch 2 (IMP-090) |
 | Reviews | Claude fallback code and security reviewers (Codex blocked) | approve; nothing critical or high; one low finding fixed test-first |
+## Held salary release re-check (IMP-090 addendum), 2026-12-13
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestHeldSalaryReleaseBatches` | 200 with an empty batch 1, want 409 `all_held` |
+| GREEN, API | `go test -tags integration ./internal/payroll/ ./internal/isolation/` | ok |
+| RED, web | `vitest run features/payroll/bank-advice.test.tsx` | 1 failed (no `all_held` message) |
+| GREEN, web | `vitest run features/payroll/` | 77 passed |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |

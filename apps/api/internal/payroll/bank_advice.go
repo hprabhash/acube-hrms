@@ -93,8 +93,12 @@ func nextAdvice(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 	if err != nil {
 		return id, err
 	}
-	if last > 0 && len(pays) == 0 {
-		return id, nil
+	if len(pays) == 0 {
+		if last > 0 {
+			return id, nil
+		}
+		// No empty batch: a bank file paying nobody is never recorded (IMP-090).
+		return id, module.Conflict("all_held", "Everyone due pay in this run is on hold, so there is nothing to export. Release a salary first.")
 	}
 	ids := make([]uuid.UUID, len(pays))
 	for i, p := range pays {

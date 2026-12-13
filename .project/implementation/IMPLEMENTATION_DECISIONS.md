@@ -1784,3 +1784,10 @@ Reviews (Claude fallback reviewers, not independent of this agent's model; Codex
 - **Recorded:** the backfill rewrites lines of locked runs with the guard off for one statement, derived from their own items and salary lines; a wrong derivation would fail the new checks or go unnoticed, and it has no automated test. A category of one person shows that person's change, to the same audience that can read the lines, and every read is audited.
 
 Also in this unit (IMP-090 re-check): the real-API browser journey now holds a second employee's salary (Nila, seeded with a fictional account), approves, exports batch 1 without her, has the checker release her, and exports batch 2 paying only her (`e2e/real-api/payroll.spec.ts`; seed in `apitest/seed.go`).
+### IMP-090 addendum: batch edge cases, 2026-12-13
+
+Re-checking the release workflow (owner directive of 2026-12-13) found one gap and closed the test gaps recorded above.
+- **Changed, test first:** with everyone due pay still on hold, the first export recorded an empty batch 1 (a bank file paying nobody). It is now refused with 409 `all_held` and nothing is recorded or audited; the web says "Everyone due pay in this run is on hold. Release a salary under This month's changes, then export." `TestHeldSalaryReleaseBatches` failed first (200, want 409).
+- **Now tested:** two salaries released before the first export are both paid in batch 1; a later release goes alone into batch 2; three payments in all.
+- **Now tested end to end:** the real-API journey holds, releases and pays a salary in batch 2 (IMP-091 commit).
+- Still recorded, unchanged: the audit event names the run; Release is offered on lines the API then refuses; the `bank_scope` effect on managers after a release.

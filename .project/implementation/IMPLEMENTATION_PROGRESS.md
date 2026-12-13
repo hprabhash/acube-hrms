@@ -153,4 +153,4 @@
 
 - A run is compared with the approved month before, split by cause; the parts add up exactly. Migration 00034, `GET /payroll/runs/{runId}/variance` (audited), the "Variance vs <month>" view.
 - The held-salary release (IMP-090) is now covered end to end against the real API: hold, approve, batch 1 without the held salary, release by the checker, batch 2 with it.
-- Next payroll gaps, in order: off-cycle runs; arrears from back-dated revisions; mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports. Still owed for IMP-090: API tests for two releases in one export, a release before the first export, and an empty batch 1.
+- Next payroll gaps, in order: off-cycle runs; arrears from back-dated revisions; mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports. IMP-090 re-check done: an all-held first export is refused (409 `all_held`), and the batch edge cases are tested.

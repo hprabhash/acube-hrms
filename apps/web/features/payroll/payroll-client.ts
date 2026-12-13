@@ -146,6 +146,8 @@ export function runRefusal(code: string | undefined): string {
       return "Only a held salary with pay due can be released.";
     case "already_released":
       return "This salary has already been released. It is paid in the next bank advice batch.";
+    case "all_held":
+      return "Everyone due pay in this run is on hold. Release a salary under This month's changes, then export.";
     case "no_bank":
       return "This employee has no primary bank account. Add one, then release the salary.";
     case "no_employee_record":

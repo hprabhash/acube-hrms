@@ -130,3 +130,63 @@ func TestHeldSalaryRelease(t *testing.T) {
 		t.Fatalf("%d release audit events, want 2", n)
 	}
 }
+
+// PAY-005 (IMP-090): the cases the first test does not reach. With everyone held, there is
+// nothing to export: no empty batch is recorded (409 all_held). Salaries released before the
+// first export are in batch 1; two released together are paid in one batch.
+func TestHeldSalaryReleaseBatches(t *testing.T) {
+	e, pay, chk, _, _, ids := runSetup(t, "1200000.00")
+	bank := e.User(apitest.TenantA, "bank@tenant-a.example", "Bank details person")
+	e.Grant(bank, "employees.bank.manage", "payroll.salary.manage")
+	b := e.SignIn("bank@tenant-a.example")
+	addAccount := func(employee, holder, number string) {
+		t.Helper()
+		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+employee+"/bank-accounts", b,
+			map[string]any{"accountHolderName": holder, "accountNumber": number, "ifsc": "HDFC0001234", "isPrimary": true}), 201, "account for "+holder)
+	}
+	addAccount(asha, "Asha A", "000123456789")
+	addAccount(payEmployee, "Pavithra Payroll", "50100099887766")
+	const nila = "00000000-0000-7000-8000-0000000007e2"
+	e.Exec(`INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date, status) VALUES
+		($1, $2, 'ATS-000078', 'Nila', 'Held', '2026-01-05', 'active')`, nila, apitest.TenantA)
+	addAccount(nila, "Nila Held", "11112222")
+	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+nila+"/salaries", b,
+		map[string]any{"effectiveFrom": "2026-04-01", "annualCtc": "360000.00", "structureId": ids["structure"], "reason": "Joining"}), 201, "salary")
+
+	// Everyone held: the payroll person's own salary by a second run manager.
+	e.Grant(e.User(apitest.TenantA, "adv@tenant-a.example", "Advice person"), "payroll.runs.manage", "employees.bank.view")
+	adv := e.SignIn("adv@tenant-a.example")
+	run := apitest.JSON[runDetail](t, e.Do(http.MethodPost, "/api/v1/payroll/runs", pay, map[string]any{"period": "2026-11", "payDate": "2026-11-30"}), 201)
+	base := "/api/v1/payroll/runs/" + run.ID
+	apitest.Status(t, e.Do(http.MethodPut, base+"/holds/"+asha, pay, map[string]any{"reason": "Documents pending"}), 200, "hold Asha")
+	apitest.Status(t, e.Do(http.MethodPut, base+"/holds/"+nila, pay, map[string]any{"reason": "Documents pending"}), 200, "hold Nila")
+	apitest.Status(t, e.Do(http.MethodPut, base+"/holds/"+payEmployee, adv, map[string]any{"reason": "Documents pending"}), 200, "hold Pavithra")
+	apitest.Status(t, e.Do(http.MethodPost, base+"/compute", pay, nil), 200, "compute")
+	apitest.Status(t, e.Do(http.MethodPost, base+"/approve", chk, nil), 200, "approve")
+
+	problem(t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 409, "all_held")
+	if n := e.Count(`SELECT count(*) FROM payroll_bank_advices`); n != 0 {
+		t.Fatalf("%d batches recorded with nothing to pay", n)
+	}
+
+	// Two released before the first export: both in batch 1, together.
+	release := func(who string) {
+		t.Helper()
+		apitest.Status(t, e.Do(http.MethodPost, base+"/holds/"+who+"/release", chk, map[string]any{"reason": "Documents received"}), 200, "release")
+	}
+	release(asha)
+	release(nila)
+	first := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	if first.Sequence != 1 || first.Count != 2 || len(first.Payments) != 2 {
+		t.Fatalf("first batch: %+v", first)
+	}
+	// Then the last one alone in batch 2.
+	release(payEmployee)
+	second := apitest.JSON[adviceBatch](t, e.Do(http.MethodPost, base+"/bank-advice", adv, nil), 200)
+	if second.Sequence != 2 || second.Count != 1 || second.Payments[0].Employee.Code != "ATS-000077" {
+		t.Fatalf("second batch: %+v", second)
+	}
+	if n := e.Count(`SELECT count(*) FROM payroll_bank_advice_payments`); n != 3 {
+		t.Fatalf("%d payments, want 3", n)
+	}
+}
