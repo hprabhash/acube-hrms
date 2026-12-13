@@ -1965,6 +1965,42 @@ type BankAccountList struct {
 	Data []BankAccount `json:"data"`
 }
 
+// BankAdvice The bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Each line's net pay, except held salaries, into the employee's primary account. The first export fixes the batch; every later export returns the same reference, accounts and amounts.
+type BankAdvice struct {
+	Count int `json:"count"`
+
+	// CreatedAt When the batch was first exported.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CreatedBy Who first exported it.
+	CreatedBy string             `json:"createdBy"`
+	PayDate   openapi_types.Date `json:"payDate"`
+
+	// Payments By employee code.
+	Payments []BankPayment `json:"payments"`
+	Period   string        `json:"period"`
+
+	// Reference The batch reference, the same on every export of this run.
+	Reference string             `json:"reference"`
+	RunId     openapi_types.UUID `json:"runId"`
+
+	// Total Indian rupees as a decimal string, like "40000.00".
+	Total Rupees `json:"total"`
+}
+
+// BankPayment defines model for BankPayment.
+type BankPayment struct {
+	AccountHolderName string `json:"accountHolderName"`
+
+	// AccountNumber In full, as the one approved exception to write-only account numbers (Q-28). Sensitive (HR-009); never logged.
+	AccountNumber string    `json:"accountNumber"`
+	Employee      RunPeople `json:"employee"`
+	Ifsc          string    `json:"ifsc"`
+
+	// NetPay The line's net pay, paid to this account.
+	NetPay Rupees `json:"netPay"`
+}
+
 // Branch defines model for Branch.
 type Branch struct {
 	City   *string            `json:"city"`
@@ -5577,6 +5613,9 @@ type ServerInterface interface {
 	// ApprovePayrollRun Approve a payroll run
 	// (POST /payroll/runs/{runId}/approve)
 	ApprovePayrollRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ExportPayrollBankAdvice Export the bank advice of a payroll run
+	// (POST /payroll/runs/{runId}/bank-advice)
+	ExportPayrollBankAdvice(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// ComputePayrollRun Compute a payroll run
 	// (POST /payroll/runs/{runId}/compute)
 	ComputePayrollRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
@@ -6503,6 +6542,12 @@ func (_ Unimplemented) GetPayrollRun(w http.ResponseWriter, r *http.Request, run
 // ApprovePayrollRun Approve a payroll run
 // (POST /payroll/runs/{runId}/approve)
 func (_ Unimplemented) ApprovePayrollRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayrollBankAdvice Export the bank advice of a payroll run
+// (POST /payroll/runs/{runId}/bank-advice)
+func (_ Unimplemented) ExportPayrollBankAdvice(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11133,6 +11178,32 @@ func (siw *ServerInterfaceWrapper) ApprovePayrollRun(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ExportPayrollBankAdvice operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayrollBankAdvice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayrollBankAdvice(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ComputePayrollRun operation middleware
 func (siw *ServerInterfaceWrapper) ComputePayrollRun(w http.ResponseWriter, r *http.Request) {
 
@@ -13791,6 +13862,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/runs/{runId}/register", wrapper.GetPayrollRegister)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/bank-advice", wrapper.ExportPayrollBankAdvice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}/salaries", wrapper.ListEmployeeSalaries)
@@ -38764,6 +38838,223 @@ func (response ApprovePayrollRundefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ExportPayrollBankAdviceRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+}
+
+type ExportPayrollBankAdviceResponseObject interface {
+	VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error
+}
+
+type ExportPayrollBankAdvice200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ExportPayrollBankAdvice200JSONResponse struct {
+	Body    BankAdvice
+	Headers ExportPayrollBankAdvice200ResponseHeaders
+}
+
+func (response ExportPayrollBankAdvice200JSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollBankAdvice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollBankAdvice401ApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollBankAdvice403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollBankAdvice403ApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollBankAdvice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollBankAdvice404ApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollBankAdvice409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollBankAdvice409ApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollBankAdvice429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayrollBankAdvice429ApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayrollBankAdvicedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ExportPayrollBankAdvicedefaultApplicationProblemPlusJSONResponse) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ComputePayrollRunRequestObject struct {
 	RunId openapi_types.UUID `json:"runId"`
 }
@@ -51153,6 +51444,9 @@ type StrictServerInterface interface {
 	// ApprovePayrollRun Approve a payroll run
 	// (POST /payroll/runs/{runId}/approve)
 	ApprovePayrollRun(ctx context.Context, request ApprovePayrollRunRequestObject) (ApprovePayrollRunResponseObject, error)
+	// ExportPayrollBankAdvice Export the bank advice of a payroll run
+	// (POST /payroll/runs/{runId}/bank-advice)
+	ExportPayrollBankAdvice(ctx context.Context, request ExportPayrollBankAdviceRequestObject) (ExportPayrollBankAdviceResponseObject, error)
 	// ComputePayrollRun Compute a payroll run
 	// (POST /payroll/runs/{runId}/compute)
 	ComputePayrollRun(ctx context.Context, request ComputePayrollRunRequestObject) (ComputePayrollRunResponseObject, error)
@@ -54903,6 +55197,32 @@ func (sh *strictHandler) ApprovePayrollRun(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ApprovePayrollRunResponseObject); ok {
 		if err := validResponse.VisitApprovePayrollRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayrollBankAdvice operation middleware
+func (sh *strictHandler) ExportPayrollBankAdvice(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request ExportPayrollBankAdviceRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayrollBankAdvice(ctx, request.(ExportPayrollBankAdviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayrollBankAdvice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayrollBankAdviceResponseObject); ok {
+		if err := validResponse.VisitExportPayrollBankAdviceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

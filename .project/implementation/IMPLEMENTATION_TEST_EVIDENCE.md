@@ -914,3 +914,18 @@ P09 review fixes (CX-P09-3):
 | Payroll journey, real API | `playwright test -c playwright.real-api.config.ts payroll.spec.ts` | 2 passed; the downloaded journal is read and its debits equal its credits |
 | Review | Claude fallback reviewer (Codex blocked) | no significant defect; findings assessed in IMPLEMENTATION_DECISIONS.md |
 
+## Bank advice under Q-28 (IMP-088), 2026-12-13
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Contract check with the named exception | `bash openapi/scripts/check.sh` | PASS; the bad fixture still breaches WRITE_ONLY (24 rules fire) |
+| RED, web | `vitest run features/payroll/bank-advice.test.tsx` | 5 of 7 failed (no `bankAdviceCsv`, no button); the 2 absence checks passed |
+| GREEN, web | `vitest run` | 51 files, 524 passed |
+| Types and lint | `tsc --noEmit`, `pnpm lint` | clean |
+| RED, account pairing | `bash db/scripts/test.sh` | first attempt passed for the wrong reason (the "other employee" was a session ID); fixed with a real employee, then failed: got ok, want 23503 |
+| GREEN, database | same, after the composite key | all passed |
+| API | `go test -tags integration ./internal/payroll/ ./internal/isolation/ ./internal/employees/` and `TestSeedDemo` | ok |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts` | 18 passed |
+| Payroll journey, real API | `playwright test -c playwright.real-api.config.ts payroll.spec.ts` | 2 passed; Kavin's sealed account opens in full, and a second export is identical |
+| Security review | Claude fallback security reviewer (Codex blocked) | nothing significant; one LOW accepted, the rest recorded |
+

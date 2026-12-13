@@ -590,6 +590,65 @@ PayrollRegister:
       items:
         $ref: "#/PayrollRunLineDetail"
       description: By branch, then employee code.
+BankAdvice:
+  type: object
+  required: [reference, runId, period, payDate, createdAt, createdBy, count, total, payments]
+  description: >-
+    The bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic
+    layout until the bank's own file format is decided (BR-INT-001). Each line's net pay,
+    except held salaries, into the employee's primary account. The first export fixes the
+    batch; every later export returns the same reference, accounts and amounts.
+  properties:
+    reference:
+      type: string
+      pattern: "^SAL-[0-9]{6}-[0-9A-F]{8}$"
+      description: The batch reference, the same on every export of this run.
+    runId:
+      type: string
+      format: uuid
+    period:
+      type: string
+      pattern: "^[0-9]{4}-[0-9]{2}$"
+    payDate:
+      type: string
+      format: date
+    createdAt:
+      type: string
+      format: date-time
+      description: When the batch was first exported.
+    createdBy:
+      type: string
+      description: Who first exported it.
+    count:
+      type: integer
+      minimum: 0
+    total:
+      $ref: "#/Rupees"
+    payments:
+      type: array
+      items:
+        $ref: "#/BankPayment"
+      description: By employee code.
+BankPayment:
+  type: object
+  required: [employee, accountHolderName, accountNumber, ifsc, netPay]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    accountHolderName:
+      type: string
+    accountNumber:
+      type: string
+      pattern: "^[0-9]{4,34}$"
+      description: >-
+        In full, as the one approved exception to write-only account numbers (Q-28).
+        Sensitive (HR-009); never logged.
+    ifsc:
+      type: string
+      pattern: "^[A-Z]{4}0[A-Z0-9]{6}$"
+    netPay:
+      $ref: "#/Rupees"
+      description: The line's net pay, paid to this account.
 VariablePay:
   type: object
   required: [id, employee, component, value, note, createdAt]

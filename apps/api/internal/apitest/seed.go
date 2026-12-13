@@ -2,7 +2,11 @@
 
 package apitest
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/google/uuid"
+)
 
 // SeedDemo adds the demo's organization data to Tenant A (Acubetech-style fictional company):
 // Asha A becomes the organization administrator. Synthetic data only; each module adds its
@@ -423,17 +427,23 @@ func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 	e.T.Helper()
 	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
 	e.Grant(e.User(tenant, at("pay"), "Pooja Payroll"), "payroll.settings.manage", "payroll.salary.manage",
-		"payroll.runs.view", "payroll.runs.manage")
+		"payroll.runs.view", "payroll.runs.manage", "employees.bank.view")
 	e.Grant(e.User(tenant, at("chk"), "Charan Checker"), "payroll.runs.view", "payroll.runs.approve")
 	kavin := e.User(tenant, at("kavin"), "Kavin K")
 	e.GrantRoleKey(kavin, "employee")
+	// A fictional account number, sealed as the API seals one, so the bank advice can open it.
+	account := uuid.Must(uuid.NewV7()).String()
+	sealed, err := e.Fields.Seal([]byte("acube-bank-account-v1\x00"+tenant+"\x00"+account), []byte("50100012344321"))
+	if err != nil {
+		e.T.Fatal(err)
+	}
 	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
 	  VALUES ($1, $2, $3, 'Kavin', 'K', $4, '2026-01-05', 'active') RETURNING id),
 	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
 	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x)
-	  INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
-	  SELECT $1, x.id, 'Kavin K', '\x00', '4321', 'HDFC0001234', true FROM x`,
-		tenant, kavin, code, at("kavin"), fixture+"2", fixture+"3", fixture+"4")
+	  INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
+	  SELECT $8::uuid, $1, x.id, 'Kavin K', $9, '4321', 'HDFC0001234', true FROM x`,
+		tenant, kavin, code, at("kavin"), fixture+"2", fixture+"3", fixture+"4", account, sealed)
 }
 
 // accessAdmin gives a user a test role with the organisation administrator's and the users

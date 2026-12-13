@@ -33,6 +33,8 @@ export const runLine = (api: ApiClient, runId: string, lineId: string) =>
 export const compute = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/compute", run(runId)));
 export const approve = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/approve", run(runId)));
 export const markPaid = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/disburse", run(runId)));
+export const bankAdvice = (api: ApiClient, runId: string) =>
+  call<Schemas["BankAdvice"]>(() => api.POST("/payroll/runs/{runId}/bank-advice", run(runId)));
 export const runRegister = (api: ApiClient, runId: string) =>
   call<Schemas["PayrollRegister"]>(() => api.GET("/payroll/runs/{runId}/register", run(runId)));
 
@@ -129,6 +131,8 @@ export function runRefusal(code: string | undefined): string {
       return "This run is already marked paid.";
     case "invalid_inputs":
       return "An input no longer fits the month (for example, more loss-of-pay days than days employed). Check this month's changes.";
+    case "bank_scope":
+      return "Your access to bank details does not cover everyone paid in this run. Ask your organisation administrator.";
     case "own_pay":
       return "You can't record changes to your own pay. Ask a colleague.";
     case "no_employee_record":

@@ -1022,6 +1022,54 @@ run-register:
               lines: [*runLineDetail]
       "404": *r404
       "409": *r409
+run-bank-advice:
+  parameters:
+    - *runId
+  post:
+    operationId: exportPayrollBankAdvice
+    tags: [Payroll]
+    summary: Export the bank advice of a payroll run
+    description: >-
+      The salary payments of an approved or paid run (409 not_approved), with full account
+      numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage)
+      covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes
+      the batch; a retry returns the same batch, never a second payment file. Every export is
+      audited. Returning full account numbers is the approved exception Q-28 (2026-12-13).
+      This service makes no payment.
+    security: *unsafe
+    x-acube-authorization:
+      permission: payroll.runs.manage
+      scopes: [all]
+      resourceCheck: All-branch grants only, and employees.bank.view or employees.bank.manage covering every employee paid (403 bank_scope).
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.bank_advice_exported
+    responses:
+      <<: *guarded
+      "200":
+        description: The bank advice.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/BankAdvice"
+            example:
+              reference: SAL-202611-0A1B2C3D
+              runId: 00000000-0000-7000-8000-000000000f50
+              period: "2026-11"
+              payDate: "2026-11-30"
+              createdAt: "2026-11-28T10:00:00Z"
+              createdBy: Payroll person
+              count: 1
+              total: "96800.00"
+              payments:
+                - employee: *people
+                  accountHolderName: Asha A
+                  accountNumber: "000123456789"
+                  ifsc: HDFC0001234
+                  netPay: "96800.00"
+      "404": *r404
+      "409": *r409
 # ---- Payslips (PAY-008; IMP-080) ----
 _payslip: &payslip
   lineId: 00000000-0000-7000-8000-000000000f60

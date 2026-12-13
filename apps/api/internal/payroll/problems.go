@@ -2,27 +2,28 @@ package payroll
 
 import "net/http"
 
-func (x problem) VisitGetPayrollSettingsResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitReplacePayrollSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitListSalaryComponentsResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitCreateSalaryComponentResponse(w http.ResponseWriter) error  { return x.Write(w) }
-func (x problem) VisitReplaceSalaryComponentResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitListSalaryStructuresResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitCreateSalaryStructureResponse(w http.ResponseWriter) error  { return x.Write(w) }
-func (x problem) VisitGetSalaryStructureResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitReplaceSalaryStructureResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitPreviewSalaryResponse(w http.ResponseWriter) error          { return x.Write(w) }
-func (x problem) VisitListEmployeeSalariesResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitCreateEmployeeSalaryResponse(w http.ResponseWriter) error   { return x.Write(w) }
-func (x problem) VisitListMySalaryResponse(w http.ResponseWriter) error           { return x.Write(w) }
-func (x problem) VisitListPayrollRunsResponse(w http.ResponseWriter) error        { return x.Write(w) }
-func (x problem) VisitCreatePayrollRunResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitGetPayrollRunResponse(w http.ResponseWriter) error          { return x.Write(w) }
-func (x problem) VisitListPayrollRunLinesResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitGetPayrollRunLineResponse(w http.ResponseWriter) error      { return x.Write(w) }
-func (x problem) VisitGetPayrollRegisterResponse(w http.ResponseWriter) error     { return x.Write(w) }
-func (x problem) VisitGetPayrollRunInputsResponse(w http.ResponseWriter) error    { return x.Write(w) }
-func (x problem) VisitAddPayrollRunVariableResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitGetPayrollSettingsResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitReplacePayrollSettingsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitListSalaryComponentsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitCreateSalaryComponentResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitReplaceSalaryComponentResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitListSalaryStructuresResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitCreateSalaryStructureResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitGetSalaryStructureResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitReplaceSalaryStructureResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitPreviewSalaryResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitListEmployeeSalariesResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitCreateEmployeeSalaryResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitListMySalaryResponse(w http.ResponseWriter) error            { return x.Write(w) }
+func (x problem) VisitListPayrollRunsResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitCreatePayrollRunResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitGetPayrollRunResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitListPayrollRunLinesResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetPayrollRunLineResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitExportPayrollBankAdviceResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetPayrollRegisterResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetPayrollRunInputsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitAddPayrollRunVariableResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitRemovePayrollRunVariableResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }

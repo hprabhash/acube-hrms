@@ -99,6 +99,7 @@ func TestEveryModuleIsPerCompany(t *testing.T) {
 		{http.MethodGet, "/api/v1/payroll/runs/" + runA + "/lines", nil},
 		{http.MethodGet, "/api/v1/payroll/runs/" + runA + "/inputs", nil},
 		{http.MethodGet, "/api/v1/payroll/runs/" + runA + "/register", nil},
+		{http.MethodPost, "/api/v1/payroll/runs/" + runA + "/bank-advice", nil},
 		{http.MethodPost, "/api/v1/payroll/runs/" + runA + "/compute", nil},
 		{http.MethodPost, "/api/v1/payroll/runs/" + runA + "/approve", nil},
 		{http.MethodPut, "/api/v1/payroll/runs/" + runA + "/holds/" + asha, map[string]any{"reason": "Taken"}},

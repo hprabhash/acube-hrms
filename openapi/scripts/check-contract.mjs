@@ -80,6 +80,10 @@ const WRITE_ONLY = new Set([
   "recoveryCode",
   "token",
 ]);
+// The approved exceptions to WRITE_ONLY, each by operation and field, with its decision.
+// Q-28 (owner, 2026-12-13): the bank advice returns full account numbers, under run
+// management plus bank-detail access covering everyone paid, audited per export.
+const REVEALS = new Map([["exportPayrollBankAdvice", new Set(["accountNumber"])]]);
 const EXAMPLE_EMAIL = /^[^@\s]+@(tenant-a|tenant-b|platform)\.example$/;
 const EMPLOYEE_CODE = /^[A-Z][A-Z0-9]{1,9}-[0-9]{6}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -352,7 +356,7 @@ export function check(doc, allowedIds = exampleIds()) {
             walkExamples(v, `${key} ${status}`),
           );
           walkSchema(media.schema, (name, prop) => {
-            if (WRITE_ONLY.has(name) && !prop.writeOnly)
+            if (WRITE_ONLY.has(name) && !prop.writeOnly && !REVEALS.get(op.operationId)?.has(name))
               fail(
                 "sensitive-data",
                 `${key} ${status}`,

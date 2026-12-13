@@ -126,7 +126,21 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const [, , , debit, credit] = (journal.at(-1) ?? "").split(",");
   expect(journal.at(-1)).toMatch(/^,,Total,/);
   expect(debit).toBe(credit);
-  // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
+
+  // The bank advice (PAY-011, Q-28): Kavin's net pay to his full account number; exporting
+  // again repeats the same batch.
+  const bankButton = main.getByRole("button", { name: "Bank advice (CSV download)" });
+  const [bfile] = await Promise.all([pay.waitForEvent("download"), bankButton.click()]);
+  expect(bfile.suggestedFilename()).toMatch(/^payroll-bank-advice-\d{4}-\d{2}\.csv$/);
+  const bank = (await readFile((await bfile.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
+  expect(bank[0]).toBe("Batch reference,Payment date,Employee code,Beneficiary name,Account number,IFSC,Amount,Narration");
+  expect(bank).toHaveLength(2);
+  expect(bank[1]).toMatch(/^SAL-\d{6}-[0-9A-F]{8},\d{4}-\d{2}-\d{2},[A-Z]{3}-000901,Kavin K,50100012344321,HDFC0001234,\d+\.\d{2},Salary /);
+  const batch = bank[1]?.split(",")[0] ?? "";
+  await expect(main.getByText(new RegExp(`Bank advice saved as .*batch ${batch}\\.`))).toBeVisible();
+  const [again] = await Promise.all([pay.waitForEvent("download"), bankButton.click()]);
+  const second = (await readFile((await again.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
+  expect(second).toEqual(bank);  // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
   // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000
   // Basic; EPS at its ₹2,083 maximum. TDS is not asserted: it depends on the run month.
   const kavin = await as(browser, `kavin@${domain}`);

@@ -1685,3 +1685,41 @@ Review (Claude fallback reviewer; Codex is still blocked): no significant defect
   - The voucher is dated on the pay date, while accrual books may want the month's last day. This is part of the provisional defaults.
   - An earning's ledger name comes from its first line, if a component were renamed mid-run.
   - The journal reuses the register's checks by building the register.
+
+## IMP-088 resumed: the bank advice under owner decision Q-28, 2026-12-13
+
+The owner answered Q-28 with "for decisions go with defaults please", accepting both recommendations (recorded in BUSINESS_RULE_DECISIONS.md):
+- The bank advice may carry full account numbers under its controls.
+- The default `payroll` role does not gain `employees.bank.view`.
+
+The parked commit was brought onto this branch. The reconciliation:
+
+1. **Contract check.** `check-contract.mjs` keeps WRITE_ONLY and adds `REVEALS`, which names each approved exception by operation and field. It holds one entry, `exportPayrollBankAdvice` and `accountNumber`, and cites Q-28. Any other operation that returns `accountNumber` still fails, as the bad fixture shows. docs/api/README.md §2 records the exception. The payment's amount is named `netPay`, so the billing rule does not apply.
+2. **Web.** Run managers get a Bank advice button on approved and paid runs. It downloads `payroll-bank-advice-YYYY-MM.csv`: batch reference, payment date, employee code, beneficiary name, full account number, IFSC, amount, narration.
+   - A success says how many payments, the total and the batch reference.
+   - A failure says the design's "Bank advice wasn't generated. Nothing was exported and no file was sent to the bank.", with the reason. The button stays for a retry, which repeats the same batch.
+   - The browser refuses a batch whose payments do not make its count and total.
+3. **Design differences.**
+   - The export makes an .xlsx file in a bank layout. This makes CSV: no spreadsheet library may be added, and the bank's own format waits on BR-INT-001.
+   - A spreadsheet program may drop an account number's leading zeros when it opens the CSV. The bank's upload reads the file itself, so the numbers are intact.
+4. **Seed and journey.**
+   - The browser seed now seals Kavin's fictional account number as the API does.
+   - It gives Pooja Payroll `employees.bank.view` per person, as Q-28 prescribes.
+   - The real-API journey downloads the advice twice and requires the two files to be identical.
+
+Security review (Claude fallback security reviewer; Codex is still blocked): nothing significant. It confirmed:
+- no path to full numbers outside the Q-28 controls, whether on first export, on retry, across companies or for a branch-limited viewer;
+- the first-export race is serialized by the run lock;
+- the `created_at = now()` insert guard is sound;
+- audit events are written only for successful exports;
+- `Cache-Control: no-store` is set;
+- the REVEALS exception is narrow, and the CSV is safe.
+
+Findings:
+- **Accepted, test first:** nothing in the database tied a payment's account to its employee. `db/tests/60` now pays Asha's account to someone else; that test failed, then passed once a composite key on `employee_bank_accounts (tenant_id, id, employee_id)` backed the payment's foreign key (migration 00032, still unreleased).
+- **Recorded:**
+  - Releasing held pay into a later bank file is not built (KL-101). Held pay is never in a run's advice.
+  - A retry shows the employee code and name as they are now. The account and amount are fixed, so the payment is the same.
+  - A refused export leaves no audit event, because the transaction rolls back. This is the same as every other refused operation.
+  - Opening the CSV in a spreadsheet can drop leading zeros. Upload the file to the bank unopened.
+

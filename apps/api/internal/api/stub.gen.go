@@ -508,6 +508,10 @@ func (Unserved) ApprovePayrollRun(context.Context, ApprovePayrollRunRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ExportPayrollBankAdvice(context.Context, ExportPayrollBankAdviceRequestObject) (ExportPayrollBankAdviceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ComputePayrollRun(context.Context, ComputePayrollRunRequestObject) (ComputePayrollRunResponseObject, error) {
 	return nil, ErrNotImplemented
 }

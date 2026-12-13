@@ -2196,6 +2196,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/bank-advice": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Export the bank advice of a payroll run
+         * @description The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes the batch; a retry returns the same batch, never a second payment file. Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.
+         */
+        readonly post: operations["exportPayrollBankAdvice"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs/{runId}/compute": {
         readonly parameters: {
             readonly query?: never;
@@ -3589,6 +3611,36 @@ export type components = {
         };
         readonly BankAccountList: {
             readonly data: readonly components["schemas"]["BankAccount"][];
+        };
+        /** @description The bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Each line's net pay, except held salaries, into the employee's primary account. The first export fixes the batch; every later export returns the same reference, accounts and amounts. */
+        readonly BankAdvice: {
+            readonly count: number;
+            /**
+             * Format: date-time
+             * @description When the batch was first exported.
+             */
+            readonly createdAt: string;
+            /** @description Who first exported it. */
+            readonly createdBy: string;
+            /** Format: date */
+            readonly payDate: string;
+            /** @description By employee code. */
+            readonly payments: readonly components["schemas"]["BankPayment"][];
+            readonly period: string;
+            /** @description The batch reference, the same on every export of this run. */
+            readonly reference: string;
+            /** Format: uuid */
+            readonly runId: string;
+            readonly total: components["schemas"]["Rupees"];
+        };
+        readonly BankPayment: {
+            readonly accountHolderName: string;
+            /** @description In full, as the one approved exception to write-only account numbers (Q-28). Sensitive (HR-009); never logged. */
+            readonly accountNumber: string;
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly ifsc: string;
+            /** @description The line's net pay, paid to this account. */
+            readonly netPay: components["schemas"]["Rupees"];
         };
         readonly Branch: {
             readonly city: string | null;
@@ -12122,6 +12174,60 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly exportPayrollBankAdvice: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The bank advice. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "reference": "SAL-202611-0A1B2C3D",
+                     *       "runId": "00000000-0000-7000-8000-000000000f50",
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "createdAt": "2026-11-28T10:00:00Z",
+                     *       "createdBy": "Payroll person",
+                     *       "count": 1,
+                     *       "total": "96800.00",
+                     *       "payments": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "accountHolderName": "Asha A",
+                     *           "accountNumber": "000123456789",
+                     *           "ifsc": "HDFC0001234",
+                     *           "netPay": "96800.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["BankAdvice"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

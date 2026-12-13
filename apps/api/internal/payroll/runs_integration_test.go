@@ -18,9 +18,9 @@ type runDetail struct {
 	ApprovedBy         *string
 	DisbursedBy        *string
 	Totals             struct {
-		Employees  int
-		Gross, Net string
-		Held       int
+		Employees           int
+		Gross, Net, HeldNet string
+		Held                int
 	}
 	Problems []struct {
 		Employee runPeople

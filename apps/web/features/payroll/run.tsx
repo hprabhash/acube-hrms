@@ -3,8 +3,8 @@
 // six steps, the totals, and four tabs (Review, Employees, This month's changes, Statutory).
 // Compute, approve (maker-checker, X-35) and mark paid are the API's; this screen only asks.
 // The register and the journal download as CSV once the run is approved (PAY-010, PAY-011;
-// IMP-087, IMP-089). Not drawn, because they are not built: off-cycle runs, the bank advice
-// (parked, Q-28), arrears and variance against last month (KL-101).
+// IMP-087, IMP-089), and run managers export the bank advice (IMP-088, Q-28). Not drawn,
+// because they are not built: off-cycle runs, arrears and variance against last month (KL-101).
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -45,6 +45,7 @@ import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees
 import {
   addVariable,
   approve,
+  bankAdvice,
   clearLossOfPay,
   components,
   compute,
@@ -66,6 +67,7 @@ import {
 } from "./payroll-client";
 import { download } from "@/features/reports/reports-client";
 import {
+  bankAdviceCsv,
   days,
   FLAG_WORDS,
   LINE_PROBLEM_WORDS,
@@ -115,7 +117,7 @@ export function PayrollRunPage({
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
   const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
   const [tab, setTab] = useState<Tab>("review");
-  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | "journal" | null>(null);
+  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | "journal" | "bank" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
@@ -149,6 +151,28 @@ export function PayrollRunPage({
     );
     reload();
     reloadLines();
+  }
+
+  // The bank advice: the API fixes the batch on its first export, so a retry repeats it.
+  async function saveBankAdvice() {
+    setBusy("bank");
+    setProblem(null);
+    setNotice(null);
+    const r = await bankAdvice(api, runId);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    const failed = "Bank advice wasn't generated. Nothing was exported and no file was sent to the bank.";
+    if (r.kind !== "ok") {
+      setProblem(`${failed} ${refusal(r)} You can try Bank advice again.`);
+      return;
+    }
+    try {
+      const name = `payroll-bank-advice-${run.period}.csv`;
+      download(name, bankAdviceCsv(r.data));
+      setNotice(`Bank advice saved as ${name}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}.`);
+    } catch {
+      setProblem(`${failed} The batch did not add up. Reload the page and try again; if it happens again, tell your administrator.`);
+    }
   }
 
   // The register and the journal are both made from the register the API returns.
@@ -255,6 +279,19 @@ export function PayrollRunPage({
               >
                 <BookOpenText aria-hidden="true" className="size-4" />
                 Journal
+              </button>
+            )}
+            {canManage && (run.status === "approved" || run.status === "disbursed") && (
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy !== null}
+                aria-busy={busy === "bank"}
+                aria-label="Bank advice (CSV download)"
+                onClick={saveBankAdvice}
+              >
+                <Landmark aria-hidden="true" className="size-4" />
+                Bank advice
               </button>
             )}
             {canManage && open && (
