@@ -20,7 +20,8 @@ type runDetail struct {
 	Totals             struct {
 		Employees           int
 		Gross, Net, HeldNet string
-		Held                int
+		ReleasedNet         string
+		Held, Released      int
 	}
 	Problems []struct {
 		Employee runPeople

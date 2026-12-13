@@ -929,3 +929,18 @@ P09 review fixes (CX-P09-3):
 | Payroll journey, real API | `playwright test -c playwright.real-api.config.ts payroll.spec.ts` | 2 passed; Kavin's sealed account opens in full, and a second export is identical |
 | Security review | Claude fallback security reviewer (Codex blocked) | nothing significant; one LOW accepted, the rest recorded |
 
+
+## Held salary release (IMP-090), 2026-12-13
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, database | `bash db/scripts/test.sh` | 61 failed: `payroll_hold_releases` missing (42P01) |
+| GREEN, database | same, after 00033 | all passed, incl. 10 (catalogue 269), 16 (audit list), 60 and 61 |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestHeldSalaryRelease` | 404 (no route) |
+| GREEN, API | `go test -tags integration ./internal/payroll/ ./internal/isolation/` | ok |
+| Mutant, API | release needs manage instead of approve | caught (403 vs 409) |
+| RED, maker-checker (review) | `TestHeldSalaryRelease` | 200, want 403; then ok after the handler and policy rule |
+| Contract | `bash openapi/scripts/check.sh` | PASS |
+| RED, web | `vitest run features/payroll/hold-release.test.tsx` | 5 of 5 failed |
+| GREEN, web | `vitest run`, `tsc --noEmit` | 52 files, 529 passed; then hold-release 6 passed; types clean |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts` | 30 passed; an earlier run under memory pressure had 24 passed and the rest timed out |
+| Reviews | Claude fallback code and security reviewers (Codex blocked) | approve; no critical or high; one medium accepted test-first, the rest recorded |

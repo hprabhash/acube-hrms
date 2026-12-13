@@ -168,6 +168,17 @@ const paise = (v: string): bigint => {
   return BigInt(w) * 100n + BigInt((f + "00").slice(0, 2));
 };
 const rupees = (p: bigint): string => `${p / 100n}.${(p % 100n).toString().padStart(2, "0")}`;
+/** The net-pay card's line: how many are paid to the bank, what is still held, and what was
+ * released after approval to be paid in a later bank advice batch (IMP-090). */
+export function paidToLine(t: Schemas["PayrollRunTotals"]): string {
+  const released = t.released ?? 0;
+  const held = t.held - released;
+  const paidTo = t.employees - held;
+  const parts = [`To ${paidTo} bank ${paidTo === 1 ? "account" : "accounts"}`];
+  if (held) parts.push(`${held} on hold (${money(rupees(paise(t.heldNet) - paise(t.releasedNet ?? "0.00")))})`);
+  if (released) parts.push(`${released} released (${money(t.releasedNet)})`);
+  return parts.join(" · ");
+}
 
 /** An approved run's register as CSV: a column per earning (in the order they first appear),
  * the employee's deductions, net pay and the employer's contributions, then a total row.

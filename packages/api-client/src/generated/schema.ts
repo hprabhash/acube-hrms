@@ -2209,7 +2209,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Export the bank advice of a payroll run
-         * @description The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes the batch; a retry returns the same batch, never a second payment file. Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.
+         * @description The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.
          */
         readonly post: operations["exportPayrollBankAdvice"];
         readonly delete?: never;
@@ -2284,6 +2284,29 @@ export type paths = {
          * @description Removes the hold while the run is open (409 run_locked). Not one's own (403).
          */
         readonly delete: operations["releasePayrollRunSalary"];
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/holds/{employeeId}/release": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Release a salary held in an approved run
+         * @description Releases a salary held in an approved or paid run (409 not_approved; while the run is open, remove the hold instead), so the next bank advice export pays it in a new batch. Only a held line with pay due (409 not_held), once (409 already_released), and only when the employee has a primary bank account (409 no_bank). A reason is required. Not one's own salary (403 own_pay), and not by whoever computed the run (403 maker_checker). Provisional rule (IMP-090).
+         */
+        readonly post: operations["releaseHeldPayrollSalary"];
+        readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -3612,7 +3635,7 @@ export type components = {
         readonly BankAccountList: {
             readonly data: readonly components["schemas"]["BankAccount"][];
         };
-        /** @description The bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Each line's net pay, except held salaries, into the employee's primary account. The first export fixes the batch; every later export returns the same reference, accounts and amounts. */
+        /** @description One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts. */
         readonly BankAdvice: {
             readonly count: number;
             /**
@@ -3627,10 +3650,12 @@ export type components = {
             /** @description By employee code. */
             readonly payments: readonly components["schemas"]["BankPayment"][];
             readonly period: string;
-            /** @description The batch reference, the same on every export of this run. */
+            /** @description The batch reference, the same on every export of this batch. */
             readonly reference: string;
             /** Format: uuid */
             readonly runId: string;
+            /** @description 1 for the run's first batch, then 2, 3 for released salaries. */
+            readonly sequence: number;
             readonly total: components["schemas"]["Rupees"];
         };
         readonly BankPayment: {
@@ -4490,6 +4515,9 @@ export type components = {
             readonly held: number;
             readonly heldNet: components["schemas"]["SignedRupees"];
             readonly net: components["schemas"]["SignedRupees"];
+            /** @description Held salaries released after approval (IMP-090); counted in held too. */
+            readonly released: number;
+            readonly releasedNet: components["schemas"]["SignedRupees"];
         };
         readonly PayrollSettings: {
             readonly defaultRegime: components["schemas"]["TaxRegime"];
@@ -4923,6 +4951,15 @@ export type components = {
             readonly createdAt: string;
             readonly employee: components["schemas"]["RunPeople"];
             readonly reason: string;
+            /** @description Set once the salary is released after approval (IMP-090); paid in the next bank advice batch. */
+            readonly release: components["schemas"]["SalaryHoldRelease"] | null;
+        };
+        readonly SalaryHoldRelease: {
+            readonly reason: string;
+            /** Format: date-time */
+            readonly releasedAt: string;
+            /** @description Display name. */
+            readonly releasedBy: string;
         };
         readonly SalaryHoldWrite: {
             readonly reason: string;
@@ -11893,7 +11930,9 @@ export interface operations {
                      *             "net": "84800.00",
                      *             "employerContributions": "3125.00",
                      *             "held": 0,
-                     *             "heldNet": "0.00"
+                     *             "heldNet": "0.00",
+                     *             "released": 0,
+                     *             "releasedNet": "0.00"
                      *           }
                      *         }
                      *       ]
@@ -11959,7 +11998,9 @@ export interface operations {
                      *         "net": "84800.00",
                      *         "employerContributions": "3125.00",
                      *         "held": 0,
-                     *         "heldNet": "0.00"
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
                      *       },
                      *       "problems": [],
                      *       "counts": {
@@ -12047,7 +12088,9 @@ export interface operations {
                      *         "net": "84800.00",
                      *         "employerContributions": "3125.00",
                      *         "held": 0,
-                     *         "heldNet": "0.00"
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
                      *       },
                      *       "problems": [],
                      *       "counts": {
@@ -12134,7 +12177,9 @@ export interface operations {
                      *         "net": "84800.00",
                      *         "employerContributions": "3125.00",
                      *         "held": 0,
-                     *         "heldNet": "0.00"
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
                      *       },
                      *       "problems": [],
                      *       "counts": {
@@ -12205,6 +12250,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "reference": "SAL-202611-0A1B2C3D",
+                     *       "sequence": 1,
                      *       "runId": "00000000-0000-7000-8000-000000000f50",
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
@@ -12276,7 +12322,9 @@ export interface operations {
                      *         "net": "84800.00",
                      *         "employerContributions": "3125.00",
                      *         "held": 0,
-                     *         "heldNet": "0.00"
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
                      *       },
                      *       "problems": [],
                      *       "counts": {
@@ -12364,7 +12412,9 @@ export interface operations {
                      *         "net": "84800.00",
                      *         "employerContributions": "3125.00",
                      *         "held": 0,
-                     *         "heldNet": "0.00"
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
                      *       },
                      *       "problems": [],
                      *       "counts": {
@@ -12505,6 +12555,80 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly releaseHeldPayrollSalary: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Bank details received"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryHoldWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Released; the run's inputs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "variable": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f70",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "component": {
+                     *             "id": "00000000-0000-7000-8000-000000000e20",
+                     *             "code": "BASIC",
+                     *             "name": "Basic",
+                     *             "kind": "earning"
+                     *           },
+                     *           "value": "5000.00",
+                     *           "note": "Spot award",
+                     *           "createdAt": "2026-11-25T09:00:00Z"
+                     *         }
+                     *       ],
+                     *       "lossOfPay": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "days": 1.5
+                     *         }
+                     *       ],
+                     *       "holds": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunInputs"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -12872,7 +12996,9 @@ export interface operations {
                      *           "net": "84800.00",
                      *           "employerContributions": "3125.00",
                      *           "held": 0,
-                     *           "heldNet": "0.00"
+                     *           "heldNet": "0.00",
+                     *           "released": 0,
+                     *           "releasedNet": "0.00"
                      *         }
                      *       },
                      *       "lines": [

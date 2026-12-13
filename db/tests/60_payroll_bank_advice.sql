@@ -35,6 +35,12 @@ INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, 
 INSERT INTO payroll_runs (id, tenant_id, period, pay_date) VALUES (:draft, :A, '2026-12-01', '2026-12-31');
 INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
   VALUES (:acct, :A, :asha, 'Asha A', '\x00', '1234', 'HDFC0001234', true);
+-- Asha's computed line in the approved run, written past its lock and the salary key (a
+-- fixture): since 00033 a payment must be the net pay of the employee's line.
+SET session_replication_role = replica;
+INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net)
+  VALUES (:A, :run, :asha, '00000000-0000-7000-8000-000000000f8f', 30, 30, 100000, 100000, 3200, 96800);
+SET session_replication_role = origin;
 
 -- Runs query as a bound acube_app session and returns its result or 'error <SQLSTATE>'.
 CREATE FUNCTION pg_temp.as_app(tok text, query text) RETURNS text LANGUAGE plpgsql AS $$

@@ -57,7 +57,8 @@ const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.stat
 	r.computed_at, cu.display_name, coalesce(r.computed_by = app.current_user_id(), false),
 	r.approved_at, au.display_name, r.disbursed_at, du.display_name,
 	coalesce(t.employees, 0), coalesce(t.gross, 0.00)::text, coalesce(t.deductions, 0.00)::text,
-	coalesce(t.net, 0.00)::text, coalesce(t.employer, 0.00)::text, coalesce(t.held, 0), coalesce(t.held_net, 0.00)::text
+	coalesce(t.net, 0.00)::text, coalesce(t.employer, 0.00)::text, coalesce(t.held, 0), coalesce(t.held_net, 0.00)::text,
+	coalesce(t.released, 0), coalesce(t.released_net, 0.00)::text
 	FROM payroll_runs r
 	LEFT JOIN users cu ON cu.tenant_id = r.tenant_id AND cu.id = r.computed_by
 	LEFT JOIN users au ON au.tenant_id = r.tenant_id AND au.id = r.approved_by
@@ -65,8 +66,11 @@ const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.stat
 	LEFT JOIN LATERAL (SELECT count(*) FILTER (WHERE l.error IS DISTINCT FROM 'no_salary')::int AS employees,
 	    sum(l.gross) AS gross, sum(l.deductions) AS deductions, sum(l.net) AS net,
 	    sum(l.pf_employer_epf + l.pf_eps + l.pf_edli + l.pf_admin + l.esi_employer + l.lwf_employer) AS employer,
-	    count(*) FILTER (WHERE l.held)::int AS held, sum(l.net) FILTER (WHERE l.held) AS held_net
-	  FROM payroll_run_lines l WHERE l.tenant_id = r.tenant_id AND l.run_id = r.id) t ON true`
+	    count(*) FILTER (WHERE l.held)::int AS held, sum(l.net) FILTER (WHERE l.held) AS held_net,
+	    count(x.employee_id)::int AS released, sum(l.net) FILTER (WHERE x.employee_id IS NOT NULL) AS released_net
+	  FROM payroll_run_lines l
+	  LEFT JOIN payroll_hold_releases x ON x.tenant_id = l.tenant_id AND x.run_id = l.run_id AND x.employee_id = l.employee_id
+	  WHERE l.tenant_id = r.tenant_id AND l.run_id = r.id) t ON true`
 
 func scanRun(row pgx.Row) (api.PayrollRun, error) {
 	var r api.PayrollRun
@@ -75,7 +79,7 @@ func scanRun(row pgx.Row) (api.PayrollRun, error) {
 	err := row.Scan(&r.Id, &r.Period, &pay, &status, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
 		&r.ApprovedAt, &r.ApprovedBy, &r.DisbursedAt, &r.DisbursedBy,
 		&r.Totals.Employees, &r.Totals.Gross, &r.Totals.Deductions, &r.Totals.Net, &r.Totals.EmployerContributions,
-		&r.Totals.Held, &r.Totals.HeldNet)
+		&r.Totals.Held, &r.Totals.HeldNet, &r.Totals.Released, &r.Totals.ReleasedNet)
 	r.PayDate = openapi_types.Date{Time: pay}
 	r.Status = api.PayrollRunStatus(status)
 	return r, err
@@ -431,16 +435,25 @@ func readInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID) (api.Payr
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	rows, err = tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, x.reason, x.created_at FROM payroll_run_holds x
-		JOIN employees e ON e.tenant_id = x.tenant_id AND e.id = x.employee_id WHERE x.run_id = $1 ORDER BY e.employee_code`, run)
+	rows, err = tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, x.reason, x.created_at,
+		r.reason, u.display_name, r.released_at FROM payroll_run_holds x
+		JOIN employees e ON e.tenant_id = x.tenant_id AND e.id = x.employee_id
+		LEFT JOIN payroll_hold_releases r ON r.tenant_id = x.tenant_id AND r.run_id = x.run_id AND r.employee_id = x.employee_id
+		LEFT JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.released_by
+		WHERE x.run_id = $1 ORDER BY e.employee_code`, run)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var s api.SalaryHold
-		if err := rows.Scan(&s.Employee.Id, &s.Employee.Code, &s.Employee.Name, &s.Reason, &s.CreatedAt); err != nil {
+		var why, by *string
+		var at *time.Time
+		if err := rows.Scan(&s.Employee.Id, &s.Employee.Code, &s.Employee.Name, &s.Reason, &s.CreatedAt, &why, &by, &at); err != nil {
 			return out, err
+		}
+		if why != nil && by != nil && at != nil {
+			s.Release = &api.SalaryHoldRelease{Reason: *why, ReleasedBy: *by, ReleasedAt: *at}
 		}
 		out.Holds = append(out.Holds, s)
 	}

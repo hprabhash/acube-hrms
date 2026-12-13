@@ -26,6 +26,8 @@ const run = (over: Partial<RunLike> = {}): RunLike => ({
     employerContributions: "0.00",
     held: 0,
     heldNet: "0.00",
+    released: 0,
+    releasedNet: "0.00",
   },
   ...over,
 });

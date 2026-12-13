@@ -3,10 +3,12 @@ package payroll
 // The bank advice of an approved or paid run (PAY-011, IMP-088): each line's net pay, except
 // held salaries, into the employee's primary account, with the account number in full.
 //
-// The first export fixes the batch: it records the advice and, per employee, the account and
-// the amount (migration 00032). Every later export reads those rows back, so a retry repeats
+// The first export fixes batch 1: it records the advice and, per employee, the account and
+// the amount (migration 00032). A later export reads the latest batch back, so a retry repeats
 // the same batch to the same accounts, even if an employee's primary account has changed
-// since; one run never has two payment files. Account numbers are opened only here, from
+// since. Only when a held salary has been released since (IMP-090, migration 00033) does an
+// export make the next batch, paying just those; nobody is paid twice in a run. Account
+// numbers are opened only here, from
 // employee_bank_accounts, whose policies need bank-detail access covering each employee
 // (HR-009): when the caller's does not cover everyone paid, nothing is exported (bank_scope).
 
@@ -45,7 +47,7 @@ func (h *Handlers) ExportPayrollBankAdvice(ctx context.Context, req api.ExportPa
 		if status != "approved" && status != "disbursed" {
 			return module.Conflict("not_approved", "The bank advice is ready once the run is approved.")
 		}
-		adviceID, err := adviceOf(ctx, tx, b, req.RunId, period)
+		adviceID, err := nextAdvice(ctx, tx, b, req.RunId, period)
 		if err != nil {
 			return err
 		}
@@ -60,11 +62,14 @@ func (h *Handlers) ExportPayrollBankAdvice(ctx context.Context, req api.ExportPa
 	return api.ExportPayrollBankAdvice200JSONResponse{Body: out}, nil
 }
 
-// adviceOf returns the run's advice, recording it and its payments on the first export.
-func adviceOf(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time) (uuid.UUID, error) {
+// nextAdvice returns the batch this export answers with. When someone due is in no batch yet
+// (on the first export, everyone not held; later, salaries released since), it records a new
+// batch and its payments; otherwise it returns the latest batch.
+func nextAdvice(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time) (uuid.UUID, error) {
 	var id uuid.UUID
-	err := tx.QueryRow(ctx, `SELECT id FROM payroll_bank_advices WHERE run_id = $1`, run).Scan(&id)
-	if err == nil || !errors.Is(err, pgx.ErrNoRows) {
+	var last int
+	err := tx.QueryRow(ctx, `SELECT id, sequence FROM payroll_bank_advices WHERE run_id = $1 ORDER BY sequence DESC LIMIT 1`, run).Scan(&id, &last)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return id, err
 	}
 	type pay struct {
@@ -72,8 +77,12 @@ func adviceOf(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUI
 		net      string
 		account  *uuid.UUID
 	}
-	rows, err := tx.Query(ctx, `SELECT employee_id, net::text FROM payroll_run_lines
-		WHERE run_id = $1 AND NOT held AND error IS DISTINCT FROM 'no_salary' AND net > 0`, run)
+	rows, err := tx.Query(ctx, `SELECT l.employee_id, l.net::text FROM payroll_run_lines l
+		LEFT JOIN payroll_hold_releases x ON x.tenant_id = l.tenant_id AND x.run_id = l.run_id AND x.employee_id = l.employee_id
+		WHERE l.run_id = $1 AND (NOT l.held OR x.employee_id IS NOT NULL) AND l.error IS DISTINCT FROM 'no_salary' AND l.net > 0
+		  AND NOT EXISTS (SELECT 1 FROM payroll_bank_advice_payments p
+		                    JOIN payroll_bank_advices a ON a.tenant_id = p.tenant_id AND a.id = p.advice_id
+		                   WHERE a.run_id = l.run_id AND p.employee_id = l.employee_id)`, run)
 	if err != nil {
 		return id, err
 	}
@@ -83,6 +92,9 @@ func adviceOf(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUI
 	})
 	if err != nil {
 		return id, err
+	}
+	if last > 0 && len(pays) == 0 {
+		return id, nil
 	}
 	ids := make([]uuid.UUID, len(pays))
 	for i, p := range pays {
@@ -119,8 +131,8 @@ func adviceOf(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUI
 		return id, err
 	}
 	ref := fmt.Sprintf("SAL-%s-%s", period.Format("200601"), strings.ToUpper(strings.ReplaceAll(id.String(), "-", "")[24:]))
-	if _, err := tx.Exec(ctx, `INSERT INTO payroll_bank_advices (tenant_id, id, run_id, reference) VALUES ($1, $2, $3, $4)`,
-		b.TenantID, id, run, ref); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO payroll_bank_advices (tenant_id, id, run_id, reference, sequence) VALUES ($1, $2, $3, $4, $5)`,
+		b.TenantID, id, run, ref, last+1); err != nil {
 		return id, err
 	}
 	for _, p := range pays {
@@ -136,13 +148,13 @@ func adviceOf(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUI
 func (h *Handlers) readAdvice(ctx context.Context, tx db.Tx, b db.Binding, id uuid.UUID) (api.BankAdvice, error) {
 	a := api.BankAdvice{Payments: []api.BankPayment{}}
 	var payDate time.Time
-	if err := tx.QueryRow(ctx, `SELECT a.reference, a.run_id, to_char(r.period, 'YYYY-MM'), r.pay_date, a.created_at, u.display_name,
+	if err := tx.QueryRow(ctx, `SELECT a.reference, a.sequence, a.run_id, to_char(r.period, 'YYYY-MM'), r.pay_date, a.created_at, u.display_name,
 		(SELECT count(*)::int FROM payroll_bank_advice_payments p WHERE p.advice_id = a.id),
 		(SELECT coalesce(sum(p.amount), 0.00)::text FROM payroll_bank_advice_payments p WHERE p.advice_id = a.id)
 		FROM payroll_bank_advices a
 		JOIN payroll_runs r ON r.tenant_id = a.tenant_id AND r.id = a.run_id
 		JOIN users u ON u.tenant_id = a.tenant_id AND u.id = a.created_by
-		WHERE a.id = $1`, id).Scan(&a.Reference, &a.RunId, &a.Period, &payDate, &a.CreatedAt, &a.CreatedBy, &a.Count, &a.Total); err != nil {
+		WHERE a.id = $1`, id).Scan(&a.Reference, &a.Sequence, &a.RunId, &a.Period, &payDate, &a.CreatedAt, &a.CreatedBy, &a.Count, &a.Total); err != nil {
 		return a, err
 	}
 	a.PayDate = openapi_types.Date{Time: payDate}

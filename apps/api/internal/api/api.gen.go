@@ -1965,7 +1965,7 @@ type BankAccountList struct {
 	Data []BankAccount `json:"data"`
 }
 
-// BankAdvice The bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Each line's net pay, except held salaries, into the employee's primary account. The first export fixes the batch; every later export returns the same reference, accounts and amounts.
+// BankAdvice One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts.
 type BankAdvice struct {
 	Count int `json:"count"`
 
@@ -1980,9 +1980,12 @@ type BankAdvice struct {
 	Payments []BankPayment `json:"payments"`
 	Period   string        `json:"period"`
 
-	// Reference The batch reference, the same on every export of this run.
+	// Reference The batch reference, the same on every export of this batch.
 	Reference string             `json:"reference"`
 	RunId     openapi_types.UUID `json:"runId"`
+
+	// Sequence 1 for the run's first batch, then 2, 3 for released salaries.
+	Sequence int `json:"sequence"`
 
 	// Total Indian rupees as a decimal string, like "40000.00".
 	Total Rupees `json:"total"`
@@ -3149,6 +3152,12 @@ type PayrollRunTotals struct {
 
 	// Net Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
 	Net SignedRupees `json:"net"`
+
+	// Released Held salaries released after approval (IMP-090); counted in held too.
+	Released int `json:"released"`
+
+	// ReleasedNet Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
+	ReleasedNet SignedRupees `json:"releasedNet"`
 }
 
 // PayrollSettings defines model for PayrollSettings.
@@ -3708,6 +3717,18 @@ type SalaryHold struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Employee  RunPeople `json:"employee"`
 	Reason    string    `json:"reason"`
+
+	// Release Set once the salary is released after approval (IMP-090); paid in the next bank advice batch.
+	Release *SalaryHoldRelease `json:"release"`
+}
+
+// SalaryHoldRelease defines model for SalaryHoldRelease.
+type SalaryHoldRelease struct {
+	Reason     string    `json:"reason"`
+	ReleasedAt time.Time `json:"releasedAt"`
+
+	// ReleasedBy Display name.
+	ReleasedBy string `json:"releasedBy"`
 }
 
 // SalaryHoldWrite defines model for SalaryHoldWrite.
@@ -5078,6 +5099,9 @@ type CreatePayrollRunJSONRequestBody = PayrollRunCreate
 // HoldPayrollRunSalaryJSONRequestBody defines body for HoldPayrollRunSalary for application/json ContentType.
 type HoldPayrollRunSalaryJSONRequestBody = SalaryHoldWrite
 
+// ReleaseHeldPayrollSalaryJSONRequestBody defines body for ReleaseHeldPayrollSalary for application/json ContentType.
+type ReleaseHeldPayrollSalaryJSONRequestBody = SalaryHoldWrite
+
 // SetPayrollRunLossOfPayJSONRequestBody defines body for SetPayrollRunLossOfPay for application/json ContentType.
 type SetPayrollRunLossOfPayJSONRequestBody = LossOfPayWrite
 
@@ -5628,6 +5652,9 @@ type ServerInterface interface {
 	// HoldPayrollRunSalary Hold a salary
 	// (PUT /payroll/runs/{runId}/holds/{employeeId})
 	HoldPayrollRunSalary(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID)
+	// ReleaseHeldPayrollSalary Release a salary held in an approved run
+	// (POST /payroll/runs/{runId}/holds/{employeeId}/release)
+	ReleaseHeldPayrollSalary(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID)
 	// GetPayrollRunInputs A run's inputs
 	// (GET /payroll/runs/{runId}/inputs)
 	GetPayrollRunInputs(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
@@ -6572,6 +6599,12 @@ func (_ Unimplemented) ReleasePayrollRunSalary(w http.ResponseWriter, r *http.Re
 // HoldPayrollRunSalary Hold a salary
 // (PUT /payroll/runs/{runId}/holds/{employeeId})
 func (_ Unimplemented) HoldPayrollRunSalary(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReleaseHeldPayrollSalary Release a salary held in an approved run
+// (POST /payroll/runs/{runId}/holds/{employeeId}/release)
+func (_ Unimplemented) ReleaseHeldPayrollSalary(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11326,6 +11359,41 @@ func (siw *ServerInterfaceWrapper) HoldPayrollRunSalary(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ReleaseHeldPayrollSalary operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseHeldPayrollSalary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseHeldPayrollSalary(w, r, runId, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPayrollRunInputs operation middleware
 func (siw *ServerInterfaceWrapper) GetPayrollRunInputs(w http.ResponseWriter, r *http.Request) {
 
@@ -13850,6 +13918,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/payroll/runs/{runId}/holds/{employeeId}", wrapper.HoldPayrollRunSalary)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/holds/{employeeId}/release", wrapper.ReleaseHeldPayrollSalary)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/compute", wrapper.ComputePayrollRun)
@@ -39937,6 +40008,250 @@ func (response HoldPayrollRunSalarydefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type ReleaseHeldPayrollSalaryRequestObject struct {
+	RunId      openapi_types.UUID `json:"runId"`
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Body       *ReleaseHeldPayrollSalaryJSONRequestBody
+}
+
+type ReleaseHeldPayrollSalaryResponseObject interface {
+	VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error
+}
+
+type ReleaseHeldPayrollSalary200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ReleaseHeldPayrollSalary200JSONResponse struct {
+	Body    PayrollRunInputs
+	Headers ReleaseHeldPayrollSalary200ResponseHeaders
+}
+
+func (response ReleaseHeldPayrollSalary200JSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalary401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReleaseHeldPayrollSalary401ApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalary403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReleaseHeldPayrollSalary403ApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalary404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReleaseHeldPayrollSalary404ApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalary409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReleaseHeldPayrollSalary409ApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalary422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ReleaseHeldPayrollSalary422ApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalary429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReleaseHeldPayrollSalary429ApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReleaseHeldPayrollSalarydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ReleaseHeldPayrollSalarydefaultApplicationProblemPlusJSONResponse) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPayrollRunInputsRequestObject struct {
 	RunId openapi_types.UUID `json:"runId"`
 }
@@ -51459,6 +51774,9 @@ type StrictServerInterface interface {
 	// HoldPayrollRunSalary Hold a salary
 	// (PUT /payroll/runs/{runId}/holds/{employeeId})
 	HoldPayrollRunSalary(ctx context.Context, request HoldPayrollRunSalaryRequestObject) (HoldPayrollRunSalaryResponseObject, error)
+	// ReleaseHeldPayrollSalary Release a salary held in an approved run
+	// (POST /payroll/runs/{runId}/holds/{employeeId}/release)
+	ReleaseHeldPayrollSalary(ctx context.Context, request ReleaseHeldPayrollSalaryRequestObject) (ReleaseHeldPayrollSalaryResponseObject, error)
 	// GetPayrollRunInputs A run's inputs
 	// (GET /payroll/runs/{runId}/inputs)
 	GetPayrollRunInputs(ctx context.Context, request GetPayrollRunInputsRequestObject) (GetPayrollRunInputsResponseObject, error)
@@ -55336,6 +55654,40 @@ func (sh *strictHandler) HoldPayrollRunSalary(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(HoldPayrollRunSalaryResponseObject); ok {
 		if err := validResponse.VisitHoldPayrollRunSalaryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReleaseHeldPayrollSalary operation middleware
+func (sh *strictHandler) ReleaseHeldPayrollSalary(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, employeeId openapi_types.UUID) {
+	var request ReleaseHeldPayrollSalaryRequestObject
+
+	request.RunId = runId
+	request.EmployeeId = employeeId
+
+	var body ReleaseHeldPayrollSalaryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReleaseHeldPayrollSalary(ctx, request.(ReleaseHeldPayrollSalaryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReleaseHeldPayrollSalary")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReleaseHeldPayrollSalaryResponseObject); ok {
+		if err := validResponse.VisitReleaseHeldPayrollSalaryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

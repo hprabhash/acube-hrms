@@ -53,6 +53,7 @@ import {
   hold,
   markPaid,
   release,
+  releaseHeld,
   removeVariable,
   runInputs,
   runLine,
@@ -74,6 +75,7 @@ import {
   money,
   monthName,
   journalCsv,
+  paidToLine,
   registerCsv,
   reviewChecks,
   runSteps,
@@ -153,7 +155,8 @@ export function PayrollRunPage({
     reloadLines();
   }
 
-  // The bank advice: the API fixes the batch on its first export, so a retry repeats it.
+  // The bank advice: the API fixes batch 1 on the first export and repeats the latest batch on
+  // a retry; salaries released since make the next batch (IMP-090).
   async function saveBankAdvice() {
     setBusy("bank");
     setProblem(null);
@@ -167,9 +170,10 @@ export function PayrollRunPage({
       return;
     }
     try {
-      const name = `payroll-bank-advice-${run.period}.csv`;
+      const later = (r.data.sequence ?? 1) > 1;
+      const name = `payroll-bank-advice-${run.period}${later ? `-batch-${r.data.sequence}` : ""}.csv`;
       download(name, bankAdviceCsv(r.data));
-      setNotice(`Bank advice saved as ${name}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}.`);
+      setNotice(`Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${name}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}.`);
     } catch {
       setProblem(`${failed} The batch did not add up. Reload the page and try again; if it happens again, tell your administrator.`);
     }
@@ -369,7 +373,14 @@ export function PayrollRunPage({
         {tab === "review" && <Review run={run} checks={checks} onEmployees={() => setTab("employees")} />}
         {tab === "employees" && <Employees api={api} runId={runId} lines={lines} reload={reloadLines} computed={run.status !== "draft" || !!run.computedAt} />}
         {tab === "changes" && (
-          <Changes api={api} runId={runId} editable={editable} lines={lines.kind === "ok" ? lines.data : []} onChanged={reload} />
+          <Changes
+            api={api}
+            runId={runId}
+            editable={editable}
+            canRelease={canApprove && !open}
+            lines={lines.kind === "ok" ? lines.data : []}
+            onChanged={reload}
+          />
         )}
         {tab === "statutory" && <Statutory run={run} />}
       </div>
@@ -454,7 +465,6 @@ function Totals({ run }: { run: PayrollRunDetail }) {
   const t = run.totals;
   const none = run.status === "draft" && !run.computedAt;
   const v = (x: string) => (none ? "—" : money(x));
-  const paidTo = t.employees - t.held;
   return (
     <section aria-label="Run totals" className={cn(cardClass, "grid grid-cols-4 overflow-hidden shadow-sm max-lg:grid-cols-2 max-sm:grid-cols-1")}>
       <Stat icon={<Wallet className="size-4" />} tone="bg-ac-primary-soft text-ac-primary" label="Gross earnings" value={v(t.gross)} sub={`${t.employees} ${t.employees === 1 ? "employee" : "employees"}`} />
@@ -464,7 +474,7 @@ function Totals({ run }: { run: PayrollRunDetail }) {
         tone="bg-ac-success-soft text-ac-success"
         label="Net pay"
         value={v(t.net)}
-        sub={`To ${paidTo} bank ${paidTo === 1 ? "account" : "accounts"}${t.held ? ` · ${t.held} on hold (${money(t.heldNet)})` : ""}`}
+        sub={paidToLine(t)}
       />
       <Stat icon={<Landmark className="size-4" />} tone="bg-ac-info-soft text-ac-info" label="Employer contributions" value={v(t.employerContributions)} sub="EPF, EPS, EDLI, PF admin, ESI and LWF" />
     </section>
@@ -771,18 +781,23 @@ function Changes({
   api,
   runId,
   editable,
+  canRelease,
   lines,
   onChanged,
 }: {
   api: ApiClient;
   runId: string;
   editable: boolean;
+  /** An approver on a locked run: held salaries can be released for payment (IMP-090). */
+  canRelease: boolean;
   lines: PayrollRunLine[];
   onChanged: () => void;
 }) {
   const [state, reload] = useLoad(() => runInputs(api, runId), [api, runId]);
   const [sub, setSub] = useState<Sub>("variable");
   const [adding, setAdding] = useState(false);
+  const [releasing, setReleasing] = useState<{ id: string; name: string } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const people = useMemo(
@@ -800,6 +815,7 @@ function Changes({
   async function remove(id: string, fn: () => ReturnType<typeof release>) {
     setRemoving(id);
     setProblem(null);
+    setNotice(null);
     const r = await fn();
     setRemoving(null);
     if (r.kind === "signed_out") return goToSignIn();
@@ -843,8 +859,19 @@ function Changes({
         )}
       </div>
       {editable && people.length === 0 && <p className="text-[12.5px] text-ac-muted">Compute the run once to list its employees, then record changes.</p>}
-      {!editable && <p className="text-[12.5px] text-ac-muted">This month is locked, or you can only view it.</p>}
+      {!editable && (
+        <p className="text-[12.5px] text-ac-muted">
+          {canRelease
+            ? "This month is locked. A held salary can still be released: it is paid in the next bank advice batch."
+            : "This month is locked, or you can only view it."}
+        </p>
+      )}
       {problem && <ErrorState message={problem} />}
+      {notice && (
+        <p role="status" className="text-[13px] text-ac-success">
+          {notice}
+        </p>
+      )}
 
       {sub === "variable" &&
         (inputs.variable.length === 0 ? (
@@ -887,19 +914,53 @@ function Changes({
           <EmptyState title="No salaries on hold">A held salary is computed and taxed, but not paid.</EmptyState>
         ) : (
           <InputTable
-            head={["Employee", "Reason", "Since"]}
+            head={["Employee", "Reason", "Since", "Status"]}
             rows={inputs.holds.map((h) => ({
               id: h.employee.id,
-              cells: [h.employee.name, h.reason, formatDate(h.createdAt.slice(0, 10))],
-              remove: editable ? () => remove(`hold-${h.employee.id}`, () => release(api, runId, h.employee.id)) : undefined,
-              removeId: `hold-${h.employee.id}`,
-              label: `Release ${h.employee.name}'s salary`,
-              removeText: "Release",
+              cells: [
+                h.employee.name,
+                h.reason,
+                formatDate(h.createdAt.slice(0, 10)),
+                h.release ? `Released ${formatDate(h.release.releasedAt.slice(0, 10))} by ${h.release.releasedBy}: ${h.release.reason}` : "Held",
+              ],
+              ...(editable
+                ? {
+                    remove: () => remove(`hold-${h.employee.id}`, () => release(api, runId, h.employee.id)),
+                    removeId: `hold-${h.employee.id}`,
+                    label: `Remove the hold on ${h.employee.name}'s salary`,
+                    removeText: "Remove hold",
+                  }
+                : canRelease && !h.release
+                  ? {
+                      remove: () => {
+                        setNotice(null);
+                        setProblem(null);
+                        setReleasing({ id: h.employee.id, name: h.employee.name });
+                      },
+                      label: `Release ${h.employee.name}'s salary for payment`,
+                      removeText: "Release",
+                      tone: "neutral" as const,
+                    }
+                  : { label: "" }),
             }))}
             removing={removing}
           />
         ))}
 
+      {releasing && (
+        <ReleaseHeld
+          api={api}
+          runId={runId}
+          employee={releasing}
+          onClose={() => setReleasing(null)}
+          onReleased={() => {
+            setNotice(`${releasing.name}'s salary is released. It is paid in the next bank advice batch.`);
+            setReleasing(null);
+            reload();
+            onChanged();
+          }}
+        />
+      )}
       {adding && (
         <AddChange
           api={api}
@@ -925,7 +986,7 @@ function InputTable({
   removing,
 }: {
   head: string[];
-  rows: { id: string; cells: string[]; remove?: () => void; removeId?: string; label: string; removeText?: string }[];
+  rows: { id: string; cells: string[]; remove?: () => void; removeId?: string; label: string; removeText?: string; tone?: "neutral" }[];
   removing: string | null;
 }) {
   const canRemove = rows.some((r) => r.remove);
@@ -958,7 +1019,7 @@ function InputTable({
                 {canRemove && (
                   <td className={cn(tdClass, "text-right")}>
                     {r.remove && (
-                      <button type="button" className={dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
+                      <button type="button" className={r.tone === "neutral" ? buttonClass : dangerClass} aria-label={r.label} disabled={removing !== null} onClick={r.remove}>
                         <Busy busy={removing === (r.removeId ?? r.id)} label="Removing…">
                           {r.removeText ?? <Trash2 aria-hidden="true" className="size-4" />}
                         </Busy>
@@ -1102,6 +1163,57 @@ function AddChange({
         <TextField label="Days" inputMode="decimal" value={dayCount} error={errors.days} hint="For example 2 or 1.5." onChange={(e) => setDayCount(e.target.value)} />
       )}
       {kind === "holds" && <TextField label="Reason" value={reason} error={errors.reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />}
+    </FormDialog>
+  );
+}
+
+/** Releasing a salary held in a locked run, with a reason (IMP-090). */
+function ReleaseHeld({
+  api,
+  runId,
+  employee,
+  onClose,
+  onReleased,
+}: {
+  api: ApiClient;
+  runId: string;
+  employee: { id: string; name: string };
+  onClose: () => void;
+  onReleased: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    const why = reason.trim();
+    if (why.length < 3 || why.length > 300) return setError("Give a reason of 3 to 300 characters.");
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await releaseHeld(api, runId, employee.id, why);
+    setBusy(false);
+    if (r.kind === "ok") return onReleased();
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid" && r.fields.reason) return setError("Give a reason of 3 to 300 characters.");
+    setProblem(
+      r.kind === "forbidden" && r.code === "maker_checker" ? "You computed this run, so another approver releases its held salaries." : refusal(r),
+    );
+  }
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={`Release ${employee.name}'s salary`}
+      description="It is paid in the next bank advice batch. The payslip and the run's totals stay as approved."
+      submitLabel="Release salary"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField label="Reason" value={reason} error={error} maxLength={300} onChange={(e) => setReason(e.target.value)} />
     </FormDialog>
   );
 }

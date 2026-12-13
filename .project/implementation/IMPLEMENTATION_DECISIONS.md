@@ -1723,3 +1723,42 @@ Findings:
   - A refused export leaves no audit event, because the transaction rolls back. This is the same as every other refused operation.
   - Opening the CSV in a spreadsheet can drop leading zeros. Upload the file to the bank unopened.
 
+
+## IMP-090: releasing a held salary after approval, 2026-12-13
+
+Closes one of the payroll gaps in KL-101 (PAY-005). The rules are provisional defaults under the owner's "for decisions go with defaults please", recorded in BUSINESS_RULE_DECISIONS.md ("Held salary release").
+
+1. **Who releases.** A `payroll.runs.approve` holder, with a reason (3 to 300 characters). Paying out what approval held back is an approval act. Refused for:
+   - the releaser's own salary (403 `own_pay`);
+   - whoever computed the run (403 `maker_checker`), as for approval;
+   - an open run (409 `not_approved`): there the hold is removed, as before;
+   - a line that is not held or has no pay due (409 `not_held`);
+   - a second release (409 `already_released`);
+   - an employee with no primary bank account (409 `no_bank`).
+   Every release is audited (`payroll_run.hold_released`).
+2. **Paying it.** `POST /payroll/runs/{runId}/holds/{employeeId}/release`, then the next bank advice export makes a new batch (sequence 2, 3, …) paying only salaries released since. With nothing new, an export returns the latest batch again. Batch 1 is unchanged.
+   - The payslip, the run's totals and the journal stay as approved: the pay was computed and taxed in its own month.
+   - The run's totals add `released` and `releasedNet`. The net-pay card reads "To N bank accounts · H on hold (?) · R released (?)".
+3. **Database (migration 00033).**
+   - `payroll_hold_releases`: append-only. Its insert policy repeats every rule above.
+   - `payroll_bank_advices` gains `sequence`. A trigger makes each batch follow the one before it; a policy cannot read its own table.
+   - An AFTER trigger checks every payment. It must be the net pay of the employee's line, a held line is paid only once released, and nobody is paid twice in a run. The trigger locks the run row while checking.
+   - Two definer functions are owner-only. `payroll_release_has_bank` is granted to the application. The catalogue fingerprint moves from 266 to 269.
+   - `db/tests/60` gains Asha's computed line as a fixture, because a payment must now match a line.
+4. **Web.** The On hold tab shows each hold's status: "Held", or "Released <date> by <name>: <reason>".
+   - Approvers on a locked run get Release, which opens a dialog asking for the reason. On success it says the salary "is paid in the next bank advice batch".
+   - While the run is open, managers get "Remove hold". Its accessible name changed from "Release …'s salary" to "Remove the hold on …'s salary", so it is not confused with the new action.
+   - A later batch downloads as `payroll-bank-advice-YYYY-MM-batch-N.csv`.
+   - One existing test, "shows a locked month's changes without editing", asserted no /Release/ button on an approved run, which encoded the KL-101 gap. It now asserts no "Remove the hold" button. The reviewer judged this a legitimate requirement change, not a weakened test.
+
+Reviews (Claude fallback reviewers; Codex is still blocked). The code review approved the change; the security review found nothing critical or high.
+- **Accepted, test first:** separation of duties. Whoever computed the run could release its held pay. A Go test failed (200, not 403); the handler and the insert policy now refuse it, and `db/tests/61` checks the policy.
+- **Accepted:** a stale error stayed visible when the release dialog opened. It is now cleared.
+- **Recorded:**
+  - The audit event names the run, not the employee. The append-only release row holds the employee, reason, releaser and time.
+  - Release is offered on a held line with no pay due, or on the approver's own held line, where the API refuses it with a clear message.
+  - If an approver releases someone outside the managers' bank-detail access, the managers' later exports refuse with `bank_scope`, and they cannot re-read the earlier batch until someone with wider access exports.
+  - `no_bank` tells an approver whether an employee has a primary account (one bit, within the company), as intended.
+  - The validation order returns 409 before 422 for an invalid reason on a line that is not held.
+  - There are no tests yet for: two releases in one export, releasing before the first export, or an empty batch 1.
+  - The real-API browser journey does not exercise a release.

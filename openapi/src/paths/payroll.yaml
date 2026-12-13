@@ -539,7 +539,7 @@ _run: &run
   approvedBy: null
   disbursedAt: null
   disbursedBy: null
-  totals: { employees: 1, gross: "100000.00", deductions: "15200.00", net: "84800.00", employerContributions: "3125.00", held: 0, heldNet: "0.00" }
+  totals: { employees: 1, gross: "100000.00", deductions: "15200.00", net: "84800.00", employerContributions: "3125.00", held: 0, heldNet: "0.00", released: 0, releasedNet: "0.00" }
 _runDetail: &runDetail
   <<: *run
   problems: []
@@ -904,6 +904,49 @@ run-hold:
       "404": *r404
       "409": *r409
 
+run-hold-release:
+  parameters:
+    - *runId
+    - *employeeId
+  post:
+    operationId: releaseHeldPayrollSalary
+    tags: [Payroll]
+    summary: Release a salary held in an approved run
+    description: >-
+      Releases a salary held in an approved or paid run (409 not_approved; while the run is
+      open, remove the hold instead), so the next bank advice export pays it in a new batch.
+      Only a held line with pay due (409 not_held), once (409 already_released), and only
+      when the employee has a primary bank account (409 no_bank). A reason is required. Not
+      one's own salary (403 own_pay), and not by whoever computed the run (403 maker_checker).
+      Provisional rule (IMP-090).
+    security: *unsafe
+    x-acube-authorization:
+      permission: payroll.runs.approve
+      scopes: [all]
+      resourceCheck: All-branch grants only (matrix "Payroll runs", payroll A a). Never the caller's own salary; never a run the caller last computed.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.hold_released
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryHoldWrite"
+          example: { reason: Bank details received }
+    responses:
+      <<: *guarded
+      "200":
+        description: Released; the run's inputs.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunInputs"
+            example: *inputs
+      "404": *r404
+      "409": *r409
+      "422": *r422
 run-compute:
   parameters:
     - *runId
@@ -1033,8 +1076,10 @@ run-bank-advice:
       The salary payments of an approved or paid run (409 not_approved), with full account
       numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage)
       covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes
-      the batch; a retry returns the same batch, never a second payment file. Every export is
-      audited. Returning full account numbers is the approved exception Q-28 (2026-12-13).
+      batch 1. A later export makes the next batch only when salaries were released since
+      (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is
+      paid twice in a run. Every export is audited. Returning full account numbers is the
+      approved exception Q-28 (2026-12-13).
       This service makes no payment.
     security: *unsafe
     x-acube-authorization:
@@ -1055,6 +1100,7 @@ run-bank-advice:
               $ref: "../components/payroll.yaml#/BankAdvice"
             example:
               reference: SAL-202611-0A1B2C3D
+              sequence: 1
               runId: 00000000-0000-7000-8000-000000000f50
               period: "2026-11"
               payDate: "2026-11-30"

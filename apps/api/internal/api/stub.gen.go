@@ -528,6 +528,10 @@ func (Unserved) HoldPayrollRunSalary(context.Context, HoldPayrollRunSalaryReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ReleaseHeldPayrollSalary(context.Context, ReleaseHeldPayrollSalaryRequestObject) (ReleaseHeldPayrollSalaryResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetPayrollRunInputs(context.Context, GetPayrollRunInputsRequestObject) (GetPayrollRunInputsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

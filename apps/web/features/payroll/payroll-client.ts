@@ -52,6 +52,9 @@ export const hold = (api: ApiClient, runId: string, employeeId: string, reason: 
   call<Schemas["SalaryHold"]>(() => api.PUT("/payroll/runs/{runId}/holds/{employeeId}", { ...person(runId, employeeId), body: { reason } }));
 export const release = (api: ApiClient, runId: string, employeeId: string) =>
   call<void>(() => api.DELETE("/payroll/runs/{runId}/holds/{employeeId}", person(runId, employeeId)));
+/** Releases a salary held in an approved run, to be paid in the next bank advice batch (IMP-090). */
+export const releaseHeld = (api: ApiClient, runId: string, employeeId: string, reason: string) =>
+  call<PayrollRunInputs>(() => api.POST("/payroll/runs/{runId}/holds/{employeeId}/release", { ...person(runId, employeeId), body: { reason } }));
 export const components = async (api: ApiClient) =>
   list<SalaryComponent>(await call(() => api.GET("/payroll/components")));
 
@@ -135,6 +138,12 @@ export function runRefusal(code: string | undefined): string {
       return "Your access to bank details does not cover everyone paid in this run. Ask your organisation administrator.";
     case "own_pay":
       return "You can't record changes to your own pay. Ask a colleague.";
+    case "not_held":
+      return "Only a held salary with pay due can be released.";
+    case "already_released":
+      return "This salary has already been released. It is paid in the next bank advice batch.";
+    case "no_bank":
+      return "This employee has no primary bank account. Add one, then release the salary.";
     case "no_employee_record":
       return "Payslips need an employee record, and your account has none.";
     default:

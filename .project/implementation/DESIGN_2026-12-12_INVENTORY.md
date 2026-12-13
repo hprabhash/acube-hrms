@@ -60,7 +60,7 @@ Status:
 | Roles | `/admin/users` | Partly | Role editor not built (E8) |
 | Settings | `/admin/settings` | Built | 15-01 partly ready |
 | Companies, SuperAdmin | — | Not built | Platform administration screens |
-| Payroll | `/payroll`, `/payroll/runs/[runId]` | Built | Runs and the run page (IMP-081); Register, Journal and Bank advice as CSV (IMP-087, IMP-089, IMP-088); off-cycle not built (KL-101) |
+| Payroll | `/payroll`, `/payroll/runs/[runId]` | Built | Runs and the run page (IMP-081); Register, Journal and Bank advice as CSV (IMP-087, IMP-089, IMP-088); Release of held salaries after approval, paid in a later bank advice batch (IMP-090); off-cycle, arrears and variance not built (KL-101) |
 | Payslips | `/me/payroll`, `/me/payroll/[lineId]` | Built | Employee payroll page and payslip (IMP-081); no PDF, advances or declarations (KL-101) |
 | PayrollSettings, Salary, PayrollReports, Statutory, Declarations, ProofVerification | — | Not built | API for settings and salaries exists (IMP-078); screens next |
 | Loans | — | Not built | Loans and advances |

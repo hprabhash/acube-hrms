@@ -33,9 +33,12 @@ func (x problem) VisitClearPayrollRunLossOfPayResponse(w http.ResponseWriter) er
 }
 func (x problem) VisitHoldPayrollRunSalaryResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitReleasePayrollRunSalaryResponse(w http.ResponseWriter) error { return x.Write(w) }
-func (x problem) VisitComputePayrollRunResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitApprovePayrollRunResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitDisbursePayrollRunResponse(w http.ResponseWriter) error      { return x.Write(w) }
-func (x problem) VisitListMyPayslipsResponse(w http.ResponseWriter) error          { return x.Write(w) }
-func (x problem) VisitGetMyPayslipResponse(w http.ResponseWriter) error            { return x.Write(w) }
-func (x problem) VisitListPayrollEmployeesResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitReleaseHeldPayrollSalaryResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitComputePayrollRunResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitApprovePayrollRunResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitDisbursePayrollRunResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListMyPayslipsResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitGetMyPayslipResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitListPayrollEmployeesResponse(w http.ResponseWriter) error { return x.Write(w) }

@@ -103,6 +103,7 @@ func TestEveryModuleIsPerCompany(t *testing.T) {
 		{http.MethodPost, "/api/v1/payroll/runs/" + runA + "/compute", nil},
 		{http.MethodPost, "/api/v1/payroll/runs/" + runA + "/approve", nil},
 		{http.MethodPut, "/api/v1/payroll/runs/" + runA + "/holds/" + asha, map[string]any{"reason": "Taken"}},
+		{http.MethodPost, "/api/v1/payroll/runs/" + runA + "/holds/" + asha + "/release", map[string]any{"reason": "Taken"}},
 		{http.MethodGet, "/api/v1/employees/" + asha + "/salaries", nil},
 	} {
 		w := e.Do(c.method, c.path, b, c.body, "If-Match", `"1"`, "Idempotency-Key", "iso-"+c.method+c.path)

@@ -10764,7 +10764,9 @@
             "net": "84800.00",
             "employerContributions": "3125.00",
             "held": 0,
-            "heldNet": "0.00"
+            "heldNet": "0.00",
+            "released": 0,
+            "releasedNet": "0.00"
            }
           }
          ]
@@ -10866,7 +10868,9 @@
           "net": "84800.00",
           "employerContributions": "3125.00",
           "held": 0,
-          "heldNet": "0.00"
+          "heldNet": "0.00",
+          "released": 0,
+          "releasedNet": "0.00"
          },
          "problems": [],
          "counts": {
@@ -10989,7 +10993,9 @@
           "net": "84800.00",
           "employerContributions": "3125.00",
           "held": 0,
-          "heldNet": "0.00"
+          "heldNet": "0.00",
+          "released": 0,
+          "releasedNet": "0.00"
          },
          "problems": [],
          "counts": {
@@ -11939,6 +11945,135 @@
     }
    }
   },
+  "/payroll/runs/{runId}/holds/{employeeId}/release": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "employeeId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "releaseHeldPayrollSalary",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Release a salary held in an approved run",
+    "description": "Releases a salary held in an approved or paid run (409 not_approved; while the run is open, remove the hold instead), so the next bank advice export pays it in a new batch. Only a held line with pay due (409 not_held), once (409 already_released), and only when the employee has a primary bank account (409 no_bank). A reason is required. Not one's own salary (403 own_pay), and not by whoever computed the run (403 maker_checker). Provisional rule (IMP-090).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.runs.approve",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll runs\", payroll A a). Never the caller's own salary; never a run the caller last computed."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_run.hold_released",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SalaryHoldWrite"
+       },
+       "example": {
+        "reason": "Bank details received"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Released; the run's inputs.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollRunInputs"
+        },
+        "example": {
+         "variable": [
+          {
+           "id": "00000000-0000-7000-8000-000000000f70",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "ATS-000001",
+            "name": "Asha A"
+           },
+           "component": {
+            "id": "00000000-0000-7000-8000-000000000e20",
+            "code": "BASIC",
+            "name": "Basic",
+            "kind": "earning"
+           },
+           "value": "5000.00",
+           "note": "Spot award",
+           "createdAt": "2026-11-25T09:00:00Z"
+          }
+         ],
+         "lossOfPay": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "ATS-000001",
+            "name": "Asha A"
+           },
+           "days": 1.5
+          }
+         ],
+         "holds": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/runs/{runId}/compute": {
    "parameters": [
     {
@@ -12006,7 +12141,9 @@
           "net": "84800.00",
           "employerContributions": "3125.00",
           "held": 0,
-          "heldNet": "0.00"
+          "heldNet": "0.00",
+          "released": 0,
+          "releasedNet": "0.00"
          },
          "problems": [],
          "counts": {
@@ -12135,7 +12272,9 @@
           "net": "84800.00",
           "employerContributions": "3125.00",
           "held": 0,
-          "heldNet": "0.00"
+          "heldNet": "0.00",
+          "released": 0,
+          "releasedNet": "0.00"
          },
          "problems": [],
          "counts": {
@@ -12264,7 +12403,9 @@
           "net": "84800.00",
           "employerContributions": "3125.00",
           "held": 0,
-          "heldNet": "0.00"
+          "heldNet": "0.00",
+          "released": 0,
+          "releasedNet": "0.00"
          },
          "problems": [],
          "counts": {
@@ -12388,7 +12529,9 @@
            "net": "84800.00",
            "employerContributions": "3125.00",
            "held": 0,
-           "heldNet": "0.00"
+           "heldNet": "0.00",
+           "released": 0,
+           "releasedNet": "0.00"
           }
          },
          "lines": [
@@ -12514,7 +12657,7 @@
      "Payroll"
     ],
     "summary": "Export the bank advice of a payroll run",
-    "description": "The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes the batch; a retry returns the same batch, never a second payment file. Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.",
+    "description": "The salary payments of an approved or paid run (409 not_approved), with full account numbers. Needs payroll.runs.manage and employees.bank.view (or employees.bank.manage) covering every employee paid (403 bank_scope otherwise; HR-009). The first export fixes batch 1. A later export makes the next batch only when salaries were released since (IMP-090), paying just those; otherwise it returns the latest batch again. Nobody is paid twice in a run. Every export is audited. Returning full account numbers is the approved exception Q-28 (2026-12-13). This service makes no payment.",
     "security": [
      {
       "session": [],
@@ -12546,6 +12689,7 @@
         },
         "example": {
          "reference": "SAL-202611-0A1B2C3D",
+         "sequence": 1,
          "runId": "00000000-0000-7000-8000-000000000f50",
          "period": "2026-11",
          "payDate": "2026-11-30",
@@ -22192,7 +22336,9 @@
      "net",
      "employerContributions",
      "held",
-     "heldNet"
+     "heldNet",
+     "released",
+     "releasedNet"
     ],
     "properties": {
      "employees": {
@@ -22216,6 +22362,13 @@
       "type": "integer"
      },
      "heldNet": {
+      "$ref": "#/components/schemas/SignedRupees"
+     },
+     "released": {
+      "type": "integer",
+      "description": "Held salaries released after approval (IMP-090); counted in held too."
+     },
+     "releasedNet": {
       "$ref": "#/components/schemas/SignedRupees"
      }
     }
@@ -22718,12 +22871,34 @@
      }
     }
    },
+   "SalaryHoldRelease": {
+    "type": "object",
+    "required": [
+     "reason",
+     "releasedBy",
+     "releasedAt"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string"
+     },
+     "releasedBy": {
+      "type": "string",
+      "description": "Display name."
+     },
+     "releasedAt": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
    "SalaryHold": {
     "type": "object",
     "required": [
      "employee",
      "reason",
-     "createdAt"
+     "createdAt",
+     "release"
     ],
     "properties": {
      "employee": {
@@ -22735,6 +22910,17 @@
      "createdAt": {
       "type": "string",
       "format": "date-time"
+     },
+     "release": {
+      "description": "Set once the salary is released after approval (IMP-090); paid in the next bank advice batch.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/SalaryHoldRelease"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -22879,6 +23065,7 @@
     "type": "object",
     "required": [
      "reference",
+     "sequence",
      "runId",
      "period",
      "payDate",
@@ -22888,12 +23075,17 @@
      "total",
      "payments"
     ],
-    "description": "The bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Each line's net pay, except held salaries, into the employee's primary account. The first export fixes the batch; every later export returns the same reference, accounts and amounts.",
+    "description": "One batch of the bank advice of an approved or paid run (PAY-011, IMP-088), in a provisional generic layout until the bank's own file format is decided (BR-INT-001). Batch 1 pays each line's net pay, except held salaries, into the employee's primary account; a later batch pays the salaries released since (IMP-090). A batch, once made, always returns the same reference, accounts and amounts.",
     "properties": {
      "reference": {
       "type": "string",
       "pattern": "^SAL-[0-9]{6}-[0-9A-F]{8}$",
-      "description": "The batch reference, the same on every export of this run."
+      "description": "The batch reference, the same on every export of this batch."
+     },
+     "sequence": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1 for the run's first batch, then 2, 3 for released salaries."
      },
      "runId": {
       "type": "string",

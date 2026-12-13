@@ -271,6 +271,8 @@ paths:
     $ref: paths/payroll.yaml#/run-lop
   /payroll/runs/{runId}/holds/{employeeId}:
     $ref: paths/payroll.yaml#/run-hold
+  /payroll/runs/{runId}/holds/{employeeId}/release:
+    $ref: paths/payroll.yaml#/run-hold-release
   /payroll/runs/{runId}/compute:
     $ref: paths/payroll.yaml#/run-compute
   /payroll/runs/{runId}/approve:

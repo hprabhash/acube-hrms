@@ -144,6 +144,8 @@ const PAY_RUN = {
     employerContributions: "16688.00",
     held: 1,
     heldNet: "96333.00",
+    released: 0,
+    releasedNet: "0.00",
   },
 };
 const NAMES = {

@@ -268,7 +268,8 @@ describe("PayrollRunPage", () => {
     await userEvent.click(await screen.findByRole("tab", { name: /This month's changes/ }));
     await userEvent.click(await screen.findByRole("button", { name: /On hold/ }));
     expect(screen.getByRole("cell", { name: "Exit in progress" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Release/ })).toBeNull();
+    // The hold is not removed once locked; releasing it for payment is a separate approver act (IMP-090).
+    expect(screen.queryByRole("button", { name: `Remove the hold on ${ravi.name}'s salary` })).toBeNull();
     expect(screen.queryByRole("button", { name: "Hold a salary" })).toBeNull();
   });
 
