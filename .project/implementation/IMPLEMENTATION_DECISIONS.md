@@ -1664,3 +1664,24 @@ Decision: the work is kept on the local branch `parked/pay-011-bank-advice` (com
 When the owner decides, the branch needs only its contract check reconciled (an approved exception to the writeOnly rule, and `amount` renamed so the billing rule does not apply).
 
 The accounting journal of PAY-011 does not depend on this and is the next unit.
+
+## IMP-089: the payroll journal, 2026-12-13
+
+The other half of PAY-011. The export's Journal produces a Tally file, and mentions Zoho Books and CSV. Tally and Zoho Books are integrations that wait on BR-INT-001, so this builds the generic CSV.
+
+1. **Source.** The journal is made in the browser from the salary register (IMP-087). That read is already audited and needs `payroll.runs.view`, the permission the matrix gives finance for journals. No new API and no new data. The browser refuses to make a journal from a register that does not add up, using the same checks as the register.
+2. **The entry.** One voucher (`PAYROLL-YYYY-MM`), dated on the pay date.
+   - Debits: each earning across all employees, then the employer's contributions (EPF and EPS together, EDLI, PF administration, ESI, LWF).
+   - Credits: net pay owed, with held salaries on their own line; provident fund payable (the employee's EPF and every employer PF part, all paid to the EPFO); ESI payable; professional tax; TDS; LWF; other deductions.
+   - Debits equal credits because each line's deductions are its statutory parts plus other deductions. The entry is checked before saving, and a zero line is left out.
+3. **Ledger names are provisional defaults**, not configurable yet (KL-101). An accountant maps them to the company's chart of accounts on import. No accounting rule is claimed beyond double entry.
+4. **Failure and retry.** A failed export says "Nothing was exported" and the button stays, so a retry is one click. Making a journal twice produces the same file; it creates no payment, so a retry cannot duplicate one.
+5. **Design.** As with Register, the button appears only once the run is approved, instead of being drawn disabled with a tooltip. That avoids a disabled control whose reason is only in a title.
+
+Review (Claude fallback reviewer; Codex is still blocked): no significant defect.
+- It confirmed the entry always balances. The API derives other deductions as total deductions less the statutory parts, so a line's parts always make its deductions.
+- **Accepted, test first:** the failure message now fits the journal ("Nothing was exported…"), not the register. A test now covers the balance check alone, with a register whose parts do not make its deductions.
+- **Recorded, not changed:**
+  - The voucher is dated on the pay date, while accrual books may want the month's last day. This is part of the provisional defaults.
+  - An earning's ledger name comes from its first line, if a component were renamed mid-run.
+  - The journal reuses the register's checks by building the register.

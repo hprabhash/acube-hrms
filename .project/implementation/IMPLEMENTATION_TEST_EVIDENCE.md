@@ -897,3 +897,20 @@ P09 review fixes (CX-P09-3):
 | Full mock browser suite | `playwright test --workers=2` | 408 passed, 12 skipped |
 | Review | Claude fallback reviewer (Codex blocked) | approved; findings assessed in IMPLEMENTATION_DECISIONS.md |
 
+## Bank advice (IMP-088, parked) and payroll journal (IMP-089), 2026-12-13
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, bank advice API | `go test -tags integration -run TestPayrollBankAdvice$ ./internal/payroll/` | 404 where 409 `not_approved` was expected |
+| GREEN, bank advice API | same, after migration 00032 and the handler | ok |
+| Mutations, bank advice | held lines paid; partial batch on retry allowed; existing batch ignored | each failed the test, then restored |
+| Database tests at 00031 | `ACUBE_MIGRATE_TO=31 bash db/scripts/test.sh` | `16_audit_events` and `60_payroll_bank_advice` failed (RED) |
+| Database tests at 00032 | `bash db/scripts/test.sh` | all passed |
+| Contract check | `bash openapi/scripts/check.sh` | **failed: `accountNumber` must be writeOnly**, plus the billing rule on `amount`. Work parked on branch `parked/pay-011-bank-advice` (Q-28); this branch is unchanged |
+| RED, journal | `vitest run features/payroll/journal.test.tsx` | 4 of 5 failed (no `journalCsv`, no button); after review, the journal failure message was RED |
+| Web unit suite | `pnpm exec vitest run` | 50 files, 515 passed before the review fixes; payroll 56 passed after |
+| Types and lint | `tsc --noEmit`, `pnpm lint` | clean |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts` | 18 passed |
+| Payroll journey, real API | `playwright test -c playwright.real-api.config.ts payroll.spec.ts` | 2 passed; the downloaded journal is read and its debits equal its credits |
+| Review | Claude fallback reviewer (Codex blocked) | no significant defect; findings assessed in IMPLEMENTATION_DECISIONS.md |
+

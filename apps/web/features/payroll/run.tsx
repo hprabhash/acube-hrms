@@ -2,14 +2,15 @@
 // One payroll run (PAY-005, WF-19; Payroll.dc.html): the month's header with its lock, the
 // six steps, the totals, and four tabs (Review, Employees, This month's changes, Statutory).
 // Compute, approve (maker-checker, X-35) and mark paid are the API's; this screen only asks.
-// The register downloads as CSV once the run is approved (PAY-010, IMP-087). Not drawn,
-// because they are not built: off-cycle runs, journal and bank advice exports, arrears and
-// variance against last month (KL-101).
+// The register and the journal download as CSV once the run is approved (PAY-010, PAY-011;
+// IMP-087, IMP-089). Not drawn, because they are not built: off-cycle runs, the bank advice
+// (parked, Q-28), arrears and variance against last month (KL-101).
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
   Banknote,
+  BookOpenText,
   CalendarDays,
   Check,
   CircleAlert,
@@ -70,6 +71,7 @@ import {
   LINE_PROBLEM_WORDS,
   money,
   monthName,
+  journalCsv,
   registerCsv,
   reviewChecks,
   runSteps,
@@ -113,7 +115,7 @@ export function PayrollRunPage({
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
   const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
   const [tab, setTab] = useState<Tab>("review");
-  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | null>(null);
+  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | "journal" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
@@ -149,23 +151,33 @@ export function PayrollRunPage({
     reloadLines();
   }
 
-  async function saveRegister() {
-    setBusy("register");
+  // The register and the journal are both made from the register the API returns.
+  async function saveExport(what: "register" | "journal") {
+    const word = what === "register" ? "Register" : "Journal";
+    setBusy(what);
     setProblem(null);
     setNotice(null);
     const r = await runRegister(api, runId);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") {
-      setProblem(r.kind === "conflict" && r.code === "not_approved" ? "The register is ready once the run is approved." : refusal(r));
+      setProblem(
+        r.kind === "conflict" && r.code === "not_approved"
+          ? `The ${what} is ready once the run is approved.`
+          : `Nothing was exported. ${refusal(r)} Try ${word} again.`,
+      );
       return;
     }
     try {
-      const name = `payroll-register-${run.period}.csv`;
-      download(name, registerCsv(r.data));
-      setNotice(`Register saved as ${name}.`);
+      const name = `payroll-${what}-${run.period}.csv`;
+      download(name, what === "register" ? registerCsv(r.data) : journalCsv(r.data));
+      setNotice(`${word} saved as ${name}.`);
     } catch {
-      setProblem("The register's lines do not add up to the run's totals, so nothing was saved. Reload the page and try again; if it happens again, tell your administrator.");
+      setProblem(
+        what === "register"
+          ? "The register's lines do not add up to the run's totals, so nothing was saved. Reload the page and try again; if it happens again, tell your administrator."
+          : "Nothing was exported. The journal could not be built from the register. Reload the page and try Journal again; if it happens again, tell your administrator.",
+      );
     }
   }
 
@@ -226,10 +238,23 @@ export function PayrollRunPage({
                 disabled={busy !== null}
                 aria-busy={busy === "register"}
                 aria-label="Register (CSV download)"
-                onClick={saveRegister}
+                onClick={() => saveExport("register")}
               >
                 <Download aria-hidden="true" className="size-4" />
                 Register
+              </button>
+            )}
+            {(run.status === "approved" || run.status === "disbursed") && (
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy !== null}
+                aria-busy={busy === "journal"}
+                aria-label="Journal (CSV download)"
+                onClick={() => saveExport("journal")}
+              >
+                <BookOpenText aria-hidden="true" className="size-4" />
+                Journal
               </button>
             )}
             {canManage && open && (

@@ -223,3 +223,55 @@ export function registerCsv(reg: Schemas["PayrollRegister"]): string {
   ];
   return toCsv(header, [...rows, total]);
 }
+
+// ---- The payroll journal (PAY-011, IMP-089) ----
+
+/** An approved run as one balanced journal entry, in a generic CSV (the Tally and Zoho Books
+ * formats wait on BR-INT-001). Debits: each earning, then the employer's contributions.
+ * Credits: net pay (held pay apart) and each statutory payable. The ledger names are
+ * provisional defaults. Only a register that adds up (registerCsv's checks) makes a journal,
+ * and the entry must balance, or it throws. Zero lines are left out. */
+export function journalCsv(reg: Schemas["PayrollRegister"]): string {
+  registerCsv(reg);
+  const sum = (f: (l: Schemas["PayrollRunLineDetail"]) => string, only = (_: Schemas["PayrollRunLineDetail"]) => true) =>
+    reg.lines.filter(only).reduce((a, l) => a + paise(f(l)), 0n);
+  const earnings = new Map<string, { name: string; total: bigint }>();
+  for (const l of reg.lines)
+    for (const i of l.items)
+      if (i.kind === "earning") {
+        const e = earnings.get(i.code) ?? { name: i.name, total: 0n };
+        e.total += paise(i.value);
+        earnings.set(i.code, e);
+      }
+  const debits: [string, bigint][] = [
+    ...[...earnings.values()].map((e): [string, bigint] => [`Salaries and wages: ${e.name}`, e.total]),
+    ["Employer provident fund (EPF and EPS)", sum((l) => l.employer.epf) + sum((l) => l.employer.eps)],
+    ["Employer EDLI contribution", sum((l) => l.employer.edli)],
+    ["PF administration charges", sum((l) => l.employer.pfAdmin)],
+    ["Employer ESI contribution", sum((l) => l.employer.esi)],
+    ["Employer LWF contribution", sum((l) => l.employer.lwf)],
+  ];
+  const pf = sum((l) => l.epf) + sum((l) => l.employer.epf) + sum((l) => l.employer.eps) + sum((l) => l.employer.edli) + sum((l) => l.employer.pfAdmin);
+  const credits: [string, bigint][] = [
+    ["Net salaries payable", sum((l) => l.net, (l) => !l.held)],
+    ["Held salaries payable", sum((l) => l.net, (l) => l.held)],
+    ["Provident fund payable", pf],
+    ["ESI payable", sum((l) => l.esi) + sum((l) => l.employer.esi)],
+    ["Professional tax payable", sum((l) => l.pt)],
+    ["TDS payable", sum((l) => l.tds)],
+    ["LWF payable", sum((l) => l.lwf) + sum((l) => l.employer.lwf)],
+    ["Other deductions recovered", sum((l) => l.otherDeductions)],
+  ];
+  const dr = debits.reduce((a, [, v]) => a + v, 0n);
+  const cr = credits.reduce((a, [, v]) => a + v, 0n);
+  if (dr !== cr) throw new Error("The journal does not balance.");
+  const date = reg.run.payDate;
+  const voucher = `PAYROLL-${reg.run.period}`;
+  const narration = `Payroll for ${monthName(reg.run.period)}`;
+  const rows = [
+    ...debits.filter(([, v]) => v !== 0n).map(([ledger, v]) => [date, voucher, ledger, rupees(v), "", narration]),
+    ...credits.filter(([, v]) => v !== 0n).map(([ledger, v]) => [date, voucher, ledger, "", rupees(v), narration]),
+    ["", "", "Total", rupees(dr), rupees(cr), ""],
+  ];
+  return toCsv(["Date", "Voucher", "Ledger", "Debit", "Credit", "Narration"], rows);
+}

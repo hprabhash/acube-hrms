@@ -116,6 +116,16 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   expect(rows[2]).toMatch(/^Total \(1 employee\),,,,,50000\.00,50000\.00,100000\.00,3000\.00,/);
   expect(rows).toHaveLength(3);
 
+  // The journal (PAY-011): one balanced entry; the salary cost is the register's.
+  const [jfile] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Journal (CSV download)" }).click()]);
+  expect(jfile.suggestedFilename()).toMatch(/^payroll-journal-\d{4}-\d{2}\.csv$/);
+  const journal = (await readFile((await jfile.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
+  expect(journal[0]).toBe("Date,Voucher,Ledger,Debit,Credit,Narration");
+  expect(journal.some((r) => /,Salaries and wages: Basic,50000\.00,,/.test(r))).toBe(true);
+  expect(journal.some((r) => /,Net salaries payable,,\d+\.\d{2},/.test(r))).toBe(true);
+  const [, , , debit, credit] = (journal.at(-1) ?? "").split(",");
+  expect(journal.at(-1)).toMatch(/^,,Total,/);
+  expect(debit).toBe(credit);
   // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
   // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000
   // Basic; EPS at its ₹2,083 maximum. TDS is not asserted: it depends on the run month.
