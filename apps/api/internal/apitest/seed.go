@@ -444,6 +444,20 @@ func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 	  INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
 	  SELECT $8::uuid, $1, x.id, 'Kavin K', $9, '4321', 'HDFC0001234', true FROM x`,
 		tenant, kavin, code, at("kavin"), fixture+"2", fixture+"3", fixture+"4", account, sealed)
+	// Nila, with no sign-in: her salary is held in the run, then released after approval and
+	// paid in the bank advice's second batch (IMP-090).
+	nilaAccount := uuid.Must(uuid.NewV7()).String()
+	nilaSealed, err := e.Fields.Seal([]byte("acube-bank-account-v1\x00"+tenant+"\x00"+nilaAccount), []byte("50100098761234"))
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, employee_code, first_name, last_name, joining_date, status)
+	  VALUES ($1, $2, 'Nila', 'K', '2026-01-05', 'active') RETURNING id),
+	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, x.id, '2026-01-05', $3::uuid, $4::uuid, $5::uuid FROM x)
+	  INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
+	  SELECT $6::uuid, $1, x.id, 'Nila K', $7, '1234', 'HDFC0001234', true FROM x`,
+		tenant, strings.Replace(code, "901", "902", 1), fixture+"2", fixture+"3", fixture+"4", nilaAccount, nilaSealed)
 }
 
 // accessAdmin gives a user a test role with the organisation administrator's and the users

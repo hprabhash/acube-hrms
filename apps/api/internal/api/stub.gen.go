@@ -564,6 +564,10 @@ func (Unserved) RemovePayrollRunVariable(context.Context, RemovePayrollRunVariab
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayrollRunVariance(context.Context, GetPayrollRunVarianceRequestObject) (GetPayrollRunVarianceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) PreviewSalary(context.Context, PreviewSalaryRequestObject) (PreviewSalaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }

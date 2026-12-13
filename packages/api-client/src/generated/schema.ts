@@ -2473,6 +2473,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/variance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Compare a payroll run with the month before
+         * @description The change in gross against the approved or paid run of the month before, split into joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the change. A draft run is not compared (409 not_computed). Reading it is audited under its own action: a small group can be one person's pay.
+         */
+        readonly get: operations["getPayrollRunVariance"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/salary-preview": {
         readonly parameters: {
             readonly query?: never;
@@ -4518,6 +4540,26 @@ export type components = {
             /** @description Held salaries released after approval (IMP-090); counted in held too. */
             readonly released: number;
             readonly releasedNet: components["schemas"]["SignedRupees"];
+        };
+        /** @description A computed, approved or paid run against the month before (PAY-005, IMP-091). The change in gross splits exactly into the categories: their values add up to change. previous is null when the month before has no approved or paid run; change is then null and there are no categories. */
+        readonly PayrollRunVariance: {
+            /** @description In this order, every one even when zero. */
+            readonly categories: readonly components["schemas"]["PayrollRunVarianceCategory"][];
+            readonly change: components["schemas"]["SignedRupees"] | null;
+            readonly gross: components["schemas"]["Rupees"];
+            readonly period: string;
+            readonly previous: components["schemas"]["PayrollRunVariancePrevious"] | null;
+        };
+        /** @description joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner. */
+        readonly PayrollRunVarianceCategory: {
+            /** @enum {string} */
+            readonly kind: "joiners" | "revisions" | "variable" | "paid_days" | "leavers";
+            readonly people: number;
+            readonly value: components["schemas"]["SignedRupees"];
+        };
+        readonly PayrollRunVariancePrevious: {
+            readonly gross: components["schemas"]["Rupees"];
+            readonly period: string;
         };
         readonly PayrollSettings: {
             readonly defaultRegime: components["schemas"]["TaxRegime"];
@@ -13188,6 +13230,73 @@ export interface operations {
         readonly requestBody?: never;
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollRunVariance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The comparison. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "period": "2026-11",
+                     *       "gross": "100000.00",
+                     *       "previous": {
+                     *         "period": "2026-10",
+                     *         "gross": "90000.00"
+                     *       },
+                     *       "change": "10000.00",
+                     *       "categories": [
+                     *         {
+                     *           "kind": "joiners",
+                     *           "people": 0,
+                     *           "value": "0.00"
+                     *         },
+                     *         {
+                     *           "kind": "revisions",
+                     *           "people": 1,
+                     *           "value": "10000.00"
+                     *         },
+                     *         {
+                     *           "kind": "variable",
+                     *           "people": 0,
+                     *           "value": "0.00"
+                     *         },
+                     *         {
+                     *           "kind": "paid_days",
+                     *           "people": 0,
+                     *           "value": "0.00"
+                     *         },
+                     *         {
+                     *           "kind": "leavers",
+                     *           "people": 0,
+                     *           "value": "0.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunVariance"];
+                };
+            };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];

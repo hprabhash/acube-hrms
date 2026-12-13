@@ -77,6 +77,14 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await r.getByRole("button", { name: "Save revision" }).click();
   await expect(r).toBeHidden();
   await expect(main.getByRole("table", { name: "Employees' salaries" }).getByRole("row", { name: /Kavin K/ })).toContainText("₹12,00,000");
+  // Nila: ₹6,00,000 a year, so Basic ₹25,000 a month.
+  await main.getByRole("button", { name: "Revise the salary of Nila K" }).click();
+  const n = pay.getByRole("dialog", { name: "Salary revision for Nila K" });
+  await n.getByLabel("Structure").selectOption({ label: "Standard staff" });
+  await n.getByLabel("Annual CTC (₹)").fill("600000");
+  await n.getByLabel("Reason (shown in the audit log)").fill("Joining salary");
+  await n.getByRole("button", { name: "Save revision" }).click();
+  await expect(n).toBeHidden();
 
   // This month's run, opened and computed by the payroll person.
   await pay.goto("/payroll");
@@ -86,7 +94,20 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const runUrl = pay.url();
   await main.getByRole("button", { name: "Compute" }).click({ timeout: 15_000 });
   await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
-  await expect(main.getByRole("region", { name: "Run totals" })).toContainText("₹1,00,000");
+  await expect(main.getByRole("region", { name: "Run totals" })).toContainText("₹1,50,000");
+  // Nila's salary is held this month (IMP-090): computed and taxed, but not paid.
+  await main.getByRole("tab", { name: /This month's changes/ }).click();
+  await main.getByRole("button", { name: /^On hold/ }).click();
+  await main.getByRole("button", { name: "Hold a salary" }).click();
+  const h = pay.getByRole("dialog", { name: "Hold a salary" });
+  const nila = (await h.getByRole("option", { name: /^Nila K/ }).textContent()) ?? "";
+  await h.getByLabel("Employee").selectOption({ label: nila });
+  await h.getByLabel("Reason").fill("Documents pending");
+  await h.getByRole("button", { name: "Save" }).click();
+  await expect(h).toBeHidden();
+  await main.getByRole("button", { name: /^Compute/ }).click();
+  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("region", { name: "Run totals" })).toContainText("1 on hold");
   // No approve button for the payroll person (who holds no approve code); the checker below
   // sees it, so its absence here is about who is looking. (That the
   // person who computed can never approve, even with it, is TestPayrollRunLifecycle's check.)
@@ -113,22 +134,23 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const rows = csv.replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(rows[0]).toMatch(/^Employee code,Employee,Branch,Paid days,Loss-of-pay days,Basic,Special allowance,Gross earnings,/);
   expect(rows[1]).toMatch(/^[A-Z]{3}-000901,Kavin K,.*,50000\.00,50000\.00,100000\.00,3000\.00,/);
-  expect(rows[2]).toMatch(/^Total \(1 employee\),,,,,50000\.00,50000\.00,100000\.00,3000\.00,/);
-  expect(rows).toHaveLength(3);
+  expect(rows[2]).toMatch(/^[A-Z]{3}-000902,Nila K,.*,25000\.00,25000\.00,50000\.00,3000\.00,/);
+  expect(rows[3]).toMatch(/^Total \(2 employees\),,,,,75000\.00,75000\.00,150000\.00,6000\.00,/);
+  expect(rows).toHaveLength(4);
 
   // The journal (PAY-011): one balanced entry; the salary cost is the register's.
   const [jfile] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Journal (CSV download)" }).click()]);
   expect(jfile.suggestedFilename()).toMatch(/^payroll-journal-\d{4}-\d{2}\.csv$/);
   const journal = (await readFile((await jfile.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
   expect(journal[0]).toBe("Date,Voucher,Ledger,Debit,Credit,Narration");
-  expect(journal.some((r) => /,Salaries and wages: Basic,50000\.00,,/.test(r))).toBe(true);
+  expect(journal.some((r) => /,Salaries and wages: Basic,75000\.00,,/.test(r))).toBe(true);
   expect(journal.some((r) => /,Net salaries payable,,\d+\.\d{2},/.test(r))).toBe(true);
   const [, , , debit, credit] = (journal.at(-1) ?? "").split(",");
   expect(journal.at(-1)).toMatch(/^,,Total,/);
   expect(debit).toBe(credit);
 
-  // The bank advice (PAY-011, Q-28): Kavin's net pay to his full account number; exporting
-  // again repeats the same batch.
+  // The bank advice (PAY-011, Q-28): Kavin's net pay to his full account number, not Nila's,
+  // which is held; exporting again repeats the same batch.
   const bankButton = main.getByRole("button", { name: "Bank advice (CSV download)" });
   const [bfile] = await Promise.all([pay.waitForEvent("download"), bankButton.click()]);
   expect(bfile.suggestedFilename()).toMatch(/^payroll-bank-advice-\d{4}-\d{2}\.csv$/);
@@ -140,7 +162,27 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(main.getByText(new RegExp(`Bank advice saved as .*batch ${batch}\\.`))).toBeVisible();
   const [again] = await Promise.all([pay.waitForEvent("download"), bankButton.click()]);
   const second = (await readFile((await again.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
-  expect(second).toEqual(bank);  // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
+  expect(second).toEqual(bank);
+
+  // The checker releases Nila's held salary (IMP-090); the next export is batch 2, paying
+  // only her, to her full account number.
+  await chk.goto(runUrl);
+  await cm.getByRole("tab", { name: /This month's changes/ }).click({ timeout: 15_000 });
+  await cm.getByRole("button", { name: /^On hold/ }).click();
+  await cm.getByRole("button", { name: "Release Nila K's salary for payment" }).click();
+  const rel = chk.getByRole("dialog", { name: "Release Nila K's salary" });
+  await rel.getByLabel("Reason").fill("Documents received");
+  await rel.getByRole("button", { name: "Release salary" }).click();
+  await expect(cm.getByText("Nila K's salary is released. It is paid in the next bank advice batch.")).toBeVisible();
+  await pay.reload();
+  const [b2] = await Promise.all([pay.waitForEvent("download"), bankButton.click({ timeout: 15_000 })]);
+  expect(b2.suggestedFilename()).toMatch(/^payroll-bank-advice-\d{4}-\d{2}-batch-2\.csv$/);
+  const batch2 = (await readFile((await b2.path()) ?? "", "utf8")).replace(/^\uFEFF/, "").trimEnd().split("\r\n");
+  expect(batch2).toHaveLength(2);
+  expect(batch2[1]?.split(",")[0]).not.toBe(batch);
+  expect(batch2[1]).toMatch(/^SAL-\d{6}-[0-9A-F]{8},\d{4}-\d{2}-\d{2},[A-Z]{3}-000902,Nila K,50100098761234,HDFC0001234,\d+\.\d{2},Salary /);
+
+  // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
   // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000
   // Basic; EPS at its ₹2,083 maximum. TDS is not asserted: it depends on the run month.
   const kavin = await as(browser, `kavin@${domain}`);

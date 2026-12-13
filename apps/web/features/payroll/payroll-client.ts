@@ -9,6 +9,7 @@ export type PayrollRunDetail = Schemas["PayrollRunDetail"];
 export type PayrollRunLine = Schemas["PayrollRunLine"];
 export type PayrollRunLineDetail = Schemas["PayrollRunLineDetail"];
 export type PayrollRunInputs = Schemas["PayrollRunInputs"];
+export type PayrollRunVariance = Schemas["PayrollRunVariance"];
 export type StatutoryDue = Schemas["StatutoryDue"];
 export type SalaryComponent = Schemas["SalaryComponent"];
 export type PayslipSummary = Schemas["PayslipSummary"];
@@ -37,6 +38,9 @@ export const bankAdvice = (api: ApiClient, runId: string) =>
   call<Schemas["BankAdvice"]>(() => api.POST("/payroll/runs/{runId}/bank-advice", run(runId)));
 export const runRegister = (api: ApiClient, runId: string) =>
   call<Schemas["PayrollRegister"]>(() => api.GET("/payroll/runs/{runId}/register", run(runId)));
+/** The run against the approved month before; reading it is audited (IMP-091). */
+export const runVariance = (api: ApiClient, runId: string) =>
+  call<Schemas["PayrollRunVariance"]>(() => api.GET("/payroll/runs/{runId}/variance", run(runId)));
 
 // ---- This month's changes ----
 export const runInputs = (api: ApiClient, runId: string) => call<PayrollRunInputs>(() => api.GET("/payroll/runs/{runId}/inputs", run(runId)));

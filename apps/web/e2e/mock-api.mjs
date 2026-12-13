@@ -1563,6 +1563,20 @@ Object.assign(LISTS, {
     counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 },
     statutory: [],
   },
+  // November against paid October (IMP-091): every cause, a fall and a zero.
+  [`/api/v1/payroll/runs/${id(1701)}/variance`]: {
+    period: "2026-11",
+    gross: "361666.00",
+    previous: { period: "2026-10", gross: "348333.00" },
+    change: "13333.00",
+    categories: [
+      { kind: "joiners", people: 1, value: "15000.00" },
+      { kind: "revisions", people: 1, value: "8333.00" },
+      { kind: "variable", people: 1, value: "25000.00" },
+      { kind: "paid_days", people: 1, value: "-1500.00" },
+      { kind: "leavers", people: 2, value: "-33500.00" },
+    ],
+  },
   [`/api/v1/payroll/runs/${id(1702)}/lines`]: { data: [] },
   [`/api/v1/payroll/runs/${id(1701)}/lines`]: {
     data: PAY_PEOPLE.map((employee, i) => ({

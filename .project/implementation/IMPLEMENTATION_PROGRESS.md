@@ -148,3 +148,9 @@
 
 - Line managers open Team → Team leave. It lists which of their direct reports are away today and who has approved or pending leave in the next 60 days.
 - Built from the existing team list of the leave API, with no new rules (IMP-073; gaps in KL-99).
+
+## 2026-12-13: payroll gap 1, variance against last month (IMP-091)
+
+- A run is compared with the approved month before, split by cause; the parts add up exactly. Migration 00034, `GET /payroll/runs/{runId}/variance` (audited), the "Variance vs <month>" view.
+- The held-salary release (IMP-090) is now covered end to end against the real API: hold, approve, batch 1 without the held salary, release by the checker, batch 2 with it.
+- Next payroll gaps, in order: off-cycle runs; arrears from back-dated revisions; mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports. Still owed for IMP-090: API tests for two releases in one export, a release before the first export, and an empty batch 1.

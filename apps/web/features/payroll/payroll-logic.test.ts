@@ -2,9 +2,12 @@
 // month's name, the six steps of a run, and the review checks built from the run's counts.
 import { describe, expect, it } from "vitest";
 import {
+  changePercent,
   money,
   monthName,
   nextPeriod,
+  previousPeriod,
+  signedMoney,
   reviewChecks,
   runSteps,
   taxYearOf,
@@ -114,5 +117,28 @@ describe("reviewChecks", () => {
   });
   it("is empty when there is nothing to look at", () => {
     expect(reviewChecks({ problems: [], counts })).toEqual([]);
+  });
+});
+
+// The comparison with the month before (IMP-091).
+describe("variance figures", () => {
+  it("names the month before, across a year end", () => {
+    expect(previousPeriod("2026-11")).toBe("2026-10");
+    expect(previousPeriod("2027-01")).toBe("2026-12");
+  });
+  it("signs a change, with the minus sign and no sign for zero", () => {
+    expect(signedMoney("25000.00")).toBe("+ ₹25,000");
+    expect(signedMoney("-3333.50")).toBe("− ₹3,333.50");
+    expect(signedMoney("-0.50")).toBe("− ₹0.50");
+    expect(signedMoney("0.00")).toBe("₹0");
+    expect(signedMoney("-0.00")).toBe("₹0");
+  });
+  it("gives the change as a share of the month before, to one decimal", () => {
+    expect(changePercent("25000.00", "225000.00")).toBe("+11.1%");
+    expect(changePercent("-0.50", "100000.00")).toBe("−0.0%");
+    expect(changePercent("-22500.00", "225000.00")).toBe("−10.0%");
+    expect(changePercent("0.00", "225000.00")).toBe("0.0%");
+    // Nothing to compare a share with.
+    expect(changePercent("250000.00", "0.00")).toBe("");
   });
 });

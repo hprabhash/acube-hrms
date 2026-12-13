@@ -39,6 +39,29 @@ const shift = (period: string, months: number) => {
   return `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
 };
 
+/** "2026-11" → "2026-10": the month a run is compared with (IMP-091). */
+export const previousPeriod = (period: string) => shift(period, -1);
+
+const isZero = (v: string) => /^-?0*(\.0*)?$/.test(v);
+
+/** A change in rupees with its sign: "+ ₹25,000", "− ₹3,333.50", or "₹0". */
+export function signedMoney(value: string): string {
+  if (isZero(value)) return "₹0";
+  return value.startsWith("-") ? `− ${money(value.slice(1))}` : `+ ${money(value)}`;
+}
+
+/** The change as a share of the month before, to one decimal ("+11.1%"); its sign is the
+ * change's, so a small fall still reads as one. Empty when the month before paid nothing. */
+export function changePercent(change: string, was: string): string {
+  const base = paise(was);
+  if (base === 0n) return "";
+  const neg = change.startsWith("-");
+  const c = paise(neg ? change.slice(1) : change);
+  const tenths = (c * 1000n + base / 2n) / base; // tenths of a percent, half up
+  const text = `${tenths / 10n}.${tenths % 10n}%`;
+  return c === 0n ? text : `${neg ? "−" : "+"}${text}`;
+}
+
 /** The month to suggest for a new run: the one after the newest run, else today's month. */
 export function nextPeriod(periods: readonly string[], today: string): string {
   const newest = [...periods].sort().at(-1);

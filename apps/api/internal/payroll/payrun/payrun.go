@@ -124,6 +124,8 @@ type Line struct {
 	LOPTenths        int64
 	Items            []Item
 	Gross            Paise
+	MonthlyEarnings  Paise // the salary's full-month earnings, before proration
+	VariableEarnings Paise // the month's one-time earnings, in gross unprorated
 	Taxable          Paise
 	ProjectedTaxable Paise
 	PF               statutory.PFResult
@@ -232,12 +234,16 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 			return Line{}, fmt.Errorf("%w: salary line %s is a deduction", ErrInput, p.Code)
 		}
 		regular += p.Amount
+		l.MonthlyEarnings += p.Amount
 		if p.Taxable {
 			regularTaxable += p.Amount
 		}
 		add(p, prorate(p.Amount, l.PaidTenths, total))
 	}
 	for _, p := range e.Variable {
+		if p.Kind != Deduction {
+			l.VariableEarnings += p.Amount
+		}
 		add(p, p.Amount)
 	}
 	statutoryItem := func(code, name string, amount Paise) {

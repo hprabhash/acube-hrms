@@ -41,6 +41,10 @@ test("payroll runs and a run", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Add one-time pay" }).getByLabel("Component")).toBeVisible();
   await expectClean(page);
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await main.getByRole("button", { name: "Variance vs Oct" }).click();
+  await expect(main.getByRole("table", { name: "Causes of the change" }).getByRole("cell", { name: "Loss of pay and part months" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-variance.png`, fullPage: true });
 
   await main.getByRole("tab", { name: /Statutory/ }).click();
   await expect(main.getByRole("rowheader", { name: "Income tax deducted (TDS)" })).toBeVisible();

@@ -314,3 +314,22 @@ func TestPeriodMustBeFirstOfMonth(t *testing.T) {
 		t.Fatal("a period not on the first was accepted")
 	}
 }
+
+// The line keeps the full-month salary and the one-time earnings, so a comparison between
+// months can split the change in gross exactly (IMP-091).
+func TestLineKeepsMonthlySalaryAndVariableEarnings(t *testing.T) {
+	e := worker()
+	e.LOPTenths = 30 // three days
+	e.Variable = []Pay{{comm, st.Rupees(4000)}, {oneoff, st.Rupees(500)}}
+	l := compute(t, base(), e, nov)
+	eq(t, "monthly earnings", l.MonthlyEarnings, st.Rupees(50000))
+	eq(t, "variable earnings (the deduction is not an earning)", l.VariableEarnings, st.Rupees(4000))
+	// gross = prorated salary + one-time earnings; ₹50,000 × 27/30 = ₹45,000.
+	eq(t, "gross", l.Gross, st.Rupees(49000))
+
+	none := worker()
+	none.Salary = nil
+	l = compute(t, base(), none, nov)
+	eq(t, "no salary: monthly", l.MonthlyEarnings, Paise(0))
+	eq(t, "no salary: variable", l.VariableEarnings, Paise(0))
+}

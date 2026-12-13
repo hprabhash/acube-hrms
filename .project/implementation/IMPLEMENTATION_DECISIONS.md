@@ -1762,3 +1762,25 @@ Reviews (Claude fallback reviewers; Codex is still blocked). The code review app
   - The validation order returns 409 before 422 for an invalid reason on a line that is not held.
   - There are no tests yet for: two releases in one export, releasing before the first export, or an empty batch 1.
   - The real-API browser journey does not exercise a release.
+## IMP-091: comparing a payroll run with the month before, 2026-12-13
+
+Closes the "variance against last month" gap in KL-101 (PAY-005; the design's "Variance vs Oct" view). The rules are provisional defaults under the owner's "for decisions go with defaults please", recorded in BUSINESS_RULE_DECISIONS.md ("Variance against last month").
+
+1. **What is compared.** A computed, approved or paid run against the approved or paid run of the calendar month before. A draft is not compared (409 `not_computed`). With no approved run the month before, the comparison says so (`previous: null`, no categories).
+2. **How the change splits.** Every line now keeps `monthly_earnings` (the salary's full-month earnings, before proration) and `variable_earnings` (the month's one-time earnings, unprorated). So for each employee:
+   - gross = monthly earnings + one-time earnings + paid-days effect (zero or negative).
+   - Someone only in this run counts under **joiners** (their gross); only in the month before, under **leavers** (minus their gross).
+   - For someone in both, the change splits into **revisions** (change in monthly earnings), **variable** (change in one-time earnings) and **paid_days** (loss of pay and part months).
+   - The five categories therefore add up exactly to the change in gross, and the change equals the difference between the runs' gross totals. `people` counts those whose amount is not zero.
+   - It is built from the lines alone: a run viewer needs no `payroll.salary.view`, which the salary tables' row-level security would otherwise have silently filtered.
+3. **Database (migration 00034).** The two columns, NOT NULL DEFAULT 0, with checks: monthly ≥ 0, 0 ≤ one-time ≤ gross. Insert-only for the application, like the rest of the line. Existing lines are filled from the salary they were computed on and their own items: salary items come first on a line, so items after the salary's line count are one-time pay. The approved-run guard is disabled for that one statement only. Audit action `payroll_run.variance_viewed`.
+4. **API.** `GET /payroll/runs/{runId}/variance` (`payroll.runs.view`, `manage` or `approve`, all-branch). Reading it is audited, because a category of one person is that person's pay. The property is `value`, not `amount`: the contract rules keep `amount` for billing.
+5. **Web.** A fourth button, "Variance vs <Mon>", in This month's changes. It loads (and audits) only when opened. It shows the two months' gross and the change with its percentage, then one row per cause with its people, a bar scaled to the largest cause and the signed amount. Arrears and reimbursements have no row, because payroll runs do not pay them yet; a note says so.
+
+Not done: arrears and reimbursements categories (no such pay exists yet); a per-employee breakdown; the migration's fill of existing lines has no automated test, because the test harness applies migrations before any fixture exists (local data only, no production data).
+Reviews (Claude fallback reviewers, not independent of this agent's model; Codex is still blocked). The code review approved; the security review found nothing critical, high or medium.
+- **Accepted, test first:** someone with no salary in the month before (a `no_salary` line, gross 0) who now has one was counted under revisions, not joiners. Lines left out for want of a salary now count as absent on their side. `TestPayrollRunVariance` gained Meera and failed (joiners 1, want 2), then passed.
+- **Accepted:** new test cases for a month before that is only computed (nothing to compare with) and for a `no_salary` line; a zero change is shown in a neutral colour.
+- **Recorded:** the backfill rewrites lines of locked runs with the guard off for one statement, derived from their own items and salary lines; a wrong derivation would fail the new checks or go unnoticed, and it has no automated test. A category of one person shows that person's change, to the same audience that can read the lines, and every read is audited.
+
+Also in this unit (IMP-090 re-check): the real-API browser journey now holds a second employee's salary (Nila, seeded with a fictional account), approves, exports batch 1 without her, has the checker release her, and exports batch 2 paying only her (`e2e/real-api/payroll.spec.ts`; seed in `apitest/seed.go`).

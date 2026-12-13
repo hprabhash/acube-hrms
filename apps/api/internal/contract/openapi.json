@@ -12639,6 +12639,108 @@
     }
    }
   },
+  "/payroll/runs/{runId}/variance": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getPayrollRunVariance",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Compare a payroll run with the month before",
+    "description": "The change in gross against the approved or paid run of the month before, split into joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the change. A draft run is not compared (409 not_computed). Reading it is audited under its own action: a small group can be one person's pay.",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll runs\", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_run.variance_viewed",
+    "responses": {
+     "200": {
+      "description": "The comparison.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollRunVariance"
+        },
+        "example": {
+         "period": "2026-11",
+         "gross": "100000.00",
+         "previous": {
+          "period": "2026-10",
+          "gross": "90000.00"
+         },
+         "change": "10000.00",
+         "categories": [
+          {
+           "kind": "joiners",
+           "people": 0,
+           "value": "0.00"
+          },
+          {
+           "kind": "revisions",
+           "people": 1,
+           "value": "10000.00"
+          },
+          {
+           "kind": "variable",
+           "people": 0,
+           "value": "0.00"
+          },
+          {
+           "kind": "paid_days",
+           "people": 0,
+           "value": "0.00"
+          },
+          {
+           "kind": "leavers",
+           "people": 0,
+           "value": "0.00"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/runs/{runId}/bank-advice": {
    "parameters": [
     {
@@ -23027,6 +23129,97 @@
        "$ref": "#/components/schemas/PayrollRunLineDetail"
       },
       "description": "By branch, then employee code."
+     }
+    }
+   },
+   "PayrollRunVariancePrevious": {
+    "type": "object",
+    "required": [
+     "period",
+     "gross"
+    ],
+    "properties": {
+     "period": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "PayrollRunVarianceCategory": {
+    "type": "object",
+    "required": [
+     "kind",
+     "people",
+     "value"
+    ],
+    "description": "joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner.",
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "joiners",
+       "revisions",
+       "variable",
+       "paid_days",
+       "leavers"
+      ]
+     },
+     "people": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "value": {
+      "$ref": "#/components/schemas/SignedRupees"
+     }
+    }
+   },
+   "PayrollRunVariance": {
+    "type": "object",
+    "required": [
+     "period",
+     "gross",
+     "previous",
+     "change",
+     "categories"
+    ],
+    "description": "A computed, approved or paid run against the month before (PAY-005, IMP-091). The change in gross splits exactly into the categories: their values add up to change. previous is null when the month before has no approved or paid run; change is then null and there are no categories.",
+    "properties": {
+     "period": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "previous": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PayrollRunVariancePrevious"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "change": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/SignedRupees"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "categories": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayrollRunVarianceCategory"
+      },
+      "description": "In this order, every one even when zero."
      }
     }
    },

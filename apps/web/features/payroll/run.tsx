@@ -60,15 +60,18 @@ import {
   runLines,
   runRefusal,
   runRegister,
+  runVariance,
   setLossOfPay,
   type PayrollRun,
   type PayrollRunDetail,
   type PayrollRunInputs,
   type PayrollRunLine,
+  type PayrollRunVariance,
 } from "./payroll-client";
 import { download } from "@/features/reports/reports-client";
 import {
   bankAdviceCsv,
+  changePercent,
   days,
   FLAG_WORDS,
   LINE_PROBLEM_WORDS,
@@ -76,9 +79,12 @@ import {
   monthName,
   journalCsv,
   paidToLine,
+  previousPeriod,
   registerCsv,
   reviewChecks,
   runSteps,
+  shortMonth,
+  signedMoney,
   STATUS_WORDS,
   STATUTORY_WORDS,
   type Check as ReviewCheck,
@@ -378,6 +384,8 @@ export function PayrollRunPage({
             runId={runId}
             editable={editable}
             canRelease={canApprove && !open}
+            period={run.period}
+            computed={run.status !== "draft"}
             lines={lines.kind === "ok" ? lines.data : []}
             onChanged={reload}
           />
@@ -782,6 +790,8 @@ function Changes({
   runId,
   editable,
   canRelease,
+  period,
+  computed,
   lines,
   onChanged,
 }: {
@@ -790,11 +800,15 @@ function Changes({
   editable: boolean;
   /** An approver on a locked run: held salaries can be released for payment (IMP-090). */
   canRelease: boolean;
+  period: string;
+  /** Computed since its last change, so it can be compared with the month before (IMP-091). */
+  computed: boolean;
   lines: PayrollRunLine[];
   onChanged: () => void;
 }) {
   const [state, reload] = useLoad(() => runInputs(api, runId), [api, runId]);
-  const [sub, setSub] = useState<Sub>("variable");
+  const [view, setView] = useState<Sub | "variance">("variable");
+  const sub: Sub = view === "variance" ? "variable" : view;
   const [adding, setAdding] = useState(false);
   const [releasing, setReleasing] = useState<{ id: string; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -838,28 +852,23 @@ function Changes({
               ["holds", "On hold"],
             ] as const
           ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={sub === id}
-              onClick={() => setSub(id)}
-              className={cn(
-                "h-8 rounded-md px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                sub === id ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:text-ac-fg",
-              )}
-            >
+            <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)} className={pillClass(view === id)}>
               {label} <span className="tabular-nums">{counts[id]}</span>
             </button>
           ))}
+          <button type="button" aria-pressed={view === "variance"} onClick={() => setView("variance")} className={pillClass(view === "variance")}>
+            Variance vs {shortMonth(previousPeriod(period)).slice(0, 3)}
+          </button>
         </div>
-        {editable && (
+        {editable && view !== "variance" && (
           <button type="button" className={primaryClass} onClick={() => setAdding(true)} disabled={people.length === 0}>
             {addLabel}
           </button>
         )}
       </div>
-      {editable && people.length === 0 && <p className="text-[12.5px] text-ac-muted">Compute the run once to list its employees, then record changes.</p>}
-      {!editable && (
+      {view === "variance" && <Variance api={api} runId={runId} period={period} computed={computed} />}
+      {editable && view !== "variance" && people.length === 0 && <p className="text-[12.5px] text-ac-muted">Compute the run once to list its employees, then record changes.</p>}
+      {!editable && view !== "variance" && (
         <p className="text-[12.5px] text-ac-muted">
           {canRelease
             ? "This month is locked. A held salary can still be released: it is paid in the next bank advice batch."
@@ -873,7 +882,7 @@ function Changes({
         </p>
       )}
 
-      {sub === "variable" &&
+      {view === "variable" &&
         (inputs.variable.length === 0 ? (
           <EmptyState title="No one-time pay this month">Bonuses, incentives or one-time deductions. They are not prorated.</EmptyState>
         ) : (
@@ -893,7 +902,7 @@ function Changes({
             removing={removing}
           />
         ))}
-      {sub === "lop" &&
+      {view === "lop" &&
         (inputs.lossOfPay.length === 0 ? (
           <EmptyState title="No loss of pay this month">Entered by hand until attendance feeds it.</EmptyState>
         ) : (
@@ -909,7 +918,7 @@ function Changes({
             removing={removing}
           />
         ))}
-      {sub === "holds" &&
+      {view === "holds" &&
         (inputs.holds.length === 0 ? (
           <EmptyState title="No salaries on hold">A held salary is computed and taxed, but not paid.</EmptyState>
         ) : (
@@ -977,6 +986,96 @@ function Changes({
         />
       )}
     </div>
+  );
+}
+
+const pillClass = (on: boolean) =>
+  cn(
+    "h-8 rounded-md px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+    on ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:text-ac-fg",
+  );
+
+const VARIANCE_WORDS: Record<PayrollRunVariance["categories"][number]["kind"], string> = {
+  joiners: "New joiners",
+  revisions: "Salary revisions",
+  variable: "One-time pay",
+  paid_days: "Loss of pay and part months",
+  leavers: "Leavers",
+};
+
+/** The run against the approved month before (PAY-005, IMP-091; the design's "Variance vs
+ * Oct"). The API splits the change; the bars only show each cause's size against the largest. */
+function Variance({ api, runId, period, computed }: { api: ApiClient; runId: string; period: string; computed: boolean }) {
+  if (!computed) return <EmptyState title="Not computed yet">{`Compute the run to compare it with ${monthName(previousPeriod(period))}.`}</EmptyState>;
+  return <VarianceView api={api} runId={runId} period={period} />;
+}
+
+function VarianceView({ api, runId, period }: { api: ApiClient; runId: string; period: string }) {
+  const before = monthName(previousPeriod(period));
+  const [state, reload] = useLoad(() => runVariance(api, runId), [api, runId]);
+  if (state.kind === "loading") return <LoadingRows rows={3} label={`Comparing with ${before}`} />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const v = state.data;
+  if (!v.previous || !v.change) return <EmptyState title="Nothing to compare with">{`${before} has no approved payroll run.`}</EmptyState>;
+  const fall = v.change.startsWith("-");
+  const size = (s: string) => Math.abs(Number(s));
+  const largest = Math.max(...v.categories.map((c) => size(c.value)), 0);
+  const tiles = [
+    { k: `${monthName(v.previous.period).split(" ")[0]} gross`, value: money(v.previous.gross), tone: "text-ac-fg" },
+    { k: `${monthName(v.period).split(" ")[0]} gross`, value: money(v.gross), tone: "text-ac-fg" },
+    {
+      k: "Change",
+      value: `${signedMoney(v.change)}${changePercent(v.change, v.previous.gross) ? ` (${changePercent(v.change, v.previous.gross)})` : ""}`,
+      tone: fall ? "text-ac-error" : signedMoney(v.change) === "₹0" ? "text-ac-fg-2" : "text-ac-success",
+    },
+  ];
+  return (
+    <section className={cn(cardClass, "overflow-hidden")}>
+      <ul aria-label={`Gross pay against ${before}`} className="grid grid-cols-1 sm:grid-cols-3">
+        {tiles.map((t) => (
+          <li key={t.k} className="border-b border-ac-border px-5 py-3 sm:border-r sm:last:border-r-0">
+            <div className="text-[12px] text-ac-muted">{t.k}</div>
+            <div className={cn("text-[18px] font-bold tabular-nums", t.tone)}>{t.value}</div>
+          </li>
+        ))}
+      </ul>
+      <ScrollRegion label="Causes of the change">
+        <table aria-label="Causes of the change" className="w-full min-w-[560px] border-collapse text-[13px]">
+          <thead className="sr-only">
+            <tr>
+              <th scope="col">Cause</th>
+              <th scope="col">People</th>
+              <th scope="col">Share of the largest cause</th>
+              <th scope="col">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            {v.categories.map((c) => {
+              const down = c.value.startsWith("-") && size(c.value) > 0;
+              const width = largest > 0 ? Math.round((size(c.value) / largest) * 100) : 0;
+              return (
+                <tr key={c.kind} className="border-t border-ac-border first:border-t-0">
+                  <td className="w-[45%] px-5 py-2.5 font-semibold">{VARIANCE_WORDS[c.kind]}</td>
+                  <td className="w-[110px] px-3 py-2.5 text-ac-fg-2 tabular-nums">{`${c.people} ${c.people === 1 ? "person" : "people"}`}</td>
+                  <td className="px-3 py-2.5">
+                    <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-ac-surface-2">
+                      <span className={cn("block h-full rounded-full", down ? "bg-ac-error" : "bg-ac-success")} style={{ width: `${width}%` }} />
+                    </span>
+                  </td>
+                  <td className={cn("w-[130px] px-5 py-2.5 text-right font-semibold tabular-nums", down ? "text-ac-error" : size(c.value) > 0 ? "text-ac-success" : "text-ac-fg-2")}>
+                    {signedMoney(c.value)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </ScrollRegion>
+      <p className="border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
+        Each employee&apos;s change is split by its cause, so the rows add up to the change in gross. Arrears and reimbursements are not paid
+        through payroll runs yet, so they have no row.
+      </p>
+    </section>
   );
 }
 

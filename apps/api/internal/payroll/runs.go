@@ -1202,17 +1202,17 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 	if len(l.id) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
-			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error)
+			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
-			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
-			  $25::numeric[], $26::bool[], $27::text[], $28::text[])
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err)`,
+			       tds, proj, held, flags, err, mon, var)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
-			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err); err != nil {
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari); err != nil {
 			return err
 		}
 	}
@@ -1234,7 +1234,7 @@ type lineArrays struct {
 	sal, err                                                      []*string
 	pd                                                            []int32
 	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
-	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags             []string
+	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
 	held                                                          []bool
 }
 
@@ -1262,6 +1262,7 @@ func (a *lineArrays) add(id, salary string, l payrun.Line) {
 		{&a.pfw, l.PF.Wages}, {&a.pfe, l.PF.Employee}, {&a.epf, l.PF.EmployerEPF}, {&a.eps, l.PF.EPS},
 		{&a.edli, l.PF.EDLI}, {&a.adm, l.PF.Admin}, {&a.esie, l.ESIEmployee}, {&a.esir, l.ESIEmployer},
 		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
+		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings},
 	} {
 		*x.to = append(*x.to, x.v.String())
 	}

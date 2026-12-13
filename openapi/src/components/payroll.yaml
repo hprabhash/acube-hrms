@@ -595,6 +595,61 @@ PayrollRegister:
       items:
         $ref: "#/PayrollRunLineDetail"
       description: By branch, then employee code.
+PayrollRunVariance:
+  type: object
+  required: [period, gross, previous, change, categories]
+  description: >-
+    A computed, approved or paid run against the month before (PAY-005, IMP-091). The change
+    in gross splits exactly into the categories: their values add up to change. previous is
+    null when the month before has no approved or paid run; change is then null and there
+    are no categories.
+  properties:
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    gross:
+      $ref: "#/Rupees"
+    previous:
+      oneOf:
+        - $ref: "#/PayrollRunVariancePrevious"
+        - type: "null"
+    change:
+      oneOf:
+        - $ref: "#/SignedRupees"
+        - type: "null"
+    categories:
+      type: array
+      items:
+        $ref: "#/PayrollRunVarianceCategory"
+      description: In this order, every one even when zero.
+PayrollRunVariancePrevious:
+  type: object
+  required: [period, gross]
+  properties:
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    gross:
+      $ref: "#/Rupees"
+PayrollRunVarianceCategory:
+  type: object
+  required: [kind, people, value]
+  description: >-
+    joiners: gross of people in this run only. revisions: change in the full-month salary of
+    people in both runs. variable: change in their one-time earnings. paid_days: change from
+    loss of pay and part months (pay not earned for days not paid). leavers: gross, as a
+    negative value, of people in the month before only. people counts those whose value is
+    not zero. A line left out for want of a salary counts as absent, so someone whose salary
+    starts is a joiner.
+  properties:
+    kind:
+      type: string
+      enum: [joiners, revisions, variable, paid_days, leavers]
+    people:
+      type: integer
+      minimum: 0
+    value:
+      $ref: "#/SignedRupees"
 BankAdvice:
   type: object
   required: [reference, sequence, runId, period, payDate, createdAt, createdBy, count, total, payments]

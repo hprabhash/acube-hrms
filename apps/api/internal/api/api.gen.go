@@ -896,6 +896,33 @@ func (e PayrollRunStatus) Valid() bool {
 	}
 }
 
+// Defines values for PayrollRunVarianceCategoryKind.
+const (
+	Joiners   PayrollRunVarianceCategoryKind = "joiners"
+	Leavers   PayrollRunVarianceCategoryKind = "leavers"
+	PaidDays  PayrollRunVarianceCategoryKind = "paid_days"
+	Revisions PayrollRunVarianceCategoryKind = "revisions"
+	Variable  PayrollRunVarianceCategoryKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the PayrollRunVarianceCategoryKind enum.
+func (e PayrollRunVarianceCategoryKind) Valid() bool {
+	switch e {
+	case Joiners:
+		return true
+	case Leavers:
+		return true
+	case PaidDays:
+		return true
+	case Revisions:
+		return true
+	case Variable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PayslipItemKind.
 const (
 	PayslipItemKindDeduction PayslipItemKind = "deduction"
@@ -3158,6 +3185,37 @@ type PayrollRunTotals struct {
 
 	// ReleasedNet Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
 	ReleasedNet SignedRupees `json:"releasedNet"`
+}
+
+// PayrollRunVariance A computed, approved or paid run against the month before (PAY-005, IMP-091). The change in gross splits exactly into the categories: their values add up to change. previous is null when the month before has no approved or paid run; change is then null and there are no categories.
+type PayrollRunVariance struct {
+	// Categories In this order, every one even when zero.
+	Categories []PayrollRunVarianceCategory `json:"categories"`
+	Change     *SignedRupees                `json:"change"`
+
+	// Gross Indian rupees as a decimal string, like "40000.00".
+	Gross    Rupees                      `json:"gross"`
+	Period   string                      `json:"period"`
+	Previous *PayrollRunVariancePrevious `json:"previous"`
+}
+
+// PayrollRunVarianceCategory joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner.
+type PayrollRunVarianceCategory struct {
+	Kind   PayrollRunVarianceCategoryKind `json:"kind"`
+	People int                            `json:"people"`
+
+	// Value Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
+	Value SignedRupees `json:"value"`
+}
+
+// PayrollRunVarianceCategoryKind defines model for PayrollRunVarianceCategory.Kind.
+type PayrollRunVarianceCategoryKind string
+
+// PayrollRunVariancePrevious defines model for PayrollRunVariancePrevious.
+type PayrollRunVariancePrevious struct {
+	// Gross Indian rupees as a decimal string, like "40000.00".
+	Gross  Rupees `json:"gross"`
+	Period string `json:"period"`
 }
 
 // PayrollSettings defines model for PayrollSettings.
@@ -5679,6 +5737,9 @@ type ServerInterface interface {
 	// RemovePayrollRunVariable Remove one-time pay
 	// (DELETE /payroll/runs/{runId}/variable/{entryId})
 	RemovePayrollRunVariable(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, entryId openapi_types.UUID)
+	// GetPayrollRunVariance Compare a payroll run with the month before
+	// (GET /payroll/runs/{runId}/variance)
+	GetPayrollRunVariance(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// PreviewSalary Preview a CTC split
 	// (POST /payroll/salary-preview)
 	PreviewSalary(w http.ResponseWriter, r *http.Request)
@@ -6653,6 +6714,12 @@ func (_ Unimplemented) AddPayrollRunVariable(w http.ResponseWriter, r *http.Requ
 // RemovePayrollRunVariable Remove one-time pay
 // (DELETE /payroll/runs/{runId}/variable/{entryId})
 func (_ Unimplemented) RemovePayrollRunVariable(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, entryId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayrollRunVariance Compare a payroll run with the month before
+// (GET /payroll/runs/{runId}/variance)
+func (_ Unimplemented) GetPayrollRunVariance(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11662,6 +11729,32 @@ func (siw *ServerInterfaceWrapper) RemovePayrollRunVariable(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetPayrollRunVariance operation middleware
+func (siw *ServerInterfaceWrapper) GetPayrollRunVariance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayrollRunVariance(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewSalary operation middleware
 func (siw *ServerInterfaceWrapper) PreviewSalary(w http.ResponseWriter, r *http.Request) {
 
@@ -13933,6 +14026,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/runs/{runId}/register", wrapper.GetPayrollRegister)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/runs/{runId}/variance", wrapper.GetPayrollRunVariance)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/bank-advice", wrapper.ExportPayrollBankAdvice)
@@ -41962,6 +42058,223 @@ func (response RemovePayrollRunVariabledefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type GetPayrollRunVarianceRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+}
+
+type GetPayrollRunVarianceResponseObject interface {
+	VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error
+}
+
+type GetPayrollRunVariance200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPayrollRunVariance200JSONResponse struct {
+	Body    PayrollRunVariance
+	Headers GetPayrollRunVariance200ResponseHeaders
+}
+
+func (response GetPayrollRunVariance200JSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollRunVariance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollRunVariance401ApplicationProblemPlusJSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollRunVariance403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollRunVariance403ApplicationProblemPlusJSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollRunVariance404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollRunVariance404ApplicationProblemPlusJSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollRunVariance409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollRunVariance409ApplicationProblemPlusJSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollRunVariance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollRunVariance429ApplicationProblemPlusJSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollRunVariancedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPayrollRunVariancedefaultApplicationProblemPlusJSONResponse) VisitGetPayrollRunVarianceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewSalaryRequestObject struct {
 	Body *PreviewSalaryJSONRequestBody
 }
@@ -51801,6 +52114,9 @@ type StrictServerInterface interface {
 	// RemovePayrollRunVariable Remove one-time pay
 	// (DELETE /payroll/runs/{runId}/variable/{entryId})
 	RemovePayrollRunVariable(ctx context.Context, request RemovePayrollRunVariableRequestObject) (RemovePayrollRunVariableResponseObject, error)
+	// GetPayrollRunVariance Compare a payroll run with the month before
+	// (GET /payroll/runs/{runId}/variance)
+	GetPayrollRunVariance(ctx context.Context, request GetPayrollRunVarianceRequestObject) (GetPayrollRunVarianceResponseObject, error)
 	// PreviewSalary Preview a CTC split
 	// (POST /payroll/salary-preview)
 	PreviewSalary(ctx context.Context, request PreviewSalaryRequestObject) (PreviewSalaryResponseObject, error)
@@ -55915,6 +56231,32 @@ func (sh *strictHandler) RemovePayrollRunVariable(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemovePayrollRunVariableResponseObject); ok {
 		if err := validResponse.VisitRemovePayrollRunVariableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayrollRunVariance operation middleware
+func (sh *strictHandler) GetPayrollRunVariance(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request GetPayrollRunVarianceRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayrollRunVariance(ctx, request.(GetPayrollRunVarianceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayrollRunVariance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayrollRunVarianceResponseObject); ok {
+		if err := validResponse.VisitGetPayrollRunVarianceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -944,3 +944,21 @@ P09 review fixes (CX-P09-3):
 | GREEN, web | `vitest run`, `tsc --noEmit` | 52 files, 529 passed; then hold-release 6 passed; types clean |
 | Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts` | 30 passed; an earlier run under memory pressure had 24 passed and the rest timed out |
 | Reviews | Claude fallback code and security reviewers (Codex blocked) | approve; no critical or high; one medium accepted test-first, the rest recorded |
+## Variance against last month (IMP-091), 2026-12-13
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, calculation | `go test ./internal/payroll/payrun/` | build failed: `MonthlyEarnings`, `VariableEarnings` undefined |
+| GREEN, calculation | same | ok |
+| RED, database | `ACUBE_MIGRATE_TO=33 db/scripts/test.sh` | 62 failed (42703, no column) |
+| GREEN, database | `db/scripts/test.sh` | all passed after 16 gained the audit action |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestPayrollRunVariance` | 404 (no route) |
+| GREEN, API | `go test -tags integration ./internal/payroll/... ./internal/isolation/` | ok |
+| Mutant, API | leavers added instead of subtracted | caught |
+| RED, review finding | `TestPayrollRunVariance` with a no-salary October line | joiners 1, want 2; then ok |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED (after renaming `amount` to `value`, which the billing rule reserves) |
+| RED, web | `vitest run features/payroll/variance.test.tsx` | 4 of 4 failed |
+| GREEN, web | `vitest run`, `tsc --noEmit` | 53 files, 537 passed; types clean |
+| Mutant, web | percentage without rounding and without sign | caught |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed (with default workers, timeouts under memory pressure) |
+| Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed, incl. the payroll journey's hold, release and batch 2 (IMP-090) |
+| Reviews | Claude fallback code and security reviewers (Codex blocked) | approve; nothing critical or high; one low finding fixed test-first |
