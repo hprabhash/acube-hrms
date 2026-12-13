@@ -51,6 +51,9 @@ func (h *Handlers) GetPayrollRunVariance(ctx context.Context, req api.GetPayroll
 		if err != nil {
 			return err
 		}
+		if r.Kind == api.OffCycle {
+			return module.Conflict("not_regular", "An off-cycle run is not compared with last month; the comparison is between monthly runs.")
+		}
 		if r.Status == api.PayrollRunStatusDraft {
 			return module.Conflict("not_computed", "Compute the run to compare it with last month.")
 		}
@@ -73,7 +76,8 @@ func compare(ctx context.Context, tx db.Tx, r api.PayrollRun, out *api.PayrollRu
 		return err
 	}
 	var prevID openapi_types.UUID
-	err = tx.QueryRow(ctx, `SELECT id FROM payroll_runs WHERE period = $1 AND status IN ('approved', 'disbursed')`,
+	err = tx.QueryRow(ctx, `SELECT id FROM payroll_runs WHERE period = $1 AND kind = 'regular'
+		AND status IN ('approved', 'disbursed')`,
 		period.AddDate(0, -1, 0)).Scan(&prevID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil

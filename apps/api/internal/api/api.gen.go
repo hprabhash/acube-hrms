@@ -776,6 +776,24 @@ func (e PayrollEmployeeStatus) Valid() bool {
 	}
 }
 
+// Defines values for PayrollRunKind.
+const (
+	OffCycle PayrollRunKind = "off_cycle"
+	Regular  PayrollRunKind = "regular"
+)
+
+// Valid indicates whether the value is a known member of the PayrollRunKind enum.
+func (e PayrollRunKind) Valid() bool {
+	switch e {
+	case OffCycle:
+		return true
+	case Regular:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PayrollRunLineFlags.
 const (
 	PayrollRunLineFlagsHeld   PayrollRunLineFlags = "held"
@@ -2961,7 +2979,13 @@ type PayrollRun struct {
 	DisbursedAt *time.Time         `json:"disbursedAt"`
 	DisbursedBy *string            `json:"disbursedBy"`
 	Id          openapi_types.UUID `json:"id"`
-	PayDate     openapi_types.Date `json:"payDate"`
+
+	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+	Kind PayrollRunKind `json:"kind"`
+
+	// Label An off-cycle run's name, like "Diwali bonus"; null for the monthly run.
+	Label   *string            `json:"label"`
+	PayDate openapi_types.Date `json:"payDate"`
 
 	// Period The month, like "2026-11".
 	Period string `json:"period"`
@@ -2976,6 +3000,12 @@ type PayrollRun struct {
 
 // PayrollRunCreate defines model for PayrollRunCreate.
 type PayrollRunCreate struct {
+	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+	Kind *PayrollRunKind `json:"kind,omitempty"`
+
+	// Label Required for an off-cycle run; not given for the monthly run.
+	Label *string `json:"label,omitempty"`
+
 	// PayDate In the month or the next.
 	PayDate openapi_types.Date `json:"payDate"`
 	Period  string             `json:"period"`
@@ -3004,7 +3034,13 @@ type PayrollRunDetail struct {
 	DisbursedAt *time.Time         `json:"disbursedAt"`
 	DisbursedBy *string            `json:"disbursedBy"`
 	Id          openapi_types.UUID `json:"id"`
-	PayDate     openapi_types.Date `json:"payDate"`
+
+	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+	Kind PayrollRunKind `json:"kind"`
+
+	// Label An off-cycle run's name, like "Diwali bonus"; null for the monthly run.
+	Label   *string            `json:"label"`
+	PayDate openapi_types.Date `json:"payDate"`
 
 	// Period The month, like "2026-11".
 	Period   string       `json:"period"`
@@ -3025,6 +3061,9 @@ type PayrollRunInputs struct {
 	LossOfPay []LossOfPay   `json:"lossOfPay"`
 	Variable  []VariablePay `json:"variable"`
 }
+
+// PayrollRunKind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+type PayrollRunKind string
 
 // PayrollRunLine defines model for PayrollRunLine.
 type PayrollRunLine struct {
@@ -3278,9 +3317,15 @@ type Payslip struct {
 	} `json:"employer"`
 
 	// Gross Indian rupees as a decimal string, like "40000.00".
-	Gross   Rupees             `json:"gross"`
-	Held    bool               `json:"held"`
-	Items   []PayslipItem      `json:"items"`
+	Gross Rupees        `json:"gross"`
+	Held  bool          `json:"held"`
+	Items []PayslipItem `json:"items"`
+
+	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+	Kind PayrollRunKind `json:"kind"`
+
+	// Label The off-cycle run's name; null for the monthly payslip.
+	Label   *string            `json:"label"`
 	LineId  openapi_types.UUID `json:"lineId"`
 	LopDays float32            `json:"lopDays"`
 
@@ -3332,7 +3377,13 @@ type PayslipSummary struct {
 	Gross Rupees `json:"gross"`
 
 	// Held The salary was computed and taxed but held, not paid to the bank.
-	Held   bool               `json:"held"`
+	Held bool `json:"held"`
+
+	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+	Kind PayrollRunKind `json:"kind"`
+
+	// Label The off-cycle run's name; null for the monthly payslip.
+	Label  *string            `json:"label"`
 	LineId openapi_types.UUID `json:"lineId"`
 
 	// Net Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).

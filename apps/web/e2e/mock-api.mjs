@@ -126,6 +126,8 @@ const PAY_PEOPLE = [
 ];
 const PAY_RUN = {
   id: id(1701),
+  kind: "regular",
+  label: null,
   period: "2026-11",
   payDate: "2026-11-30",
   status: "computed",
@@ -1535,7 +1537,14 @@ Object.assign(LISTS, {
     ],
   },
   // Payroll (IMP-081): a computed run with problems, a long name and every flag.
-  "/api/v1/payroll/runs": { data: [PAY_RUN, { ...PAY_RUN, id: id(1702), period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false }] },
+  "/api/v1/payroll/runs": {
+    data: [
+      PAY_RUN,
+      { ...PAY_RUN, id: id(1703), kind: "off_cycle", label: "Diwali bonus", payDate: "2026-11-20", status: "disbursed", youComputed: false,
+        totals: { ...PAY_RUN.totals, employees: 12, gross: "240000.00", net: "221400.00" } },
+      { ...PAY_RUN, id: id(1702), period: "2026-10", payDate: "2026-10-31", status: "disbursed", youComputed: false },
+    ],
+  },
   [`/api/v1/payroll/runs/${id(1701)}`]: {
     ...PAY_RUN,
     problems: [{ employee: PAY_PEOPLE[1], problem: "no_bank" }],
@@ -1667,6 +1676,8 @@ Object.assign(LISTS, {
   "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
       lineId: id(1740 + i),
+      kind: "regular",
+      label: null,
       period,
       payDate: `${period}-${period === "2026-09" || period === "2026-06" || period === "2026-04" ? "30" : "28"}`,
       gross: i === 1 ? "123333.00" : "98333.00",
@@ -1678,6 +1689,8 @@ Object.assign(LISTS, {
   },
   [`/api/v1/me/payslips/${id(1740)}`]: {
     lineId: id(1740),
+    kind: "regular",
+    label: null,
     period: "2026-11",
     payDate: "2026-11-28",
     employee: { id: "01937000-0000-7000-8000-0000000d0102", code: "ATS-000102", name: "Divya Natarajan" },

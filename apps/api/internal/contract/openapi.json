@@ -10505,6 +10505,8 @@
          "data": [
           {
            "lineId": "00000000-0000-7000-8000-000000000f60",
+           "kind": "regular",
+           "label": null,
            "period": "2026-11",
            "payDate": "2026-11-30",
            "gross": "100000.00",
@@ -10577,6 +10579,8 @@
         },
         "example": {
          "lineId": "00000000-0000-7000-8000-000000000f60",
+         "kind": "regular",
+         "label": null,
          "period": "2026-11",
          "payDate": "2026-11-30",
          "employee": {
@@ -10747,6 +10751,8 @@
          "data": [
           {
            "id": "00000000-0000-7000-8000-000000000f50",
+           "kind": "regular",
+           "label": null,
            "period": "2026-11",
            "payDate": "2026-11-30",
            "status": "computed",
@@ -10794,7 +10800,7 @@
      "Payroll"
     ],
     "summary": "Open a month's payroll run",
-    "description": "Opens the month as a draft. One run a month (409 run_exists). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).",
+    "description": "Opens the month as a draft. One monthly (regular) run a month (409 run_exists). An off-cycle run (kind off_cycle, IMP-092) pays one-time amounts outside it, any number a month, and needs a label (422 /label; a monthly run has none). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).",
     "security": [
      {
       "session": [],
@@ -10851,6 +10857,8 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "kind": "regular",
+         "label": null,
          "period": "2026-11",
          "payDate": "2026-11-30",
          "status": "computed",
@@ -10976,6 +10984,8 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "kind": "regular",
+         "label": null,
          "period": "2026-11",
          "payDate": "2026-11-30",
          "status": "computed",
@@ -11620,7 +11630,7 @@
      "Payroll"
     ],
     "summary": "Set loss-of-pay days",
-    "description": "Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).",
+    "description": "Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked). Loss of pay belongs to the monthly run (409 off_cycle_input in an off-cycle run).",
     "security": [
      {
       "session": [],
@@ -12092,7 +12102,7 @@
      "Payroll"
     ],
     "summary": "Compute a payroll run",
-    "description": "Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings).",
+    "description": "Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings). An off-cycle run computes only the people with one-time pay in it (409 no_inputs when there is none): its earnings, EPF on them, no ESI, PT or LWF, and TDS at the margin of the tax year's projection, which counts every approved run of the year to this month (IMP-092).",
     "security": [
      {
       "session": [],
@@ -12124,6 +12134,8 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "kind": "regular",
+         "label": null,
          "period": "2026-11",
          "payDate": "2026-11-30",
          "status": "computed",
@@ -12255,6 +12267,8 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "kind": "regular",
+         "label": null,
          "period": "2026-11",
          "payDate": "2026-11-30",
          "status": "computed",
@@ -12386,6 +12400,8 @@
         },
         "example": {
          "id": "00000000-0000-7000-8000-000000000f50",
+         "kind": "regular",
+         "label": null,
          "period": "2026-11",
          "payDate": "2026-11-30",
          "status": "computed",
@@ -12512,6 +12528,8 @@
         "example": {
          "run": {
           "id": "00000000-0000-7000-8000-000000000f50",
+          "kind": "regular",
+          "label": null,
           "period": "2026-11",
           "payDate": "2026-11-30",
           "status": "approved",
@@ -12657,7 +12675,7 @@
      "Payroll"
     ],
     "summary": "Compare a payroll run with the month before",
-    "description": "The change in gross against the approved or paid run of the month before, split into joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the change. A draft run is not compared (409 not_computed). Reading it is audited under its own action: a small group can be one person's pay.",
+    "description": "The change in gross against the approved or paid run of the month before, split into joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the change. A draft run is not compared (409 not_computed), nor an off-cycle run (409 not_regular): monthly runs are compared with monthly runs. Reading it is audited under its own action: a small group can be one person's pay.",
     "x-acube-authorization": {
      "permission": "payroll.runs.view",
      "scopes": [
@@ -22073,6 +22091,14 @@
      }
     }
    },
+   "PayrollRunKind": {
+    "type": "string",
+    "enum": [
+     "regular",
+     "off_cycle"
+    ],
+    "description": "regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only."
+   },
    "SignedRupees": {
     "type": "string",
     "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$",
@@ -22082,6 +22108,8 @@
     "type": "object",
     "required": [
      "lineId",
+     "kind",
+     "label",
      "period",
      "payDate",
      "gross",
@@ -22094,6 +22122,16 @@
      "lineId": {
       "type": "string",
       "format": "uuid"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/PayrollRunKind"
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The off-cycle run's name; null for the monthly payslip."
      },
      "period": {
       "type": "string",
@@ -22196,6 +22234,8 @@
     "type": "object",
     "required": [
      "lineId",
+     "kind",
+     "label",
      "period",
      "payDate",
      "employee",
@@ -22217,6 +22257,16 @@
      "lineId": {
       "type": "string",
       "format": "uuid"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/PayrollRunKind"
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The off-cycle run's name; null for the monthly payslip."
      },
      "period": {
       "type": "string",
@@ -22479,6 +22529,8 @@
     "type": "object",
     "required": [
      "id",
+     "kind",
+     "label",
      "period",
      "payDate",
      "status",
@@ -22495,6 +22547,16 @@
      "id": {
       "type": "string",
       "format": "uuid"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/PayrollRunKind"
+     },
+     "label": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "An off-cycle run's name, like \"Diwali bonus\"; null for the monthly run."
      },
      "period": {
       "type": "string",
@@ -22580,6 +22642,15 @@
      "payDate"
     ],
     "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/PayrollRunKind"
+     },
+     "label": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 80,
+      "description": "Required for an off-cycle run; not given for the monthly run."
+     },
      "period": {
       "type": "string",
       "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"

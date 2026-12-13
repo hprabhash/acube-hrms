@@ -970,3 +970,20 @@ P09 review fixes (CX-P09-3):
 | RED, web | `vitest run features/payroll/bank-advice.test.tsx` | 1 failed (no `all_held` message) |
 | GREEN, web | `vitest run features/payroll/` | 77 passed |
 | Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+## Off-cycle runs (IMP-092), 2026-12-14
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, calculation | `go test ./internal/payroll/payrun/` | build failed: `ComputeOffCycle`, then `OffCycleProjection`, undefined |
+| GREEN, calculation | same | ok (6 off-cycle tests); mutant without the projection fallback caught |
+| RED, database | `ACUBE_MIGRATE_TO=34 db/scripts/test.sh` | 63 failed (42703, no column `kind`) |
+| GREEN, database | `db/scripts/test.sh` | all passed; 59 first caught the wrong constraint dropped; catalogue fingerprint 270 recorded in 10 |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestOffCycleRun` | kind missing on the created run |
+| GREEN, API | same | ok, after raising the bonus above the rebate band (₹1,00,000 gave a correct TDS of 0, which tested nothing) |
+| Mutant, API | same-month clause dropped from the monthly year to date | survived at first; caught after adding the December award case |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| All Go | `go test -tags integration -p 2 ./...` | all ok, after fixing `TestSeedDemo` (16 people since the IMP-090 seed; broken by 68341da, unseen because that gate ran payroll packages only) |
+| RED, web | `vitest run features/payroll/offcycle.test.tsx` | 6 of 6 failed |
+| GREEN, web | `vitest run`, `tsc --noEmit`, `npm run lint` | 54 files, 549 passed; types clean; lint clean |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed |
+| Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed, incl. the festival bonus paid through maker-checker and read as a named payslip |
+| Review | Codex CLI 0.172.0, `codex exec -s read-only` (independent) | no defects at any severity; it did not run tests |

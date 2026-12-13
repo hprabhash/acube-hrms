@@ -154,3 +154,9 @@
 - A run is compared with the approved month before, split by cause; the parts add up exactly. Migration 00034, `GET /payroll/runs/{runId}/variance` (audited), the "Variance vs <month>" view.
 - The held-salary release (IMP-090) is now covered end to end against the real API: hold, approve, batch 1 without the held salary, release by the checker, batch 2 with it.
 - Next payroll gaps, in order: off-cycle runs; arrears from back-dated revisions; mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports. IMP-090 re-check done: an all-held first export is refused (409 `all_held`), and the batch edge cases are tested.
+
+## 2026-12-14: payroll gap 2, off-cycle runs (IMP-092)
+
+- Named off-cycle runs for one-time pay outside the monthly run: migration 00035 (kind, label, one monthly run a month, no loss of pay off-cycle), compute branch with marginal TDS, web dialog and run page, payslips named after the run. Real-API journey pays a festival bonus through maker-checker.
+- Every gate now runs the whole Go suite, not only the payroll packages: the IMP-090 seed change had broken `TestSeedDemo` unnoticed (fixed here).
+- Next payroll gaps, in order: arrears from back-dated revisions; mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports.

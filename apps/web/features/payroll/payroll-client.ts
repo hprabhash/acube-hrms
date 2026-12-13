@@ -121,7 +121,13 @@ export function runRefusal(code: string | undefined): string {
     case "no_settings":
       return "Payroll settings are not saved yet. Save them before opening a run.";
     case "run_exists":
-      return "A run for this month already exists.";
+      return "This month already has a monthly run. For a bonus or a correction, open an off-cycle run.";
+    case "no_inputs":
+      return "Add one-time pay to this off-cycle run before computing it.";
+    case "off_cycle_input":
+      return "Loss of pay belongs to the monthly run, not an off-cycle run.";
+    case "not_regular":
+      return "An off-cycle run isn't compared with last month.";
     case "run_locked":
       return "This month is approved and locked. Nothing in it can change.";
     case "not_computed":

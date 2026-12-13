@@ -359,11 +359,16 @@ PayrollRunTotals:
       $ref: "#/SignedRupees"
 PayrollRun:
   type: object
-  required: [id, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals]
+  required: [id, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals]
   properties:
     id:
       type: string
       format: uuid
+    kind:
+      $ref: "#/PayrollRunKind"
+    label:
+      type: [string, "null"]
+      description: An off-cycle run's name, like "Diwali bonus"; null for the monthly run.
     period:
       type: string
       pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
@@ -403,11 +408,24 @@ PayrollRunList:
       items:
         $ref: "#/PayrollRun"
       description: Newest month first.
+PayrollRunKind:
+  type: string
+  enum: [regular, off_cycle]
+  description: >-
+    regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction)
+    outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
 PayrollRunCreate:
   type: object
   additionalProperties: false
   required: [period, payDate]
   properties:
+    kind:
+      $ref: "#/PayrollRunKind"
+    label:
+      type: string
+      minLength: 3
+      maxLength: 80
+      description: Required for an off-cycle run; not given for the monthly run.
     period:
       type: string
       pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
@@ -835,11 +853,16 @@ PayrollRunInputs:
 # ---- Payslips (PAY-008; IMP-080) ----
 PayslipSummary:
   type: object
-  required: [lineId, period, payDate, gross, deductions, net, tds, held]
+  required: [lineId, kind, label, period, payDate, gross, deductions, net, tds, held]
   properties:
     lineId:
       type: string
       format: uuid
+    kind:
+      $ref: "#/PayrollRunKind"
+    label:
+      type: [string, "null"]
+      description: The off-cycle run's name; null for the monthly payslip.
     period:
       type: string
       pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
@@ -868,11 +891,16 @@ PayslipList:
       description: Paid months, newest first.
 Payslip:
   type: object
-  required: [lineId, period, payDate, employee, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer]
+  required: [lineId, kind, label, period, payDate, employee, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer]
   properties:
     lineId:
       type: string
       format: uuid
+    kind:
+      $ref: "#/PayrollRunKind"
+    label:
+      type: [string, "null"]
+      description: The off-cycle run's name; null for the monthly payslip.
     period:
       type: string
       pattern: "^\\d{4}-(0[1-9]|1[0-2])$"

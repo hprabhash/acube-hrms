@@ -15,7 +15,8 @@ test("payroll runs and a run", async ({ page }, info) => {
   await signInAs(page, "e2e-payroll");
   await page.goto("/payroll");
   const main = page.getByRole("main");
-  await expect(main.getByRole("link", { name: "November 2026" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("link", { name: "November 2026", exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("link", { name: "Diwali bonus · November 2026" })).toBeVisible();
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Payroll runs" })).toBeVisible();
   await expectClean(page);

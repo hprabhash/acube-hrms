@@ -53,7 +53,7 @@ const personName = `concat_ws(' ', coalesce(nullif(e.preferred_name, ''), e.firs
 
 // ---- Reading ----
 
-const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status,
+const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.status, r.kind, r.label,
 	r.computed_at, cu.display_name, coalesce(r.computed_by = app.current_user_id(), false),
 	r.approved_at, au.display_name, r.disbursed_at, du.display_name,
 	coalesce(t.employees, 0), coalesce(t.gross, 0.00)::text, coalesce(t.deductions, 0.00)::text,
@@ -75,13 +75,14 @@ const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.stat
 func scanRun(row pgx.Row) (api.PayrollRun, error) {
 	var r api.PayrollRun
 	var pay time.Time
-	var status string
-	err := row.Scan(&r.Id, &r.Period, &pay, &status, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
+	var status, kind string
+	err := row.Scan(&r.Id, &r.Period, &pay, &status, &kind, &r.Label, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
 		&r.ApprovedAt, &r.ApprovedBy, &r.DisbursedAt, &r.DisbursedBy,
 		&r.Totals.Employees, &r.Totals.Gross, &r.Totals.Deductions, &r.Totals.Net, &r.Totals.EmployerContributions,
 		&r.Totals.Held, &r.Totals.HeldNet, &r.Totals.Released, &r.Totals.ReleasedNet)
 	r.PayDate = openapi_types.Date{Time: pay}
 	r.Status = api.PayrollRunStatus(status)
+	r.Kind = api.PayrollRunKind(kind)
 	return r, err
 }
 
@@ -100,7 +101,7 @@ func people(id openapi_types.UUID, code, name string) api.RunPeople {
 // detail adds the review: problems blocking approval, counts and statutory dues.
 func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDetail, error) {
 	d := api.PayrollRunDetail{
-		Id: r.Id, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
+		Id: r.Id, Kind: r.Kind, Label: r.Label, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
 		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
 		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
 		Totals: r.Totals, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
@@ -507,6 +508,16 @@ func editableRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (time.Tim
 
 func lastOfMonth(period time.Time) time.Time { return period.AddDate(0, 1, -1) }
 
+// runKind is regular or off_cycle (IMP-092).
+func runKind(ctx context.Context, tx db.Tx, id openapi_types.UUID) (string, error) {
+	var kind string
+	err := tx.QueryRow(ctx, `SELECT kind FROM payroll_runs WHERE id = $1`, id).Scan(&kind)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return kind, module.NotFound()
+	}
+	return kind, err
+}
+
 // runEmployee checks that the employee exists, is not the caller, and was employed in the
 // month; it returns the calendar days they were employed in it.
 func runEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID, period time.Time, pointer string) (int, error) {
@@ -631,6 +642,11 @@ func (h *Handlers) SetPayrollRunLossOfPay(ctx context.Context, req api.SetPayrol
 		period, err := editableRun(ctx, tx, req.RunId)
 		if err != nil {
 			return err
+		}
+		if kind, err := runKind(ctx, tx, req.RunId); err != nil {
+			return err
+		} else if kind == string(api.OffCycle) {
+			return module.Conflict("off_cycle_input", "Loss of pay belongs to the monthly run, not an off-cycle run.")
 		}
 		employed, err := runEmployee(ctx, tx, req.EmployeeId, period, "")
 		if err != nil {
@@ -765,6 +781,20 @@ func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRu
 		if in.PayDate.Before(period) || !in.PayDate.Before(period.AddDate(0, 2, 0)) {
 			return module.Invalid("/payDate", "range", "The pay date is in the month or the next.")
 		}
+		kind := api.Regular
+		if in.Kind != nil {
+			kind = *in.Kind
+		}
+		var label *string
+		switch {
+		case kind == api.OffCycle:
+			if in.Label == nil || len([]rune(strings.TrimSpace(*in.Label))) < 3 || len([]rune(strings.TrimSpace(*in.Label))) > 80 {
+				return module.Invalid("/label", "required", "Name the off-cycle run, in 3 to 80 characters.")
+			}
+			label = module.Ptr(strings.TrimSpace(*in.Label))
+		case in.Label != nil:
+			return module.Invalid("/label", "unexpected", "Only an off-cycle run has a name.")
+		}
 		var settings bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_settings)`).Scan(&settings); err != nil {
 			return err
@@ -776,15 +806,15 @@ func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRu
 			return err
 		}
 		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_runs WHERE period = $1)`, period).Scan(&exists); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_runs WHERE period = $1 AND kind = 'regular')`, period).Scan(&exists); err != nil {
 			return err
 		}
-		if exists {
+		if exists && kind == api.Regular {
 			return module.Conflict("run_exists", "This month already has a payroll run.")
 		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO payroll_runs (tenant_id, period, pay_date) VALUES ($1, $2, $3) RETURNING id`,
-			b.TenantID, period, in.PayDate.Time).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO payroll_runs (tenant_id, period, pay_date, kind, label) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+			b.TenantID, period, in.PayDate.Time, string(kind), label).Scan(&id); err != nil {
 			return err
 		}
 		r, err := readRun(ctx, tx, id)
@@ -950,17 +980,32 @@ func tenths(t int64) string { return fmt.Sprintf("%d.%d", t/10, t%10) }
 
 // compute replaces the run's lines with a fresh computation.
 func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time) error {
-	end := lastOfMonth(period)
+	kind, err := runKind(ctx, tx, run)
+	if err != nil {
+		return err
+	}
+	s, err := loadSettings(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if kind == string(api.OffCycle) {
+		return computeOffCycle(ctx, tx, b, run, period, s)
+	}
+	return computeRegular(ctx, tx, b, run, period, s)
+}
+
+// loadSettings reads the company's payroll settings for a computation.
+func loadSettings(ctx context.Context, tx db.Tx) (payrun.Settings, error) {
 	var s payrun.Settings
 	var basis, regime string
 	var pt, lwf *string
 	err := tx.QueryRow(ctx, `SELECT payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime FROM payroll_settings`).
 		Scan(&basis, &s.PF, &s.ESI, &pt, &lwf, &regime)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return module.Conflict("no_settings", "Save the payroll settings before running payroll.")
+		return s, module.Conflict("no_settings", "Save the payroll settings before running payroll.")
 	}
 	if err != nil {
-		return err
+		return s, err
 	}
 	s.Basis, s.Regime = payrun.Basis(basis), statutory.Regime(regime)
 	if pt != nil {
@@ -969,6 +1014,12 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 	if lwf != nil {
 		s.LWFState = *lwf
 	}
+	return s, nil
+}
+
+// computeRegular replaces a monthly run's lines with a fresh computation.
+func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time, s payrun.Settings) error {
+	end := lastOfMonth(period)
 
 	// Everyone employed at some point in the month.
 	people := map[string]*payrun.Employee{}
@@ -996,155 +1047,18 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 		return err
 	}
 
-	// The salary in force on each one's last day employed in the month.
-	salaryOf := map[string]string{}
-	rows, err = tx.Query(ctx, `SELECT DISTINCT ON (s.employee_id) s.employee_id, s.id FROM employee_salaries s
-		JOIN employees e ON e.tenant_id = s.tenant_id AND e.id = s.employee_id
-		WHERE s.employee_id = ANY ($1::uuid[]) AND s.effective_from <= LEAST($2::date, coalesce(e.exit_date, $2::date))
-		ORDER BY s.employee_id, s.effective_from DESC`, order, end)
+	salaryOf, err := loadInputs(ctx, tx, run, period, people, order)
 	if err != nil {
-		return err
-	}
-	var salaries []string
-	for rows.Next() {
-		var emp, sal openapi_types.UUID
-		if err := rows.Scan(&emp, &sal); err != nil {
-			rows.Close()
-			return err
-		}
-		salaryOf[emp.String()] = sal.String()
-		salaries = append(salaries, sal.String())
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	bySalary := map[string]string{}
-	for e, sal := range salaryOf {
-		bySalary[sal] = e
-	}
-	rows, err = tx.Query(ctx, `SELECT l.salary_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, l.monthly_amount::text
-		FROM employee_salary_lines l JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id
-		WHERE l.salary_id = ANY ($1::uuid[]) ORDER BY l.salary_id, l.id`, salaries)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var sal, cid openapi_types.UUID
-		var code, name, kind, class, monthly string
-		var taxable bool
-		if err := rows.Scan(&sal, &cid, &code, &name, &kind, &class, &taxable, &monthly); err != nil {
-			rows.Close()
-			return err
-		}
-		amount, err := paise(monthly)
-		if err != nil {
-			rows.Close()
-			return err
-		}
-		if e := people[bySalary[sal.String()]]; e != nil {
-			e.Salary = append(e.Salary, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
 		return err
 	}
 
-	// The month's inputs.
-	rows, err = tx.Query(ctx, `SELECT v.employee_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, v.amount::text
-		FROM payroll_run_variable v JOIN salary_components c ON c.tenant_id = v.tenant_id AND c.id = v.component_id
-		WHERE v.run_id = $1 ORDER BY v.created_at, v.id`, run)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var emp, cid openapi_types.UUID
-		var code, name, kind, class, value string
-		var taxable bool
-		if err := rows.Scan(&emp, &cid, &code, &name, &kind, &class, &taxable, &value); err != nil {
-			rows.Close()
-			return err
-		}
-		amount, err := paise(value)
-		if err != nil {
-			rows.Close()
-			return err
-		}
-		if e := people[emp.String()]; e != nil {
-			e.Variable = append(e.Variable, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `SELECT employee_id, days::text FROM payroll_run_lop WHERE run_id = $1`, run)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var emp openapi_types.UUID
-		var days string
-		if err := rows.Scan(&emp, &days); err != nil {
-			rows.Close()
-			return err
-		}
-		v, err := ParseDecimal(days)
-		if err != nil {
-			rows.Close()
-			return err
-		}
-		if e := people[emp.String()]; e != nil {
-			e.LOPTenths = v / 10
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `SELECT employee_id FROM payroll_run_holds WHERE run_id = $1`, run)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var emp openapi_types.UUID
-		if err := rows.Scan(&emp); err != nil {
-			rows.Close()
-			return err
-		}
-		if e := people[emp.String()]; e != nil {
-			e.Held = true
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-	rows, err = tx.Query(ctx, `SELECT app.payroll_employees_with_bank($1::uuid[])`, order)
-	if err != nil {
-		return err
-	}
-	for rows.Next() {
-		var emp openapi_types.UUID
-		if err := rows.Scan(&emp); err != nil {
-			rows.Close()
-			return err
-		}
-		if e := people[emp.String()]; e != nil {
-			e.HasBank = true
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return err
-	}
-
-	// What earlier approved runs in the tax year paid.
+	// What approved runs in the tax year paid before this month, and approved off-cycle runs of
+	// this month (IMP-092).
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
 		coalesce(sum(l.gross) FILTER (WHERE p.period >= $3), 0.00)::text
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
-		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1 AND p.period < $2
+		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1
+		  AND (p.period < $2 OR (p.period = $2 AND p.kind = 'off_cycle'))
 		GROUP BY l.employee_id`, taxYearStart(period), period, halfYearStart(period))
 	if err != nil {
 		return err
@@ -1196,6 +1110,11 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 			it.add(lineID.String(), x, i+1)
 		}
 	}
+	return storeLines(ctx, tx, b, run, l, it)
+}
+
+// storeLines replaces a run's lines and their items in two statements, and marks it computed.
+func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, l lineArrays, it itemArrays) error {
 	if _, err := tx.Exec(ctx, `DELETE FROM payroll_run_lines WHERE run_id = $1`, run); err != nil {
 		return err
 	}
@@ -1224,7 +1143,7 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 			return err
 		}
 	}
-	_, err = tx.Exec(ctx, `UPDATE payroll_runs SET status = 'computed' WHERE id = $1`, run)
+	_, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'computed' WHERE id = $1`, run)
 	return err
 }
 
@@ -1299,4 +1218,157 @@ func (a *itemArrays) add(line string, x payrun.Item, pos int) {
 	a.kind = append(a.kind, x.Kind)
 	a.amt = append(a.amt, x.Amount.String())
 	a.pos = append(a.pos, int32(pos))
+}
+
+// loadInputs fills each person's salary in force on their last day employed in the month,
+// the run's one-time pay, loss of pay and holds, and whether they have a bank account. It
+// returns the salary revision each person is paid from.
+func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, people map[string]*payrun.Employee, order []string) (map[string]string, error) {
+	end := lastOfMonth(period)
+	var rows pgx.Rows
+	var err error
+	// The salary in force on each one's last day employed in the month.
+	salaryOf := map[string]string{}
+	rows, err = tx.Query(ctx, `SELECT DISTINCT ON (s.employee_id) s.employee_id, s.id FROM employee_salaries s
+		JOIN employees e ON e.tenant_id = s.tenant_id AND e.id = s.employee_id
+		WHERE s.employee_id = ANY ($1::uuid[]) AND s.effective_from <= LEAST($2::date, coalesce(e.exit_date, $2::date))
+		ORDER BY s.employee_id, s.effective_from DESC`, order, end)
+	if err != nil {
+		return nil, err
+	}
+	var salaries []string
+	for rows.Next() {
+		var emp, sal openapi_types.UUID
+		if err := rows.Scan(&emp, &sal); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		salaryOf[emp.String()] = sal.String()
+		salaries = append(salaries, sal.String())
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	bySalary := map[string]string{}
+	for e, sal := range salaryOf {
+		bySalary[sal] = e
+	}
+	rows, err = tx.Query(ctx, `SELECT l.salary_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, l.monthly_amount::text
+		FROM employee_salary_lines l JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id
+		WHERE l.salary_id = ANY ($1::uuid[]) ORDER BY l.salary_id, l.id`, salaries)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var sal, cid openapi_types.UUID
+		var code, name, kind, class, monthly string
+		var taxable bool
+		if err := rows.Scan(&sal, &cid, &code, &name, &kind, &class, &taxable, &monthly); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		amount, err := paise(monthly)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[bySalary[sal.String()]]; e != nil {
+			e.Salary = append(e.Salary, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	// The month's inputs.
+	rows, err = tx.Query(ctx, `SELECT v.employee_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, v.amount::text
+		FROM payroll_run_variable v JOIN salary_components c ON c.tenant_id = v.tenant_id AND c.id = v.component_id
+		WHERE v.run_id = $1 ORDER BY v.created_at, v.id`, run)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp, cid openapi_types.UUID
+		var code, name, kind, class, value string
+		var taxable bool
+		if err := rows.Scan(&emp, &cid, &code, &name, &kind, &class, &taxable, &value); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		amount, err := paise(value)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.Variable = append(e.Variable, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = tx.Query(ctx, `SELECT employee_id, days::text FROM payroll_run_lop WHERE run_id = $1`, run)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var days string
+		if err := rows.Scan(&emp, &days); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		v, err := ParseDecimal(days)
+		if err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.LOPTenths = v / 10
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = tx.Query(ctx, `SELECT employee_id FROM payroll_run_holds WHERE run_id = $1`, run)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		if err := rows.Scan(&emp); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.Held = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows, err = tx.Query(ctx, `SELECT app.payroll_employees_with_bank($1::uuid[])`, order)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		if err := rows.Scan(&emp); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.HasBank = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return salaryOf, nil
 }

@@ -12,7 +12,7 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
 import { myPayslip, myPayslips, runRefusal } from "./payroll-client";
-import { days, money, monthName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
+import { days, money, monthName, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
 import { PayBreakdown } from "./run";
 
 const sumPaise = (xs: string[]) => xs.reduce((a, x) => a + Math.round(Number(x) * 100), 0);
@@ -39,7 +39,7 @@ export function MyPayroll({ api }: { api: ApiClient }) {
       <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-5 max-lg:grid-cols-1">
         <section className={cn(cardClass, "grid gap-4 p-5 shadow-sm")} aria-label="Latest payslip">
           <div className="grid gap-1">
-            <span className="text-[13px] text-ac-muted">{monthName(latest.period)} · net pay</span>
+            <span className="text-[13px] text-ac-muted">{runName(latest)} · net pay</span>
             <span className="text-[34px] leading-10 font-semibold tracking-tight text-ac-fg tabular-nums">{money(latest.net)}</span>
             <span className="text-[13px] text-ac-fg-2">
               {latest.held ? "On hold: not paid to your bank. Ask payroll why." : `Pay date ${formatDate(latest.payDate)}`}
@@ -91,7 +91,7 @@ export function MyPayroll({ api }: { api: ApiClient }) {
             {year.map((s) => (
               <li key={s.lineId} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
                 <span className="sr-only">
-                  {monthName(s.period)}: {money(s.net)}
+                  {runName(s)}: {money(s.net)}
                 </span>
                 <span
                   aria-hidden="true"
@@ -125,7 +125,7 @@ export function MyPayroll({ api }: { api: ApiClient }) {
                 <tr key={s.lineId} className="border-b border-ac-border last:border-0 hover:bg-ac-hover">
                   <td className={tdClass}>
                     <Link href={`/me/payroll/${s.lineId}`} className="font-semibold text-ac-link outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50">
-                      {monthName(s.period)}
+                      {runName(s)}
                     </Link>
                     {s.held && <span className="ml-2 rounded-md bg-ac-error-soft px-1.5 py-0.5 text-[11px] font-semibold text-ac-error">On hold</span>}
                   </td>
@@ -177,7 +177,7 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
           <div className="grid gap-1">
             <span className="text-[12px] font-semibold tracking-wide text-ac-muted uppercase">{organization}</span>
             <h1 id="slip-h" className="text-[22px] font-semibold text-ac-fg">
-              Payslip for {monthName(p.period)}
+              {p.label ? `Payslip: ${runName(p)}` : `Payslip for ${monthName(p.period)}`}
             </h1>
             <span className="text-[13px] text-ac-fg-2">Pay date {formatDate(p.payDate)}</span>
           </div>

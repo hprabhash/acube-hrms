@@ -86,11 +86,11 @@ const time = (iso: string | null) =>
   iso ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : "";
 
 /** The six steps of a run (Payroll.dc.html), and where the run is. */
-export function runSteps(r: RunLike): Step[] {
+export function runSteps(r: RunLike & { kind?: Run["kind"] }): Step[] {
   const at = { draft: 0, computed: 3, approved: 5, disbursed: 6 }[r.status];
   const people = r.totals.employees;
   const subs = [
-    "Loss of pay, one-time pay and holds",
+    r.kind === "off_cycle" ? "One-time pay and holds" : "Loss of pay, one-time pay and holds",
     r.status === "draft" ? (r.computedAt ? "Changed since; compute again" : "Not computed yet") : `${people} ${people === 1 ? "payslip" : "payslips"} computed`,
     "EPF, ESI, PT, LWF and TDS",
     r.status === "draft" ? "After computing" : "Check the problems and changes",
@@ -323,4 +323,26 @@ export function bankAdviceCsv(a: Schemas["BankAdvice"]): string {
     ["Batch reference", "Payment date", "Employee code", "Beneficiary name", "Account number", "IFSC", "Amount", "Narration"],
     a.payments.map((p) => [a.reference, a.payDate, p.employee.code, p.accountHolderName, p.accountNumber, p.ifsc, p.netPay, narration]),
   );
+}
+
+// ---- Off-cycle runs (IMP-092) ----
+
+/** "Diwali bonus · November 2026" for an off-cycle run; "November 2026" for the monthly one. */
+export const runName = (r: { period: string; label?: string | null }) => (r.label ? `${r.label} · ${monthName(r.period)}` : monthName(r.period));
+
+/** The start of an export's file name, different for each run of a month. */
+export function fileStem(r: { period: string; label?: string | null }): string {
+  if (!r.label) return r.period;
+  const slug = r.label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${r.period}-off-cycle${slug ? `-${slug}` : ""}`;
+}
+
+/** Employed on some day of the month: joined by its last day and not gone before its first. */
+export function employedIn(period: string, joiningDate: string, exitDate: string | null): boolean {
+  const [y, m] = period.split("-").map(Number);
+  const last = `${period}-${String(new Date(Date.UTC(y!, m!, 0)).getUTCDate()).padStart(2, "0")}`;
+  return joiningDate <= last && (exitDate === null || exitDate >= `${period}-01`);
 }

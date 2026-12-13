@@ -3,12 +3,15 @@
 import { describe, expect, it } from "vitest";
 import {
   changePercent,
+  employedIn,
+  fileStem,
   money,
   monthName,
   nextPeriod,
   previousPeriod,
   signedMoney,
   reviewChecks,
+  runName,
   runSteps,
   taxYearOf,
   taxYearSlips,
@@ -140,5 +143,33 @@ describe("variance figures", () => {
     expect(changePercent("0.00", "225000.00")).toBe("0.0%");
     // Nothing to compare a share with.
     expect(changePercent("250000.00", "0.00")).toBe("");
+  });
+});
+
+describe("off-cycle runs (IMP-092)", () => {
+  it("names a run by its label and month, or by the month alone", () => {
+    expect(runName({ period: "2026-11", label: "Diwali bonus" })).toBe("Diwali bonus · November 2026");
+    expect(runName({ period: "2026-11", label: null })).toBe("November 2026");
+  });
+
+  it("keeps each run's export files apart", () => {
+    expect(fileStem({ period: "2026-11", label: null })).toBe("2026-11");
+    expect(fileStem({ period: "2026-11", label: "Diwali bonus" })).toBe("2026-11-off-cycle-diwali-bonus");
+    expect(fileStem({ period: "2026-11", label: "  Q3 / Q4 award!! " })).toBe("2026-11-off-cycle-q3-q4-award");
+    expect(fileStem({ period: "2026-11", label: "दिवाली" })).toBe("2026-11-off-cycle");
+  });
+
+  it("starts an off-cycle run's steps with its own inputs", () => {
+    expect(runSteps({ ...run(), kind: "off_cycle" })[0]!.sub).toBe("One-time pay and holds");
+    expect(runSteps(run())[0]!.sub).toBe("Loss of pay, one-time pay and holds");
+  });
+
+  it("knows who was employed on some day of the month", () => {
+    expect(employedIn("2026-11", "2024-01-01", null)).toBe(true);
+    expect(employedIn("2026-11", "2026-11-30", null)).toBe(true);
+    expect(employedIn("2026-11", "2026-12-01", null)).toBe(false);
+    expect(employedIn("2026-11", "2024-01-01", "2026-11-01")).toBe(true);
+    expect(employedIn("2026-11", "2024-01-01", "2026-10-31")).toBe(false);
+    expect(employedIn("2024-02", "2024-02-29", null)).toBe(true);
   });
 });

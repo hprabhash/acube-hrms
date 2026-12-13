@@ -87,7 +87,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND NOT p.prosecdef),
-  'apply_tenant_policy,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,next_employee_code,payroll_run_guard,payroll_run_transition,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
+  'apply_tenant_policy,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,next_employee_code,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
@@ -259,7 +259,9 @@ SELECT pg_temp.assert_eq(
   -- 00033 (IMP-090): +3 definers. payroll_release_has_bank(uuid), EXECUTE for acube_app; owner-only
   -- triggers payroll_bank_advice_order() and payroll_bank_payment_check(). Verified: the suite
   -- asserted 266 7d212277001cc4afa02e7033d10ad11f through 00032.
-  '269 0da9e5b927cba0a40e27db78df944f18', 'app function catalogue fingerprint');
+  -- 00035 (IMP-092): +1. Owner-only invoker trigger payroll_off_cycle_inputs(). Verified: the suite
+  -- asserted 269 0da9e5b927cba0a40e27db78df944f18 through 00034.
+  '270 7670fb7d78020fb4205b317c86bd1ddc', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

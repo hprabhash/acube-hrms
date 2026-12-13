@@ -3,8 +3,9 @@
 // six steps, the totals, and four tabs (Review, Employees, This month's changes, Statutory).
 // Compute, approve (maker-checker, X-35) and mark paid are the API's; this screen only asks.
 // The register and the journal download as CSV once the run is approved (PAY-010, PAY-011;
-// IMP-087, IMP-089), and run managers export the bank advice (IMP-088, Q-28). Not drawn,
-// because they are not built: off-cycle runs, arrears and variance against last month (KL-101).
+// IMP-087, IMP-089), and run managers export the bank advice (IMP-088, Q-28). The month is
+// compared with the one before (IMP-091). An off-cycle run (IMP-092) is headed by its name and
+// takes one-time pay and holds only. Not drawn, because not built: arrears (KL-101).
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -52,6 +53,7 @@ import {
   getRun,
   hold,
   markPaid,
+  payrollEmployees,
   release,
   releaseHeld,
   removeVariable,
@@ -69,6 +71,7 @@ import {
   type PayrollRunVariance,
 } from "./payroll-client";
 import { download } from "@/features/reports/reports-client";
+import { OpenRunDialog } from "./open-run";
 import {
   bankAdviceCsv,
   changePercent,
@@ -77,11 +80,14 @@ import {
   LINE_PROBLEM_WORDS,
   money,
   monthName,
+  employedIn,
+  fileStem,
   journalCsv,
   paidToLine,
   previousPeriod,
   registerCsv,
   reviewChecks,
+  runName,
   runSteps,
   shortMonth,
   signedMoney,
@@ -109,6 +115,11 @@ export function RunStatus({ status }: { status: PayrollRun["status"] }) {
   );
 }
 
+/** Marks an off-cycle run in lists (IMP-092). */
+export function OffCycleTag() {
+  return <span className="ml-2 rounded-md bg-ac-surface-2 px-1.5 py-0.5 text-[11px] font-semibold text-ac-fg-2">Off-cycle</span>;
+}
+
 type Tab = "review" | "employees" | "changes" | "statutory";
 
 export function PayrollRunPage({
@@ -129,6 +140,7 @@ export function PayrollRunPage({
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
+  const [offCycleOpen, setOffCycleOpen] = useState(false);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the payroll run" />;
   if (state.kind === "not_found") return <EmptyState title="This payroll run doesn't exist">It may belong to another company, or the link is wrong.</EmptyState>;
@@ -136,6 +148,9 @@ export function PayrollRunPage({
   const run = state.data;
   const open = run.status === "draft" || run.status === "computed";
   const editable = canManage && open;
+  const offCycle = run.kind === "off_cycle";
+  // "November 2026 payroll", or an off-cycle run's own name.
+  const title = offCycle ? (run.label ?? "Off-cycle run") : `${monthName(run.period)} payroll`;
 
   async function act(what: "compute" | "approve" | "paid") {
     setBusy(what);
@@ -154,7 +169,9 @@ export function PayrollRunPage({
       what === "compute"
         ? "Computed. Review the problems and changes before approval."
         : what === "approve"
-          ? "Approved. The month is locked."
+          ? offCycle
+            ? "Approved. The run is locked."
+            : "Approved. The month is locked."
           : "Marked paid. Employees can now see their payslips.",
     );
     reload();
@@ -177,7 +194,7 @@ export function PayrollRunPage({
     }
     try {
       const later = (r.data.sequence ?? 1) > 1;
-      const name = `payroll-bank-advice-${run.period}${later ? `-batch-${r.data.sequence}` : ""}.csv`;
+      const name = `payroll-bank-advice-${fileStem(run)}${later ? `-batch-${r.data.sequence}` : ""}.csv`;
       download(name, bankAdviceCsv(r.data));
       setNotice(`Bank advice${later ? ` batch ${r.data.sequence}` : ""} saved as ${name}: ${r.data.count} ${r.data.count === 1 ? "payment" : "payments"}, ${money(r.data.total)}, batch ${r.data.reference}.`);
     } catch {
@@ -203,7 +220,7 @@ export function PayrollRunPage({
       return;
     }
     try {
-      const name = `payroll-${what}-${run.period}.csv`;
+      const name = `payroll-${what}-${fileStem(run)}.csv`;
       download(name, what === "register" ? registerCsv(r.data) : journalCsv(r.data));
       setNotice(`${word} saved as ${name}.`);
     } catch {
@@ -238,13 +255,13 @@ export function PayrollRunPage({
         <div className="flex flex-wrap items-end gap-4">
           <div className="grid min-w-0 flex-[1_1_280px] gap-2">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-[24px] leading-8 font-semibold tracking-tight text-ac-fg">{monthName(run.period)} payroll</h1>
+              <h1 className="text-[24px] leading-8 font-semibold tracking-tight text-ac-fg">{title}</h1>
               <span
                 className={cn(
                   "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold",
                   open ? "bg-ac-info-soft text-ac-info" : "bg-ac-surface-2 text-ac-fg-2",
                 )}
-                title={open ? "Month open for changes" : "Month locked. Approved runs are not unlocked."}
+                title={open ? "Open for changes" : "Locked. Approved runs are not unlocked."}
               >
                 {open ? <LockKeyholeOpen aria-hidden="true" className="size-3.5" /> : <LockKeyhole aria-hidden="true" className="size-3.5" />}
                 {open ? "Open for changes" : "Locked"}
@@ -252,6 +269,7 @@ export function PayrollRunPage({
               <RunStatus status={run.status} />
             </div>
             <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-ac-muted">
+              {offCycle && <span>Off-cycle · {monthName(run.period)}</span>}
               <span className="inline-flex items-center gap-1.5">
                 <CalendarDays aria-hidden="true" className="size-3.5" />
                 Pay date {formatDate(run.payDate)}
@@ -265,6 +283,11 @@ export function PayrollRunPage({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            {canManage && (
+              <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => setOffCycleOpen(true)}>
+                Off-cycle
+              </button>
+            )}
             {(run.status === "approved" || run.status === "disbursed") && (
               <button
                 type="button"
@@ -341,7 +364,7 @@ export function PayrollRunPage({
             [
               ["review", "Review", checks.length || undefined],
               ["employees", "Employees", lineCount],
-              ["changes", "This month's changes", undefined],
+              ["changes", offCycle ? "One-time pay and holds" : "This month's changes", undefined],
               ["statutory", "Statutory", run.statutory.length || undefined],
             ] as const
           ).map(([id, label, n]) => (
@@ -385,6 +408,7 @@ export function PayrollRunPage({
             editable={editable}
             canRelease={canApprove && !open}
             period={run.period}
+            offCycle={offCycle}
             computed={run.status !== "draft"}
             lines={lines.kind === "ok" ? lines.data : []}
             onChanged={reload}
@@ -397,10 +421,10 @@ export function PayrollRunPage({
         <FormDialog
           open
           onOpenChange={(o) => !o && setConfirm(null)}
-          title={confirm === "approve" ? `Approve ${monthName(run.period)} payroll?` : `Mark ${monthName(run.period)} payroll paid?`}
+          title={confirm === "approve" ? `Approve ${title}?` : `Mark ${title} paid?`}
           description={
             confirm === "approve"
-              ? `Net pay of ${money(run.totals.net)} for ${run.totals.employees} employees. Approval locks the month: nothing in it can change afterwards.`
+              ? `Net pay of ${money(run.totals.net)} for ${run.totals.employees} employees. Approval locks the ${offCycle ? "run" : "month"}: nothing in it can change afterwards.`
               : "Do this once the bank has paid the salaries. Employees then see their payslips."
           }
           submitLabel={confirm === "approve" ? "Approve and lock" : "Mark paid"}
@@ -410,6 +434,7 @@ export function PayrollRunPage({
           {null}
         </FormDialog>
       )}
+      {offCycleOpen && <OpenRunDialog api={api} offCycle suggested={run.period} onClose={() => setOffCycleOpen(false)} />}
     </div>
   );
 }
@@ -791,6 +816,7 @@ function Changes({
   editable,
   canRelease,
   period,
+  offCycle,
   computed,
   lines,
   onChanged,
@@ -801,6 +827,8 @@ function Changes({
   /** An approver on a locked run: held salaries can be released for payment (IMP-090). */
   canRelease: boolean;
   period: string;
+  /** An off-cycle run (IMP-092): one-time pay and holds only, people from the payroll employee list. */
+  offCycle: boolean;
   /** Computed since its last change, so it can be compared with the month before (IMP-091). */
   computed: boolean;
   lines: PayrollRunLine[];
@@ -814,13 +842,20 @@ function Changes({
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
-  const people = useMemo(
-    () =>
-      [...lines]
-        .sort((a, b) => a.employee.name.localeCompare(b.employee.name))
-        .map((l) => ({ value: l.employee.id, label: `${l.employee.name} · ${l.employee.code}` })),
-    [lines],
+  // An off-cycle run has no lines until someone is paid in it, so its people come from the
+  // payroll employee list (audited), filtered to those employed in the month.
+  const [staff] = useLoad(
+    () => (offCycle ? payrollEmployees(api) : Promise.resolve({ kind: "ok" as const, data: [] })),
+    [api, offCycle],
   );
+  const people = useMemo(() => {
+    const from = offCycle
+      ? staff.kind === "ok"
+        ? staff.data.filter((e) => employedIn(period, e.joiningDate, e.exitDate ?? null)).map((e) => ({ id: e.id, name: e.name, code: e.code }))
+        : []
+      : lines.map((l) => l.employee);
+    return [...from].sort((a, b) => a.name.localeCompare(b.name)).map((p) => ({ value: p.id, label: `${p.name} · ${p.code}` }));
+  }, [offCycle, staff, period, lines]);
 
   if (state.kind === "loading") return <LoadingRows label="Loading this month's changes" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -848,7 +883,7 @@ function Changes({
           {(
             [
               ["variable", "One-time pay"],
-              ["lop", "Loss of pay"],
+              ...(offCycle ? [] : [["lop", "Loss of pay"] as const]),
               ["holds", "On hold"],
             ] as const
           ).map(([id, label]) => (
@@ -856,9 +891,11 @@ function Changes({
               {label} <span className="tabular-nums">{counts[id]}</span>
             </button>
           ))}
-          <button type="button" aria-pressed={view === "variance"} onClick={() => setView("variance")} className={pillClass(view === "variance")}>
-            Variance vs {shortMonth(previousPeriod(period)).slice(0, 3)}
-          </button>
+          {!offCycle && (
+            <button type="button" aria-pressed={view === "variance"} onClick={() => setView("variance")} className={pillClass(view === "variance")}>
+              Variance vs {shortMonth(previousPeriod(period)).slice(0, 3)}
+            </button>
+          )}
         </div>
         {editable && view !== "variance" && (
           <button type="button" className={primaryClass} onClick={() => setAdding(true)} disabled={people.length === 0}>
@@ -867,12 +904,25 @@ function Changes({
         )}
       </div>
       {view === "variance" && <Variance api={api} runId={runId} period={period} computed={computed} />}
-      {editable && view !== "variance" && people.length === 0 && <p className="text-[12.5px] text-ac-muted">Compute the run once to list its employees, then record changes.</p>}
+      {editable && view !== "variance" && people.length === 0 && (
+        <p className="text-[12.5px] text-ac-muted">
+          {!offCycle
+            ? "Compute the run once to list its employees, then record changes."
+            : staff.kind === "forbidden"
+              ? "Choosing people for an off-cycle run needs access to employee salaries. Ask your organisation administrator."
+              : staff.kind === "loading"
+                ? "Loading employees…"
+                : staff.kind === "ok"
+                  ? "No one was employed in this month."
+                  : `Employees could not be loaded. ${failMessage(staff)}`
+          }
+        </p>
+      )}
       {!editable && view !== "variance" && (
         <p className="text-[12.5px] text-ac-muted">
           {canRelease
-            ? "This month is locked. A held salary can still be released: it is paid in the next bank advice batch."
-            : "This month is locked, or you can only view it."}
+            ? `This ${offCycle ? "run" : "month"} is locked. A held salary can still be released: it is paid in the next bank advice batch.`
+            : `This ${offCycle ? "run" : "month"} is locked, or you can only view it.`}
         </p>
       )}
       {problem && <ErrorState message={problem} />}
@@ -884,7 +934,9 @@ function Changes({
 
       {view === "variable" &&
         (inputs.variable.length === 0 ? (
-          <EmptyState title="No one-time pay this month">Bonuses, incentives or one-time deductions. They are not prorated.</EmptyState>
+          <EmptyState title={offCycle ? "No one-time pay yet" : "No one-time pay this month"}>
+            {offCycle ? "Add the bonus or correction for each person paid in this run." : "Bonuses, incentives or one-time deductions. They are not prorated."}
+          </EmptyState>
         ) : (
           <InputTable
             head={["Employee", "Component", "Amount", "Note"]}

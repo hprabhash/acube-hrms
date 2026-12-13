@@ -194,4 +194,42 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(km).toContainText("Gross earnings₹1,00,000");
   await expect(km).toContainText("Employee provident fund₹3,000");
   await expect(km).toContainText("EPS₹2,083");
+
+  // An off-cycle run (IMP-092), opened from the run's header: a one-time ₹20,000 for Kavin,
+  // with no loss of pay and no comparison; approved by the checker, paid, then a payslip of
+  // its own name. Its TDS is not asserted: it depends on the run month's projection.
+  await pay.goto(runUrl);
+  await main.getByRole("button", { name: "Off-cycle", exact: true }).click({ timeout: 15_000 });
+  const oc = pay.getByRole("dialog", { name: "Open an off-cycle run" });
+  await oc.getByLabel("Name", { exact: true }).fill("Festival bonus");
+  await oc.getByRole("button", { name: "Open run" }).click();
+  await expect(main.getByRole("heading", { level: 1, name: "Festival bonus" })).toBeVisible({ timeout: 15_000 });
+  const ocUrl = pay.url();
+  await main.getByRole("tab", { name: /One-time pay and holds/ }).click();
+  await expect(main.getByRole("button", { name: /^Loss of pay/ })).toHaveCount(0);
+  await main.getByRole("button", { name: "Add one-time pay" }).click();
+  const v = pay.getByRole("dialog", { name: "Add one-time pay" });
+  const kavinOption = (await v.getByRole("option", { name: /^Kavin K/ }).textContent()) ?? "";
+  await v.getByLabel("Employee").selectOption({ label: kavinOption });
+  await v.getByLabel("Component").selectOption({ label: "Special allowance (earning)" });
+  await v.getByLabel("Amount (₹)").fill("20000");
+  await v.getByRole("button", { name: "Save" }).click();
+  await expect(v).toBeHidden();
+  await main.getByRole("button", { name: "Compute" }).click();
+  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("region", { name: "Run totals" })).toContainText("₹20,000");
+  await chk.goto(ocUrl);
+  await cm.getByRole("button", { name: /Approve and lock/ }).click({ timeout: 15_000 });
+  await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
+  await expect(cm.getByText("Approved. The run is locked.")).toBeVisible();
+  await pay.reload();
+  await main.getByRole("button", { name: "Mark paid" }).click({ timeout: 15_000 });
+  await pay.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
+  await expect(main.getByText("Marked paid. Employees can now see their payslips.")).toBeVisible();
+  await pay.goto("/payroll");
+  await expect(main.getByRole("link", { name: /^Festival bonus · / })).toBeVisible({ timeout: 15_000 });
+  await kavin.goto("/me/payroll");
+  await km.getByRole("region", { name: "All payslips" }).getByRole("link", { name: /^Festival bonus · / }).click({ timeout: 15_000 });
+  await expect(km.getByRole("heading", { name: /^Payslip: Festival bonus · / })).toBeVisible({ timeout: 15_000 });
+  await expect(km).toContainText("Gross earnings₹20,000");
 });

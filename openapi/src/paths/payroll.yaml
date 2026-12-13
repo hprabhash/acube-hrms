@@ -529,6 +529,8 @@ me-salary:
 _people: &people { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
 _run: &run
   id: 00000000-0000-7000-8000-000000000f50
+  kind: regular
+  label: null
   period: "2026-11"
   payDate: "2026-11-30"
   status: computed
@@ -615,7 +617,9 @@ runs:
     tags: [Payroll]
     summary: Open a month's payroll run
     description: >-
-      Opens the month as a draft. One run a month (409 run_exists). The pay date is in the month
+      Opens the month as a draft. One monthly (regular) run a month (409 run_exists). An
+      off-cycle run (kind off_cycle, IMP-092) pays one-time amounts outside it, any number a
+      month, and needs a label (422 /label; a monthly run has none). The pay date is in the month
       or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
     security: *unsafe
     x-acube-authorization: *runsManage
@@ -811,6 +815,7 @@ run-lop:
     description: >-
       Sets the employee's loss-of-pay days for the month, in half days, at most the days they
       were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
+      Loss of pay belongs to the monthly run (409 off_cycle_input in an off-cycle run).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
@@ -958,6 +963,9 @@ run-compute:
       Computes every employee employed in the month from their salary in force on their last
       day employed in it, the inputs and the statutory rules in force; replaces earlier lines.
       Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings).
+      An off-cycle run computes only the people with one-time pay in it (409 no_inputs when there
+      is none): its earnings, EPF on them, no ESI, PT or LWF, and TDS at the margin of the tax
+      year's projection, which counts every approved run of the year to this month (IMP-092).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
@@ -1075,7 +1083,8 @@ run-variance:
     description: >-
       The change in gross against the approved or paid run of the month before, split into
       joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the
-      change. A draft run is not compared (409 not_computed). Reading it is audited under its
+      change. A draft run is not compared (409 not_computed), nor an off-cycle run (409
+      not_regular): monthly runs are compared with monthly runs. Reading it is audited under its
       own action: a small group can be one person's pay.
     x-acube-authorization: *runsView
     x-acube-rate-limit: standard-read
@@ -1158,6 +1167,8 @@ run-bank-advice:
 # ---- Payslips (PAY-008; IMP-080) ----
 _payslip: &payslip
   lineId: 00000000-0000-7000-8000-000000000f60
+  kind: regular
+  label: null
   period: "2026-11"
   payDate: "2026-11-30"
   employee: *people
@@ -1198,7 +1209,7 @@ me-payslips:
               $ref: "../components/payroll.yaml#/PayslipList"
             example:
               data:
-                - { lineId: 00000000-0000-7000-8000-000000000f60, period: "2026-11", payDate: "2026-11-30", gross: "100000.00", deductions: "15200.00", net: "84800.00", tds: "12000.00", held: false }
+                - { lineId: 00000000-0000-7000-8000-000000000f60, kind: regular, label: null, period: "2026-11", payDate: "2026-11-30", gross: "100000.00", deductions: "15200.00", net: "84800.00", tds: "12000.00", held: false }
       "409": *r409
 
 me-payslip:

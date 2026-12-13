@@ -2143,7 +2143,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Open a month's payroll run
-         * @description Opens the month as a draft. One run a month (409 run_exists). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
+         * @description Opens the month as a draft. One monthly (regular) run a month (409 run_exists). An off-cycle run (kind off_cycle, IMP-092) pays one-time amounts outside it, any number a month, and needs a label (422 /label; a monthly run has none). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
          */
         readonly post: operations["createPayrollRun"];
         readonly delete?: never;
@@ -2231,7 +2231,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Compute a payroll run
-         * @description Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings).
+         * @description Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings). An off-cycle run computes only the people with one-time pay in it (409 no_inputs when there is none): its earnings, EPF on them, no ESI, PT or LWF, and TDS at the margin of the tax year's projection, which counts every approved run of the year to this month (IMP-092).
          */
         readonly post: operations["computePayrollRun"];
         readonly delete?: never;
@@ -2392,7 +2392,7 @@ export type paths = {
         readonly get?: never;
         /**
          * Set loss-of-pay days
-         * @description Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
+         * @description Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked). Loss of pay belongs to the monthly run (409 off_cycle_input in an off-cycle run).
          */
         readonly put: operations["setPayrollRunLossOfPay"];
         readonly post?: never;
@@ -2484,7 +2484,7 @@ export type paths = {
         };
         /**
          * Compare a payroll run with the month before
-         * @description The change in gross against the approved or paid run of the month before, split into joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the change. A draft run is not compared (409 not_computed). Reading it is audited under its own action: a small group can be one person's pay.
+         * @description The change in gross against the approved or paid run of the month before, split into joiners, salary revisions, one-time pay, paid days and leavers; the parts add up to the change. A draft run is not compared (409 not_computed), nor an off-cycle run (409 not_regular): monthly runs are compared with monthly runs. Reading it is audited under its own action: a small group can be one person's pay.
          */
         readonly get: operations["getPayrollRunVariance"];
         readonly put?: never;
@@ -4442,6 +4442,9 @@ export type components = {
             readonly disbursedBy: string | null;
             /** Format: uuid */
             readonly id: string;
+            readonly kind: components["schemas"]["PayrollRunKind"];
+            /** @description An off-cycle run's name, like "Diwali bonus"; null for the monthly run. */
+            readonly label: string | null;
             /** Format: date */
             readonly payDate: string;
             /** @description The month, like "2026-11". */
@@ -4452,6 +4455,9 @@ export type components = {
             readonly youComputed: boolean;
         };
         readonly PayrollRunCreate: {
+            readonly kind?: components["schemas"]["PayrollRunKind"];
+            /** @description Required for an off-cycle run; not given for the monthly run. */
+            readonly label?: string;
             /**
              * Format: date
              * @description In the month or the next.
@@ -4478,6 +4484,11 @@ export type components = {
             readonly lossOfPay: readonly components["schemas"]["LossOfPay"][];
             readonly variable: readonly components["schemas"]["VariablePay"][];
         };
+        /**
+         * @description regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+         * @enum {string}
+         */
+        readonly PayrollRunKind: "regular" | "off_cycle";
         readonly PayrollRunLine: {
             readonly branch: string | null;
             readonly deductions: components["schemas"]["Rupees"];
@@ -4599,6 +4610,9 @@ export type components = {
             readonly gross: components["schemas"]["Rupees"];
             readonly held: boolean;
             readonly items: readonly components["schemas"]["PayslipItem"][];
+            readonly kind: components["schemas"]["PayrollRunKind"];
+            /** @description The off-cycle run's name; null for the monthly payslip. */
+            readonly label: string | null;
             /** Format: uuid */
             readonly lineId: string;
             readonly lopDays: number;
@@ -4633,6 +4647,9 @@ export type components = {
             readonly gross: components["schemas"]["Rupees"];
             /** @description The salary was computed and taxed but held, not paid to the bank. */
             readonly held: boolean;
+            readonly kind: components["schemas"]["PayrollRunKind"];
+            /** @description The off-cycle run's name; null for the monthly payslip. */
+            readonly label: string | null;
             /** Format: uuid */
             readonly lineId: string;
             readonly net: components["schemas"]["SignedRupees"];
@@ -10679,6 +10696,8 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "lineId": "00000000-0000-7000-8000-000000000f60",
+                     *           "kind": "regular",
+                     *           "label": null,
                      *           "period": "2026-11",
                      *           "payDate": "2026-11-30",
                      *           "gross": "100000.00",
@@ -10720,6 +10739,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "lineId": "00000000-0000-7000-8000-000000000f60",
+                     *       "kind": "regular",
+                     *       "label": null,
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
                      *       "employee": {
@@ -11955,6 +11976,8 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-000000000f50",
+                     *           "kind": "regular",
+                     *           "label": null,
                      *           "period": "2026-11",
                      *           "payDate": "2026-11-30",
                      *           "status": "computed",
@@ -12023,6 +12046,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
                      *       "status": "computed",
@@ -12113,6 +12138,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
                      *       "status": "computed",
@@ -12202,6 +12229,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
                      *       "status": "computed",
@@ -12347,6 +12376,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
                      *       "status": "computed",
@@ -12437,6 +12468,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
                      *       "period": "2026-11",
                      *       "payDate": "2026-11-30",
                      *       "status": "computed",
@@ -13021,6 +13054,8 @@ export interface operations {
                      * @example {
                      *       "run": {
                      *         "id": "00000000-0000-7000-8000-000000000f50",
+                     *         "kind": "regular",
+                     *         "label": null,
                      *         "period": "2026-11",
                      *         "payDate": "2026-11-30",
                      *         "status": "approved",

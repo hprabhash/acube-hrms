@@ -1,0 +1,128 @@
+package payrun
+
+// Off-cycle runs (PAY-005, IMP-092): one-time pay outside the monthly run, such as a bonus or
+// a correction. Provisional defaults (owner decision 2026-12-13, "for decisions go with
+// defaults please"):
+//   - Gross is the one-time earnings, unprorated; one-time deductions are deducted.
+//   - EPF is charged on the earnings whose component is PF wages, at the monthly rules; the
+//     Code on Wages add-back of excluded pay is not applied to one-time pay.
+//   - ESI, professional tax and LWF are not charged.
+//   - TDS is the tax on the extra income at the margin: tax on (projection + taxable
+//     earnings) less tax on the projection, never below zero. The projection is the year's
+//     projected taxable income from the employee's latest monthly line, or what approved runs
+//     paid so far when there is none.
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+)
+
+// ComputeOffCycle works out one employee's one-time pay in an off-cycle run for the month
+// starting on period. projection is 0 when the employee has no monthly line to project from.
+func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Employee, projection Paise) (Line, error) {
+	if period.Day() != 1 {
+		return Line{}, fmt.Errorf("%w: the period starts on the first of a month", ErrInput)
+	}
+	if len(e.Variable) == 0 {
+		return Line{}, fmt.Errorf("%w: employee %s has no one-time pay in the run", ErrInput, e.ID)
+	}
+	if e.LOPTenths != 0 {
+		return Line{}, fmt.Errorf("%w: loss of pay belongs to the monthly run", ErrInput)
+	}
+	l := Line{EmployeeID: e.ID}
+	switch s.Basis {
+	case Fixed26:
+		l.PeriodDays = 26
+	case Fixed30:
+		l.PeriodDays = 30
+	case Calendar, "":
+		l.PeriodDays = days(period, lastDay(period))
+	default:
+		return Line{}, fmt.Errorf("%w: unknown basis %q", ErrInput, s.Basis)
+	}
+	l.PaidTenths = int64(l.PeriodDays) * 10
+	if e.Held {
+		l.Flags = append(l.Flags, FlagHeld)
+	}
+
+	var wages, deductions Paise
+	for _, p := range e.Variable {
+		l.Items = append(l.Items, Item{ComponentID: p.ID, Code: p.Code, Name: p.Name, Kind: p.Kind, Amount: p.Amount})
+		if p.Kind == Deduction {
+			deductions += p.Amount
+			continue
+		}
+		l.Gross += p.Amount
+		l.VariableEarnings += p.Amount
+		if p.Taxable {
+			l.Taxable += p.Amount
+		}
+		if p.Class == ClassWages {
+			wages += p.Amount
+		}
+	}
+	statutoryItem := func(code, name string, amount Paise) {
+		if amount > 0 {
+			l.Items = append(l.Items, Item{Code: code, Name: name, Kind: Deduction, Amount: amount})
+			deductions += amount
+		}
+	}
+	if s.PF && wages > 0 {
+		pf, err := rules.PF(wages, lastDay(period))
+		if err != nil {
+			return Line{}, err
+		}
+		l.PF = pf
+		statutoryItem("EPF", "Employee provident fund", pf.Employee)
+	}
+
+	if projection == 0 {
+		projection = e.YTD.Taxable
+	}
+	tax := func(gross Paise) (Paise, error) {
+		r, err := rules.AnnualTax(statutory.TaxInput{Regime: s.Regime, GrossSalary: gross,
+			Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)})
+		return r.Total, err
+	}
+	before, err := tax(projection)
+	if err != nil {
+		return Line{}, err
+	}
+	l.ProjectedTaxable = projection + l.Taxable
+	after, err := tax(l.ProjectedTaxable)
+	if err != nil {
+		return Line{}, err
+	}
+	l.TDS = max(0, after-before)
+	statutoryItem("TDS", "Income tax (TDS)", l.TDS)
+
+	l.Deductions = deductions
+	l.Net = l.Gross - deductions
+	switch {
+	case l.Net < 0:
+		l.Error = ErrNegativeNet
+	case !e.HasBank && !e.Held:
+		l.Error = ErrNoBank
+	}
+	return l, nil
+}
+
+// OffCycleProjection is the year's projected taxable income that an off-cycle payment is
+// taxed against at the margin: what approved runs paid this tax year (e.YTD.Taxable), plus
+// the regular taxable salary for each month still to be paid to March or the exit, the
+// period's own month included unless its monthly run is already approved (monthPaid).
+func OffCycleProjection(period time.Time, e Employee, monthPaid bool) Paise {
+	var regular Paise
+	for _, p := range e.Salary {
+		if p.Kind == Earning && p.Taxable {
+			regular += p.Amount
+		}
+	}
+	future, _ := projection(period, e.Exited)
+	if !monthPaid {
+		future++
+	}
+	return e.YTD.Taxable + regular*Paise(future)
+}

@@ -26,11 +26,11 @@ func (h *Handlers) ListMyPayslips(ctx context.Context, _ api.ListMyPayslipsReque
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT l.id, to_char(r.period, 'YYYY-MM'), r.pay_date, l.gross::text, l.deductions::text,
+		rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, l.gross::text, l.deductions::text,
 			l.net::text, l.tds::text, l.held
 			FROM payroll_run_lines l JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			WHERE l.employee_id = $1 AND r.status = 'disbursed' AND l.error IS DISTINCT FROM 'no_salary'
-			ORDER BY r.period DESC`, me)
+			ORDER BY r.period DESC, r.pay_date DESC, r.kind DESC`, me)
 		if err != nil {
 			return err
 		}
@@ -38,10 +38,11 @@ func (h *Handlers) ListMyPayslips(ctx context.Context, _ api.ListMyPayslipsReque
 		for rows.Next() {
 			var p api.PayslipSummary
 			var pay time.Time
-			if err := rows.Scan(&p.LineId, &p.Period, &pay, &p.Gross, &p.Deductions, &p.Net, &p.Tds, &p.Held); err != nil {
+			var kind string
+			if err := rows.Scan(&p.LineId, &kind, &p.Label, &p.Period, &pay, &p.Gross, &p.Deductions, &p.Net, &p.Tds, &p.Held); err != nil {
 				return err
 			}
-			p.PayDate = openapi_types.Date{Time: pay}
+			p.PayDate, p.Kind = openapi_types.Date{Time: pay}, api.PayrollRunKind(kind)
 			out.Data = append(out.Data, p)
 		}
 		return rows.Err()
@@ -60,8 +61,8 @@ func (h *Handlers) GetMyPayslip(ctx context.Context, req api.GetMyPayslipRequest
 			return err
 		}
 		var pay time.Time
-		var paid, lop string
-		rows, err := tx.Query(ctx, `SELECT l.id, to_char(r.period, 'YYYY-MM'), r.pay_date, e.id, e.employee_code, `+personName+`, br.name,
+		var paid, lop, kind string
+		rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, e.id, e.employee_code, `+personName+`, br.name,
 			l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.deductions::text, l.net::text, l.tds::text, l.held,
 			l.taxable::text, l.projected_taxable::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
 			l.esi_employer::text, l.lwf_employer::text
@@ -79,7 +80,7 @@ func (h *Handlers) GetMyPayslip(ctx context.Context, req api.GetMyPayslipRequest
 		found := false
 		for rows.Next() {
 			found = true
-			if err := rows.Scan(&out.LineId, &out.Period, &pay, &out.Employee.Id, &out.Employee.Code, &out.Employee.Name, &out.Branch,
+			if err := rows.Scan(&out.LineId, &kind, &out.Label, &out.Period, &pay, &out.Employee.Id, &out.Employee.Code, &out.Employee.Name, &out.Branch,
 				&out.PeriodDays, &paid, &lop, &out.Gross, &out.Deductions, &out.Net, &out.Tds, &out.Held, &out.Taxable,
 				&out.ProjectedTaxable, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf); err != nil {
 				rows.Close()
@@ -93,7 +94,7 @@ func (h *Handlers) GetMyPayslip(ctx context.Context, req api.GetMyPayslipRequest
 		if !found {
 			return module.NotFound()
 		}
-		out.PayDate = openapi_types.Date{Time: pay}
+		out.PayDate, out.Kind = openapi_types.Date{Time: pay}, api.PayrollRunKind(kind)
 		p, err := strconv.ParseFloat(paid, 32)
 		if err != nil {
 			return err
