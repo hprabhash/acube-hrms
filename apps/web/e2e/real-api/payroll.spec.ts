@@ -1,0 +1,120 @@
+import { expect, test, type Browser, type Page } from "@playwright/test";
+
+// Payroll end to end against the real API (PAY-002..008, IMP-086): the payroll person saves
+// the settings with provident fund on, adds Basic (PF wages) and a special allowance, builds a
+// structure (Basic 50% of CTC, the rest as the allowance) and records Kavin's salary; opens
+// this month's run and computes it. A separate checker approves and locks it; the payroll person marks it paid; Kavin then sees the payslip.
+// Each browser project works in its own company (apitest.SeedBrowser, seedBrowserPayroll).
+// Statutory values are provisional defaults; synthetic data only.
+const PASSWORD = "Correct-Horse-Battery-9";
+
+const company = (project: string) => (project.startsWith("desktop") ? "tenant-a.example" : "tenant-b.example");
+
+async function signIn(page: Page, identifier: string) {
+  await page.goto("/sign-in");
+  await page.getByLabel("Email or employee ID").fill(identifier);
+  await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/, { timeout: 15_000 });
+}
+
+async function as(browser: Browser, identifier: string) {
+  const page = await (await browser.newContext()).newPage();
+  await signIn(page, identifier);
+  return page;
+}
+
+async function addComponent(page: Page, code: string, name: string, pfWages: "wages" | "excluded") {
+  await page.getByRole("button", { name: "Add component" }).click();
+  const d = page.getByRole("dialog", { name: "Add a salary component" });
+  await d.getByLabel("Code", { exact: true }).fill(code);
+  await d.getByLabel("Name", { exact: true }).fill(name);
+  await d.getByLabel("PF wages").selectOption(pfWages);
+  await d.getByRole("button", { name: "Add component" }).click();
+  await expect(d).toBeHidden();
+  await expect(page.getByRole("table", { name: "Salary components" })).toContainText(name);
+}
+
+test("payroll is set up, run, approved by someone else, paid and read as a payslip", async ({ browser }, info) => {
+  test.setTimeout(240_000);
+  const domain = company(info.project.name);
+
+  // Settings: provident fund on; everything else stays at the provisional defaults.
+  const pay = await as(browser, `pay@${domain}`);
+  await pay.goto("/payroll/settings");
+  const main = pay.getByRole("main");
+  await expect(main.getByText(/nothing is saved yet/)).toBeVisible({ timeout: 15_000 });
+  await main.getByLabel("Deduct provident fund (EPF)").check();
+  await main.getByRole("button", { name: "Save settings" }).click();
+  await expect(main.getByRole("status")).toContainText("Settings saved");
+  await addComponent(pay, "BASIC", "Basic", "wages");
+  await addComponent(pay, "SPECIAL", "Special allowance", "excluded");
+
+  // A structure: Basic is half the CTC, the special allowance takes the rest.
+  await pay.goto("/payroll/salary");
+  await main.getByRole("button", { name: "New structure" }).click({ timeout: 15_000 });
+  const s = pay.getByRole("dialog", { name: "New salary structure" });
+  await s.getByLabel("Name", { exact: true }).fill("Standard staff");
+  await s.getByLabel("Component 1").selectOption({ label: "Basic" });
+  await s.getByLabel("Rule 1").selectOption("percent_ctc");
+  await s.getByLabel("Value 1").fill("50");
+  await s.getByRole("button", { name: "Add line" }).click();
+  await s.getByLabel("Component 2").selectOption({ label: "Special allowance" });
+  await s.getByLabel("Rule 2").selectOption("balance");
+  await s.getByRole("button", { name: "Save structure" }).click();
+  await expect(s).toBeHidden();
+  await expect(main.getByRole("table", { name: "Standard staff: components" })).toContainText("Special allowance");
+
+  // Kavin's salary: ₹12,00,000 a year from his joining date, so Basic (₹50,000 a month) is
+  // above the PF wage ceiling and the payslip shows the ceiling applied.
+  await main.getByRole("tab", { name: "Employees' salaries" }).click();
+  await main.getByRole("button", { name: "Revise the salary of Kavin K" }).click({ timeout: 15_000 });
+  const r = pay.getByRole("dialog", { name: "Salary revision for Kavin K" });
+  await r.getByLabel("Structure").selectOption({ label: "Standard staff" });
+  await r.getByLabel("Annual CTC (₹)").fill("1200000");
+  await r.getByLabel("Reason (shown in the audit log)").fill("Joining salary");
+  await r.getByRole("button", { name: "Save revision" }).click();
+  await expect(r).toBeHidden();
+  await expect(main.getByRole("table", { name: "Employees' salaries" }).getByRole("row", { name: /Kavin K/ })).toContainText("₹12,00,000");
+
+  // This month's run, opened and computed by the payroll person.
+  await pay.goto("/payroll");
+  await main.getByRole("button", { name: "Open a run" }).click({ timeout: 15_000 });
+  await pay.getByRole("dialog").getByRole("button", { name: "Open run" }).click();
+  await expect(pay).toHaveURL(/\/payroll\/runs\//, { timeout: 15_000 });
+  const runUrl = pay.url();
+  await main.getByRole("button", { name: "Compute" }).click({ timeout: 15_000 });
+  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("region", { name: "Run totals" })).toContainText("₹1,00,000");
+  // No approve button for the payroll person (who holds no approve code); the checker below
+  // sees it, so its absence here is about who is looking. (That the
+  // person who computed can never approve, even with it, is TestPayrollRunLifecycle's check.)
+  await expect(main.getByRole("button", { name: /Approve and lock/ })).toHaveCount(0);
+
+  // The checker approves and locks the month.
+  const chk = await as(browser, `chk@${domain}`);
+  await chk.goto(runUrl);
+  const cm = chk.getByRole("main");
+  await cm.getByRole("button", { name: /Approve and lock/ }).click({ timeout: 15_000 });
+  await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
+  await expect(cm.getByText("Approved. The month is locked.")).toBeVisible();
+
+  // The payroll person marks it paid.
+  await pay.reload();
+  await main.getByRole("button", { name: "Mark paid" }).click({ timeout: 15_000 });
+  await pay.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
+  await expect(main.getByText("Marked paid. Employees can now see their payslips.")).toBeVisible();
+
+  // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
+  // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000
+  // Basic; EPS at its ₹2,083 maximum. TDS is not asserted: it depends on the run month.
+  const kavin = await as(browser, `kavin@${domain}`);
+  await kavin.goto("/me/payroll");
+  const km = kavin.getByRole("main");
+  await km.getByRole("link", { name: "View payslip" }).click({ timeout: 15_000 });
+  await expect(km.getByRole("heading", { name: /^Payslip for / })).toBeVisible({ timeout: 15_000 });
+  await expect(km.getByRole("rowheader", { name: "Basic" })).toBeVisible();
+  await expect(km).toContainText("Gross earnings₹1,00,000");
+  await expect(km).toContainText("Employee provident fund₹3,000");
+  await expect(km).toContainText("EPS₹2,083");
+});

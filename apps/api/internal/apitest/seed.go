@@ -408,7 +408,32 @@ func SeedBrowser(e *Env) {
 		  VALUES ($1, $2, $3, 'Devi', 'D', $4, '2026-01-05', 'active') RETURNING id)
 		  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
 		  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, t.tenant, devi, t.code, t.holder, f+"2", f+"3", f+"4")
+		seedBrowserPayroll(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "901", 1))
 	}
+}
+
+// seedBrowserPayroll adds the payroll journey's people (IMP-086): a payroll person who sets
+// up payroll, records salaries and runs the month (no employee record, so nobody's own
+// salary is involved); a checker who approves, as maker-checker needs (X-35); and Kavin, an
+// employee with the Employee role and a primary bank account, whose payslip the journey
+// reads. Each has their own account, so the journey adds no sign-ins to the other journeys'
+// accounts. Kavin's account number is fictional and not encrypted (a placeholder ciphertext):
+// payroll reads only that a primary account exists, and pages show the last four digits.
+func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(e.User(tenant, at("pay"), "Pooja Payroll"), "payroll.settings.manage", "payroll.salary.manage",
+		"payroll.runs.view", "payroll.runs.manage")
+	e.Grant(e.User(tenant, at("chk"), "Charan Checker"), "payroll.runs.view", "payroll.runs.approve")
+	kavin := e.User(tenant, at("kavin"), "Kavin K")
+	e.GrantRoleKey(kavin, "employee")
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Kavin', 'K', $4, '2026-01-05', 'active') RETURNING id),
+	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x)
+	  INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
+	  SELECT $1, x.id, 'Kavin K', '\x00', '4321', 'HDFC0001234', true FROM x`,
+		tenant, kavin, code, at("kavin"), fixture+"2", fixture+"3", fixture+"4")
 }
 
 // accessAdmin gives a user a test role with the organisation administrator's and the users

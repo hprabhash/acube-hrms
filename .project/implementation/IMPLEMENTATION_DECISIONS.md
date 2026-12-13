@@ -1595,3 +1595,28 @@ The design's SystemPages.dc.html shows each state on one stage: a glow in the st
 5. **Dark theme.** The code badge's white text failed contrast on the dark theme's lighter tones; it now uses the card colour (white in light, dark in dark). This is an accessibility correction to the design (IMP-074 rule).
 
 Review: Codex could not run (CLAUDE_ENV_FILE set-up too long for the Windows shell). The fallback Claude review found nothing high. Fixed: the overclaiming copy (test first) and a stale comment. Checked, no change: unknown URLs make no API call without a session cookie. Kept: `role="alert"` on the 403, as before.
+
+## IMP-086: the payroll journey against the real API, 2026-12-13
+
+The baseline had no real-API payroll journey: the browser seed held no payroll people (KL-101). `seedBrowserPayroll` adds, in each fixture company:
+- Pooja Payroll (`pay@`), with settings, salary and run management but no approve code and no employee record;
+- Charan Checker (`chk@`), with run view and approve;
+- Kavin K (`kavin@`), an employee with the Employee role and a primary bank account. The account number is fictional and its ciphertext a placeholder, as in the Go run tests; payroll only needs a primary account to exist.
+
+`e2e/real-api/payroll.spec.ts` drives everything else through the pages:
+1. Settings with EPF on, then Basic (PF wages) and a special allowance.
+2. A structure (Basic 50% of CTC, the rest as the allowance) and Kavin's ₹12,00,000 salary, so his ₹50,000 Basic is above the PF wage ceiling.
+3. This month's run, opened and computed.
+4. Approval by the checker, then marking it paid.
+5. Kavin's payslip: ₹1,00,000 gross, ₹3,000 employee PF (12% of the ₹25,000 ceiling, not of Basic) and ₹2,083 EPS. TDS is not asserted, because it depends on the run month.
+
+The first expected PF figure (₹1,800) used the old ₹15,000 ceiling. The engine applied the documented provisional ₹25,000 ceiling (PAYROLL_STATUTORY_SOURCES.md §2), so the test was corrected, not the engine. The figures remain provisional; no compliance is claimed.
+
+`TestSeedDemo` now counts fifteen people in the directory (Kavin added).
+
+Review: Codex could not run (the CLAUDE_ENV_FILE set-up is too long for the Windows shell). The fallback Claude review approved with six low findings. Fixed:
+- At ₹25,000 Basic the PF line could not show the ceiling applied, so the salary is now ₹12,00,000.
+- Exact label matching.
+- Two comments now claim only what the test shows.
+
+Noted, no change: the mobile project uses the same table roles and passes; the totals check confirms gross only, and the payslip checks the rest.

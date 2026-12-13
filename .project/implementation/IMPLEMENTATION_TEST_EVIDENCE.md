@@ -866,3 +866,12 @@ P09 review fixes (CX-P09-3):
 | Browser, 6 projects | `pnpm exec playwright test e2e/system-pages.spec.ts` | RED on the old build (3 failed), then 18 passed after fixing the page title and the dark-theme badge contrast |
 | Whole web suite | `pnpm exec vitest run`; `tsc --noEmit`; `pnpm lint` | 502 passed; clean; clean |
 | Full mock browser suite after the NoAccess change | `pnpm exec playwright test --workers=2` | Not completed: stopped by the host for low memory. The pages that show NoAccess have their own no-access specs, not re-run since; to re-run |
+
+## Payroll journey and full re-runs (IMP-086), 2026-12-13
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Full mock browser suite (re-run outstanding from IMP-085) | `pnpm exec playwright test --workers=2` on a fresh build | 402 passed, 12 skipped |
+| Seed | `go test -tags integration -run TestSeedDemo$ ./internal/serve/` | failed at 14 people as expected (Kavin added), then ok with 15 |
+| Payroll journey, real API | `pnpm exec playwright test -c playwright.real-api.config.ts payroll.spec.ts` | first runs failed on the test's own locator and on a wrong expected PF figure (old ceiling); then 2 passed (tenant A desktop, tenant B mobile) |
+| All real-API journeys | `pnpm exec playwright test -c playwright.real-api.config.ts` | 44 passed |

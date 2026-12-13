@@ -94,3 +94,4 @@
 - Cross-tenant checks (IMP-083): one test covering assets, asset requests, leave, attendance, timesheets, projects, payroll and reports for SEC-001. No leak found.
 - Breakpoint run (IMP-084, NFR-002): every mock journey also runs at 768 and 1280 px, light and dark, through `playwright.breakpoints.config.ts`. 258 passed.
 - System pages (IMP-085, ADM-003): the 403 stage on every no-access page, a 404 inside the shell (HTTP 404) and outside it, and 500 pages that show only an error ID. Help-desk buttons and maintenance/offline states are left out until those exist.
+- Payroll journey (IMP-086): the real-API browser journey sets payroll up, runs and computes a month, has a second person approve it, marks it paid and reads the payslip. All 44 real-API journeys pass.
