@@ -1643,3 +1643,24 @@ Review (Claude fallback reviewer; Codex is still blocked by the CLAUDE_ENV_FILE 
 - **Success notice.** Accepted.
 - **One item query per line.** Recorded, not changed. At the intended company size this is a few hundred queries in one audited read. One batched query is the fix if a company outgrows it.
 - **View, manage or approve may read.** Recorded. `needRunRead` is the same check every run read uses, and a single line already shows the same figures. The register's own audit action and the sensitive flag set it apart.
+
+## IMP-088: the bank advice, built and parked, 2026-12-13
+
+PAY-011 asks for a bank advice and an accounting journal after approval. A failed export must say nothing was exported and offer retry, and a retried export must never produce a duplicate payment file.
+
+The bank advice was built test-first:
+- **Payments:** every line's net pay, except held salaries, into the employee's primary account.
+- **Who:** a run manager whose `employees.bank.view` covers everyone paid. The bank-account policies (00020) enforce that coverage. Otherwise the answer is 403 `bank_scope` and nothing is exported.
+- **Retries:** the first export records the batch (migration 00032: one advice per run, append-only payments written only in the advice's own transaction). A retry returns the same reference, accounts and amounts, even after an account changes.
+- **Audit:** every export is audited.
+- **Evidence:** the Go test, three mutants each caught by it, and `db/tests/60`, which failed before 00032.
+
+The contract check then refused it, correctly. The approved API conventions make `accountNumber` write-only, and bank accounts return only the last four digits (docs/api/README.md §2). Revealing masked identifiers is listed as waiting on BR-DATA-001. A bank file cannot work without full numbers. So the export would change an approved security rule, which this work may not do on its own authority.
+
+Decision: the work is kept on the local branch `parked/pay-011-bank-advice` (commit 5d72bd5), not merged into this branch. The rule and its check are unchanged. The question is Q-28, with a recommended answer:
+- allow full numbers in this one export, under the controls above;
+- keep `employees.bank.view` out of the default `payroll` role.
+
+When the owner decides, the branch needs only its contract check reconciled (an approved exception to the writeOnly rule, and `amount` renamed so the billing rule does not apply).
+
+The accounting journal of PAY-011 does not depend on this and is the next unit.
