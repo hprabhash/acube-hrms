@@ -1545,6 +1545,23 @@ Object.assign(LISTS, {
       { code: "TDS", dueBy: "2026-12-07", employees: 2, employeeShare: "31250.00", employerShare: "0.00", total: "31250.00" },
     ],
   },
+  // October, paid: locked, with the register to download (IMP-087).
+  [`/api/v1/payroll/runs/${id(1702)}`]: {
+    ...PAY_RUN,
+    id: id(1702),
+    period: "2026-10",
+    payDate: "2026-10-31",
+    status: "disbursed",
+    youComputed: false,
+    approvedAt: "2026-10-29T10:00:00Z",
+    approvedBy: "Charan Checker",
+    disbursedAt: "2026-10-31T06:00:00Z",
+    disbursedBy: "Pooja Payroll",
+    problems: [],
+    counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 },
+    statutory: [],
+  },
+  [`/api/v1/payroll/runs/${id(1702)}/lines`]: { data: [] },
   [`/api/v1/payroll/runs/${id(1701)}/lines`]: {
     data: PAY_PEOPLE.map((employee, i) => ({
       id: id(1710 + i),

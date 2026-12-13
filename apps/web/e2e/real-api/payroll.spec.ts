@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 // Payroll end to end against the real API (PAY-002..008, IMP-086): the payroll person saves
@@ -104,6 +105,16 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await main.getByRole("button", { name: "Mark paid" }).click({ timeout: 15_000 });
   await pay.getByRole("dialog").getByRole("button", { name: "Mark paid" }).click();
   await expect(main.getByText("Marked paid. Employees can now see their payslips.")).toBeVisible();
+
+  // The salary register (PAY-010): a CSV whose total row equals the run (one employee here).
+  const [file] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Register (CSV download)" }).click()]);
+  expect(file.suggestedFilename()).toMatch(/^payroll-register-\d{4}-\d{2}\.csv$/);
+  const csv = await readFile((await file.path()) ?? "", "utf8");
+  const rows = csv.replace(/^\uFEFF/, "").trimEnd().split("\r\n");
+  expect(rows[0]).toMatch(/^Employee code,Employee,Branch,Paid days,Loss-of-pay days,Basic,Special allowance,Gross earnings,/);
+  expect(rows[1]).toMatch(/^[A-Z]{3}-000901,Kavin K,.*,50000\.00,50000\.00,100000\.00,3000\.00,/);
+  expect(rows[2]).toMatch(/^Total \(1 employee\),,,,,50000\.00,50000\.00,100000\.00,3000\.00,/);
+  expect(rows).toHaveLength(3);
 
   // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
   // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000

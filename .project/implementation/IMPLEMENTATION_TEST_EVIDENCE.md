@@ -875,3 +875,25 @@ P09 review fixes (CX-P09-3):
 | Seed | `go test -tags integration -run TestSeedDemo$ ./internal/serve/` | failed at 14 people as expected (Kavin added), then ok with 15 |
 | Payroll journey, real API | `pnpm exec playwright test -c playwright.real-api.config.ts payroll.spec.ts` | first runs failed on the test's own locator and on a wrong expected PF figure (old ceiling); then 2 passed (tenant A desktop, tenant B mobile) |
 | All real-API journeys | `pnpm exec playwright test -c playwright.real-api.config.ts` | 44 passed |
+
+## Salary register (IMP-087, PAY-010), 2026-12-13
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, API | `go test -tags integration -run TestPayrollRegister$ ./internal/payroll/` before the handler | failed: 404 where 409 `not_approved` was expected |
+| GREEN, API | same, after migration 00031 and the handler (template rebuilt) | ok |
+| Mutations, API | gate on approval removed; `no_salary` lines kept | each failed the test (200 where 409; 3 lines for 2 employees), then restored |
+| Per-line sums on the real engine | `TestPayrollRegister` with one-time pay and 1.5 days' loss of pay | ok |
+| Payroll package | `go test -tags integration ./internal/payroll/...` | ok (4 packages) |
+| Cross-tenant | `go test -tags integration -run TestEveryModuleIsPerCompany$ ./internal/isolation/` (register added) | ok |
+| Database tests | `bash db/scripts/test.sh` | `16_audit_events.sql` failed on the new action as expected; after the list was updated, all passed |
+| Contract, codegen, audit names | `check.sh`, `check-go-codegen.sh`, `check-audit-actions.mjs` | PASS (183 operations) |
+| RED, web | `vitest run features/payroll/register.test.tsx` | 5 of 6 failed (no `registerCsv`, no button); after review, 3 more RED (per-line sums, repeated earning, saved notice) |
+| Mutation, web | totals guard removed | 2 tests failed, then restored |
+| Web unit suite | `pnpm exec vitest run` | 49 files, 510 tests passed (508 before the review fixes) |
+| Types and lint | `tsc --noEmit`, `pnpm lint` | clean |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts` | 18 passed (paid run with Register, 6 projects) |
+| Payroll journey, real API | `playwright test -c playwright.real-api.config.ts payroll.spec.ts` | 2 passed; the downloaded CSV is read and its total row checked |
+| Full mock browser suite | `playwright test --workers=2` | 408 passed, 12 skipped |
+| Review | Claude fallback reviewer (Codex blocked) | approved; findings assessed in IMPLEMENTATION_DECISIONS.md |
+

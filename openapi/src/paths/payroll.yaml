@@ -988,6 +988,40 @@ run-disburse:
             example: *runDetail
       "404": *r404
       "409": *r409
+run-register:
+  parameters:
+    - *runId
+  get:
+    operationId: getPayrollRegister
+    tags: [Payroll]
+    summary: The salary register of a payroll run
+    description: >-
+      Every employee's line with each earning and deduction and the employer's contributions,
+      for an approved or paid run only (409 not_approved): before approval the figures can
+      still change. Reading it is audited under its own action.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.register_viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The register.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRegister"
+            example:
+              run:
+                <<: *run
+                status: approved
+                youComputed: false
+                approvedAt: "2026-11-28T09:00:00Z"
+                approvedBy: Checker
+              lines: [*runLineDetail]
+      "404": *r404
+      "409": *r409
 # ---- Payslips (PAY-008; IMP-080) ----
 _payslip: &payslip
   lineId: 00000000-0000-7000-8000-000000000f60

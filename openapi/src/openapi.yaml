@@ -277,6 +277,8 @@ paths:
     $ref: paths/payroll.yaml#/run-approve
   /payroll/runs/{runId}/disburse:
     $ref: paths/payroll.yaml#/run-disburse
+  /payroll/runs/{runId}/register:
+    $ref: paths/payroll.yaml#/run-register
   /employees/{employeeId}/salaries:
     $ref: paths/payroll.yaml#/employee-salaries
   /me/salary:

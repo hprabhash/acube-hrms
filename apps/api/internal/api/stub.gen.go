@@ -544,6 +544,10 @@ func (Unserved) SetPayrollRunLossOfPay(context.Context, SetPayrollRunLossOfPayRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayrollRegister(context.Context, GetPayrollRegisterRequestObject) (GetPayrollRegisterResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AddPayrollRunVariable(context.Context, AddPayrollRunVariableRequestObject) (AddPayrollRunVariableResponseObject, error) {
 	return nil, ErrNotImplemented
 }

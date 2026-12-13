@@ -1620,3 +1620,26 @@ Review: Codex could not run (the CLAUDE_ENV_FILE set-up is too long for the Wind
 - Two comments now claim only what the test shows.
 
 Noted, no change: the mobile project uses the same table roles and passes; the totals check confirms gross only, and the payslip checks the rest.
+
+## IMP-087: the salary register, 2026-12-13
+
+PAY-010 asks for payroll reports that match the run's totals. The salary register comes first, because the run page's design already has a Register action. The other reports (structure, tax declarations summary, year to date, gratuity liability) wait: declarations are not built, and gratuity needs BR-GRT-001.
+
+1. **API.** `GET /payroll/runs/{runId}/register` returns the run and every line in full: days, items, the employee's deductions, net pay, the hold, and the employer's six contributions. It is the same shape as one line's detail, so no new computation exists.
+   - It needs `payroll.runs.view`, like a single line. Tenant isolation comes from RLS. An unknown run, or another company's, is a 404.
+   - It is ready only once the run is approved or paid (409 `not_approved`). Before that the figures can still change, and the run page already shows them.
+   - Employees left out for want of a salary (`no_salary`) are not listed, because they are not paid and the run's totals do not count them. So the register's lines are the run's lines.
+2. **Audit.** Reading everyone's pay at once is audited as `payroll_run.register_viewed`, not as a plain run view (migration 00031). The contract marks the operation sensitive.
+3. **CSV.** The Register button appears on approved and paid runs and downloads `payroll-register-YYYY-MM.csv`.
+   - It has a column per earning, in the order the earnings first appear, then the employee's deductions, net pay, a Held column and the employer's contributions.
+   - The total row adds each column in whole paise. If gross, deductions, net, employer contributions or the head count differ from the run's totals, no file is saved and the page says so. A wrong register is never produced.
+   - Cells go through the reports' `csvField`, so a name that looks like a formula is defused.
+4. **Design.** The export's Register is a link to a payroll reports page. Here it is a download button in the run header, because a reports page for payroll does not exist yet. The look matches the design's ghost button with a download icon. Its accessible name says it is a CSV download.
+5. **Each line must add up too.** Before the totals, every line is checked: its earnings make its gross, and its deductions and net make it too. An earning that appears twice on a line is added into its one column. A saved file is announced ("Register saved as …").
+
+Review (Claude fallback reviewer; Codex is still blocked by the CLAUDE_ENV_FILE start-up): approved with no blocking finding.
+- **Lines and totals.** It said no test builds an employee with no salary. That is wrong: `TestPayrollRegister` adds Nila, who has no salary, and asserts she is absent and that the count and sums equal the run's totals.
+- **Per-line reconciliation.** Accepted and added, test first (point 5). The Go test now also gives Asha one-time pay and a day and a half of loss of pay, and asserts both per-line sums on the real engine.
+- **Success notice.** Accepted.
+- **One item query per line.** Recorded, not changed. At the intended company size this is a few hundred queries in one audited read. One batched query is the fix if a company outgrows it.
+- **View, manage or approve may read.** Recorded. `needRunRead` is the same check every run read uses, and a single line already shows the same figures. The register's own audit action and the sensitive flag set it apart.

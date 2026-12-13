@@ -8,6 +8,7 @@ import { expectClean, signInAs } from "./checks";
 // component tests and the API's integration tests.
 const EVIDENCE = "../../.project/implementation/evidence/payroll";
 const RUN = "0190a0a0-0000-7000-8000-000000001701";
+const PAID_RUN = "0190a0a0-0000-7000-8000-000000001702";
 
 test("payroll runs and a run", async ({ page }, info) => {
   test.setTimeout(90_000);
@@ -45,6 +46,18 @@ test("payroll runs and a run", async ({ page }, info) => {
   await expect(main.getByRole("rowheader", { name: "Income tax deducted (TDS)" })).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-statutory.png`, fullPage: true });
+});
+
+test("a paid run offers its register", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto(`/payroll/runs/${PAID_RUN}`);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { name: "October 2026 payroll" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("button", { name: "Register (CSV download)" })).toBeVisible();
+  await expect(main.getByText("Locked", { exact: true })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-paid-run.png`, fullPage: true });
 });
 
 test("my payroll and a payslip", async ({ page }, info) => {

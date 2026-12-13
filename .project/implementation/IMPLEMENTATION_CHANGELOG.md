@@ -95,3 +95,4 @@
 - Breakpoint run (IMP-084, NFR-002): every mock journey also runs at 768 and 1280 px, light and dark, through `playwright.breakpoints.config.ts`. 258 passed.
 - System pages (IMP-085, ADM-003): the 403 stage on every no-access page, a 404 inside the shell (HTTP 404) and outside it, and 500 pages that show only an error ID. Help-desk buttons and maintenance/offline states are left out until those exist.
 - Payroll journey (IMP-086): the real-API browser journey sets payroll up, runs and computes a month, has a second person approve it, marks it paid and reads the payslip. All 44 real-API journeys pass.
+- Salary register (IMP-087, PAY-010): `GET /payroll/runs/{runId}/register` returns every line of an approved or paid run with its items and the employer's share, audited as `payroll_run.register_viewed` (migration 00031). The run page's Register button downloads it as CSV, with a column per earning and a total row that must equal the run's totals.

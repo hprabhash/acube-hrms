@@ -33,6 +33,8 @@ export const runLine = (api: ApiClient, runId: string, lineId: string) =>
 export const compute = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/compute", run(runId)));
 export const approve = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/approve", run(runId)));
 export const markPaid = (api: ApiClient, runId: string) => call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/disburse", run(runId)));
+export const runRegister = (api: ApiClient, runId: string) =>
+  call<Schemas["PayrollRegister"]>(() => api.GET("/payroll/runs/{runId}/register", run(runId)));
 
 // ---- This month's changes ----
 export const runInputs = (api: ApiClient, runId: string) => call<PayrollRunInputs>(() => api.GET("/payroll/runs/{runId}/inputs", run(runId)));

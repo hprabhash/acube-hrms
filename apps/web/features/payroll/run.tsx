@@ -2,8 +2,9 @@
 // One payroll run (PAY-005, WF-19; Payroll.dc.html): the month's header with its lock, the
 // six steps, the totals, and four tabs (Review, Employees, This month's changes, Statutory).
 // Compute, approve (maker-checker, X-35) and mark paid are the API's; this screen only asks.
-// Not drawn, because they are not built: the register, off-cycle runs, journal and bank
-// advice exports, arrears and variance against last month (KL-101).
+// The register downloads as CSV once the run is approved (PAY-010, IMP-087). Not drawn,
+// because they are not built: off-cycle runs, journal and bank advice exports, arrears and
+// variance against last month (KL-101).
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -12,6 +13,7 @@ import {
   CalendarDays,
   Check,
   CircleAlert,
+  Download,
   Landmark,
   LockKeyhole,
   LockKeyholeOpen,
@@ -54,18 +56,21 @@ import {
   runLine,
   runLines,
   runRefusal,
+  runRegister,
   setLossOfPay,
   type PayrollRun,
   type PayrollRunDetail,
   type PayrollRunInputs,
   type PayrollRunLine,
 } from "./payroll-client";
+import { download } from "@/features/reports/reports-client";
 import {
   days,
   FLAG_WORDS,
   LINE_PROBLEM_WORDS,
   money,
   monthName,
+  registerCsv,
   reviewChecks,
   runSteps,
   STATUS_WORDS,
@@ -108,7 +113,7 @@ export function PayrollRunPage({
   const [state, reload] = useLoad(() => getRun(api, runId), [api, runId]);
   const [lines, reloadLines] = useLoad(() => runLines(api, runId), [api, runId]);
   const [tab, setTab] = useState<Tab>("review");
-  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | null>(null);
+  const [busy, setBusy] = useState<"compute" | "approve" | "paid" | "register" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
@@ -142,6 +147,26 @@ export function PayrollRunPage({
     );
     reload();
     reloadLines();
+  }
+
+  async function saveRegister() {
+    setBusy("register");
+    setProblem(null);
+    setNotice(null);
+    const r = await runRegister(api, runId);
+    setBusy(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind !== "ok") {
+      setProblem(r.kind === "conflict" && r.code === "not_approved" ? "The register is ready once the run is approved." : refusal(r));
+      return;
+    }
+    try {
+      const name = `payroll-register-${run.period}.csv`;
+      download(name, registerCsv(r.data));
+      setNotice(`Register saved as ${name}.`);
+    } catch {
+      setProblem("The register's lines do not add up to the run's totals, so nothing was saved. Reload the page and try again; if it happens again, tell your administrator.");
+    }
   }
 
   const checks = reviewChecks(run);
@@ -194,6 +219,19 @@ export function PayrollRunPage({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            {(run.status === "approved" || run.status === "disbursed") && (
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={busy !== null}
+                aria-busy={busy === "register"}
+                aria-label="Register (CSV download)"
+                onClick={saveRegister}
+              >
+                <Download aria-hidden="true" className="size-4" />
+                Register
+              </button>
+            )}
             {canManage && open && (
               <button type="button" className={run.status === "draft" ? primaryClass : buttonClass} disabled={busy !== null} onClick={() => act("compute")}>
                 <Busy busy={busy === "compute"} label="Computing…">

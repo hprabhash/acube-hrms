@@ -2361,6 +2361,28 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/register": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * The salary register of a payroll run
+         * @description Every employee's line with each earning and deduction and the employer's contributions, for an approved or paid run only (409 not_approved): before approval the figures can still change. Reading it is audited under its own action.
+         */
+        readonly get: operations["getPayrollRegister"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs/{runId}/variable": {
         readonly parameters: {
             readonly query?: never;
@@ -4301,6 +4323,12 @@ export type components = {
         readonly PayrollEmployeeList: {
             /** @description Every employee of the company, by name. */
             readonly data: readonly components["schemas"]["PayrollEmployee"][];
+        };
+        /** @description The salary register of an approved or paid run (PAY-010, IMP-087). Lines are every employee in the run, so their totals are the run's totals; employees with no salary, who were left out of the run, are not listed. */
+        readonly PayrollRegister: {
+            /** @description By branch, then employee code. */
+            readonly lines: readonly components["schemas"]["PayrollRunLineDetail"][];
+            readonly run: components["schemas"]["PayrollRun"];
         };
         readonly PayrollRun: {
             /** Format: date-time */
@@ -12691,6 +12719,141 @@ export interface operations {
         readonly requestBody?: never;
         readonly responses: {
             readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollRegister: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The register. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "run": {
+                     *         "id": "00000000-0000-7000-8000-000000000f50",
+                     *         "period": "2026-11",
+                     *         "payDate": "2026-11-30",
+                     *         "status": "approved",
+                     *         "computedAt": "2026-11-27T06:30:00Z",
+                     *         "computedBy": "Payroll",
+                     *         "youComputed": false,
+                     *         "approvedAt": "2026-11-28T09:00:00Z",
+                     *         "approvedBy": "Checker",
+                     *         "disbursedAt": null,
+                     *         "disbursedBy": null,
+                     *         "totals": {
+                     *           "employees": 1,
+                     *           "gross": "100000.00",
+                     *           "deductions": "15200.00",
+                     *           "net": "84800.00",
+                     *           "employerContributions": "3125.00",
+                     *           "held": 0,
+                     *           "heldNet": "0.00"
+                     *         }
+                     *       },
+                     *       "lines": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-000000000f60",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "branch": "Head office A",
+                     *           "periodDays": 30,
+                     *           "paidDays": 30,
+                     *           "lopDays": 0,
+                     *           "gross": "100000.00",
+                     *           "epf": "3000.00",
+                     *           "esi": "0.00",
+                     *           "pt": "200.00",
+                     *           "lwf": "0.00",
+                     *           "tds": "12000.00",
+                     *           "otherDeductions": "0.00",
+                     *           "deductions": "15200.00",
+                     *           "net": "84800.00",
+                     *           "held": false,
+                     *           "flags": [],
+                     *           "problem": null,
+                     *           "items": [
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *               "code": "BASIC",
+                     *               "name": "Basic",
+                     *               "kind": "earning",
+                     *               "value": "40000.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *               "code": "HRA",
+                     *               "name": "House rent allowance",
+                     *               "kind": "earning",
+                     *               "value": "20000.00"
+                     *             },
+                     *             {
+                     *               "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *               "code": "SPECIAL",
+                     *               "name": "Special allowance",
+                     *               "kind": "earning",
+                     *               "value": "40000.00"
+                     *             },
+                     *             {
+                     *               "componentId": null,
+                     *               "code": "EPF",
+                     *               "name": "Employee provident fund",
+                     *               "kind": "deduction",
+                     *               "value": "3000.00"
+                     *             },
+                     *             {
+                     *               "componentId": null,
+                     *               "code": "PT",
+                     *               "name": "Professional tax",
+                     *               "kind": "deduction",
+                     *               "value": "200.00"
+                     *             },
+                     *             {
+                     *               "componentId": null,
+                     *               "code": "TDS",
+                     *               "name": "Income tax (TDS)",
+                     *               "kind": "deduction",
+                     *               "value": "12000.00"
+                     *             }
+                     *           ],
+                     *           "taxable": "100000.00",
+                     *           "projectedTaxable": "1200000.00",
+                     *           "employer": {
+                     *             "epf": "917.00",
+                     *             "eps": "2083.00",
+                     *             "edli": "125.00",
+                     *             "pfAdmin": "0.00",
+                     *             "esi": "0.00",
+                     *             "lwf": "0.00"
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRegister"];
+                };
+            };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];

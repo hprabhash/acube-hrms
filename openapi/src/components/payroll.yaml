@@ -575,6 +575,21 @@ PayrollRunLineDetail:
               $ref: "#/Rupees"
             lwf:
               $ref: "#/Rupees"
+PayrollRegister:
+  type: object
+  required: [run, lines]
+  description: >-
+    The salary register of an approved or paid run (PAY-010, IMP-087). Lines are every
+    employee in the run, so their totals are the run's totals; employees with no salary,
+    who were left out of the run, are not listed.
+  properties:
+    run:
+      $ref: "#/PayrollRun"
+    lines:
+      type: array
+      items:
+        $ref: "#/PayrollRunLineDetail"
+      description: By branch, then employee code.
 VariablePay:
   type: object
   required: [id, employee, component, value, note, createdAt]

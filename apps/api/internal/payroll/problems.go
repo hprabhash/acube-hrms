@@ -20,6 +20,7 @@ func (x problem) VisitCreatePayrollRunResponse(w http.ResponseWriter) error     
 func (x problem) VisitGetPayrollRunResponse(w http.ResponseWriter) error          { return x.Write(w) }
 func (x problem) VisitListPayrollRunLinesResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitGetPayrollRunLineResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetPayrollRegisterResponse(w http.ResponseWriter) error     { return x.Write(w) }
 func (x problem) VisitGetPayrollRunInputsResponse(w http.ResponseWriter) error    { return x.Write(w) }
 func (x problem) VisitAddPayrollRunVariableResponse(w http.ResponseWriter) error  { return x.Write(w) }
 func (x problem) VisitRemovePayrollRunVariableResponse(w http.ResponseWriter) error {
