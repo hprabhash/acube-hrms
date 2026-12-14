@@ -1,0 +1,44 @@
+# Session handoff (living record)
+
+Rewritten at the end of every unit and before any context limit, so a new session can resume from the repository alone. Earlier fixed handoffs (`HANDOFF_2026-12-12.md`) are kept as history. **Nothing here is a claim of production readiness or of legal or statutory compliance.**
+
+## 1. Where the work is
+
+- **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
+- **HEAD:** `853d9a5` (IMP-094, mid-month salary revisions), then this docs commit; check with `git log --oneline -5`.
+- **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
+
+## 2. How to resume
+
+1. Read `AGENTS.md`, `.project/PROJECT_STATUS.md` (master status and the map of records), this file, and `IMPLEMENTATION_PROGRESS.md` (newest entries at the end).
+2. Check `git status` and `git log --oneline -10` against section 1.
+3. Take the first item of section 4 and work it as a unit: specification in `IMPLEMENTATION_DECISIONS.md` first (IMP-nnn), defaults in `.project/BUSINESS_RULE_DECISIONS.md`, RED tests, implementation, all gates, Codex review, records, local commit.
+
+## 3. Gates (run one at a time; the machine has little memory)
+
+From PowerShell, Git Bash by full path: `& "C:\Program Files\Git\bin\bash.exe" -lc "cd /c/Users/acube/Projects/acube-hrms && …"`.
+
+| Gate | Command |
+| --- | --- |
+| Database | `bash db/scripts/test.sh` (`ACUBE_MIGRATE_TO=N` for the RED run), then `bash db/scripts/go-test-template.sh` after a migration |
+| Contract | `bash openapi/scripts/bundle.sh`, `go generate ./internal/api/` in `apps/api`, `bash openapi/scripts/check.sh` |
+| Go | `go test -tags integration -p 2 ./...` in `apps/api` (the whole suite, not one package) |
+| Web | in `apps/web`: `npx vitest run`, `npx tsc --noEmit -p .`, `npm run lint` |
+| Mock e2e | `npx playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` (or the module's specs) |
+| Real API | `npx playwright test -c playwright.real-api.config.ts` (44 journeys) |
+| Review | `Get-Content prompt.txt -Raw \| codex exec -s read-only -C <repo> -` (independent); otherwise a labelled Claude self-review |
+
+The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with every new `app` function. Do not drop `acube_test_go_*` databases.
+
+## 4. Next actions, in order
+
+1. **Loss of pay from attendance and leave** (PAY-005, KL-101): derive each person's loss-of-pay days from unpaid leave and absent days instead of entering them by hand, with the dates, so a month with a mid-month revision can charge loss of pay to the right part (IMP-094 spreads it for now).
+2. **PAN and s.206AA** (higher TDS without a PAN): needs a PAN field on the employee record; rate as versioned configuration with its source.
+3. **Women's professional-tax concession** where a state has one: needs a gender field; state tables are configuration.
+4. **Unlocking an approved run** (with audit and maker-checker), **payslip PDF**, **stale-run warning** (inputs changed since compute).
+5. **PAY-010 reports:** salary structures, year to date, tax declarations summary, gratuity liability.
+6. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
+
+## 5. Open owner decisions
+
+Every provisional default is a row in `.project/BUSINESS_RULE_DECISIONS.md` marked as a default under the owner's directive; each needs confirmation or correction by the owner or a CA before any compliance claim. Statutory figures and their sources: `PAYROLL_STATUTORY_SOURCES.md` and `STATUTORY_RESEARCH_2026-12-12.md`.

@@ -37,8 +37,8 @@ No compliance claim is made without evidence.
 | 10 | Leave | S10 | Implemented on provisional rules (IMP-066, KL-91); team leave for line managers as two lists, without the month calendar (IMP-073, KL-99) |
 | 11 | Timesheets (clients, Jira references, approval) | S12 | Implemented on provisional rules: weeks, entries, copy, submit, approval; deadlines, extra hours and Done % blocked (IMP-068, KL-94) |
 | 12 | Assets | S13 | Implemented on provisional rules: inventory, hand-over and acknowledgement, return, requests to IT; recovery, licences and maintenance blocked (IMP-069, KL-95) |
-| 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Not started. First research, with sources and open conflicts (EPF wage ceiling, PT tables, Income-tax Act 2025 sections), is in `STATUTORY_RESEARCH_2026-12-12.md`; waits for the owner to confirm the figures |
-| 14 | Salary structures, payroll runs, payslips, locking, revisions, statutory exports | S15 | Planned |
+| 13 | Statutory rules engine (PF, ESI, PT, LWF, TDS, bonus, gratuity), versioned | S15, S16 | Implemented for PF, ESI, PT, LWF and TDS as versioned provisional defaults with sources (package `statutory`, `PAYROLL_STATUTORY_SOURCES.md`); bonus and gratuity not yet; owner or CA confirmation pending |
+| 14 | Salary structures, payroll runs, payslips, locking, revisions, statutory exports | S15 | Implemented on provisional rules: components, structures, revisions, monthly and off-cycle runs, maker-checker approval, holds and releases, variance, arrears, mid-month revisions, register, journal, bank advice, payslips (IMP-078 to IMP-094). Open: loss of pay from attendance and leave, PAN and s.206AA, the women's PT concession, unlocking, payslip PDF, stale-run warning, PAY-010 reports (KL-101) |
 | 15 | Tax declarations | S16 | Planned |
 | 16 | Loans and advances | S17 | Planned |
 | 17 | Reimbursements, exits and final settlement | S18, S19 | Planned (scope as specified) |

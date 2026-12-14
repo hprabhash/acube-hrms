@@ -1,39 +1,37 @@
-# Project Status
+# Project Status (master)
 
-Updated on 2026-12-06.
+Updated on 2026-12-14. Living record: rewritten at the end of each unit. **No production deployment, legal sign-off or statutory compliance is claimed.**
 
-| Item                    | Status                                                                                                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Current phase           | 05 API-first OpenAPI                                                                                                                                                     |
-| Phase status            | Approved 2026-12-06. Committed and pushed on `api/openapi-contract`; not merged                                                                                          |
-| Next phase              | Not approved. Prompt 04 is merged into `develop` (`cdad490`); `master` unchanged                                                                                         |
-| Earlier gates           | 01 discovery; Gate 1 (Next.js 16.4.6); engineering foundation; Gate 2 requirements; 03 architecture (all ADRs accepted 2026-12-05); 04 database (merged into `develop`)  |
-| Product modules         | None started                                                                                                                                                             |
-| Approved decisions      | BR-ORG-001, BR-AUTH-001 to BR-AUTH-004, BR-SEC-001, BR-SCOPE-001, X-14, part of BR-HR-001 (format ATS-000001), ADR-001 to ADR-013, BR-PRJ-001, Prompt 05 scope decisions |
-| Approved business rules | None for HR, attendance, leave, payroll, tax or statutory matters                                                                                                        |
-| Repository              | Private GitHub remote `hprabhash/acube-hrms`; `master` at the Prompt 03 merge, `develop` at the Prompt 04 merge                                                          |
+## Where things stand
 
-## Prompt 05 deliverables (approved)
+| Item | Status |
+| --- | --- |
+| Mode | Autonomous product completion under the owner's directives of 2026-12-11 and 2026-12-14. No phase gates; defaults are recorded, never silent |
+| Branch | `security/threat-model`, local commits only. Push, merge, deploy, real data and real payroll need separate explicit permission |
+| Last unit | IMP-094, mid-month salary revisions (payroll gap 4) |
+| Next unit | Loss of pay from attendance and leave (see `implementation/SESSION_HANDOFF.md`, section 4) |
+| Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, salary register, journal, bank advice, payslips |
+| Not built | Tax declarations, loans and advances, reimbursements, exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, PAY-010 payroll reports; see `implementation/PRODUCT_COMPLETION_PLAN.md` |
+| Business rules | HR, attendance, leave, payroll and statutory rules are **provisional defaults** under the owner's directive, each a row in `BUSINESS_RULE_DECISIONS.md`, awaiting confirmation by the owner or a CA |
 
-- `openapi/`: contract source, canonical `openapi.yaml` (95 operations), lint configuration and check scripts
-- `packages/api-client`: generated types and `createApiClient()`
-- `docs/api/`: README, AUTHENTICATION, ERRORS, VERSIONING, EXAMPLES, TOOLING
+## Map of records
 
-## Prompt 03 deliverables
+The 2026-12-14 directive names records under `docs/project-status/`. Their equivalents already existed here, so they are kept rather than duplicated:
 
-- `docs/architecture/`: system overview, module boundaries, data flows, security boundaries, deployment topology
-- [ARCHITECTURE_BASELINE.md](ARCHITECTURE_BASELINE.md) and 13 decision records in [decisions/](decisions/README.md), all Proposed
-- Gate 2 requirements documents are in `docs/product/` and the `.project/` registers
-
-## Waiting on the project owner
-
-1. Hosting provider, region and budget (BR-INFRA-001) and the email account (mostly SES): owner will provide later
-2. The remaining foundation answers: Q-04 (prefix changes and legacy codes), Q-07 to Q-10 and Q-27 (hosting) in [ASSUMPTIONS_AND_OPEN_QUESTIONS.md](ASSUMPTIONS_AND_OPEN_QUESTIONS.md)
-3. The original employee handbook, any legacy API documents and a named CA or payroll specialist
-4. HR, delivery and IT policies for approvals, attendance, leave, timesheets and assets
+| Directive's record | Kept in |
+| --- | --- |
+| MASTER-PROJECT-STATUS | this file |
+| IMPLEMENTATION-TRACKER | `implementation/PRODUCT_COMPLETION_PLAN.md` (units) and `implementation/REQUIREMENTS_IMPLEMENTATION_MATRIX.csv` (per requirement: status, code, tests) |
+| NEXT-ACTIONS, SESSION-HANDOFF | `implementation/SESSION_HANDOFF.md` |
+| COMPLETED-WORK | `implementation/IMPLEMENTATION_PROGRESS.md` and `implementation/IMPLEMENTATION_CHANGELOG.md` |
+| BLOCKERS-AND-RISKS | `implementation/KNOWN_LIMITATIONS.md`, `RISK_REGISTER.md`, `ASSUMPTIONS_AND_OPEN_QUESTIONS.md` |
+| DECISION-REGISTER | `implementation/IMPLEMENTATION_DECISIONS.md` (IMP-nnn) and `BUSINESS_RULE_DECISIONS.md` (business rules and defaults) |
+| TEST-AND-QUALITY-STATUS | `implementation/IMPLEMENTATION_TEST_EVIDENCE.md`, `implementation/CODE_REVIEW_LOG.md`, `QUALITY_DASHBOARD.md` |
+| DESIGN-IMPLEMENTATION-STATUS | `implementation/DESIGN_2026-12-12_INVENTORY.md` |
+| INDIAN-HR-PAYROLL-RESEARCH | `implementation/PAYROLL_STATUTORY_SOURCES.md` and `implementation/STATUTORY_RESEARCH_2026-12-12.md` |
 
 ## Standing limits
 
-- Work on feature branches. At the end of each approved phase, merge into `develop` and `master` and push, as the owner directed on 2026-12-05.
-- Do not start the next phase without the project owner's approval.
-- Do not invent business, payroll, tax or statutory rules. Payroll stays blocked.
+- Never push, merge or deploy, touch production, send real communications or process real payroll without separate explicit permission.
+- Never invent HR, payroll, tax or statutory rules: each is a configurable, versioned, sourced default until the owner approves it.
+- Every data path enforces tenant isolation in the backend and the database.
