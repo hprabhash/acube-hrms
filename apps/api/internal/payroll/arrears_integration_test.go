@@ -63,37 +63,10 @@ func total(items map[string]int64) int64 {
 // effective date, is paid as arrears in the next monthly run computed: the difference for
 // each month already paid, prorated as that month was, never twice.
 func TestArrearsFromBackDatedRevisions(t *testing.T) {
-	e, pay, chk, fin, _, ids := runSetup(t, "1200000.00")
-	e.Exec(`INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
-		VALUES ($1, $2, 'Asha A', '\x00', '1234', 'HDFC0001234', true)`, apitest.TenantA, asha)
-	open := func(period, payDate string) string {
-		t.Helper()
-		return apitest.JSON[runDetail](t, e.Do(http.MethodPost, "/api/v1/payroll/runs", pay, map[string]any{"period": period, "payDate": payDate}), 201).ID
-	}
-	run := func(id string) string { return "/api/v1/payroll/runs/" + id }
-	compute := func(id string) {
-		t.Helper()
-		apitest.Status(t, e.Do(http.MethodPost, run(id)+"/compute", pay, nil), 200, "compute")
-	}
-	approve := func(id string) {
-		t.Helper()
-		apitest.Status(t, e.Do(http.MethodPost, run(id)+"/approve", chk, nil), 200, "approve")
-	}
-	ashaLine := func(id string) runLine {
-		t.Helper()
-		lines := apitest.JSON[list[runLine]](t, e.Do(http.MethodGet, run(id)+"/lines", fin, nil), 200).Data
-		return apitest.JSON[runLine](t, e.Do(http.MethodGet, run(id)+"/lines/"+findLine(t, lines, "ATS-000001").ID, fin, nil), 200)
-	}
-	arrears := func(id string) []runArrears {
-		t.Helper()
-		return apitest.JSON[struct{ Arrears []runArrears }](t, e.Do(http.MethodGet, run(id)+"/inputs", fin, nil), 200).Arrears
-	}
-	revise := func(from, ctc string) {
-		t.Helper()
-		apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/salaries", pay,
-			map[string]any{"effectiveFrom": from, "annualCtc": ctc, "structureId": ids["structure"], "reason": "Back-dated increment"}), 201, "revision")
-	}
-
+	k := newRunKit(t)
+	e, pay, chk, fin, ids := k.e, k.pay, k.chk, k.fin, k.ids
+	open, run, compute, approve, ashaLine, arrears := k.open, k.path, k.compute, k.approve, k.ashaLine, k.arrears
+	revise := func(from, ctc string) { k.revise(from, ctc) }
 	// September in full and half of October paid on the old salary, both approved.
 	sep := open("2026-09", "2026-09-30")
 	compute(sep)
@@ -190,6 +163,61 @@ func arrearsItems(l runLine) []string {
 		if i.Code == "ARREARS" {
 			out = append(out, i.Value)
 		}
+	}
+	return out
+}
+
+// runKit runs months for Asha (₹12,00,000 a year from April, with a bank account).
+type runKit struct {
+	t             *testing.T
+	e             *apitest.Env
+	pay, chk, fin apitest.Session
+	ids           map[string]string
+}
+
+func newRunKit(t *testing.T) *runKit {
+	e, pay, chk, fin, _, ids := runSetup(t, "1200000.00")
+	e.Exec(`INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
+		VALUES ($1, $2, 'Asha A', '\x00', '1234', 'HDFC0001234', true)`, apitest.TenantA, asha)
+	return &runKit{t: t, e: e, pay: pay, chk: chk, fin: fin, ids: ids}
+}
+
+func (k *runKit) path(id string) string { return "/api/v1/payroll/runs/" + id }
+
+func (k *runKit) open(period, payDate string) string {
+	k.t.Helper()
+	return apitest.JSON[runDetail](k.t, k.e.Do(http.MethodPost, "/api/v1/payroll/runs", k.pay, map[string]any{"period": period, "payDate": payDate}), 201).ID
+}
+
+func (k *runKit) compute(id string) {
+	k.t.Helper()
+	apitest.Status(k.t, k.e.Do(http.MethodPost, k.path(id)+"/compute", k.pay, nil), 200, "compute")
+}
+
+func (k *runKit) approve(id string) {
+	k.t.Helper()
+	apitest.Status(k.t, k.e.Do(http.MethodPost, k.path(id)+"/approve", k.chk, nil), 200, "approve")
+}
+
+func (k *runKit) ashaLine(id string) runLine {
+	k.t.Helper()
+	lines := apitest.JSON[list[runLine]](k.t, k.e.Do(http.MethodGet, k.path(id)+"/lines", k.fin, nil), 200).Data
+	return apitest.JSON[runLine](k.t, k.e.Do(http.MethodGet, k.path(id)+"/lines/"+findLine(k.t, lines, "ATS-000001").ID, k.fin, nil), 200)
+}
+
+func (k *runKit) arrears(id string) []runArrears {
+	k.t.Helper()
+	return apitest.JSON[struct{ Arrears []runArrears }](k.t, k.e.Do(http.MethodGet, k.path(id)+"/inputs", k.fin, nil), 200).Arrears
+}
+
+// revise records a revision for Asha and returns its monthly components by code, in paise.
+func (k *runKit) revise(from, ctc string) map[string]int64 {
+	k.t.Helper()
+	s := apitest.JSON[salary](k.t, k.e.Do(http.MethodPost, "/api/v1/employees/"+asha+"/salaries", k.pay,
+		map[string]any{"effectiveFrom": from, "annualCtc": ctc, "structureId": k.ids["structure"], "reason": "Revision"}), 201)
+	out := map[string]int64{}
+	for _, l := range s.Lines {
+		out[l.Code] = money(k.t, l.Monthly)
 	}
 	return out
 }

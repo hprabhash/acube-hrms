@@ -96,17 +96,21 @@ type YTD struct {
 
 // Employee is everything the month's computation needs about one person.
 type Employee struct {
-	ID        string
-	Joined    time.Time
-	Exited    *time.Time
-	Born      *time.Time
-	Salary    []Pay    // the revision in force on the last day employed in the period; nil if none
-	LOPTenths int64    // loss-of-pay days, in tenths of a day
-	Variable  []Pay    // one-time pay for the month
-	Arrears   []Arrear // arrears for earlier months, paid this month (IMP-093)
-	Held      bool
-	HasBank   bool
-	YTD       YTD
+	ID     string
+	Joined time.Time
+	Exited *time.Time
+	Born   *time.Time
+	Salary []Pay // the revision in force on the last day employed in the period; nil if none
+	// Earlier revisions in force in the period before Salary, oldest first, and the date Salary
+	// took effect; the month is paid in parts (IMP-094). Without them Salary pays the month.
+	Earlier    []Revision
+	SalaryFrom time.Time
+	LOPTenths  int64    // loss-of-pay days, in tenths of a day
+	Variable   []Pay    // one-time pay for the month
+	Arrears    []Arrear // arrears for earlier months, paid this month (IMP-093)
+	Held       bool
+	HasBank    bool
+	YTD        YTD
 }
 
 // Item is one earning or deduction on the payslip. Statutory deductions have no component.
@@ -125,9 +129,10 @@ type Line struct {
 	LOPTenths        int64
 	Items            []Item
 	Gross            Paise
-	MonthlyEarnings  Paise // the salary's full-month earnings, before proration
-	VariableEarnings Paise // the month's one-time earnings, in gross unprorated
-	ArrearsEarnings  Paise // arrears for earlier months, in gross (IMP-093)
+	MonthlyEarnings  Paise     // the salary's full-month earnings, before proration
+	VariableEarnings Paise     // the month's one-time earnings, in gross unprorated
+	ArrearsEarnings  Paise     // arrears for earlier months, in gross (IMP-093)
+	Segments         []Segment // the part each revision paid: Earlier's, then Salary's (IMP-094)
 	Taxable          Paise
 	ProjectedTaxable Paise
 	PF               statutory.PFResult
@@ -232,15 +237,24 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		}
 	}
 	for _, p := range e.Salary {
-		if p.Kind == Deduction {
-			return Line{}, fmt.Errorf("%w: salary line %s is a deduction", ErrInput, p.Code)
-		}
 		regular += p.Amount
 		l.MonthlyEarnings += p.Amount
 		if p.Taxable {
 			regularTaxable += p.Amount
 		}
-		add(p, prorate(p.Amount, l.PaidTenths, total))
+	}
+	revs := append(append([]Revision{}, e.Earlier...), Revision{From: e.SalaryFrom, Salary: e.Salary})
+	segs, err := split(revs, from, to, l.PaidTenths)
+	if err != nil {
+		return Line{}, err
+	}
+	l.Segments = segs
+	pays, err := partPay(parts(revs, segs), total)
+	if err != nil {
+		return Line{}, err
+	}
+	for _, p := range pays {
+		add(p, p.Amount)
 	}
 	for _, p := range e.Variable {
 		if p.Kind != Deduction {

@@ -110,5 +110,5 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 			it.add(lineID.String(), x, i+1)
 		}
 	}
-	return storeLines(ctx, tx, b, run, l, it, arrearArrays{})
+	return storeLines(ctx, tx, b, run, l, it, arrearArrays{}, partArrays{})
 }

@@ -3,10 +3,9 @@ package payrun
 // Arrears from back-dated salary revisions (PAY-005, IMP-093). Provisional defaults under the
 // owner's 2026-12-13 decision to go with recommended defaults (BUSINESS_RULE_DECISIONS.md,
 // "Arrears from back-dated revisions"):
-//   - A month already paid is owed the difference between each component of the revision now
-//     in force for it and the revision it was paid from, both prorated by that month's paid
-//     days as the run prorates (per component, to the rupee), less the arrears for that month
-//     already paid.
+//   - A month already paid is owed the difference between each component of the revisions now
+//     in force in it, split and prorated as the run splits a month (IMP-094), and what it was
+//     paid from, as its parts were recorded, less the arrears for that month already paid.
 //   - Only a difference above zero is paid; a back-dated decrease is never recovered here.
 //   - The taxable and PF-wage parts follow the components, kept between zero and the arrears.
 
@@ -23,9 +22,10 @@ type ArrearMonth struct {
 	Period     time.Time
 	PeriodDays int
 	PaidTenths int64
-	Paid       []Pay  // the revision the month was paid from; nil if it was paid without one
-	Due        []Pay  // the revision now in force for the month
-	Prior      Arrear // arrears for the month already paid in approved runs
+	From, To   time.Time  // the part of the month employed; zero for the whole month
+	Paid       []Part     // the parts the month was paid from; nil if it was paid without a salary
+	Due        []Revision // the revisions now in force in the month, oldest first
+	Prior      Arrear     // arrears for the month already paid in approved runs
 }
 
 // Arrear is what one earlier month is owed, with the parts that are taxable and PF wages.
@@ -43,16 +43,35 @@ func Arrears(months []ArrearMonth) ([]Arrear, error) {
 		if m.PeriodDays < 1 || m.PaidTenths < 0 || m.PaidTenths > total {
 			return nil, fmt.Errorf("%w: arrears for %s: paid days outside the period", ErrInput, m.Period.Format("2006-01"))
 		}
+		from, to := m.From, m.To
+		if from.IsZero() {
+			from = m.Period
+		}
+		if to.IsZero() {
+			to = lastDay(m.Period)
+		}
+		if from.Before(m.Period) || to.After(lastDay(m.Period)) || to.Before(from) {
+			return nil, fmt.Errorf("%w: arrears for %s: employed days outside the month", ErrInput, m.Period.Format("2006-01"))
+		}
+		var dueParts []Part
+		if len(m.Due) > 0 {
+			segs, err := split(m.Due, from, to, m.PaidTenths)
+			if err != nil {
+				return nil, err
+			}
+			dueParts = parts(m.Due, segs)
+		}
 		var due, paid Arrear
 		for _, side := range []struct {
-			pays []Pay
-			to   *Arrear
-		}{{m.Due, &due}, {m.Paid, &paid}} {
-			for _, p := range side.pays {
-				if p.Kind == Deduction {
-					return nil, fmt.Errorf("%w: salary line %s is a deduction", ErrInput, p.Code)
-				}
-				a := prorate(p.Amount, m.PaidTenths, total)
+			parts []Part
+			to    *Arrear
+		}{{dueParts, &due}, {m.Paid, &paid}} {
+			pays, err := partPay(side.parts, total)
+			if err != nil {
+				return nil, err
+			}
+			for _, p := range pays {
+				a := p.Amount
 				side.to.Amount += a
 				if p.Taxable {
 					side.to.Taxable += a

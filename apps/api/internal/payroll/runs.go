@@ -1057,7 +1057,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		return err
 	}
 
-	salaryOf, err := loadInputs(ctx, tx, run, period, people, order)
+	refsOf, err := loadInputs(ctx, tx, run, period, people, order)
 	if err != nil {
 		return err
 	}
@@ -1109,6 +1109,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	var l lineArrays
 	var it itemArrays
 	var ar arrearArrays
+	var pa partArrays
 	for _, id := range order {
 		e := people[id]
 		line, err := payrun.Compute(rules, period, s, *e)
@@ -1122,21 +1123,26 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		if err != nil {
 			return err
 		}
-		l.add(lineID.String(), salaryOf[id], line)
+		var salary string
+		if refs := refsOf[id]; len(refs) > 0 {
+			salary = refs[len(refs)-1].id
+		}
+		l.add(lineID.String(), salary, line)
 		for i, x := range line.Items {
 			it.add(lineID.String(), x, i+1)
 		}
 		if line.Error != payrun.ErrNoSalary {
+			pa.add(lineID.String(), refsOf[id], line.Segments)
 			for _, x := range e.Arrears {
 				ar.add(id, sources[id][x.Period], x)
 			}
 		}
 	}
-	return storeLines(ctx, tx, b, run, l, it, ar)
+	return storeLines(ctx, tx, b, run, l, it, ar, pa)
 }
 
-// storeLines replaces a run's lines, their items and its arrears, and marks it computed.
-func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, l lineArrays, it itemArrays, ar arrearArrays) error {
+// storeLines replaces a run's lines, their items, salary parts and arrears, and marks it computed.
+func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, l lineArrays, it itemArrays, ar arrearArrays, pa partArrays) error {
 	if err := storeArrears(ctx, tx, b, run, ar); err != nil {
 		return err
 	}
@@ -1167,6 +1173,9 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 			b.TenantID, it.line, it.comp, it.code, it.name, it.kind, it.amt, it.pos); err != nil {
 			return err
 		}
+	}
+	if err := storeParts(ctx, tx, b, pa); err != nil {
+		return err
 	}
 	_, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'computed' WHERE id = $1`, run)
 	return err
@@ -1246,43 +1255,37 @@ func (a *itemArrays) add(line string, x payrun.Item, pos int) {
 	a.pos = append(a.pos, int32(pos))
 }
 
-// loadInputs fills each person's salary in force on their last day employed in the month,
-// the run's one-time pay, loss of pay and holds, and whether they have a bank account. It
-// returns the salary revision each person is paid from.
-func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, people map[string]*payrun.Employee, order []string) (map[string]string, error) {
-	end := lastOfMonth(period)
+// loadInputs fills each person's salary revisions in force in the month (the last is the one
+// in force on their last day employed; earlier ones pay the parts before it, IMP-094), the
+// run's one-time pay, loss of pay and holds, and whether they have a bank account. It returns
+// the revisions each person is paid from, oldest first.
+func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time, people map[string]*payrun.Employee, order []string) (map[string][]revisionRef, error) {
 	var rows pgx.Rows
-	var err error
-	// The salary in force on each one's last day employed in the month.
-	salaryOf := map[string]string{}
-	rows, err = tx.Query(ctx, `SELECT DISTINCT ON (s.employee_id) s.employee_id, s.id FROM employee_salaries s
-		JOIN employees e ON e.tenant_id = s.tenant_id AND e.id = s.employee_id
-		WHERE s.employee_id = ANY ($1::uuid[]) AND s.effective_from <= LEAST($2::date, coalesce(e.exit_date, $2::date))
-		ORDER BY s.employee_id, s.effective_from DESC`, order, end)
+	months := make([]monthOf, len(order))
+	for i, id := range order {
+		months[i] = monthOf{id, period}
+	}
+	inForce, err := revisionsInForce(ctx, tx, months)
 	if err != nil {
 		return nil, err
 	}
+	refsOf := map[string][]revisionRef{}
 	var salaries []string
-	for rows.Next() {
-		var emp, sal openapi_types.UUID
-		if err := rows.Scan(&emp, &sal); err != nil {
-			rows.Close()
-			return nil, err
+	for m, refs := range inForce {
+		refsOf[m.employee] = refs
+		for _, r := range refs {
+			salaries = append(salaries, r.id)
 		}
-		salaryOf[emp.String()] = sal.String()
-		salaries = append(salaries, sal.String())
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	pays, err := salaryLines(ctx, tx, salaries)
 	if err != nil {
 		return nil, err
 	}
-	for emp, sal := range salaryOf {
+	for emp, refs := range refsOf {
 		if e := people[emp]; e != nil {
-			e.Salary = pays[sal]
+			revs := revisions(refs, pays)
+			last := revs[len(revs)-1]
+			e.Salary, e.SalaryFrom, e.Earlier = last.Salary, last.From, revs[:len(revs)-1]
 		}
 	}
 
@@ -1374,5 +1377,5 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	return salaryOf, nil
+	return refsOf, nil
 }

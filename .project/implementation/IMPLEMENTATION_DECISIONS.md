@@ -1859,3 +1859,47 @@ Closes the "arrears" gap in KL-101 (PAY-005; the design's "Arrears" tab under "T
     - The trigger refuses approval with arrears outside READ COMMITTED.
     - `db/tests/two-connection.sh` approves two runs owing the same arrears at the same moment: one is approved and the other refused. It also checks that approval under REPEATABLE READ is refused.
   - The lock mutant fails this check.
+
+## IMP-094: mid-month salary revisions, 2026-12-14 (specification, written before the code)
+
+Closes the "mid-month revisions" gap in KL-101 (PAY-004, PAY-005): until now a month was paid wholly from the revision in force on the person's last day employed. Provisional default under the owner's "for decisions go with defaults please", recorded in BUSINESS_RULE_DECISIONS.md ("Mid-month salary revisions"). Not a statutory rule.
+
+1. **Segments.** The employed part of the month (joining to exit, within the month) is split at each revision's effective date. The first revision covers from the start of the employed part even when it takes effect later in the month (a salary recorded a few days after joining is not unpaid for those days, as before).
+2. **Paid days.** The month's paid days (period basis less days not employed less loss of pay, as now) are shared among the segments in proportion to their calendar days, in tenths of a day, rounded down, with the remainder to the last segment. Loss of pay is therefore spread over the month, because its dates are not recorded.
+3. **Pay.** Each segment's components are prorated by its paid days over the period's days, per component, rounded to the rupee half up (as now), and the same component's amounts are added across segments. One segment gives exactly today's result.
+4. **What stays on the last revision.** The line's salary (`salary_id`), its full-month earnings (comparison with last month), ESI coverage and the TDS projection of the months still to come use the revision in force on the last day employed. In the comparison, the part month before a revision falls under "Loss of pay and part months".
+5. **Each line records what it paid.** A new table `payroll_run_line_salaries` (migration 00037) holds, for each line, the revisions it paid and each one's start and paid days, with the run's locking guard; existing lines get one segment, their own salary for all their paid days. Rebuilding the paid segments later from when revisions were recorded was considered and rejected: a revision saved while a run is being computed could carry an earlier time than the computation without having been read by it, and its arrears would be lost.
+6. **Arrears (IMP-093) follow the same rule.** For an earlier month, what was paid is the line's recorded segments; what is due is the segments of the revisions in force in that month now. A month is considered when a revision now in force in it is not among the recorded ones, so a back-dated revision taking effect mid-month is paid for its part of the month. The arrears row names the latest-recorded such revision.
+7. **No contract change.** The run's screens are unchanged; showing the segments on the payslip is left for the payslip unit.
+
+**Built (2026-12-14).**
+
+- **Engine.**
+  - `payrun` gains `Revision`, `Part` and `Segment`. `Employee.Earlier` and `SalaryFrom` hold the revisions before the one in force on the last day.
+  - `Compute` splits the employed part of the month (`split`), prorates each part's components and adds them per component (`partPay`), and returns `Line.Segments`.
+  - `Arrears` takes the parts the month was paid from (`Paid []Part`) and the revisions now in force (`Due []Revision`, split the same way, with the month's employed `From` and `To`).
+- **Database (migration 00037).** `payroll_run_line_salaries` holds one row per line and revision: position, salary, start, end and paid days.
+  - A row trigger fills the run from the line, after checking the manager permission first. It refuses a part of an off-cycle line, one outside the run's month, or one from a revision that is not the employee's or not in force by the part's end.
+  - A deferred constraint trigger, run after inserts and deletes, keeps each line's parts whole: positions 1 to n, back to back, paid days adding up to the line's, the last on the line's salary. Parts go only with their line.
+  - The table has the run's locking guard, select, insert and delete policies like the line items, and no update grant.
+  - Existing monthly lines get one part (backfill checked on an approved line, a leaver and an off-cycle line).
+  - DB test 65 was RED at 36 and GREEN at 37. The catalogue fingerprint went to 274.
+- **API.**
+  - `revisionsInForce` lists each person's revisions in force in the employed part of a month. It uses one `inForce` condition, shared with the arrears query.
+  - `loadInputs` fills the revisions, and computing stores each line's parts with it (`storeParts`).
+  - `loadArrears` now picks the earlier months with a revision now in force that the line's recorded parts do not include. It compares those revisions, split, with the recorded parts, and names the latest-recorded unpaid revision. A line with a salary but no parts (only a direct write could make one) counts as paid wholly from its salary.
+  - No contract or screen change.
+- **Tests.**
+  - `payrun`: 11 segment tests (halves, loss of pay spread 9.0 and 18.9, the fixed 30-day remainder, a joiner whose first salary starts after joining, three revisions with a component in one, refusals, and arrears against whole and part-paid months and a joiner's month). The 10 arrears tests were moved to the new types.
+  - `TestMidMonthRevisions`:
+    - September is split 13.5 and 13.5 days around a 16 September increment, with 3 days' loss of pay.
+    - A revision effective 21 August, recorded after both were approved, is owed for August's last 11 days and the first half of September. That half is owed against the recorded parts, and August against its line's salary once its parts are removed.
+    - Nothing more is owed in November.
+  - Mutants:
+    - Treating each earlier month as paid wholly from the line's salary fails `TestMidMonthRevisions`.
+    - Without the no-parts fallback, the test fails too, and the database refuses the row naming one revision as both paid and due.
+- **Not done.** Loss of pay dated within the month (next unit). The parts on the payslip. ESI coverage and the TDS projection use the last revision.
+- **Review.** Independent read-only Codex review (Codex CLI 0.172.0) found no critical, high or low defects. It found one **medium** defect: the table did not enforce that a line's parts are whole.
+  - *Fixed:* the deferred constraint trigger above, with cases for a gap, an overlap, wrong paid days, the wrong last salary and a missing first position. Also the no-parts fallback, with its test.
+  - A focused Codex re-check of the fix found one more **medium**: the check ran only after inserts, so a manager could delete one part. *Fixed:* it runs after deletes too. Test 65 refuses deleting one part or all of a live line's parts, and a line's deletion still takes its parts.
+  - Codex also noted, and did not report as a defect, that a month with no paid days splits zero among the parts.

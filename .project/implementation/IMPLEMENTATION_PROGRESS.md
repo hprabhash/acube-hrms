@@ -165,3 +165,8 @@
 
 - A revision saved after a month was approved, effective from that month or earlier, is paid as arrears by the next monthly run computed: migration 00036 (payroll_run_arrears with the arrears already paid, a trigger filling the revision's dates, an approval check), `payrun.Arrears`, the run's Arrears pill and the variance's Arrears row.
 - Next payroll gaps, in order: mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports.
+
+## 2026-12-14: payroll gap 4, mid-month salary revisions (IMP-094)
+
+- A month with a revision taking effect in it is paid in parts, one per revision, sharing the paid days by calendar days (`payrun` segments). Each monthly line records the revisions it paid and each part (migration 00037, `payroll_run_line_salaries`, existing lines backfilled), and arrears for an earlier month compare what is in force now with those recorded parts, so a back-dated revision taking effect mid-month is paid for its part.
+- Next payroll gaps, in order: loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).

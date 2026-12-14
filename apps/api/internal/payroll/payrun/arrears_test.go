@@ -30,7 +30,7 @@ func owed(t *testing.T, months ...ArrearMonth) []Arrear {
 }
 
 func TestArrearsFullMonth(t *testing.T) {
-	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: thirty(), Due: thirtyFive()})
+	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirty(), 310), Due: rev(thirtyFive())})
 	if len(a) != 1 {
 		t.Fatalf("arrears = %v, want one month", a)
 	}
@@ -45,11 +45,11 @@ func TestArrearsFullMonth(t *testing.T) {
 func TestArrearsProratedByTheMonthsPaidDays(t *testing.T) {
 	// Half of October paid (loss of pay or a part month): each component's difference is
 	// prorated as the month was, rounded to the rupee per component.
-	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 155, Paid: thirty(), Due: thirtyFive()})
+	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 155, Paid: was(thirty(), 155), Due: rev(thirtyFive())})
 	eq(t, "amount", a[0].Amount, st.Rupees(11500-10000+5500-5000+1000-800))
 	// Thirds round per component, both sides, as the run does.
 	a = owed(t, ArrearMonth{Period: oct, PeriodDays: 30, PaidTenths: 100,
-		Paid: []Pay{{basic, st.Rupees(10001)}}, Due: []Pay{{basic, st.Rupees(10002)}}})
+		Paid: was([]Pay{{basic, st.Rupees(10001)}}, 100), Due: rev([]Pay{{basic, st.Rupees(10002)}})})
 	if len(a) != 0 {
 		t.Errorf("a third of ₹10,002 and of ₹10,001 both round to ₹3,334, so nothing is owed; got %v", a)
 	}
@@ -57,7 +57,7 @@ func TestArrearsProratedByTheMonthsPaidDays(t *testing.T) {
 
 func TestArrearsLessWhatWasAlreadyPaid(t *testing.T) {
 	prior := Arrear{Amount: st.Rupees(4000), Taxable: st.Rupees(3800), Wages: st.Rupees(3000), Excluded: st.Rupees(1000)}
-	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: thirty(), Due: thirtyFive(), Prior: prior})
+	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirty(), 310), Due: rev(thirtyFive()), Prior: prior})
 	eq(t, "amount", a[0].Amount, st.Rupees(400))
 	eq(t, "taxable", a[0].Taxable, st.Rupees(200))
 	eq(t, "wages", a[0].Wages, Paise(0))
@@ -65,22 +65,22 @@ func TestArrearsLessWhatWasAlreadyPaid(t *testing.T) {
 	eq(t, "prior recorded", a[0].Prior, st.Rupees(4000))
 
 	all := Arrear{Amount: st.Rupees(4400)}
-	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: thirty(), Due: thirtyFive(), Prior: all}); len(a) != 0 {
+	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirty(), 310), Due: rev(thirtyFive()), Prior: all}); len(a) != 0 {
 		t.Errorf("arrears already paid in full are not paid again; got %v", a)
 	}
 }
 
 func TestArrearsNeverRecoverADecrease(t *testing.T) {
-	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: thirtyFive(), Due: thirty()}); len(a) != 0 {
+	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirtyFive(), 310), Due: rev(thirty())}); len(a) != 0 {
 		t.Errorf("a back-dated decrease is not recovered; got %v", a)
 	}
-	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 0, Paid: thirty(), Due: thirtyFive()}); len(a) != 0 {
+	if a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 0, Paid: was(thirty(), 0), Due: rev(thirtyFive())}); len(a) != 0 {
 		t.Errorf("a month with no paid days owes nothing; got %v", a)
 	}
 }
 
 func TestArrearsForAMonthPaidWithoutASalary(t *testing.T) {
-	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Due: thirty()})
+	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Due: rev(thirty())})
 	eq(t, "amount", a[0].Amount, st.Rupees(31600))
 	eq(t, "taxable", a[0].Taxable, st.Rupees(30000))
 	eq(t, "wages", a[0].Wages, st.Rupees(20000))
@@ -92,7 +92,7 @@ func TestArrearsPartsStayWithinTheAmount(t *testing.T) {
 	// arrears are ₹2,000; the taxable and wage parts cannot exceed them.
 	due := []Pay{{basic, st.Rupees(25000)}, {hra, st.Rupees(10000)}}
 	paid := []Pay{{basic, st.Rupees(20000)}, {hra, st.Rupees(10000)}, {conveyance, st.Rupees(3000)}}
-	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: paid, Due: due})
+	a := owed(t, ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(paid, 310), Due: rev(due)})
 	eq(t, "amount", a[0].Amount, st.Rupees(2000))
 	eq(t, "taxable", a[0].Taxable, st.Rupees(2000))
 	eq(t, "wages", a[0].Wages, st.Rupees(2000))
@@ -102,8 +102,8 @@ func TestArrearsPartsStayWithinTheAmount(t *testing.T) {
 func TestArrearsMonthByMonth(t *testing.T) {
 	sep := day("2026-09-01")
 	a := owed(t,
-		ArrearMonth{Period: sep, PeriodDays: 30, PaidTenths: 300, Paid: thirty(), Due: thirtyFive()},
-		ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: thirtyFive(), Due: thirtyFive()},
+		ArrearMonth{Period: sep, PeriodDays: 30, PaidTenths: 300, Paid: was(thirty(), 300), Due: rev(thirtyFive())},
+		ArrearMonth{Period: oct, PeriodDays: 31, PaidTenths: 310, Paid: was(thirtyFive(), 310), Due: rev(thirtyFive())},
 	)
 	if len(a) != 1 || !a[0].Period.Equal(sep) {
 		t.Errorf("only September is owed; got %v", a)
@@ -111,11 +111,11 @@ func TestArrearsMonthByMonth(t *testing.T) {
 }
 
 func TestArrearsRefuseADeductionInASalary(t *testing.T) {
-	_, err := Arrears([]ArrearMonth{{Period: oct, PeriodDays: 31, PaidTenths: 310, Due: []Pay{{oneoff, st.Rupees(10)}}}})
+	_, err := Arrears([]ArrearMonth{{Period: oct, PeriodDays: 31, PaidTenths: 310, Due: rev([]Pay{{oneoff, st.Rupees(10)}})}})
 	if !errors.Is(err, ErrInput) {
 		t.Errorf("err = %v, want ErrInput", err)
 	}
-	_, err = Arrears([]ArrearMonth{{Period: oct, PeriodDays: 31, PaidTenths: 320, Due: thirty()}})
+	_, err = Arrears([]ArrearMonth{{Period: oct, PeriodDays: 31, PaidTenths: 320, Due: rev(thirty())}})
 	if !errors.Is(err, ErrInput) {
 		t.Errorf("paid days above the period: err = %v, want ErrInput", err)
 	}

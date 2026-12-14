@@ -1,8 +1,8 @@
 package payroll
 
 // Arrears from back-dated salary revisions (PAY-005, IMP-093). Computing a monthly run looks
-// at every earlier approved or paid monthly line of the people in it whose revision in force
-// for that month is no longer the one it was paid from, and pays what package payrun works
+// at every earlier approved or paid monthly line of the people in it with a revision now in
+// force in its month that it was not paid from (IMP-094), and pays what package payrun works
 // out is still owed. The rows are stored with the arrears already paid for the month when
 // computed, so approval can refuse arrears another run has paid since (migration 00036).
 
@@ -19,51 +19,50 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 )
 
-// arrearSource is where one month's arrears come from: the revision due now and the one paid.
+// arrearSource is where one month's arrears come from: the latest-recorded revision now in
+// force in it that the month was not paid from, and the revision its line names.
 type arrearSource struct {
 	due, paid string // paid is empty when the month was paid without a salary
 }
 
-// owedMonth is one earlier month to work out, with its revisions.
+// owedMonth is one earlier month to work out, with its line.
 type owedMonth struct {
-	employee string
-	month    payrun.ArrearMonth
-	src      arrearSource
+	line, employee string
+	month          payrun.ArrearMonth
+	src            arrearSource
 }
 
 // loadArrears fills each person's arrears for earlier months and returns where each month's
-// came from, by employee and month.
+// came from, by employee and month. A month is worked out when a revision now in force in it
+// is not among those its line recorded paying (IMP-094).
 func loadArrears(ctx context.Context, tx db.Tx, run openapi_types.UUID, period time.Time,
 	people map[string]*payrun.Employee, order []string) (map[string]map[time.Time]arrearSource, error) {
-	rows, err := tx.Query(ctx, `SELECT l.employee_id, p.period, l.period_days, (l.paid_days * 10)::bigint, l.salary_id, cur.id
+	rows, err := tx.Query(ctx, `SELECT l.id, l.employee_id, p.period, l.period_days, (l.paid_days * 10)::bigint, l.salary_id,
+		GREATEST(p.period, e.joining_date), LEAST((p.period + interval '1 month - 1 day')::date, coalesce(e.exit_date, 'infinity'::date))
 		FROM payroll_run_lines l
 		JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
-		JOIN LATERAL (SELECT s.id FROM employee_salaries s
-		    WHERE s.tenant_id = l.tenant_id AND s.employee_id = l.employee_id
-		      AND s.effective_from <= LEAST((p.period + interval '1 month - 1 day')::date, coalesce(e.exit_date, 'infinity'::date))
-		    ORDER BY s.effective_from DESC LIMIT 1) cur ON true
 		WHERE p.kind = 'regular' AND p.status IN ('approved', 'disbursed') AND p.period < $1
-		  AND l.employee_id = ANY ($2::uuid[]) AND cur.id IS DISTINCT FROM l.salary_id
+		  AND l.employee_id = ANY ($2::uuid[])
+		  AND EXISTS (SELECT 1 FROM employee_salaries s WHERE s.tenant_id = e.tenant_id AND s.employee_id = e.id AND `+inForce("p.period")+`
+		        AND NOT EXISTS (SELECT 1 FROM payroll_run_line_salaries ps WHERE ps.tenant_id = l.tenant_id AND ps.line_id = l.id AND ps.salary_id = s.id))
 		ORDER BY l.employee_id, p.period`, period, order)
 	if err != nil {
 		return nil, err
 	}
 	var months []owedMonth
-	var salaries []string
 	for rows.Next() {
-		var emp, due openapi_types.UUID
+		var line, emp openapi_types.UUID
 		var paid *openapi_types.UUID
 		var m owedMonth
-		if err := rows.Scan(&emp, &m.month.Period, &m.month.PeriodDays, &m.month.PaidTenths, &paid, &due); err != nil {
+		if err := rows.Scan(&line, &emp, &m.month.Period, &m.month.PeriodDays, &m.month.PaidTenths, &paid,
+			&m.month.From, &m.month.To); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		m.employee, m.src.due = emp.String(), due.String()
-		salaries = append(salaries, m.src.due)
+		m.line, m.employee = line.String(), emp.String()
 		if paid != nil {
 			m.src.paid = paid.String()
-			salaries = append(salaries, m.src.paid)
 		}
 		months = append(months, m)
 	}
@@ -75,11 +74,77 @@ func loadArrears(ctx context.Context, tx db.Tx, run openapi_types.UUID, period t
 	if len(months) == 0 {
 		return out, nil
 	}
+
+	// What each month was paid from, and what is in force in it now.
+	lines := make([]string, len(months))
+	var salaries []string
+	keys := make([]monthOf, len(months))
+	for i, m := range months {
+		lines[i], keys[i] = m.line, monthOf{m.employee, m.month.Period}
+		if m.src.paid != "" {
+			salaries = append(salaries, m.src.paid)
+		}
+	}
+	type paidPart struct {
+		salary string
+		tenths int64
+	}
+	paidParts := map[string][]paidPart{}
+	rows, err = tx.Query(ctx, `SELECT line_id, salary_id, (paid_days * 10)::bigint FROM payroll_run_line_salaries
+		WHERE line_id = ANY ($1::uuid[]) ORDER BY line_id, position`, lines)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var line, sal openapi_types.UUID
+		var p paidPart
+		if err := rows.Scan(&line, &sal, &p.tenths); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		p.salary = sal.String()
+		paidParts[line.String()] = append(paidParts[line.String()], p)
+		salaries = append(salaries, p.salary)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	due, err := revisionsInForce(ctx, tx, keys)
+	if err != nil {
+		return nil, err
+	}
+	for _, refs := range due {
+		for _, r := range refs {
+			salaries = append(salaries, r.id)
+		}
+	}
 	pays, err := salaryLines(ctx, tx, salaries)
 	if err != nil {
 		return nil, err
 	}
-
+	for i := range months {
+		m := &months[i]
+		paidFrom := map[string]bool{}
+		for _, p := range paidParts[m.line] {
+			m.month.Paid = append(m.month.Paid, payrun.Part{Salary: pays[p.salary], PaidTenths: p.tenths})
+			paidFrom[p.salary] = true
+		}
+		// A line with a salary but no recorded parts (only a direct write could make one) is
+		// taken as paid wholly from its salary, never as paid nothing.
+		if len(paidParts[m.line]) == 0 && m.src.paid != "" {
+			m.month.Paid = []payrun.Part{{Salary: pays[m.src.paid], PaidTenths: m.month.PaidTenths}}
+			paidFrom[m.src.paid] = true
+		}
+		refs := due[keys[i]]
+		m.month.Due = revisions(refs, pays)
+		var latest time.Time
+		for _, r := range refs {
+			if !paidFrom[r.id] && r.recorded.After(latest) {
+				m.src.due, latest = r.id, r.recorded
+			}
+		}
+	}
 	// The arrears already paid for each person and month by other approved or paid runs.
 	prior := map[string]map[time.Time]payrun.Arrear{}
 	rows, err = tx.Query(ctx, `SELECT a.employee_id, a.for_period, sum(a.amount)::text, sum(a.taxable)::text, sum(a.wages)::text, sum(a.excluded)::text
@@ -116,7 +181,6 @@ func loadArrears(ctx context.Context, tx db.Tx, run openapi_types.UUID, period t
 
 	byEmployee := map[string][]owedMonth{}
 	for _, m := range months {
-		m.month.Due, m.month.Paid = pays[m.src.due], pays[m.src.paid]
 		m.month.Prior = prior[m.employee][m.month.Period]
 		byEmployee[m.employee] = append(byEmployee[m.employee], m)
 	}

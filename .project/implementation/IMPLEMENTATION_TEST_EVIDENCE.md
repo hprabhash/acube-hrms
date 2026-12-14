@@ -1006,3 +1006,20 @@ P09 review fixes (CX-P09-3):
 | Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed (then payroll-pages 18 passed with the Arrears pill check) |
 | Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed |
 | Review | Codex CLI 0.172.0, `codex exec -s read-only` (independent) | one medium (approval check under a transaction-wide snapshot), fixed and tested; none critical, high or low; it did not run tests |
+
+## Mid-month salary revisions (IMP-094), 2026-12-14
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, engine | `go test ./internal/payroll/payrun/` | build failed: `Revision`, `Part`, `Earlier`, `SalaryFrom` undefined |
+| GREEN, engine | same | ok (11 segment tests; 10 arrears tests on the new types) |
+| RED, database | `ACUBE_MIGRATE_TO=36 db/scripts/test.sh` | only 65 failed (relation `payroll_run_line_salaries` does not exist) |
+| Backfill | template at 36 with an approved line (28.5 paid days), a leaver (exit 20 Sep) and an off-cycle line, then `goose up-to 37` | Asha 1 Sep to 30 Sep 28.5; Ravi 1 Sep to 20 Sep 20.0; no part for the off-cycle line |
+| GREEN, database | `db/scripts/test.sh` | all passed, two-connection checks included; catalogue fingerprint 274 recorded in 10 |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestMidMonthRevisions` | September paid wholly on the increment (₹39,600 basic, want ₹37,800) |
+| GREEN, API | same, with `TestArrearsFromBackDatedRevisions` | ok |
+| Mutant, API | arrears treating each month as paid wholly from the line's salary | caught: October owed August only, ₹1,773 |
+| Mutant, API | no-parts fallback removed | caught: compute refused (the database's paid-and-due check); the test fails |
+| All Go | `go test -tags integration -p 2 ./...` | 43 packages ok |
+| Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed (before and after the review fixes) |
+| Web | not rerun: no web, contract or fixture change in this unit | — |
+| Review | Codex CLI 0.172.0, `codex exec -s read-only` (independent), then a focused re-check of the fix | one medium (parts not enforced whole), fixed; the re-check's one medium (deletes not checked), fixed; none critical, high or low; it did not run tests |

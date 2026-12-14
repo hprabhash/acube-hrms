@@ -87,7 +87,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND NOT p.prosecdef),
-  'apply_tenant_policy,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
+  'apply_tenant_policy,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
@@ -263,7 +263,9 @@ SELECT pg_temp.assert_eq(
   -- asserted 269 0da9e5b927cba0a40e27db78df944f18 through 00034.
   -- 00036 (IMP-093): +2. Owner-only invoker triggers payroll_arrears_row() and
   -- payroll_arrears_unchanged(). Verified: the suite asserted 270 7670fb7d78020fb4205b317c86bd1ddc through 00035.
-  '272 eef3613c3c87d1c0449284c085a4a7f7', 'app function catalogue fingerprint');
+  -- 00037 (IMP-094): +2. Owner-only invoker triggers payroll_line_salary_row() and payroll_line_salaries_whole().
+  -- Verified: the suite asserted 272 eef3613c3c87d1c0449284c085a4a7f7 through 00036.
+  '274 3f5e2e9a4543585841eb93631d45ab6d', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(
