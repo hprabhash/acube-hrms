@@ -184,3 +184,9 @@
 - The employee record holds the PAN, sealed, shown masked, revealed only for a reason that the audit log keeps, and marked operative or inoperative.
 - Without an operative PAN, salary TDS is the higher of the tax at the rates in force and 20% of taxable income (nothing below the limit), in monthly and off-cycle runs. The line is flagged, the review lists the people as a warning (approval is not blocked: the law asks for the higher deduction, not withheld pay), and the payslip shows the PAN masked or "Not furnished".
 - Next payroll gaps, in order: the women's PT concession; unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).
+
+## 2026-12-14: payroll gap 7, professional tax for women (IMP-097)
+
+- The employee record has an optional gender (Female, Male, Other), set and edited with the record's version and audited by field name only.
+- A monthly run charges professional tax by the state's women's table when the person is recorded as female and the state has one (Maharashtra: nil up to ₹25,000 a month).
+- Next payroll gaps, in order: unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).

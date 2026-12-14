@@ -250,7 +250,7 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 // ---- A record ----
 
 const employeeCols = `e.id, e.employee_code, e.first_name, e.middle_name, e.last_name, e.preferred_name, ` + displayName + `,
-  e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, ` + positionCols
+  e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, e.gender, ` + positionCols
 
 func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Employee, time.Time, error) {
 	var x api.Employee
@@ -260,7 +260,7 @@ func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Emp
 	var status string
 	var pr positionRow
 	dest := append([]any{&x.Id, &x.EmployeeCode, &x.FirstName, &x.MiddleName, &x.LastName, &x.PreferredName, &x.DisplayName,
-		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated}, pr.dest()...)
+		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender}, pr.dest()...)
 	err := tx.QueryRow(ctx, `SELECT `+employeeCols+` FROM employees e`+positionJoin+` WHERE e.id = $1`, id).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, updated, module.NotFound()
@@ -403,6 +403,11 @@ func (h *Handlers) CreateEmployee(ctx context.Context, req api.CreateEmployeeReq
 			p.BranchId, p.DepartmentId, p.DesignationId, p.ReportingManagerId).Scan(&id, &code); err != nil {
 			return err
 		}
+		if in.Gender != nil {
+			if err := setGender(ctx, tx, id, in.Gender); err != nil {
+				return err
+			}
+		}
 		var err error
 		x, v, err = loadEmployee(ctx, tx, id)
 		return err
@@ -500,15 +505,29 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		if cur.BirthDate != nil {
 			curBirth = &cur.BirthDate.Time
 		}
-		if first == cur.FirstName && last == cur.LastName && joining.Equal(cur.JoiningDate.Time) && sameText(middle, cur.MiddleName) &&
-			sameText(preferred, cur.PreferredName) && sameText(mobile, cur.MobilePhone) && sameText(work, curWork) && sameDate(birth, curBirth) {
+		gender := cur.Gender
+		if httpx.BodyHas(ctx, "gender") {
+			gender = in.Gender
+		}
+		genderChanged := !sameGender(gender, cur.Gender)
+		recordChanged := first != cur.FirstName || last != cur.LastName || !joining.Equal(cur.JoiningDate.Time) || !sameText(middle, cur.MiddleName) ||
+			!sameText(preferred, cur.PreferredName) || !sameText(mobile, cur.MobilePhone) || !sameText(work, curWork) || !sameDate(birth, curBirth)
+		if !recordChanged && !genderChanged {
 			x, v = cur, curV
 			return nil
 		}
-		var updated time.Time
-		if err := tx.QueryRow(ctx, `SELECT updated_at FROM app.app_update_employee($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-			req.EmployeeId, curV, first, middle, last, preferred, work, mobile, birth, joining).Scan(&updated); err != nil {
-			return err
+		updated := curV
+		if recordChanged {
+			if err := tx.QueryRow(ctx, `SELECT updated_at FROM app.app_update_employee($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+				req.EmployeeId, curV, first, middle, last, preferred, work, mobile, birth, joining).Scan(&updated); err != nil {
+				return err
+			}
+		}
+		// Gender has its own function, called with the version the record has now (IMP-097).
+		if genderChanged {
+			if _, err := tx.Exec(ctx, `SELECT app.app_set_employee_gender($1, $2, $3)`, req.EmployeeId, updated, genderText(gender)); err != nil {
+				return err
+			}
 		}
 		x, v, err = loadEmployee(ctx, tx, req.EmployeeId)
 		return err
@@ -619,3 +638,19 @@ func (h *Handlers) ChangeEmployeePosition(ctx context.Context, req api.ChangeEmp
 	return api.ChangeEmployeePosition201JSONResponse{Body: x, Headers: api.ChangeEmployeePosition201ResponseHeaders{
 		Location: module.Location("/employees/%s/positions", req.EmployeeId)}}, nil
 }
+
+// setGender sets a new employee's gender through the database's function, at the version the
+// record was just created with (IMP-097).
+func setGender(ctx context.Context, tx db.Tx, id openapi_types.UUID, g *api.Gender) error {
+	_, err := tx.Exec(ctx, `SELECT app.app_set_employee_gender($1, (SELECT updated_at FROM employees WHERE id = $1), $2)`, id, genderText(g))
+	return err
+}
+
+func genderText(g *api.Gender) *string {
+	if g == nil {
+		return nil
+	}
+	return module.Ptr(string(*g))
+}
+
+func sameGender(a, b *api.Gender) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }

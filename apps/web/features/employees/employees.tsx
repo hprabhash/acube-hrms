@@ -43,6 +43,7 @@ import {
   type Employee,
   type EmployeeCreate,
   type EmployeePan,
+  type Gender,
   type EmployeePatch,
   type EmployeeStatus,
   type EmployeeSummary,
@@ -421,6 +422,7 @@ type CreateForm = {
   workEmail: string;
   mobilePhone: string;
   birthDate: string;
+  gender: "" | Gender;
   joiningDate: string;
   status: "probation" | "active";
   branchId: string;
@@ -436,6 +438,7 @@ const EMPTY: CreateForm = {
   workEmail: "",
   mobilePhone: "",
   birthDate: "",
+  gender: "",
   joiningDate: "",
   status: "probation",
   branchId: "",
@@ -448,6 +451,10 @@ const POINTERS: Record<string, keyof CreateForm> = {
   "position/departmentId": "departmentId",
   "position/designationId": "designationId",
 };
+
+/** The design's choices (Profile, Personal); used for a state's women's professional-tax table (IMP-097). */
+const GENDER_WORDS: Record<Gender, string> = { female: "Female", male: "Male", other: "Other" };
+const GENDER_OPTIONS = [{ value: "", label: "Not recorded" }, ...(Object.keys(GENDER_WORDS) as Gender[]).map((g) => ({ value: g, label: GENDER_WORDS[g] }))];
 
 function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; choices: Choices; onClose: () => void; onDone: (x: Employee) => void }) {
   const [f, setF] = useState<CreateForm>(EMPTY);
@@ -463,6 +470,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
     workEmail: "Work email",
     mobilePhone: "Mobile",
     birthDate: "Date of birth",
+    gender: "Gender",
     joiningDate: "Joining date",
     status: "Status",
     branchId: "Branch",
@@ -491,6 +499,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
       ...(opt(f.workEmail) && { workEmail: opt(f.workEmail) }),
       ...(opt(f.mobilePhone) && { mobilePhone: opt(f.mobilePhone) }),
       ...(f.birthDate && { birthDate: f.birthDate }),
+      ...(f.gender && { gender: f.gender }),
       joiningDate: f.joiningDate,
       status: f.status,
       position: { branchId: f.branchId, departmentId: f.departmentId, designationId: f.designationId },
@@ -524,6 +533,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
         <TextField label="Work email (optional)" type="email" value={f.workEmail} maxLength={320} onChange={set("workEmail")} error={errors.workEmail} hint="Needed later to invite them to sign in" />
         <TextField label="Mobile (optional)" type="tel" value={f.mobilePhone} maxLength={20} onChange={set("mobilePhone")} error={errors.mobilePhone} />
         <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
+        <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
         <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
         <SelectField
           label="Status"
@@ -800,6 +810,7 @@ function Overview({ x }: { x: Employee }) {
     ["Last name", x.lastName],
     ["Preferred name", x.preferredName ?? "—"],
     ["Date of birth", formatDate(x.birthDate)],
+    ["Gender", x.gender ? GENDER_WORDS[x.gender] : "—"],
     ["Joining date", formatDate(x.joiningDate)],
     ["Exit date", formatDate(x.exitDate)],
     [
@@ -1379,6 +1390,7 @@ type EditForm = {
   workEmail: string;
   mobilePhone: string;
   birthDate: string;
+  gender: string;
   joiningDate: string;
 };
 
@@ -1403,6 +1415,7 @@ function EditDialog({
     workEmail: employee.workEmail ?? "",
     mobilePhone: employee.mobilePhone ?? "",
     birthDate: employee.birthDate ?? "",
+    gender: employee.gender ?? "",
     joiningDate: employee.joiningDate,
   };
   const [f, setF] = useState<EditForm>(start);
@@ -1418,6 +1431,7 @@ function EditDialog({
     workEmail: "Work email",
     mobilePhone: "Mobile",
     birthDate: "Date of birth",
+    gender: "Gender",
     joiningDate: "Joining date",
   };
 
@@ -1466,6 +1480,7 @@ function EditDialog({
         <TextField label="Work email (optional)" type="email" value={f.workEmail} maxLength={320} onChange={set("workEmail")} error={errors.workEmail} />
         <TextField label="Mobile (optional)" type="tel" value={f.mobilePhone} maxLength={20} onChange={set("mobilePhone")} error={errors.mobilePhone} />
         <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
+        <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
         <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
       </div>
     </FormDialog>

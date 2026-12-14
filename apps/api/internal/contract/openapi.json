@@ -4329,6 +4329,7 @@
          "workEmail": "asha@tenant-a.example",
          "mobilePhone": null,
          "birthDate": null,
+         "gender": null,
          "joiningDate": "2026-01-05",
          "exitDate": null,
          "status": "active",
@@ -4431,6 +4432,7 @@
          "workEmail": "asha@tenant-a.example",
          "mobilePhone": null,
          "birthDate": null,
+         "gender": null,
          "joiningDate": "2026-01-05",
          "exitDate": null,
          "status": "active",
@@ -4540,6 +4542,7 @@
          "workEmail": "asha@tenant-a.example",
          "mobilePhone": null,
          "birthDate": null,
+         "gender": null,
          "joiningDate": "2026-01-05",
          "exitDate": null,
          "status": "active",
@@ -19585,6 +19588,15 @@
      }
     }
    },
+   "Gender": {
+    "type": "string",
+    "enum": [
+     "female",
+     "male",
+     "other"
+    ],
+    "description": "Optional; used where a state's professional tax has a women's table (IMP-097)."
+   },
    "PositionInput": {
     "type": "object",
     "additionalProperties": false,
@@ -19658,6 +19670,9 @@
       "type": "string",
       "format": "date"
      },
+     "gender": {
+      "$ref": "#/components/schemas/Gender"
+     },
      "joiningDate": {
       "type": "string",
       "format": "date"
@@ -19689,6 +19704,7 @@
      "workEmail",
      "mobilePhone",
      "birthDate",
+     "gender",
      "joiningDate",
      "exitDate",
      "status",
@@ -19744,6 +19760,17 @@
        "null"
       ],
       "format": "date",
+      "x-acube-restricted": "employees.records.view at branch or all scope"
+     },
+     "gender": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Gender"
+       },
+       {
+        "type": "null"
+       }
+      ],
       "x-acube-restricted": "employees.records.view at branch or all scope"
      },
      "joiningDate": {
@@ -19826,6 +19853,16 @@
        "null"
       ],
       "format": "date"
+     },
+     "gender": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Gender"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "joiningDate": {
       "type": "string",

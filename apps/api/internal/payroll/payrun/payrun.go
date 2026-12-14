@@ -114,6 +114,7 @@ type Employee struct {
 	HasBank    bool
 	NoPAN      bool   // no valid PAN on file (missing or inoperative), IMP-096
 	PANLast5   string // the operative PAN's last five characters, kept on the line; the engine does not read it
+	Female     bool   // recorded as female: PT follows the state's women's table where it has one (IMP-097)
 	YTD        YTD
 }
 
@@ -319,7 +320,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		statutoryItem("ESI", "Employee state insurance", esi.Employee)
 	}
 	if s.PTCode != "" {
-		pt, err := professionalTax(rules, s.PTCode, l.Gross, e.YTD.HalfGross, period)
+		pt, err := professionalTax(rules, s.PTCode, l.Gross, e.YTD.HalfGross, period, e.Female)
 		if err != nil {
 			return Line{}, err
 		}
@@ -369,13 +370,13 @@ func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, g
 
 // professionalTax is the month's tax: monthly schemes every month, half-yearly schemes in
 // September and March on the half-year's income.
-func professionalTax(rules *statutory.Rules, code string, gross, halfSoFar Paise, period time.Time) (Paise, error) {
+func professionalTax(rules *statutory.Rules, code string, gross, halfSoFar Paise, period time.Time, female bool) (Paise, error) {
 	half, err := rules.PTIsHalfYearly(code, period)
 	if err != nil {
 		return 0, err
 	}
 	if !half {
-		return rules.PTMonthly(code, gross, period.Month(), false, lastDay(period))
+		return rules.PTMonthly(code, gross, period.Month(), female, lastDay(period))
 	}
 	if m := period.Month(); m != time.September && m != time.March {
 		return 0, nil

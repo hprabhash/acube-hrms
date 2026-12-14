@@ -1064,3 +1064,23 @@ P09 review fixes (CX-P09-3):
 | Mock e2e | `playwright test e2e/employees-pages.spec.ts e2e/payroll-pages.spec.ts --workers=1` | 54 passed |
 | Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed (the employee journey sets, masks and reveals a PAN) |
 | Review | Codex CLI `codex exec -s read-only` (independent), then a focused re-check of the fix | one finding (PAN state kept across employees), fixed; the re-check found nothing; Codex did not run tests |
+
+## Gender and professional tax for women (IMP-097), 2026-12-14
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, database | `ACUBE_MIGRATE_TO=39 db/scripts/test.sh` | only 68 failed (42703, `gender` does not exist) |
+| GREEN, database | `db/scripts/test.sh`, `go-test-template.sh` | all passed; catalogue fingerprint 278 recorded in 10; template at version 40 |
+| Contract | `bundle.sh`, `go generate`, `check.sh` | all contract checks passed |
+| RED, engine | `go test ./internal/payroll/payrun/ -run TestProfessionalTaxUsesTheWomensTable` | build failed: `Employee.Female` undefined |
+| GREEN, engine | `go test ./internal/payroll/...` | ok |
+| RED, employee API | `go test -tags integration ./internal/employees/ -run TestEmployeeGender` | gender not stored (nil) |
+| GREEN, employee API | `go test -tags integration ./internal/employees/` | ok, after correcting the expected audit count to two (creation and change, as specified) |
+| RED, payroll | `go test -tags integration ./internal/payroll/ -run TestProfessionalTaxForWomen` | a woman at ₹20,000 charged ₹200 |
+| GREEN, payroll | same, with `TestPayrollRunLifecycle` | ok |
+| All Go | `go vet`, `go test -tags integration -p 2 ./...` | 43 packages ok |
+| Web, RED | `vitest run features/employees/employees.test.tsx` | 3 failed (no Gender select in either form, no Gender in Personal details) |
+| Web, GREEN | `vitest run`; `tsc --noEmit`; `npm run lint` | 55 files, 563 tests passed; tsc and lint clean |
+| Mock e2e | `playwright test e2e/employees-pages.spec.ts --workers=1` | 36 passed |
+| Real API | `playwright test -c playwright.real-api.config.ts` | **incomplete**: stopped by the harness for low system memory after 16 of 44 journeys, all passing, including the extended employee journey (gender set and shown) on desktop-light. The remaining 28 did not run; rerun before relying on them |
+| Review | Codex CLI `codex exec -s read-only` (independent) | no findings; Codex did not run tests |

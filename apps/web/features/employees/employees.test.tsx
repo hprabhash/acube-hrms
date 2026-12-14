@@ -48,6 +48,7 @@ const record = {
   middleName: null,
   mobilePhone: "+91 98401 23456",
   birthDate: "1995-03-14",
+  gender: "female",
   joiningDate: "2021-07-12",
   exitDate: null,
   hasSignIn: true,
@@ -171,6 +172,7 @@ describe("EmployeeDirectory", () => {
     await user.type(within(dialog).getByLabelText("Last name"), "Joseph");
     await user.type(within(dialog).getByLabelText(/Work email/), "anu@acube.example");
     await user.type(within(dialog).getByLabelText("Joining date"), "2026-12-14");
+    await user.selectOptions(within(dialog).getByLabelText("Gender (optional)"), "female");
     // Closed branches are not offered.
     expect(within(within(dialog).getByLabelText("Branch")).queryByRole("option", { name: "Old office" })).toBeNull();
     await user.selectOptions(within(dialog).getByLabelText("Branch"), "b1");
@@ -182,6 +184,7 @@ describe("EmployeeDirectory", () => {
       firstName: "Anu",
       lastName: "Joseph",
       workEmail: "anu@acube.example",
+      gender: "female",
       joiningDate: "2026-12-14",
       status: "probation",
       position: { branchId: "b1", departmentId: "d1", designationId: "g1" },
@@ -290,9 +293,11 @@ describe("EmployeeProfile", () => {
     await user.clear(within(dialog).getByLabelText(/Preferred name/));
     await user.clear(within(dialog).getByLabelText(/Mobile/));
     await user.type(within(dialog).getByLabelText(/Mobile/), "+91 90000 00000");
+    expect((within(dialog).getByLabelText("Gender (optional)") as HTMLSelectElement).value).toBe("female");
+    await user.selectOptions(within(dialog).getByLabelText("Gender (optional)"), "");
     await user.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("heading", { level: 2, name: "Divya Natarajan" })).toBeTruthy();
-    expect(sent).toEqual({ body: { preferredName: null, mobilePhone: "+91 90000 00000" }, ifMatch: '"v1"' });
+    expect(sent).toEqual({ body: { preferredName: null, mobilePhone: "+91 90000 00000", gender: null }, ifMatch: '"v1"' });
   });
 
   it("after an edit, a position change shows the reloaded record, not the edited copy (CL-S6A-1 #1)", async () => {
@@ -571,5 +576,12 @@ describe("EmployeeProfile", () => {
     const next = await screen.findByRole("region", { name: "Statutory IDs" });
     expect(await within(next).findByText("•••••7777M")).toBeTruthy();
     expect(screen.queryByText("ABCPN3412K")).toBeNull();
+  });
+
+  it("shows the recorded gender among the personal details", async () => {
+    const { api } = profileServer();
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
+    const details = await screen.findByRole("region", { name: "Personal details" });
+    expect(within(details).getByText("Gender").nextSibling?.textContent).toBe("Female");
   });
 });

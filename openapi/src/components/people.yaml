@@ -76,6 +76,7 @@ Employee:
       workEmail,
       mobilePhone,
       birthDate,
+      gender,
       joiningDate,
       exitDate,
       status,
@@ -108,6 +109,11 @@ Employee:
       type: [string, "null"]
       format: date
       x-acube-restricted: employees.records.view at branch or all scope
+    gender:
+      oneOf:
+        - $ref: "#/Gender"
+        - type: "null"
+      x-acube-restricted: employees.records.view at branch or all scope
     joiningDate:
       type: string
       format: date
@@ -123,6 +129,10 @@ Employee:
       oneOf:
         - $ref: "#/PositionSummary"
         - type: "null"
+Gender:
+  type: string
+  enum: [female, male, other]
+  description: Optional; used where a state's professional tax has a women's table (IMP-097).
 EmployeeCreate:
   type: object
   additionalProperties: false
@@ -153,6 +163,8 @@ EmployeeCreate:
     birthDate:
       type: string
       format: date
+    gender:
+      $ref: "#/Gender"
     joiningDate:
       type: string
       format: date
@@ -191,6 +203,10 @@ EmployeePatch:
     birthDate:
       type: [string, "null"]
       format: date
+    gender:
+      oneOf:
+        - $ref: "#/Gender"
+        - type: "null"
     joiningDate:
       type: string
       format: date

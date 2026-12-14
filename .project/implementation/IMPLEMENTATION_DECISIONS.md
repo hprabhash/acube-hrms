@@ -1977,3 +1977,29 @@ The same rule is repeated in each year's salary circular (secondary sources say 
   - One finding: the Statutory IDs card kept a revealed or saved PAN in its state when the profile switched to another employee, so one person's PAN could show on another's profile. Fixed test-first: a test reveals a PAN, switches the profile and asserts it is gone (it failed before the fix); the card is now keyed by employee.
   - A focused re-check of the fix found no further issue.
   - Codex did not run tests.
+
+## IMP-097: gender on the employee record and the women's professional-tax table, 2026-12-14 (specification, written before the code)
+
+Closes "the women's professional-tax concession (no gender field)" in KL-101 (PAY-005, HR-001). This is a provisional default under the owner's directives of 2026-12-13 and 2026-12-14, recorded in BUSINESS_RULE_DECISIONS.md under "Professional tax for women".
+
+**Research (2026-12-14).**
+- Maharashtra: Schedule I entry 1 of the Profession Tax Act 1975, as published in the MahaGST rate schedule (official, read). Women pay nothing up to ₹25,000 a month and ₹200 above it (₹300 in February) from 1 April 2023. From 1 April 2015 to 31 March 2023, the women's nil band ended at ₹10,000. The statutory rules already hold the 2023 table (`PTRules` "MH", `Women`).
+- Karnataka (Act 33 of 2025) and West Bengal (Finance Bill 2026): the Gazette texts, read on non-official hosts, have no sex-based slab.
+- The other states that levy the tax: no women's slab found, but only in secondary sources. Gujarat and Tamil Nadu have conflicting secondary claims and need a primary check before anyone relies on "none".
+- The rules keep a women's table per state version, so another state can be added as configuration.
+
+1. **Record.** `employees.gender`, optional: female, male or other, the design's choices (Profile, Personal: "Gender"). It is shown and edited with the rest of the record, under the records permissions. Migration 00040 adds the column and `app.app_set_employee_gender(employee, version, gender)`, a SECURITY DEFINER function with the same permission, branch-scope and version checks as `app_update_employee`. It sets the gender and audits `employee.updated` with the field name, never the value. Creating and editing an employee call it in the same transaction when gender is given or changed.
+2. **Payroll.** A monthly run computes PT with the state's women's table when the employee's gender is female and the state version has one. Every other case, including other and not recorded, uses the general table. Off-cycle runs take no PT, so they are unchanged. Nothing new is stored on the line: the PT amount is already kept.
+3. **Screens.** The profile's Personal details show Gender ("—" when not recorded). The Add employee form and the Edit details dialog have a Gender select (Not recorded, Female, Male, Other).
+
+### IMP-097 built, 2026-12-14
+
+- Database (migration 00040): `employees.gender` (female, male or other; checked) and `app.app_set_employee_gender(employee, version, gender)`, SECURITY DEFINER with `app_update_employee`'s checks (permission, current branch scope, company, version), a no-op when the value is unchanged, and the audit event `employee.updated` with `{"fields": ["gender"]}`.
+- API: `Employee.gender` (nullable), optional `gender` on create and patch (null clears). Creating sets it in the same transaction after `app_create_employee`. A patch calls `app_update_employee` only when other fields change, then `app_set_employee_gender` with the version the record has at that point. One ETag comes back. A patch with nothing different changes nothing.
+- Engine: `Employee.Female` chooses the state's women's table in `professionalTax` (monthly schemes; the half-yearly schemes have no women's table). A monthly run reads it from the record; off-cycle runs and arrears take no PT.
+- Screens: Gender (optional) in Add employee and Edit details (Not recorded, Female, Male, Other), and in Personal details.
+- Test order: the database, engine, employee API, payroll and web tests were written first and seen failing. The employee API test first expected one gender audit event; setting it at creation is a second, as specified, so the test was corrected to two.
+
+### IMP-097 review, 2026-12-14
+
+- **Independent review:** Codex CLI, `codex exec -s read-only`, across the definer function, create and update, payroll, privacy and the screens. No findings. Codex confirmed the function's permission, branch, company and version checks and its field-name-only audit; that the second write in a patch uses the version the record has after the first; that PT uses the women's table only for women; and that gender appears only on the permission-checked record. Codex did not run tests.

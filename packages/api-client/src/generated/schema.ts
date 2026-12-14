@@ -3908,6 +3908,7 @@ export type components = {
             /** Format: date */
             readonly exitDate: string | null;
             readonly firstName: string;
+            readonly gender: components["schemas"]["Gender"] | null;
             /** @description Whether a sign-in account exists for this employee. */
             readonly hasSignIn: boolean;
             /** Format: uuid */
@@ -3930,6 +3931,7 @@ export type components = {
             /** Format: date */
             readonly birthDate?: string;
             readonly firstName: string;
+            readonly gender?: components["schemas"]["Gender"];
             /** Format: date */
             readonly joiningDate: string;
             readonly lastName: string;
@@ -3987,6 +3989,7 @@ export type components = {
             /** Format: date */
             readonly birthDate?: string | null;
             readonly firstName?: string;
+            readonly gender?: components["schemas"]["Gender"] | null;
             /** Format: date */
             readonly joiningDate?: string;
             readonly lastName?: string;
@@ -4073,6 +4076,11 @@ export type components = {
          * @enum {string}
          */
         readonly FilePurpose: "employee_document";
+        /**
+         * @description Optional; used where a state's professional tax has a women's table (IMP-097).
+         * @enum {string}
+         */
+        readonly Gender: "female" | "male" | "other";
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
         readonly HeadcountReport: {
@@ -7932,6 +7940,7 @@ export interface operations {
                      *       "workEmail": "asha@tenant-a.example",
                      *       "mobilePhone": null,
                      *       "birthDate": null,
+                     *       "gender": null,
                      *       "joiningDate": "2026-01-05",
                      *       "exitDate": null,
                      *       "status": "active",
@@ -7995,6 +8004,7 @@ export interface operations {
                      *       "workEmail": "asha@tenant-a.example",
                      *       "mobilePhone": null,
                      *       "birthDate": null,
+                     *       "gender": null,
                      *       "joiningDate": "2026-01-05",
                      *       "exitDate": null,
                      *       "status": "active",
@@ -8069,6 +8079,7 @@ export interface operations {
                      *       "workEmail": "asha@tenant-a.example",
                      *       "mobilePhone": null,
                      *       "birthDate": null,
+                     *       "gender": null,
                      *       "joiningDate": "2026-01-05",
                      *       "exitDate": null,
                      *       "status": "active",

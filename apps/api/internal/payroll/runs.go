@@ -1051,7 +1051,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	people := map[string]*payrun.Employee{}
 	codes := map[string]string{}
 	var order []string
-	rows, err := tx.Query(ctx, `SELECT id, employee_code, joining_date, exit_date, birth_date FROM employees
+	rows, err := tx.Query(ctx, `SELECT id, employee_code, joining_date, exit_date, birth_date, gender IS NOT DISTINCT FROM 'female' FROM employees
 		WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $2) ORDER BY employee_code`, end, period)
 	if err != nil {
 		return err
@@ -1060,7 +1060,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		var id openapi_types.UUID
 		var code string
 		e := &payrun.Employee{}
-		if err := rows.Scan(&id, &code, &e.Joined, &e.Exited, &e.Born); err != nil {
+		if err := rows.Scan(&id, &code, &e.Joined, &e.Exited, &e.Born, &e.Female); err != nil {
 			rows.Close()
 			return err
 		}

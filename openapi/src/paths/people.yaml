@@ -92,6 +92,7 @@ _employeeA: &employeeA
   workEmail: asha@tenant-a.example
   mobilePhone: null
   birthDate: null
+  gender: null
   joiningDate: "2026-01-05"
   exitDate: null
   status: active

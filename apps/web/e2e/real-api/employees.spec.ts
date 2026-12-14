@@ -119,8 +119,11 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await main.getByRole("button", { name: "Edit details" }).click();
   const email = `lata.${last.toLowerCase()}@${c.prefix === "ATS-" ? "tenant-a" : "tenant-b"}.example`;
   await page.getByRole("dialog", { name: "Edit details" }).getByLabel(/Work email/).fill(email);
+  await page.getByRole("dialog", { name: "Edit details" }).getByLabel("Gender (optional)").selectOption("female");
   await page.getByRole("dialog", { name: "Edit details" }).getByRole("button", { name: "Save" }).click();
   await expect(main.getByRole("list", { name: "Key facts" })).toContainText(email);
+  await main.getByRole("tab", { name: "Overview" }).click();
+  await expect(main.getByRole("region", { name: "Personal details" })).toContainText("Female");
   await main.getByRole("button", { name: "Send invitation" }).click();
   await expect(main.getByRole("status")).toContainText(`Invitation sent to ${email}`);
   await expect(main.getByRole("button", { name: "Resend invitation" })).toBeVisible();
