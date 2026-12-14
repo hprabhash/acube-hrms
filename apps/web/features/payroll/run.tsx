@@ -5,7 +5,8 @@
 // The register and the journal download as CSV once the run is approved (PAY-010, PAY-011;
 // IMP-087, IMP-089), and run managers export the bank advice (IMP-088, Q-28). The month is
 // compared with the one before (IMP-091). An off-cycle run (IMP-092) is headed by its name and
-// takes one-time pay and holds only. Not drawn, because not built: arrears (KL-101).
+// takes one-time pay and holds only. A monthly run lists the arrears it pays for earlier months
+// from back-dated salary revisions, worked out when it is computed (IMP-093).
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -73,6 +74,8 @@ import {
 import { download } from "@/features/reports/reports-client";
 import { OpenRunDialog } from "./open-run";
 import {
+  arrearsCalc,
+  arrearsTaxYear,
   bankAdviceCsv,
   changePercent,
   days,
@@ -835,8 +838,10 @@ function Changes({
   onChanged: () => void;
 }) {
   const [state, reload] = useLoad(() => runInputs(api, runId), [api, runId]);
-  const [view, setView] = useState<Sub | "variance">("variable");
-  const sub: Sub = view === "variance" ? "variable" : view;
+  const [view, setView] = useState<Sub | "arrears" | "variance">("variable");
+  // Arrears and the comparison are worked out by the API: nothing to add by hand.
+  const worked = view === "arrears" || view === "variance";
+  const sub: Sub = view === "arrears" || view === "variance" ? "variable" : view;
   const [adding, setAdding] = useState(false);
   const [releasing, setReleasing] = useState<{ id: string; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -873,7 +878,12 @@ function Changes({
     onChanged();
   }
 
-  const counts: Record<Sub, number> = { variable: inputs.variable.length, lop: inputs.lossOfPay.length, holds: inputs.holds.length };
+  const counts: Record<Sub | "arrears", number> = {
+    variable: inputs.variable.length,
+    arrears: inputs.arrears.length,
+    lop: inputs.lossOfPay.length,
+    holds: inputs.holds.length,
+  };
   const addLabel = { variable: "Add one-time pay", lop: "Record loss of pay", holds: "Hold a salary" }[sub];
 
   return (
@@ -883,7 +893,7 @@ function Changes({
           {(
             [
               ["variable", "One-time pay"],
-              ...(offCycle ? [] : [["lop", "Loss of pay"] as const]),
+              ...(offCycle ? [] : ([["arrears", "Arrears"], ["lop", "Loss of pay"]] as const)),
               ["holds", "On hold"],
             ] as const
           ).map(([id, label]) => (
@@ -897,14 +907,14 @@ function Changes({
             </button>
           )}
         </div>
-        {editable && view !== "variance" && (
+        {editable && !worked && (
           <button type="button" className={primaryClass} onClick={() => setAdding(true)} disabled={people.length === 0}>
             {addLabel}
           </button>
         )}
       </div>
       {view === "variance" && <Variance api={api} runId={runId} period={period} computed={computed} />}
-      {editable && view !== "variance" && people.length === 0 && (
+      {editable && !worked && people.length === 0 && (
         <p className="text-[12.5px] text-ac-muted">
           {!offCycle
             ? "Compute the run once to list its employees, then record changes."
@@ -918,7 +928,7 @@ function Changes({
           }
         </p>
       )}
-      {!editable && view !== "variance" && (
+      {!editable && !worked && (
         <p className="text-[12.5px] text-ac-muted">
           {canRelease
             ? `This ${offCycle ? "run" : "month"} is locked. A held salary can still be released: it is paid in the next bank advice batch.`
@@ -954,6 +964,7 @@ function Changes({
             removing={removing}
           />
         ))}
+      {view === "arrears" && <ArrearsList period={period} arrears={inputs.arrears} />}
       {view === "lop" &&
         (inputs.lossOfPay.length === 0 ? (
           <EmptyState title="No loss of pay this month">Entered by hand until attendance feeds it.</EmptyState>
@@ -1051,6 +1062,7 @@ const VARIANCE_WORDS: Record<PayrollRunVariance["categories"][number]["kind"], s
   joiners: "New joiners",
   revisions: "Salary revisions",
   variable: "One-time pay",
+  arrears: "Arrears",
   paid_days: "Loss of pay and part months",
   leavers: "Leavers",
 };
@@ -1124,10 +1136,67 @@ function VarianceView({ api, runId, period }: { api: ApiClient; runId: string; p
         </table>
       </ScrollRegion>
       <p className="border-t border-ac-border px-5 py-2.5 text-[12px] text-ac-muted">
-        Each employee&apos;s change is split by its cause, so the rows add up to the change in gross. Arrears and reimbursements are not paid
-        through payroll runs yet, so they have no row.
+        Each employee&apos;s change is split by its cause, so the rows add up to the change in gross. Reimbursements are not paid through
+        payroll runs yet, so they have no row.
       </p>
     </section>
+  );
+}
+
+/** Arrears the run pays for earlier months (PAY-005, IMP-093; the design's "Arrears" tab). */
+function ArrearsList({ period, arrears }: { period: string; arrears: PayrollRunInputs["arrears"] }) {
+  return (
+    <>
+      {arrears.length === 0 ? (
+        <EmptyState title="No arrears this month">
+          Arrears appear here when a salary revision saved after a month was approved takes effect from that month or earlier.
+        </EmptyState>
+      ) : (
+        <section className={cn(cardClass, "overflow-hidden")}>
+          <ScrollRegion label="Arrears table">
+            <table aria-label="Arrears" className="w-full min-w-[760px] border-collapse text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-surface-2">
+                <tr>
+                  {["Employee", "Revision", "Worked out", "Amount", "Tax year"].map((h) => (
+                    <th key={h} scope="col" className={thClass}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {arrears.map((a) => {
+                  const tag = arrearsTaxYear(period, a.months);
+                  return (
+                    <tr key={a.employee.id} className="border-b border-ac-border last:border-0">
+                      <td className={cn(tdClass, "font-semibold text-ac-fg")}>{a.employee.name}</td>
+                      <td className={tdClass}>{`Saved ${formatDate(a.recordedAt.slice(0, 10))}, effective ${formatDate(a.effectiveFrom)}`}</td>
+                      <td className={tdClass}>{arrearsCalc(a.months)}</td>
+                      <td className={cn(tdClass, "font-bold tabular-nums")}>{money(a.value)}</td>
+                      <td className={tdClass}>
+                        <span
+                          className={cn(
+                            "inline-flex h-[22px] items-center rounded-full px-2 text-[12px] font-semibold",
+                            tag.startsWith("Earlier") ? "bg-ac-info-soft text-ac-info" : "bg-ac-surface-2 text-ac-fg-2",
+                          )}
+                        >
+                          {tag}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </ScrollRegion>
+        </section>
+      )}
+      <p className="text-[12px] text-ac-muted">
+        Arrears are worked out when the run is computed, from a salary revision saved with an earlier effective date, and paid as one earning,
+        &ldquo;Salary arrears&rdquo;. Arrears for an earlier tax year can reduce the employee&apos;s tax through relief under section 89, which
+        they claim with Form 10E before filing their return.
+      </p>
+    </>
   );
 }
 

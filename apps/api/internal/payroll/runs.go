@@ -388,7 +388,7 @@ func readItems(ctx context.Context, tx db.Tx, line openapi_types.UUID) ([]api.Pa
 // ---- Inputs ----
 
 func readInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID) (api.PayrollRunInputs, error) {
-	out := api.PayrollRunInputs{Variable: []api.VariablePay{}, LossOfPay: []api.LossOfPay{}, Holds: []api.SalaryHold{}}
+	out := api.PayrollRunInputs{Variable: []api.VariablePay{}, LossOfPay: []api.LossOfPay{}, Holds: []api.SalaryHold{}, Arrears: []api.RunArrears{}}
 	rows, err := tx.Query(ctx, `SELECT v.id, e.id, e.employee_code, `+personName+`, c.id, c.code, c.name, c.kind,
 		v.amount::text, v.note, v.created_at FROM payroll_run_variable v
 		JOIN employees e ON e.tenant_id = v.tenant_id AND e.id = v.employee_id
@@ -458,7 +458,12 @@ func readInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID) (api.Payr
 		}
 		out.Holds = append(out.Holds, s)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	rows.Close()
+	out.Arrears, err = readArrears(ctx, tx, run)
+	return out, err
 }
 
 func (h *Handlers) GetPayrollRunInputs(ctx context.Context, req api.GetPayrollRunInputsRequestObject) (api.GetPayrollRunInputsResponseObject, error) {
@@ -891,6 +896,11 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		if r.Totals.Employees == 0 {
 			return module.Conflict("nothing_to_pay", "Nobody in this run has a salary recorded.")
 		}
+		if changed, err := arrearsChanged(ctx, tx, b, req.RunId); err != nil {
+			return err
+		} else if changed {
+			return module.Conflict("arrears_changed", "Another run has paid some of these arrears since this run was computed. Compute it again, then approve.")
+		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'approved' WHERE id = $1`, req.RunId); err != nil {
 			return err
 		}
@@ -1088,10 +1098,17 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		return err
 	}
 
+	// Arrears for earlier months whose revision in force has changed since (IMP-093).
+	sources, err := loadArrears(ctx, tx, run, period, people, order)
+	if err != nil {
+		return err
+	}
+
 	// Compute, then replace the lines in two statements.
 	rules := statutory.Defaults()
 	var l lineArrays
 	var it itemArrays
+	var ar arrearArrays
 	for _, id := range order {
 		e := people[id]
 		line, err := payrun.Compute(rules, period, s, *e)
@@ -1109,29 +1126,37 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		for i, x := range line.Items {
 			it.add(lineID.String(), x, i+1)
 		}
+		if line.Error != payrun.ErrNoSalary {
+			for _, x := range e.Arrears {
+				ar.add(id, sources[id][x.Period], x)
+			}
+		}
 	}
-	return storeLines(ctx, tx, b, run, l, it)
+	return storeLines(ctx, tx, b, run, l, it, ar)
 }
 
-// storeLines replaces a run's lines and their items in two statements, and marks it computed.
-func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, l lineArrays, it itemArrays) error {
+// storeLines replaces a run's lines, their items and its arrears, and marks it computed.
+func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, l lineArrays, it itemArrays, ar arrearArrays) error {
+	if err := storeArrears(ctx, tx, b, run, ar); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM payroll_run_lines WHERE run_id = $1`, run); err != nil {
 		return err
 	}
 	if len(l.id) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
-			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings)
+			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
-			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
-			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[])
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var)`,
+			       tds, proj, held, flags, err, mon, var, arr)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
-			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari); err != nil {
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr); err != nil {
 			return err
 		}
 	}
@@ -1154,6 +1179,7 @@ type lineArrays struct {
 	pd                                                            []int32
 	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
 	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
+	arr                                                           []string
 	held                                                          []bool
 }
 
@@ -1181,7 +1207,7 @@ func (a *lineArrays) add(id, salary string, l payrun.Line) {
 		{&a.pfw, l.PF.Wages}, {&a.pfe, l.PF.Employee}, {&a.epf, l.PF.EmployerEPF}, {&a.eps, l.PF.EPS},
 		{&a.edli, l.PF.EDLI}, {&a.adm, l.PF.Admin}, {&a.esie, l.ESIEmployee}, {&a.esir, l.ESIEmployer},
 		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
-		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings},
+		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings}, {&a.arr, l.ArrearsEarnings},
 	} {
 		*x.to = append(*x.to, x.v.String())
 	}
@@ -1250,36 +1276,14 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	bySalary := map[string]string{}
-	for e, sal := range salaryOf {
-		bySalary[sal] = e
-	}
-	rows, err = tx.Query(ctx, `SELECT l.salary_id, c.id, c.code, c.name, c.kind, c.wage_class, c.taxable, l.monthly_amount::text
-		FROM employee_salary_lines l JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id
-		WHERE l.salary_id = ANY ($1::uuid[]) ORDER BY l.salary_id, l.id`, salaries)
+	pays, err := salaryLines(ctx, tx, salaries)
 	if err != nil {
 		return nil, err
 	}
-	for rows.Next() {
-		var sal, cid openapi_types.UUID
-		var code, name, kind, class, monthly string
-		var taxable bool
-		if err := rows.Scan(&sal, &cid, &code, &name, &kind, &class, &taxable, &monthly); err != nil {
-			rows.Close()
-			return nil, err
+	for emp, sal := range salaryOf {
+		if e := people[emp]; e != nil {
+			e.Salary = pays[sal]
 		}
-		amount, err := paise(monthly)
-		if err != nil {
-			rows.Close()
-			return nil, err
-		}
-		if e := people[bySalary[sal.String()]]; e != nil {
-			e.Salary = append(e.Salary, payrun.Pay{Component: component(cid, code, name, kind, class, taxable), Amount: amount})
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 
 	// The month's inputs.

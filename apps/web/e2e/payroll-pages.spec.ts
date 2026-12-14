@@ -42,6 +42,9 @@ test("payroll runs and a run", async ({ page }, info) => {
   await expect(page.getByRole("dialog", { name: "Add one-time pay" }).getByLabel("Component")).toBeVisible();
   await expectClean(page);
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await main.getByRole("button", { name: "Arrears 1" }).click();
+  await expect(main.getByRole("table", { name: "Arrears" }).getByRole("cell", { name: "₹2,500 a month × 2 months (Sep 2026 to Oct 2026)" })).toBeVisible();
+  await expectClean(page);
   await main.getByRole("button", { name: "Variance vs Oct" }).click();
   await expect(main.getByRole("table", { name: "Causes of the change" }).getByRole("cell", { name: "Loss of pay and part months" })).toBeVisible();
   await expectClean(page);

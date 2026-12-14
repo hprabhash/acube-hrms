@@ -126,6 +126,8 @@ export function runRefusal(code: string | undefined): string {
       return "Add one-time pay to this off-cycle run before computing it.";
     case "off_cycle_input":
       return "Loss of pay belongs to the monthly run, not an off-cycle run.";
+    case "arrears_changed":
+      return "Another run has paid some of these arrears since this run was computed. Compute it again, then approve.";
     case "not_regular":
       return "An off-cycle run isn't compared with last month.";
     case "run_locked":

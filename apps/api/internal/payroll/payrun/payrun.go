@@ -100,9 +100,10 @@ type Employee struct {
 	Joined    time.Time
 	Exited    *time.Time
 	Born      *time.Time
-	Salary    []Pay // the revision in force on the last day employed in the period; nil if none
-	LOPTenths int64 // loss-of-pay days, in tenths of a day
-	Variable  []Pay // one-time pay for the month
+	Salary    []Pay    // the revision in force on the last day employed in the period; nil if none
+	LOPTenths int64    // loss-of-pay days, in tenths of a day
+	Variable  []Pay    // one-time pay for the month
+	Arrears   []Arrear // arrears for earlier months, paid this month (IMP-093)
 	Held      bool
 	HasBank   bool
 	YTD       YTD
@@ -126,6 +127,7 @@ type Line struct {
 	Gross            Paise
 	MonthlyEarnings  Paise // the salary's full-month earnings, before proration
 	VariableEarnings Paise // the month's one-time earnings, in gross unprorated
+	ArrearsEarnings  Paise // arrears for earlier months, in gross (IMP-093)
 	Taxable          Paise
 	ProjectedTaxable Paise
 	PF               statutory.PFResult
@@ -245,6 +247,19 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 			l.VariableEarnings += p.Amount
 		}
 		add(p, p.Amount)
+	}
+	for _, a := range e.Arrears {
+		if a.Amount <= 0 || a.Taxable < 0 || a.Wages < 0 || a.Excluded < 0 || a.Taxable > a.Amount || a.Wages+a.Excluded > a.Amount {
+			return Line{}, fmt.Errorf("%w: arrears for %s", ErrInput, a.Period.Format("2006-01"))
+		}
+		l.ArrearsEarnings += a.Amount
+		l.Taxable += a.Taxable
+		wages += a.Wages
+		excluded += a.Excluded
+	}
+	if l.ArrearsEarnings > 0 {
+		l.Items = append(l.Items, Item{Code: ArrearsCode, Name: "Salary arrears", Kind: Earning, Amount: l.ArrearsEarnings})
+		l.Gross += l.ArrearsEarnings
 	}
 	statutoryItem := func(code, name string, amount Paise) {
 		if amount > 0 {

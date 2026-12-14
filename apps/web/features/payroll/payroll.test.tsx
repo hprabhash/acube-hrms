@@ -72,7 +72,7 @@ const line = (who: typeof asha, over: Record<string, unknown> = {}) => ({
   problem: null,
   ...over,
 });
-const inputs = { variable: [], lossOfPay: [], holds: [] };
+const inputs = { variable: [], lossOfPay: [], holds: [], arrears: [] };
 
 function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
   return routedApi((c) => {

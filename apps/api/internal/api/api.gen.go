@@ -916,6 +916,7 @@ func (e PayrollRunStatus) Valid() bool {
 
 // Defines values for PayrollRunVarianceCategoryKind.
 const (
+	Arrears   PayrollRunVarianceCategoryKind = "arrears"
 	Joiners   PayrollRunVarianceCategoryKind = "joiners"
 	Leavers   PayrollRunVarianceCategoryKind = "leavers"
 	PaidDays  PayrollRunVarianceCategoryKind = "paid_days"
@@ -926,6 +927,8 @@ const (
 // Valid indicates whether the value is a known member of the PayrollRunVarianceCategoryKind enum.
 func (e PayrollRunVarianceCategoryKind) Valid() bool {
 	switch e {
+	case Arrears:
+		return true
 	case Joiners:
 		return true
 	case Leavers:
@@ -3057,6 +3060,8 @@ type PayrollRunDetail struct {
 
 // PayrollRunInputs defines model for PayrollRunInputs.
 type PayrollRunInputs struct {
+	// Arrears Empty until the run is computed; an off-cycle run has none.
+	Arrears   []RunArrears  `json:"arrears"`
 	Holds     []SalaryHold  `json:"holds"`
 	LossOfPay []LossOfPay   `json:"lossOfPay"`
 	Variable  []VariablePay `json:"variable"`
@@ -3238,7 +3243,7 @@ type PayrollRunVariance struct {
 	Previous *PayrollRunVariancePrevious `json:"previous"`
 }
 
-// PayrollRunVarianceCategory joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner.
+// PayrollRunVarianceCategory joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. arrears: change in their arrears for earlier months (IMP-093). paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner.
 type PayrollRunVarianceCategory struct {
 	Kind   PayrollRunVarianceCategoryKind `json:"kind"`
 	People int                            `json:"people"`
@@ -3759,6 +3764,27 @@ type Role struct {
 // RoleList defines model for RoleList.
 type RoleList struct {
 	Data []Role `json:"data"`
+}
+
+// RunArrears Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid.
+type RunArrears struct {
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	Employee      RunPeople          `json:"employee"`
+
+	// Months Oldest first.
+	Months     []RunArrearsMonth `json:"months"`
+	RecordedAt time.Time         `json:"recordedAt"`
+
+	// Value Indian rupees as a decimal string, like "40000.00".
+	Value Rupees `json:"value"`
+}
+
+// RunArrearsMonth defines model for RunArrearsMonth.
+type RunArrearsMonth struct {
+	Period string `json:"period"`
+
+	// Value Indian rupees as a decimal string, like "40000.00".
+	Value Rupees `json:"value"`
 }
 
 // RunPeople defines model for RunPeople.

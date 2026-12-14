@@ -591,6 +591,12 @@ _inputs: &inputs
       createdAt: "2026-11-25T09:00:00Z"
   lossOfPay: [{ employee: *people, days: 1.5 }]
   holds: []
+  arrears:
+    - employee: *people
+      effectiveFrom: "2026-09-01"
+      recordedAt: "2026-11-28T05:30:00Z"
+      months: [{ period: "2026-09", value: "2500.00" }, { period: "2026-10", value: "2500.00" }]
+      value: "5000.00"
 
 runs:
   get:
@@ -966,6 +972,9 @@ run-compute:
       An off-cycle run computes only the people with one-time pay in it (409 no_inputs when there
       is none): its earnings, EPF on them, no ESI, PT or LWF, and TDS at the margin of the tax
       year's projection, which counts every approved run of the year to this month (IMP-092).
+      A monthly run also pays arrears for earlier approved months whose salary revision in force
+      changed since (a revision recorded later with an earlier effective date), shown with the
+      run's inputs (IMP-093).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
@@ -993,7 +1002,9 @@ run-approve:
     summary: Approve a payroll run
     description: >-
       Approves and locks the month. The run must be computed (409 not_computed) with no problem
-      left (409 run_problems). Not by whoever last computed it (403 maker_checker).
+      left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when
+      another run has paid some of its arrears since it was computed (409 arrears_changed):
+      compute it again (IMP-093).
     security: *unsafe
     x-acube-authorization: *runsApprove
     x-acube-rate-limit: standard-write

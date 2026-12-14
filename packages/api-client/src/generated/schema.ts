@@ -2187,7 +2187,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a payroll run
-         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker).
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed): compute it again (IMP-093).
          */
         readonly post: operations["approvePayrollRun"];
         readonly delete?: never;
@@ -2231,7 +2231,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Compute a payroll run
-         * @description Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings). An off-cycle run computes only the people with one-time pay in it (409 no_inputs when there is none): its earnings, EPF on them, no ESI, PT or LWF, and TDS at the margin of the tax year's projection, which counts every approved run of the year to this month (IMP-092).
+         * @description Computes every employee employed in the month from their salary in force on their last day employed in it, the inputs and the statutory rules in force; replaces earlier lines. Only while the run is open (409 run_locked). Payroll settings must be saved (409 no_settings). An off-cycle run computes only the people with one-time pay in it (409 no_inputs when there is none): its earnings, EPF on them, no ESI, PT or LWF, and TDS at the margin of the tax year's projection, which counts every approved run of the year to this month (IMP-092). A monthly run also pays arrears for earlier approved months whose salary revision in force changed since (a revision recorded later with an earlier effective date), shown with the run's inputs (IMP-093).
          */
         readonly post: operations["computePayrollRun"];
         readonly delete?: never;
@@ -4480,6 +4480,8 @@ export type components = {
             readonly statutory: readonly components["schemas"]["StatutoryDue"][];
         };
         readonly PayrollRunInputs: {
+            /** @description Empty until the run is computed; an off-cycle run has none. */
+            readonly arrears: readonly components["schemas"]["RunArrears"][];
             readonly holds: readonly components["schemas"]["SalaryHold"][];
             readonly lossOfPay: readonly components["schemas"]["LossOfPay"][];
             readonly variable: readonly components["schemas"]["VariablePay"][];
@@ -4561,10 +4563,10 @@ export type components = {
             readonly period: string;
             readonly previous: components["schemas"]["PayrollRunVariancePrevious"] | null;
         };
-        /** @description joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner. */
+        /** @description joiners: gross of people in this run only. revisions: change in the full-month salary of people in both runs. variable: change in their one-time earnings. arrears: change in their arrears for earlier months (IMP-093). paid_days: change from loss of pay and part months (pay not earned for days not paid). leavers: gross, as a negative value, of people in the month before only. people counts those whose value is not zero. A line left out for want of a salary counts as absent, so someone whose salary starts is a joiner. */
         readonly PayrollRunVarianceCategory: {
             /** @enum {string} */
-            readonly kind: "joiners" | "revisions" | "variable" | "paid_days" | "leavers";
+            readonly kind: "joiners" | "revisions" | "variable" | "arrears" | "paid_days" | "leavers";
             readonly people: number;
             readonly value: components["schemas"]["SignedRupees"];
         };
@@ -4963,6 +4965,21 @@ export type components = {
         };
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
+        };
+        /** @description Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid. */
+        readonly RunArrears: {
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employee: components["schemas"]["RunPeople"];
+            /** @description Oldest first. */
+            readonly months: readonly components["schemas"]["RunArrearsMonth"][];
+            /** Format: date-time */
+            readonly recordedAt: string;
+            readonly value: components["schemas"]["Rupees"];
+        };
+        readonly RunArrearsMonth: {
+            readonly period: string;
+            readonly value: components["schemas"]["Rupees"];
         };
         readonly RunPeople: {
             readonly code: string;
@@ -12598,7 +12615,29 @@ export interface operations {
                      *           "days": 1.5
                      *         }
                      *       ],
-                     *       "holds": []
+                     *       "holds": [],
+                     *       "arrears": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "effectiveFrom": "2026-09-01",
+                     *           "recordedAt": "2026-11-28T05:30:00Z",
+                     *           "months": [
+                     *             {
+                     *               "period": "2026-09",
+                     *               "value": "2500.00"
+                     *             },
+                     *             {
+                     *               "period": "2026-10",
+                     *               "value": "2500.00"
+                     *             }
+                     *           ],
+                     *           "value": "5000.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollRunInputs"];
@@ -12693,7 +12732,29 @@ export interface operations {
                      *           "days": 1.5
                      *         }
                      *       ],
-                     *       "holds": []
+                     *       "holds": [],
+                     *       "arrears": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "effectiveFrom": "2026-09-01",
+                     *           "recordedAt": "2026-11-28T05:30:00Z",
+                     *           "months": [
+                     *             {
+                     *               "period": "2026-09",
+                     *               "value": "2500.00"
+                     *             },
+                     *             {
+                     *               "period": "2026-10",
+                     *               "value": "2500.00"
+                     *             }
+                     *           ],
+                     *           "value": "5000.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollRunInputs"];
@@ -12757,7 +12818,29 @@ export interface operations {
                      *           "days": 1.5
                      *         }
                      *       ],
-                     *       "holds": []
+                     *       "holds": [],
+                     *       "arrears": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "effectiveFrom": "2026-09-01",
+                     *           "recordedAt": "2026-11-28T05:30:00Z",
+                     *           "months": [
+                     *             {
+                     *               "period": "2026-09",
+                     *               "value": "2500.00"
+                     *             },
+                     *             {
+                     *               "period": "2026-10",
+                     *               "value": "2500.00"
+                     *             }
+                     *           ],
+                     *           "value": "5000.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollRunInputs"];
@@ -12996,7 +13079,29 @@ export interface operations {
                      *           "days": 1.5
                      *         }
                      *       ],
-                     *       "holds": []
+                     *       "holds": [],
+                     *       "arrears": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "effectiveFrom": "2026-09-01",
+                     *           "recordedAt": "2026-11-28T05:30:00Z",
+                     *           "months": [
+                     *             {
+                     *               "period": "2026-09",
+                     *               "value": "2500.00"
+                     *             },
+                     *             {
+                     *               "period": "2026-10",
+                     *               "value": "2500.00"
+                     *             }
+                     *           ],
+                     *           "value": "5000.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollRunInputs"];
@@ -13237,7 +13342,29 @@ export interface operations {
                      *           "days": 1.5
                      *         }
                      *       ],
-                     *       "holds": []
+                     *       "holds": [],
+                     *       "arrears": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "effectiveFrom": "2026-09-01",
+                     *           "recordedAt": "2026-11-28T05:30:00Z",
+                     *           "months": [
+                     *             {
+                     *               "period": "2026-09",
+                     *               "value": "2500.00"
+                     *             },
+                     *             {
+                     *               "period": "2026-10",
+                     *               "value": "2500.00"
+                     *             }
+                     *           ],
+                     *           "value": "5000.00"
+                     *         }
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["PayrollRunInputs"];

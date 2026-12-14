@@ -2,6 +2,8 @@
 // month's name, the six steps of a run, and the review checks built from the run's counts.
 import { describe, expect, it } from "vitest";
 import {
+  arrearsCalc,
+  arrearsTaxYear,
   changePercent,
   employedIn,
   fileStem,
@@ -171,5 +173,22 @@ describe("off-cycle runs (IMP-092)", () => {
     expect(employedIn("2026-11", "2024-01-01", "2026-11-01")).toBe(true);
     expect(employedIn("2026-11", "2024-01-01", "2026-10-31")).toBe(false);
     expect(employedIn("2024-02", "2024-02-29", null)).toBe(true);
+  });
+});
+
+describe("arrears (IMP-093)", () => {
+
+  it("says how the arrears were worked out", () => {
+    expect(arrearsCalc([{ period: "2026-10", value: "2500.00" }])).toBe("₹2,500 for Oct 2026");
+    expect(arrearsCalc([{ period: "2026-07", value: "1250.00" }, { period: "2026-08", value: "1250.00" }, { period: "2026-09", value: "1250.00" }])).toBe(
+      "₹1,250 a month × 3 months (Jul 2026 to Sep 2026)",
+    );
+    expect(arrearsCalc([{ period: "2026-09", value: "2500.00" }, { period: "2026-10", value: "1250.50" }])).toBe("Sep 2026 ₹2,500 · Oct 2026 ₹1,250.50");
+  });
+
+  it("marks arrears for an earlier tax year, which can get relief", () => {
+    expect(arrearsTaxYear("2026-11", [{ period: "2026-09" }])).toBe("Same tax year");
+    expect(arrearsTaxYear("2026-04", [{ period: "2026-03" }, { period: "2026-04" }])).toBe("Earlier tax year · relief");
+    expect(arrearsTaxYear("2027-02", [{ period: "2026-12" }])).toBe("Same tax year");
   });
 });

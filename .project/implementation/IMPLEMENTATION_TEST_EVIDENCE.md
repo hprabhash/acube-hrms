@@ -987,3 +987,22 @@ P09 review fixes (CX-P09-3):
 | Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed |
 | Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed, incl. the festival bonus paid through maker-checker and read as a named payslip |
 | Review | Codex CLI 0.172.0, `codex exec -s read-only` (independent) | no defects at any severity; it did not run tests |
+
+## Arrears from back-dated revisions (IMP-093), 2026-12-14
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, calculation | `go test ./internal/payroll/payrun/` | build failed: `Arrears`, `ArrearMonth`, `ArrearsCode` undefined |
+| GREEN, calculation | same | ok (10 arrears tests) |
+| RED, database | `ACUBE_MIGRATE_TO=35 db/scripts/test.sh` | 64 failed (relation `payroll_run_arrears` does not exist) |
+| GREEN, database | `db/scripts/test.sh` | all passed; catalogue fingerprint 272 recorded in 10; two-connection check of concurrent approvals and of REPEATABLE READ passed |
+| Mutant, database | approval trigger without its lock | two-connection check failed: both runs approved |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestArrearsFromBackDatedRevisions` | November's arrears empty |
+| GREEN, API | same | ok |
+| Mutant, API | already-paid arrears dropped in `loadArrears` | caught: December still owed September and October |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| All Go | `go test -tags integration -p 2 ./...` | 43 packages ok (variance test updated for the sixth category) |
+| RED, web | `vitest run features/payroll/arrears.test.tsx …` | 2 of 3 arrears tests and the variance row failed |
+| GREEN, web | `vitest run`, `tsc --noEmit`, `npm run lint` | 55 files, 554 passed; types clean; lint clean |
+| Payroll pages, mock | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed (then payroll-pages 18 passed with the Arrears pill check) |
+| Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed |
+| Review | Codex CLI 0.172.0, `codex exec -s read-only` (independent) | one medium (approval check under a transaction-wide snapshot), fixed and tested; none critical, high or low; it did not run tests |

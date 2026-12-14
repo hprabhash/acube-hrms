@@ -74,6 +74,24 @@ export function taxYearOf(period: string): number {
   return m! >= 4 ? y! : y! - 1;
 }
 
+/** How a person's arrears were worked out (IMP-093): "₹2,500 a month × 2 months (Sep 2026 to
+ * Oct 2026)" when every month is owed the same, otherwise each month in turn. */
+export function arrearsCalc(months: readonly { period: string; value: string }[]): string {
+  const first = months[0];
+  if (!first) return "";
+  if (months.length === 1) return `${money(first.value)} for ${shortMonth(first.period)}`;
+  if (months.every((m) => Number(m.value) === Number(first.value))) {
+    return `${money(first.value)} a month × ${months.length} months (${shortMonth(first.period)} to ${shortMonth(months.at(-1)!.period)})`;
+  }
+  return months.map((m) => `${shortMonth(m.period)} ${money(m.value)}`).join(" · ");
+}
+
+/** Arrears for a month of an earlier tax year can get relief under section 89 (IMP-093). */
+export function arrearsTaxYear(runPeriod: string, months: readonly { period: string }[]): string {
+  const year = taxYearOf(runPeriod);
+  return months.some((m) => taxYearOf(m.period) < year) ? "Earlier tax year · relief" : "Same tax year";
+}
+
 /** The payslips in the same tax year as `period`, oldest first. */
 export function taxYearSlips<T extends { period: string }>(slips: readonly T[], period: string): T[] {
   const year = taxYearOf(period);

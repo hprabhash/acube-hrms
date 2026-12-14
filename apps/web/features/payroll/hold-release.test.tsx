@@ -31,6 +31,7 @@ const runOf = (status: string, totals: Record<string, unknown> = {}) => ({
 const holds = (nilaRelease: unknown = null) => ({
   variable: [],
   lossOfPay: [],
+  arrears: [],
   holds: [
     { employee: nila, reason: "Documents pending", createdAt: "2026-11-20T08:00:00Z", release: nilaRelease },
     { employee: ravi, reason: "No bank account", createdAt: "2026-11-20T08:00:00Z", release: null },

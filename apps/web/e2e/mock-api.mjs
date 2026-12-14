@@ -1622,6 +1622,18 @@ Object.assign(LISTS, {
     ],
     lossOfPay: [{ employee: PAY_PEOPLE[2], days: 1.5 }],
     holds: [{ employee: PAY_PEOPLE[1], reason: "No bank account on record", createdAt: "2026-11-21T05:00:00Z" }],
+    arrears: [
+      {
+        employee: PAY_PEOPLE[0],
+        effectiveFrom: "2026-09-01",
+        recordedAt: "2026-11-18T06:00:00Z",
+        months: [
+          { period: "2026-09", value: "2500.00" },
+          { period: "2026-10", value: "2500.00" },
+        ],
+        value: "5000.00",
+      },
+    ],
   },
   "/api/v1/payroll/components": {
     data: [

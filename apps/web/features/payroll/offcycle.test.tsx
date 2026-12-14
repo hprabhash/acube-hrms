@@ -64,7 +64,7 @@ function runPage(employees: () => [number, unknown?] = () => [200, { data: [empl
   const { api, calls } = routedApi((c) => {
     if (c.url === "/payroll/runs/oc1" && c.method === "GET") return [200, runOf()];
     if (c.url === "/payroll/runs/oc1/lines") return [200, { data: [] }];
-    if (c.url === "/payroll/runs/oc1/inputs") return [200, { variable: [], lossOfPay: [], holds: [] }];
+    if (c.url === "/payroll/runs/oc1/inputs") return [200, { variable: [], lossOfPay: [], holds: [], arrears: [] }];
     if (c.url === "/payroll/employees") return employees();
     if (c.url === "/payroll/components") return [200, { data: [{ id: "c1", code: "BONUS", name: "Bonus", kind: "earning", active: true }] }];
     if (c.url === "/payroll/runs/oc1/variable" && c.method === "POST") return [201, {}];

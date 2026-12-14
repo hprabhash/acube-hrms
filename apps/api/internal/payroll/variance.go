@@ -4,7 +4,7 @@ package payroll
 // Every line keeps its salary's full-month earnings and its one-time earnings (migration
 // 00034), so each employee's change in gross splits exactly:
 //
-//	gross = monthly earnings + one-time earnings + paid-days effect (zero or negative)
+//	gross = monthly earnings + one-time earnings + arrears + paid-days effect (zero or negative)
 //
 // People paid in this run only are joiners; in the month before only, leavers. A line left
 // out for want of a salary (no_salary, gross 0) counts as absent, so someone whose salary
@@ -32,10 +32,14 @@ const varianceQuery = `SELECT
 	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.monthly_earnings <> p.monthly_earnings)::int,
 	coalesce(sum(c.variable_earnings - p.variable_earnings) FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
 	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.variable_earnings <> p.variable_earnings)::int,
-	coalesce(sum((c.gross - c.monthly_earnings - c.variable_earnings) - (p.gross - p.monthly_earnings - p.variable_earnings))
+	coalesce(sum(c.arrears_earnings - p.arrears_earnings) FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
+	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.arrears_earnings <> p.arrears_earnings)::int,
+	coalesce(sum((c.gross - c.monthly_earnings - c.variable_earnings - c.arrears_earnings)
+	    - (p.gross - p.monthly_earnings - p.variable_earnings - p.arrears_earnings))
 	  FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
 	count(*) FILTER (WHERE c.employee_id = p.employee_id
-	  AND c.gross - c.monthly_earnings - c.variable_earnings <> p.gross - p.monthly_earnings - p.variable_earnings)::int,
+	  AND c.gross - c.monthly_earnings - c.variable_earnings - c.arrears_earnings
+	      <> p.gross - p.monthly_earnings - p.variable_earnings - p.arrears_earnings)::int,
 	coalesce(-sum(p.gross) FILTER (WHERE c.employee_id IS NULL), 0)::text,
 	count(*) FILTER (WHERE c.employee_id IS NULL AND p.gross <> 0)::int
 	FROM (SELECT * FROM payroll_run_lines WHERE run_id = $1 AND error IS DISTINCT FROM 'no_salary') c
@@ -89,10 +93,10 @@ func compare(ctx context.Context, tx db.Tx, r api.PayrollRun, out *api.PayrollRu
 	if err != nil {
 		return err
 	}
-	var amounts [5]string
-	var people [5]int
+	var amounts [6]string
+	var people [6]int
 	if err := tx.QueryRow(ctx, varianceQuery, r.Id, prevID).Scan(&amounts[0], &people[0], &amounts[1], &people[1],
-		&amounts[2], &people[2], &amounts[3], &people[3], &amounts[4], &people[4]); err != nil {
+		&amounts[2], &people[2], &amounts[3], &people[3], &amounts[4], &people[4], &amounts[5], &people[5]); err != nil {
 		return err
 	}
 	cur, err := paise(r.Totals.Gross)
@@ -105,7 +109,7 @@ func compare(ctx context.Context, tx db.Tx, r api.PayrollRun, out *api.PayrollRu
 	}
 	out.Previous = &api.PayrollRunVariancePrevious{Period: prev.Period, Gross: prev.Totals.Gross}
 	out.Change = module.Ptr((cur - was).String())
-	for i, kind := range []api.PayrollRunVarianceCategoryKind{api.Joiners, api.Revisions, api.Variable, api.PaidDays, api.Leavers} {
+	for i, kind := range []api.PayrollRunVarianceCategoryKind{api.Joiners, api.Revisions, api.Variable, api.Arrears, api.PaidDays, api.Leavers} {
 		a, err := paise(amounts[i])
 		if err != nil {
 			return err

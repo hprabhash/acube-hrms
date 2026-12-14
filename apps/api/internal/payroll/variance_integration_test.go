@@ -121,6 +121,7 @@ func TestPayrollRunVariance(t *testing.T) {
 		// Asha's change, less the award she had in October only.
 		{"revisions", 1, g(novLines, "ATS-000001") - g(octLines, "ATS-000001") + 500000},
 		{"variable", 1, -500000},
+		{"arrears", 0, 0}, // none here; TestArrearsFromBackDatedRevisions covers them
 		{"paid_days", 1, g(novLines, "ATS-000077") - g(octLines, "ATS-000077")},
 		{"leavers", 1, -g(octLines, "ATS-000301")},
 	}
@@ -141,7 +142,7 @@ func TestPayrollRunVariance(t *testing.T) {
 	if w := want[1].amount; w <= 0 {
 		t.Fatalf("Asha's revision should raise her pay: %d", w)
 	}
-	if w := want[3].amount; w >= 0 {
+	if w := want[4].amount; w >= 0 {
 		t.Fatalf("loss of pay should lower pay: %d", w)
 	}
 

@@ -1815,3 +1815,47 @@ Closes the "off-cycle runs" gap in KL-101 (PAY-005; the design's "Off-cycle run"
   - Web: `offcycle.test.tsx` (7 tests, RED first) and new `payroll-logic` cases. The mock e2e fixtures list an off-cycle run. The real-API journey opens "Festival bonus" from the run header, pays Kavin ₹20,000 through maker-checker and reads the payslip by its name.
 - **Not done.** Statutory dues (`statutory`) are per run and unchanged, so an off-cycle run's EPF and TDS show in its own run. The EPF ceiling is not netted against the month's monthly run. The bank advice is unchanged: batches are per run, and each batch reference ends in part of its own id, so references stay distinct across runs. Its narration still reads `Salary <month>` for an off-cycle payment.
 - **Review.** Independent read-only Codex review (Codex CLI 0.172.0, first successful run since it was blocked): no defects at any severity. My own note, not from the review: a monthly run reads the year to date when computed, so an off-cycle run of the same month approved after that is counted only if the monthly run is computed again. There is no stale-run warning yet (KL-101).
+
+## IMP-093: arrears from back-dated salary revisions, 2026-12-14 (specification, written before the code)
+
+Closes the "arrears" gap in KL-101 (PAY-005; the design's "Arrears" tab under "This month's changes": "Arrears are worked out automatically when a revision is saved with an earlier effective date", and its "Arrears" row in "Variance vs Oct"). Provisional defaults under the owner's "for decisions go with defaults please", recorded in BUSINESS_RULE_DECISIONS.md ("Arrears from back-dated revisions"). Not a statutory rule; the tax and EPF treatment needs a CA's review before go-live.
+
+1. **When arrears arise.** A month is owed arrears when its monthly run is approved or paid, and the salary revision now in force on the person's last day employed in that month is not the one the month was paid from (a revision was saved later with an earlier effective date). A month paid without a salary (the `no_salary` line) that a later revision now covers is owed too.
+2. **Where they are paid.** Worked out each time a monthly run is computed, for the people in that run (employed in its month), for every earlier month. Never in an off-cycle run. People who have left before the run's month are not paid arrears here: that waits for full and final settlement (HR-011).
+3. **How much (per month).** Due: each component of the revision now in force, prorated by that month's stored paid days over its period days, rounded as the run rounds (`payrun.prorate`). Paid: the same from the revision the month was paid from (nothing if none), plus arrears for that month already paid in approved or paid runs. The month's arrears are due less paid, and only when that is above zero. A back-dated decrease is never recovered automatically: payroll enters a one-time deduction if it is to be recovered.
+4. **On the payslip.** One earning, "Salary arrears" (code ARREARS, no component), in gross. Its taxable part is the change in taxable components and its PF wages the change in wage components (each kept between zero and the arrears). It counts in this month's EPF, ESI contribution, PT and TDS (taxed when paid; relief under section 89 for earlier tax years is the employee's claim, Form 10E). ESI coverage is still decided on the monthly salary. *Provisional:* EPF strictly belongs to the wage month and its ceiling; here it is charged in the month paid.
+5. **Stored.** One row per person and month (`payroll_run_arrears`): the revision paid now and the one paid then, the revision's effective date and when it was recorded, the amount, its taxable and PF-wage parts, and the arrears for that month already paid when it was computed. The line keeps its arrears total (`arrears_earnings`) so the comparison with last month shows an "Arrears" category.
+6. **No double payment.** Approving a run whose arrears for a person and month assumed a different amount already paid (another run paying the same arrears was approved since) is refused with 409 `arrears_changed`: compute it again. The database refuses it too.
+7. **Shown.** The run's changes get an "Arrears" pill: who, the revision's effective and recorded dates, the months with their amounts, the total and a tag "Same tax year" or "Earlier tax year · relief". Read with the run's inputs (run viewers, managers and approvers).
+8. **Not in this unit.** Revisions that take effect mid-month (proration between two revisions) are the next unit; until then a month is paid wholly from the revision in force on its last day employed, and arrears follow the same rule. The payslip does not split arrears by year.
+
+**Built (2026-12-14).**
+
+- **Calculation.** `payrun.Arrears` works out each month's arrears from the revision due and the revision paid, both prorated by that month's stored paid days, less the arrears already paid. It pays only a total above zero, and keeps the taxable and PF-wage parts within the amount. `Compute` takes them as `Employee.Arrears` and adds one "Salary arrears" item (code ARREARS, no component) to gross, taxable income and PF wages. It records them as `Line.ArrearsEarnings`.
+- **Database (migration 00036).**
+  - `payroll_run_arrears` has one row per person and month, with the arrears already paid (`prior`). It has the same locking guard as the run's other rows, and select, insert and delete policies like the lines (no update grant).
+  - The trigger `app.payroll_arrears_row` fills the revision's effective date and recorded time; the application cannot write them. It refuses a row for an off-cycle run, for a month not before the run's, or with a revision that is not the person's or that takes effect after the month.
+  - The trigger `app.payroll_arrears_unchanged` checks approval. It takes a lock per company, then re-reads what other approved or paid runs have paid for each person and month. It refuses (23514) when that is no longer `prior`, and outside READ COMMITTED (25001; see Review).
+  - `payroll_run_lines.arrears_earnings` is checked to be within gross less one-time pay.
+  - DB test 64 was RED at 35 and GREEN at 36, and the catalogue fingerprint went to 272.
+- **API.**
+  - `computeRegular` reads the earlier approved or paid monthly lines of the people in the run whose revision in force for that month is not the one paid, the arrears already paid, and both revisions' components. It stores the rows with the lines. `loadInputs` and the arrears share a new `salaryLines`.
+  - The run's inputs carry `arrears`, by person, months oldest first. Approval takes the same lock and returns 409 `arrears_changed` before the database would refuse.
+  - The variance gains an `arrears` category, and paid days exclude arrears.
+- **Web.**
+  - The run's changes have an "Arrears" pill, monthly runs only, placed after One-time pay as in the design. It lists who is owed, the revision's saved and effective dates, how the arrears were worked out ("₹2,500 a month × 2 months (Sep 2026 to Oct 2026)" or each month), the amount, and "Same tax year" or "Earlier tax year · relief". It has a note on section 89 relief and no add button.
+  - The variance shows an "Arrears" row, and the `arrears_changed` refusal has its own text.
+- **Tests.**
+  - `payrun`: 10 arrears tests.
+  - `TestArrearsFromBackDatedRevisions` runs September and half of October on the old salary, then an increment recorded in November, effective 1 September. November pays both months exactly and shows them in the variance. December, computed before November was approved, is refused with 409 and owes nothing once computed again. A second increment effective 1 October is paid for October (the rest, after the first increment's arrears), November and December, and none for September. An off-cycle run pays none.
+  - Mutants:
+    - Dropping the already-paid arrears in the API was caught by the integration test.
+    - Removing the lock from the approval trigger was caught by the new two-connection check, where both runs were approved.
+  - Web: `arrears.test.tsx` (3), new `payroll-logic` cases, `variance.test.tsx` with the arrears row, and the mock e2e Arrears pill. The real-API journeys do not pay arrears; the integration test covers the whole path.
+- **Not done.** Mid-month revisions (next unit). Arrears of leavers (full and final settlement). EPF by wage month. Recovering a decrease. A year-wise split on the payslip.
+- **Review.** Independent read-only Codex review (Codex CLI 0.172.0) found no critical, high or low defects. It found one **medium** concurrency defect: the database approval check might use a snapshot taken before the lock, so two runs approved at once by direct updates could both pay the same arrears.
+  - *Assessed:* under READ COMMITTED, which the API always uses, PL/pgSQL takes a fresh snapshot for each statement, so the check after the lock sees the earlier commit. A transaction-wide snapshot (REPEATABLE READ, SERIALIZABLE) could miss it.
+  - *Fixed:*
+    - The trigger refuses approval with arrears outside READ COMMITTED.
+    - `db/tests/two-connection.sh` approves two runs owing the same arrears at the same moment: one is approved and the other refused. It also checks that approval under REPEATABLE READ is refused.
+  - The lock mutant fails this check.

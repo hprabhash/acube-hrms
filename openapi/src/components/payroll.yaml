@@ -654,7 +654,8 @@ PayrollRunVarianceCategory:
   required: [kind, people, value]
   description: >-
     joiners: gross of people in this run only. revisions: change in the full-month salary of
-    people in both runs. variable: change in their one-time earnings. paid_days: change from
+    people in both runs. variable: change in their one-time earnings. arrears: change in their
+    arrears for earlier months (IMP-093). paid_days: change from
     loss of pay and part months (pay not earned for days not paid). leavers: gross, as a
     negative value, of people in the month before only. people counts those whose value is
     not zero. A line left out for want of a salary counts as absent, so someone whose salary
@@ -662,7 +663,7 @@ PayrollRunVarianceCategory:
   properties:
     kind:
       type: string
-      enum: [joiners, revisions, variable, paid_days, leavers]
+      enum: [joiners, revisions, variable, arrears, paid_days, leavers]
     people:
       type: integer
       minimum: 0
@@ -834,10 +835,48 @@ SalaryHoldWrite:
       type: string
       minLength: 3
       maxLength: 300
+RunArrears:
+  type: object
+  required: [employee, effectiveFrom, recordedAt, months, value]
+  description: >-
+    Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked
+    out when the run is computed: a revision recorded later with an earlier effective date.
+    effectiveFrom and recordedAt are those of the latest revision paid.
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    effectiveFrom:
+      type: string
+      format: date
+    recordedAt:
+      type: string
+      format: date-time
+    months:
+      type: array
+      minItems: 1
+      items:
+        $ref: "#/RunArrearsMonth"
+      description: Oldest first.
+    value:
+      $ref: "#/Rupees"
+RunArrearsMonth:
+  type: object
+  required: [period, value]
+  properties:
+    period:
+      type: string
+      pattern: "^\\d{4}-(0[1-9]|1[0-2])$"
+    value:
+      $ref: "#/Rupees"
 PayrollRunInputs:
   type: object
-  required: [variable, lossOfPay, holds]
+  required: [variable, lossOfPay, holds, arrears]
   properties:
+    arrears:
+      type: array
+      items:
+        $ref: "#/RunArrears"
+      description: Empty until the run is computed; an off-cycle run has none.
     variable:
       type: array
       items:

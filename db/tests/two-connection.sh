@@ -298,4 +298,58 @@ done
 wait
 bound=$(cat "$OUT"/j[12].out | grep -E '^[0-9]+$' | awk '{s+=$1} END {print s+0}')
 if [ "$bound" != 1 ] || ! grep -q "not permitted" "$OUT"/j[12].out; then echo "     FAIL concurrent bind_job: $bound bindings"; sed 's/^/       /' "$OUT"/j*.out | head -4; failed=1; fi
+# 00036 (IMP-093, Codex review): November and December were both computed owing Asha the
+# same September arrears, and a checker approves both at the same moment through direct
+# updates. The approval trigger's lock serialises them and the second re-reads after it, so
+# exactly one is approved and the other is refused: the arrears are never paid twice.
+"${Q[@]}" <<'SQL' >/dev/null
+INSERT INTO users (id, tenant_id, email, display_name, status) VALUES
+  ('00000000-0000-7000-8000-000000000e81', '00000000-0000-7000-8000-00000000000a', 'arr-mgr2@tenant-a.example', 'Payroll', 'active'),
+  ('00000000-0000-7000-8000-000000000e82', '00000000-0000-7000-8000-00000000000a', 'arr-chk2@tenant-a.example', 'Checker', 'active');
+INSERT INTO roles (id, tenant_id, key, name, is_system) VALUES
+  ('00000000-0000-7000-8000-000000000e83', '00000000-0000-7000-8000-00000000000a', 'arr_chk_race', 'Arrears checker race', false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e83', 'payroll.runs.approve', 'use');
+INSERT INTO user_roles (tenant_id, user_id, role_id, all_branches, granted_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e82', '00000000-0000-7000-8000-000000000e83', true, '00000000-0000-7000-8000-000000000e82');
+INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e82', sha256(convert_to(repeat('8', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours'),
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e82', sha256(convert_to(repeat('9', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
+INSERT INTO salary_structures (id, tenant_id, name) VALUES ('00000000-0000-7000-8000-000000000e84', '00000000-0000-7000-8000-00000000000a', 'Race');
+INSERT INTO employee_salaries (id, tenant_id, employee_id, effective_from, annual_ctc, structure_id, reason) VALUES
+  ('00000000-0000-7000-8000-000000000e85', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', '2026-04-01', 1200000, '00000000-0000-7000-8000-000000000e84', 'Annual'),
+  ('00000000-0000-7000-8000-000000000e86', '00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-0000000000a5', '2026-09-01', 1320000, '00000000-0000-7000-8000-000000000e84', 'Back-dated');
+SET session_replication_role = replica;
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
+  ('00000000-0000-7000-8000-000000000e87', '00000000-0000-7000-8000-00000000000a', '2026-09-01', '2026-09-30', 'approved', now(), '00000000-0000-7000-8000-000000000e81', now(), '00000000-0000-7000-8000-000000000e82');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
+  ('00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-00000000000a', '2026-11-01', '2026-11-30', 'computed', now(), '00000000-0000-7000-8000-000000000e81'),
+  ('00000000-0000-7000-8000-000000000e89', '00000000-0000-7000-8000-00000000000a', '2026-12-01', '2026-12-31', 'computed', now(), '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net, arrears_earnings)
+SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 111000, 111000, 0, 111000, 1000
+  FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-000000000e89']::uuid[]) r;
+INSERT INTO payroll_run_arrears (tenant_id, run_id, employee_id, for_period, salary_id, paid_salary_id, effective_from, recorded_at, amount, taxable, wages, excluded)
+SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '2026-09-01', '00000000-0000-7000-8000-000000000e86',
+       '00000000-0000-7000-8000-000000000e85', '2026-09-01', now(), 1000, 1000, 500, 500
+  FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-000000000e89']::uuid[]) r;
+SET session_replication_role = origin;
+SQL
+APPROVE="UPDATE payroll_runs SET status = 'approved' WHERE id = '%s'"
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('8', 64))" \
+  -c "$(printf "$APPROVE" 00000000-0000-7000-8000-000000000e88)" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/arr1.out" 2>&1 &
+sleep 0.4
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('9', 64))" \
+  -c "$(printf "$APPROVE" 00000000-0000-7000-8000-000000000e89)" -c "COMMIT" > "$OUT/arr2.out" 2>&1 || true
+wait
+approved=$("${Q[@]}" -At -c "SELECT string_agg(to_char(period, 'YYYY-MM') || '=' || status, ',' ORDER BY period) FROM payroll_runs WHERE id IN ('00000000-0000-7000-8000-000000000e88', '00000000-0000-7000-8000-000000000e89')")
+if [ "$approved" != "2026-11=approved,2026-12=computed" ] || ! grep -q "has paid since" "$OUT/arr2.out"; then
+  echo "     FAIL concurrent approvals paying the same arrears: $approved"; sed 's/^/       /' "$OUT"/arr*.out | head -6; failed=1
+fi
+# A transaction-wide snapshot could miss a concurrent approval, so approving a run with
+# arrears under REPEATABLE READ is refused outright.
+PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN ISOLATION LEVEL REPEATABLE READ" -c "SELECT 1 FROM app.bind_session(repeat('9', 64))" \
+  -c "$(printf "$APPROVE" 00000000-0000-7000-8000-000000000e89)" -c "COMMIT" > "$OUT/arr3.out" 2>&1 || true
+if ! grep -q "under READ COMMITTED" "$OUT/arr3.out"; then
+  echo "     FAIL approval with arrears under REPEATABLE READ was not refused"; sed 's/^/       /' "$OUT/arr3.out" | head -4; failed=1
+fi
 exit $failed

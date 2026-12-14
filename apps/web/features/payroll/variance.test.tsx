@@ -27,8 +27,9 @@ const compared = {
     { kind: "joiners", people: 1, value: "40000.00" },
     { kind: "revisions", people: 2, value: "10000.00" },
     { kind: "variable", people: 1, value: "-5000.00" },
+    { kind: "arrears", people: 1, value: "2500.00" },
     { kind: "paid_days", people: 1, value: "-3333.50" },
-    { kind: "leavers", people: 1, value: "-16666.50" },
+    { kind: "leavers", people: 1, value: "-19166.50" },
   ],
 };
 
@@ -36,7 +37,7 @@ function page({ status = "computed", variance = (): [number, unknown?] => [200, 
   const { api, calls } = routedApi((c) => {
     if (c.url === "/payroll/runs/r1" && c.method === "GET") return [200, runOf(status)];
     if (c.url === "/payroll/runs/r1/lines") return [200, { data: [] }];
-    if (c.url === "/payroll/runs/r1/inputs") return [200, { variable: [], lossOfPay: [], holds: [] }];
+    if (c.url === "/payroll/runs/r1/inputs") return [200, { variable: [], lossOfPay: [], holds: [], arrears: [] }];
     if (c.url === "/payroll/runs/r1/variance") return variance();
     return [404];
   });
@@ -65,8 +66,9 @@ describe("comparing a run with the month before", () => {
       ["New joiners", "1 person", "", "+ ₹40,000"],
       ["Salary revisions", "2 people", "", "+ ₹10,000"],
       ["One-time pay", "1 person", "", "− ₹5,000"],
+      ["Arrears", "1 person", "", "+ ₹2,500"],
       ["Loss of pay and part months", "1 person", "", "− ₹3,333.50"],
-      ["Leavers", "1 person", "", "− ₹16,666.50"],
+      ["Leavers", "1 person", "", "− ₹19,166.50"],
     ]);
     expect(await axeViolations(container)).toEqual([]);
   });

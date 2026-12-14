@@ -160,3 +160,8 @@
 - Named off-cycle runs for one-time pay outside the monthly run: migration 00035 (kind, label, one monthly run a month, no loss of pay off-cycle), compute branch with marginal TDS, web dialog and run page, payslips named after the run. Real-API journey pays a festival bonus through maker-checker.
 - Every gate now runs the whole Go suite, not only the payroll packages: the IMP-090 seed change had broken `TestSeedDemo` unnoticed (fixed here).
 - Next payroll gaps, in order: arrears from back-dated revisions; mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports.
+
+## 2026-12-14: payroll gap 3, arrears from back-dated revisions (IMP-093)
+
+- A revision saved after a month was approved, effective from that month or earlier, is paid as arrears by the next monthly run computed: migration 00036 (payroll_run_arrears with the arrears already paid, a trigger filling the revision's dates, an approval check), `payrun.Arrears`, the run's Arrears pill and the variance's Arrears row.
+- Next payroll gaps, in order: mid-month revision proration; loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; the remaining reports.
