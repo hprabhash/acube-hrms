@@ -60,6 +60,8 @@ const (
 	FlagLOP    = "lop"
 	FlagHeld   = "held"
 	FlagNoPAN  = "no_pan" // no valid PAN: TDS by the no-PAN rule (IMP-096)
+	// FlagLoanShort: net pay could not cover a loan's due recovery; the rest carries to later months (IMP-108).
+	FlagLoanShort = "loan_short"
 )
 
 // ExcludedShare is the Code on Wages limit on excluded components: 50%. Gratuity wages use it too.
@@ -133,7 +135,29 @@ type Employee struct {
 	Female      bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
 	PTClass     statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
 	Declaration *Declaration      // the latest submitted tax declaration, if any (IMP-105)
+	Loans       []LoanDue         // approved loans and advances due this month, in loan-number order (IMP-108)
 	YTD         YTD
+}
+
+// Loan recovery items (IMP-108).
+const (
+	LoanKindAdvance = "advance"
+	LoanKindLoan    = "loan"
+	AdvanceCode     = "ADV"
+	LoanCode        = "LOAN"
+)
+
+// LoanDue is what one loan or advance is due to recover this month, before the cap at net pay.
+type LoanDue struct {
+	ID   string
+	Kind string // LoanKindAdvance or LoanKindLoan
+	Due  Paise
+}
+
+// LoanRecovery is what a line recovers for one loan.
+type LoanRecovery struct {
+	ID     string
+	Amount Paise
 }
 
 // Item is one earning or deduction on the payslip. Statutory deductions have no component.
@@ -166,6 +190,7 @@ type Line struct {
 	LWFEmployee      Paise
 	LWFEmployer      Paise
 	TDS              Paise
+	Loans            []LoanRecovery // loan and advance recoveries, after TDS (IMP-108)
 	Deductions       Paise
 	Net              Paise
 	Flags            []string
@@ -367,6 +392,24 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 	l.TDS = statutory.MonthlyTDS(tax, deducted, left)
 	statutoryItem("TDS", "Income tax (TDS)", l.TDS)
+
+	// Loans and advances, after tax, never taking net pay below zero (IMP-108).
+	for _, d := range e.Loans {
+		amount := max(0, min(d.Due, l.Gross-deductions))
+		if amount < d.Due && (len(l.Flags) == 0 || l.Flags[len(l.Flags)-1] != FlagLoanShort) {
+			l.Flags = append(l.Flags, FlagLoanShort)
+		}
+		if amount == 0 {
+			continue
+		}
+		code, name := LoanCode, "Loan recovery"
+		if d.Kind == LoanKindAdvance {
+			code, name = AdvanceCode, "Salary advance recovery"
+		}
+		l.Items = append(l.Items, Item{Code: code, Name: name, Kind: Deduction, Amount: amount})
+		l.Loans = append(l.Loans, LoanRecovery{ID: d.ID, Amount: amount})
+		deductions += amount
+	}
 
 	l.Deductions = deductions
 	l.Net = l.Gross - deductions

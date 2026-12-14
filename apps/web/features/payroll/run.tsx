@@ -670,6 +670,7 @@ const INPUT_NAMES: Record<PayrollRunDetail["inputsChanged"][number], string> = {
   tax_ids: "PAN or professional-tax exemptions",
   earlier_pay: "pay already approved this tax year",
   declarations: "tax declarations submitted",
+  loans: "loans or advances approved or settled",
   settings: "payroll settings",
 };
 

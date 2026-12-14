@@ -2401,3 +2401,113 @@ The design's Payroll reports tab "Tax declarations" (`PayrollReports.dc.html`, t
 - **Tests first.** `TestTaxDeclarationsReport` (RED: 404 from the stub). The two tab tests and the salary reader's tab list (RED). `TestSeedDemoPayroll` (RED: no submissions). Then the real-API journey and the mock design check.
 - **Allowlist.** `db/tests/16`'s list of audit actions gains the new action, as for IMP-103; not test-first, since the list follows the migration.
 - **Codex review** (read-only, `codex exec -s read-only`, 2026-12-15): no actionable findings. It checked the latest-submission ordering against the runs, the employment filter, counts and totals from submitted snapshots, tenant scoping, salary-read access, auditing, and that a change of tax year never shows or exports the last year's figures.
+
+## IMP-108: Loans and advances, API, database and payroll recovery (spec, 2026-12-15)
+
+Requirements LOAN-001 and LOAN-002, plus LOAN-003's note only. The rules are the BR-LOAN-001 provisional defaults in `BUSINESS_RULE_DECISIONS.md` ("Loans and advances (IMP-108)"). The design is `DESIGN_SPEC_LOANS.md`; the screens are IMP-109.
+
+**Rules (`internal/payroll/loanplan`, pure, test-first).**
+- `Rule` is versioned (EffectiveFrom, Source) with:
+  - advance: 2 to 6 months, limit one month's net pay;
+  - loan: limit ₹3,00,000, one year of service, 2 to 24 months;
+  - interest-free up to ₹20,000; 6% a year (600 BP) above;
+  - share guideline 40%; perquisite threshold ₹20,000.
+- `Plan(rule, kind, principal, months)` returns the instalment (rounded up to the rupee), the total interest, the total repayable and the end month.
+  - Interest-free: the instalment is principal ÷ months.
+  - Otherwise: EMI = P·r(1+r)^n/((1+r)^n−1), with r = rate/12 and exact rational maths. Interest = round(EMI·n − P) to the rupee; the instalment is the EMI rounded up to the rupee.
+- `Due(loan, recovered, settle)`:
+  - normally min(instalment, total − recovered);
+  - when settling, the principal still owed: P − recovered × P ÷ total, rounded to the paisa, never above total − recovered.
+
+**Database (migration 00048).**
+- `employee_loans`:
+  - identity: tenant, employee, number `LN-YYYY-NNN` (per company and year, under an advisory lock), kind `advance|loan`;
+  - terms: principal, months, annual_rate_bp, instalment, total_repayable, purpose (3 to 300 characters), rule_from;
+  - status `pending|approved|rejected|cancelled`;
+  - requested_at and by; decided_at and by; decision_reason (required to reject); start_period (the month of approval); settle_requested_at, by and reason.
+  - Who and when come from the session; terms never change after insert.
+  - Only these moves: pending → approved, rejected or cancelled; approved → settle set once.
+  - RLS:
+    - the employee reads their own and inserts their own (pending only), and cancels their own pending loan;
+    - salary readers (`salary.view`, `salary.manage`, `runs.manage`, as for declarations) read all;
+    - `salary.manage` decides or settles anyone's but their own.
+  - No delete.
+- `payroll_run_loan_recoveries` (tenant, run, line, loan, amount > 0). Written with the lines and replaced with them on recompute. The table refers to the lines with ON DELETE CASCADE, the run's lines being deleted first.
+- Audit actions:
+  - `loan.requested`, `loan.cancelled`, `loan.approved`, `loan.rejected`, `loan.settlement_set`;
+  - `loan.list_viewed` (payroll's list, audited as reports are).
+- `app.payroll_input_marks` gains `loans`: the approved loans of the run's people, with their decision and settle times, and recoveries in other approved runs. An approval or settlement after computing makes the run stale.
+
+**API (contract first).**
+- Employee:
+  - `GET /me/loans`: limits and eligibility (advance limit from the latest paid monthly payslip's net, loan limit, service, open loan of each kind), the rule (rate, thresholds, tenures), and their loans with recovered, outstanding, recoveries count and status (pending, active, closed, rejected, cancelled).
+  - `GET /me/loans/quote?kind&amount&months`: the plan, and the share of net pay when known.
+  - `POST /me/loans`: validates kind, tenure, limit, service and one at a time (409 `loan_open`, `not_eligible`; 422 for amounts and tenures).
+  - `POST /me/loans/{id}/cancel`: pending only.
+- Payroll:
+  - `GET /payroll/loans`, salary readers, audited: KPIs (active, outstanding, recovered in the latest approved regular run, pending), requests (pending) and active loans with the end month.
+  - `POST /payroll/loans/{id}/approve`.
+  - `POST /payroll/loans/{id}/reject` (with a reason).
+  - `POST /payroll/loans/{id}/settle` (with a reason; an active loan only).
+  - All three need `salary.manage`, never one's own (403).
+- Contract fix: `PayrollInputCategory` gains `loans`, and its `x-enum-varnames` gets the missing `InputDeclarations` (the generated `InputSettings` held "declarations").
+
+**Runs.**
+- `computeRegular` loads each person's approved loans whose start month is not after the period, minus recoveries in other approved or paid runs. `payrun.Employee.Loans` carries each loan's ID, kind and due amount.
+- `payrun.Compute` then deducts after TDS: each loan's recovery is min(due, what is left of net pay), in loan-number order.
+  - The items are `ADV` "Salary advance recovery" and `LOAN` "Loan recovery" (one per loan).
+  - A shortfall flags the line `loan_short`.
+  - Net pay is never negative because of a loan.
+- `storeLines` writes the recoveries.
+- A loan is closed once its approved recoveries reach the total.
+
+**Tests first.**
+- `loanplan` unit tests: the design's two worked examples, ₹30,000 over 3 months gives ₹10,000, and ₹1,00,000 over 12 months gives ₹8,607 with ₹3,280 interest; also the last-instalment and settlement cases.
+- `payrun` unit tests: recovery after TDS, the cap at net and the flag.
+- Database tests for RLS, transitions, append-only recoveries and tenant isolation.
+- API integration tests: request, quote, limits, one at a time, approve, reject, cancel, settle, self-approval refused, tenant B, audit.
+- Run integration: recovered in December, the outstanding balance falls, stale after approval, closed after the last instalment.
+
+### IMP-108 as built
+
+Differences from the spec:
+
+- **The advance limit.** It is the net of the latest paid (disbursed) monthly payslip, not the latest approved one. An employee reads their own run lines only once they are paid, as payslips.
+- **Balances.** Recovered, outstanding and "one at a time" use `app.employee_loan_recovered(loan)`, an owner-rights function (00048). It counts recoveries in approved or paid runs and answers only to the borrower and payroll readers.
+  - The plain policy cannot do this, because an employee does not see an approved run before it is paid.
+  - The recovery rows themselves are readable by the employee once the run is paid.
+- **Request field.** The request and quote use `principal`, not `amount`: the contract checker reserves `amount`, `rate` and similar names for billing.
+- **Contract checker.** "loans" leaves its reserved path segments, as "payroll" and "salary" did when built. The reserved-modules entry now lists only what is still blocked: the perquisite, a manager step and per-loan schedules (KL-105).
+- **Contract enum.** `PayrollInputCategory` gains `loans`, and its missing `InputDeclarations` name is fixed. The generated `InputSettings` had held "declarations"; nothing used the constants.
+- **Settling right after approval** is allowed: an approved loan with nothing recovered yet is active.
+- **Database catalogue.** Three new functions (the catalogue fingerprint rose from 289 to 292):
+  - `employee_loan_write` (definer trigger: numbering counts the company's loans);
+  - `loan_recovery_check` (invoker trigger);
+  - `employee_loan_recovered`.
+- **Data dictionary.** It gains the "Loans and advances" group, both tables classed Sensitive.
+- **Run page.** It names the new input "loans or advances approved or settled".
+
+Tests:
+
+- **RED first:**
+  - `loanplan` (undefined) and `payrun` loans tests (undefined);
+  - `db/tests/73` (42P01, no table);
+  - `TestLoans` (404).
+- **Tests corrected after RED** (test mistakes, not weakened checks; each was re-run):
+  - `TestLoans`: the not-active settle case uses the rejected loan, and HR as the caller, because the loan is the payroll person's own.
+  - `db/tests/73`: payroll's own loan is refused by the trigger (55000), because it is visible to them as theirs. The recovery insert privilege is checked per column.
+- **Added after the code:** the three balance-function assertions in `db/tests/73`.
+
+### IMP-108 Codex review (2026-12-15)
+
+A read-only `codex exec` review made two findings. Both were assessed.
+
+1. **"Later payroll runs reduce earlier recoveries" (rated high): not changed, assessed as not a defect.**
+   - **The claim.** `addLoans` counts recoveries in every other approved or paid run, including later months approved first.
+   - **Ordinary instalments.** Limiting the count to earlier months and capping at the balance gives the same amount: min(instalment, total less all recoveries elsewhere).
+   - **Settlement.** With the limit, settling would ignore a later month's recovery when working out the principal still owed, so it would collect interest the rule waives. Counting every locked recovery is right: the balance is what matters.
+   - **The overlapping case it points at.** Two runs computed before either is approved cannot both recover the same balance. The `loans` input fingerprint includes recoveries in other approved or paid runs, and approval refuses a run whose inputs changed (409 `inputs_changed`) under the lifecycle lock.
+   - **Change made.** `TestLoans` now asserts that refusal, and the comment on `addLoans` records the reasoning.
+2. **"The recovery database guard accepts off-cycle and out-of-schedule recoveries" (medium): fixed.**
+   - **The fix.** `app.loan_recovery_check` (00048) now refuses a recovery outside a regular run, before the month of approval, or beyond the balance left after other approved or paid runs and the run's own other rows (23514).
+   - **Tests.** `db/tests/73` covers each case, plus the whole balance at once.

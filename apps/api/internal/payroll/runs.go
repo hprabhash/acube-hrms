@@ -1124,6 +1124,9 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := addUnpaidLeave(ctx, tx, period, people, order); err != nil {
 		return err
 	}
+	if err := addLoans(ctx, tx, run, period, people); err != nil {
+		return err
+	}
 
 	// What approved runs in the tax year paid before this month, and approved off-cycle runs of
 	// this month (IMP-092).
@@ -1242,6 +1245,13 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 			return err
 		}
 	}
+	if len(l.recLine) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_loan_recoveries (tenant_id, run_id, line_id, loan_id, employee_id, amount)
+			SELECT $1, $2, u.l, u.o, u.e, u.a FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::numeric[]) AS u(l, o, e, a)`,
+			b.TenantID, run, l.recLine, l.recLoan, l.recEmp, l.recAmt); err != nil {
+			return err
+		}
+	}
 	if err := storeParts(ctx, tx, b, pa); err != nil {
 		return err
 	}
@@ -1258,6 +1268,8 @@ type lineArrays struct {
 	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
 	arr, lopLeave                                                 []string
 	held                                                          []bool
+	// Loan recoveries (IMP-108): line, loan, employee and amount, one per recovery.
+	recLine, recLoan, recEmp, recAmt []string
 }
 
 func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
@@ -1295,6 +1307,9 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 		*x.to = append(*x.to, x.v.String())
 	}
 	a.held = append(a.held, l.Error != payrun.ErrNoSalary && contains(l.Flags, payrun.FlagHeld))
+	for _, r := range l.Loans {
+		a.recLine, a.recLoan, a.recEmp, a.recAmt = append(a.recLine, id), append(a.recLoan, r.ID), append(a.recEmp, l.EmployeeID), append(a.recAmt, r.Amount.String())
+	}
 	a.flags = append(a.flags, strings.Join(l.Flags, ","))
 }
 

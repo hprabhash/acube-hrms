@@ -380,6 +380,22 @@ func (Unserved) CancelMyLeaveRequest(context.Context, CancelMyLeaveRequestReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyLoans(context.Context, GetMyLoansRequestObject) (GetMyLoansResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestMyLoan(context.Context, RequestMyLoanRequestObject) (RequestMyLoanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) QuoteMyLoan(context.Context, QuoteMyLoanRequestObject) (QuoteMyLoanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyLoan(context.Context, CancelMyLoanRequestObject) (CancelMyLoanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyNotificationPreferences(context.Context, GetMyNotificationPreferencesRequestObject) (GetMyNotificationPreferencesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -529,6 +545,22 @@ func (Unserved) ReplaceSalaryComponent(context.Context, ReplaceSalaryComponentRe
 }
 
 func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollLoans(context.Context, ListPayrollLoansRequestObject) (ListPayrollLoansResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApprovePayrollLoan(context.Context, ApprovePayrollLoanRequestObject) (ApprovePayrollLoanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectPayrollLoan(context.Context, RejectPayrollLoanRequestObject) (RejectPayrollLoanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SettlePayrollLoan(context.Context, SettlePayrollLoanRequestObject) (SettlePayrollLoanResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

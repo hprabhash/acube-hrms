@@ -12690,6 +12690,826 @@
     }
    }
   },
+  "/me/loans": {
+   "get": {
+    "operationId": "getMyLoans",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My loans and advances",
+    "description": "The rule in force, what the caller can borrow now (an advance up to the net pay of their latest paid monthly payslip; a loan after the service the rule asks), and their loans with what is recovered and outstanding. Needs an employee record (409 no_employee_record).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own loans."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The caller's loans.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyLoans"
+        },
+        "example": {
+         "rule": {
+          "effectiveFrom": "2026-04-01",
+          "source": "Provisional default (owner directive 2026-12-12, BR-LOAN-001 open): illustrative values of the design Loans.dc.html",
+          "advanceMonths": {
+           "min": 2,
+           "max": 6
+          },
+          "loanMonths": {
+           "min": 2,
+           "max": 24
+          },
+          "loanLimit": "300000.00",
+          "loanMinServiceYears": 1,
+          "interestFreeUpTo": "20000.00",
+          "annualRateBp": 600,
+          "shareGuidelinePct": 40,
+          "perquisiteThreshold": "20000.00"
+         },
+         "netPay": "46800.00",
+         "serviceMonths": 11,
+         "advance": {
+          "limit": "46800.00",
+          "available": false,
+          "reason": "open"
+         },
+         "loan": {
+          "limit": "300000.00",
+          "available": false,
+          "reason": "service"
+         },
+         "loans": [
+          {
+           "id": "00000000-0000-7000-8000-00000000c001",
+           "number": "LN-2026-001",
+           "kind": "advance",
+           "principal": "30000.00",
+           "months": 3,
+           "annualRateBp": 0,
+           "instalment": "10000.00",
+           "interest": "0.00",
+           "totalRepayable": "30000.00",
+           "purpose": "Medical expense",
+           "status": "active",
+           "requestedAt": "2026-12-02T05:30:00Z",
+           "decidedAt": "2026-12-03T05:30:00Z",
+           "decisionReason": null,
+           "startPeriod": "2026-12",
+           "endPeriod": "2027-02",
+           "recovered": "10000.00",
+           "outstanding": "20000.00",
+           "recoveries": 1,
+           "settleReason": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "requestMyLoan",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Request an advance or a loan",
+    "description": "Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid payslip); a loan is at most the limit (422 /principal) and needs the service (409 not_eligible); one advance and one loan open at a time (409 loan_open).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own loans."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "loan.requested",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoanRequest"
+       },
+       "example": {
+        "kind": "advance",
+        "principal": "30000.00",
+        "months": 3,
+        "purpose": "Medical expense"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Requested.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Loan"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000c001",
+         "number": "LN-2026-001",
+         "kind": "advance",
+         "principal": "30000.00",
+         "months": 3,
+         "annualRateBp": 0,
+         "instalment": "10000.00",
+         "interest": "0.00",
+         "totalRepayable": "30000.00",
+         "purpose": "Medical expense",
+         "status": "active",
+         "requestedAt": "2026-12-02T05:30:00Z",
+         "decidedAt": "2026-12-03T05:30:00Z",
+         "decisionReason": null,
+         "startPeriod": "2026-12",
+         "endPeriod": "2027-02",
+         "recovered": "10000.00",
+         "outstanding": "20000.00",
+         "recoveries": 1,
+         "settleReason": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/loans/quote": {
+   "get": {
+    "operationId": "quoteMyLoan",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Plan a loan",
+    "description": "The monthly deduction, interest and months of an advance or loan (principal in rupees), as the rule in force works them out, and the share of the caller's net pay.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own loans."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "kind",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/LoanKind"
+      }
+     },
+     {
+      "name": "principal",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "$ref": "#/components/schemas/Rupees"
+      }
+     },
+     {
+      "name": "months",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 60
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The plan.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LoanQuote"
+        },
+        "example": {
+         "kind": "loan",
+         "principal": "100000.00",
+         "months": 12,
+         "annualRateBp": 600,
+         "instalment": "8607.00",
+         "interest": "3280.00",
+         "totalRepayable": "103280.00",
+         "sharePct": 18,
+         "startPeriod": "2026-12",
+         "endPeriod": "2027-11"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/loans/{loanId}/cancel": {
+   "parameters": [
+    {
+     "name": "loanId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "cancelMyLoan",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Cancel my request",
+    "description": "Withdraws a request payroll has not decided (409 not_pending). Someone else's is 404.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own loans."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "loan.cancelled",
+    "responses": {
+     "200": {
+      "description": "Cancelled.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Loan"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000c001",
+         "number": "LN-2026-001",
+         "kind": "advance",
+         "principal": "30000.00",
+         "months": 3,
+         "annualRateBp": 0,
+         "instalment": "10000.00",
+         "interest": "0.00",
+         "totalRepayable": "30000.00",
+         "purpose": "Medical expense",
+         "status": "cancelled",
+         "requestedAt": "2026-12-02T05:30:00Z",
+         "decidedAt": "2026-12-03T05:30:00Z",
+         "decisionReason": null,
+         "startPeriod": null,
+         "endPeriod": null,
+         "recovered": "0.00",
+         "outstanding": "0.00",
+         "recoveries": 0,
+         "settleReason": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/loans": {
+   "get": {
+    "operationId": "listPayrollLoans",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Loans and advances",
+    "description": "Key figures, requests waiting for a decision and loans being recovered, for everyone. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.runs.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "loan.list_viewed",
+    "responses": {
+     "200": {
+      "description": "The loans.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollLoans"
+        },
+        "example": {
+         "counts": {
+          "active": 1,
+          "pending": 0
+         },
+         "outstanding": "20000.00",
+         "recoveredLast": {
+          "period": "2026-12",
+          "recovered": "10000.00"
+         },
+         "requests": [],
+         "active": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "ATS-000001",
+            "name": "Asha A"
+           },
+           "loan": {
+            "id": "00000000-0000-7000-8000-00000000c001",
+            "number": "LN-2026-001",
+            "kind": "advance",
+            "principal": "30000.00",
+            "months": 3,
+            "annualRateBp": 0,
+            "instalment": "10000.00",
+            "interest": "0.00",
+            "totalRepayable": "30000.00",
+            "purpose": "Medical expense",
+            "status": "active",
+            "requestedAt": "2026-12-02T05:30:00Z",
+            "decidedAt": "2026-12-03T05:30:00Z",
+            "decisionReason": null,
+            "startPeriod": "2026-12",
+            "endPeriod": "2027-02",
+            "recovered": "10000.00",
+            "outstanding": "20000.00",
+            "recoveries": 1,
+            "settleReason": null
+           }
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/loans/{loanId}/approve": {
+   "parameters": [
+    {
+     "name": "loanId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "approvePayrollLoan",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Approve a request",
+    "description": "Recovery starts in the regular run of this month (the company's today), or the next one not yet approved. Only a pending request (409 not_pending).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own loan (403)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "loan.approved",
+    "responses": {
+     "200": {
+      "description": "Approved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollLoan"
+        },
+        "example": {
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "loan": {
+          "id": "00000000-0000-7000-8000-00000000c001",
+          "number": "LN-2026-001",
+          "kind": "advance",
+          "principal": "30000.00",
+          "months": 3,
+          "annualRateBp": 0,
+          "instalment": "10000.00",
+          "interest": "0.00",
+          "totalRepayable": "30000.00",
+          "purpose": "Medical expense",
+          "status": "active",
+          "requestedAt": "2026-12-02T05:30:00Z",
+          "decidedAt": "2026-12-03T05:30:00Z",
+          "decisionReason": null,
+          "startPeriod": "2026-12",
+          "endPeriod": "2027-02",
+          "recovered": "10000.00",
+          "outstanding": "20000.00",
+          "recoveries": 1,
+          "settleReason": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/loans/{loanId}/reject": {
+   "parameters": [
+    {
+     "name": "loanId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "rejectPayrollLoan",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Reject a request",
+    "description": "With a reason the employee sees. Only a pending request (409 not_pending).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own loan (403)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "loan.rejected",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoanReason"
+       },
+       "example": {
+        "reason": "Another advance is still being recovered"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Rejected.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollLoan"
+        },
+        "example": {
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "loan": {
+          "id": "00000000-0000-7000-8000-00000000c001",
+          "number": "LN-2026-001",
+          "kind": "advance",
+          "principal": "30000.00",
+          "months": 3,
+          "annualRateBp": 0,
+          "instalment": "10000.00",
+          "interest": "0.00",
+          "totalRepayable": "30000.00",
+          "purpose": "Medical expense",
+          "status": "active",
+          "requestedAt": "2026-12-02T05:30:00Z",
+          "decidedAt": "2026-12-03T05:30:00Z",
+          "decisionReason": null,
+          "startPeriod": "2026-12",
+          "endPeriod": "2027-02",
+          "recovered": "10000.00",
+          "outstanding": "20000.00",
+          "recoveries": 1,
+          "settleReason": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/loans/{loanId}/settle": {
+   "parameters": [
+    {
+     "name": "loanId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "settlePayrollLoan",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Settle a loan early",
+    "description": "The next regular run recovers the principal still owed, as far as net pay allows; interest not yet due is waived. Only an active loan (409 not_active), once (409 settling).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own loan (403)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "loan.settlement_set",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoanReason"
+       },
+       "example": {
+        "reason": "Asked to repay the balance from the December salary"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Marked to settle.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PayrollLoan"
+        },
+        "example": {
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "loan": {
+          "id": "00000000-0000-7000-8000-00000000c001",
+          "number": "LN-2026-001",
+          "kind": "advance",
+          "principal": "30000.00",
+          "months": 3,
+          "annualRateBp": 0,
+          "instalment": "10000.00",
+          "interest": "0.00",
+          "totalRepayable": "30000.00",
+          "purpose": "Medical expense",
+          "status": "active",
+          "requestedAt": "2026-12-02T05:30:00Z",
+          "decidedAt": "2026-12-03T05:30:00Z",
+          "decisionReason": null,
+          "startPeriod": "2026-12",
+          "endPeriod": "2027-02",
+          "recovered": "10000.00",
+          "outstanding": "20000.00",
+          "recoveries": 1,
+          "settleReason": null
+         }
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/employees": {
    "get": {
     "operationId": "listPayrollEmployees",
@@ -26177,6 +26997,441 @@
      }
     }
    },
+   "MonthRange": {
+    "type": "object",
+    "required": [
+     "min",
+     "max"
+    ],
+    "properties": {
+     "min": {
+      "type": "integer"
+     },
+     "max": {
+      "type": "integer"
+     }
+    }
+   },
+   "LoanRule": {
+    "type": "object",
+    "description": "The loan policy in force, a provisional default with its source (BR-LOAN-001 open).",
+    "required": [
+     "effectiveFrom",
+     "source",
+     "advanceMonths",
+     "loanMonths",
+     "loanLimit",
+     "loanMinServiceYears",
+     "interestFreeUpTo",
+     "annualRateBp",
+     "shareGuidelinePct",
+     "perquisiteThreshold"
+    ],
+    "properties": {
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "source": {
+      "type": "string"
+     },
+     "advanceMonths": {
+      "$ref": "#/components/schemas/MonthRange"
+     },
+     "loanMonths": {
+      "$ref": "#/components/schemas/MonthRange"
+     },
+     "loanLimit": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "loanMinServiceYears": {
+      "type": "integer"
+     },
+     "interestFreeUpTo": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "annualRateBp": {
+      "type": "integer"
+     },
+     "shareGuidelinePct": {
+      "type": "integer"
+     },
+     "perquisiteThreshold": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "LoanProduct": {
+    "type": "object",
+    "required": [
+     "limit",
+     "available",
+     "reason"
+    ],
+    "properties": {
+     "limit": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "available": {
+      "type": "boolean"
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "enum": [
+       "no_pay",
+       "service",
+       "open",
+       null
+      ],
+      "description": "Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open)."
+     }
+    }
+   },
+   "LoanKind": {
+    "type": "string",
+    "enum": [
+     "advance",
+     "loan"
+    ],
+    "description": "A salary advance (up to one month's net pay, interest-free) or a personal loan."
+   },
+   "LoanStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "active",
+     "closed",
+     "rejected",
+     "cancelled"
+    ],
+    "description": "Pending payroll's decision; active while being recovered; closed once recovered in approved runs."
+   },
+   "Loan": {
+    "type": "object",
+    "required": [
+     "id",
+     "number",
+     "kind",
+     "principal",
+     "months",
+     "annualRateBp",
+     "instalment",
+     "interest",
+     "totalRepayable",
+     "purpose",
+     "status",
+     "requestedAt",
+     "decidedAt",
+     "decisionReason",
+     "startPeriod",
+     "endPeriod",
+     "recovered",
+     "outstanding",
+     "recoveries",
+     "settleReason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "number": {
+      "type": "string",
+      "example": "LN-2026-001"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/LoanKind"
+     },
+     "principal": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "months": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     },
+     "annualRateBp": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Interest a year in basis points (600 is 6%); 0 when interest-free."
+     },
+     "instalment": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "interest": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "totalRepayable": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "purpose": {
+      "type": "string"
+     },
+     "status": {
+      "$ref": "#/components/schemas/LoanStatus"
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "decisionReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "startPeriod": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The first month recovered (YYYY-MM), the month of approval."
+     },
+     "endPeriod": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The last month on the schedule (YYYY-MM); later when net pay fell short."
+     },
+     "recovered": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "outstanding": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "recoveries": {
+      "type": "integer",
+      "description": "The months recovered in approved runs."
+     },
+     "settleReason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Set when payroll marked the loan to be settled in the next regular run."
+     }
+    }
+   },
+   "MyLoans": {
+    "type": "object",
+    "required": [
+     "rule",
+     "netPay",
+     "serviceMonths",
+     "advance",
+     "loan",
+     "loans"
+    ],
+    "properties": {
+     "rule": {
+      "$ref": "#/components/schemas/LoanRule"
+     },
+     "netPay": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The net pay of the latest paid monthly payslip, in rupees; the advance's limit."
+     },
+     "serviceMonths": {
+      "type": "integer",
+      "description": "Whole months since joining, to the company's today."
+     },
+     "advance": {
+      "$ref": "#/components/schemas/LoanProduct"
+     },
+     "loan": {
+      "$ref": "#/components/schemas/LoanProduct"
+     },
+     "loans": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Loan"
+      }
+     }
+    }
+   },
+   "LoanRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "kind",
+     "principal",
+     "months",
+     "purpose"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/LoanKind"
+     },
+     "principal": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "months": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+     },
+     "purpose": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+     }
+    }
+   },
+   "LoanQuote": {
+    "type": "object",
+    "required": [
+     "kind",
+     "principal",
+     "months",
+     "annualRateBp",
+     "instalment",
+     "interest",
+     "totalRepayable",
+     "sharePct",
+     "startPeriod",
+     "endPeriod"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/LoanKind"
+     },
+     "principal": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "months": {
+      "type": "integer"
+     },
+     "annualRateBp": {
+      "type": "integer"
+     },
+     "instalment": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "interest": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "totalRepayable": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "sharePct": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "The instalment as a share of net pay, rounded; null without a paid payslip."
+     },
+     "startPeriod": {
+      "type": "string",
+      "description": "The first month recovered if approved this month (YYYY-MM)."
+     },
+     "endPeriod": {
+      "type": "string"
+     }
+    }
+   },
+   "PayrollLoan": {
+    "type": "object",
+    "required": [
+     "employee",
+     "loan"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "loan": {
+      "$ref": "#/components/schemas/Loan"
+     }
+    }
+   },
+   "PayrollLoans": {
+    "type": "object",
+    "required": [
+     "counts",
+     "outstanding",
+     "recoveredLast",
+     "requests",
+     "active"
+    ],
+    "properties": {
+     "counts": {
+      "type": "object",
+      "required": [
+       "active",
+       "pending"
+      ],
+      "properties": {
+       "active": {
+        "type": "integer"
+       },
+       "pending": {
+        "type": "integer"
+       }
+      }
+     },
+     "outstanding": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "recoveredLast": {
+      "type": "object",
+      "required": [
+       "period",
+       "recovered"
+      ],
+      "description": "Recovered in the latest approved monthly run.",
+      "properties": {
+       "period": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "recovered": {
+        "$ref": "#/components/schemas/Rupees"
+       }
+      }
+     },
+     "requests": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayrollLoan"
+      }
+     },
+     "active": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PayrollLoan"
+      }
+     }
+    }
+   },
+   "LoanReason": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 300
+     }
+    }
+   },
    "PayrollEmployee": {
     "type": "object",
     "required": [
@@ -26552,7 +27807,7 @@
    },
    "PayrollInputCategory": {
     "type": "string",
-    "description": "An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, and the payroll settings.",
+    "description": "An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), and the payroll settings.",
     "enum": [
      "people",
      "salaries",
@@ -26561,6 +27816,7 @@
      "tax_ids",
      "earlier_pay",
      "declarations",
+     "loans",
      "settings"
     ],
     "x-enum-varnames": [
@@ -26570,6 +27826,8 @@
      "InputBank",
      "InputTaxIds",
      "InputEarlierPay",
+     "InputDeclarations",
+     "InputLoans",
      "InputSettings"
     ]
    },
@@ -29581,8 +30839,8 @@
    "decision": "BR-TAX-001; BR-TAX-002"
   },
   {
-   "module": "Loans and advances",
-   "requirements": "LOAN",
+   "module": "Loan perquisite valuation, a manager approval step and per-loan recovery schedules (requests, payroll approval, recovery in payroll runs and early settlement are built on provisional rules, IMP-108)",
+   "requirements": "LOAN-003",
    "decision": "BR-LOAN-001; BR-TAX-002"
   },
   {

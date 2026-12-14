@@ -46,7 +46,6 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 // limits under the owner's autonomy directive (IMP-105, BR-TAX-001 and BR-TAX-002 open).
 const RESERVED_SEGMENTS = [
   "tax",
-  "loans",
   "advances",
   "reimbursements",
   "claims",

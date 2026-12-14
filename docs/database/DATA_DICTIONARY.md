@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00047
+- **Schema version:** migration 00048
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 85 tables in 11 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 289 functions of schema `app`.
+- **Contents:** 87 tables in 12 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 292 functions of schema `app`.
 
 ## Conventions
 
@@ -3330,6 +3330,127 @@ Triggers:
 - `tax_declaration_changes_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_declaration_changes FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `tax_declaration_changes_no_truncate`: `BEFORE TRUNCATE ON public.tax_declaration_changes FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
+## Loans and advances
+
+### `employee_loans`
+
+A salary advance or personal loan an employee requested, and payroll's decision (IMP-108, LOAN-001).
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (annual_rate_bp, employee_id, instalment, kind, months, principal, purpose, rule_from, tenant_id, total_repayable), UPDATE (decision_reason, settle_reason, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default                 |
+| --------------------- | -------------------------- | ---- | ----------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`              |
+| `tenant_id`           | `uuid`                     | no   |                         |
+| `employee_id`         | `uuid`                     | no   |                         |
+| `number`              | `text`                     | no   |                         |
+| `kind`                | `text`                     | no   |                         |
+| `principal`           | `numeric(12,2)`            | no   |                         |
+| `months`              | `smallint`                 | no   |                         |
+| `annual_rate_bp`      | `integer`                  | no   |                         |
+| `instalment`          | `numeric(12,2)`            | no   |                         |
+| `total_repayable`     | `numeric(12,2)`            | no   |                         |
+| `purpose`             | `text`                     | no   |                         |
+| `rule_from`           | `date`                     | no   |                         |
+| `status`              | `text`                     | no   | `'pending'::text`       |
+| `requested_by`        | `uuid`                     | no   | `app.current_user_id()` |
+| `requested_at`        | `timestamp with time zone` | no   | `now()`                 |
+| `decided_by`          | `uuid`                     | yes  |                         |
+| `decided_at`          | `timestamp with time zone` | yes  |                         |
+| `decision_reason`     | `text`                     | yes  |                         |
+| `start_period`        | `date`                     | yes  |                         |
+| `settle_reason`       | `text`                     | yes  |                         |
+| `settle_requested_by` | `uuid`                     | yes  |                         |
+| `settle_requested_at` | `timestamp with time zone` | yes  |                         |
+
+Constraints and indexes:
+
+- Primary key `employee_loans_pkey`: `PRIMARY KEY (id)`
+- Unique `employee_loans_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `employee_loans_tenant_id_number_key`: `UNIQUE (tenant_id, number)`
+- Foreign key `employee_loans_tenant_id_decided_by_fkey`: `FOREIGN KEY (tenant_id, decided_by) REFERENCES users(tenant_id, id)`
+- Foreign key `employee_loans_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `employee_loans_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `employee_loans_tenant_id_requested_by_fkey`: `FOREIGN KEY (tenant_id, requested_by) REFERENCES users(tenant_id, id)`
+- Foreign key `employee_loans_tenant_id_settle_requested_by_fkey`: `FOREIGN KEY (tenant_id, settle_requested_by) REFERENCES users(tenant_id, id)`
+- Check `employee_loans_annual_rate_bp_check`: `CHECK (((annual_rate_bp >= 0) AND (annual_rate_bp <= 10000)))`
+- Check `employee_loans_check`: `CHECK ((total_repayable >= principal))`
+- Check `employee_loans_check1`: `CHECK (((status = ANY (ARRAY['approved'::text, 'rejected'::text, 'cancelled'::text])) = ((decided_at IS NOT NULL) AND (decided_by IS NOT NULL))))`
+- Check `employee_loans_check2`: `CHECK (((status = 'approved'::text) = (start_period IS NOT NULL)))`
+- Check `employee_loans_check3`: `CHECK (((status <> 'rejected'::text) OR (decision_reason IS NOT NULL)))`
+- Check `employee_loans_check4`: `CHECK (((settle_reason IS NULL) OR (status = 'approved'::text)))`
+- Check `employee_loans_check5`: `CHECK (((settle_reason IS NULL) = ((settle_requested_at IS NULL) AND (settle_requested_by IS NULL))))`
+- Check `employee_loans_decision_reason_check`: `CHECK (((length(btrim(decision_reason)) >= 3) AND (length(btrim(decision_reason)) <= 300)))`
+- Check `employee_loans_instalment_check`: `CHECK ((instalment > (0)::numeric))`
+- Check `employee_loans_kind_check`: `CHECK ((kind = ANY (ARRAY['advance'::text, 'loan'::text])))`
+- Check `employee_loans_months_check`: `CHECK (((months >= 1) AND (months <= 60)))`
+- Check `employee_loans_number_check`: `CHECK ((number ~ '^LN-[0-9]{4}-[0-9]{3,}$'::text))`
+- Check `employee_loans_principal_check`: `CHECK ((principal > (0)::numeric))`
+- Check `employee_loans_purpose_check`: `CHECK (((length(btrim(purpose)) >= 3) AND (length(btrim(purpose)) <= 300)))`
+- Check `employee_loans_settle_reason_check`: `CHECK (((length(btrim(settle_reason)) >= 3) AND (length(btrim(settle_reason)) <= 300)))`
+- Check `employee_loans_start_period_check`: `CHECK ((EXTRACT(day FROM start_period) = (1)::numeric))`
+- Check `employee_loans_status_check`: `CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])))`
+- Index `employee_loans_by_employee`: `btree (tenant_id, employee_id, status)`
+
+Row-level security policies:
+
+- `employee_loans_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
+- `employee_loans_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `employee_loans_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `employee_loans_no_delete`: `BEFORE DELETE ON public.employee_loans FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `employee_loans_no_truncate`: `BEFORE TRUNCATE ON public.employee_loans FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `employee_loans_write`: `BEFORE INSERT OR UPDATE ON public.employee_loans FOR EACH ROW EXECUTE FUNCTION app.employee_loan_write()`
+
+### `payroll_run_loan_recoveries`
+
+What a payroll run line recovers for a loan or advance (IMP-108, LOAN-002); replaced with the line.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (amount, employee_id, line_id, loan_id, run_id, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type            | Null | Default    |
+| ------------- | --------------- | ---- | ---------- |
+| `id`          | `uuid`          | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`          | no   |            |
+| `run_id`      | `uuid`          | no   |            |
+| `line_id`     | `uuid`          | no   |            |
+| `loan_id`     | `uuid`          | no   |            |
+| `employee_id` | `uuid`          | no   |            |
+| `amount`      | `numeric(12,2)` | no   |            |
+
+Constraints and indexes:
+
+- Primary key `payroll_run_loan_recoveries_pkey`: `PRIMARY KEY (id)`
+- Unique `payroll_run_loan_recoveries_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `payroll_run_loan_recoveries_tenant_id_line_id_loan_id_key`: `UNIQUE (tenant_id, line_id, loan_id)`
+- Foreign key `payroll_run_loan_recoveries_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `payroll_run_loan_recoveries_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `payroll_run_loan_recoveries_tenant_id_line_id_fkey`: `FOREIGN KEY (tenant_id, line_id) REFERENCES payroll_run_lines(tenant_id, id) ON DELETE CASCADE`
+- Foreign key `payroll_run_loan_recoveries_tenant_id_loan_id_fkey`: `FOREIGN KEY (tenant_id, loan_id) REFERENCES employee_loans(tenant_id, id)`
+- Foreign key `payroll_run_loan_recoveries_tenant_id_run_id_fkey`: `FOREIGN KEY (tenant_id, run_id) REFERENCES payroll_runs(tenant_id, id)`
+- Check `payroll_run_loan_recoveries_amount_check`: `CHECK ((amount > (0)::numeric))`
+- Index `payroll_run_loan_recoveries_by_loan`: `btree (tenant_id, loan_id)`
+
+Row-level security policies:
+
+- `payroll_run_loan_recoveries_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
+- `payroll_run_loan_recoveries_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR app.bound_user_reads_declarations() OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_loan_recoveries.tenant_id) AND (p.id = payroll_run_loan_recoveries.run_id) AND (p.status = 'disbursed'::text))))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `payroll_run_loan_recoveries_check`: `BEFORE INSERT ON public.payroll_run_loan_recoveries FOR EACH ROW EXECUTE FUNCTION app.loan_recovery_check()`
+- `payroll_run_loan_recoveries_guard`: `BEFORE INSERT ON public.payroll_run_loan_recoveries FOR EACH ROW EXECUTE FUNCTION app.payroll_run_guard()`
+- `payroll_run_loan_recoveries_no_truncate`: `BEFORE TRUNCATE ON public.payroll_run_loan_recoveries FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `payroll_run_loan_recoveries_no_update`: `BEFORE UPDATE ON public.payroll_run_loan_recoveries FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+
 ## Approvals and projects
 
 ### `approval_requests`
@@ -3847,6 +3968,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `current_user_may_decide_change(p_requested_by uuid, p_role uuid)`                                                                                                                                                                                                                               | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `current_user_may_decide_grant(p_requested_by uuid, p_target uuid)`                                                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `digest_field(p_tag integer, p_bytes bytea)`                                                                                                                                                                                                                                                     | `bytea`                                                                                                                                                                                                                             | definer  | acube_owner                 |             |
+| `employee_loan_recovered(p_loan uuid)`                                                                                                                                                                                                                                                           | `TABLE(recovered numeric, recoveries integer, last_period date)`                                                                                                                                                                    | definer  | acube_app, acube_owner      |             |
+| `employee_loan_write()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `epoch_on_identity()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `epoch_on_password()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `epoch_on_totp()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
@@ -3904,6 +4027,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `job_token_purge(p_limit integer)`                                                                                                                                                                                                                                                               | `integer`                                                                                                                                                                                                                           | definer  | acube_owner, acube_worker   |             |
 | `leave_approver(p_employee uuid)`                                                                                                                                                                                                                                                                | `uuid`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `leave_payroll_lock()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `loan_recovery_check()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `lock_company(p_tenant uuid)`                                                                                                                                                                                                                                                                    | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `lock_company_for_change(p_tenant uuid)`                                                                                                                                                                                                                                                         | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `mailer_claim_next()`                                                                                                                                                                                                                                                                            | `TABLE(id uuid, lease_id uuid, kind text, recipient_email text, payload_ciphertext bytea, attempt smallint, lease_expires_at timestamp with time zone)`                                                                             | definer  | acube_mailer, acube_owner   |             |

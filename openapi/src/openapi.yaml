@@ -283,6 +283,20 @@ paths:
     $ref: paths/payroll.yaml#/tax-declaration
   /payroll/tax-declaration-windows/{taxYear}:
     $ref: paths/payroll.yaml#/tax-declaration-window
+  /me/loans:
+    $ref: paths/loans.yaml#/me-loans
+  /me/loans/quote:
+    $ref: paths/loans.yaml#/me-loan-quote
+  /me/loans/{loanId}/cancel:
+    $ref: paths/loans.yaml#/me-loan-cancel
+  /payroll/loans:
+    $ref: paths/loans.yaml#/payroll-loans
+  /payroll/loans/{loanId}/approve:
+    $ref: paths/loans.yaml#/payroll-loan-approve
+  /payroll/loans/{loanId}/reject:
+    $ref: paths/loans.yaml#/payroll-loan-reject
+  /payroll/loans/{loanId}/settle:
+    $ref: paths/loans.yaml#/payroll-loan-settle
   /payroll/employees:
     $ref: paths/payroll.yaml#/employees
   /payroll/runs:
@@ -675,8 +689,8 @@ x-acube-reserved-modules:
       decision: BR-TAX-001; BR-TAX-002,
     }
   - {
-      module: Loans and advances,
-      requirements: LOAN,
+      module: "Loan perquisite valuation, a manager approval step and per-loan recovery schedules (requests, payroll approval, recovery in payroll runs and early settlement are built on provisional rules, IMP-108)",
+      requirements: LOAN-003,
       decision: BR-LOAN-001; BR-TAX-002,
     }
   - {

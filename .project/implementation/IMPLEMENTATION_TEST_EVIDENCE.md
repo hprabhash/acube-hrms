@@ -1251,3 +1251,22 @@ The full Vitest suite and the full 44 real-API journeys were not rerun after the
 | Review | read-only `codex exec` | no actionable findings |
 
 The full 44 real-API journeys were not rerun; only the payroll spec, the one this unit touched.
+
+## IMP-108: loans and advances, API, database and payroll recovery (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, rule | `go test ./internal/payroll/loanplan/` | failed as intended: package undefined |
+| RED, engine | `go test -run Loan ./internal/payroll/payrun/` | failed as intended: `Employee.Loans` undefined |
+| RED, database | `db/scripts/test.sh` | `73_employee_loans.sql` failed as intended: 42P01, no table |
+| RED, API | `go test -tags integration -run 'TestLoans$' ./internal/payroll/` | failed as intended: 404 on `/api/v1/me/loans` |
+| GREEN | the same four | passed, after the test corrections recorded under "IMP-108 as built" |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | passed, 217 operations |
+| Database | `db/scripts/test.sh`; `go-test-template.sh`; data dictionary `--check` | all passed (catalogue fingerprint 292, the grant list, the audit allowlist, the "Loans and advances" dictionary group) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 45 packages ok (before the review fixes) |
+| Go, after the review fixes | `go test -tags integration -count=1 ./internal/payroll/...`; `db/scripts/test.sh` | passed |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 59 files, 601 tests passed; tsc clean; lint clean (the one change is the run page's label for the new input) |
+| Review | read-only `codex exec` | two findings; see "IMP-108 Codex review" in IMPLEMENTATION_DECISIONS |
+
+No screens changed apart from one label, so the mock and real-API end-to-end suites were not rerun. They run with IMP-109.
+The recovery-guard assertions in `db/tests/73` were written with the review fix, not run RED against the old guard first.

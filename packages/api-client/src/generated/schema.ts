@@ -1593,6 +1593,72 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/loans": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My loans and advances
+         * @description The rule in force, what the caller can borrow now (an advance up to the net pay of their latest paid monthly payslip; a loan after the service the rule asks), and their loans with what is recovered and outstanding. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["getMyLoans"];
+        readonly put?: never;
+        /**
+         * Request an advance or a loan
+         * @description Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid payslip); a loan is at most the limit (422 /principal) and needs the service (409 not_eligible); one advance and one loan open at a time (409 loan_open).
+         */
+        readonly post: operations["requestMyLoan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/loans/{loanId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my request
+         * @description Withdraws a request payroll has not decided (409 not_pending). Someone else's is 404.
+         */
+        readonly post: operations["cancelMyLoan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/loans/quote": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Plan a loan
+         * @description The monthly deduction, interest and months of an advance or loan (principal in rupees), as the rule in force works them out, and the share of the caller's net pay.
+         */
+        readonly get: operations["quoteMyLoan"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/notification-preferences": {
         readonly parameters: {
             readonly query?: never;
@@ -2282,6 +2348,92 @@ export type paths = {
         readonly get: operations["listPayrollEmployees"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/loans": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Loans and advances
+         * @description Key figures, requests waiting for a decision and loans being recovered, for everyone. Reading it is audited.
+         */
+        readonly get: operations["listPayrollLoans"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/loans/{loanId}/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve a request
+         * @description Recovery starts in the regular run of this month (the company's today), or the next one not yet approved. Only a pending request (409 not_pending).
+         */
+        readonly post: operations["approvePayrollLoan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/loans/{loanId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a request
+         * @description With a reason the employee sees. Only a pending request (409 not_pending).
+         */
+        readonly post: operations["rejectPayrollLoan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/loans/{loanId}/settle": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Settle a loan early
+         * @description The next regular run recovers the principal still owed, as far as net pay allows; interest not yet due is waived. Only an active loan (409 not_active), once (409 settling).
+         */
+        readonly post: operations["settlePayrollLoan"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4737,6 +4889,93 @@ export type components = {
          * @enum {string}
          */
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
+        readonly Loan: {
+            /** @description Interest a year in basis points (600 is 6%); 0 when interest-free. */
+            readonly annualRateBp: number;
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decisionReason: string | null;
+            /** @description The last month on the schedule (YYYY-MM); later when net pay fell short. */
+            readonly endPeriod: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly instalment: components["schemas"]["Rupees"];
+            readonly interest: components["schemas"]["Rupees"];
+            readonly kind: components["schemas"]["LoanKind"];
+            readonly months: number;
+            /** @example LN-2026-001 */
+            readonly number: string;
+            readonly outstanding: components["schemas"]["Rupees"];
+            readonly principal: components["schemas"]["Rupees"];
+            readonly purpose: string;
+            readonly recovered: components["schemas"]["Rupees"];
+            /** @description The months recovered in approved runs. */
+            readonly recoveries: number;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** @description Set when payroll marked the loan to be settled in the next regular run. */
+            readonly settleReason: string | null;
+            /** @description The first month recovered (YYYY-MM), the month of approval. */
+            readonly startPeriod: string | null;
+            readonly status: components["schemas"]["LoanStatus"];
+            readonly totalRepayable: components["schemas"]["Rupees"];
+        };
+        /**
+         * @description A salary advance (up to one month's net pay, interest-free) or a personal loan.
+         * @enum {string}
+         */
+        readonly LoanKind: "advance" | "loan";
+        readonly LoanProduct: {
+            readonly available: boolean;
+            readonly limit: components["schemas"]["Rupees"];
+            /**
+             * @description Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+             * @enum {string|null}
+             */
+            readonly reason: "no_pay" | "service" | "open" | null;
+        };
+        readonly LoanQuote: {
+            readonly annualRateBp: number;
+            readonly endPeriod: string;
+            readonly instalment: components["schemas"]["Rupees"];
+            readonly interest: components["schemas"]["Rupees"];
+            readonly kind: components["schemas"]["LoanKind"];
+            readonly months: number;
+            readonly principal: components["schemas"]["Rupees"];
+            /** @description The instalment as a share of net pay, rounded; null without a paid payslip. */
+            readonly sharePct: number | null;
+            /** @description The first month recovered if approved this month (YYYY-MM). */
+            readonly startPeriod: string;
+            readonly totalRepayable: components["schemas"]["Rupees"];
+        };
+        readonly LoanReason: {
+            readonly reason: string;
+        };
+        readonly LoanRequest: {
+            readonly kind: components["schemas"]["LoanKind"];
+            readonly months: number;
+            readonly principal: components["schemas"]["Rupees"];
+            readonly purpose: string;
+        };
+        /** @description The loan policy in force, a provisional default with its source (BR-LOAN-001 open). */
+        readonly LoanRule: {
+            readonly advanceMonths: components["schemas"]["MonthRange"];
+            readonly annualRateBp: number;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly interestFreeUpTo: components["schemas"]["Rupees"];
+            readonly loanLimit: components["schemas"]["Rupees"];
+            readonly loanMinServiceYears: number;
+            readonly loanMonths: components["schemas"]["MonthRange"];
+            readonly perquisiteThreshold: components["schemas"]["Rupees"];
+            readonly shareGuidelinePct: number;
+            readonly source: string;
+        };
+        /**
+         * @description Pending payroll's decision; active while being recovered; closed once recovered in approved runs.
+         * @enum {string}
+         */
+        readonly LoanStatus: "pending" | "active" | "closed" | "rejected" | "cancelled";
         /** @description A time of day in the company's time zone, 24-hour `HH:MM`. */
         readonly LocalTime: string;
         /** @description One person's loss of pay in a monthly run: the days entered by hand (days, 0 when there are none) and the days of approved unpaid leave in the month, counted as the leave module counts them (IMP-095). Their sum is charged when the run is computed. */
@@ -4779,6 +5018,10 @@ export type components = {
             /** @description ISO 4217 code. */
             readonly currency: string;
         };
+        readonly MonthRange: {
+            readonly max: number;
+            readonly min: number;
+        };
         readonly MovementMonth: {
             readonly joiners: number;
             readonly leavers: number;
@@ -4812,6 +5055,16 @@ export type components = {
         };
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
+        };
+        readonly MyLoans: {
+            readonly advance: components["schemas"]["LoanProduct"];
+            readonly loan: components["schemas"]["LoanProduct"];
+            readonly loans: readonly components["schemas"]["Loan"][];
+            /** @description The net pay of the latest paid monthly payslip, in rupees; the advance's limit. */
+            readonly netPay: string | null;
+            readonly rule: components["schemas"]["LoanRule"];
+            /** @description Whole months since joining, to the company's today. */
+            readonly serviceMonths: number;
         };
         readonly MyProfile: {
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
@@ -4948,10 +5201,28 @@ export type components = {
             readonly data: readonly components["schemas"]["PayrollEmployee"][];
         };
         /**
-         * @description An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, and the payroll settings.
+         * @description An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), and the payroll settings.
          * @enum {string}
          */
-        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "declarations" | "settings";
+        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "declarations" | "loans" | "settings";
+        readonly PayrollLoan: {
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly loan: components["schemas"]["Loan"];
+        };
+        readonly PayrollLoans: {
+            readonly active: readonly components["schemas"]["PayrollLoan"][];
+            readonly counts: {
+                readonly active: number;
+                readonly pending: number;
+            };
+            readonly outstanding: components["schemas"]["Rupees"];
+            /** @description Recovered in the latest approved monthly run. */
+            readonly recoveredLast: {
+                readonly period: string | null;
+                readonly recovered: components["schemas"]["Rupees"];
+            };
+            readonly requests: readonly components["schemas"]["PayrollLoan"][];
+        };
         /** @description The salary register of an approved or paid run (PAY-010, IMP-087). Lines are every employee in the run, so their totals are the run's totals; employees with no salary, who were left out of the run, are not listed. */
         readonly PayrollRegister: {
             /** @description By branch, then employee code. */
@@ -11441,6 +11712,252 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyLoans: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's loans. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "rule": {
+                     *         "effectiveFrom": "2026-04-01",
+                     *         "source": "Provisional default (owner directive 2026-12-12, BR-LOAN-001 open): illustrative values of the design Loans.dc.html",
+                     *         "advanceMonths": {
+                     *           "min": 2,
+                     *           "max": 6
+                     *         },
+                     *         "loanMonths": {
+                     *           "min": 2,
+                     *           "max": 24
+                     *         },
+                     *         "loanLimit": "300000.00",
+                     *         "loanMinServiceYears": 1,
+                     *         "interestFreeUpTo": "20000.00",
+                     *         "annualRateBp": 600,
+                     *         "shareGuidelinePct": 40,
+                     *         "perquisiteThreshold": "20000.00"
+                     *       },
+                     *       "netPay": "46800.00",
+                     *       "serviceMonths": 11,
+                     *       "advance": {
+                     *         "limit": "46800.00",
+                     *         "available": false,
+                     *         "reason": "open"
+                     *       },
+                     *       "loan": {
+                     *         "limit": "300000.00",
+                     *         "available": false,
+                     *         "reason": "service"
+                     *       },
+                     *       "loans": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c001",
+                     *           "number": "LN-2026-001",
+                     *           "kind": "advance",
+                     *           "principal": "30000.00",
+                     *           "months": 3,
+                     *           "annualRateBp": 0,
+                     *           "instalment": "10000.00",
+                     *           "interest": "0.00",
+                     *           "totalRepayable": "30000.00",
+                     *           "purpose": "Medical expense",
+                     *           "status": "active",
+                     *           "requestedAt": "2026-12-02T05:30:00Z",
+                     *           "decidedAt": "2026-12-03T05:30:00Z",
+                     *           "decisionReason": null,
+                     *           "startPeriod": "2026-12",
+                     *           "endPeriod": "2027-02",
+                     *           "recovered": "10000.00",
+                     *           "outstanding": "20000.00",
+                     *           "recoveries": 1,
+                     *           "settleReason": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyLoans"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestMyLoan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "kind": "advance",
+                 *       "principal": "30000.00",
+                 *       "months": 3,
+                 *       "purpose": "Medical expense"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000c001",
+                     *       "number": "LN-2026-001",
+                     *       "kind": "advance",
+                     *       "principal": "30000.00",
+                     *       "months": 3,
+                     *       "annualRateBp": 0,
+                     *       "instalment": "10000.00",
+                     *       "interest": "0.00",
+                     *       "totalRepayable": "30000.00",
+                     *       "purpose": "Medical expense",
+                     *       "status": "active",
+                     *       "requestedAt": "2026-12-02T05:30:00Z",
+                     *       "decidedAt": "2026-12-03T05:30:00Z",
+                     *       "decisionReason": null,
+                     *       "startPeriod": "2026-12",
+                     *       "endPeriod": "2027-02",
+                     *       "recovered": "10000.00",
+                     *       "outstanding": "20000.00",
+                     *       "recoveries": 1,
+                     *       "settleReason": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Loan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyLoan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000c001",
+                     *       "number": "LN-2026-001",
+                     *       "kind": "advance",
+                     *       "principal": "30000.00",
+                     *       "months": 3,
+                     *       "annualRateBp": 0,
+                     *       "instalment": "10000.00",
+                     *       "interest": "0.00",
+                     *       "totalRepayable": "30000.00",
+                     *       "purpose": "Medical expense",
+                     *       "status": "cancelled",
+                     *       "requestedAt": "2026-12-02T05:30:00Z",
+                     *       "decidedAt": "2026-12-03T05:30:00Z",
+                     *       "decisionReason": null,
+                     *       "startPeriod": null,
+                     *       "endPeriod": null,
+                     *       "recovered": "0.00",
+                     *       "outstanding": "0.00",
+                     *       "recoveries": 0,
+                     *       "settleReason": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Loan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly quoteMyLoan: {
+        readonly parameters: {
+            readonly query: {
+                readonly kind: components["schemas"]["LoanKind"];
+                readonly months: number;
+                readonly principal: components["schemas"]["Rupees"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The plan. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kind": "loan",
+                     *       "principal": "100000.00",
+                     *       "months": 12,
+                     *       "annualRateBp": 600,
+                     *       "instalment": "8607.00",
+                     *       "interest": "3280.00",
+                     *       "totalRepayable": "103280.00",
+                     *       "sharePct": 18,
+                     *       "startPeriod": "2026-12",
+                     *       "endPeriod": "2027-11"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LoanQuote"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getMyNotificationPreferences: {
         readonly parameters: {
             readonly query?: never;
@@ -13353,6 +13870,276 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollLoans: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The loans. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "counts": {
+                     *         "active": 1,
+                     *         "pending": 0
+                     *       },
+                     *       "outstanding": "20000.00",
+                     *       "recoveredLast": {
+                     *         "period": "2026-12",
+                     *         "recovered": "10000.00"
+                     *       },
+                     *       "requests": [],
+                     *       "active": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "loan": {
+                     *             "id": "00000000-0000-7000-8000-00000000c001",
+                     *             "number": "LN-2026-001",
+                     *             "kind": "advance",
+                     *             "principal": "30000.00",
+                     *             "months": 3,
+                     *             "annualRateBp": 0,
+                     *             "instalment": "10000.00",
+                     *             "interest": "0.00",
+                     *             "totalRepayable": "30000.00",
+                     *             "purpose": "Medical expense",
+                     *             "status": "active",
+                     *             "requestedAt": "2026-12-02T05:30:00Z",
+                     *             "decidedAt": "2026-12-03T05:30:00Z",
+                     *             "decisionReason": null,
+                     *             "startPeriod": "2026-12",
+                     *             "endPeriod": "2027-02",
+                     *             "recovered": "10000.00",
+                     *             "outstanding": "20000.00",
+                     *             "recoveries": 1,
+                     *             "settleReason": null
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollLoans"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approvePayrollLoan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Approved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "loan": {
+                     *         "id": "00000000-0000-7000-8000-00000000c001",
+                     *         "number": "LN-2026-001",
+                     *         "kind": "advance",
+                     *         "principal": "30000.00",
+                     *         "months": 3,
+                     *         "annualRateBp": 0,
+                     *         "instalment": "10000.00",
+                     *         "interest": "0.00",
+                     *         "totalRepayable": "30000.00",
+                     *         "purpose": "Medical expense",
+                     *         "status": "active",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": null,
+                     *         "startPeriod": "2026-12",
+                     *         "endPeriod": "2027-02",
+                     *         "recovered": "10000.00",
+                     *         "outstanding": "20000.00",
+                     *         "recoveries": 1,
+                     *         "settleReason": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollLoan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectPayrollLoan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Another advance is still being recovered"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "loan": {
+                     *         "id": "00000000-0000-7000-8000-00000000c001",
+                     *         "number": "LN-2026-001",
+                     *         "kind": "advance",
+                     *         "principal": "30000.00",
+                     *         "months": 3,
+                     *         "annualRateBp": 0,
+                     *         "instalment": "10000.00",
+                     *         "interest": "0.00",
+                     *         "totalRepayable": "30000.00",
+                     *         "purpose": "Medical expense",
+                     *         "status": "active",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": null,
+                     *         "startPeriod": "2026-12",
+                     *         "endPeriod": "2027-02",
+                     *         "recovered": "10000.00",
+                     *         "outstanding": "20000.00",
+                     *         "recoveries": 1,
+                     *         "settleReason": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollLoan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly settlePayrollLoan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly loanId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Asked to repay the balance from the December salary"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Marked to settle. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "loan": {
+                     *         "id": "00000000-0000-7000-8000-00000000c001",
+                     *         "number": "LN-2026-001",
+                     *         "kind": "advance",
+                     *         "principal": "30000.00",
+                     *         "months": 3,
+                     *         "annualRateBp": 0,
+                     *         "instalment": "10000.00",
+                     *         "interest": "0.00",
+                     *         "totalRepayable": "30000.00",
+                     *         "purpose": "Medical expense",
+                     *         "status": "active",
+                     *         "requestedAt": "2026-12-02T05:30:00Z",
+                     *         "decidedAt": "2026-12-03T05:30:00Z",
+                     *         "decisionReason": null,
+                     *         "startPeriod": "2026-12",
+                     *         "endPeriod": "2027-02",
+                     *         "recovered": "10000.00",
+                     *         "outstanding": "20000.00",
+                     *         "recoveries": 1,
+                     *         "settleReason": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollLoan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

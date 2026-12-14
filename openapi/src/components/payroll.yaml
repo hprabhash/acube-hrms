@@ -1143,9 +1143,10 @@ PayrollInputCategory:
   description: >-
     An input a computation reads (IMP-101): the people in the run and their dates and gender, salary
     revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay
-    already approved this tax year, and the payroll settings.
-  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, declarations, settings]
-  x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputSettings]
+    already approved this tax year, submitted tax declarations (IMP-105), approved loans and their
+    recoveries (IMP-108), and the payroll settings.
+  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, declarations, loans, settings]
+  x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputDeclarations, InputLoans, InputSettings]
 # ---- Payroll reports (IMP-102) ----
 ReportItem:
   type: object
@@ -1598,3 +1599,160 @@ TaxDeclarationList:
       description: Everyone employed in the tax year, by employee code.
       items:
         $ref: "#/TaxDeclarationListItem"
+
+# ---- Loans and advances (IMP-108, BR-LOAN-001 open; provisional defaults) ----
+LoanKind:
+  type: string
+  enum: [advance, loan]
+  description: A salary advance (up to one month's net pay, interest-free) or a personal loan.
+LoanStatus:
+  type: string
+  enum: [pending, active, closed, rejected, cancelled]
+  description: Pending payroll's decision; active while being recovered; closed once recovered in approved runs.
+Loan:
+  type: object
+  required: [id, number, kind, principal, months, annualRateBp, instalment, interest, totalRepayable, purpose, status, requestedAt,
+    decidedAt, decisionReason, startPeriod, endPeriod, recovered, outstanding, recoveries, settleReason]
+  properties:
+    id: { type: string, format: uuid }
+    number: { type: string, example: LN-2026-001 }
+    kind: { $ref: "#/LoanKind" }
+    principal: { $ref: "#/Rupees" }
+    months: { type: integer, minimum: 1, maximum: 60 }
+    annualRateBp:
+      type: integer
+      minimum: 0
+      description: Interest a year in basis points (600 is 6%); 0 when interest-free.
+    instalment: { $ref: "#/Rupees" }
+    interest: { $ref: "#/Rupees" }
+    totalRepayable: { $ref: "#/Rupees" }
+    purpose: { type: string }
+    status: { $ref: "#/LoanStatus" }
+    requestedAt: { type: string, format: date-time }
+    decidedAt: { type: [string, "null"], format: date-time }
+    decisionReason: { type: [string, "null"] }
+    startPeriod:
+      type: [string, "null"]
+      description: The first month recovered (YYYY-MM), the month of approval.
+    endPeriod:
+      type: [string, "null"]
+      description: The last month on the schedule (YYYY-MM); later when net pay fell short.
+    recovered:
+      $ref: "#/Rupees"
+    outstanding:
+      $ref: "#/Rupees"
+    recoveries:
+      type: integer
+      description: The months recovered in approved runs.
+    settleReason:
+      type: [string, "null"]
+      description: Set when payroll marked the loan to be settled in the next regular run.
+LoanRule:
+  type: object
+  description: The loan policy in force, a provisional default with its source (BR-LOAN-001 open).
+  required: [effectiveFrom, source, advanceMonths, loanMonths, loanLimit, loanMinServiceYears, interestFreeUpTo, annualRateBp,
+    shareGuidelinePct, perquisiteThreshold]
+  properties:
+    effectiveFrom: { type: string, format: date }
+    source: { type: string }
+    advanceMonths: { $ref: "#/MonthRange" }
+    loanMonths: { $ref: "#/MonthRange" }
+    loanLimit: { $ref: "#/Rupees" }
+    loanMinServiceYears: { type: integer }
+    interestFreeUpTo: { $ref: "#/Rupees" }
+    annualRateBp: { type: integer }
+    shareGuidelinePct: { type: integer }
+    perquisiteThreshold: { $ref: "#/Rupees" }
+MonthRange:
+  type: object
+  required: [min, max]
+  properties:
+    min: { type: integer }
+    max: { type: integer }
+LoanProduct:
+  type: object
+  required: [limit, available, reason]
+  properties:
+    limit:
+      $ref: "#/Rupees"
+    available:
+      type: boolean
+    reason:
+      type: [string, "null"]
+      enum: [no_pay, service, open, null]
+      description: Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+MyLoans:
+  type: object
+  required: [rule, netPay, serviceMonths, advance, loan, loans]
+  properties:
+    rule: { $ref: "#/LoanRule" }
+    netPay:
+      type: [string, "null"]
+      description: The net pay of the latest paid monthly payslip, in rupees; the advance's limit.
+    serviceMonths: { type: integer, description: "Whole months since joining, to the company's today." }
+    advance: { $ref: "#/LoanProduct" }
+    loan: { $ref: "#/LoanProduct" }
+    loans:
+      type: array
+      items: { $ref: "#/Loan" }
+LoanQuote:
+  type: object
+  required: [kind, principal, months, annualRateBp, instalment, interest, totalRepayable, sharePct, startPeriod, endPeriod]
+  properties:
+    kind: { $ref: "#/LoanKind" }
+    principal: { $ref: "#/Rupees" }
+    months: { type: integer }
+    annualRateBp: { type: integer }
+    instalment: { $ref: "#/Rupees" }
+    interest: { $ref: "#/Rupees" }
+    totalRepayable: { $ref: "#/Rupees" }
+    sharePct:
+      type: [integer, "null"]
+      description: The instalment as a share of net pay, rounded; null without a paid payslip.
+    startPeriod: { type: string, description: "The first month recovered if approved this month (YYYY-MM)." }
+    endPeriod: { type: string }
+LoanRequest:
+  type: object
+  additionalProperties: false
+  required: [kind, principal, months, purpose]
+  properties:
+    kind: { $ref: "#/LoanKind" }
+    principal: { $ref: "#/Rupees" }
+    months: { type: integer, minimum: 1, maximum: 60 }
+    purpose: { type: string, minLength: 3, maxLength: 300 }
+LoanReason:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason: { type: string, minLength: 3, maxLength: 300 }
+PayrollLoan:
+  type: object
+  required: [employee, loan]
+  properties:
+    employee: { $ref: "#/RunPeople" }
+    loan: { $ref: "#/Loan" }
+PayrollLoans:
+  type: object
+  required: [counts, outstanding, recoveredLast, requests, active]
+  properties:
+    counts:
+      type: object
+      required: [active, pending]
+      properties:
+        active: { type: integer }
+        pending: { type: integer }
+    outstanding: { $ref: "#/Rupees" }
+    recoveredLast:
+      type: object
+      required: [period, recovered]
+      description: Recovered in the latest approved monthly run.
+      properties:
+        period: { type: [string, "null"] }
+        recovered: { $ref: "#/Rupees" }
+    requests:
+      type: array
+      items: { $ref: "#/PayrollLoan" }
+    active:
+      type: array
+      items: { $ref: "#/PayrollLoan" }
