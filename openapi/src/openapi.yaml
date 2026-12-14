@@ -281,6 +281,12 @@ paths:
     $ref: paths/payroll.yaml#/run-compute
   /payroll/runs/{runId}/approve:
     $ref: paths/payroll.yaml#/run-approve
+  /payroll/runs/{runId}/unlock:
+    $ref: paths/payroll.yaml#/run-unlock
+  /payroll/runs/{runId}/unlock/approve:
+    $ref: paths/payroll.yaml#/run-unlock-approve
+  /payroll/runs/{runId}/unlock/decline:
+    $ref: paths/payroll.yaml#/run-unlock-decline
   /payroll/runs/{runId}/disburse:
     $ref: paths/payroll.yaml#/run-disburse
   /payroll/runs/{runId}/register:

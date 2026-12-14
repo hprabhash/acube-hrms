@@ -3093,6 +3093,9 @@ type PayrollRun struct {
 	Status PayrollRunStatus `json:"status"`
 	Totals PayrollRunTotals `json:"totals"`
 
+	// Unlock The open request to unlock this approved run, or null (IMP-098).
+	Unlock *PayrollRunUnlock `json:"unlock"`
+
 	// YouComputed The caller last computed the run, so may not approve it (maker-checker).
 	YouComputed bool `json:"youComputed"`
 }
@@ -3152,6 +3155,9 @@ type PayrollRunDetail struct {
 	Status    PayrollRunStatus `json:"status"`
 	Statutory []StatutoryDue   `json:"statutory"`
 	Totals    PayrollRunTotals `json:"totals"`
+
+	// Unlock The open request to unlock this approved run, or null (IMP-098).
+	Unlock *PayrollRunUnlock `json:"unlock"`
 
 	// YouComputed The caller last computed the run, so may not approve it (maker-checker).
 	YouComputed bool `json:"youComputed"`
@@ -3328,6 +3334,31 @@ type PayrollRunTotals struct {
 
 	// ReleasedNet Rupees that may be negative, like "-1200.00" (a line whose deductions exceed its pay).
 	ReleasedNet SignedRupees `json:"releasedNet"`
+}
+
+// PayrollRunUnlock defines model for PayrollRunUnlock.
+type PayrollRunUnlock struct {
+	Id          openapi_types.UUID `json:"id"`
+	Reason      string             `json:"reason"`
+	RequestedAt time.Time          `json:"requestedAt"`
+
+	// RequestedBy Display name.
+	RequestedBy string `json:"requestedBy"`
+
+	// YouRequested The caller asked, so may not approve it (maker-checker).
+	YouRequested bool `json:"youRequested"`
+}
+
+// PayrollRunUnlockDecline defines model for PayrollRunUnlockDecline.
+type PayrollRunUnlockDecline struct {
+	// Note Why the unlock is declined; shown to the requester.
+	Note string `json:"note"`
+}
+
+// PayrollRunUnlockRequest defines model for PayrollRunUnlockRequest.
+type PayrollRunUnlockRequest struct {
+	// Reason Why the approved run must change; kept with the request.
+	Reason string `json:"reason"`
 }
 
 // PayrollRunVariance A computed, approved or paid run against the month before (PAY-005, IMP-091). The change in gross splits exactly into the categories: their values add up to change. previous is null when the month before has no approved or paid run; change is then null and there are no categories.
@@ -5348,6 +5379,12 @@ type ReleaseHeldPayrollSalaryJSONRequestBody = SalaryHoldWrite
 // SetPayrollRunLossOfPayJSONRequestBody defines body for SetPayrollRunLossOfPay for application/json ContentType.
 type SetPayrollRunLossOfPayJSONRequestBody = LossOfPayWrite
 
+// RequestPayrollRunUnlockJSONRequestBody defines body for RequestPayrollRunUnlock for application/json ContentType.
+type RequestPayrollRunUnlockJSONRequestBody = PayrollRunUnlockRequest
+
+// DeclinePayrollRunUnlockJSONRequestBody defines body for DeclinePayrollRunUnlock for application/json ContentType.
+type DeclinePayrollRunUnlockJSONRequestBody = PayrollRunUnlockDecline
+
 // AddPayrollRunVariableJSONRequestBody defines body for AddPayrollRunVariable for application/json ContentType.
 type AddPayrollRunVariableJSONRequestBody = VariablePayCreate
 
@@ -5925,6 +5962,15 @@ type ServerInterface interface {
 	// GetPayrollRegister The salary register of a payroll run
 	// (GET /payroll/runs/{runId}/register)
 	GetPayrollRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// RequestPayrollRunUnlock Ask for an approved payroll run to be unlocked
+	// (POST /payroll/runs/{runId}/unlock)
+	RequestPayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// ApprovePayrollRunUnlock Approve unlocking a payroll run
+	// (POST /payroll/runs/{runId}/unlock/approve)
+	ApprovePayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	// DeclinePayrollRunUnlock Decline unlocking a payroll run
+	// (POST /payroll/runs/{runId}/unlock/decline)
+	DeclinePayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
 	// AddPayrollRunVariable Add one-time pay
 	// (POST /payroll/runs/{runId}/variable)
 	AddPayrollRunVariable(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params AddPayrollRunVariableParams)
@@ -6914,6 +6960,24 @@ func (_ Unimplemented) SetPayrollRunLossOfPay(w http.ResponseWriter, r *http.Req
 // GetPayrollRegister The salary register of a payroll run
 // (GET /payroll/runs/{runId}/register)
 func (_ Unimplemented) GetPayrollRegister(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestPayrollRunUnlock Ask for an approved payroll run to be unlocked
+// (POST /payroll/runs/{runId}/unlock)
+func (_ Unimplemented) RequestPayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ApprovePayrollRunUnlock Approve unlocking a payroll run
+// (POST /payroll/runs/{runId}/unlock/approve)
+func (_ Unimplemented) ApprovePayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeclinePayrollRunUnlock Decline unlocking a payroll run
+// (POST /payroll/runs/{runId}/unlock/decline)
+func (_ Unimplemented) DeclinePayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11934,6 +11998,84 @@ func (siw *ServerInterfaceWrapper) GetPayrollRegister(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// RequestPayrollRunUnlock operation middleware
+func (siw *ServerInterfaceWrapper) RequestPayrollRunUnlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestPayrollRunUnlock(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApprovePayrollRunUnlock operation middleware
+func (siw *ServerInterfaceWrapper) ApprovePayrollRunUnlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApprovePayrollRunUnlock(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeclinePayrollRunUnlock operation middleware
+func (siw *ServerInterfaceWrapper) DeclinePayrollRunUnlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", chi.URLParam(r, "runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeclinePayrollRunUnlock(w, r, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AddPayrollRunVariable operation middleware
 func (siw *ServerInterfaceWrapper) AddPayrollRunVariable(w http.ResponseWriter, r *http.Request) {
 
@@ -14319,6 +14461,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/approve", wrapper.ApprovePayrollRun)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/unlock", wrapper.RequestPayrollRunUnlock)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/unlock/approve", wrapper.ApprovePayrollRunUnlock)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/runs/{runId}/unlock/decline", wrapper.DeclinePayrollRunUnlock)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/runs/{runId}/disburse", wrapper.DisbursePayrollRun)
@@ -42517,6 +42668,709 @@ func (response GetPayrollRegisterdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type RequestPayrollRunUnlockRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+	Body  *RequestPayrollRunUnlockJSONRequestBody
+}
+
+type RequestPayrollRunUnlockResponseObject interface {
+	VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error
+}
+
+type RequestPayrollRunUnlock200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RequestPayrollRunUnlock200JSONResponse struct {
+	Body    PayrollRunDetail
+	Headers RequestPayrollRunUnlock200ResponseHeaders
+}
+
+func (response RequestPayrollRunUnlock200JSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlock401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestPayrollRunUnlock401ApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlock403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RequestPayrollRunUnlock403ApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlock404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RequestPayrollRunUnlock404ApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlock409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestPayrollRunUnlock409ApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlock422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestPayrollRunUnlock422ApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlock429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestPayrollRunUnlock429ApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPayrollRunUnlockdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestPayrollRunUnlockdefaultApplicationProblemPlusJSONResponse) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlockRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+}
+
+type ApprovePayrollRunUnlockResponseObject interface {
+	VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error
+}
+
+type ApprovePayrollRunUnlock200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ApprovePayrollRunUnlock200JSONResponse struct {
+	Body    PayrollRunDetail
+	Headers ApprovePayrollRunUnlock200ResponseHeaders
+}
+
+func (response ApprovePayrollRunUnlock200JSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlock401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollRunUnlock401ApplicationProblemPlusJSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlock403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollRunUnlock403ApplicationProblemPlusJSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlock404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollRunUnlock404ApplicationProblemPlusJSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlock409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollRunUnlock409ApplicationProblemPlusJSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlock429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ApprovePayrollRunUnlock429ApplicationProblemPlusJSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApprovePayrollRunUnlockdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ApprovePayrollRunUnlockdefaultApplicationProblemPlusJSONResponse) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlockRequestObject struct {
+	RunId openapi_types.UUID `json:"runId"`
+	Body  *DeclinePayrollRunUnlockJSONRequestBody
+}
+
+type DeclinePayrollRunUnlockResponseObject interface {
+	VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error
+}
+
+type DeclinePayrollRunUnlock200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type DeclinePayrollRunUnlock200JSONResponse struct {
+	Body    PayrollRunDetail
+	Headers DeclinePayrollRunUnlock200ResponseHeaders
+}
+
+func (response DeclinePayrollRunUnlock200JSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlock401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeclinePayrollRunUnlock401ApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlock403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeclinePayrollRunUnlock403ApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlock404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeclinePayrollRunUnlock404ApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlock409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeclinePayrollRunUnlock409ApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlock422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response DeclinePayrollRunUnlock422ApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlock429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeclinePayrollRunUnlock429ApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeclinePayrollRunUnlockdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DeclinePayrollRunUnlockdefaultApplicationProblemPlusJSONResponse) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AddPayrollRunVariableRequestObject struct {
 	RunId  openapi_types.UUID `json:"runId"`
 	Params AddPayrollRunVariableParams
@@ -53044,6 +53898,15 @@ type StrictServerInterface interface {
 	// GetPayrollRegister The salary register of a payroll run
 	// (GET /payroll/runs/{runId}/register)
 	GetPayrollRegister(ctx context.Context, request GetPayrollRegisterRequestObject) (GetPayrollRegisterResponseObject, error)
+	// RequestPayrollRunUnlock Ask for an approved payroll run to be unlocked
+	// (POST /payroll/runs/{runId}/unlock)
+	RequestPayrollRunUnlock(ctx context.Context, request RequestPayrollRunUnlockRequestObject) (RequestPayrollRunUnlockResponseObject, error)
+	// ApprovePayrollRunUnlock Approve unlocking a payroll run
+	// (POST /payroll/runs/{runId}/unlock/approve)
+	ApprovePayrollRunUnlock(ctx context.Context, request ApprovePayrollRunUnlockRequestObject) (ApprovePayrollRunUnlockResponseObject, error)
+	// DeclinePayrollRunUnlock Decline unlocking a payroll run
+	// (POST /payroll/runs/{runId}/unlock/decline)
+	DeclinePayrollRunUnlock(ctx context.Context, request DeclinePayrollRunUnlockRequestObject) (DeclinePayrollRunUnlockResponseObject, error)
 	// AddPayrollRunVariable Add one-time pay
 	// (POST /payroll/runs/{runId}/variable)
 	AddPayrollRunVariable(ctx context.Context, request AddPayrollRunVariableRequestObject) (AddPayrollRunVariableResponseObject, error)
@@ -57198,6 +58061,98 @@ func (sh *strictHandler) GetPayrollRegister(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPayrollRegisterResponseObject); ok {
 		if err := validResponse.VisitGetPayrollRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestPayrollRunUnlock operation middleware
+func (sh *strictHandler) RequestPayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request RequestPayrollRunUnlockRequestObject
+
+	request.RunId = runId
+
+	var body RequestPayrollRunUnlockJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestPayrollRunUnlock(ctx, request.(RequestPayrollRunUnlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestPayrollRunUnlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestPayrollRunUnlockResponseObject); ok {
+		if err := validResponse.VisitRequestPayrollRunUnlockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApprovePayrollRunUnlock operation middleware
+func (sh *strictHandler) ApprovePayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request ApprovePayrollRunUnlockRequestObject
+
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApprovePayrollRunUnlock(ctx, request.(ApprovePayrollRunUnlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApprovePayrollRunUnlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApprovePayrollRunUnlockResponseObject); ok {
+		if err := validResponse.VisitApprovePayrollRunUnlockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeclinePayrollRunUnlock operation middleware
+func (sh *strictHandler) DeclinePayrollRunUnlock(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+	var request DeclinePayrollRunUnlockRequestObject
+
+	request.RunId = runId
+
+	var body DeclinePayrollRunUnlockJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeclinePayrollRunUnlock(ctx, request.(DeclinePayrollRunUnlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeclinePayrollRunUnlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeclinePayrollRunUnlockResponseObject); ok {
+		if err := validResponse.VisitDeclinePayrollRunUnlockResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

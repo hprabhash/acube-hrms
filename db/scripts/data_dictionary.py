@@ -24,7 +24,7 @@ GROUPS = [
     ("Assets", "assets asset_requests asset_custody"),
     ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
      "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
-     "payroll_run_variable payroll_run_arrears payroll_run_holds payroll_hold_releases payroll_bank_advices "
+     "payroll_run_variable payroll_run_arrears payroll_run_holds payroll_hold_releases payroll_run_unlocks payroll_bank_advices "
      "payroll_bank_advice_payments"),
     ("Approvals and projects", "approval_requests approval_steps clients projects project_assignments project_assignment_rates"),
     ("Notifications and audit", "notifications notification_deliveries audit_events"),
@@ -45,7 +45,7 @@ _PERSONAL = (
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections timesheet_weeks timesheet_entries leave_requests leave_adjustments "
-    "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches"
+    "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches payroll_run_unlocks"
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "

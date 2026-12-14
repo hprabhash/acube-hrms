@@ -47,7 +47,9 @@ import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees
 import {
   addVariable,
   approve,
+  approveUnlock,
   bankAdvice,
+  declineUnlock,
   clearLossOfPay,
   components,
   compute,
@@ -58,6 +60,7 @@ import {
   release,
   releaseHeld,
   removeVariable,
+  requestUnlock,
   runInputs,
   runLine,
   runLines,
@@ -65,6 +68,7 @@ import {
   runRegister,
   runVariance,
   setLossOfPay,
+  unlockRefusal,
   type PayrollRun,
   type PayrollRunDetail,
   type PayrollRunInputs,
@@ -145,6 +149,7 @@ export function PayrollRunPage({
   const [problem, setProblem] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<"approve" | "paid" | null>(null);
   const [offCycleOpen, setOffCycleOpen] = useState(false);
+  const [unlockStep, setUnlockStep] = useState<"request" | "approve" | "decline" | null>(null);
 
   if (state.kind === "loading") return <LoadingRows rows={4} label="Loading the payroll run" />;
   if (state.kind === "not_found") return <EmptyState title="This payroll run doesn't exist">It may belong to another company, or the link is wrong.</EmptyState>;
@@ -236,6 +241,29 @@ export function PayrollRunPage({
     }
   }
 
+  // The lock chip's title, as the design's "November locked · unlock needs admin approval";
+  // unlocking is asked for by payroll and decided by another approver (IMP-098).
+  const locked = `${offCycle ? "Run" : monthName(run.period).split(" ")[0]} locked`;
+  const lockTitle = open
+    ? "Open for changes"
+    : run.status === "disbursed"
+      ? `${locked} · a paid run is corrected through arrears or an off-cycle run`
+      : `${locked} · unlock needs an approver`;
+
+  function unlocked(what: "request" | "approve" | "decline") {
+    setUnlockStep(null);
+    setProblem(null);
+    setNotice(
+      what === "request"
+        ? "Unlock requested. An approver who didn't ask decides it."
+        : what === "approve"
+          ? "Unlocked. The run is open for changes: compute it again, then approve."
+          : "Unlock declined. The run stays locked.",
+    );
+    reload();
+    reloadLines();
+  }
+
   const checks = reviewChecks(run);
   const lineCount = lines.kind === "ok" ? lines.data.length : undefined;
   const approveBlock = !canApprove
@@ -265,7 +293,7 @@ export function PayrollRunPage({
                   "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold",
                   open ? "bg-ac-info-soft text-ac-info" : "bg-ac-surface-2 text-ac-fg-2",
                 )}
-                title={open ? "Open for changes" : "Locked. Approved runs are not unlocked."}
+                title={lockTitle}
               >
                 {open ? <LockKeyholeOpen aria-hidden="true" className="size-3.5" /> : <LockKeyhole aria-hidden="true" className="size-3.5" />}
                 {open ? "Open for changes" : "Locked"}
@@ -350,6 +378,12 @@ export function PayrollRunPage({
                 Approve and lock
               </button>
             )}
+            {canManage && run.status === "approved" && !run.unlock && (
+              <button type="button" className={buttonClass} disabled={busy !== null} onClick={() => setUnlockStep("request")}>
+                <LockKeyholeOpen aria-hidden="true" className="size-4" />
+                Request unlock
+              </button>
+            )}
             {canManage && run.status === "approved" && (
               <button type="button" className={primaryClass} disabled={busy !== null} onClick={() => setConfirm("paid")}>
                 <Banknote aria-hidden="true" className="size-4" />
@@ -391,6 +425,32 @@ export function PayrollRunPage({
           ))}
         </div>
       </section>
+
+      {run.unlock && run.status === "approved" && (
+        <section
+          aria-label="Unlock request"
+          className="flex flex-wrap items-center gap-3 rounded-xl border border-ac-warning/40 bg-ac-warning-soft px-4 py-3 text-[13px] text-ac-fg"
+        >
+          <LockKeyholeOpen aria-hidden="true" className="size-4 shrink-0 text-ac-warning" />
+          <p className="min-w-0 flex-[1_1_320px]">
+            {run.unlock.youRequested ? "You" : run.unlock.requestedBy} asked to unlock this run on {formatDate(run.unlock.requestedAt.slice(0, 10))}:{" "}
+            {run.unlock.reason}.{" "}
+            <span className="text-ac-muted">
+              {run.unlock.youRequested ? "Another approver decides it." : canApprove ? "Approving returns it to draft." : "An approver decides it."}
+            </span>
+          </p>
+          {canApprove && !run.unlock.youRequested && (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={buttonClass} onClick={() => setUnlockStep("decline")}>
+                Decline
+              </button>
+              <button type="button" className={primaryClass} onClick={() => setUnlockStep("approve")}>
+                Approve unlock
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       {notice && (
         <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
@@ -439,7 +499,88 @@ export function PayrollRunPage({
         </FormDialog>
       )}
       {offCycleOpen && <OpenRunDialog api={api} offCycle suggested={run.period} onClose={() => setOffCycleOpen(false)} />}
+      {unlockStep && (
+        <UnlockDialog api={api} runId={runId} title={title} step={unlockStep} onClose={() => setUnlockStep(null)} onDone={() => unlocked(unlockStep)} />
+      )}
     </div>
+  );
+}
+
+/** Asking for, approving or declining the unlock of an approved run (IMP-098). */
+function UnlockDialog({
+  api,
+  runId,
+  title,
+  step,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  runId: string;
+  title: string;
+  step: "request" | "approve" | "decline";
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const field = step === "request" ? "reason" : "note";
+
+  async function submit() {
+    const why = text.trim();
+    if (step !== "approve" && (why.length < 3 || why.length > 300)) return setError("Give a reason of 3 to 300 characters.");
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await (step === "request" ? requestUnlock(api, runId, why) : step === "approve" ? approveUnlock(api, runId) : declineUnlock(api, runId, why));
+    setBusy(false);
+    if (r.kind === "ok") return onDone();
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid" && r.fields[field]) return setError("Give a reason of 3 to 300 characters.");
+    setProblem(((r.kind === "conflict" || r.kind === "forbidden") && unlockRefusal(r.code)) || failMessage(r));
+  }
+
+  const copy = {
+    request: {
+      title: `Ask to unlock ${title}`,
+      description: "An approver who didn't ask decides. If it is approved, the run returns to draft to be computed and approved again.",
+      submit: "Request unlock",
+    },
+    approve: {
+      title: `Unlock ${title}?`,
+      description: "The run returns to draft. Compute it again, then it is approved again by someone who didn't compute it.",
+      submit: "Unlock run",
+    },
+    decline: {
+      title: "Decline the unlock?",
+      description: "The run stays locked. Your reason is kept with the request.",
+      submit: "Decline unlock",
+    },
+  }[step];
+
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={copy.title}
+      description={copy.description}
+      submitLabel={copy.submit}
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      {step === "approve" ? null : (
+        <TextField
+          label={step === "request" ? "Reason" : "Reason for declining"}
+          value={text}
+          error={error}
+          maxLength={300}
+          onChange={(e) => setText(e.target.value)}
+        />
+      )}
+    </FormDialog>
   );
 }
 

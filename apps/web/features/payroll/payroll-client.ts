@@ -57,6 +57,38 @@ export const hold = (api: ApiClient, runId: string, employeeId: string, reason: 
 export const release = (api: ApiClient, runId: string, employeeId: string) =>
   call<void>(() => api.DELETE("/payroll/runs/{runId}/holds/{employeeId}", person(runId, employeeId)));
 /** Releases a salary held in an approved run, to be paid in the next bank advice batch (IMP-090). */
+/** Unlocking an approved run (IMP-098): a manager asks; another approver approves or declines. */
+export const requestUnlock = (api: ApiClient, runId: string, reason: string) =>
+  call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/unlock", { ...run(runId), body: { reason } }));
+export const approveUnlock = (api: ApiClient, runId: string) =>
+  call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/unlock/approve", run(runId)));
+export const declineUnlock = (api: ApiClient, runId: string, note: string) =>
+  call<PayrollRunDetail>(() => api.POST("/payroll/runs/{runId}/unlock/decline", { ...run(runId), body: { note } }));
+
+/** Refusals of an unlock request or decision, in words (IMP-098). */
+export function unlockRefusal(code: string | undefined): string {
+  switch (code) {
+    case "not_approved":
+      return "Only an approved run is unlocked. This one is open for changes.";
+    case "run_paid":
+      return "This run is marked paid, so it stays locked. Correct it through arrears or an off-cycle run.";
+    case "bank_advice_exported":
+      return "The bank advice for this run has been exported, so it stays locked. Correct it through arrears or an off-cycle run.";
+    case "hold_released":
+      return "A held salary in this run has been released for payment, so it stays locked. Correct it through arrears or an off-cycle run.";
+    case "later_run_approved":
+      return "A later payroll run has been approved, and its tax was worked out from this one, so this run stays locked.";
+    case "unlock_pending":
+      return "Someone has already asked to unlock this run. An approver decides it.";
+    case "no_unlock_request":
+      return "Nobody has asked to unlock this run, or the request was already decided. Reload the page.";
+    case "maker_checker":
+      return "You asked to unlock this run, so another approver decides it.";
+    default:
+      return "";
+  }
+}
+
 export const releaseHeld = (api: ApiClient, runId: string, employeeId: string, reason: string) =>
   call<PayrollRunInputs>(() => api.POST("/payroll/runs/{runId}/holds/{employeeId}/release", { ...person(runId, employeeId), body: { reason } }));
 export const components = async (api: ApiClient) =>

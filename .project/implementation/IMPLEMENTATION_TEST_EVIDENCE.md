@@ -1094,3 +1094,22 @@ P09 review fixes (CX-P09-3):
 | Generator, RED | `bash db/scripts/generate-data-dictionary.sh` with the old generator | `ValueError: not enough values to unpack (expected 3, got 1)` at `data_dictionary.py:83`: psql's unaligned output does not escape multi-line CHECK definitions and comments, so one row spans several lines |
 | Generator, GREEN | `python -m unittest discover -s db/scripts -p "test_*.py"` | 9 tests OK (multi-line values, every table part, functions, group order, unknown or missing tables, unclassified tables, JSON load) |
 | Dictionary | `generate-data-dictionary.sh`, then `--check` | written at migration 00040: 79 tables (catalogue: 79), 716 constraints (716), 198 policies (198), triggers, table and column grants, 278 `app` functions; `--check` passes, and fails with a line appended |
+
+## Unlocking an approved payroll run (IMP-098), 2026-12-14
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, database | `db/scripts/test.sh` before migration 00041 | only 69 failed: `a viewer cannot request an unlock (expected error 42501, got error 42P01)` |
+| GREEN, database | `db/scripts/test.sh`, `go-test-template.sh` | all passed; catalogue fingerprint 281 recorded in 10; audit allowlist in 16; template at version 41 |
+| Contract | `bundle.sh`, `go generate`, `check.sh` | all contract checks passed (192 operations) |
+| RED, API | `go test -tags integration -run TestPayrollRunUnlock ./internal/payroll/` | 404 for `/unlock` (not implemented) |
+| GREEN, API | same, with `TestPayrollRunLifecycle` | ok, after two fixes: a bank account for Asha in the test fixture, and reading the open request without `FOR UPDATE` (the update policy hid it from its requester, giving 409 instead of 403) |
+| All Go | `gofmt -l`, `go vet`, `go test -tags integration -p 2 ./...` | every package ok |
+| Web, RED | `vitest run features/payroll/unlock.test.tsx` | 7 of 7 failed |
+| Web, GREEN | `vitest run`; `tsc --noEmit`; `npm run lint` | 56 files, 570 tests passed; tsc and lint clean |
+| Mock e2e | `playwright test e2e/payroll-pages.spec.ts --workers=1` | 18 passed |
+| Real API | `pnpm build`, then three batches with `E2E_SKIP_BUILD=1` | 16 + 18 + 10 = 44 passed, 0 failed, 0 skipped; the payroll journey asks for an unlock, a second user approves it, and the month is computed and approved again |
+| Data dictionary | `generate-data-dictionary.sh`, `--check`; generator tests | the generator refused the unclassified table until it was grouped; regenerated at migration 00041; check passes; 9 tests OK |
+| Review fix 1, race | `db/scripts/test.sh` (two-connection, both orders) | passed; mutation run without the lifecycle locks: `FAIL ... (unlock first): 2027-11=draft,2027-12=approved` and `(approval first): 2028-11=draft,2028-12=approved` |
+| Review fix 2, lock order | `db/scripts/test.sh` (two-connection, "one lock order") | passed; mutation run with the statement trigger disabled: `ERROR: deadlock detected` |
+| After the fixes | `db/scripts/test.sh`; Go payroll packages; all Go (`-p 2`); real-API `payroll.spec.ts` | all passed; fingerprint 283; real-API payroll: 2 passed |

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00040
+- **Schema version:** migration 00041
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 79 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 278 functions of schema `app`.
+- **Contents:** 80 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 283 functions of schema `app`.
 
 ## Conventions
 
@@ -2531,6 +2531,7 @@ Row-level security policies:
 Triggers:
 
 - `payroll_runs_arrears_unchanged`: `BEFORE UPDATE ON public.payroll_runs FOR EACH ROW EXECUTE FUNCTION app.payroll_arrears_unchanged()`
+- `payroll_runs_lifecycle_lock`: `BEFORE UPDATE ON public.payroll_runs FOR EACH STATEMENT EXECUTE FUNCTION app.payroll_lifecycle_statement_lock()`
 - `payroll_runs_transition`: `BEFORE UPDATE ON public.payroll_runs FOR EACH ROW EXECUTE FUNCTION app.payroll_run_transition()`
 
 ### `payroll_run_lines`
@@ -2912,6 +2913,62 @@ Triggers:
 
 - `payroll_hold_releases_append_only`: `BEFORE DELETE OR UPDATE ON public.payroll_hold_releases FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `payroll_hold_releases_no_truncate`: `BEFORE TRUNCATE ON public.payroll_hold_releases FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `payroll_run_unlocks`
+
+A request to unlock an approved payroll run, and its decision (IMP-098); never deleted.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (reason, run_id, tenant_id), UPDATE (decision_note, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default                 |
+| -------------------- | -------------------------- | ---- | ----------------------- |
+| `id`                 | `uuid`                     | no   | `uuidv7()`              |
+| `tenant_id`          | `uuid`                     | no   |                         |
+| `run_id`             | `uuid`                     | no   |                         |
+| `reason`             | `text`                     | no   |                         |
+| `requested_by`       | `uuid`                     | no   | `app.current_user_id()` |
+| `requested_at`       | `timestamp with time zone` | no   | `now()`                 |
+| `status`             | `text`                     | no   | `'pending'::text`       |
+| `decided_by`         | `uuid`                     | yes  |                         |
+| `decided_at`         | `timestamp with time zone` | yes  |                         |
+| `decision_note`      | `text`                     | yes  |                         |
+| `approved_by_before` | `uuid`                     | yes  |                         |
+| `approved_at_before` | `timestamp with time zone` | yes  |                         |
+
+Constraints and indexes:
+
+- Primary key `payroll_run_unlocks_pkey`: `PRIMARY KEY (id)`
+- Unique `payroll_run_unlocks_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `payroll_run_unlocks_tenant_id_approved_by_before_fkey`: `FOREIGN KEY (tenant_id, approved_by_before) REFERENCES users(tenant_id, id)`
+- Foreign key `payroll_run_unlocks_tenant_id_decided_by_fkey`: `FOREIGN KEY (tenant_id, decided_by) REFERENCES users(tenant_id, id)`
+- Foreign key `payroll_run_unlocks_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `payroll_run_unlocks_tenant_id_requested_by_fkey`: `FOREIGN KEY (tenant_id, requested_by) REFERENCES users(tenant_id, id)`
+- Foreign key `payroll_run_unlocks_tenant_id_run_id_fkey`: `FOREIGN KEY (tenant_id, run_id) REFERENCES payroll_runs(tenant_id, id)`
+- Check `payroll_run_unlocks_check`: `CHECK (((status = 'pending'::text) = ((decided_by IS NULL) AND (decided_at IS NULL))))`
+- Check `payroll_run_unlocks_check1`: `CHECK (((status <> 'declined'::text) OR (decision_note IS NOT NULL)))`
+- Check `payroll_run_unlocks_check2`: `CHECK (((status = 'approved'::text) = ((approved_by_before IS NOT NULL) AND (approved_at_before IS NOT NULL))))`
+- Check `payroll_run_unlocks_decision_note_check`: `CHECK (((length(btrim(decision_note)) >= 3) AND (length(btrim(decision_note)) <= 300)))`
+- Check `payroll_run_unlocks_maker_checker`: `CHECK (((decided_by IS NULL) OR (decided_by <> requested_by)))`
+- Check `payroll_run_unlocks_reason_check`: `CHECK (((length(btrim(reason)) >= 3) AND (length(btrim(reason)) <= 300)))`
+- Check `payroll_run_unlocks_status_check`: `CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'declined'::text])))`
+- Index `payroll_run_unlocks_one_open`: `btree (tenant_id, run_id) WHERE (status = 'pending'::text)`
+
+Row-level security policies:
+
+- `payroll_run_unlocks_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
+- `payroll_run_unlocks_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.manage'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text))`
+- `payroll_run_unlocks_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('payroll.runs.approve'::text) AND (requested_by IS DISTINCT FROM app.current_user_id()))`; with check `app.bound_user_all_scope('payroll.runs.approve'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `payroll_run_unlocks_append_only`: `BEFORE DELETE ON public.payroll_run_unlocks FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `payroll_run_unlocks_apply`: `AFTER UPDATE ON public.payroll_run_unlocks FOR EACH ROW EXECUTE FUNCTION app.payroll_unlock_apply()`
+- `payroll_run_unlocks_lifecycle_lock`: `BEFORE UPDATE ON public.payroll_run_unlocks FOR EACH STATEMENT EXECUTE FUNCTION app.payroll_lifecycle_statement_lock()`
+- `payroll_run_unlocks_no_truncate`: `BEFORE TRUNCATE ON public.payroll_run_unlocks FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `payroll_run_unlocks_write`: `BEFORE INSERT OR UPDATE ON public.payroll_run_unlocks FOR EACH ROW EXECUTE FUNCTION app.payroll_unlock_write()`
 
 ### `payroll_bank_advices`
 
@@ -3587,12 +3644,17 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `payroll_bank_payment_check()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `payroll_employee_pans(p_employees uuid[])`                                                                                                                                                                                                                                                      | `TABLE(employee_id uuid, pan_last5 text, operative boolean)`                                                                                                                                                                        | definer  | acube_app, acube_owner      |             |
 | `payroll_employees_with_bank(p_employees uuid[])`                                                                                                                                                                                                                                                | `SETOF uuid`                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |             |
+| `payroll_lifecycle_lock(p_tenant uuid)`                                                                                                                                                                                                                                                          | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
+| `payroll_lifecycle_statement_lock()`                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_line_salaries_whole()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_line_salary_row()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_off_cycle_inputs()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_release_has_bank(p_employee uuid)`                                                                                                                                                                                                                                                      | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `payroll_run_guard()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_run_transition()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `payroll_unlock_allowed(p_tenant uuid, p_run uuid)`                                                                                                                                                                                                                                              | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
+| `payroll_unlock_apply()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `payroll_unlock_write()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `payroll_unpaid_leave(p_employees uuid[], p_from date, p_to date)`                                                                                                                                                                                                                               | `TABLE(employee_id uuid, request_id uuid, leave_type text, start_date date, end_date date, day date, tenths integer)`                                                                                                               | definer  | acube_app, acube_owner      |             |
 | `permission_catalogue()`                                                                                                                                                                                                                                                                         | `TABLE(code text, sensitive boolean)`                                                                                                                                                                                               | definer  | acube_app, acube_owner      |             |
 | `platform_action_suspension_request(p_token text, p_request_id uuid)`                                                                                                                                                                                                                            | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_owner, acube_platform |             |

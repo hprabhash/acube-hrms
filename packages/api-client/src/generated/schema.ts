@@ -2476,6 +2476,72 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/runs/{runId}/unlock": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask for an approved payroll run to be unlocked
+         * @description Asks for the approved run to be opened again, with a reason; an approver who did not ask decides. Only an approved run (409 not_approved), not a paid one (409 run_paid), not once its bank advice is exported (409 bank_advice_exported) or a held salary released (409 hold_released), not while a later run is approved or paid (409 later_run_approved), and one open request a run (409 unlock_pending). Provisional rules (IMP-098).
+         */
+        readonly post: operations["requestPayrollRunUnlock"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/unlock/approve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Approve unlocking a payroll run
+         * @description Approves the open unlock request (409 no_unlock_request), not by whoever asked (403 maker_checker). The rules of the request are checked again (409 run_paid, bank_advice_exported, hold_released, later_run_approved). The run returns to draft: compute and approve it again. Its approval is kept with the request (IMP-098).
+         */
+        readonly post: operations["approvePayrollRunUnlock"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/runs/{runId}/unlock/decline": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Decline unlocking a payroll run
+         * @description Declines the open unlock request with a note (409 no_unlock_request), not by whoever asked (403 maker_checker). The run stays locked (IMP-098).
+         */
+        readonly post: operations["declinePayrollRunUnlock"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs/{runId}/variable": {
         readonly parameters: {
             readonly query?: never;
@@ -4540,6 +4606,8 @@ export type components = {
             readonly period: string;
             readonly status: components["schemas"]["PayrollRunStatus"];
             readonly totals: components["schemas"]["PayrollRunTotals"];
+            /** @description The open request to unlock this approved run, or null (IMP-098). */
+            readonly unlock: components["schemas"]["PayrollRunUnlock"] | null;
             /** @description The caller last computed the run, so may not approve it (maker-checker). */
             readonly youComputed: boolean;
         };
@@ -4644,6 +4712,25 @@ export type components = {
             /** @description Held salaries released after approval (IMP-090); counted in held too. */
             readonly released: number;
             readonly releasedNet: components["schemas"]["SignedRupees"];
+        };
+        readonly PayrollRunUnlock: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly reason: string;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            /** @description Display name. */
+            readonly requestedBy: string;
+            /** @description The caller asked, so may not approve it (maker-checker). */
+            readonly youRequested: boolean;
+        };
+        readonly PayrollRunUnlockDecline: {
+            /** @description Why the unlock is declined; shown to the requester. */
+            readonly note: string;
+        };
+        readonly PayrollRunUnlockRequest: {
+            /** @description Why the approved run must change; kept with the request. */
+            readonly reason: string;
         };
         /** @description A computed, approved or paid run against the month before (PAY-005, IMP-091). The change in gross splits exactly into the categories: their values add up to change. previous is null when the month before has no approved or paid run; change is then null and there are no categories. */
         readonly PayrollRunVariance: {
@@ -12236,7 +12323,8 @@ export interface operations {
                      *             "heldNet": "0.00",
                      *             "released": 0,
                      *             "releasedNet": "0.00"
-                     *           }
+                     *           },
+                     *           "unlock": null
                      *         }
                      *       ]
                      *     }
@@ -12307,6 +12395,7 @@ export interface operations {
                      *         "released": 0,
                      *         "releasedNet": "0.00"
                      *       },
+                     *       "unlock": null,
                      *       "problems": [],
                      *       "counts": {
                      *         "lop": 0,
@@ -12400,6 +12489,7 @@ export interface operations {
                      *         "released": 0,
                      *         "releasedNet": "0.00"
                      *       },
+                     *       "unlock": null,
                      *       "problems": [],
                      *       "counts": {
                      *         "lop": 0,
@@ -12492,6 +12582,7 @@ export interface operations {
                      *         "released": 0,
                      *         "releasedNet": "0.00"
                      *       },
+                     *       "unlock": null,
                      *       "problems": [],
                      *       "counts": {
                      *         "lop": 0,
@@ -12640,6 +12731,7 @@ export interface operations {
                      *         "released": 0,
                      *         "releasedNet": "0.00"
                      *       },
+                     *       "unlock": null,
                      *       "problems": [],
                      *       "counts": {
                      *         "lop": 0,
@@ -12733,6 +12825,7 @@ export interface operations {
                      *         "released": 0,
                      *         "releasedNet": "0.00"
                      *       },
+                     *       "unlock": null,
                      *       "problems": [],
                      *       "counts": {
                      *         "lop": 0,
@@ -13443,7 +13536,8 @@ export interface operations {
                      *           "heldNet": "0.00",
                      *           "released": 0,
                      *           "releasedNet": "0.00"
-                     *         }
+                     *         },
+                     *         "unlock": null
                      *       },
                      *       "lines": [
                      *         {
@@ -13534,6 +13628,314 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestPayrollRunUnlock: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Diwali bonus entered twice"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollRunUnlockRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested; the run, with the open request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "approved",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": false,
+                     *       "approvedAt": "2026-11-28T09:00:00Z",
+                     *       "approvedBy": "Checker",
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
+                     *       },
+                     *       "unlock": {
+                     *         "id": "00000000-0000-7000-8000-000000000f70",
+                     *         "reason": "Diwali bonus entered twice",
+                     *         "requestedBy": "Payroll",
+                     *         "requestedAt": "2026-11-29T05:00:00Z",
+                     *         "youRequested": true
+                     *       },
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0,
+                     *         "noPan": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly approvePayrollRunUnlock: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Unlocked; the run, back in draft. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "draft",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": false,
+                     *       "approvedAt": null,
+                     *       "approvedBy": null,
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
+                     *       },
+                     *       "unlock": null,
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0,
+                     *         "noPan": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly declinePayrollRunUnlock: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly runId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "Correct it through December's arrears"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PayrollRunUnlockDecline"];
+            };
+        };
+        readonly responses: {
+            /** @description Declined; the run, still locked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-000000000f50",
+                     *       "kind": "regular",
+                     *       "label": null,
+                     *       "period": "2026-11",
+                     *       "payDate": "2026-11-30",
+                     *       "status": "approved",
+                     *       "computedAt": "2026-11-27T06:30:00Z",
+                     *       "computedBy": "Payroll",
+                     *       "youComputed": false,
+                     *       "approvedAt": "2026-11-28T09:00:00Z",
+                     *       "approvedBy": "Checker",
+                     *       "disbursedAt": null,
+                     *       "disbursedBy": null,
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "gross": "100000.00",
+                     *         "deductions": "15200.00",
+                     *         "net": "84800.00",
+                     *         "employerContributions": "3125.00",
+                     *         "held": 0,
+                     *         "heldNet": "0.00",
+                     *         "released": 0,
+                     *         "releasedNet": "0.00"
+                     *       },
+                     *       "unlock": null,
+                     *       "problems": [],
+                     *       "counts": {
+                     *         "lop": 0,
+                     *         "joiners": 0,
+                     *         "leavers": 0,
+                     *         "held": 0,
+                     *         "noSalary": 0,
+                     *         "variable": 0,
+                     *         "noPan": 0
+                     *       },
+                     *       "statutory": [
+                     *         {
+                     *           "code": "EPF",
+                     *           "employees": 1,
+                     *           "employeeShare": "3000.00",
+                     *           "employerShare": "3125.00",
+                     *           "total": "6125.00",
+                     *           "dueBy": "2026-12-15"
+                     *         },
+                     *         {
+                     *           "code": "PT",
+                     *           "employees": 1,
+                     *           "employeeShare": "200.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "200.00",
+                     *           "dueBy": null
+                     *         },
+                     *         {
+                     *           "code": "TDS",
+                     *           "employees": 1,
+                     *           "employeeShare": "12000.00",
+                     *           "employerShare": "0.00",
+                     *           "total": "12000.00",
+                     *           "dueBy": "2026-12-07"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollRunDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

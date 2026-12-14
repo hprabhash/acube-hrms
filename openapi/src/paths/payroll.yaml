@@ -542,6 +542,7 @@ _run: &run
   disbursedAt: null
   disbursedBy: null
   totals: { employees: 1, gross: "100000.00", deductions: "15200.00", net: "84800.00", employerContributions: "3125.00", held: 0, heldNet: "0.00", released: 0, releasedNet: "0.00" }
+  unlock: null
 _runDetail: &runDetail
   <<: *run
   problems: []
@@ -1025,6 +1026,119 @@ run-approve:
       "404": *r404
       "409": *r409
 
+run-unlock:
+  parameters:
+    - *runId
+  post:
+    operationId: requestPayrollRunUnlock
+    tags: [Payroll]
+    summary: Ask for an approved payroll run to be unlocked
+    description: >-
+      Asks for the approved run to be opened again, with a reason; an approver who did not ask
+      decides. Only an approved run (409 not_approved), not a paid one (409 run_paid), not once
+      its bank advice is exported (409 bank_advice_exported) or a held salary released (409
+      hold_released), not while a later run is approved or paid (409 later_run_approved), and one
+      open request a run (409 unlock_pending). Provisional rules (IMP-098).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.unlock_requested
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/PayrollRunUnlockRequest"
+          example: { reason: Diwali bonus entered twice }
+    responses:
+      <<: *guarded
+      "200":
+        description: Requested; the run, with the open request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example: &unlockAsked
+              <<: *runDetail
+              status: approved
+              youComputed: false
+              approvedAt: "2026-11-28T09:00:00Z"
+              approvedBy: Checker
+              unlock: { id: 00000000-0000-7000-8000-000000000f70, reason: Diwali bonus entered twice, requestedBy: Payroll, requestedAt: "2026-11-29T05:00:00Z", youRequested: true }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+run-unlock-approve:
+  parameters:
+    - *runId
+  post:
+    operationId: approvePayrollRunUnlock
+    tags: [Payroll]
+    summary: Approve unlocking a payroll run
+    description: >-
+      Approves the open unlock request (409 no_unlock_request), not by whoever asked (403
+      maker_checker). The rules of the request are checked again (409 run_paid,
+      bank_advice_exported, hold_released, later_run_approved). The run returns to draft: compute
+      and approve it again. Its approval is kept with the request (IMP-098).
+    security: *unsafe
+    x-acube-authorization: *runsApprove
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.unlocked
+    responses:
+      <<: *guarded
+      "200":
+        description: Unlocked; the run, back in draft.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example:
+              <<: *runDetail
+              status: draft
+              youComputed: false
+      "404": *r404
+      "409": *r409
+run-unlock-decline:
+  parameters:
+    - *runId
+  post:
+    operationId: declinePayrollRunUnlock
+    tags: [Payroll]
+    summary: Decline unlocking a payroll run
+    description: >-
+      Declines the open unlock request with a note (409 no_unlock_request), not by whoever asked
+      (403 maker_checker). The run stays locked (IMP-098).
+    security: *unsafe
+    x-acube-authorization: *runsApprove
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.unlock_declined
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/PayrollRunUnlockDecline"
+          example: { note: Correct it through December's arrears }
+    responses:
+      <<: *guarded
+      "200":
+        description: Declined; the run, still locked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/PayrollRunDetail"
+            example:
+              <<: *unlockAsked
+              unlock: null
+      "404": *r404
+      "409": *r409
+      "422": *r422
 run-disburse:
   parameters:
     - *runId

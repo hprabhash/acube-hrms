@@ -58,7 +58,8 @@ const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.stat
 	r.approved_at, au.display_name, r.disbursed_at, du.display_name,
 	coalesce(t.employees, 0), coalesce(t.gross, 0.00)::text, coalesce(t.deductions, 0.00)::text,
 	coalesce(t.net, 0.00)::text, coalesce(t.employer, 0.00)::text, coalesce(t.held, 0), coalesce(t.held_net, 0.00)::text,
-	coalesce(t.released, 0), coalesce(t.released_net, 0.00)::text
+	coalesce(t.released, 0), coalesce(t.released_net, 0.00)::text,
+	un.id, un.reason, un.requester, un.requested_at, coalesce(un.mine, false)
 	FROM payroll_runs r
 	LEFT JOIN users cu ON cu.tenant_id = r.tenant_id AND cu.id = r.computed_by
 	LEFT JOIN users au ON au.tenant_id = r.tenant_id AND au.id = r.approved_by
@@ -70,16 +71,28 @@ const runSelect = `SELECT r.id, to_char(r.period, 'YYYY-MM'), r.pay_date, r.stat
 	    count(x.employee_id)::int AS released, sum(l.net) FILTER (WHERE x.employee_id IS NOT NULL) AS released_net
 	  FROM payroll_run_lines l
 	  LEFT JOIN payroll_hold_releases x ON x.tenant_id = l.tenant_id AND x.run_id = l.run_id AND x.employee_id = l.employee_id
-	  WHERE l.tenant_id = r.tenant_id AND l.run_id = r.id) t ON true`
+	  WHERE l.tenant_id = r.tenant_id AND l.run_id = r.id) t ON true
+	LEFT JOIN LATERAL (SELECT u.id, u.reason, uu.display_name AS requester, u.requested_at,
+	    u.requested_by = app.current_user_id() AS mine
+	  FROM payroll_run_unlocks u JOIN users uu ON uu.tenant_id = u.tenant_id AND uu.id = u.requested_by
+	  WHERE u.tenant_id = r.tenant_id AND u.run_id = r.id AND u.status = 'pending') un ON true`
 
 func scanRun(row pgx.Row) (api.PayrollRun, error) {
 	var r api.PayrollRun
 	var pay time.Time
 	var status, kind string
+	var unlockID *openapi_types.UUID
+	var reason, requester *string
+	var requestedAt *time.Time
+	var mine bool
 	err := row.Scan(&r.Id, &r.Period, &pay, &status, &kind, &r.Label, &r.ComputedAt, &r.ComputedBy, &r.YouComputed,
 		&r.ApprovedAt, &r.ApprovedBy, &r.DisbursedAt, &r.DisbursedBy,
 		&r.Totals.Employees, &r.Totals.Gross, &r.Totals.Deductions, &r.Totals.Net, &r.Totals.EmployerContributions,
-		&r.Totals.Held, &r.Totals.HeldNet, &r.Totals.Released, &r.Totals.ReleasedNet)
+		&r.Totals.Held, &r.Totals.HeldNet, &r.Totals.Released, &r.Totals.ReleasedNet,
+		&unlockID, &reason, &requester, &requestedAt, &mine)
+	if err == nil && unlockID != nil && reason != nil && requester != nil && requestedAt != nil {
+		r.Unlock = &api.PayrollRunUnlock{Id: *unlockID, Reason: *reason, RequestedBy: *requester, RequestedAt: *requestedAt, YouRequested: mine}
+	}
 	r.PayDate = openapi_types.Date{Time: pay}
 	r.Status = api.PayrollRunStatus(status)
 	r.Kind = api.PayrollRunKind(kind)
@@ -104,7 +117,7 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 		Id: r.Id, Kind: r.Kind, Label: r.Label, Period: r.Period, PayDate: r.PayDate, Status: r.Status,
 		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
 		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
-		Totals: r.Totals, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
+		Totals: r.Totals, Unlock: r.Unlock, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
 	}
 	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, l.error FROM payroll_run_lines l
 		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
@@ -880,6 +893,9 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		if err := needAll(ctx, tx, codeRunsApprove); err != nil {
 			return err
 		}
+		if err := lifecycleLock(ctx, tx, b); err != nil {
+			return err
+		}
 		_, status, err := openRun(ctx, tx, req.RunId)
 		if err != nil {
 			return err
@@ -916,6 +932,11 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 			return err
 		} else if changed {
 			return module.Conflict("leave_changed", "Unpaid leave in this month has been approved or cancelled since this run was computed. Compute it again, then approve.")
+		}
+		if changed, err := earlierRunUnlocked(ctx, tx, req.RunId); err != nil {
+			return err
+		} else if changed {
+			return module.Conflict("earlier_run_unlocked", "An earlier payroll run of this tax year was unlocked since this run was computed. Compute it again, then approve.")
 		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'approved' WHERE id = $1`, req.RunId); err != nil {
 			return err

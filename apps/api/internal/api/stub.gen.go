@@ -568,6 +568,18 @@ func (Unserved) GetPayrollRegister(context.Context, GetPayrollRegisterRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RequestPayrollRunUnlock(context.Context, RequestPayrollRunUnlockRequestObject) (RequestPayrollRunUnlockResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApprovePayrollRunUnlock(context.Context, ApprovePayrollRunUnlockRequestObject) (ApprovePayrollRunUnlockResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DeclinePayrollRunUnlock(context.Context, DeclinePayrollRunUnlockRequestObject) (DeclinePayrollRunUnlockResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) AddPayrollRunVariable(context.Context, AddPayrollRunVariableRequestObject) (AddPayrollRunVariableResponseObject, error) {
 	return nil, ErrNotImplemented
 }

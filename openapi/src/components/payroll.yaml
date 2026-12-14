@@ -359,7 +359,7 @@ PayrollRunTotals:
       $ref: "#/SignedRupees"
 PayrollRun:
   type: object
-  required: [id, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals]
+  required: [id, kind, label, period, payDate, status, computedAt, computedBy, youComputed, approvedAt, approvedBy, disbursedAt, disbursedBy, totals, unlock]
   properties:
     id:
       type: string
@@ -399,6 +399,49 @@ PayrollRun:
       type: [string, "null"]
     totals:
       $ref: "#/PayrollRunTotals"
+    unlock:
+      description: The open request to unlock this approved run, or null (IMP-098).
+      oneOf:
+        - $ref: "#/PayrollRunUnlock"
+        - type: "null"
+PayrollRunUnlock:
+  type: object
+  required: [id, reason, requestedBy, requestedAt, youRequested]
+  properties:
+    id:
+      type: string
+      format: uuid
+    reason:
+      type: string
+    requestedBy:
+      type: string
+      description: Display name.
+    requestedAt:
+      type: string
+      format: date-time
+    youRequested:
+      type: boolean
+      description: The caller asked, so may not approve it (maker-checker).
+PayrollRunUnlockRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 300
+      description: Why the approved run must change; kept with the request.
+PayrollRunUnlockDecline:
+  type: object
+  additionalProperties: false
+  required: [note]
+  properties:
+    note:
+      type: string
+      minLength: 3
+      maxLength: 300
+      description: Why the unlock is declined; shown to the requester.
 PayrollRunList:
   type: object
   required: [data]

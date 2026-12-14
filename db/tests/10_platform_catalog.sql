@@ -87,7 +87,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND NOT p.prosecdef),
-  'apply_tenant_policy,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,leave_payroll_lock,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
+  'apply_tenant_policy,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,leave_payroll_lock,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_lifecycle_lock,payroll_lifecycle_statement_lock,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,payroll_unlock_allowed,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all', 'invoker functions in app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
@@ -271,7 +271,10 @@ SELECT pg_temp.assert_eq(
   -- asserted 276 473ca1c23b70d13374a2f8aab65a709e through 00038.
   -- 00040 (IMP-097): +1. app_set_employee_gender(uuid,timestamptz,text) (definer, EXECUTE for acube_app).
   -- Verified: the suite asserted 277 567f57451b42b69652350e6456dfadad through 00039.
-  '278 5a777fef6c623a4f3215298377f6f88e', 'app function catalogue fingerprint');
+  -- 00041 (IMP-098): +5, all owner only. payroll_lifecycle_lock(uuid), payroll_lifecycle_statement_lock() and
+  -- payroll_unlock_allowed(uuid,uuid) (invokers), and the definer triggers payroll_unlock_write() and payroll_unlock_apply();
+  -- payroll_run_transition() replaced in place. Verified: the suite asserted 278 5a777fef6c623a4f3215298377f6f88e through 00040.
+  '283 2c2cc0ae658c47c1b8c21fc2c0d3801f', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

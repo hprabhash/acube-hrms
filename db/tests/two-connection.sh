@@ -352,4 +352,74 @@ PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN ISOLATION LEVEL REPEATABLE
 if ! grep -q "under READ COMMITTED" "$OUT/arr3.out"; then
   echo "     FAIL approval with arrears under REPEATABLE READ was not refused"; sed 's/^/       /' "$OUT/arr3.out" | head -4; failed=1
 fi
+# 00041 (IMP-098, Codex review): unlocking November and approving December, computed before
+# the unlock, at the same moment. The two lock different rows, so the per-company lifecycle
+# lock serialises them and the second re-reads after it: whichever commits first, the other
+# is refused. Pair A unlocks first (2027); pair B approves first (2028).
+"${Q[@]}" <<'SQL' >/dev/null
+SET session_replication_role = replica;
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
+  ('00000000-0000-7000-8000-000000000e91', '00000000-0000-7000-8000-00000000000a', '2027-11-01', '2027-11-30', 'approved', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e81', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e82');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
+  ('00000000-0000-7000-8000-000000000e92', '00000000-0000-7000-8000-00000000000a', '2027-12-01', '2027-12-31', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net)
+SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 110000, 110000, 0, 110000
+  FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e91', '00000000-0000-7000-8000-000000000e92']::uuid[]) r;
+INSERT INTO payroll_run_unlocks (tenant_id, run_id, reason, requested_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e91', 'Race A', '00000000-0000-7000-8000-000000000e81');
+SET session_replication_role = origin;
+SQL
+PAIRB=$(cat <<'SQL'
+SET session_replication_role = replica;
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by) VALUES
+  ('00000000-0000-7000-8000-000000000e93', '00000000-0000-7000-8000-00000000000a', '2028-11-01', '2028-11-30', 'approved', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e81', now() - interval '1 hour', '00000000-0000-7000-8000-000000000e82');
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
+  ('00000000-0000-7000-8000-000000000e94', '00000000-0000-7000-8000-00000000000a', '2028-12-01', '2028-12-31', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net)
+SELECT '00000000-0000-7000-8000-00000000000a', r, '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 110000, 110000, 0, 110000
+  FROM unnest(ARRAY['00000000-0000-7000-8000-000000000e93', '00000000-0000-7000-8000-000000000e94']::uuid[]) r;
+INSERT INTO payroll_run_unlocks (tenant_id, run_id, reason, requested_by) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e93', 'Race B', '00000000-0000-7000-8000-000000000e81');
+SET session_replication_role = origin;
+SQL
+)
+UNLOCK="UPDATE payroll_run_unlocks SET status = 'approved' WHERE run_id = '%s'"
+race() { # first statement (holds the lock for a second), second statement, output stem
+  PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('8', 64))" \
+    -c "$1" -c "SELECT pg_sleep(1)" -c "COMMIT" > "$OUT/$3.1.out" 2>&1 &
+  sleep 0.4
+  PGOPTIONS="-c role=acube_app" "${Q[@]}" -At -c "BEGIN" -c "SELECT 1 FROM app.bind_session(repeat('9', 64))" \
+    -c "$2" -c "COMMIT" > "$OUT/$3.2.out" 2>&1 || true
+  wait
+}
+runs() { "${Q[@]}" -At -c "SELECT string_agg(to_char(period, 'YYYY-MM') || '=' || status, ',' ORDER BY period) FROM payroll_runs WHERE id IN ('$1', '$2')"; }
+race "$(printf "$UNLOCK" 00000000-0000-7000-8000-000000000e91)" "$(printf "$APPROVE" 00000000-0000-7000-8000-000000000e92)" unlockA
+got=$(runs 00000000-0000-7000-8000-000000000e91 00000000-0000-7000-8000-000000000e92)
+if [ "$got" != "2027-11=draft,2027-12=computed" ] || ! grep -q "computed before an earlier run was unlocked" "$OUT/unlockA.2.out"; then
+  echo "     FAIL unlocking November while approving December (unlock first): $got"; sed 's/^/       /' "$OUT"/unlockA*.out | head -6; failed=1
+fi
+# Pair B is added after pair A, so its approved November is not a later run for pair A.
+echo "$PAIRB" | "${Q[@]}" >/dev/null
+race "$(printf "$APPROVE" 00000000-0000-7000-8000-000000000e94)" "$(printf "$UNLOCK" 00000000-0000-7000-8000-000000000e93)" unlockB
+got=$(runs 00000000-0000-7000-8000-000000000e93 00000000-0000-7000-8000-000000000e94)
+if [ "$got" != "2028-11=approved,2028-12=approved" ] || ! grep -q "a later payroll run than .* is approved" "$OUT/unlockB.2.out"; then
+  echo "     FAIL unlocking November while approving December (approval first): $got"; sed 's/^/       /' "$OUT"/unlockB*.out | head -6; failed=1
+fi
+# One lock order (Codex re-check): the API takes the lifecycle lock, then the run row; a direct
+# update of the same run in between must wait for the lock before locking the row (the
+# statement trigger), not hold the row and deadlock. One approval wins, the other is refused.
+"${Q[@]}" <<'SQL' >/dev/null
+SET session_replication_role = replica;
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by) VALUES
+  ('00000000-0000-7000-8000-000000000e95', '00000000-0000-7000-8000-00000000000a', '2029-11-01', '2029-11-30', 'computed', now() - interval '1 minute', '00000000-0000-7000-8000-000000000e81');
+INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net) VALUES
+  ('00000000-0000-7000-8000-00000000000a', '00000000-0000-7000-8000-000000000e95', '00000000-0000-7000-8000-0000000000a5', '00000000-0000-7000-8000-000000000e86', 30, 30, 110000, 110000, 0, 110000);
+SET session_replication_role = origin;
+SQL
+race "SELECT pg_advisory_xact_lock(hashtextextended('payroll-lifecycle:00000000-0000-7000-8000-00000000000a', 0)); SELECT pg_sleep(0.8); $(printf "$APPROVE" 00000000-0000-7000-8000-000000000e95)" \
+  "$(printf "$APPROVE" 00000000-0000-7000-8000-000000000e95)" order
+got=$(runs 00000000-0000-7000-8000-000000000e95 00000000-0000-7000-8000-000000000e95)
+if [ "$got" != "2029-11=approved" ] || grep -q "deadlock" "$OUT"/order*.out || ! grep -q "is locked" "$OUT/order.2.out"; then
+  echo "     FAIL one lock order for approving a run: $got"; sed 's/^/       /' "$OUT"/order*.out | head -6; failed=1
+fi
 exit $failed

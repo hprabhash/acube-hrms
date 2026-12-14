@@ -121,6 +121,26 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
   await expect(cm.getByText("Approved. The month is locked.")).toBeVisible();
 
+  // Unlocking (IMP-098): the payroll person asks with a reason, the checker approves, and the
+  // month is computed and approved again.
+  await pay.reload();
+  await main.getByRole("button", { name: "Request unlock" }).click({ timeout: 15_000 });
+  const askDialog = pay.getByRole("dialog", { name: /Ask to unlock/ });
+  await askDialog.getByLabel("Reason").fill("Bonus entered twice");
+  await askDialog.getByRole("button", { name: "Request unlock" }).click();
+  await expect(main.getByRole("region", { name: "Unlock request" })).toContainText("You asked to unlock this run");
+  await chk.reload();
+  await cm.getByRole("region", { name: "Unlock request" }).getByRole("button", { name: "Approve unlock" }).click({ timeout: 15_000 });
+  await chk.getByRole("dialog").getByRole("button", { name: "Unlock run" }).click();
+  await expect(cm.getByText("Unlocked. The run is open for changes: compute it again, then approve.")).toBeVisible();
+  await pay.reload();
+  await main.getByRole("button", { name: /^Compute/ }).click({ timeout: 15_000 });
+  await expect(main.getByText("Computed. Review the problems and changes before approval.")).toBeVisible({ timeout: 30_000 });
+  await chk.reload();
+  await cm.getByRole("button", { name: /Approve and lock/ }).click({ timeout: 15_000 });
+  await chk.getByRole("dialog").getByRole("button", { name: "Approve and lock" }).click();
+  await expect(cm.getByText("Approved. The month is locked.")).toBeVisible();
+
   // The payroll person marks it paid.
   await pay.reload();
   await main.getByRole("button", { name: "Mark paid" }).click({ timeout: 15_000 });

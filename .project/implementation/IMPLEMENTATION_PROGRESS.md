@@ -190,3 +190,9 @@
 - The employee record has an optional gender (Female, Male, Other), set and edited with the record's version and audited by field name only.
 - A monthly run charges professional tax by the state's women's table when the person is recorded as female and the state has one (Maharashtra: nil up to ₹25,000 a month).
 - Next payroll gaps, in order: unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).
+
+## 2026-12-14: payroll gap 8, unlocking an approved run (IMP-098)
+
+- A payroll manager asks to unlock an approved run with a reason; an approver who did not ask approves (the run returns to draft, to be computed and approved again) or declines with a note. Paid runs, runs whose bank advice was exported or held salary released, and runs with a later run approved stay locked. Runs computed before an earlier run was unlocked must be computed again.
+- Also on 2026-12-14: all 44 real-API journeys run in three batches after a low-memory stop; the data-dictionary generator fixed and the dictionary regenerated; the statutory research check of PAN and professional tax (`STATUTORY_RESEARCH_2026-12-14.md`).
+- Next: the statutory follow-ups from that research, then the payslip PDF and the stale-run warning.
