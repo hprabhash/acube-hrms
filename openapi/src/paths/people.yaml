@@ -532,3 +532,96 @@ employee-documents:
       "404": *r404
       "409": *r409
       "422": *r422
+employee-pan:
+  parameters: *employeeParam
+  get:
+    operationId: getEmployeePan
+    tags: [People]
+    summary: PAN (masked)
+    description: The PAN masked to its last five characters, and whether it is operative. The full PAN is only revealed with a reason.
+    x-acube-authorization:
+      permission: employees.bank.view
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The PAN, masked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeePan"
+            example: { status: operative, masked: "•••••3412K", updatedAt: "2026-12-14T09:00:00Z" }
+      "404": *r404
+  put:
+    operationId: setEmployeePan
+    tags: [People]
+    summary: Set the PAN or its status
+    description: >-
+      Stores the PAN encrypted and answers it masked (422 /pan when not an individual's PAN), or,
+      without pan, changes only whether the one on file is operative (422 /pan when none is on file).
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.pan_set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/people.yaml#/EmployeePanWrite"
+          example: { pan: ABCPN3412K, inoperative: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: Set; the PAN, masked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/EmployeePan"
+            example: { status: operative, masked: "•••••3412K", updatedAt: "2026-12-14T09:00:00Z" }
+      "404": *r404
+      "422": *r422
+employee-pan-reveal:
+  parameters: *employeeParam
+  post:
+    operationId: revealEmployeePan
+    tags: [People]
+    summary: Reveal the PAN
+    description: Answers the full PAN for a stated reason, which is recorded in the audit log (404 when none is on file).
+    security: *unsafe
+    x-acube-authorization:
+      permission: employees.bank.manage
+      scopes: [branch, all]
+      resourceCheck: The employee must be within the caller's branch scope.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.pan_revealed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/people.yaml#/PanRevealRequest"
+          example: { reason: "Form 24Q correction" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The PAN.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/people.yaml#/PanRevealed"
+            example: { pan: ABCPN3412K }
+      "404": *r404
+      "422": *r422

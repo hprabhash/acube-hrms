@@ -105,7 +105,7 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 		if err != nil {
 			return err
 		}
-		l.add(lineID.String(), "", line)
+		l.add(lineID.String(), "", line, e.PANLast5)
 		for i, x := range line.Items {
 			it.add(lineID.String(), x, i+1)
 		}

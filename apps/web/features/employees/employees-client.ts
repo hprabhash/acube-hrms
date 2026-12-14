@@ -13,6 +13,8 @@ export type Position = Schemas["Position"];
 export type PositionCreate = Schemas["PositionCreate"];
 export type BankAccount = Schemas["BankAccount"];
 export type BankAccountCreate = Schemas["BankAccountCreate"];
+export type EmployeePan = Schemas["EmployeePan"];
+export type EmployeePanWrite = Schemas["EmployeePanWrite"];
 export type Invitation = Schemas["Invitation"];
 export type MyProfile = Schemas["MyProfile"];
 export type DirectorySort = "lastName" | "-lastName" | "employeeCode" | "-employeeCode";
@@ -46,6 +48,17 @@ export const listBankAccounts = async (api: ApiClient, employeeId: string): Prom
   const r = await call<{ data: readonly BankAccount[] }>(() => api.GET("/employees/{employeeId}/bank-accounts", { params: { path: { employeeId } } }));
   return r.kind === "ok" ? { kind: "ok", data: Array.from(r.data.data) } : r;
 };
+/** The PAN, masked, and whether it is operative (IMP-096). */
+export const getEmployeePan = (api: ApiClient, employeeId: string) =>
+  call<EmployeePan>(() => api.GET("/employees/{employeeId}/pan", { params: { path: { employeeId } } }));
+
+export const setEmployeePan = (api: ApiClient, employeeId: string, body: EmployeePanWrite) =>
+  call<EmployeePan>(() => api.PUT("/employees/{employeeId}/pan", { params: { path: { employeeId } }, body }));
+
+/** The full PAN, for a reason the audit log keeps. */
+export const revealEmployeePan = (api: ApiClient, employeeId: string, reason: string) =>
+  call<{ pan: string }>(() => api.POST("/employees/{employeeId}/pan/reveal", { params: { path: { employeeId } }, body: { reason } }));
+
 export const addBankAccount = (api: ApiClient, employeeId: string, body: BankAccountCreate) =>
   call<BankAccount>(() => api.POST("/employees/{employeeId}/bank-accounts", { params: { path: { employeeId } }, body }));
 export const inviteEmployee = (api: ApiClient, employeeId: string) =>

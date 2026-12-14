@@ -210,3 +210,28 @@ func HRAExemption(hraReceived, rentPaid, salary Paise, metro bool) Paise {
 	}
 	return max(0, min(hraReceived, rentPaid-pct(salary, 1000), pct(salary, share)))
 }
+
+// NoPANRule is the deduction from salary for an employee who has not furnished a valid PAN
+// (s.206AA of the Income-tax Act 1961; IMP-096): the higher of the tax at the rates in force
+// and Rate of the total income, nothing when the income is below the taxable limit.
+type NoPANRule struct {
+	Version
+	Rate BP
+}
+
+func (r NoPANRule) version() Version { return r.Version }
+
+// NoPANTax is the year's tax to deduct from the salary of an employee without a valid PAN,
+// per CBDT Circular 08/2013 para 4.8.1: nothing when the tax at the rates in force is nil;
+// otherwise that tax when its average rate is above the rule's rate, else the rule's rate of
+// the total income, without cess.
+func (r *Rules) NoPANTax(t TaxResult, taxYearStart time.Time) (Paise, Version, error) {
+	rule, err := pick(r.NoPANRules, taxYearStart)
+	if err != nil {
+		return 0, Version{}, err
+	}
+	if t.Total <= 0 {
+		return 0, rule.Version, nil
+	}
+	return max(t.Total, pctRupee(t.Taxable, rule.Rate)), rule.Version, nil
+}

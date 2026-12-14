@@ -65,7 +65,7 @@ func (h *Handlers) GetMyPayslip(ctx context.Context, req api.GetMyPayslipRequest
 		rows, err := tx.Query(ctx, `SELECT l.id, r.kind, r.label, to_char(r.period, 'YYYY-MM'), r.pay_date, e.id, e.employee_code, `+personName+`, br.name,
 			l.period_days, l.paid_days::text, l.lop_days::text, l.gross::text, l.deductions::text, l.net::text, l.tds::text, l.held,
 			l.taxable::text, l.projected_taxable::text, l.pf_employer_epf::text, l.pf_eps::text, l.pf_edli::text,
-			l.esi_employer::text, l.lwf_employer::text
+			l.esi_employer::text, l.lwf_employer::text, '•••••' || l.pan_last5
 			FROM payroll_run_lines l
 			JOIN payroll_runs r ON r.tenant_id = l.tenant_id AND r.id = l.run_id
 			JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
@@ -82,7 +82,7 @@ func (h *Handlers) GetMyPayslip(ctx context.Context, req api.GetMyPayslipRequest
 			found = true
 			if err := rows.Scan(&out.LineId, &kind, &out.Label, &out.Period, &pay, &out.Employee.Id, &out.Employee.Code, &out.Employee.Name, &out.Branch,
 				&out.PeriodDays, &paid, &lop, &out.Gross, &out.Deductions, &out.Net, &out.Tds, &out.Held, &out.Taxable,
-				&out.ProjectedTaxable, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf); err != nil {
+				&out.ProjectedTaxable, &out.Employer.Epf, &out.Employer.Eps, &out.Employer.Edli, &out.Employer.Esi, &out.Employer.Lwf, &out.Pan); err != nil {
 				rows.Close()
 				return err
 			}

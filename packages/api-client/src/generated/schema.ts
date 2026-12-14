@@ -883,6 +883,54 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/pan": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * PAN (masked)
+         * @description The PAN masked to its last five characters, and whether it is operative. The full PAN is only revealed with a reason.
+         */
+        readonly get: operations["getEmployeePan"];
+        /**
+         * Set the PAN or its status
+         * @description Stores the PAN encrypted and answers it masked (422 /pan when not an individual's PAN), or, without pan, changes only whether the one on file is operative (422 /pan when none is on file).
+         */
+        readonly put: operations["setEmployeePan"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/pan/reveal": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reveal the PAN
+         * @description Answers the full PAN for a stated reason, which is recorded in the audit log (404 when none is on file).
+         */
+        readonly post: operations["revealEmployeePan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/positions": {
         readonly parameters: {
             readonly query?: never;
@@ -3920,6 +3968,21 @@ export type components = {
             readonly data: readonly components["schemas"]["EmployeeSummary"][];
             readonly page: components["schemas"]["PageInfo"];
         };
+        /** @description The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or with one marked inoperative, salary tax is deducted at the higher no-PAN rate. */
+        readonly EmployeePan: {
+            /** @description Five bullets and the last five characters, for example •••••3412K. */
+            readonly masked: string | null;
+            /** @enum {string} */
+            readonly status: "none" | "operative" | "inoperative";
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+        };
+        readonly EmployeePanWrite: {
+            /** @description True when the PAN is inoperative (for example not linked to Aadhaar); it is then treated as not furnished. */
+            readonly inoperative: boolean;
+            /** @description An individual's PAN (five letters, the fourth P, four digits, a letter). Leave out to change only the status. */
+            readonly pan?: string;
+        };
         readonly EmployeePatch: {
             /** Format: date */
             readonly birthDate?: string | null;
@@ -4389,6 +4452,12 @@ export type components = {
             /** @description Opaque cursor for the next page, or null on the last page. */
             readonly nextCursor: string | null;
         };
+        readonly PanRevealed: {
+            readonly pan: string;
+        };
+        readonly PanRevealRequest: {
+            readonly reason: string;
+        };
         readonly PasswordResetConfirm: {
             /** @description At least the organization's minimum length (12 or more, BR-SEC-001). */
             readonly newPassword: string;
@@ -4483,6 +4552,8 @@ export type components = {
                 readonly joiners: number;
                 readonly leavers: number;
                 readonly lop: number;
+                /** @description People without a valid PAN, taxed at the higher no-PAN rate (IMP-096). */
+                readonly noPan: number;
                 /** @description Employees employed in the month with no salary recorded; left out of the run. */
                 readonly noSalary: number;
                 /** @description One-time pay entries. */
@@ -4509,7 +4580,7 @@ export type components = {
             readonly employee: components["schemas"]["RunPeople"];
             readonly epf: components["schemas"]["Rupees"];
             readonly esi: components["schemas"]["Rupees"];
-            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held")[];
+            readonly flags: readonly ("joiner" | "leaver" | "lop" | "held" | "no_pan")[];
             readonly gross: components["schemas"]["Rupees"];
             readonly held: boolean;
             /** Format: uuid */
@@ -4632,6 +4703,8 @@ export type components = {
             readonly lopDays: number;
             readonly net: components["schemas"]["SignedRupees"];
             readonly paidDays: number;
+            /** @description The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096). */
+            readonly pan: string | null;
             /** Format: date */
             readonly payDate: string;
             readonly period: string;
@@ -8505,6 +8578,130 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getEmployeePan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The PAN, masked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "operative",
+                     *       "masked": "•••••3412K",
+                     *       "updatedAt": "2026-12-14T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeePan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setEmployeePan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "pan": "ABCPN3412K",
+                 *       "inoperative": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeePanWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Set; the PAN, masked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "operative",
+                     *       "masked": "•••••3412K",
+                     *       "updatedAt": "2026-12-14T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeePan"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly revealEmployeePan: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Form 24Q correction"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PanRevealRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The PAN. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "pan": "ABCPN3412K"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PanRevealed"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listEmployeePositions: {
         readonly parameters: {
             readonly query?: never;
@@ -10777,6 +10974,7 @@ export interface operations {
                      *         "code": "ATS-000001",
                      *         "name": "Asha A"
                      *       },
+                     *       "pan": "•••••3412K",
                      *       "branch": "Head office A",
                      *       "periodDays": 30,
                      *       "paidDays": 30,
@@ -12105,7 +12303,8 @@ export interface operations {
                      *         "leavers": 0,
                      *         "held": 0,
                      *         "noSalary": 0,
-                     *         "variable": 0
+                     *         "variable": 0,
+                     *         "noPan": 0
                      *       },
                      *       "statutory": [
                      *         {
@@ -12197,7 +12396,8 @@ export interface operations {
                      *         "leavers": 0,
                      *         "held": 0,
                      *         "noSalary": 0,
-                     *         "variable": 0
+                     *         "variable": 0,
+                     *         "noPan": 0
                      *       },
                      *       "statutory": [
                      *         {
@@ -12288,7 +12488,8 @@ export interface operations {
                      *         "leavers": 0,
                      *         "held": 0,
                      *         "noSalary": 0,
-                     *         "variable": 0
+                     *         "variable": 0,
+                     *         "noPan": 0
                      *       },
                      *       "statutory": [
                      *         {
@@ -12435,7 +12636,8 @@ export interface operations {
                      *         "leavers": 0,
                      *         "held": 0,
                      *         "noSalary": 0,
-                     *         "variable": 0
+                     *         "variable": 0,
+                     *         "noPan": 0
                      *       },
                      *       "statutory": [
                      *         {
@@ -12527,7 +12729,8 @@ export interface operations {
                      *         "leavers": 0,
                      *         "held": 0,
                      *         "noSalary": 0,
-                     *         "variable": 0
+                     *         "variable": 0,
+                     *         "noPan": 0
                      *       },
                      *       "statutory": [
                      *         {

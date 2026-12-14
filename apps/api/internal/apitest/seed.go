@@ -437,13 +437,21 @@ func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 	if err != nil {
 		e.T.Fatal(err)
 	}
-	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
-	  VALUES ($1, $2, $3, 'Kavin', 'K', $4, '2026-01-05', 'active') RETURNING id),
+	// A fictional PAN for Kavin, sealed as the API seals one (IMP-096); Nila has none, so the run
+	// shows the no-PAN exception.
+	kavinEmp := uuid.Must(uuid.NewV7()).String()
+	pan, err := e.Fields.Seal([]byte("acube-pan-v1\x00"+tenant+"\x00"+kavinEmp), []byte("AAAPK1234K"))
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	e.Exec(`WITH x AS (INSERT INTO employees (id, tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($10::uuid, $1, $2, $3, 'Kavin', 'K', $4, '2026-01-05', 'active') RETURNING id),
 	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
 	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x)
 	  INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
 	  SELECT $8::uuid, $1, x.id, 'Kavin K', $9, '4321', 'HDFC0001234', true FROM x`,
-		tenant, kavin, code, at("kavin"), fixture+"2", fixture+"3", fixture+"4", account, sealed)
+		tenant, kavin, code, at("kavin"), fixture+"2", fixture+"3", fixture+"4", account, sealed, kavinEmp)
+	e.Exec(`INSERT INTO employee_tax_ids (tenant_id, employee_id, pan_ciphertext, pan_last5) VALUES ($1, $2, $3, '1234K')`, tenant, kavinEmp, pan)
 	// Nila, with no sign-in: her salary is held in the run, then released after approval and
 	// paid in the bank advice's second batch (IMP-090).
 	nilaAccount := uuid.Must(uuid.NewV7()).String()

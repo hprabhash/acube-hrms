@@ -474,7 +474,7 @@ PayrollRunDetail:
             $ref: "#/RunProblem"
         counts:
           type: object
-          required: [lop, joiners, leavers, held, noSalary, variable]
+          required: [lop, joiners, leavers, held, noSalary, variable, noPan]
           properties:
             lop:
               type: integer
@@ -490,6 +490,9 @@ PayrollRunDetail:
             variable:
               type: integer
               description: One-time pay entries.
+            noPan:
+              type: integer
+              description: People without a valid PAN, taxed at the higher no-PAN rate (IMP-096).
         statutory:
           type: array
           items:
@@ -537,7 +540,7 @@ PayrollRunLine:
       type: array
       items:
         type: string
-        enum: [joiner, leaver, lop, held]
+        enum: [joiner, leaver, lop, held, no_pan]
     problem:
       type: [string, "null"]
       enum: [no_salary, no_bank, negative_net, null]
@@ -959,7 +962,7 @@ PayslipList:
       description: Paid months, newest first.
 Payslip:
   type: object
-  required: [lineId, kind, label, period, payDate, employee, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer]
+  required: [lineId, kind, label, period, payDate, employee, pan, branch, periodDays, paidDays, lopDays, gross, deductions, net, tds, held, taxable, projectedTaxable, items, employer]
   properties:
     lineId:
       type: string
@@ -977,6 +980,10 @@ Payslip:
       format: date
     employee:
       $ref: "#/RunPeople"
+    pan:
+      type: [string, "null"]
+      maxLength: 10
+      description: The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096).
     branch:
       type: [string, "null"]
     periodDays:

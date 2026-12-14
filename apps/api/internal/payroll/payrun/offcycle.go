@@ -46,6 +46,9 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 	if e.Held {
 		l.Flags = append(l.Flags, FlagHeld)
 	}
+	if e.NoPAN {
+		l.Flags = append(l.Flags, FlagNoPAN)
+	}
 
 	var wages, deductions Paise
 	for _, p := range e.Variable {
@@ -81,11 +84,7 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 	if projection == 0 {
 		projection = e.YTD.Taxable
 	}
-	tax := func(gross Paise) (Paise, error) {
-		r, err := rules.AnnualTax(statutory.TaxInput{Regime: s.Regime, GrossSalary: gross,
-			Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)})
-		return r.Total, err
-	}
+	tax := func(gross Paise) (Paise, error) { return yearTax(rules, s, e, period, gross) }
 	before, err := tax(projection)
 	if err != nil {
 		return Line{}, err

@@ -369,6 +369,7 @@ describe("MyPayslip", () => {
         period: "2026-11",
         payDate: "2026-11-30",
         employee: asha,
+        pan: "•••••3412K",
         branch: "Head office",
         periodDays: 30,
         paidDays: 28,
@@ -390,6 +391,7 @@ describe("MyPayslip", () => {
     const { container } = render(<MyPayslip api={client} lineId="p1" organization="Acube Technologies" />);
     expect(await screen.findByRole("heading", { name: "Payslip for November 2026" })).toBeTruthy();
     expect(screen.getByText("28 of 30 (2 loss of pay)")).toBeTruthy();
+    expect(screen.getByText("•••••3412K")).toBeTruthy();
     expect(screen.getByRole("rowheader", { name: "Professional tax" })).toBeTruthy();
     expect(screen.getByText("₹95,133")).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);

@@ -59,6 +59,7 @@ const (
 	FlagLeaver = "leaver"
 	FlagLOP    = "lop"
 	FlagHeld   = "held"
+	FlagNoPAN  = "no_pan" // no valid PAN: TDS by the no-PAN rule (IMP-096)
 )
 
 // excludedShare is the Code on Wages limit on excluded components: 50%.
@@ -111,6 +112,8 @@ type Employee struct {
 	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093)
 	Held       bool
 	HasBank    bool
+	NoPAN      bool   // no valid PAN on file (missing or inoperative), IMP-096
+	PANLast5   string // the operative PAN's last five characters, kept on the line; the engine does not read it
 	YTD        YTD
 }
 
@@ -220,6 +223,9 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 	if e.Held {
 		l.Flags = append(l.Flags, FlagHeld)
+	}
+	if e.NoPAN {
+		l.Flags = append(l.Flags, FlagNoPAN)
 	}
 	if len(e.Salary) == 0 {
 		l.Error = ErrNoSalary
@@ -331,16 +337,11 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 
 	future, left := projection(period, e.Exited)
 	l.ProjectedTaxable = e.YTD.Taxable + l.Taxable + regularTaxable*Paise(future)
-	tax, err := rules.AnnualTax(statutory.TaxInput{
-		Regime:       s.Regime,
-		GrossSalary:  l.ProjectedTaxable,
-		Age:          age(e.Born, taxYearEnd(period)),
-		TaxYearStart: taxYearStart(period),
-	})
+	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable)
 	if err != nil {
 		return Line{}, err
 	}
-	l.TDS = statutory.MonthlyTDS(tax.Total, e.YTD.TDS, left)
+	l.TDS = statutory.MonthlyTDS(tax, e.YTD.TDS, left)
 	statutoryItem("TDS", "Income tax (TDS)", l.TDS)
 
 	l.Deductions = deductions
@@ -352,6 +353,18 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		l.Error = ErrNoBank
 	}
 	return l, nil
+}
+
+// yearTax is the tax year's tax on the projected salary: at the rates in force, or for an
+// employee without a valid PAN by the no-PAN rule (IMP-096).
+func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross Paise) (Paise, error) {
+	r, err := rules.AnnualTax(statutory.TaxInput{Regime: s.Regime, GrossSalary: gross,
+		Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)})
+	if err != nil || !e.NoPAN {
+		return r.Total, err
+	}
+	t, _, err := rules.NoPANTax(r, taxYearStart(period))
+	return t, err
 }
 
 // professionalTax is the month's tax: monthly schemes every month, half-yearly schemes in

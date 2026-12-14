@@ -126,7 +126,7 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 	if err := rows.Err(); err != nil {
 		return d, err
 	}
-	var s [11]int64
+	var s [12]int64
 	var t [8]string
 	if err := tx.QueryRow(ctx, `SELECT
 		count(*) FILTER (WHERE 'lop' = ANY (flags)), count(*) FILTER (WHERE 'joiner' = ANY (flags)),
@@ -136,17 +136,17 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 		count(*) FILTER (WHERE pf_employee > 0 OR pf_eps > 0 OR pf_employer_epf > 0),
 		count(*) FILTER (WHERE esi_employee > 0 OR esi_employer > 0),
 		count(*) FILTER (WHERE pt > 0), count(*) FILTER (WHERE lwf_employee > 0 OR lwf_employer > 0),
-		count(*) FILTER (WHERE tds > 0),
+		count(*) FILTER (WHERE tds > 0), count(*) FILTER (WHERE 'no_pan' = ANY (flags) AND error IS DISTINCT FROM 'no_salary'),
 		coalesce(sum(pf_employee), 0.00)::text, coalesce(sum(pf_employer_epf + pf_eps + pf_edli + pf_admin), 0.00)::text,
 		coalesce(sum(esi_employee), 0.00)::text, coalesce(sum(esi_employer), 0.00)::text,
 		coalesce(sum(pt), 0.00)::text, coalesce(sum(lwf_employee), 0.00)::text, coalesce(sum(lwf_employer), 0.00)::text,
 		coalesce(sum(tds), 0.00)::text
-		FROM payroll_run_lines WHERE run_id = $1`, r.Id).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10],
+		FROM payroll_run_lines WHERE run_id = $1`, r.Id).Scan(&s[0], &s[1], &s[2], &s[3], &s[4], &s[5], &s[6], &s[7], &s[8], &s[9], &s[10], &s[11],
 		&t[0], &t[1], &t[2], &t[3], &t[4], &t[5], &t[6], &t[7]); err != nil {
 		return d, err
 	}
 	d.Counts.Lop, d.Counts.Joiners, d.Counts.Leavers, d.Counts.Held = int(s[0]), int(s[1]), int(s[2]), int(s[3])
-	d.Counts.NoSalary, d.Counts.Variable = int(s[4]), int(s[5])
+	d.Counts.NoSalary, d.Counts.Variable, d.Counts.NoPan = int(s[4]), int(s[5]), int(s[11])
 
 	period, err := time.Parse("2006-01", r.Period)
 	if err != nil {
@@ -1146,7 +1146,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		if refs := refsOf[id]; len(refs) > 0 {
 			salary = refs[len(refs)-1].id
 		}
-		l.add(lineID.String(), salary, line)
+		l.add(lineID.String(), salary, line, e.PANLast5)
 		for i, x := range line.Items {
 			it.add(lineID.String(), x, i+1)
 		}
@@ -1172,17 +1172,17 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
 			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
-			lop_leave_days)
+			lop_leave_days, pan_last5)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
-			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
-			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[])
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr, lv)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv, pan)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
-			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave); err != nil {
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan); err != nil {
 			return err
 		}
 	}
@@ -1204,7 +1204,7 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 // lineArrays holds the computed lines column by column for one INSERT.
 type lineArrays struct {
 	id, emp                                                       []string
-	sal, err                                                      []*string
+	sal, err, pan                                                 []*string
 	pd                                                            []int32
 	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
 	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
@@ -1212,8 +1212,13 @@ type lineArrays struct {
 	held                                                          []bool
 }
 
-func (a *lineArrays) add(id, salary string, l payrun.Line) {
+func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 	a.id = append(a.id, id)
+	if pan == "" {
+		a.pan = append(a.pan, nil)
+	} else {
+		a.pan = append(a.pan, module.Ptr(pan))
+	}
 	a.emp = append(a.emp, l.EmployeeID)
 	if salary == "" || l.Error == payrun.ErrNoSalary {
 		a.sal = append(a.sal, nil)
@@ -1392,6 +1397,30 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 		}
 		if e := people[emp.String()]; e != nil {
 			e.HasBank = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// IMP-096: without an operative PAN on file, tax is deducted at the no-PAN rate.
+	for _, e := range people {
+		e.NoPAN = true
+	}
+	rows, err = tx.Query(ctx, `SELECT employee_id, pan_last5, operative FROM app.payroll_employee_pans($1::uuid[])`, order)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var last5 string
+		var operative bool
+		if err := rows.Scan(&emp, &last5, &operative); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil && operative {
+			e.NoPAN, e.PANLast5 = false, last5
 		}
 	}
 	rows.Close()

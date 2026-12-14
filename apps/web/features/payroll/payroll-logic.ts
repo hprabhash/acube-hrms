@@ -149,6 +149,13 @@ export function reviewChecks(d: Pick<Schemas["PayrollRunDetail"], "problems" | "
       text: `${people(c.noSalary, "employee has", "employees have")} no salary on record`,
       sub: "They are left out of the totals. Record a salary, then compute again.",
     });
+  if (c.noPan)
+    out.push({
+      tag: "PAN",
+      tone: "warning",
+      text: `${people(c.noPan, "employee has", "employees have")} no valid PAN`,
+      sub: "Tax is deducted at the higher rate (s.206AA). Add the PAN on their profile, then compute again.",
+    });
   if (c.lop)
     out.push({
       tag: "LOP",
@@ -187,6 +194,7 @@ export const FLAG_WORDS: Record<Schemas["PayrollRunLine"]["flags"][number], stri
   leaver: "Leaver",
   lop: "Loss of pay",
   held: "On hold",
+  no_pan: "No PAN",
 };
 
 export const LINE_PROBLEM_WORDS: Record<NonNullable<Schemas["PayrollRunLine"]["problem"]>, string> = {

@@ -3308,6 +3308,164 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/pan:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEmployeePan
+      tags:
+        - People
+      summary: PAN (masked)
+      description: The PAN masked to its last five characters, and whether it is operative. The full PAN is only revealed with a reason.
+      x-acube-authorization:
+        permission: employees.bank.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The PAN, masked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePan"
+              example:
+                status: operative
+                masked: •••••3412K
+                updatedAt: "2026-12-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setEmployeePan
+      tags:
+        - People
+      summary: Set the PAN or its status
+      description: Stores the PAN encrypted and answers it masked (422 /pan when not an individual's PAN), or, without pan, changes only whether the one on file is operative (422 /pan when none is on file).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.pan_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeePanWrite"
+            example:
+              pan: ABCPN3412K
+              inoperative: false
+      responses:
+        "200":
+          description: Set; the PAN, masked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePan"
+              example:
+                status: operative
+                masked: •••••3412K
+                updatedAt: "2026-12-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/pan/reveal:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: revealEmployeePan
+      tags:
+        - People
+      summary: Reveal the PAN
+      description: Answers the full PAN for a stated reason, which is recorded in the audit log (404 when none is on file).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.pan_revealed
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PanRevealRequest"
+            example:
+              reason: Form 24Q correction
+      responses:
+        "200":
+          description: The PAN.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PanRevealed"
+              example:
+                pan: ABCPN3412K
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /employees/{employeeId}/invitation:
     parameters:
       - name: employeeId
@@ -7153,6 +7311,7 @@ paths:
                   id: 00000000-0000-7000-8000-0000000000a5
                   code: ATS-000001
                   name: Asha A
+                pan: •••••3412K
                 branch: Head office A
                 periodDays: 30
                 paidDays: 30
@@ -7373,6 +7532,7 @@ paths:
                   held: 0
                   noSalary: 0
                   variable: 0
+                  noPan: 0
                 statutory:
                   - code: EPF
                     employees: 1
@@ -7468,6 +7628,7 @@ paths:
                   held: 0
                   noSalary: 0
                   variable: 0
+                  noPan: 0
                 statutory:
                   - code: EPF
                     employees: 1
@@ -8351,6 +8512,7 @@ paths:
                   held: 0
                   noSalary: 0
                   variable: 0
+                  noPan: 0
                 statutory:
                   - code: EPF
                     employees: 1
@@ -8449,6 +8611,7 @@ paths:
                   held: 0
                   noSalary: 0
                   variable: 0
+                  noPan: 0
                 statutory:
                   - code: EPF
                     employees: 1
@@ -8547,6 +8710,7 @@ paths:
                   held: 0
                   noSalary: 0
                   variable: 0
+                  noPan: 0
                 statutory:
                   - code: EPF
                     employees: 1
@@ -13486,6 +13650,63 @@ components:
           type: boolean
           default: false
           description: Making this account primary clears the flag on the others.
+    EmployeePan:
+      type: object
+      description: The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or with one marked inoperative, salary tax is deducted at the higher no-PAN rate.
+      required:
+        - status
+        - masked
+        - updatedAt
+      properties:
+        status:
+          type: string
+          enum:
+            - none
+            - operative
+            - inoperative
+        masked:
+          type:
+            - string
+            - "null"
+          maxLength: 10
+          description: Five bullets and the last five characters, for example •••••3412K.
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    EmployeePanWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - inoperative
+      properties:
+        pan:
+          type: string
+          minLength: 10
+          maxLength: 10
+          description: An individual's PAN (five letters, the fourth P, four digits, a letter). Leave out to change only the status.
+        inoperative:
+          type: boolean
+          description: True when the PAN is inoperative (for example not linked to Aadhaar); it is then treated as not furnished.
+    PanRevealRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 200
+    PanRevealed:
+      type: object
+      required:
+        - pan
+      properties:
+        pan:
+          type: string
+          maxLength: 10
     Invitation:
       type: object
       required:
@@ -15404,6 +15625,7 @@ components:
         - period
         - payDate
         - employee
+        - pan
         - branch
         - periodDays
         - paidDays
@@ -15436,6 +15658,12 @@ components:
           format: date
         employee:
           $ref: "#/components/schemas/RunPeople"
+        pan:
+          type:
+            - string
+            - "null"
+          maxLength: 10
+          description: The PAN the line was computed with, masked (•••••3412K); null when none was on file or it was inoperative (IMP-096).
         branch:
           type:
             - string
@@ -15778,6 +16006,7 @@ components:
                 - held
                 - noSalary
                 - variable
+                - noPan
               properties:
                 lop:
                   type: integer
@@ -15793,6 +16022,9 @@ components:
                 variable:
                   type: integer
                   description: One-time pay entries.
+                noPan:
+                  type: integer
+                  description: People without a valid PAN, taxed at the higher no-PAN rate (IMP-096).
             statutory:
               type: array
               items:
@@ -15865,6 +16097,7 @@ components:
               - leaver
               - lop
               - held
+              - no_pan
         problem:
           type:
             - string

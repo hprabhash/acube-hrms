@@ -28,6 +28,9 @@ import { listBranches, listDepartments, listDesignations } from "@/features/orga
 import {
   addBankAccount,
   changePosition,
+  getEmployeePan,
+  revealEmployeePan,
+  setEmployeePan,
   createEmployee,
   inviteEmployee,
   listBankAccounts,
@@ -39,6 +42,7 @@ import {
   type DirectorySort,
   type Employee,
   type EmployeeCreate,
+  type EmployeePan,
   type EmployeePatch,
   type EmployeeStatus,
   type EmployeeSummary,
@@ -580,7 +584,7 @@ export function EmployeeProfile({
   const tabs: { id: Tab; label: string }[] = [
     { id: "overview", label: "Overview" },
     { id: "employment", label: "Employment" },
-    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank accounts" }] : []),
+    ...(canViewBank || canManageBank ? [{ id: "bank" as const, label: "Bank & IDs" }] : []),
     ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
     ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
   ];
@@ -726,15 +730,27 @@ export function EmployeeProfile({
         ) : tab === "attendance" && attendance ? (
           attendance({ id: x.id, name: x.displayName })
         ) : tab === "bank" ? (
-          <BankAccounts
-            api={api}
-            employee={x}
-            canManage={canManageBank}
-            onAdded={(text) => {
-              setProblem(null);
-              setMessage(text);
-            }}
-          />
+          <div className="grid min-w-0 gap-4">
+            <BankAccounts
+              api={api}
+              employee={x}
+              canManage={canManageBank}
+              onAdded={(text) => {
+                setProblem(null);
+                setMessage(text);
+              }}
+            />
+            <StatutoryIds
+              key={x.id}
+              api={api}
+              employee={x}
+              canManage={canManageBank}
+              onSaved={(text) => {
+                setProblem(null);
+                setMessage(text);
+              }}
+            />
+          </div>
         ) : (
           <Employment
             api={api}
@@ -981,6 +997,196 @@ function BankDialog({ api, employee, first, onClose, onDone }: { api: ApiClient;
         <span>
           Primary account
           <span className="block text-[12px] text-ac-muted">A person has one primary account. Choosing this replaces the current one.</span>
+        </span>
+      </label>
+    </FormDialog>
+  );
+}
+
+const REVEAL_REASONS = ["Payroll processing", "Statutory filing", "Employee request", "Background verification"];
+const INDIVIDUAL_PAN = /^[A-Z]{3}P[A-Z][0-9]{4}[A-Z]$/;
+
+/** The PAN, masked by default (design: Profile, Statutory IDs). Revealing it asks for a reason the audit log keeps; it is masked again when the page is left. */
+function StatutoryIds({ api, employee, canManage, onSaved }: { api: ApiClient; employee: Employee; canManage: boolean; onSaved: (text: string) => void }) {
+  const [state, reload] = useLoad(() => getEmployeePan(api, employee.id), [api, employee.id]);
+  const [full, setFull] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<"reveal" | "edit" | null>(null);
+  const [saved, setSaved] = useState<EmployeePan | null>(null);
+  const pan = saved ?? (state.kind === "ok" ? state.data : null);
+  return (
+    <section aria-labelledby="ids-h" className={cn(cardClass, "min-w-0")}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ac-border px-5 py-4">
+        <div>
+          <h3 id="ids-h" className="text-[15px] font-semibold text-ac-fg">
+            Statutory IDs
+          </h3>
+          <p className="text-[13px] text-ac-muted">Masked by default. Each reveal is recorded with its reason.</p>
+        </div>
+        {canManage && pan && (
+          <button type="button" className={buttonClass} aria-label="Edit PAN" onClick={() => setDialog("edit")}>
+            {pan.status === "none" ? "Add PAN" : "Edit"}
+          </button>
+        )}
+      </div>
+      {state.kind === "loading" ? (
+        <div className="p-5">
+          <LoadingRows rows={1} label="Loading statutory IDs" />
+        </div>
+      ) : !pan ? (
+        <div className="p-5">
+          <ErrorState message={state.kind === "ok" ? "" : failMessage(state)} onRetry={reload} />
+        </div>
+      ) : (
+        <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))]">
+          <div className="border-b border-ac-border px-5 py-3">
+            <dt className="text-[12px] text-ac-muted">PAN</dt>
+            <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
+              {pan.status === "none" ? (
+                <>
+                  <span>Not on file</span>
+                  <span className="basis-full text-[12px] font-normal text-ac-muted">Without a PAN, salary tax is deducted at the higher rate.</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-mono">{full ?? pan.masked}</span>
+                  {canManage && !full && (
+                    <button
+                      type="button"
+                      aria-label="Reveal PAN"
+                      className="h-[22px] rounded-[4px] bg-ac-surface-2 px-2 text-[11px] font-semibold text-ac-link hover:bg-ac-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac-focus"
+                      onClick={() => setDialog("reveal")}
+                    >
+                      Reveal
+                    </button>
+                  )}
+                  {pan.status === "inoperative" && <StatusPill status="pending" label="Inoperative" />}
+                  {pan.status === "inoperative" && (
+                    <span className="basis-full text-[12px] font-normal text-ac-muted">Treated as not furnished: salary tax is deducted at the higher rate.</span>
+                  )}
+                </>
+              )}
+            </dd>
+          </div>
+        </dl>
+      )}
+      {dialog === "reveal" && (
+        <RevealPanDialog
+          api={api}
+          employee={employee}
+          onClose={() => setDialog(null)}
+          onDone={(p) => {
+            setDialog(null);
+            setFull(p);
+          }}
+        />
+      )}
+      {dialog === "edit" && pan && (
+        <PanDialog
+          api={api}
+          employee={employee}
+          current={pan}
+          onClose={() => setDialog(null)}
+          onDone={(next) => {
+            setDialog(null);
+            setFull(null);
+            setSaved(next);
+            onSaved("PAN saved.");
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function RevealPanDialog({ api, employee, onClose, onDone }: { api: ApiClient; employee: Employee; onClose: () => void; onDone: (pan: string) => void }) {
+  const [reason, setReason] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    if (!reason) return setError("Choose a reason.");
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await revealEmployeePan(api, employee.id, note.trim() ? `${reason} · ${note.trim()}` : reason);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data.pan);
+    setProblem(r.kind === "not_found" ? "No PAN is on file for this person, or they are outside your branches." : failMessage(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Reveal PAN"
+      description="Your name, the reason and the time are recorded in the audit log."
+      submitLabel="Reveal"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <SelectField
+        label="Reason"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        error={error}
+        options={[{ value: "", label: "Choose a reason" }, ...REVEAL_REASONS.map((r) => ({ value: r, label: r }))]}
+      />
+      <TextField label="Note (optional)" value={note} maxLength={150} onChange={(e) => setNote(e.target.value)} autoComplete="off" />
+    </FormDialog>
+  );
+}
+
+function PanDialog({ api, employee, current, onClose, onDone }: { api: ApiClient; employee: Employee; current: EmployeePan; onClose: () => void; onDone: (next: EmployeePan) => void }) {
+  const [value, setValue] = useState("");
+  const [inoperative, setInoperative] = useState(current.status === "inoperative");
+  const [error, setError] = useState<string | undefined>();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const onFile = current.status !== "none";
+  async function submit() {
+    const pan = value.replace(/\s+/g, "").toUpperCase();
+    if (pan ? !INDIVIDUAL_PAN.test(pan) : !onFile) {
+      return setError("Enter an individual's PAN, such as ABCPN3412K: five letters (the fourth is P), four digits and a letter.");
+    }
+    setError(undefined);
+    setBusy(true);
+    setProblem(null);
+    const r = await setEmployeePan(api, employee.id, pan ? { pan, inoperative } : { inoperative });
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    if (r.kind === "invalid" && r.fields.pan) return setError("Enter an individual's PAN, such as ABCPN3412K: five letters (the fourth is P), four digits and a letter.");
+    setProblem(r.kind === "not_found" ? "This employee can't be found, or is outside your branches." : failMessage(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Edit PAN"
+      description={`For ${employee.displayName}. The PAN is stored encrypted; only its last five characters are shown afterwards.`}
+      submitLabel="Save"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField
+        label="PAN"
+        value={value}
+        maxLength={10}
+        onChange={(e) => setValue(e.target.value)}
+        error={error}
+        autoComplete="off"
+        spellCheck={false}
+        className="sm:max-w-[240px]"
+        hint={onFile ? `On file: ${current.masked}. Leave empty to keep it.` : undefined}
+      />
+      <label className="flex items-start gap-2 text-[14px] text-ac-fg">
+        <input type="checkbox" className="mt-1" checked={inoperative} onChange={(e) => setInoperative(e.target.checked)} />
+        <span>
+          The PAN is inoperative
+          <span className="block text-[12px] text-ac-muted">For example, not linked to Aadhaar. It is then treated as not furnished, and salary tax is deducted at the higher rate.</span>
         </span>
       </label>
     </FormDialog>

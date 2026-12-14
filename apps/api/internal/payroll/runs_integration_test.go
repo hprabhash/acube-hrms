@@ -27,7 +27,7 @@ type runDetail struct {
 		Employee runPeople
 		Problem  string
 	}
-	Counts    struct{ Lop, Held, Variable, NoSalary int }
+	Counts    struct{ Lop, Held, Variable, NoSalary, NoPan int }
 	Statutory []struct {
 		Code, EmployeeShare, Total string
 		DueBy                      *string
@@ -65,6 +65,7 @@ type payslip struct {
 	LineID, Period, Net, Gross string
 	Held                       bool
 	Employee                   runPeople
+	Pan                        *string
 	PaidDays, LopDays          float64
 	Items                      []struct{ Code, Value string }
 }
@@ -242,6 +243,7 @@ func TestYearToDateCarriesIntoNextMonth(t *testing.T) {
 	e, pay, chk, _, _, _ := runSetup(t, "3600000.00")
 	e.Exec(`INSERT INTO employee_bank_accounts (tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
 		VALUES ($1, $2, 'Asha A', '\x00', '1234', 'HDFC0001234', true)`, apitest.TenantA, asha)
+	givePAN(e, asha, "3412K", "operative")
 	oct := apitest.JSON[runDetail](t, e.Do(http.MethodPost, "/api/v1/payroll/runs", pay, map[string]any{"period": "2026-10", "payDate": "2026-10-31"}), 201)
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+oct.ID+"/compute", pay, nil), 200, "October")
 	// ₹3,00,000 a month: ₹18,00,000 projected, ₹1,50,800 tax, over six months.

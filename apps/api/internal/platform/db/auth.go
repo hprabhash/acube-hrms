@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -219,6 +220,18 @@ func RecordAudit(ctx context.Context, tx Tx, b Binding, action, entityType, enti
 		return fmt.Errorf("db: record audit: %w", err)
 	}
 	return nil
+}
+
+// RecordAuditDetails is RecordAudit with details, such as the reason a user gave. Details
+// never hold secrets or the sensitive values themselves.
+func RecordAuditDetails(ctx context.Context, tx Tx, b Binding, action, entityType, entityID, requestID string, details map[string]string) error {
+	d, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO audit_events (tenant_id, actor_type, actor_user_id, action, entity_type, entity_id, request_id, details)
+		VALUES ($1::uuid, 'user', $2::uuid, $3, $4, $5::uuid, $6, $7::jsonb)`, b.TenantID, b.UserID, action, entityType, nullable(entityID), nullable(requestID), string(d))
+	return err
 }
 
 // TouchDue reports whether the bound session's idle expiry should be extended: more than half

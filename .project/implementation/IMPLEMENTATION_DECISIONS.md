@@ -1931,3 +1931,49 @@ Closes "loss of pay from attendance and leave" in KL-101 (PAY-005), as far as th
   - It found one medium issue: approval re-counted leave without a lock shared with leave decisions, so a decision committing in between could be missed. Fixed with the advisory-lock trigger and a lock taken before the recount.
   - A focused re-check of that fix found no material issue. It confirmed that no status path bypasses the trigger and found no deadlock risk.
   - Codex did not run tests.
+
+## IMP-096: PAN and salary TDS without a valid PAN, 2026-12-14 (specification, written before the code)
+
+Closes "the PAN check and s.206AA rate" in KL-101 (PAY-005, HR-009). This is a provisional default under the owner's directives of 2026-12-13 and 2026-12-14, recorded in BUSINESS_RULE_DECISIONS.md under "Salary TDS without PAN".
+
+**Research.** CBDT Circular 08/2013 (salary TDS, FY 2013-14), para 4.8.1, was read in the official text hosted by the Department of Revenue. It says:
+- Without a PAN, the employer deducts at the higher of the rate in the Act, the rates in force, or 20%.
+- No tax is deducted when the income computed for s.192 is below the taxable limit.
+- Above the limit, the average rate is compared with 20%, and the higher applies.
+- Cess is not added when tax is deducted at 20%.
+
+The same rule is repeated in each year's salary circular (secondary sources say it is unchanged for 2025-26). Under the Income-tax Act 2025, in force from 1 April 2026, secondary sources name s.397 as the successor provision. Its text was not read: incometaxindia.gov.in and indiacode.nic.in refuse automated fetches (403). An inoperative PAN (one not linked to Aadhaar) is treated as not furnished (Circular 3/2023; secondary). The rule is a versioned statutory default, `NoPANRules` (rate 20%, effective from 1 April 2026), with this source.
+
+1. **PAN on the employee record.**
+   - Stored in `employee_tax_ids`, one row per employee (migration 00039). The PAN is sealed with the field cipher, bound to the company and employee. Only the last five characters are stored in clear, for the masked display `•••••3412K` (design: Profile "Statutory IDs", Payslips).
+   - Status is operative or inoperative. Payroll or HR marks a PAN inoperative. There is no link to the Income Tax Department.
+   - Format check: five letters, four digits and a letter, with the fourth letter P for an individual.
+   - Reading the masked PAN, setting it and revealing it use the employee financial-identifier permissions (`employees.bank.view` and `employees.bank.manage`, scoped to the employee as for bank accounts). There is no deletion.
+   - Revealing the full PAN needs a reason (3 to 200 characters) and is audited (`employee.pan_revealed`, with the reason). Setting it is audited (`employee.pan_set`).
+2. **Payroll.**
+   - When a run is computed, an employee with no PAN, or with an inoperative one, is taxed by the rule: nothing below the taxable limit; otherwise the higher of the year's tax at the rates in force and 20% of the total income (no cess at 20%), spread over the months left as usual. Off-cycle runs tax their margin the same way.
+   - The line is flagged `no_pan`, and keeps the masked last five characters it was computed with (`payroll_run_lines.pan_last5`), so the payslip shows the PAN as it was.
+   - The run reads PANs only through `app.payroll_employee_pans`, a SECURITY DEFINER function gated by the run permissions that returns the last five characters and the status, never the PAN.
+3. **Design conflict (IMP-074).** The payroll design lists a missing PAN among the errors that stop a payslip from computing ("Fix the profile, then recompute"). The law requires deducting at the higher rate, not withholding pay. So the person is computed and listed among the review's exceptions as "PAN missing: tax at the higher rate (s.206AA)". Approval is not blocked.
+4. **Screens.**
+   - The employee profile gets a "Statutory IDs" card, masked by default, with Reveal (asks for the reason) and Edit for those allowed.
+   - The run review lists people without a PAN.
+   - The payslip shows the masked PAN or "Not furnished".
+
+### IMP-096 built, 2026-12-14
+
+- Statutory rules: `NoPANRules` (20% from 1 April 2026, tagged secondary) and `NoPANTax`, which returns nothing when the year's tax is nothing (below the limit, rebate included) and otherwise the higher of that tax and 20% of the taxable income, with no cess.
+- Engine (`payrun`): `Employee.NoPAN` makes the year's tax follow the rule before it is spread over the months left, in monthly runs and in the margin taxed by off-cycle runs (`yearTax`). The line is flagged `no_pan`.
+- Database (migration 00039): `employee_tax_ids` (sealed PAN, last five characters, operative or inoperative; restrictive policies on the financial-identifier permissions within the caller's scope; column-level UPDATE; no DELETE), `payroll_run_lines.pan_last5`, the `no_pan` line flag, and `app.payroll_employee_pans` (SECURITY DEFINER, gated by the run permissions and the bound company; last five characters and status only). The audit actions `employee.pan_set` and `employee.pan_revealed` are registered.
+- API: `GET`/`PUT /employees/{id}/pan` and `POST /employees/{id}/pan/reveal`. The PAN is sealed with the context `acube-pan-v1`, the company and the employee. The reveal reason is kept in the audit event's details (`db.RecordAuditDetails`); the PAN itself never is. Computing a run reads the PANs, flags and counts people without an operative one (`counts.noPan`), and keeps the last five characters on each line; the payslip shows them masked.
+- Screens: the profile tab is "Bank & IDs" as in the design, with a "Statutory IDs" card showing the PAN masked, a Reveal button that asks for one of the design's four reasons and an optional note, and Edit (format checked, an inoperative box). The revealed PAN lives only in the page's state. The run review lists "N employees have no valid PAN" as a warning, the line shows "No PAN", and the payslip shows the masked PAN or "Not furnished".
+- Demo: Kavin has a fictional PAN; Nila has none, so the demo run shows the exception.
+- Test order: the statutory, engine, database and employee API tests and the web tests were written first and seen failing. The payroll integration test (`TestSalaryTDSWithoutPAN`) was written after the loading code. `TestYearToDateCarriesIntoNextMonth` now files a PAN for its employee, since its expected TDS assumes one.
+
+### IMP-096 review, 2026-12-14
+
+- **Independent review:** Codex CLI, `codex exec -s read-only`, across tax, security, database, payroll reads and the screens.
+  - Codex confirmed that the no-PAN tax is applied to the year's figure before year-to-date TDS is subtracted, and that off-cycle runs apply it to both projections before taking the margin. It found nothing wrong in the cipher context, the permission and branch checks, the reveal audit, the migration (constraints, grants, policies, Down) or the payroll reads.
+  - One finding: the Statutory IDs card kept a revealed or saved PAN in its state when the profile switched to another employee, so one person's PAN could show on another's profile. Fixed test-first: a test reveals a PAN, switches the profile and asserts it is gone (it failed before the fix); the card is now keyed by employee.
+  - A focused re-check of the fix found no further issue.
+  - Codex did not run tests.

@@ -439,7 +439,7 @@ describe("EmployeeProfile", () => {
       return undefined;
     });
     const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
-    await user.click(await screen.findByRole("tab", { name: "Bank accounts" }));
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
     const table = await screen.findByRole("table", { name: "Bank accounts" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows[0]!.textContent).toMatch(/•••• 6789/);
@@ -467,12 +467,109 @@ describe("EmployeeProfile", () => {
     const user = userEvent.setup();
     const { api } = profileServer((c) => (c.url === "/employees/e-d/bank-accounts" ? [200, { data: [] }] : undefined));
     const { unmount } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
-    await user.click(await screen.findByRole("tab", { name: "Bank accounts" }));
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
     await user.click(await screen.findByRole("button", { name: "Add bank account" }));
     expect((screen.getByLabelText(/Primary account/) as HTMLInputElement).checked).toBe(true);
     unmount();
     render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} />);
     await screen.findByRole("tab", { name: "Overview" });
-    expect(screen.queryByRole("tab", { name: "Bank accounts" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Bank & IDs" })).toBeNull();
+  });
+
+  it("shows the PAN masked, reveals it for a reason, and edits it after checking the format", async () => {
+    const user = userEvent.setup();
+    let revealed: unknown;
+    let put: unknown;
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan" && c.method === "GET") return [200, { status: "operative", masked: "•••••3412K", updatedAt: "2026-12-14T09:00:00Z" }];
+      if (c.url === "/employees/e-d/pan/reveal") {
+        revealed = c.body;
+        return [200, { pan: "ABCPN3412K" }];
+      }
+      if (c.url === "/employees/e-d/pan" && c.method === "PUT") {
+        put = c.body;
+        return [200, { status: "inoperative", masked: "•••••9876L", updatedAt: "2026-12-14T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    const { container } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect((await within(card).findByText("•••••3412K")).tagName).toBe("SPAN");
+    expect(card.textContent).not.toMatch(/ABCPN3412K/);
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(within(card).getByRole("button", { name: "Reveal PAN" }));
+    const reveal = screen.getByRole("dialog", { name: "Reveal PAN" });
+    await user.click(within(reveal).getByRole("button", { name: "Reveal" }));
+    expect(within(reveal).getByText("Choose a reason.")).toBeTruthy();
+    expect(revealed).toBeUndefined();
+    await user.selectOptions(within(reveal).getByLabelText("Reason"), "Statutory filing");
+    await user.type(within(reveal).getByLabelText(/Note/), "Form 24Q correction");
+    await user.click(within(reveal).getByRole("button", { name: "Reveal" }));
+    expect(await within(card).findByText("ABCPN3412K")).toBeTruthy();
+    expect(revealed).toEqual({ reason: "Statutory filing · Form 24Q correction" });
+    expect(within(card).queryByRole("button", { name: "Reveal PAN" })).toBeNull();
+
+    await user.click(within(card).getByRole("button", { name: "Edit PAN" }));
+    const edit = screen.getByRole("dialog", { name: "Edit PAN" });
+    await user.type(within(edit).getByLabelText("PAN"), "ABCDE1234F");
+    await user.click(within(edit).getByRole("button", { name: "Save" }));
+    expect(within(edit).getByText(/an individual's PAN/)).toBeTruthy();
+    expect(put).toBeUndefined();
+    await user.clear(within(edit).getByLabelText("PAN"));
+    await user.type(within(edit).getByLabelText("PAN"), "xyzpq9876l");
+    await user.click(within(edit).getByLabelText(/inoperative/));
+    await user.click(within(edit).getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/PAN saved/);
+    expect(put).toEqual({ pan: "XYZPQ9876L", inoperative: true });
+    expect(await within(card).findByText("•••••9876L")).toBeTruthy();
+    expect(card.textContent).toMatch(/Inoperative/);
+    expect(card.textContent).not.toMatch(/ABCPN3412K/);
+  });
+
+  it("says when no PAN is on file, and offers neither reveal nor edit to a viewer", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(card).findByText("Not on file")).toBeTruthy();
+    expect(card.textContent).toMatch(/higher rate/);
+    expect(within(card).queryByRole("button", { name: "Reveal PAN" })).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Edit PAN" })).toBeNull();
+  });
+
+  it("forgets a revealed PAN when the profile moves to another person", async () => {
+    const user = userEvent.setup();
+    const { api } = profileServer((c) => {
+      if (c.url.endsWith("/bank-accounts")) return [200, { data: [] }];
+      if (c.method === "GET" && c.url === "/employees/e-m") return [200, { ...record, id: "e-m", displayName: "Meena K" }, { etag: '"v1"' }];
+      if (c.method === "GET" && c.url === "/employees/e-m/positions") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "operative", masked: "•••••3412K", updatedAt: null }];
+      if (c.url === "/employees/e-m/pan") return [200, { status: "operative", masked: "•••••7777M", updatedAt: null }];
+      if (c.url === "/employees/e-d/pan/reveal") return [200, { pan: "ABCPN3412K" }];
+      return undefined;
+    });
+    const { rerender } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    await user.click(await within(card).findByRole("button", { name: "Reveal PAN" }));
+    await user.selectOptions(screen.getByLabelText("Reason"), "Employee request");
+    await user.click(screen.getByRole("button", { name: "Reveal" }));
+    expect(await within(card).findByText("ABCPN3412K")).toBeTruthy();
+
+    rerender(<EmployeeProfile api={api} employeeId="e-m" canManage={false} canViewBank canManageBank />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Meena K" })).toBeTruthy();
+    const tab = screen.getByRole("tab", { name: "Bank & IDs" });
+    if (tab.getAttribute("aria-selected") !== "true") await user.click(tab);
+    const next = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(next).findByText("•••••7777M")).toBeTruthy();
+    expect(screen.queryByText("ABCPN3412K")).toBeNull();
   });
 });

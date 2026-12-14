@@ -5,7 +5,7 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** the IMP-095 commit (loss of pay from unpaid leave); check with `git log --oneline -5`.
+- **HEAD:** the IMP-096 commit (PAN and salary TDS without one); check with `git log --oneline -5`.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume
@@ -32,13 +32,12 @@ The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with eve
 
 ## 4. Next actions, in order
 
-1. **PAN and s.206AA** (higher TDS without a PAN): needs a PAN field on the employee record; rate as versioned configuration with its source.
-2. **Women's professional-tax concession** where a state has one: needs a gender field; state tables are configuration.
-3. **Unlocking an approved run** (with audit and maker-checker), **payslip PDF**, **stale-run warning** (inputs changed since compute).
-4. **PAY-010 reports:** salary structures, year to date, tax declarations summary, gratuity liability.
-5. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
+1. **Women's professional-tax concession** where a state has one: needs a gender field; state tables are configuration.
+2. **Unlocking an approved run** (with audit and maker-checker), **payslip PDF**, **stale-run warning** (inputs changed since compute).
+3. **PAY-010 reports:** salary structures, year to date, tax declarations summary, gratuity liability.
+4. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
 
-Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave). Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
+Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one). `db/scripts/generate-data-dictionary.sh` fails on the current catalogue (`data_dictionary.py` cannot split a row), so `docs/database/DATA_DICTIONARY.md` still describes the foundation schema; fixing the generator is a pending chore. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
 
 ## 5. Open owner decisions
 

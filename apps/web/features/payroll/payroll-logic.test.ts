@@ -2,6 +2,7 @@
 // month's name, the six steps of a run, and the review checks built from the run's counts.
 import { describe, expect, it } from "vitest";
 import {
+  FLAG_WORDS,
   arrearsCalc,
   arrearsTaxYear,
   changePercent,
@@ -105,7 +106,7 @@ describe("runSteps", () => {
 });
 
 describe("reviewChecks", () => {
-  const counts = { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 };
+  const counts = { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 };
   it("lists blocking problems first, then what to look at", () => {
     const checks = reviewChecks({
       problems: [
@@ -125,6 +126,12 @@ describe("reviewChecks", () => {
   });
   it("is empty when there is nothing to look at", () => {
     expect(reviewChecks({ problems: [], counts })).toEqual([]);
+  });
+  it("lists people without a valid PAN as a warning that does not block approval (IMP-096)", () => {
+    const [check] = reviewChecks({ problems: [], counts: { ...counts, noPan: 2 } });
+    expect([check!.tag, check!.tone, check!.text]).toEqual(["PAN", "warning", "2 employees have no valid PAN"]);
+    expect(check!.sub).toMatch(/higher rate \(s\.206AA\)/);
+    expect(FLAG_WORDS.no_pan).toBe("No PAN");
   });
 });
 

@@ -1043,3 +1043,24 @@ P09 review fixes (CX-P09-3):
 | Mock e2e | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed |
 | Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed |
 | Review | Codex CLI `codex exec -s read-only` (independent), then a focused re-check of the fix | one medium (approval race with leave decisions), fixed; the re-check found nothing material; Codex did not run tests |
+
+## PAN and salary TDS without one (IMP-096), 2026-12-14
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, statutory and engine | `go test ./internal/payroll/statutory/ ./internal/payroll/payrun/` | build failed: `NoPANTax` and `Employee.NoPAN` undefined |
+| GREEN, statutory and engine | same | ok (`TestNoPANTax`; 3 engine tests: higher rate, nothing below the limit, off-cycle margin) |
+| RED, database | `ACUBE_MIGRATE_TO=38 db/scripts/test.sh` | only 67 failed (42P01, `employee_tax_ids` does not exist) |
+| GREEN, database | `db/scripts/test.sh`, `go-test-template.sh` | all passed; catalogue fingerprint 277 recorded in 10; audit allowlist in 16 updated; template at version 39 |
+| Contract | `bundle.sh`, `go generate`, `check.sh` | all contract checks passed (after declaring 422 and `x-acube-audit: none` on the masked read) |
+| RED, employee API | `go test -tags integration ./internal/employees/ -run TestEmployeePAN` | 404 (no route) |
+| GREEN, employee API | same | ok |
+| Payroll API | `go test -tags integration ./internal/payroll/...` | after the loading code: `TestYearToDateCarriesIntoNextMonth` failed (its employee had no PAN, so TDS rose); its fixture now files a PAN, no assertion changed. `TestSalaryTDSWithoutPAN` (written after the code) ok |
+| Mutant, payroll | an inoperative PAN treated as valid | caught: `TestSalaryTDSWithoutPAN` fails at the inoperative step |
+| All Go | `go vet`, `go test -tags integration -p 2 ./...` | 43 packages ok |
+| Web, RED | `vitest run` on the employee and payroll tests | 4 employee tests failed (no "Bank & IDs" tab, no card); the review check, flag words and payslip PAN failed |
+| Web, review fix RED | the test that switches the profile after a reveal | failed (the old employee's state stayed); passes with the card keyed by employee |
+| Web, GREEN | `vitest run`; `tsc --noEmit`; `npm run lint` | 55 files, 562 tests passed; tsc and lint clean |
+| Mock e2e | `playwright test e2e/employees-pages.spec.ts e2e/payroll-pages.spec.ts --workers=1` | 54 passed |
+| Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed (the employee journey sets, masks and reveals a PAN) |
+| Review | Codex CLI `codex exec -s read-only` (independent), then a focused re-check of the fix | one finding (PAN state kept across employees), fixed; the re-check found nothing; Codex did not run tests |

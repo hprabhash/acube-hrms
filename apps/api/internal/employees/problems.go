@@ -17,5 +17,8 @@ func (x problem) VisitListEmployeeBankAccountsResponse(w http.ResponseWriter) er
 }
 func (x problem) VisitAddEmployeeBankAccountResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitInviteEmployeeResponse(w http.ResponseWriter) error         { return x.Write(w) }
-func (x problem) VisitGetMyProfileResponse(w http.ResponseWriter) error       { return x.Write(w) }
-func (x problem) VisitListMyBankAccountsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetMyProfileResponse(w http.ResponseWriter) error           { return x.Write(w) }
+func (x problem) VisitListMyBankAccountsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetEmployeePanResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitSetEmployeePanResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitRevealEmployeePanResponse(w http.ResponseWriter) error      { return x.Write(w) }

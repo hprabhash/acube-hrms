@@ -384,3 +384,49 @@ Invitation:
     expiresAt:
       type: string
       format: date-time
+EmployeePan:
+  type: object
+  description: >-
+    The employee's PAN, masked to its last five characters (IMP-096). Without a PAN on file, or
+    with one marked inoperative, salary tax is deducted at the higher no-PAN rate.
+  required: [status, masked, updatedAt]
+  properties:
+    status:
+      type: string
+      enum: [none, operative, inoperative]
+    masked:
+      type: [string, "null"]
+      maxLength: 10
+      description: Five bullets and the last five characters, for example •••••3412K.
+    updatedAt:
+      type: [string, "null"]
+      format: date-time
+EmployeePanWrite:
+  type: object
+  additionalProperties: false
+  required: [inoperative]
+  properties:
+    pan:
+      type: string
+      minLength: 10
+      maxLength: 10
+      description: An individual's PAN (five letters, the fourth P, four digits, a letter). Leave out to change only the status.
+    inoperative:
+      type: boolean
+      description: True when the PAN is inoperative (for example not linked to Aadhaar); it is then treated as not furnished.
+PanRevealRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 200
+PanRevealed:
+  type: object
+  required: [pan]
+  properties:
+    pan:
+      type: string
+      maxLength: 10

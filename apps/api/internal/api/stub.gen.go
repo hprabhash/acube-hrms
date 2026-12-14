@@ -212,6 +212,18 @@ func (Unserved) ListEmployeeLeaveBalances(context.Context, ListEmployeeLeaveBala
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeePan(context.Context, GetEmployeePanRequestObject) (GetEmployeePanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetEmployeePan(context.Context, SetEmployeePanRequestObject) (SetEmployeePanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RevealEmployeePan(context.Context, RevealEmployeePanRequestObject) (RevealEmployeePanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeePositions(context.Context, ListEmployeePositionsRequestObject) (ListEmployeePositionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

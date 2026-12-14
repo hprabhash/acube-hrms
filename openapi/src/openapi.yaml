@@ -151,6 +151,10 @@ paths:
     $ref: paths/people.yaml#/employee-positions
   /employees/{employeeId}/bank-accounts:
     $ref: paths/people.yaml#/employee-bank-accounts
+  /employees/{employeeId}/pan:
+    $ref: paths/people.yaml#/employee-pan
+  /employees/{employeeId}/pan/reveal:
+    $ref: paths/people.yaml#/employee-pan-reveal
   /employees/{employeeId}/invitation:
     $ref: paths/people.yaml#/employee-invitation
   /employees/{employeeId}/documents:

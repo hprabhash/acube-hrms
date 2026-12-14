@@ -188,6 +188,7 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
             [
               ["Employee", p.employee.name],
               ["Employee code", p.employee.code],
+              ["PAN", p.pan ?? "Not furnished"],
               ["Branch", p.branch ?? "—"],
               ["Days paid", `${days(p.paidDays)} of ${p.periodDays}${p.lopDays ? ` (${days(p.lopDays)} loss of pay)` : ""}`],
             ] as const

@@ -1303,6 +1303,7 @@ Object.assign(LISTS, {
       },
     ],
   },
+  [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/bank-accounts`]: {
     data: [
       {
@@ -1548,7 +1549,7 @@ Object.assign(LISTS, {
   [`/api/v1/payroll/runs/${id(1701)}`]: {
     ...PAY_RUN,
     problems: [{ employee: PAY_PEOPLE[1], problem: "no_bank" }],
-    counts: { lop: 1, joiners: 1, leavers: 0, held: 1, noSalary: 0, variable: 1 },
+    counts: { lop: 1, joiners: 1, leavers: 0, held: 1, noSalary: 0, variable: 1, noPan: 1 },
     statutory: [
       { code: "EPF", dueBy: "2026-12-15", employees: 3, employeeShare: "5400.00", employerShare: "5400.00", total: "10800.00" },
       { code: "ESI", dueBy: "2026-12-15", employees: 1, employeeShare: "113.00", employerShare: "488.00", total: "601.00" },
@@ -1569,7 +1570,7 @@ Object.assign(LISTS, {
     disbursedAt: "2026-10-31T06:00:00Z",
     disbursedBy: "Pooja Payroll",
     problems: [],
-    counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 },
+    counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 },
     statutory: [],
   },
   // November against paid October (IMP-091): every cause, a fall and a zero.
@@ -1706,6 +1707,7 @@ Object.assign(LISTS, {
     period: "2026-11",
     payDate: "2026-11-28",
     employee: { id: "01937000-0000-7000-8000-0000000d0102", code: "ATS-000102", name: "Divya Natarajan" },
+    pan: "•••••3412K",
     branch: "Chennai Head Office and Delivery Centre",
     periodDays: 30,
     paidDays: 28.5,

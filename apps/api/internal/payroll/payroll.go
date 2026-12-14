@@ -223,7 +223,7 @@ func (h *Handlers) CreateSalaryComponent(ctx context.Context, req api.CreateSala
 		if name == "" {
 			return module.Invalid("/name", "required", "Give the component a name.")
 		}
-		if (in.Kind == api.ComponentKindDeduction) != (in.WageClass == api.None) {
+		if (in.Kind == api.ComponentKindDeduction) != (in.WageClass == api.WageClassNone) {
 			return module.Invalid("/wageClass", "kind", "An earning is wages or excluded; a deduction is none.")
 		}
 		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('salary-components:' || $1::text, 0))`, b.TenantID); err != nil {

@@ -178,3 +178,9 @@
 - The Loss of pay tab lists unpaid leave beside the entered days.
 - Absence from attendance stays manual until absence rules are decided (BR-ATT-001).
 - Next payroll gaps, in order: PAN and s.206AA; the women's PT concession; unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).
+
+## 2026-12-14: payroll gap 6, PAN and salary TDS without one (IMP-096)
+
+- The employee record holds the PAN, sealed, shown masked, revealed only for a reason that the audit log keeps, and marked operative or inoperative.
+- Without an operative PAN, salary TDS is the higher of the tax at the rates in force and 20% of taxable income (nothing below the limit), in monthly and off-cycle runs. The line is flagged, the review lists the people as a warning (approval is not blocked: the law asks for the higher deduction, not withheld pay), and the payslip shows the PAN masked or "Not furnished".
+- Next payroll gaps, in order: the women's PT concession; unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).

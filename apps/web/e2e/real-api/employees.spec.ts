@@ -84,7 +84,7 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await expect(history.getByRole("row").nth(1)).toContainText("Scheduled");
 
   // Bank account (S6b): stored encrypted, shown masked.
-  await main.getByRole("tab", { name: "Bank accounts" }).click();
+  await main.getByRole("tab", { name: "Bank & IDs" }).click();
   await expect(main.getByText("No bank account yet")).toBeVisible();
   await main.getByRole("button", { name: "Add bank account" }).click();
   const bank = page.getByRole("dialog", { name: "Add bank account" });
@@ -96,6 +96,22 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   const accounts = main.getByRole("table", { name: "Bank accounts" });
   await expect(accounts).toContainText("6789");
   await expect(accounts).not.toContainText("000123456789");
+
+  // PAN (IMP-096): stored encrypted, shown masked, revealed for a reason.
+  const ids = main.getByRole("region", { name: "Statutory IDs" });
+  await expect(ids).toContainText("Not on file");
+  await ids.getByRole("button", { name: "Edit PAN" }).click();
+  const panDialog = page.getByRole("dialog", { name: "Edit PAN" });
+  await panDialog.getByLabel("PAN", { exact: true }).fill("ABCPL1234K");
+  await panDialog.getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("status")).toContainText("PAN saved");
+  await expect(ids).toContainText("•••••1234K");
+  await expect(ids).not.toContainText("ABCPL1234K");
+  await ids.getByRole("button", { name: "Reveal PAN" }).click();
+  const reveal = page.getByRole("dialog", { name: "Reveal PAN" });
+  await reveal.getByLabel("Reason").selectOption("Statutory filing");
+  await reveal.getByRole("button", { name: "Reveal" }).click();
+  await expect(ids).toContainText("ABCPL1234K");
 
   // Invitation (S6b): refused without a work email, sent once one is added.
   await main.getByRole("button", { name: "Send invitation" }).click();

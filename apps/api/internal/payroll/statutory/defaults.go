@@ -11,6 +11,7 @@ type Rules struct {
 	GratuityRules []GratuityRule
 	BonusRules    []BonusRule
 	TaxRules      []TaxRule
+	NoPANRules    []NoPANRule
 }
 
 func d(s string) time.Time {
@@ -118,6 +119,10 @@ func Defaults() *Rules {
 			},
 			CessBP: 400, Cap80C: Rupees(150000), CapHomeLoan: Rupees(200000),
 			Cap80DSelf: Rupees(25000), Cap80DSenior: Rupees(50000),
+		}},
+		NoPANRules: []NoPANRule{{
+			Version: v("2026-04-01", "s.206AA Income-tax Act 1961 as applied to salary by CBDT Circular 08/2013 para 4.8.1 (read in the official text: higher of the rate in force or 20%; nil below the taxable limit; no cess at 20%); successor provision in the Income-tax Act 2025 (s.397, secondary, not read)", TagSecondary),
+			Rate:    2000,
 		}},
 	}
 }

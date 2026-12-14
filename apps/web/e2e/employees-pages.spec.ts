@@ -45,8 +45,9 @@ test("bank accounts and the add dialog", async ({ page }, info) => {
   await signInAs(page, "e2e-admin");
   await page.goto(`/hr/employees/${ID}`);
   const main = page.getByRole("main");
-  await main.getByRole("tab", { name: "Bank accounts" }).click({ timeout: 15_000 });
+  await main.getByRole("tab", { name: "Bank & IDs" }).click({ timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Bank accounts" })).toContainText("6789");
+  await expect(main.getByRole("region", { name: "Statutory IDs" })).toContainText("•••••3412K");
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-bank-accounts.png`, fullPage: true });
   await main.getByRole("button", { name: "Add bank account" }).click();
