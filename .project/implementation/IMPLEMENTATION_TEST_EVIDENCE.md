@@ -1233,3 +1233,21 @@ The full Vitest suite and the full 44 real-API journeys were not rerun after the
 | Mock e2e, payroll and shell | `playwright test payroll-pages.spec shell.spec` | the gratuity tab hung on a stale fixture date (fixed in the mock); 6 shell cases timed out tearing down under load, then `shell.spec` alone passed 36 of 36 and payroll reports 6 of 6 |
 | Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (desktop, mobile): Kavin saves and submits; payroll sees ₹50,000 submitted and changes it to ₹60,000 with a reason |
 | Review | read-only `codex exec` | 4 findings (unverified limits in hints, "Total declared", provisional estimate, new-regime note), all fixed test-first |
+
+## IMP-107: tax declarations report and demo declarations (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, API | `go test -tags integration -run TestTaxDeclarationsReport ./internal/payroll/` | failed as intended: 404, no route |
+| RED, tab | `vitest run features/payroll/payroll-reports.test.tsx` | 3 failed as intended (no Tax declarations tab) |
+| RED, demo | `go test -tags integration -run TestSeedDemoPayroll ./internal/serve/` | failed as intended: no submissions |
+| GREEN | the same three | passed |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | passed |
+| Database | `db/scripts/test.sh`; `go-test-template.sh`; data dictionary `--check` | all passed after `db/tests/16` listed the new audit action and the dictionary was regenerated |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 44 packages ok |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 59 files, 601 tests passed; tsc clean; lint clean |
+| Mock e2e | `pnpm build`; `playwright test payroll-pages.spec` | 36 passed (the Tax declarations tab at three sizes in both themes) |
+| Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (the tab shows Kavin's ₹60,000 after payroll's change) |
+| Review | read-only `codex exec` | no actionable findings |
+
+The full 44 real-API journeys were not rerun; only the payroll spec, the one this unit touched.

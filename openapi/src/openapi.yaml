@@ -265,6 +265,8 @@ paths:
     $ref: paths/payroll.yaml#/report-salary-structure
   /payroll/reports/gratuity:
     $ref: paths/payroll.yaml#/report-gratuity
+  /payroll/reports/tax-declarations:
+    $ref: paths/payroll.yaml#/report-tax-declarations
   /payroll/reports/year-to-date:
     $ref: paths/payroll.yaml#/report-year-to-date
   /payroll/reports/year-to-date/employees:

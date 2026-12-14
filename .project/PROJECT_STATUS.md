@@ -8,8 +8,8 @@ Updated on 2026-12-14. Living record: rewritten at the end of each unit. **No pr
 | --- | --- |
 | Mode | Autonomous product completion under the owner's directives of 2026-12-11 and 2026-12-14. No phase gates; defaults are recorded, never silent |
 | Branch | `security/threat-model`, local commits only. Push, merge, deploy, real data and real payroll need separate explicit permission |
-| Last unit | IMP-106, tax declaration screens (the employee Declaration tab and payroll's Tax declarations list) |
-| Next unit | The declarations report tab and demo declarations (IMP-107), then the remaining modules (see `implementation/SESSION_HANDOFF.md`, section 4) |
+| Last unit | IMP-107, the tax declarations report tab and fictional demo declarations |
+| Next unit | Loans and advances: API, database and recovery in payroll runs (IMP-108), then its screens (see `implementation/SESSION_HANDOFF.md`, section 4) |
 | Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, loss of pay from unpaid leave, PAN with TDS at the higher rate without one, professional tax for women, unlocking an approved run, salary register, journal, bank advice, payslips |
 | Not built | Tax declarations, loans and advances, reimbursements, exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, PAY-010 payroll reports; see `implementation/PRODUCT_COMPLETION_PLAN.md` |
 | Business rules | HR, attendance, leave, payroll and statutory rules are **provisional defaults** under the owner's directive, each a row in `BUSINESS_RULE_DECISIONS.md`, awaiting confirmation by the owner or a CA |

@@ -11373,6 +11373,100 @@
     }
    }
   },
+  "/payroll/reports/tax-declarations": {
+   "get": {
+    "operationId": "getPayrollTaxDeclarationsReport",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Tax declarations report for a tax year",
+    "description": "Each employee's latest submitted declaration of the tax year, as payroll runs use it: counts by regime, and for the old-regime ones the 80C items declared, rent for the year, 80DD, 80DDB, 80E, 80G and home-loan interest. Limits are provisional defaults. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_report.tax_declarations_viewed",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The report.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxDeclarationsReport"
+        },
+        "example": {
+         "taxYear": 2026,
+         "cap80C": "150000.00",
+         "counts": {
+          "employees": 2,
+          "submitted": 2,
+          "oldRegime": 1,
+          "newRegime": 1
+         },
+         "totals": {
+          "declared": "75000.00",
+          "average80C": "75000.00"
+         },
+         "rows": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "ATS-000001",
+            "name": "Asha A"
+           },
+           "submittedAt": "2026-11-29T05:30:00Z",
+           "section80C": "75000.00",
+           "rentYearly": "240000.00",
+           "d80dd": "0.00",
+           "d80ddb": "0.00",
+           "d80e": "0.00",
+           "d80g": "0.00",
+           "homeLoanInterest": "0.00",
+           "declared": "75000.00"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/reports/year-to-date": {
    "get": {
     "operationId": "getPayrollYearToDate",
@@ -25395,6 +25489,118 @@
       "description": "By employee code.",
       "items": {
        "$ref": "#/components/schemas/GratuityRow"
+      }
+     }
+    }
+   },
+   "TaxDeclarationsReportRow": {
+    "type": "object",
+    "required": [
+     "employee",
+     "submittedAt",
+     "section80C",
+     "rentYearly",
+     "d80dd",
+     "d80ddb",
+     "d80e",
+     "d80g",
+     "homeLoanInterest",
+     "declared"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "section80C": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "rentYearly": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "d80dd": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "d80ddb": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "d80e": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "d80g": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "homeLoanInterest": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "declared": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "TaxDeclarationsReport": {
+    "type": "object",
+    "description": "The latest submitted declaration of the tax year per employee, as payroll runs use it (IMP-105); rows are the old-regime ones. The 80C limit is a provisional default.",
+    "required": [
+     "taxYear",
+     "cap80C",
+     "counts",
+     "totals",
+     "rows"
+    ],
+    "properties": {
+     "taxYear": {
+      "type": "integer"
+     },
+     "cap80C": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "counts": {
+      "type": "object",
+      "required": [
+       "employees",
+       "submitted",
+       "oldRegime",
+       "newRegime"
+      ],
+      "properties": {
+       "employees": {
+        "type": "integer",
+        "description": "Employed in the tax year."
+       },
+       "submitted": {
+        "type": "integer"
+       },
+       "oldRegime": {
+        "type": "integer"
+       },
+       "newRegime": {
+        "type": "integer"
+       }
+      }
+     },
+     "totals": {
+      "type": "object",
+      "required": [
+       "declared",
+       "average80C"
+      ],
+      "properties": {
+       "declared": {
+        "$ref": "#/components/schemas/Rupees"
+       },
+       "average80C": {
+        "$ref": "#/components/schemas/Rupees"
+       }
+      }
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TaxDeclarationsReportRow"
       }
      }
     }

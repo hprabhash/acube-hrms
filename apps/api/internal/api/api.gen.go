@@ -4657,6 +4657,57 @@ type TaxDeclarationWindow struct {
 	ProofsDue openapi_types.Date `json:"proofsDue"`
 }
 
+// TaxDeclarationsReport The latest submitted declaration of the tax year per employee, as payroll runs use it (IMP-105); rows are the old-regime ones. The 80C limit is a provisional default.
+type TaxDeclarationsReport struct {
+	// Cap80C Indian rupees as a decimal string, like "40000.00".
+	Cap80C Rupees `json:"cap80C"`
+	Counts struct {
+		// Employees Employed in the tax year.
+		Employees int `json:"employees"`
+		NewRegime int `json:"newRegime"`
+		OldRegime int `json:"oldRegime"`
+		Submitted int `json:"submitted"`
+	} `json:"counts"`
+	Rows    []TaxDeclarationsReportRow `json:"rows"`
+	TaxYear int                        `json:"taxYear"`
+	Totals  struct {
+		// Average80C Indian rupees as a decimal string, like "40000.00".
+		Average80C Rupees `json:"average80C"`
+
+		// Declared Indian rupees as a decimal string, like "40000.00".
+		Declared Rupees `json:"declared"`
+	} `json:"totals"`
+}
+
+// TaxDeclarationsReportRow defines model for TaxDeclarationsReportRow.
+type TaxDeclarationsReportRow struct {
+	// D80dd Indian rupees as a decimal string, like "40000.00".
+	D80dd Rupees `json:"d80dd"`
+
+	// D80ddb Indian rupees as a decimal string, like "40000.00".
+	D80ddb Rupees `json:"d80ddb"`
+
+	// D80e Indian rupees as a decimal string, like "40000.00".
+	D80e Rupees `json:"d80e"`
+
+	// D80g Indian rupees as a decimal string, like "40000.00".
+	D80g Rupees `json:"d80g"`
+
+	// Declared Indian rupees as a decimal string, like "40000.00".
+	Declared Rupees    `json:"declared"`
+	Employee RunPeople `json:"employee"`
+
+	// HomeLoanInterest Indian rupees as a decimal string, like "40000.00".
+	HomeLoanInterest Rupees `json:"homeLoanInterest"`
+
+	// RentYearly Indian rupees as a decimal string, like "40000.00".
+	RentYearly Rupees `json:"rentYearly"`
+
+	// Section80C Indian rupees as a decimal string, like "40000.00".
+	Section80C  Rupees    `json:"section80C"`
+	SubmittedAt time.Time `json:"submittedAt"`
+}
+
 // TaxEstimate defines model for TaxEstimate.
 type TaxEstimate struct {
 	// AnnualSalary Indian rupees as a decimal string, like "40000.00".
@@ -5597,6 +5648,12 @@ type GetPayrollDepartmentCostParams struct {
 type GetPayrollGratuityLiabilityParams struct {
 	// AsOf The day, YYYY-MM-DD. The company's today when absent.
 	AsOf *openapi_types.Date `form:"asOf,omitempty" json:"asOf,omitempty"`
+}
+
+// GetPayrollTaxDeclarationsReportParams defines parameters for GetPayrollTaxDeclarationsReport.
+type GetPayrollTaxDeclarationsReportParams struct {
+	// TaxYear The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+	TaxYear *int `form:"taxYear,omitempty" json:"taxYear,omitempty"`
 }
 
 // GetPayrollYearToDateParams defines parameters for GetPayrollYearToDate.
@@ -6584,6 +6641,9 @@ type ServerInterface interface {
 	// GetPayrollSalaryStructure Current salary structure of employees
 	// (GET /payroll/reports/salary-structure)
 	GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request)
+	// GetPayrollTaxDeclarationsReport Tax declarations report for a tax year
+	// (GET /payroll/reports/tax-declarations)
+	GetPayrollTaxDeclarationsReport(w http.ResponseWriter, r *http.Request, params GetPayrollTaxDeclarationsReportParams)
 	// GetPayrollYearToDate One employee's pay for a tax year, month by month
 	// (GET /payroll/reports/year-to-date)
 	GetPayrollYearToDate(w http.ResponseWriter, r *http.Request, params GetPayrollYearToDateParams)
@@ -7612,6 +7672,12 @@ func (_ Unimplemented) GetPayrollGratuityLiability(w http.ResponseWriter, r *htt
 // GetPayrollSalaryStructure Current salary structure of employees
 // (GET /payroll/reports/salary-structure)
 func (_ Unimplemented) GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayrollTaxDeclarationsReport Tax declarations report for a tax year
+// (GET /payroll/reports/tax-declarations)
+func (_ Unimplemented) GetPayrollTaxDeclarationsReport(w http.ResponseWriter, r *http.Request, params GetPayrollTaxDeclarationsReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12599,6 +12665,39 @@ func (siw *ServerInterfaceWrapper) GetPayrollSalaryStructure(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
+// GetPayrollTaxDeclarationsReport operation middleware
+func (siw *ServerInterfaceWrapper) GetPayrollTaxDeclarationsReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPayrollTaxDeclarationsReportParams
+
+	// ------------- Optional query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayrollTaxDeclarationsReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPayrollYearToDate operation middleware
 func (siw *ServerInterfaceWrapper) GetPayrollYearToDate(w http.ResponseWriter, r *http.Request) {
 
@@ -15727,6 +15826,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/gratuity", wrapper.GetPayrollGratuityLiability)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/reports/tax-declarations", wrapper.GetPayrollTaxDeclarationsReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/year-to-date", wrapper.GetPayrollYearToDate)
@@ -42459,6 +42561,173 @@ func (response GetPayrollSalaryStructuredefaultApplicationProblemPlusJSONRespons
 	return err
 }
 
+type GetPayrollTaxDeclarationsReportRequestObject struct {
+	Params GetPayrollTaxDeclarationsReportParams
+}
+
+type GetPayrollTaxDeclarationsReportResponseObject interface {
+	VisitGetPayrollTaxDeclarationsReportResponse(w http.ResponseWriter) error
+}
+
+type GetPayrollTaxDeclarationsReport200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPayrollTaxDeclarationsReport200JSONResponse struct {
+	Body    TaxDeclarationsReport
+	Headers GetPayrollTaxDeclarationsReport200ResponseHeaders
+}
+
+func (response GetPayrollTaxDeclarationsReport200JSONResponse) VisitGetPayrollTaxDeclarationsReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollTaxDeclarationsReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollTaxDeclarationsReport401ApplicationProblemPlusJSONResponse) VisitGetPayrollTaxDeclarationsReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollTaxDeclarationsReport403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollTaxDeclarationsReport403ApplicationProblemPlusJSONResponse) VisitGetPayrollTaxDeclarationsReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollTaxDeclarationsReport429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollTaxDeclarationsReport429ApplicationProblemPlusJSONResponse) VisitGetPayrollTaxDeclarationsReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollTaxDeclarationsReportdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPayrollTaxDeclarationsReportdefaultApplicationProblemPlusJSONResponse) VisitGetPayrollTaxDeclarationsReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPayrollYearToDateRequestObject struct {
 	Params GetPayrollYearToDateParams
 }
@@ -58252,6 +58521,9 @@ type StrictServerInterface interface {
 	// GetPayrollSalaryStructure Current salary structure of employees
 	// (GET /payroll/reports/salary-structure)
 	GetPayrollSalaryStructure(ctx context.Context, request GetPayrollSalaryStructureRequestObject) (GetPayrollSalaryStructureResponseObject, error)
+	// GetPayrollTaxDeclarationsReport Tax declarations report for a tax year
+	// (GET /payroll/reports/tax-declarations)
+	GetPayrollTaxDeclarationsReport(ctx context.Context, request GetPayrollTaxDeclarationsReportRequestObject) (GetPayrollTaxDeclarationsReportResponseObject, error)
 	// GetPayrollYearToDate One employee's pay for a tax year, month by month
 	// (GET /payroll/reports/year-to-date)
 	GetPayrollYearToDate(ctx context.Context, request GetPayrollYearToDateRequestObject) (GetPayrollYearToDateResponseObject, error)
@@ -62305,6 +62577,32 @@ func (sh *strictHandler) GetPayrollSalaryStructure(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPayrollSalaryStructureResponseObject); ok {
 		if err := validResponse.VisitGetPayrollSalaryStructureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayrollTaxDeclarationsReport operation middleware
+func (sh *strictHandler) GetPayrollTaxDeclarationsReport(w http.ResponseWriter, r *http.Request, params GetPayrollTaxDeclarationsReportParams) {
+	var request GetPayrollTaxDeclarationsReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayrollTaxDeclarationsReport(ctx, request.(GetPayrollTaxDeclarationsReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayrollTaxDeclarationsReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayrollTaxDeclarationsReportResponseObject); ok {
+		if err := validResponse.VisitGetPayrollTaxDeclarationsReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

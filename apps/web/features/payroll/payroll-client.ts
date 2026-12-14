@@ -47,6 +47,8 @@ export const yearToDatePeople = async (api: ApiClient, taxYear: number) =>
   list<Schemas["RunPeople"]>(await call(() => api.GET("/payroll/reports/year-to-date/employees", { params: { query: { taxYear } } })));
 export const gratuityLiability = (api: ApiClient, asOf: string) =>
   call<Schemas["GratuityReport"]>(() => api.GET("/payroll/reports/gratuity", { params: { query: { asOf } } }));
+export const taxDeclarationsReport = (api: ApiClient, taxYear: number) =>
+  call<Schemas["TaxDeclarationsReport"]>(() => api.GET("/payroll/reports/tax-declarations", { params: { query: { taxYear } } }));
 export const yearToDate = (api: ApiClient, employeeId: string, taxYear: number) =>
   call<Schemas["YearToDateReport"]>(() => api.GET("/payroll/reports/year-to-date", { params: { query: { employeeId, taxYear } } }));/** The run against the approved month before; reading it is audited (IMP-091). */
 export const runVariance = (api: ApiClient, runId: string) =>

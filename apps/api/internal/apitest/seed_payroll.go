@@ -101,6 +101,7 @@ func seedDemoPayroll(e *Env) {
 	}
 
 	approver := e.SignIn(demoApproverEmail)
+	seedDemoDeclarations(e, asha, priya, approver)
 	for _, m := range []struct{ period, payDate string }{{"2026-10", "2026-10-30"}, {"2026-11", "2026-11-30"}, {"2026-12", "2026-12-30"}} {
 		r := JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/payroll/runs", asha, map[string]any{"period": m.period, "payDate": m.payDate}), 201)
 		ok(http.MethodPost, "/payroll/runs/"+r.ID+"/compute", nil, 200)
@@ -132,4 +133,69 @@ func (e *Env) sealPAN(tenant, employee, pan string) []byte {
 		e.T.Fatal(err)
 	}
 	return b
+}
+
+// demoDeclaration is a fictional tax declaration: every amount nil, then the given sections.
+func demoDeclaration(regime string, sections map[string]map[string]any) map[string]any {
+	z := "0.00"
+	v := map[string]any{
+		"regime": regime,
+		"section80C": map[string]any{"fixedDeposit": z, "tuition": z, "nsc": z, "nss": z, "postOffice": z, "infraBonds": z, "nscInterest": z,
+			"lifeInsurance": z, "elss": z, "nhb": z, "homePrincipal": z, "ppf": z, "pension80ccc": z},
+		"otherDeductions":  map[string]any{"d80dd": z, "d80ddb": z, "d80e": z, "d80g": z},
+		"rent":             map[string]any{"monthly": z, "metro": false, "landlordName": nil},
+		"homeLoan":         map[string]any{"interest": z, "lender": nil},
+		"otherIncome":      map[string]any{"savings": z, "deposits": z, "rental": z, "other": z},
+		"previousEmployer": map[string]any{"employed": false, "salary": z, "pf": z, "pt": z, "tds": z},
+	}
+	for section, values := range sections {
+		for k, x := range values {
+			v[section].(map[string]any)[k] = x
+		}
+	}
+	return v
+}
+
+// seedDemoDeclarations (IMP-107) gives the demo fictional 2026-27 tax declarations before any
+// run is computed, so the runs use them and none is stale: Asha (old regime) and Lakshmi (new)
+// submit their own, Priya keeps a draft, the window is then set, and payroll (Asha) enters two
+// paper declarations with a reason. The rest have not started. Synthetic data only.
+func seedDemoDeclarations(e *Env, asha, priya, lakshmi Session) {
+	e.T.Helper()
+	const mine = "/api/v1/me/tax-declaration?taxYear=2026"
+	submit := func(s Session, who string, v map[string]any) {
+		e.T.Helper()
+		Status(e.T, e.Do(http.MethodPut, mine, s, v), 200, "demo declaration: "+who+" saves")
+		Status(e.T, e.Do(http.MethodPost, "/api/v1/me/tax-declaration/submit?taxYear=2026", s, nil), 200, "demo declaration: "+who+" submits")
+	}
+	submit(asha, "Asha", demoDeclaration("old", map[string]map[string]any{
+		"section80C":  {"ppf": "60000.00", "lifeInsurance": "25000.00", "elss": "40000.00"},
+		"rent":        {"monthly": "18000.00", "metro": true, "landlordName": "K. Natarajan (fictional)"},
+		"otherIncome": {"savings": "6000.00"},
+	}))
+	submit(lakshmi, "Lakshmi", demoDeclaration("new", nil))
+	Status(e.T, e.Do(http.MethodPut, mine, priya, demoDeclaration("old", map[string]map[string]any{
+		"section80C": {"tuition": "50000.00"},
+	})), 200, "demo declaration: Priya's draft")
+
+	Status(e.T, e.Do(http.MethodPut, "/api/v1/payroll/tax-declaration-windows/2026", asha,
+		map[string]any{"opensOn": "2026-04-01", "closesOn": "2027-01-31", "proofsDue": "2027-02-15"}), 200, "demo declaration window")
+	for _, p := range []struct {
+		employee string
+		values   map[string]any
+	}{
+		{"00000000-0000-7000-8000-0000000d0101", demoDeclaration("old", map[string]map[string]any{
+			"section80C":      {"ppf": "150000.00"},
+			"otherDeductions": {"d80g": "10000.00"},
+			"homeLoan":        {"interest": "200000.00", "lender": "Fictional Home Finance"},
+		})},
+		{"00000000-0000-7000-8000-0000000d0103", demoDeclaration("old", map[string]map[string]any{
+			"section80C":      {"ppf": "50000.00", "tuition": "30000.00"},
+			"otherDeductions": {"d80e": "30000.00"},
+			"rent":            {"monthly": "25000.00", "metro": true, "landlordName": "S. Raman (fictional)"},
+		})},
+	} {
+		Status(e.T, e.Do(http.MethodPut, "/api/v1/payroll/tax-declarations/"+p.employee+"?taxYear=2026", asha,
+			map[string]any{"values": p.values, "submit": true, "reason": "Entered from the employee's paper declaration form"}), 200, "demo declaration for "+p.employee)
+	}
 }

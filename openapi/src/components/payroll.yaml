@@ -1521,6 +1521,59 @@ TaxDeclarationListItem:
     declared:
       $ref: "#/Rupees"
     updatedAt: { type: [string, "null"], format: date-time }
+TaxDeclarationsReport:
+  type: object
+  description: >-
+    The latest submitted declaration of the tax year per employee, as payroll runs use it
+    (IMP-105); rows are the old-regime ones. The 80C limit is a provisional default.
+  required: [taxYear, cap80C, counts, totals, rows]
+  properties:
+    taxYear: { type: integer }
+    cap80C:
+      $ref: "#/Rupees"
+    counts:
+      type: object
+      required: [employees, submitted, oldRegime, newRegime]
+      properties:
+        employees: { type: integer, description: Employed in the tax year. }
+        submitted: { type: integer }
+        oldRegime: { type: integer }
+        newRegime: { type: integer }
+    totals:
+      type: object
+      required: [declared, average80C]
+      properties:
+        declared:
+          $ref: "#/Rupees"
+        average80C:
+          $ref: "#/Rupees"
+    rows:
+      type: array
+      items:
+        $ref: "#/TaxDeclarationsReportRow"
+TaxDeclarationsReportRow:
+  type: object
+  required: [employee, submittedAt, section80C, rentYearly, d80dd, d80ddb, d80e, d80g, homeLoanInterest, declared]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    submittedAt: { type: string, format: date-time }
+    section80C:
+      $ref: "#/Rupees"
+    rentYearly:
+      $ref: "#/Rupees"
+    d80dd:
+      $ref: "#/Rupees"
+    d80ddb:
+      $ref: "#/Rupees"
+    d80e:
+      $ref: "#/Rupees"
+    d80g:
+      $ref: "#/Rupees"
+    homeLoanInterest:
+      $ref: "#/Rupees"
+    declared:
+      $ref: "#/Rupees"
 TaxDeclarationList:
   type: object
   required: [taxYear, window, counts, data]

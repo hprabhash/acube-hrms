@@ -215,6 +215,26 @@ func TestSeedDemoPayroll(t *testing.T) {
 	if g := apitest.JSON[struct{ Rows []struct{ Payable string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/reports/gratuity?asOf=2026-12-14", asha, nil), 200); len(g.Rows) != 13 {
 		t.Fatalf("gratuity rows: %d", len(g.Rows))
 	}
+	// IMP-107: fictional tax declarations, submitted before the runs were computed, so December
+	// is not stale: three old-regime and one new-regime submission, Priya's draft, and a window.
+	type declCounts struct{ Employees, Submitted, OldRegime, NewRegime int }
+	rep := apitest.JSON[struct {
+		Counts declCounts
+		Rows   []struct{ Employee struct{ Code string } }
+	}](t, e.Do(http.MethodGet, "/api/v1/payroll/reports/tax-declarations?taxYear=2026", asha, nil), 200)
+	if rep.Counts.Submitted != 4 || rep.Counts.OldRegime != 3 || rep.Counts.NewRegime != 1 || len(rep.Rows) != 3 {
+		t.Fatalf("demo declarations: %+v", rep)
+	}
+	list := apitest.JSON[struct {
+		Window *struct{ ClosesOn string }
+		Counts struct{ Draft int }
+	}](t, e.Do(http.MethodGet, "/api/v1/payroll/tax-declarations?taxYear=2026", asha, nil), 200)
+	if list.Window == nil || list.Window.ClosesOn != "2027-01-31" || list.Counts.Draft != 1 {
+		t.Fatalf("demo window and draft: %+v", list)
+	}
+	if stale := apitest.JSON[struct{ InputsChanged []string }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"], asha, nil), 200).InputsChanged; len(stale) != 0 {
+		t.Fatalf("December is stale: %v", stale)
+	}
 	lakshmi := e.SignIn("lakshmi.sundaram@acubetech.example")
 	dec := apitest.JSON[run](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/approve", lakshmi, nil), 200)
 	if dec.Status != "approved" {

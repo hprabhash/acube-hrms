@@ -4,7 +4,8 @@
 // to date, each with its key figures, a table and a CSV file. Run readers see the first,
 // second and fourth; salary readers see the structure. The API checks both again, and audits
 // every read. The design's charts are drawn as share bars; its labour-code KPI and its tax
-// declarations tab wait (IMP-102 spec). Gratuity liability (IMP-103) is for salary readers.
+// declarations tab wait (IMP-102 spec). Gratuity liability (IMP-103) and tax declarations
+// (IMP-107) are for salary readers.
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
@@ -14,10 +15,11 @@ import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { download } from "@/features/reports/reports-client";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { departmentCost, gratuityLiability, listRuns, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
+import { departmentCost, gratuityLiability, listRuns, taxDeclarationsReport, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
 import { fileStem, money, paise, registerCsv, rupees, runName, shortMonth, taxYearOf } from "./payroll-logic";
 import {
   costShare,
+  declarationsCsv,
   departmentCostCsv,
   departmentName,
   gratuityCsv,
@@ -29,11 +31,12 @@ import {
   yearTotal,
 } from "./report-logic";
 
-type Tab = "register" | "department" | "structure" | "ytd" | "gratuity";
+type Tab = "register" | "department" | "structure" | "declarations" | "ytd" | "gratuity";
 const TABS: { id: Tab; label: string; runs: boolean }[] = [
   { id: "register", label: "Salary register", runs: true },
   { id: "department", label: "Cost by department", runs: true },
   { id: "structure", label: "Salary structure", runs: false },
+  { id: "declarations", label: "Tax declarations", runs: false },
   { id: "ytd", label: "Year to date", runs: true },
   { id: "gratuity", label: "Gratuity liability", runs: false },
 ];
@@ -86,6 +89,7 @@ export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiCli
         {tab === "register" && <RegisterReport api={api} />}
         {tab === "department" && <DepartmentReport api={api} />}
         {tab === "structure" && <StructureReport api={api} />}
+        {tab === "declarations" && <DeclarationsReport api={api} today={today} />}
         {tab === "ytd" && <YearToDateReport api={api} today={today} />}
         {tab === "gratuity" && <GratuityReport api={api} today={today} />}
       </div>
@@ -528,6 +532,83 @@ function YearToDateOf({ api, year, people, yearField }: { api: ApiClient; year: 
             </>
           );
         }}
+      </Report>
+    </>
+  );
+}
+
+// ---- Tax declarations (IMP-107) ----
+
+/** The old-regime declarations payroll runs use (each employee's latest submission). */
+function DeclarationsReport({ api, today }: { api: ApiClient; today: string }) {
+  const current = taxYearOf(today.slice(0, 7));
+  const [year, setYear] = useState(current);
+  const [loaded, retry] = useLoad(() => taxDeclarationsReport(api, year), [api, year]);
+  const state = forSelection(loaded, (d) => d.taxYear === year);
+  const [save, notice] = useExport();
+  const yearLong = `${year}–${String((year + 1) % 100).padStart(2, "0")}`;
+  return (
+    <>
+      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-tax-declarations-${taxYearName(year)}.csv`, () => declarationsCsv(state.data))} disabled={state.kind !== "ok"}>
+        <SelectField
+          label="Tax year"
+          value={String(year)}
+          onChange={(e) => setYear(Number(e.target.value))}
+          options={[current, current - 1].map((y) => ({ value: String(y), label: taxYearName(y) }))}
+        />
+      </Toolbar>
+      {notice}
+      <Report state={state} retry={retry} label="the tax declarations">
+        {(r) => (
+          <>
+            <p className="text-[13px] text-ac-muted">
+              Declared amounts for Tax Year {yearLong}, old-regime employees: each one&apos;s latest submission, as payroll runs use it. The 80C limit is a
+              provisional default.
+            </p>
+            <Kpis label="Tax declaration figures">
+              <Kpi label="Old-regime employees" value={r.counts.oldRegime} detail={`${r.counts.newRegime} chose the new regime`} />
+              <Kpi label="Deductions declared" value={num(r.totals.declared)} detail="80C, Chapter VI-A and home loan" />
+              <Kpi label="Average 80C" value={num(r.totals.average80C)} detail={`Limit ${money(r.cap80C)}`} />
+              <Kpi label="Submitted" value={r.counts.submitted} detail={`${r.counts.submitted} of ${r.counts.employees} employees`} />
+            </Kpis>
+            {r.rows.length === 0 ? (
+              <EmptyState title="No old-regime declarations submitted">Rows appear when employees on the old regime submit their declaration.</EmptyState>
+            ) : (
+              <section className={cn(cardClass, "overflow-hidden")} aria-label="Tax declarations">
+                <ScrollRegion label="Tax declarations table">
+                  <table className="w-full min-w-[960px] border-collapse text-[13px]">
+                    <thead className="border-b border-ac-border bg-ac-surface-2">
+                      <tr>
+                        <th scope="col" className={thClass}>Employee</th>
+                        {["80C declared", "Rent paid (HRA)", "80DD", "80DDB", "80E", "80G", "Home loan interest", "Deductions"].map((h) => (
+                          <th key={h} scope="col" className={cn(thClass, "text-right")}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.rows.map((x) => (
+                        <tr key={x.employee.id} className="border-b border-ac-border">
+                          <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                            <span className="block font-semibold text-ac-fg">{x.employee.name}</span>
+                            <span className="text-[12px] text-ac-muted">{x.employee.code}</span>
+                          </th>
+                          {[x.section80C, x.rentYearly, x.d80dd, x.d80ddb, x.d80e, x.d80g, x.homeLoanInterest].map((v, i) => (
+                            <td key={i} className={cn(tdClass, "text-right")}>
+                              {paise(v) === 0n ? <span className="text-ac-muted">–</span> : num(v)}
+                            </td>
+                          ))}
+                          <td className={cn(tdClass, "text-right font-semibold")}>{num(x.declared)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollRegion>
+              </section>
+            )}
+          </>
+        )}
       </Report>
     </>
   );

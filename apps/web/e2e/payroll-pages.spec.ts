@@ -84,6 +84,7 @@ test("payroll reports", async ({ page }, info) => {
   for (const [tab, check, shot] of [
     ["Cost by department", main.getByRole("rowheader", { name: "No department" }), "department"],
     ["Salary structure", main.getByRole("rowheader", { name: /Nithya Raman/ }), "structure"],
+    ["Tax declarations", main.getByRole("region", { name: "Tax declarations", exact: true }).getByRole("rowheader", { name: /Venkataraghavan/ }), "declarations"],
     ["Year to date", main.getByRole("table", { name: /Year to date: Venkataraghavan/ }), "ytd"],
     ["Gratuity liability", main.getByRole("rowheader", { name: /Nithya Raman/ }), "gratuity"],
   ] as const) {

@@ -1929,3 +1929,44 @@ tax-declaration-window:
             example: *declWindow
       "404": *r404
       "422": *r422
+report-tax-declarations:
+  get:
+    operationId: getPayrollTaxDeclarationsReport
+    tags: [Payroll]
+    summary: Tax declarations report for a tax year
+    description: >-
+      Each employee's latest submitted declaration of the tax year, as payroll runs use it:
+      counts by regime, and for the old-regime ones the 80C items declared, rent for the year,
+      80DD, 80DDB, 80E, 80G and home-loan interest. Limits are provisional defaults. Reading it
+      is audited.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_report.tax_declarations_viewed
+    parameters:
+      - *taxYear
+    responses:
+      <<: *guarded
+      "200":
+        description: The report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclarationsReport"
+            example:
+              taxYear: 2026
+              cap80C: "150000.00"
+              counts: { employees: 2, submitted: 2, oldRegime: 1, newRegime: 1 }
+              totals: { declared: "75000.00", average80C: "75000.00" }
+              rows:
+                - employee: *people
+                  submittedAt: "2026-11-29T05:30:00Z"
+                  section80C: "75000.00"
+                  rentYearly: "240000.00"
+                  d80dd: "0.00"
+                  d80ddb: "0.00"
+                  d80e: "0.00"
+                  d80g: "0.00"
+                  homeLoanInterest: "0.00"
+                  declared: "75000.00"

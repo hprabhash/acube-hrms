@@ -544,6 +544,10 @@ func (Unserved) GetPayrollSalaryStructure(context.Context, GetPayrollSalaryStruc
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayrollTaxDeclarationsReport(context.Context, GetPayrollTaxDeclarationsReportRequestObject) (GetPayrollTaxDeclarationsReportResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetPayrollYearToDate(context.Context, GetPayrollYearToDateRequestObject) (GetPayrollYearToDateResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -2356,3 +2356,48 @@ The design's employee Declaration tab (09-01) and payroll's list (09-02), on the
   3. **Estimate not marked provisional.** The regime card now says "Estimates use provisional rates and limits that payroll has not yet confirmed; they are a guide, not tax advice."
   4. **New-regime note overgeneralised.** It now says that only deductions and the HRA exemption don't reduce TDS, while other income and an earlier employer's figures still count.
 - **Found while fixing.** The 80C meter now counts an earlier employer's PF, as the estimate does.
+
+## IMP-107: Tax declarations report and demo declarations (TAX-001, PAY-010)
+
+The design's Payroll reports tab "Tax declarations" (`PayrollReports.dc.html`, tab `itd`, L2327, L2380-2386), on what payroll runs use. This is the latest submission of the tax year per employee (IMP-105), not drafts.
+
+1. **API.** `GET /payroll/reports/tax-declarations?taxYear=` (salary readers, as the other salary reports), audited as `payroll_report.tax_declarations_viewed` (migration 00047, the audit action only).
+   - **Answer.**
+     - The tax year and the provisional 80C limit (from the rules on the tax year's first day).
+     - Counts: employees employed in the year, submitted, old regime and new regime, by the latest submission.
+     - Totals over the old-regime rows: deductions declared (80C items, Chapter VI-A and home-loan interest, as the list's "declared") and the average 80C.
+     - One row per employee whose latest submission is under the old regime: the 80C items declared, rent paid for the year (monthly × 12), 80DD, 80DDB, 80E, 80G, home-loan interest and when it was submitted, ordered by employee code.
+   - **Employment.** People employed in the tax year only, like the list.
+2. **Screen.** The tab sits between "Salary structure" and "Year to date", for salary readers, with the design's title and description: "Declared amounts for Tax Year {y}, old-regime employees. Verified amounts replace these after proof review." The description's second sentence is dropped while proofs are not built.
+   - **Key figures:** Old-regime employees ("{n} chose the new regime"), Deductions declared ("Across these sections"), Average 80C ("Limit {cap}"), and Submitted ("{n} of {employees} employees"). The design's "Proofs verified" waits for TAX-002.
+   - **Table:** the design's columns, less 80CCD(1B) NPS and 80D, which the declaration does not collect. Columns: Employee, 80C declared, Rent paid (HRA), 80DD, 80DDB, 80E, 80G and Home loan interest. Plus an empty state and a CSV export (`payroll-tax-declarations-{year}.csv`, with a total row).
+   - **Not drawn yet:** the insight charts (mix by section, submissions by week), which the other report tabs don't have either.
+3. **Demo data (IMP-104's `seedDemoPayroll`).** Through the API, with fictional figures:
+   - a window for 2026-27;
+   - old-regime submissions for some people, a new-regime submission, a draft, and the rest not started.
+4. **Tests first:**
+   - the integration test RED (404 from the stub), then the handler;
+   - component tests for the tab, RED;
+   - the demo seed test extended RED;
+   - the real-API journey reads the tab after payroll's change (₹60,000 PPF).
+
+### IMP-107 as built
+
+- **API** (`declarations_report.go`). `GET /payroll/reports/tax-declarations` uses `needSalaryRead` and `taxYearOf`.
+  - **Query.** One query: the latest submission per employee (`DISTINCT ON (employee_id) … ORDER BY employee_id, submitted_at DESC, id DESC`, as `addDeclarations`), left-joined to the employees employed in the year (`employedIn`, as the list). The join is on tenant and employee; RLS scopes both tables.
+  - **Answer.** Counts by the submission's regime. Rows for the old regime: 80C items (`c80Sum`), rent × 12, Chapter VI-A, home loan, and "declared" (80C + VI-A + home loan, the list's figure). Totals in paise; the average 80C is truncated to the paisa.
+  - **80C limit.** The rule on 1 April of the year (`TaxRuleOn`).
+  - **Audit.** `payroll_report.tax_declarations_viewed` (migration 00047; `db/tests/16` lists it).
+- **Tab** (`payroll-reports.tsx`, `DeclarationsReport`). Between Salary structure and Year to date, for salary readers.
+  - A Tax year select (this year and last) and the description: "latest submission, as payroll runs use it; the 80C limit is a provisional default".
+  - Key figures: Old-regime employees (with the new-regime count), Deductions declared, Average 80C (with the limit), Submitted ("n of m employees").
+  - The table with "–" for nil amounts, and CSV `payroll-tax-declarations-{yyyy-yy}.csv` with a total row (`declarationsCsv`).
+  - The report is shown only for the year chosen (`forSelection`).
+- **Demo** (`seedDemoDeclarations`, called before any run is computed, so the runs use the declarations and December is not stale).
+  - Asha (old regime: PPF, LIC, ELSS, metro rent, savings interest) and Lakshmi (new regime) submit their own; Priya keeps an old-regime draft.
+  - The 2026-27 window is then set (1 April to 31 January, proofs 15 February). It comes after the self-submissions, so the seed works whatever the date.
+  - Asha, as payroll, enters two paper declarations with a reason: d0101 (PPF, 80G, home loan) and d0103 (PPF, tuition, 80E, metro rent).
+  - All fictional.
+- **Tests first.** `TestTaxDeclarationsReport` (RED: 404 from the stub). The two tab tests and the salary reader's tab list (RED). `TestSeedDemoPayroll` (RED: no submissions). Then the real-API journey and the mock design check.
+- **Allowlist.** `db/tests/16`'s list of audit actions gains the new action, as for IMP-103; not test-first, since the list follows the migration.
+- **Codex review** (read-only, `codex exec -s read-only`, 2026-12-15): no actionable findings. It checked the latest-submission ordering against the runs, the employment filter, counts and totals from submitted snapshots, tenant scoping, salary-read access, auditing, and that a change of tax year never shows or exports the last year's figures.

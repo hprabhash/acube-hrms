@@ -87,3 +87,17 @@ export function gratuityCsv(r: Schemas["GratuityReport"]): string {
     ],
   );
 }
+
+/** The tax declarations report as CSV (IMP-107): one row per old-regime submission and a total. */
+export function declarationsCsv(r: Schemas["TaxDeclarationsReport"]): string {
+  const cols = (x: Schemas["TaxDeclarationsReportRow"]) => [x.section80C, x.rentYearly, x.d80dd, x.d80ddb, x.d80e, x.d80g, x.homeLoanInterest, x.declared];
+  const totals = r.rows.reduce((acc, x) => cols(x).map((v, i) => acc[i]! + paise(v)), [0n, 0n, 0n, 0n, 0n, 0n, 0n, 0n]);
+  const n = r.rows.length;
+  return toCsv(
+    ["Employee code", "Employee", "Submitted", "80C declared", "Rent paid (year)", "80DD", "80DDB", "80E", "80G", "Home loan interest", "Deductions declared"],
+    [
+      ...r.rows.map((x) => [x.employee.code, x.employee.name, x.submittedAt.slice(0, 10), ...cols(x)]),
+      [`Total (${n} ${n === 1 ? "employee" : "employees"})`, "", "", ...totals.map(rupees)],
+    ],
+  );
+}

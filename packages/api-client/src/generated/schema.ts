@@ -2348,6 +2348,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/reports/tax-declarations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Tax declarations report for a tax year
+         * @description Each employee's latest submitted declaration of the tax year, as payroll runs use it: counts by regime, and for the old-regime ones the 80C items declared, rent for the year, 80DD, 80DDB, 80E, 80G and home-loan interest. Limits are provisional defaults. Reading it is audited.
+         */
+        readonly get: operations["getPayrollTaxDeclarationsReport"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reports/year-to-date": {
         readonly parameters: {
             readonly query?: never;
@@ -5777,6 +5797,36 @@ export type components = {
             readonly status: "not_started" | "draft" | "submitted";
             /** Format: date-time */
             readonly updatedAt: string | null;
+        };
+        /** @description The latest submitted declaration of the tax year per employee, as payroll runs use it (IMP-105); rows are the old-regime ones. The 80C limit is a provisional default. */
+        readonly TaxDeclarationsReport: {
+            readonly cap80C: components["schemas"]["Rupees"];
+            readonly counts: {
+                /** @description Employed in the tax year. */
+                readonly employees: number;
+                readonly newRegime: number;
+                readonly oldRegime: number;
+                readonly submitted: number;
+            };
+            readonly rows: readonly components["schemas"]["TaxDeclarationsReportRow"][];
+            readonly taxYear: number;
+            readonly totals: {
+                readonly average80C: components["schemas"]["Rupees"];
+                readonly declared: components["schemas"]["Rupees"];
+            };
+        };
+        readonly TaxDeclarationsReportRow: {
+            readonly d80dd: components["schemas"]["Rupees"];
+            readonly d80ddb: components["schemas"]["Rupees"];
+            readonly d80e: components["schemas"]["Rupees"];
+            readonly d80g: components["schemas"]["Rupees"];
+            readonly declared: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly homeLoanInterest: components["schemas"]["Rupees"];
+            readonly rentYearly: components["schemas"]["Rupees"];
+            readonly section80C: components["schemas"]["Rupees"];
+            /** Format: date-time */
+            readonly submittedAt: string;
         };
         /** @description What the employee declares. Section names follow the design; limits are the engine's provisional defaults (BR-TAX-001, BR-TAX-002 open). */
         readonly TaxDeclarationValues: {
@@ -13480,6 +13530,68 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["SalaryStructureReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollTaxDeclarationsReport: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2026,
+                     *       "cap80C": "150000.00",
+                     *       "counts": {
+                     *         "employees": 2,
+                     *         "submitted": 2,
+                     *         "oldRegime": 1,
+                     *         "newRegime": 1
+                     *       },
+                     *       "totals": {
+                     *         "declared": "75000.00",
+                     *         "average80C": "75000.00"
+                     *       },
+                     *       "rows": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "submittedAt": "2026-11-29T05:30:00Z",
+                     *           "section80C": "75000.00",
+                     *           "rentYearly": "240000.00",
+                     *           "d80dd": "0.00",
+                     *           "d80ddb": "0.00",
+                     *           "d80e": "0.00",
+                     *           "d80g": "0.00",
+                     *           "homeLoanInterest": "0.00",
+                     *           "declared": "75000.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclarationsReport"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

@@ -63,6 +63,16 @@ const gratuity = {
     { employee: ravi, joiningDate: "2025-01-06", serviceYears: 1, serviceMonths: 11, wages: "25000.00", yearsCounted: 2, accrued: "28846.00", payable: "0.00" },
   ],
 };
+const declarations = {
+  taxYear: 2026,
+  cap80C: "150000.00",
+  counts: { employees: 5, submitted: 2, oldRegime: 1, newRegime: 1 },
+  totals: { declared: "200000.00", average80C: "120000.00" },
+  rows: [
+    { employee: asha, submittedAt: "2026-11-29T05:30:00Z", section80C: "120000.00", rentYearly: "300000.00", d80dd: "0.00", d80ddb: "0.00",
+      d80e: "30000.00", d80g: "0.00", homeLoanInterest: "50000.00", declared: "200000.00" },
+  ],
+};
 const ytd = { employee: asha, taxYear: 2026, months: [month("2026-10", "100000.00", "96800.00", "0.00"), month("2026-11", "100000.00", "96800.00", "0.00")] };
 
 function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
@@ -76,6 +86,7 @@ function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined
     if (c.url === "/payroll/reports/year-to-date/employees") return [200, { data: [asha, ravi] }];
     if (c.url === "/payroll/reports/year-to-date") return [200, ytd];
     if (c.url === "/payroll/reports/gratuity") return [200, gratuity];
+    if (c.url === "/payroll/reports/tax-declarations") return [200, declarations];
     return [404];
   });
 }
@@ -175,7 +186,7 @@ describe("PayrollReports", () => {
 
   it("shows the salary structure to a salary reader only", async () => {
     render(<PayrollReports api={api().api} canRuns={false} canSalary today="2026-12-14" />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Salary structure", "Gratuity liability"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Salary structure", "Tax declarations", "Gratuity liability"]);
     expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
     expect(screen.getByText("Average annual CTC").closest("div")!.textContent).toContain("₹9,00,000");
     await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
@@ -221,5 +232,41 @@ describe("PayrollReports", () => {
     view.rerender(<PayrollReports api={client} canRuns={false} canSalary today="2026-12-15" />);
     expect((screen.getByLabelText("As of") as HTMLInputElement).value).toBe("2026-12-15");
     await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/reports/gratuity").at(-1)?.search).toBe("?asOf=2026-12-15"));
+  });
+
+  it("shows the old-regime declarations payroll runs use, for a tax year, and exports them (IMP-107)", async () => {
+    const { api: client, calls } = api();
+    const { container } = render(<PayrollReports api={client} canRuns={false} canSalary today="2026-12-15" />);
+    await userEvent.click(screen.getByRole("tab", { name: "Tax declarations" }));
+    expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
+    expect(calls.find((c) => c.url === "/payroll/reports/tax-declarations")?.search).toBe("?taxYear=2026");
+    expect(screen.getByText(/Declared amounts for Tax Year 2026–27, old-regime employees/)).toBeTruthy();
+    expect(screen.getByText("Old-regime employees").closest("div")!.textContent).toContain("1 chose the new regime");
+    expect(screen.getByText("Deductions declared").closest("div")!.textContent).toContain("₹2,00,000");
+    expect(screen.getByText("Average 80C").closest("div")!.textContent).toContain("Limit ₹1,50,000");
+    expect(screen.getByText("Submitted").closest("div")!.textContent).toContain("2 of 5 employees");
+    const row = screen.getByRole("rowheader", { name: /Asha A/ }).closest("tr")!;
+    expect(row.textContent).toContain("₹1,20,000");
+    expect(row.textContent).toContain("₹3,00,000");
+    expect(row.textContent).toContain("₹30,000");
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    const rows = saved.files[0]!.text.trimEnd().split("\r\n");
+    expect(saved.files[0]!.name).toBe("payroll-tax-declarations-2026-27.csv");
+    expect(rows[0]).toBe("Employee code,Employee,Submitted,80C declared,Rent paid (year),80DD,80DDB,80E,80G,Home loan interest,Deductions declared");
+    expect(rows[1]).toBe("ATS-000001,Asha A,2026-11-29,120000.00,300000.00,0.00,0.00,30000.00,0.00,50000.00,200000.00");
+    expect(rows[2]).toBe("Total (1 employee),,,120000.00,300000.00,0.00,0.00,30000.00,0.00,50000.00,200000.00");
+
+    await userEvent.selectOptions(screen.getByLabelText("Tax year"), "2025");
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/reports/tax-declarations").at(-1)?.search).toBe("?taxYear=2025"));
+  });
+
+  it("says when no old-regime declaration is submitted", async () => {
+    const none = { ...declarations, counts: { employees: 5, submitted: 1, oldRegime: 0, newRegime: 1 }, totals: { declared: "0.00", average80C: "0.00" }, rows: [] };
+    render(<PayrollReports api={api((c) => (c.url === "/payroll/reports/tax-declarations" ? [200, none] : undefined)).api} canRuns={false} canSalary today="2026-12-15" />);
+    await userEvent.click(screen.getByRole("tab", { name: "Tax declarations" }));
+    expect(await screen.findByText("No old-regime declarations submitted")).toBeTruthy();
+    expect(screen.getByText("Old-regime employees").closest("div")!.textContent).toContain("1 chose the new regime");
   });
 });

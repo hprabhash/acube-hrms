@@ -1603,6 +1603,14 @@ Object.assign(LISTS, {
       ],
     })),
   },
+  // Tax declarations report (IMP-107): the long name's old-regime submission.
+  "/api/v1/payroll/reports/tax-declarations": {
+    taxYear: 2026, cap80C: "150000.00",
+    counts: { employees: 3, submitted: 2, oldRegime: 1, newRegime: 1 },
+    totals: { declared: "335000.00", average80C: "135000.00" },
+    rows: [{ employee: PAY_PEOPLE[0], submittedAt: "2026-11-29T05:30:00Z", section80C: "135000.00", rentYearly: "216000.00", d80dd: "0.00", d80ddb: "0.00",
+      d80e: "40000.00", d80g: "0.00", homeLoanInterest: "160000.00", declared: "335000.00" }],
+  },
   "/api/v1/payroll/reports/gratuity": {
     asOf: "2026-12-14",
     rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3), in force 21 Nov 2025 (S.O. 5319(E)); ceiling 20 lakh: S.O. 1420(E) carried over by s.164(2)(a)", tag: "secondary", minYears: 5, ceiling: "2000000.00" },

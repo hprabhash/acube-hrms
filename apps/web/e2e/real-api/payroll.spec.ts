@@ -314,4 +314,10 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(sheet.getByText("Public Provident Fund (PPF)").locator("..")).toContainText("₹60,000");
   await pay.keyboard.press("Escape");
   await expect(kavinRow).toContainText("₹60,000");
+
+  // The declarations report (IMP-107) reads the submission payroll runs use.
+  await pay.goto("/payroll/reports");
+  await main.getByRole("tab", { name: "Tax declarations" }).click({ timeout: 15_000 });
+  const itd = main.getByRole("region", { name: "Tax declarations", exact: true });
+  await expect(itd.getByRole("row", { name: /Kavin K/ })).toContainText("₹60,000", { timeout: 15_000 });
 });
