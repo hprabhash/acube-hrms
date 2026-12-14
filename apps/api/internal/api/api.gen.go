@@ -2670,6 +2670,58 @@ type FilePurpose string
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
 type Gender string
 
+// GratuityReport defines model for GratuityReport.
+type GratuityReport struct {
+	AsOf openapi_types.Date `json:"asOf"`
+
+	// Rows By employee code.
+	Rows []GratuityRow `json:"rows"`
+
+	// Rule The gratuity rule in force on the day; a provisional default until the owner approves it.
+	Rule struct {
+		// Ceiling Indian rupees as a decimal string, like "40000.00".
+		Ceiling       Rupees             `json:"ceiling"`
+		EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+		MinYears      int                `json:"minYears"`
+		Source        string             `json:"source"`
+
+		// Tag How the source was verified (known, primary, secondary or conflict).
+		Tag string `json:"tag"`
+	} `json:"rule"`
+	Totals struct {
+		// Accrued Indian rupees as a decimal string, like "40000.00".
+		Accrued Rupees `json:"accrued"`
+
+		// Eligible People past the minimum service.
+		Eligible  int `json:"eligible"`
+		Employees int `json:"employees"`
+
+		// Payable Indian rupees as a decimal string, like "40000.00".
+		Payable Rupees `json:"payable"`
+	} `json:"totals"`
+}
+
+// GratuityRow defines model for GratuityRow.
+type GratuityRow struct {
+	// Accrued Indian rupees as a decimal string, like "40000.00".
+	Accrued     Rupees             `json:"accrued"`
+	Employee    RunPeople          `json:"employee"`
+	JoiningDate openapi_types.Date `json:"joiningDate"`
+
+	// Payable Indian rupees as a decimal string, like "40000.00".
+	Payable Rupees `json:"payable"`
+
+	// ServiceMonths Months beyond the completed years (0 to 11).
+	ServiceMonths int `json:"serviceMonths"`
+	ServiceYears  int `json:"serviceYears"`
+
+	// Wages Last monthly wages for gratuity.
+	Wages Rupees `json:"wages"`
+
+	// YearsCounted Completed years, a part above six months counted as a year.
+	YearsCounted int `json:"yearsCounted"`
+}
+
 // HandoverCondition defines model for HandoverCondition.
 type HandoverCondition string
 
@@ -5225,6 +5277,12 @@ type GetPayrollDepartmentCostParams struct {
 	Period string `form:"period" json:"period"`
 }
 
+// GetPayrollGratuityLiabilityParams defines parameters for GetPayrollGratuityLiability.
+type GetPayrollGratuityLiabilityParams struct {
+	// AsOf The day, YYYY-MM-DD. The company's today when absent.
+	AsOf *openapi_types.Date `form:"asOf,omitempty" json:"asOf,omitempty"`
+}
+
 // GetPayrollYearToDateParams defines parameters for GetPayrollYearToDate.
 type GetPayrollYearToDateParams struct {
 	EmployeeId openapi_types.UUID `form:"employeeId" json:"employeeId"`
@@ -6165,6 +6223,9 @@ type ServerInterface interface {
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams)
+	// GetPayrollGratuityLiability Gratuity liability on a day
+	// (GET /payroll/reports/gratuity)
+	GetPayrollGratuityLiability(w http.ResponseWriter, r *http.Request, params GetPayrollGratuityLiabilityParams)
 	// GetPayrollSalaryStructure Current salary structure of employees
 	// (GET /payroll/reports/salary-structure)
 	GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request)
@@ -7148,6 +7209,12 @@ func (_ Unimplemented) ListPayrollEmployees(w http.ResponseWriter, r *http.Reque
 // GetPayrollDepartmentCost Payroll cost by department for a month
 // (GET /payroll/reports/department-cost)
 func (_ Unimplemented) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayrollGratuityLiability Gratuity liability on a day
+// (GET /payroll/reports/gratuity)
+func (_ Unimplemented) GetPayrollGratuityLiability(w http.ResponseWriter, r *http.Request, params GetPayrollGratuityLiabilityParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11938,6 +12005,39 @@ func (siw *ServerInterfaceWrapper) GetPayrollDepartmentCost(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetPayrollGratuityLiability operation middleware
+func (siw *ServerInterfaceWrapper) GetPayrollGratuityLiability(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPayrollGratuityLiabilityParams
+
+	// ------------- Optional query parameter "asOf" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "asOf", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "asOf"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "asOf", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayrollGratuityLiability(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPayrollSalaryStructure operation middleware
 func (siw *ServerInterfaceWrapper) GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request) {
 
@@ -14934,6 +15034,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/salary-structure", wrapper.GetPayrollSalaryStructure)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/reports/gratuity", wrapper.GetPayrollGratuityLiability)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/reports/year-to-date", wrapper.GetPayrollYearToDate)
@@ -40615,6 +40718,173 @@ func (response GetPayrollDepartmentCostdefaultApplicationProblemPlusJSONResponse
 	return err
 }
 
+type GetPayrollGratuityLiabilityRequestObject struct {
+	Params GetPayrollGratuityLiabilityParams
+}
+
+type GetPayrollGratuityLiabilityResponseObject interface {
+	VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error
+}
+
+type GetPayrollGratuityLiability200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPayrollGratuityLiability200JSONResponse struct {
+	Body    GratuityReport
+	Headers GetPayrollGratuityLiability200ResponseHeaders
+}
+
+func (response GetPayrollGratuityLiability200JSONResponse) VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollGratuityLiability401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollGratuityLiability401ApplicationProblemPlusJSONResponse) VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollGratuityLiability403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollGratuityLiability403ApplicationProblemPlusJSONResponse) VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollGratuityLiability429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollGratuityLiability429ApplicationProblemPlusJSONResponse) VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollGratuityLiabilitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPayrollGratuityLiabilitydefaultApplicationProblemPlusJSONResponse) VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPayrollSalaryStructureRequestObject struct {
 }
 
@@ -55759,6 +56029,9 @@ type StrictServerInterface interface {
 	// GetPayrollDepartmentCost Payroll cost by department for a month
 	// (GET /payroll/reports/department-cost)
 	GetPayrollDepartmentCost(ctx context.Context, request GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error)
+	// GetPayrollGratuityLiability Gratuity liability on a day
+	// (GET /payroll/reports/gratuity)
+	GetPayrollGratuityLiability(ctx context.Context, request GetPayrollGratuityLiabilityRequestObject) (GetPayrollGratuityLiabilityResponseObject, error)
 	// GetPayrollSalaryStructure Current salary structure of employees
 	// (GET /payroll/reports/salary-structure)
 	GetPayrollSalaryStructure(ctx context.Context, request GetPayrollSalaryStructureRequestObject) (GetPayrollSalaryStructureResponseObject, error)
@@ -59642,6 +59915,32 @@ func (sh *strictHandler) GetPayrollDepartmentCost(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPayrollDepartmentCostResponseObject); ok {
 		if err := validResponse.VisitGetPayrollDepartmentCostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayrollGratuityLiability operation middleware
+func (sh *strictHandler) GetPayrollGratuityLiability(w http.ResponseWriter, r *http.Request, params GetPayrollGratuityLiabilityParams) {
+	var request GetPayrollGratuityLiabilityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayrollGratuityLiability(ctx, request.(GetPayrollGratuityLiabilityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayrollGratuityLiability")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayrollGratuityLiabilityResponseObject); ok {
+		if err := validResponse.VisitGetPayrollGratuityLiabilityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

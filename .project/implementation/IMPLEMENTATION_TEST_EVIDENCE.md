@@ -1172,6 +1172,26 @@ The full set of 44 real-API journeys was not rerun for IMP-100: only the payroll
 | Web | `vitest run` before the review fixes; `vitest payroll-reports.test.tsx`, `tsc --noEmit` and `npm run lint` after them | 57 files, 580 tests passed; 7 passed; clean; clean |
 | Browser, real API | `pnpm build`; `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (after the test's department expectation was corrected to the fixtures' Engineering) |
 | Browser, mock | `playwright test e2e/payroll-pages.spec.ts -g "payroll reports" --workers=1` | 6 passed (three sizes, two themes, axe clean) |
+| Review | read-only `codex exec` | 4 findings: inactive components rejected (payroll pays them too); month-end service, the uncontrolled As of field and the unbound tenant read fixed (IMPLEMENTATION_DECISIONS IMP-103) |
+| RED, review fixes | `go test ./internal/payroll/statutory/`; `vitest payroll-reports.test.tsx` | failed as intended: `CompletedService` undefined; As of stayed on the old today |
+| After the review | payroll Go packages (integration); `vitest run`; `tsc`; lint; `pnpm build`; real-API payroll; mock reports (`E2E_PORT=3157`, port 3100 being another project's server) | ok; 57 files, 583 tests passed; clean; clean; built; 2 passed; 6 passed |
 | Review | Codex read-only | 2 medium findings, both fixed test-first; see IMPLEMENTATION_DECISIONS |
 
 The full Vitest suite and the full 44 real-API journeys were not rerun after the review fixes; the fixes touch only the reports page and two report queries.
+
+## IMP-103: gratuity liability (2026-12-14)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, engine | `go test ./internal/payroll/statutory/` | failed as intended: `GratuityResult` had no `Formula`, `Accrued` or ceiling |
+| RED, API | `go test -tags integration -run TestGratuityLiability` | failed as intended: 404, endpoint missing |
+| RED, UI | `vitest payroll-reports.test.tsx` | failed as intended: no Gratuity liability tab |
+| Database | `db/scripts/test.sh`; `go-test-template.sh`; data dictionary and `--check` | ALL DATABASE TESTS PASSED; template at version 45; dictionary current |
+| Contract | `bundle.sh`; `go generate`; `check.sh` | ALL CONTRACT CHECKS PASSED (after "gratuity" left the reserved segments) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 44 packages ok |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 57 files, 582 tests passed; clean; clean |
+| Browser, real API | `pnpm build`; `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (includes the restored cost-by-department total-row assertion and the gratuity step) |
+| Browser, mock | `playwright test e2e/payroll-pages.spec.ts -g "payroll reports" --workers=1` | 6 passed (three sizes, two themes, axe clean) |
+| Review | read-only `codex exec` | 4 findings: inactive components rejected (payroll pays them too); month-end service, the uncontrolled As of field and the unbound tenant read fixed (IMPLEMENTATION_DECISIONS IMP-103) |
+| RED, review fixes | `go test ./internal/payroll/statutory/`; `vitest payroll-reports.test.tsx` | failed as intended: `CompletedService` undefined; As of stayed on the old today |
+| After the review | payroll Go packages (integration); `vitest run`; `tsc`; lint; `pnpm build`; real-API payroll; mock reports (`E2E_PORT=3157`, port 3100 being another project's server) | ok; 57 files, 583 tests passed; clean; clean; built; 2 passed; 6 passed |

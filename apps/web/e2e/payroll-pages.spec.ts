@@ -85,6 +85,7 @@ test("payroll reports", async ({ page }, info) => {
     ["Cost by department", main.getByRole("rowheader", { name: "No department" }), "department"],
     ["Salary structure", main.getByRole("rowheader", { name: /Nithya Raman/ }), "structure"],
     ["Year to date", main.getByRole("table", { name: /Year to date: Venkataraghavan/ }), "ytd"],
+    ["Gratuity liability", main.getByRole("rowheader", { name: /Nithya Raman/ }), "gratuity"],
   ] as const) {
     await main.getByRole("tab", { name: tab }).click();
     await expect(check).toBeVisible({ timeout: 15_000 });

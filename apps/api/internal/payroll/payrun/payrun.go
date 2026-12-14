@@ -62,8 +62,8 @@ const (
 	FlagNoPAN  = "no_pan" // no valid PAN: TDS by the no-PAN rule (IMP-096)
 )
 
-// excludedShare is the Code on Wages limit on excluded components: 50%.
-const excludedShare statutory.BP = 5000
+// ExcludedShare is the Code on Wages limit on excluded components: 50%. Gratuity wages use it too.
+const ExcludedShare statutory.BP = 5000
 
 // Settings are the company's payroll settings that the computation reads.
 type Settings struct {
@@ -300,7 +300,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	}
 
 	if s.PF {
-		pf, err := rules.PF(statutory.CodeWages(wages, excluded, excludedShare), end)
+		pf, err := rules.PF(statutory.CodeWages(wages, excluded, ExcludedShare), end)
 		if err != nil {
 			return Line{}, err
 		}

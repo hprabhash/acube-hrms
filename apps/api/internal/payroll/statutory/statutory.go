@@ -274,6 +274,21 @@ func AgeOn(born, on time.Time) int {
 	return a
 }
 
+// CompletedService is the whole years and months from one day to another: a month is completed
+// when its day of the month is reached, so service from the 31st completes a month on the 1st
+// after a shorter month and from 29 February on 1 March in other years (as AgeOn counts years).
+// Zero when to is before from.
+func CompletedService(from, to time.Time) (years, months int) {
+	n := (to.Year()-from.Year())*12 + int(to.Month()) - int(from.Month())
+	if to.Day() < from.Day() {
+		n--
+	}
+	if n < 0 {
+		return 0, 0
+	}
+	return n / 12, n % 12
+}
+
 // PTRule is one version of a state's or local body's professional tax.
 type PTRule struct {
 	Version
@@ -427,6 +442,7 @@ type GratuityRule struct {
 	Divisor           int64
 	MinYears          int
 	FixedTermMinYears int
+	Ceiling           Paise // s.53(3): the most payable
 	TaxFreeCap        Paise
 }
 
@@ -435,11 +451,16 @@ func (r GratuityRule) version() Version { return r.Version }
 // GratuityResult is a gratuity estimate.
 type GratuityResult struct {
 	Eligible bool
-	Years    int // completed years, with a part above six months counted as a year
-	Amount   Paise
+	Years    int   // completed years, with a part above six months counted as a year
+	Formula  Paise // the formula on Years, before the ceiling and the minimum service
+	Accrued  Paise // Formula capped at the ceiling, as if paid pro rata whatever the service
+	Amount   Paise // payable on resignation or retirement: Accrued once the minimum service is met
 	TaxFree  Paise
 	Version  Version
 }
+
+// GratuityRuleOn is the gratuity rule in force on a day.
+func (r *Rules) GratuityRuleOn(on time.Time) (GratuityRule, error) { return pick(r.GratuityRules, on) }
 
 // Gratuity estimates gratuity on the last monthly wages for the service given.
 // Death and disablement, which waive the minimum service, are decided by the caller.
@@ -456,11 +477,13 @@ func (r *Rules) Gratuity(monthlyWages Paise, years, months int, fixedTerm bool, 
 	if months > 6 {
 		res.Years++
 	}
+	res.Formula = roundRupee(Paise(divRound(int64(monthlyWages)*rule.DaysPerYear*int64(res.Years), rule.Divisor)))
+	res.Accrued = min(res.Formula, rule.Ceiling)
 	if years < need {
 		return res, nil
 	}
 	res.Eligible = true
-	res.Amount = roundRupee(Paise(divRound(int64(monthlyWages)*rule.DaysPerYear*int64(res.Years), rule.Divisor)))
+	res.Amount = res.Accrued
 	res.TaxFree = min(res.Amount, rule.TaxFreeCap)
 	return res, nil
 }

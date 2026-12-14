@@ -40,7 +40,8 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 // recorded rules (IMP-066), and attendance and timesheets the same day (IMP-067, IMP-068).
 // payroll, salary and salary-structures left on 2026-12-12: the owner unblocked payroll on
 // provisional, versioned statutory defaults (IMP-077, IMP-078); payslips followed with the
-// monthly runs (IMP-079, IMP-080).
+// monthly runs (IMP-079, IMP-080). gratuity left on 2026-12-14 for the liability report, on the
+// same provisional statutory defaults with their source (IMP-103, BR-GRT-001 open).
 const RESERVED_SEGMENTS = [
   "tax",
   "tax-declarations",
@@ -50,7 +51,6 @@ const RESERVED_SEGMENTS = [
   "claims",
   "exits",
   "settlements",
-  "gratuity",
   "income",
   "licenses",
   "custody",

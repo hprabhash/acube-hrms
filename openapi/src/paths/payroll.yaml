@@ -1519,6 +1519,52 @@ report-salary-structure:
                     - { code: BASIC, name: Basic, kind: earning, value: "50000.00" }
                     - { code: HRA, name: House rent allowance, kind: earning, value: "25000.00" }
                     - { code: SPECIAL, name: Special allowance, kind: earning, value: "18333.00" }
+report-gratuity:
+  get:
+    operationId: getPayrollGratuityLiability
+    tags: [Payroll]
+    summary: Gratuity liability on a day
+    description: >-
+      Employees employed on the day with a salary in force: service, last monthly wages (Code on
+      Social Security s.2(88), with excluded pay above the settings' share added back), years
+      counted, the accrued liability (the formula capped at the ceiling, whatever the service)
+      and what is payable on resignation that day (nil below the minimum service). The rule's
+      values are provisional defaults with their source; this is not an actuarial valuation.
+      Reading it is audited.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_report.gratuity_viewed
+    parameters:
+      - name: asOf
+        in: query
+        required: false
+        description: The day, YYYY-MM-DD. The company's today when absent.
+        schema:
+          type: string
+          format: date
+    responses:
+      <<: *guarded
+      "200":
+        description: The report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/GratuityReport"
+            example:
+              asOf: "2026-12-14"
+              rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3)", tag: secondary, minYears: 5, ceiling: "2000000.00" }
+              totals: { employees: 1, eligible: 1, accrued: "120000.00", payable: "120000.00" }
+              rows:
+                - employee: *people
+                  joiningDate: "2020-06-01"
+                  serviceYears: 6
+                  serviceMonths: 6
+                  wages: "52000.00"
+                  yearsCounted: 6
+                  accrued: "120000.00"
+                  payable: "120000.00"
 report-year-to-date:
   get:
     operationId: getPayrollYearToDate

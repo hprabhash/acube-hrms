@@ -89,8 +89,9 @@ The payroll engine stores each value as a versioned rule-set row with `effective
 
 | Item | Value used | Effective | Source | Tag |
 | --- | --- | --- | --- | --- |
-| Eligibility | 5 years' continuous service (not needed on death or disablement); fixed-term employees after 1 year, pro rata | 21 Nov 2025 | Code on Social Security s.53, PIB factsheet | P |
-| Formula | 15 days' wages per completed year (part above 6 months counts as a year); monthly wage ÷ 26 | — | carried over from Payment of Gratuity Act s.4 | K |
+| Eligibility | 5 years' continuous service (not needed on death or disablement); fixed-term employees after 1 year, pro rata | 21 Nov 2025 | Code on Social Security s.53(1); Social Security (Central) Rules 2026 r.33(1)(a), G.S.R. 344(E) (central sphere); PIB factsheet 22 Nov 2025. Employees carry no fixed-term flag yet, so the report applies five years to everyone | P |
+| Formula | 15 days' wages per completed year (part above 6 months counts as a year, exactly six does not); monthly wage ÷ 26 | 21 Nov 2025 | Code on Social Security 2020 s.53(2) and Explanation 3, Gazette CG-DL-E-29092020-222111; in force by S.O. 5319(E) of 21 Nov 2025 (research of 2026-12-14) | P |
+| Payable ceiling | ₹20,00,000 per person (IMP-103) | 29 Mar 2018, carried over | S.O. 1420(E) under the 1972 Act (reproduction read, gazette original not), kept in force by Code s.164(2)(a); no newer s.53(3) notification found | S |
 | Wages | Code s.2(88) with the 50% add-back | 21 Nov 2025 | PIB factsheet | P |
 | Tax-free ceiling | ₹20,00,000 (a claimed rise to ₹25 lakh for private employees is treated as unreliable) | 29 Mar 2018 | old s.10(10)(iii); 2025 Act section not verified | S |
 

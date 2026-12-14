@@ -235,3 +235,19 @@
   - Mock API data and a mock journey at six sizes and themes.
   - A reports step in the real-API payroll journey.
 - Gratuity research saved as `STATUTORY_RESEARCH_2026-12-14_GRATUITY.md`, for IMP-103.
+
+## 2026-12-14: gratuity liability (IMP-103)
+
+- Specified in IMPLEMENTATION_DECISIONS (IMP-103) from the research of 2026-12-14. A business-rule row records the provisional basis and the six owner questions. PAYROLL_STATUTORY_SOURCES §6 is updated: the formula moves to P, and the ceiling is added as S.
+- RED first:
+  - The statutory test failed: no `Formula` or `Accrued`, and no ceiling.
+  - `TestGratuityLiability` failed with 404, the endpoint missing.
+  - The UI tests failed: no Gratuity liability tab.
+- GREEN:
+  - The engine's ceiling.
+  - Migration 00045, the audit action.
+  - `gratuity.go`.
+  - The contract's `GratuityReport`. "gratuity" left the contract checker's reserved segments under the provisional-defaults decision.
+  - The tab, with mock data and a mock journey step.
+  - A real-API journey step.
+- Restored the cost-by-department total-row assertion in the real-API journey, which an IMP-102 edit had dropped.

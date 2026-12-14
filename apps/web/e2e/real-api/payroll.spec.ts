@@ -214,12 +214,19 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const dept = (await readFile((await dfile.path()) ?? "", "utf8")).replace(/^﻿/, "").trimEnd().split("\r\n");
   expect(dept[0]).toBe("Department,Headcount,Gross pay,Employer PF,Other employer contributions,Monthly cost");
   expect(dept[1]).toMatch(/^Engineering,2,150000\.00,/);
+  expect(dept.at(-1)).toMatch(/^Total,2,150000\.00,/);
   await main.getByRole("tab", { name: "Year to date" }).click();
   const ytd = main.getByRole("table", { name: /^Year to date: Kavin K/ });
   await expect(ytd).toBeVisible({ timeout: 15_000 });
   await expect(ytd.getByRole("row", { name: /^Basic/ })).toContainText("₹50,000");
   await main.getByRole("tab", { name: "Salary structure" }).click();
   await expect(main.getByRole("rowheader", { name: /Nila K/ })).toBeVisible({ timeout: 15_000 });
+  // Gratuity liability (IMP-103): both are recent joiners, so nothing is payable on resignation.
+  await main.getByRole("tab", { name: "Gratuity liability" }).click();
+  const grat = main.getByRole("region", { name: "Gratuity liability", exact: true });
+  await expect(grat.getByRole("rowheader", { name: /Kavin K/ })).toBeVisible({ timeout: 15_000 });
+  await expect(grat.getByRole("row", { name: /Kavin K/ })).toContainText("Under 5 years");
+  await expect(main.getByText(/Provisional default, not an actuarial valuation/)).toBeVisible();
 
   // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
   // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000

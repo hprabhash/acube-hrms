@@ -1,7 +1,7 @@
 // Payroll reports (PAY-010, IMP-102; PayrollReports.dc.html): the salary register of any
 // approved month, cost by department, salary structure and an employee's year to date, each
 // with KPIs, a table and a CSV export; tabs follow the reader's permissions.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
@@ -54,6 +54,15 @@ const month = (period: string, gross: string, net: string, tds: string) => ({
   period, gross, deductions: "3200.00", net, tds,
   items: [item("BASIC", "Basic", "earning", gross), item("EPF", "Employee provident fund", "deduction", "3000.00"), item("PT", "Professional tax", "deduction", "200.00")],
 });
+const gratuity = {
+  asOf: "2026-12-14",
+  rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3)", tag: "secondary", minYears: 5, ceiling: "2000000.00" },
+  totals: { employees: 2, eligible: 1, accrued: "98077.00", payable: "69231.00" },
+  rows: [
+    { employee: asha, joiningDate: "2020-06-01", serviceYears: 6, serviceMonths: 6, wages: "20000.00", yearsCounted: 6, accrued: "69231.00", payable: "69231.00" },
+    { employee: ravi, joiningDate: "2025-01-06", serviceYears: 1, serviceMonths: 11, wages: "25000.00", yearsCounted: 2, accrued: "28846.00", payable: "0.00" },
+  ],
+};
 const ytd = { employee: asha, taxYear: 2026, months: [month("2026-10", "100000.00", "96800.00", "0.00"), month("2026-11", "100000.00", "96800.00", "0.00")] };
 
 function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
@@ -66,6 +75,7 @@ function api(over: (c: Call) => [number, unknown?] | undefined = () => undefined
     if (c.url === "/payroll/reports/salary-structure") return [200, structure];
     if (c.url === "/payroll/reports/year-to-date/employees") return [200, { data: [asha, ravi] }];
     if (c.url === "/payroll/reports/year-to-date") return [200, ytd];
+    if (c.url === "/payroll/reports/gratuity") return [200, gratuity];
     return [404];
   });
 }
@@ -165,12 +175,51 @@ describe("PayrollReports", () => {
 
   it("shows the salary structure to a salary reader only", async () => {
     render(<PayrollReports api={api().api} canRuns={false} canSalary today="2026-12-14" />);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Salary structure"]);
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Salary structure", "Gratuity liability"]);
     expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
     expect(screen.getByText("Average annual CTC").closest("div")!.textContent).toContain("₹9,00,000");
     await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
     const rows = saved.files[0]!.text.trimEnd().split("\r\n");
     expect(rows[0]).toBe("Employee code,Employee,Department,Branch,Effective from,Annual CTC,Basic,House rent allowance,Special allowance,Monthly gross");
     expect(rows[2]).toBe("ATS-000002,Ravi S,,,2026-10-01,600000.00,25000.00,0.00,21667.00,46667.00");
+  });
+
+  it("shows the gratuity liability on provisional rules, for a chosen day, and exports it (IMP-103)", async () => {
+    const { api: client, calls } = api();
+    const { container } = render(<PayrollReports api={client} canRuns={false} canSalary today="2026-12-14" />);
+    await userEvent.click(screen.getByRole("tab", { name: "Gratuity liability" }));
+    expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
+    expect(screen.getByText("Accrued liability").closest("div")!.textContent).toContain("₹98,077");
+    expect(screen.getByText("Payable on resignation").closest("div")!.textContent).toContain("₹69,231");
+    expect(screen.getByText(/Provisional default/).textContent).toMatch(/not an actuarial valuation/);
+    expect(screen.getByText(/Code on Social Security 2020 s\.53/)).toBeTruthy();
+    const ravi = within(screen.getByRole("rowheader", { name: /Ravi S/ }).closest("tr")!);
+    expect(ravi.getByText("1 y 11 m")).toBeTruthy();
+    expect(ravi.getByText("Under 5 years")).toBeTruthy();
+    expect(calls.find((c) => c.url === "/payroll/reports/gratuity")?.search).toBe("?asOf=2026-12-14");
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    const rows = saved.files[0]!.text.trimEnd().split("\r\n");
+    expect(saved.files[0]!.name).toBe("payroll-gratuity-2026-12-14.csv");
+    expect(rows[0]).toBe("Employee code,Employee,Joining date,Service years,Service months,Monthly wages,Years counted,Accrued liability,Payable on resignation");
+    expect(rows[2]).toBe("ATS-000002,Ravi S,2025-01-06,1,11,25000.00,2,28846.00,0.00");
+    expect(rows[3]).toBe("Total,,,,,,,98077.00,69231.00");
+
+    const day = screen.getByLabelText("As of");
+    await userEvent.clear(day);
+    await userEvent.type(day, "2026-03-31");
+    await userEvent.tab();
+    expect(calls.filter((c) => c.url === "/payroll/reports/gratuity").at(-1)?.search).toBe("?asOf=2026-03-31");
+  });
+
+  it("keeps the As of field and the report on the same day when the company's today changes (Codex review)", async () => {
+    const { api: client, calls } = api();
+    const view = render(<PayrollReports api={client} canRuns={false} canSalary today="2026-12-14" />);
+    await userEvent.click(screen.getByRole("tab", { name: "Gratuity liability" }));
+    expect(await screen.findByRole("rowheader", { name: /Asha A/ })).toBeTruthy();
+    view.rerender(<PayrollReports api={client} canRuns={false} canSalary today="2026-12-15" />);
+    expect((screen.getByLabelText("As of") as HTMLInputElement).value).toBe("2026-12-15");
+    await waitFor(() => expect(calls.filter((c) => c.url === "/payroll/reports/gratuity").at(-1)?.search).toBe("?asOf=2026-12-15"));
   });
 });

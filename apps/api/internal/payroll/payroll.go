@@ -64,6 +64,11 @@ func needRead(ctx context.Context, tx db.Tx) error {
 	return needAll(ctx, tx, codeSalaryView, codeSalaryManage, codeSettings)
 }
 
+// needSalaryRead is for reads that show people's pay: the salary codes only, not settings.
+func needSalaryRead(ctx context.Context, tx db.Tx) error {
+	return needAll(ctx, tx, codeSalaryView, codeSalaryManage)
+}
+
 // ---- Money ----
 
 // ParseDecimal reads a non-negative decimal string with up to two places, as hundredths:

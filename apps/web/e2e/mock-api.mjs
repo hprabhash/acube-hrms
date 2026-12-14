@@ -1594,7 +1594,16 @@ Object.assign(LISTS, {
       ],
     })),
   },
-  "/api/v1/payroll/reports/year-to-date/employees": { data: PAY_PEOPLE },
+  "/api/v1/payroll/reports/gratuity": {
+    asOf: "2026-12-14",
+    rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53(1)-(3), in force 21 Nov 2025 (S.O. 5319(E)); ceiling 20 lakh: S.O. 1420(E) carried over by s.164(2)(a)", tag: "secondary", minYears: 5, ceiling: "2000000.00" },
+    totals: { employees: 3, eligible: 2, accrued: "2128846.00", payable: "2100000.00" },
+    rows: [
+      { employee: PAY_PEOPLE[0], joiningDate: "1994-07-01", serviceYears: 32, serviceMonths: 5, wages: "90000.00", yearsCounted: 32, accrued: "2000000.00", payable: "2000000.00" },
+      { employee: PAY_PEOPLE[1], joiningDate: "2019-04-01", serviceYears: 7, serviceMonths: 8, wages: "21667.00", yearsCounted: 8, accrued: "100000.00", payable: "100000.00" },
+      { employee: PAY_PEOPLE[2], joiningDate: "2025-01-06", serviceYears: 1, serviceMonths: 11, wages: "25000.00", yearsCounted: 2, accrued: "28846.00", payable: "0.00" },
+    ],
+  },  "/api/v1/payroll/reports/year-to-date/employees": { data: PAY_PEOPLE },
   "/api/v1/payroll/reports/year-to-date": {
     employee: PAY_PEOPLE[0], taxYear: 2026,
     months: ["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"].map((period) => ({

@@ -191,6 +191,32 @@ func TestLabourWelfareFund(t *testing.T) {
 	}
 }
 
+// Completed service counts a month only once its day of the month is reached, as AgeOn does
+// for years (IMP-103 Codex review: month ends and leap days).
+func TestCompletedService(t *testing.T) {
+	for _, c := range []struct {
+		from, to      string
+		years, months int
+	}{
+		{"2020-06-01", "2026-12-14", 6, 6},
+		{"2020-06-01", "2025-05-31", 4, 11},
+		{"2020-06-01", "2025-06-01", 5, 0},
+		{"2026-01-31", "2026-02-28", 0, 0},
+		{"2026-01-31", "2026-03-01", 0, 1},
+		{"2026-01-31", "2026-03-31", 0, 2},
+		{"2020-02-29", "2025-02-28", 4, 11},
+		{"2020-02-29", "2025-03-01", 5, 0},
+		{"2020-02-29", "2024-02-29", 4, 0},
+		{"2026-12-14", "2026-12-14", 0, 0},
+		{"2026-12-15", "2026-12-14", 0, 0},
+	} {
+		y, m := CompletedService(day(c.from), day(c.to))
+		if y != c.years || m != c.months {
+			t.Errorf("%s to %s: %d y %d m, want %d y %d m", c.from, c.to, y, m, c.years, c.months)
+		}
+	}
+}
+
 func TestGratuity(t *testing.T) {
 	d := Defaults()
 	// 6 years 7 months: the part above six months counts as a year.
@@ -213,6 +239,13 @@ func TestGratuity(t *testing.T) {
 	eq(t, "fixed term", g.Amount, Rupees(30000))
 	g, _ = d.Gratuity(Rupees(900000), 30, 0, false, day("2026-12-01"))
 	eq(t, "tax-free part", g.TaxFree, Rupees(2000000))
+	// s.53(3): the amount itself stops at the notified ceiling (₹20 lakh, provisional; IMP-103).
+	eq(t, "capped at the ceiling", g.Amount, Rupees(2000000))
+	eq(t, "uncapped formula", g.Formula, Rupees(15576923)) // 9,00,000 × 15 / 26 × 30
+	// Below five years nothing is payable on resignation, but the accrued pro-rata figure is.
+	g, _ = d.Gratuity(Rupees(52000), 4, 11, false, day("2026-12-01"))
+	eq(t, "accrued below five years", g.Accrued, Rupees(150000)) // 52,000 × 15 / 26 × 5
+	eq(t, "payable below five years", g.Amount, 0)
 }
 
 func TestBonus(t *testing.T) {

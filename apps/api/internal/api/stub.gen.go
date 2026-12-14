@@ -520,6 +520,10 @@ func (Unserved) GetPayrollDepartmentCost(context.Context, GetPayrollDepartmentCo
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayrollGratuityLiability(context.Context, GetPayrollGratuityLiabilityRequestObject) (GetPayrollGratuityLiabilityResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetPayrollSalaryStructure(context.Context, GetPayrollSalaryStructureRequestObject) (GetPayrollSalaryStructureResponseObject, error) {
 	return nil, ErrNotImplemented
 }

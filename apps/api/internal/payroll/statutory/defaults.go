@@ -118,8 +118,8 @@ func Defaults() *Rules {
 			{Version: v("2022-12-02", "TN LWF (Amendment) Act 2021, G.O.(Ms) No. 161 (secondary)", TagConflict, "labour.tn.gov.in shows employee 10, employer 20 (G.O. Ms. No. 16, 2015)"), State: "TN", Months: []time.Month{time.December}, Employee: Rupees(20), Employer: Rupees(40)},
 		},
 		GratuityRules: []GratuityRule{{
-			Version:     v("2025-11-21", "Code on Social Security s.53 (PIB factsheet); formula as in Payment of Gratuity Act s.4; tax-free 20 lakh (old s.10(10)(iii))", TagKnown),
-			DaysPerYear: 15, Divisor: 26, MinYears: 5, FixedTermMinYears: 1, TaxFreeCap: Rupees(2000000),
+			Version:     v("2025-11-21", "Code on Social Security 2020 s.53(1)-(3), in force 21 Nov 2025 (S.O. 5319(E)); fixed-term one year: Social Security (Central) Rules 2026 r.33(1)(a), G.S.R. 344(E); ceiling 20 lakh: S.O. 1420(E) of 29 Mar 2018 carried over by s.164(2)(a), gazette original not read; tax-free 20 lakh (old s.10(10)(iii))", TagSecondary),
+			DaysPerYear: 15, Divisor: 26, MinYears: 5, FixedTermMinYears: 1, Ceiling: Rupees(2000000), TaxFreeCap: Rupees(2000000),
 		}},
 		BonusRules: []BonusRule{{
 			Version:           v("2025-11-21", "Code on Wages ss.26, 31; S.O. 4710(E) and 4711(E), 25 Aug 2026 (central sphere; secondary)", TagSecondary),

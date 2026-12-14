@@ -1275,3 +1275,69 @@ YearToDateMonth:
       type: array
       items:
         $ref: "#/ReportItem"
+GratuityReport:
+  type: object
+  required: [asOf, rule, totals, rows]
+  properties:
+    asOf:
+      type: string
+      format: date
+    rule:
+      type: object
+      description: The gratuity rule in force on the day; a provisional default until the owner approves it.
+      required: [effectiveFrom, source, tag, minYears, ceiling]
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+        source:
+          type: string
+        tag:
+          type: string
+          description: How the source was verified (known, primary, secondary or conflict).
+        minYears:
+          type: integer
+        ceiling:
+          $ref: "#/Rupees"
+    totals:
+      type: object
+      required: [employees, eligible, accrued, payable]
+      properties:
+        employees:
+          type: integer
+        eligible:
+          type: integer
+          description: People past the minimum service.
+        accrued:
+          $ref: "#/Rupees"
+        payable:
+          $ref: "#/Rupees"
+    rows:
+      type: array
+      description: By employee code.
+      items:
+        $ref: "#/GratuityRow"
+GratuityRow:
+  type: object
+  required: [employee, joiningDate, serviceYears, serviceMonths, wages, yearsCounted, accrued, payable]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    joiningDate:
+      type: string
+      format: date
+    serviceYears:
+      type: integer
+    serviceMonths:
+      type: integer
+      description: Months beyond the completed years (0 to 11).
+    wages:
+      $ref: "#/Rupees"
+      description: Last monthly wages for gratuity.
+    yearsCounted:
+      type: integer
+      description: Completed years, a part above six months counted as a year.
+    accrued:
+      $ref: "#/Rupees"
+    payable:
+      $ref: "#/Rupees"

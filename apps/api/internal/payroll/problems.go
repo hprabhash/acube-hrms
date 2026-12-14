@@ -29,6 +29,9 @@ func (x problem) VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) e
 	return x.Write(w)
 }
 func (x problem) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitGetPayrollGratuityLiabilityResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
 func (x problem) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }

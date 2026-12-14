@@ -263,6 +263,8 @@ paths:
     $ref: paths/payroll.yaml#/report-department-cost
   /payroll/reports/salary-structure:
     $ref: paths/payroll.yaml#/report-salary-structure
+  /payroll/reports/gratuity:
+    $ref: paths/payroll.yaml#/report-gratuity
   /payroll/reports/year-to-date:
     $ref: paths/payroll.yaml#/report-year-to-date
   /payroll/reports/year-to-date/employees:

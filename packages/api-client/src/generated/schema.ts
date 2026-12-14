@@ -2244,6 +2244,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/reports/gratuity": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Gratuity liability on a day
+         * @description Employees employed on the day with a salary in force: service, last monthly wages (Code on Social Security s.2(88), with excluded pay above the settings' share added back), years counted, the accrued liability (the formula capped at the ceiling, whatever the service) and what is payable on resignation that day (nil below the minimum service). The rule's values are provisional defaults with their source; this is not an actuarial valuation. Reading it is audited.
+         */
+        readonly get: operations["getPayrollGratuityLiability"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/reports/salary-structure": {
         readonly parameters: {
             readonly query?: never;
@@ -4304,6 +4324,43 @@ export type components = {
          * @enum {string}
          */
         readonly Gender: "female" | "male" | "other";
+        readonly GratuityReport: {
+            /** Format: date */
+            readonly asOf: string;
+            /** @description By employee code. */
+            readonly rows: readonly components["schemas"]["GratuityRow"][];
+            /** @description The gratuity rule in force on the day; a provisional default until the owner approves it. */
+            readonly rule: {
+                readonly ceiling: components["schemas"]["Rupees"];
+                /** Format: date */
+                readonly effectiveFrom: string;
+                readonly minYears: number;
+                readonly source: string;
+                /** @description How the source was verified (known, primary, secondary or conflict). */
+                readonly tag: string;
+            };
+            readonly totals: {
+                readonly accrued: components["schemas"]["Rupees"];
+                /** @description People past the minimum service. */
+                readonly eligible: number;
+                readonly employees: number;
+                readonly payable: components["schemas"]["Rupees"];
+            };
+        };
+        readonly GratuityRow: {
+            readonly accrued: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly payable: components["schemas"]["Rupees"];
+            /** @description Months beyond the completed years (0 to 11). */
+            readonly serviceMonths: number;
+            readonly serviceYears: number;
+            /** @description Last monthly wages for gratuity. */
+            readonly wages: components["schemas"]["Rupees"];
+            /** @description Completed years, a part above six months counted as a year. */
+            readonly yearsCounted: number;
+        };
         /** @enum {string} */
         readonly HandoverCondition: "new" | "good" | "fair" | "damaged";
         readonly HeadcountReport: {
@@ -12649,6 +12706,68 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollGratuityLiability: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The day, YYYY-MM-DD. The company's today when absent. */
+                readonly asOf?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "asOf": "2026-12-14",
+                     *       "rule": {
+                     *         "effectiveFrom": "2025-11-21",
+                     *         "source": "Code on Social Security 2020 s.53(1)-(3)",
+                     *         "tag": "secondary",
+                     *         "minYears": 5,
+                     *         "ceiling": "2000000.00"
+                     *       },
+                     *       "totals": {
+                     *         "employees": 1,
+                     *         "eligible": 1,
+                     *         "accrued": "120000.00",
+                     *         "payable": "120000.00"
+                     *       },
+                     *       "rows": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "joiningDate": "2020-06-01",
+                     *           "serviceYears": 6,
+                     *           "serviceMonths": 6,
+                     *           "wages": "52000.00",
+                     *           "yearsCounted": 6,
+                     *           "accrued": "120000.00",
+                     *           "payable": "120000.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GratuityReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

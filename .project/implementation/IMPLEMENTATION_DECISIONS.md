@@ -2160,3 +2160,38 @@ PAY-010 asks for payroll reports that match the run totals. The salary register 
   2. The position lookups ignored `effective_to`, so an ended position could still name someone's department. Both queries now require the position to be in force on the day. `TestPayrollReports` gives Pavithra a Finance position that ended on 1 October 2026.
 
   No tenant-isolation, permission, audit, sum, tax-year or CSV-injection issue was found.
+
+## IMP-103: Gratuity liability report (PAY-010, BR-GRT-001)
+
+The design's Payroll reports page has a Gratuity liability tab. The statutory basis was researched on 2026-12-14 (`STATUTORY_RESEARCH_2026-12-14_GRATUITY.md`). Gratuity now falls under the Code on Social Security, 2020, Chapter V, in force from 21 November 2025. The Payment of Gratuity Act, 1972 is repealed. Every value below is a provisional default with its source (owner decision, 2026-12-12). No compliance is claimed. BR-GRT-001 stays open until the owner answers the research's six questions.
+
+**Specification**
+
+1. **Statutory engine.** `GratuityRule` gains a payable `Ceiling`: ₹20,00,000, from S.O. 1420(E) of 29 March 2018, carried over by s.164(2)(a) of the Code. The gazette original was not read, so the tag is secondary. The amount is the formula's result capped at the ceiling. The rule's source text cites s.53(1) to (3) of the Code (primary) and Rule 33(1)(a) of the central rules (G.S.R. 344(E), 8 May 2026) for the one-year fixed-term minimum. The formula itself is unchanged: last monthly wages × 15 / 26 × completed years, with a part year over six months counted as a year. The tax-free cap stays.
+2. **Wages.** Last monthly wages are the s.2(88) wages of the salary revision in force on the day asked. These are the components classed `wages`, with the `excluded` components above the settings' share added back, through `statutory.CodeWages`, as PF wages already do. Loss of pay is not considered: the rate of wages, not the month's pay.
+3. **Report.** `GET /payroll/reports/gratuity?asOf=YYYY-MM-DD`. The date is optional and defaults to the company's today. The permissions are the salary readers' (`payroll.salary.view` or `manage`), because the report shows wages. It covers employees employed on that day who have a salary in force then. Each row gives:
+   - joining date, and service in completed years and months;
+   - last monthly wages;
+   - years counted;
+   - **accrued liability**: the formula on years counted, regardless of the five-year minimum and capped at the ceiling, as if everyone were paid pro rata;
+   - **payable if they resigned that day**: nil below five years, otherwise the capped formula.
+   
+   Totals and the rule's version and source are in the answer. The read is audited as `payroll_report.gratuity_viewed`.
+4. **Fixed term.** Employees carry no fixed-term flag, so everyone is treated as permanent: five years before gratuity is payable on resignation. Recorded as a limitation.
+5. **Web.** A "Gratuity liability" tab after Year to date, for salary readers. It has a date picker ("As of"); KPIs for accrued liability, payable on resignation, people past five years, and the ceiling in use; the table; a CSV export; and a note naming the basis as a provisional default and not an actuarial valuation (Ind AS 19 or AS 15 not done).
+6. **Records.** A BR-GRT-001 business-rule row with the provisional values and the six owner questions. `PAYROLL_STATUTORY_SOURCES.md` §6: the formula row moves from tag K to P, with the ceiling row added as S. The matrix PAY-010 row and KL-101 are updated.
+7. **Contract gate.** "gratuity" leaves the contract checker's reserved path segments (`check-contract.mjs`), as payroll did on 2026-12-12. This is the same owner decision: statutory values built as provisional, versioned defaults with their source. The other reserved modules stay reserved.
+
+**As built (2026-12-14)**
+
+- **Engine.** `GratuityRule.Ceiling` and `Rules.GratuityRuleOn` were added. `GratuityResult` gains `Formula` (uncapped) and `Accrued` (capped, whatever the service); `Amount` is `Accrued` once the minimum service is met. The default's source is the research and its tag is now secondary, because of the ceiling.
+- **Correction to item 2.** The excluded-pay share is not a setting. It is the engine's constant 50% (`payrun.ExcludedShare`, exported for this unit), the same one PF wages use.
+- **API.** `apps/api/internal/payroll/gratuity.go`. Service is counted by `statutory.CompletedService` (see the review below), and wages from the revision's earning lines by wage class. Permission is `needSalaryRead`, the salary codes only, because the report shows wages. Migration 00045 adds the audit action.
+- **Web.** A "Gratuity liability" tab for salary readers, with an "As of" date, the basis written above the figures, "Under 5 years" in place of a nil payable, and a CSV export.
+- **Found in this unit.** A PowerShell edit in IMP-102 had replaced the real-API test's total-row assertion for cost by department instead of adding a line beside it. The assertion is restored here, next to the Engineering-row check.
+- **Codex review (read-only, 2026-12-14).** Four findings, each assessed:
+  1. *Inactive earning components count towards gratuity wages* (high). **Rejected.** A component made inactive cannot be added to a new salary, but lines already on a salary stay in force and payroll runs pay them (`arrears.go` reads the lines without an active filter). Gratuity follows the wages actually drawn, so filtering here would make the report disagree with the payslips.
+  2. *PostgreSQL `age()` can miscount service at month ends* (medium). **Fixed test-first.** Service is now `statutory.CompletedService(joined, asOf)`: a month is completed when its day of the month is reached, the same rule `AgeOn` uses for years, so service from 31 January completes a month on 1 March and from 29 February on 1 March in other years. The unit test (11 cases: month ends, leap days, the anniversary and the day before it, a future joining date) failed first. The integration test gains a day-short-of-five-years case (4 y 11 m: counted 5, nil payable) and a five-years-to-the-day case (payable), plus the default day.
+  3. *The As of field is uncontrolled* (medium). **Fixed test-first.** The field is controlled and follows the company's today until someone picks a day; a Vitest case re-rendering with a new today failed first.
+  4. *The default day reads `tenants` without the tenant* (low). **Fixed.** The query now selects `WHERE id = $1` with the request's tenant. RLS already limited it to one row; this makes the guarantee local.
+  Gates after the fixes: payroll Go packages (integration) ok; payroll-reports Vitest 9 passed; tsc and lint clean.

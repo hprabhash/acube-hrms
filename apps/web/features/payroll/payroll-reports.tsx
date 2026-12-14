@@ -4,22 +4,24 @@
 // to date, each with its key figures, a table and a CSV file. Run readers see the first,
 // second and fourth; salary readers see the structure. The API checks both again, and audits
 // every read. The design's charts are drawn as share bars; its labour-code KPI and its tax
-// declarations and gratuity tabs wait for their own units (IMP-102 spec).
+// declarations tab wait (IMP-102 spec). Gratuity liability (IMP-103) is for salary readers.
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, SelectField } from "@/components/app/kit";
+import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, SelectField, TextField } from "@/components/app/kit";
 import { useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { download } from "@/features/reports/reports-client";
 import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { departmentCost, listRuns, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
+import { departmentCost, gratuityLiability, listRuns, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
 import { fileStem, money, paise, registerCsv, rupees, runName, shortMonth, taxYearOf } from "./payroll-logic";
 import {
   costShare,
   departmentCostCsv,
   departmentName,
+  gratuityCsv,
+  service,
   structureCsv,
   taxYearName,
   yearToDateCsv,
@@ -27,12 +29,13 @@ import {
   yearTotal,
 } from "./report-logic";
 
-type Tab = "register" | "department" | "structure" | "ytd";
+type Tab = "register" | "department" | "structure" | "ytd" | "gratuity";
 const TABS: { id: Tab; label: string; runs: boolean }[] = [
   { id: "register", label: "Salary register", runs: true },
   { id: "department", label: "Cost by department", runs: true },
   { id: "structure", label: "Salary structure", runs: false },
   { id: "ytd", label: "Year to date", runs: true },
+  { id: "gratuity", label: "Gratuity liability", runs: false },
 ];
 
 const num = (v: string) => <span className="tabular-nums">{money(v)}</span>;
@@ -84,6 +87,7 @@ export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiCli
         {tab === "department" && <DepartmentReport api={api} />}
         {tab === "structure" && <StructureReport api={api} />}
         {tab === "ytd" && <YearToDateReport api={api} today={today} />}
+        {tab === "gratuity" && <GratuityReport api={api} today={today} />}
       </div>
     </div>
   );
@@ -524,6 +528,104 @@ function YearToDateOf({ api, year, people, yearField }: { api: ApiClient; year: 
             </>
           );
         }}
+      </Report>
+    </>
+  );
+}
+
+// ---- Gratuity liability (IMP-103) ----
+
+function GratuityReport({ api, today }: { api: ApiClient; today: string }) {
+  // The field is controlled; until someone picks a day it follows the company's today (Codex review).
+  const [draft, setDraft] = useState(today);
+  const [asOf, setAsOf] = useState(today);
+  const [shownToday, setShownToday] = useState(today);
+  if (today !== shownToday) {
+    setShownToday(today);
+    if (asOf === shownToday && draft === shownToday) {
+      setDraft(today);
+      setAsOf(today);
+    }
+  }
+  const [loaded, retry] = useLoad(() => gratuityLiability(api, asOf), [api, asOf]);
+  const state = forSelection(loaded, (d) => d.asOf === asOf);
+  const [save, notice] = useExport();
+  return (
+    <>
+      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-gratuity-${asOf}.csv`, () => gratuityCsv(state.data))} disabled={state.kind !== "ok"}>
+        <TextField
+          label="As of"
+          type="date"
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setAsOf(e.target.value);
+          }}
+        />
+      </Toolbar>
+      {notice}
+      <Report state={state} retry={retry} label="the gratuity liability">
+        {(r) => (
+          <>
+            <p className="text-[13px] text-ac-muted">
+              Provisional default, not an actuarial valuation: last monthly wages × 15 ÷ 26 × years counted (a part year over six months counts as a
+              year), up to {money(r.rule.ceiling)}; payable on resignation after {r.rule.minYears} years. Basis: {r.rule.source} ({r.rule.tag} source,
+              from {r.rule.effectiveFrom}). Everyone is treated as permanent staff.
+            </p>
+            <Kpis label="Gratuity figures">
+              <Kpi label="Accrued liability" value={num(r.totals.accrued)} detail={`${r.totals.employees} ${r.totals.employees === 1 ? "person" : "people"}`} />
+              <Kpi label="Payable on resignation" value={num(r.totals.payable)} detail={`As of ${r.asOf}`} />
+              <Kpi label={`Past ${r.rule.minYears} years`} value={r.totals.eligible} />
+              <Kpi label="Ceiling in use" value={num(r.rule.ceiling)} detail="Per person" />
+            </Kpis>
+            {r.rows.length === 0 ? (
+              <EmptyState title="Nobody to report">No one employed on that day has a salary in force.</EmptyState>
+            ) : (
+              <section className={cn(cardClass, "overflow-hidden")} aria-label="Gratuity liability">
+                <ScrollRegion label="Gratuity liability table">
+                  <table className="w-full min-w-[760px] border-collapse text-[13px]">
+                    <thead className="border-b border-ac-border bg-ac-surface-2">
+                      <tr>
+                        <th scope="col" className={thClass}>Employee</th>
+                        <th scope="col" className={thClass}>Joined</th>
+                        <th scope="col" className={thClass}>Service</th>
+                        <th scope="col" className={cn(thClass, "text-right")}>Monthly wages</th>
+                        <th scope="col" className={cn(thClass, "text-right")}>Years counted</th>
+                        <th scope="col" className={cn(thClass, "text-right")}>Accrued</th>
+                        <th scope="col" className={cn(thClass, "text-right")}>On resignation</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.rows.map((x) => (
+                        <tr key={x.employee.id} className="border-b border-ac-border">
+                          <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                            <span className="block font-semibold text-ac-fg">{x.employee.name}</span>
+                            <span className="text-[12px] text-ac-muted">{x.employee.code}</span>
+                          </th>
+                          <td className={cn(tdClass, "tabular-nums")}>{x.joiningDate}</td>
+                          <td className={cn(tdClass, "tabular-nums")}>{service(x.serviceYears, x.serviceMonths)}</td>
+                          <td className={cn(tdClass, "text-right")}>{num(x.wages)}</td>
+                          <td className={cn(tdClass, "text-right tabular-nums")}>{x.yearsCounted}</td>
+                          <td className={cn(tdClass, "text-right")}>{num(x.accrued)}</td>
+                          <td className={cn(tdClass, "text-right font-semibold")}>
+                            {x.serviceYears < r.rule.minYears ? <span className="font-normal text-ac-muted">Under {r.rule.minYears} years</span> : num(x.payable)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-ac-surface-2 font-semibold">
+                      <tr>
+                        <th scope="row" className={cn(tdClass, "text-left")} colSpan={5}>Total</th>
+                        <td className={cn(tdClass, "text-right")}>{num(r.totals.accrued)}</td>
+                        <td className={cn(tdClass, "text-right")}>{num(r.totals.payable)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </ScrollRegion>
+              </section>
+            )}
+          </>
+        )}
       </Report>
     </>
   );

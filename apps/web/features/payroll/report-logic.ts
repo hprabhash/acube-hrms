@@ -74,3 +74,16 @@ export function yearToDateCsv(r: YearToDate): string {
     ],
   );
 }
+
+/** Service as "6 y 6 m". */
+export const service = (years: number, months: number) => `${years} y ${months} m`;
+
+export function gratuityCsv(r: Schemas["GratuityReport"]): string {
+  return toCsv(
+    ["Employee code", "Employee", "Joining date", "Service years", "Service months", "Monthly wages", "Years counted", "Accrued liability", "Payable on resignation"],
+    [
+      ...r.rows.map((x) => [x.employee.code, x.employee.name, x.joiningDate, x.serviceYears, x.serviceMonths, x.wages, x.yearsCounted, x.accrued, x.payable]),
+      ["Total", "", "", "", "", "", "", r.totals.accrued, r.totals.payable],
+    ],
+  );
+}
