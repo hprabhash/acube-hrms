@@ -257,3 +257,4 @@
 - IMP-103: Codex review assessed (three fixed test-first, one rejected with reasons); committed as `6bf0d8b`.
 - BR-GRT-001: a second, official-source research pass (`STATUTORY_RESEARCH_2026-12-14_GRATUITY_2.md`) and a provisional default for each of the six questions; what is not yet built is KL-103. Committed as `c9eec9f`.
 - IMP-104: `seedDemoPayroll` gives the demo company fictional payroll through the API: settings, components, the Standard structure, thirteen salaries, sealed fictional bank accounts and PANs, October and November paid, December waiting for Lakshmi's approval. `TestSeedDemoPayroll` was written first.
+- IMP-105: tax declarations, API and database (migration 00046, database test 72); the engine taxes other income; runs use the latest submitted declaration for the regime and deductions; declarations are a run input category. Screens are IMP-106.

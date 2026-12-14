@@ -432,6 +432,22 @@ func (Unserved) RevokeMySession(context.Context, RevokeMySessionRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyTaxDeclaration(context.Context, GetMyTaxDeclarationRequestObject) (GetMyTaxDeclarationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SaveMyTaxDeclaration(context.Context, SaveMyTaxDeclarationRequestObject) (SaveMyTaxDeclarationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyTaxEstimate(context.Context, GetMyTaxEstimateRequestObject) (GetMyTaxEstimateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SubmitMyTaxDeclaration(context.Context, SubmitMyTaxDeclarationRequestObject) (SubmitMyTaxDeclarationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) DeleteTimesheetEntry(context.Context, DeleteTimesheetEntryRequestObject) (DeleteTimesheetEntryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -649,6 +665,22 @@ func (Unserved) GetPayrollSettings(context.Context, GetPayrollSettingsRequestObj
 }
 
 func (Unserved) ReplacePayrollSettings(context.Context, ReplacePayrollSettingsRequestObject) (ReplacePayrollSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetTaxDeclarationWindow(context.Context, SetTaxDeclarationWindowRequestObject) (SetTaxDeclarationWindowResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListTaxDeclarations(context.Context, ListTaxDeclarationsRequestObject) (ListTaxDeclarationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTaxDeclaration(context.Context, GetTaxDeclarationRequestObject) (GetTaxDeclarationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeTaxDeclaration(context.Context, ChangeTaxDeclarationRequestObject) (ChangeTaxDeclarationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

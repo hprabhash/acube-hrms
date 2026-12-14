@@ -2214,3 +2214,110 @@ The local demo (`pnpm demo`, `apitest.SeedDemo`) has every module's data except 
 - **DRY.** The bank-account and PAN sealing moved into `Env.sealAccount` and `Env.sealPAN`, which the browser seed's Kavin and Nila now use too. An account's seal is bound to its row id, so the helper returns the id the row must use.
 - **Tests.** `TestSeedDemoPayroll` failed first (403: Asha had no payroll access) and now passes with `TestSeedDemo`. December's approval by Lakshmi works, and Nithya's line carries the no-PAN flag without blocking approval.
 - **Docs.** The `LOCAL_DEMO.md` Payroll section and the demo banner's Lakshmi line.- **Codex review (read-only, 2026-12-15).** One finding: the December no-PAN check counted one `no_pan` and looked for Nithya's code separately, so it could pass with the flag on someone else. **Fixed:** the test now decodes the thirteen lines and requires the flag on Nithya's line and on no other. Codex found no sealing mismatch with the API, no risk to the browser seed, no real-looking personal or bank data, and no sign-in-limit risk.
+
+## IMP-105: Tax declarations, API and database (TAX-001, TAX-003, PAY-012; BR-TAX-001, BR-TAX-002)
+
+The design's employee Declaration tab (09-01, `DESIGN_SPEC_TAX_DECLARATIONS.md`) and payroll's list (09-02) need an API. This unit builds it and makes payroll runs use what employees submit. The screens are IMP-106 and the reports tab IMP-107. Proofs (TAX-002, 09-03, 09-04) wait for private object storage. Every limit is the engine's provisional default (owner decision, 2026-12-12); nothing is claimed compliant.
+
+1. **Data.** Migration 00046:
+   - **`tax_declarations`.** One row per employee and tax year: the working copy, with typed columns, every amount `numeric(12,2) >= 0`.
+     - The regime, `new` or `old`.
+     - The thirteen 80C items of the design. Provident Fund is not one of them: it is counted from payroll.
+     - 80DD, 80DDB, 80E and 80G.
+     - Monthly rent, metro city and landlord name.
+     - Home-loan interest and lender.
+     - Savings interest, fixed-deposit interest, rental income and other income.
+     - The previous employer: a flag, income, PF, PT and tax deducted.
+     - The status, `draft` or `submitted`; `updated_at`; `submitted_at`.
+   - **`tax_declaration_submissions`.** An append-only copy made on each submit. Runs read the latest one.
+   - **`tax_declaration_windows`.** Per company and tax year: `opens_on`, `closes_on` and `proofs_due`, set by `payroll.settings.manage` holders.
+   - **Access.**
+     - **Employees:** RLS lets an employee read and write only their own row, through `app.current_employee_id()` or its equivalent.
+     - **Payroll readers:** payroll salary and run readers read every row.
+     - **Writes after the window closes:** only payroll managers (`payroll.salary.manage`) may write once the window has closed, and only with a reason. The reason is kept in an append-only `tax_declaration_changes` row.
+     - **Audit actions:** `tax_declaration.saved`, `.submitted`, `.changed_by_payroll` and `tax_declaration_window.set`.
+2. **Window (TAX-003, default).** With no window set for the tax year, declarations are open. Once a window exists, an employee's save or submit outside `[opens_on, closes_on]` in the company's timezone is refused with 409 `window_closed`.
+3. **API.**
+   - `GET/PUT /me/tax-declaration?taxYear=` returns or saves the working copy. Saving sets the status to draft. The default is the current tax year, and the response carries the window.
+   - `POST /me/tax-declaration/submit`.
+   - `GET /me/tax-declaration/estimate?taxYear=` gives the year's tax under both regimes, from the salary in force (monthly earnings × 12) and the working copy, through the engine. It also returns the HRA exemption's three figures, the 80C total used, and which regime is lower.
+   - `GET /payroll/tax-declarations?taxYear=` lists everyone on payroll with regime, declared total, status and updated date, plus counts by regime and status.
+   - `GET /payroll/tax-declarations/{employeeId}?taxYear=`.
+   - `PUT /payroll/tax-declarations/{employeeId}?taxYear=` with a reason, for payroll managers, never for their own declaration.
+   - `PUT /payroll/tax-declaration-windows/{taxYear}`.
+4. **Runs (TDS).** A run uses each employee's latest submission for the tax year: its regime (otherwise the company default) and, under the old regime, these deductions:
+   - **80C.** The declared items plus Provident Fund (employee EPF so far this year, this month's, and this month's again for each month left), capped at the engine's 80C limit.
+   - **Home-loan interest.** Capped at the engine's limit.
+   - **HRA exemption.** From annual rent, the year's HRA and Basic, and the metro flag, via `statutory.HRAExemption`.
+   - **Other income.** Added to taxable income under both regimes.
+   - **Previous employer.** Their income is added to taxable income, their tax to the tax already deducted, and their PF to 80C.
+   - **Not applied yet.** 80DD, 80DDB, 80E, 80G, 80TTA and the professional-tax deduction are stored and shown but not deducted. Their limits under the Income-tax Act, 2025 are not researched (BR-TAX-001, BR-TAX-002). Leaving them out over-deducts rather than under-deducts. Recorded in KL-104.
+   - Declarations are a payroll input category in `input_marks`, so a change after computing warns (IMP-101).
+5. **Tests first.**
+   - Engine unit tests: other income, previous-employer TDS, PF in 80C.
+   - Integration tests:
+     - own-only access, and payroll reads all;
+     - the window lock and payroll's edit with a reason;
+     - submit snapshots, and the run uses the submitted old regime with 80C and HRA, giving a lower TDS than the new regime;
+     - editing after submit does not change the run until the next submit;
+     - audit;
+     - tenant isolation.
+   - Database tests: RLS, append-only, constraints.
+6. **Records.** BUSINESS_RULE_DECISIONS gets a "Tax declarations (IMP-105)" row covering the window default, the deductions applied and those left out. Also KL-104, the matrix rows TAX-001, TAX-003 and PAY-012, the test evidence, and the handoff.
+
+### IMP-105 as built
+
+- **Database (00046).** As specified, with these choices:
+  - The employee's window check reads the company's day from `tenants` directly, because `app.company_today` is not granted to `acube_app`.
+  - A write by anyone but the employee needs a `tax_declaration_changes` row by the same person in the same transaction; the trigger checks `created_at = now()`.
+  - Submissions are copied by a definer trigger; inserts by `acube_app` are refused.
+  - Readers are salary readers and run managers (`app.bound_user_reads_declarations()`); computing a run reads submissions.
+  - `app.payroll_input_marks` gains a `declarations` fingerprint: the tax year's submission ids for the run's people. A run computed before the category existed compares against the fingerprint of nothing, so it warns only when someone has since submitted.
+- **Engine.** `TaxInput.OtherIncome` is added after the standard deduction (which stays on salary). `Rules.TaxRuleOn` gives the estimate its 80C limit.
+- **Runs.** `payrun.Declaration` carries the submission. `yearTax` takes the regime from it and adds the earlier employer's salary to gross, other income, and, under the old regime, 80C (declared items, PF so far, this month's PF for this and each month left, and the earlier employer's PF), home-loan interest and the HRA exemption. The earlier employer's tax counts as deducted. Earlier PF (`YTD.EPF`) and the earlier months paid (`YTD.Months`) come from approved runs of the tax year.
+- **HRA months (deviation from item 4).** The exemption is worked on the months the projection holds (earlier months paid, this month and the rest), not the year from April or from joining. Otherwise a company that starts payroll mid-year would exempt HRA that is not in the projected salary. Basic is the wages-class components; HRA is the component coded `HRA`.
+- **Off-cycle runs** compute the payment's tax as the difference between two computations on the same declaration, without projecting PF.
+- **API.**
+  - Contract: `previousEmployer.salary` is named `salary`, not `income`, because the contract checker keeps `income` for billing.
+  - `tax-declarations` leaves the reserved path segments, with a comment, as gratuity did.
+  - The window path declares 404 by the contract rules and has no case that returns it.
+  - The estimate's Provident Fund comes from the employee's paid payslips, the last month's carried to March, because an employee cannot read the payroll settings.
+  - A declaration not started shows the new regime.
+- **Tests.**
+  - **RED:** the engine test (`OtherIncome` unknown), the payrun tests (`Declaration` and `YTD.EPF` unknown), and the integration tests (404 from the unserved stubs) all failed first.
+  - **Written after the code:** `TestDeclarationHRAExemptionCoversProjectedMonths` and the two new `TestChangedInputs` cases. They would fail on the earlier code: the HRA test gives ₹15,080 only with five months, and the marks cases need `emptyMark`.
+  - **Not done:** the spec's "lower TDS than the new regime" check. The integration case has an earlier employer's salary, so the old regime's TDS is positive while the new regime's is nil before submitting. The check is that the run's TDS equals the engine's on the submitted declaration.
+- **Codex review (read-only).** One finding, accepted: the window could open before 1 April, outside the tax year, because the database and the handler allowed days from 1 January. Both now require 1 April or later, with a database test (RED first) and an API case. The review found nothing else in security and tenancy, TDS, input marks, the Down migration or the SQL.
+
+## IMP-106: Tax declaration screens (TAX-001, TAX-003, PAY-012)
+
+The design's employee Declaration tab (09-01) and payroll's list (09-02), on the IMP-105 API. The design extract and anchors are in `DESIGN_SPEC_TAX_DECLARATIONS.md`; the design export stays the source of truth.
+
+1. **Employee: `/me/payroll`.** The page gains the design's tabs. Built: Payslips (today's content) and Declaration (`?tab=decl`). Not drawn yet: Salary, YTD, Proofs, Tax statement, Form 16 and Advance (KL-101, KL-104).
+   - **Tax regime card.** Two radio cards with the estimate's tax for the year, a "Lower tax" chip on the cheaper one and the savings note, plus "Save regime". Saving puts the whole working copy with the new regime.
+   - **The PF contribution card is not built.** Voluntary PF is a separate unit.
+   - **New-regime banner,** as designed.
+   - **The Form 124 card.**
+     - A six-step stepper: 80C with the meter and the read-only Provident Fund row from the estimate; other deductions; house rent with the HRA aside from the estimate; home loan; other income with its total; previous employer with its switch.
+     - A sticky footer with Total declared, Estimated tax, Previous, Next and "Save declaration".
+   - **Additions (TAX-001, TAX-003), in the kit's patterns:**
+     - a status line: Not started, Draft saved {date}, or Submitted {date};
+     - a "Submit to payroll" button, so runs use the declaration from the next computation; it confirms that later edits need another submit;
+     - the window: opens and closes, read-only when closed, with "Ask payroll to change it";
+     - "Proofs are due by {date}" when a window is set.
+   - **States:**
+     - loading, error and retry;
+     - no employee record;
+     - no salary, where the estimate is unavailable and the form still works;
+     - window closed;
+     - 422 field errors on the field.
+   - **Layout and theme:** mobile below 700px (one column, label and a 140px input), tablet and desktop, light and dark.
+2. **Payroll: `/payroll/declarations`.** In the payroll menu, for salary readers.
+   - **Header:** "Tax declarations" with the tax year.
+   - **KPIs:** Employees, New regime, Old regime, Submitted, and Window (closes {date} or "No window").
+   - **Table:** status tabs All, Submitted, Draft and Not started; search; the regime filter; columns Employee, Regime, Declared, Status and Updated.
+   - **Row sheet:** a 480px right sheet with the declaration read-only, previous/next and Esc.
+   - **"Change declaration".** For salary managers, not on their own row: the same form, in the sheet, with a required reason and "Submit for payroll" checked by default.
+   - **"Set window"** (payroll settings): opens, closes and proofs due.
+   - **Not drawn:** proofs columns, review decisions, "Remind pending" and "Export for TDS". These wait for proofs (TAX-002) and email.
+3. **Tests first:** component tests against the fake API, then the real-API journey (an employee saves and submits; payroll sees it and changes it with a reason), then the design check at 1440, 1024 and 390 in both themes.

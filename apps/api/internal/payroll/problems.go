@@ -62,3 +62,13 @@ func (x problem) VisitListPayrollEmployeesResponse(w http.ResponseWriter) error 
 func (x problem) VisitRequestPayrollRunUnlockResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitApprovePayrollRunUnlockResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitDeclinePayrollRunUnlockResponse(w http.ResponseWriter) error { return x.Write(w) }
+
+// IMP-105: tax declarations.
+func (x problem) VisitGetMyTaxDeclarationResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitSaveMyTaxDeclarationResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitSubmitMyTaxDeclarationResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitGetMyTaxEstimateResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitListTaxDeclarationsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitGetTaxDeclarationResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitChangeTaxDeclarationResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitSetTaxDeclarationWindowResponse(w http.ResponseWriter) error { return x.Write(w) }

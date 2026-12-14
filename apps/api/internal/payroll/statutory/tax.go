@@ -69,6 +69,7 @@ type Deductions struct {
 type TaxInput struct {
 	Regime       Regime
 	GrossSalary  Paise // projected for the year
+	OtherIncome  Paise // declared income outside salary (IMP-105): no standard deduction
 	Deductions   Deductions
 	Age          int
 	TaxYearStart time.Time
@@ -137,6 +138,12 @@ func (t TaxRule) surchargeRate(income Paise, cap BP) (BP, Paise, BP) {
 	return rate, above, prev
 }
 
+// TaxRuleOn is the income-tax rule of the tax year starting on taxYearStart (IMP-105: the
+// estimate shows its 80C limit).
+func (r *Rules) TaxRuleOn(taxYearStart time.Time) (TaxRule, error) {
+	return pick(r.TaxRules, taxYearStart)
+}
+
 // AnnualTax computes the year's tax on salary.
 func (r *Rules) AnnualTax(in TaxInput) (TaxResult, error) {
 	rule, err := pick(r.TaxRules, in.TaxYearStart)
@@ -152,7 +159,7 @@ func (r *Rules) AnnualTax(in TaxInput) (TaxResult, error) {
 	default:
 		return TaxResult{}, fmt.Errorf("statutory: unknown regime %q", in.Regime)
 	}
-	taxable := in.GrossSalary - g.StandardDeduction
+	taxable := max(in.GrossSalary-g.StandardDeduction, 0) + in.OtherIncome
 	if g.AllowsDeductions {
 		d := in.Deductions
 		cap80D := func(senior bool) Paise {

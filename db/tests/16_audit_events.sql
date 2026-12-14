@@ -40,7 +40,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,'
   'notification.preferences_updated,organization.settings_updated,payroll_report.department_cost_viewed,payroll_report.gratuity_viewed,payroll_report.salary_structure_viewed,payroll_report.year_to_date_viewed,payroll_run.approved,payroll_run.bank_advice_exported,payroll_run.computed,payroll_run.created,payroll_run.disbursed,payroll_run.hold_released,payroll_run.inputs_changed,payroll_run.register_viewed,payroll_run.unlock_declined,payroll_run.unlock_requested,payroll_run.unlocked,payroll_run.variance_viewed,payroll_run.viewed,payroll_settings.updated,project.assignment_created,project.assignment_updated,'
   'project.billing_rate_set,project.created,project.updated,salary_component.created,salary_component.updated,'
-  'salary_structure.created,salary_structure.updated,timesheet.entry_added,timesheet.entry_deleted,timesheet.entry_updated,' ||
+  'salary_structure.created,salary_structure.updated,tax_declaration.changed_by_payroll,tax_declaration.saved,tax_declaration.submitted,tax_declaration.viewed,tax_declaration_window.set,timesheet.entry_added,timesheet.entry_deleted,timesheet.entry_updated,' ||
   'timesheet.week_copied,timesheet.week_submitted',
   'application event names (contract-derived allowlist)');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions a JOIN app.database_audit_actions d USING (action)), 0::bigint, 'a name both allowed and reserved');

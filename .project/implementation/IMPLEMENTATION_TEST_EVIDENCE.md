@@ -1205,3 +1205,17 @@ The full Vitest suite and the full 44 real-API journeys were not rerun after the
 | Go | `go test -tags integration -p 2 -count=1 ./...` | 44 packages ok |
 | Browser, real API | `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (the browser seed's sealing now goes through the shared helpers) |
 | Review | read-only `codex exec` | 1 finding (a weak test assertion), fixed |
+
+## IMP-105: tax declarations, API and database (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, database | `ACUBE_MIGRATE_TO=45 db/scripts/test.sh` | only 72 failed (the tables do not exist) |
+| RED, engine | `go test ./internal/payroll/statutory/ ./internal/payroll/payrun/` | build failed as intended: `OtherIncome`, `Declaration`, `YTD.EPF` unknown |
+| RED, API | `go test -tags integration -run 'TestTaxDeclarations\|TestTaxEstimate' ./internal/payroll/` | failed as intended: 404 from the unserved stubs |
+| Database | `db/scripts/test.sh` | ALL DATABASE TESTS PASSED (again after the review fix, whose case failed first: expected 23514, got x) |
+| Data dictionary | `generate-data-dictionary.sh --check` | current |
+| Contract | `openapi/scripts/check.sh` | 208 operations checked, all rules pass |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 44 packages ok; payroll and contract packages again after the review fix and the enum regeneration |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 57 files, 583 tests passed; tsc clean; lint clean |
+| Review | read-only `codex exec` | 1 finding (a window could open before 1 April), fixed test-first in the database; the API's matching case was added with the fix and not run alone first |

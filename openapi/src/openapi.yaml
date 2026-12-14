@@ -269,6 +269,18 @@ paths:
     $ref: paths/payroll.yaml#/report-year-to-date
   /payroll/reports/year-to-date/employees:
     $ref: paths/payroll.yaml#/report-ytd-employees
+  /me/tax-declaration:
+    $ref: paths/payroll.yaml#/me-tax-declaration
+  /me/tax-declaration/submit:
+    $ref: paths/payroll.yaml#/me-tax-declaration-submit
+  /me/tax-declaration/estimate:
+    $ref: paths/payroll.yaml#/me-tax-estimate
+  /payroll/tax-declarations:
+    $ref: paths/payroll.yaml#/tax-declarations
+  /payroll/tax-declarations/{employeeId}:
+    $ref: paths/payroll.yaml#/tax-declaration
+  /payroll/tax-declaration-windows/{taxYear}:
+    $ref: paths/payroll.yaml#/tax-declaration-window
   /payroll/employees:
     $ref: paths/payroll.yaml#/employees
   /payroll/runs:
@@ -656,7 +668,7 @@ x-acube-reserved-modules:
       decision: BR-PAY-001; BR-PAY-002; BR-PAY-003,
     }
   - {
-      module: Tax declarations and proofs,
+      module: "Tax proofs (declarations are built on provisional limits, IMP-105)",
       requirements: TAX,
       decision: BR-TAX-001; BR-TAX-002,
     }

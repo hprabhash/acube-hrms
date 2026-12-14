@@ -1845,6 +1845,70 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/tax-declaration": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My tax declaration
+         * @description The caller's declaration for the tax year (not_started with zero amounts when none is saved), the window and whether it can be changed today. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["getMyTaxDeclaration"];
+        /**
+         * Save my tax declaration
+         * @description Saves the values as a draft (a submitted declaration goes back to draft until submitted again; runs keep using the last submission). Refused outside the window (409 window_closed). Previous-employer amounts need employed true (422).
+         */
+        readonly put: operations["saveMyTaxDeclaration"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/tax-declaration/estimate": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My tax under each regime
+         * @description The year's tax on the caller's salary in force (twelve months of it) and the saved declaration, under the old and the new regime, by the engine's provisional rates. An estimate, not the TDS of any month. No salary is 409 no_salary.
+         */
+        readonly get: operations["getMyTaxEstimate"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/tax-declaration/submit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Submit my tax declaration
+         * @description Submits the saved values; from then on payroll runs use them. Nothing saved is 409 not_saved; outside the window 409 window_closed.
+         */
+        readonly post: operations["submitMyTaxDeclaration"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/timesheet-entries/{entryId}": {
         readonly parameters: {
             readonly query?: never;
@@ -2844,6 +2908,77 @@ export type paths = {
          * @description Replaces the settings.
          */
         readonly put: operations["replacePayrollSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-declaration-windows/{taxYear}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly taxYear: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Set the declaration window
+         * @description When employees may change their declarations for the tax year, and when proofs are due. The days lie in the tax year (422), opening before closing, proofs on or after closing.
+         */
+        readonly put: operations["setTaxDeclarationWindow"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-declarations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Everyone's tax declarations
+         * @description Everyone employed in the tax year with their declaration's status, regime and declared deductions, and the counts. Reading it is audited.
+         */
+        readonly get: operations["listTaxDeclarations"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-declarations/{employeeId}": {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * One person's tax declaration
+         * @description As the employee sees it. Reading it is audited. Someone not employed in the tax year is 404.
+         */
+        readonly get: operations["getTaxDeclaration"];
+        /**
+         * Change someone's tax declaration
+         * @description Payroll corrects a declaration, with a reason kept beside it, at any time (no window). Never the caller's own (403). With submit, payroll runs use the change.
+         */
+        readonly put: operations["changeTaxDeclaration"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -4796,7 +4931,7 @@ export type components = {
          * @description An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, and the payroll settings.
          * @enum {string}
          */
-        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "settings";
+        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "declarations" | "settings";
         /** @description The salary register of an approved or paid run (PAY-010, IMP-087). Lines are every employee in the run, so their totals are the run's totals; employees with no salary, who were left out of the run, are not listed. */
         readonly PayrollRegister: {
             /** @description By branch, then employee code. */
@@ -5598,8 +5733,138 @@ export type components = {
             /** @description Rupees for fixed, a percentage 0 to 100 for the percentages, null for balance. */
             readonly value: string | null;
         };
+        readonly TaxDeclaration: {
+            /** @description Whether the employee may change it today. */
+            readonly editable: boolean;
+            readonly employee: components["schemas"]["RunPeople"];
+            /** @enum {string} */
+            readonly status: "not_started" | "draft" | "submitted";
+            /** Format: date-time */
+            readonly submittedAt: string | null;
+            /** @description The year the tax year starts (2026 is 2026-27). */
+            readonly taxYear: number;
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+            readonly values: components["schemas"]["TaxDeclarationValues"];
+            /** @description When employees may edit; null when no window is set (open). */
+            readonly window: components["schemas"]["TaxDeclarationWindow"] | null;
+        };
+        readonly TaxDeclarationChange: {
+            readonly reason: string;
+            /** @description Submit it too, so payroll runs use it. */
+            readonly submit: boolean;
+            readonly values: components["schemas"]["TaxDeclarationValues"];
+        };
+        readonly TaxDeclarationList: {
+            readonly counts: {
+                readonly draft: number;
+                readonly employees: number;
+                readonly newRegime: number;
+                readonly notStarted: number;
+                readonly oldRegime: number;
+                readonly submitted: number;
+            };
+            /** @description Everyone employed in the tax year, by employee code. */
+            readonly data: readonly components["schemas"]["TaxDeclarationListItem"][];
+            readonly taxYear: number;
+            readonly window: components["schemas"]["TaxDeclarationWindow"] | null;
+        };
+        readonly TaxDeclarationListItem: {
+            readonly declared: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            readonly regime: components["schemas"]["TaxRegime"] | null;
+            /** @enum {string} */
+            readonly status: "not_started" | "draft" | "submitted";
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+        };
+        /** @description What the employee declares. Section names follow the design; limits are the engine's provisional defaults (BR-TAX-001, BR-TAX-002 open). */
+        readonly TaxDeclarationValues: {
+            readonly homeLoan: {
+                readonly interest: components["schemas"]["Rupees"];
+                readonly lender: string | null;
+            };
+            /** @description Stored and shown; not yet applied to TDS (KL-104). */
+            readonly otherDeductions: {
+                readonly d80dd: components["schemas"]["Rupees"];
+                readonly d80ddb: components["schemas"]["Rupees"];
+                readonly d80e: components["schemas"]["Rupees"];
+                readonly d80g: components["schemas"]["Rupees"];
+            };
+            readonly otherIncome: {
+                readonly deposits: components["schemas"]["Rupees"];
+                readonly other: components["schemas"]["Rupees"];
+                readonly rental: components["schemas"]["Rupees"];
+                readonly savings: components["schemas"]["Rupees"];
+            };
+            /** @description An earlier employer this tax year. All amounts zero unless employed is true (422). */
+            readonly previousEmployer: {
+                readonly employed: boolean;
+                readonly pf: components["schemas"]["Rupees"];
+                readonly pt: components["schemas"]["Rupees"];
+                /** @description Taxable salary paid by the earlier employer this tax year. */
+                readonly salary: components["schemas"]["Rupees"];
+                readonly tds: components["schemas"]["Rupees"];
+            };
+            readonly regime: components["schemas"]["TaxRegime"];
+            readonly rent: {
+                readonly landlordName: string | null;
+                /** @description A metro city (Chennai, Mumbai, Delhi, Kolkata): 50% of Basic, otherwise 40%. */
+                readonly metro: boolean;
+                readonly monthly: components["schemas"]["Rupees"];
+            };
+            /** @description Section 80C items. Provident Fund is counted from payroll and is not declared. */
+            readonly section80C: {
+                readonly elss: components["schemas"]["Rupees"];
+                readonly fixedDeposit: components["schemas"]["Rupees"];
+                readonly homePrincipal: components["schemas"]["Rupees"];
+                readonly infraBonds: components["schemas"]["Rupees"];
+                readonly lifeInsurance: components["schemas"]["Rupees"];
+                readonly nhb: components["schemas"]["Rupees"];
+                readonly nsc: components["schemas"]["Rupees"];
+                readonly nscInterest: components["schemas"]["Rupees"];
+                readonly nss: components["schemas"]["Rupees"];
+                readonly pension80ccc: components["schemas"]["Rupees"];
+                readonly postOffice: components["schemas"]["Rupees"];
+                readonly ppf: components["schemas"]["Rupees"];
+                readonly tuition: components["schemas"]["Rupees"];
+            };
+        };
+        readonly TaxDeclarationWindow: {
+            /** Format: date */
+            readonly closesOn: string;
+            /** Format: date */
+            readonly opensOn: string;
+            /** Format: date */
+            readonly proofsDue: string;
+        };
+        readonly TaxEstimate: {
+            readonly annualSalary: components["schemas"]["Rupees"];
+            /** @description The HRA exemption's three figures for the year; the least is exempt (old regime only). */
+            readonly hra: {
+                readonly exempt: components["schemas"]["Rupees"];
+                readonly received: components["schemas"]["Rupees"];
+                readonly rentLessTenthOfBasic: components["schemas"]["Rupees"];
+                readonly shareOfBasic: components["schemas"]["Rupees"];
+            };
+            /** @enum {string} */
+            readonly lower: "old" | "new" | "same";
+            readonly new: components["schemas"]["TaxRegimeEstimate"];
+            readonly old: components["schemas"]["TaxRegimeEstimate"];
+            readonly section80C: {
+                readonly declared: components["schemas"]["Rupees"];
+                readonly limit: components["schemas"]["Rupees"];
+                readonly providentFund: components["schemas"]["Rupees"];
+                readonly used: components["schemas"]["Rupees"];
+            };
+            readonly taxYear: number;
+        };
         /** @enum {string} */
         readonly TaxRegime: "new" | "old";
+        readonly TaxRegimeEstimate: {
+            readonly tax: components["schemas"]["Rupees"];
+            readonly taxable: components["schemas"]["Rupees"];
+        };
         readonly Tenant: {
             /** Format: date-time */
             readonly createdAt: string;
@@ -11671,6 +11936,393 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyTaxDeclaration: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The declaration. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "status": "submitted",
+                     *       "updatedAt": "2026-12-15T05:30:00Z",
+                     *       "submittedAt": "2026-12-15T05:30:00Z",
+                     *       "values": {
+                     *         "regime": "old",
+                     *         "section80C": {
+                     *           "fixedDeposit": "0.00",
+                     *           "tuition": "0.00",
+                     *           "nsc": "0.00",
+                     *           "nss": "0.00",
+                     *           "postOffice": "0.00",
+                     *           "infraBonds": "0.00",
+                     *           "nscInterest": "0.00",
+                     *           "lifeInsurance": "25000.00",
+                     *           "elss": "50000.00",
+                     *           "nhb": "0.00",
+                     *           "homePrincipal": "0.00",
+                     *           "ppf": "50000.00",
+                     *           "pension80ccc": "0.00"
+                     *         },
+                     *         "otherDeductions": {
+                     *           "d80dd": "0.00",
+                     *           "d80ddb": "0.00",
+                     *           "d80e": "0.00",
+                     *           "d80g": "0.00"
+                     *         },
+                     *         "rent": {
+                     *           "monthly": "20000.00",
+                     *           "metro": true,
+                     *           "landlordName": "A. Landlord"
+                     *         },
+                     *         "homeLoan": {
+                     *           "interest": "0.00",
+                     *           "lender": null
+                     *         },
+                     *         "otherIncome": {
+                     *           "savings": "4000.00",
+                     *           "deposits": "0.00",
+                     *           "rental": "0.00",
+                     *           "other": "0.00"
+                     *         },
+                     *         "previousEmployer": {
+                     *           "employed": false,
+                     *           "salary": "0.00",
+                     *           "pf": "0.00",
+                     *           "pt": "0.00",
+                     *           "tds": "0.00"
+                     *         }
+                     *       },
+                     *       "window": {
+                     *         "opensOn": "2026-04-01",
+                     *         "closesOn": "2027-01-31",
+                     *         "proofsDue": "2027-02-15"
+                     *       },
+                     *       "editable": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclaration"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly saveMyTaxDeclaration: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "regime": "old",
+                 *       "section80C": {
+                 *         "fixedDeposit": "0.00",
+                 *         "tuition": "0.00",
+                 *         "nsc": "0.00",
+                 *         "nss": "0.00",
+                 *         "postOffice": "0.00",
+                 *         "infraBonds": "0.00",
+                 *         "nscInterest": "0.00",
+                 *         "lifeInsurance": "25000.00",
+                 *         "elss": "50000.00",
+                 *         "nhb": "0.00",
+                 *         "homePrincipal": "0.00",
+                 *         "ppf": "50000.00",
+                 *         "pension80ccc": "0.00"
+                 *       },
+                 *       "otherDeductions": {
+                 *         "d80dd": "0.00",
+                 *         "d80ddb": "0.00",
+                 *         "d80e": "0.00",
+                 *         "d80g": "0.00"
+                 *       },
+                 *       "rent": {
+                 *         "monthly": "20000.00",
+                 *         "metro": true,
+                 *         "landlordName": "A. Landlord"
+                 *       },
+                 *       "homeLoan": {
+                 *         "interest": "0.00",
+                 *         "lender": null
+                 *       },
+                 *       "otherIncome": {
+                 *         "savings": "4000.00",
+                 *         "deposits": "0.00",
+                 *         "rental": "0.00",
+                 *         "other": "0.00"
+                 *       },
+                 *       "previousEmployer": {
+                 *         "employed": false,
+                 *         "salary": "0.00",
+                 *         "pf": "0.00",
+                 *         "pt": "0.00",
+                 *         "tds": "0.00"
+                 *       }
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationValues"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "status": "draft",
+                     *       "updatedAt": "2026-12-15T05:30:00Z",
+                     *       "submittedAt": null,
+                     *       "values": {
+                     *         "regime": "old",
+                     *         "section80C": {
+                     *           "fixedDeposit": "0.00",
+                     *           "tuition": "0.00",
+                     *           "nsc": "0.00",
+                     *           "nss": "0.00",
+                     *           "postOffice": "0.00",
+                     *           "infraBonds": "0.00",
+                     *           "nscInterest": "0.00",
+                     *           "lifeInsurance": "25000.00",
+                     *           "elss": "50000.00",
+                     *           "nhb": "0.00",
+                     *           "homePrincipal": "0.00",
+                     *           "ppf": "50000.00",
+                     *           "pension80ccc": "0.00"
+                     *         },
+                     *         "otherDeductions": {
+                     *           "d80dd": "0.00",
+                     *           "d80ddb": "0.00",
+                     *           "d80e": "0.00",
+                     *           "d80g": "0.00"
+                     *         },
+                     *         "rent": {
+                     *           "monthly": "20000.00",
+                     *           "metro": true,
+                     *           "landlordName": "A. Landlord"
+                     *         },
+                     *         "homeLoan": {
+                     *           "interest": "0.00",
+                     *           "lender": null
+                     *         },
+                     *         "otherIncome": {
+                     *           "savings": "4000.00",
+                     *           "deposits": "0.00",
+                     *           "rental": "0.00",
+                     *           "other": "0.00"
+                     *         },
+                     *         "previousEmployer": {
+                     *           "employed": false,
+                     *           "salary": "0.00",
+                     *           "pf": "0.00",
+                     *           "pt": "0.00",
+                     *           "tds": "0.00"
+                     *         }
+                     *       },
+                     *       "window": {
+                     *         "opensOn": "2026-04-01",
+                     *         "closesOn": "2027-01-31",
+                     *         "proofsDue": "2027-02-15"
+                     *       },
+                     *       "editable": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclaration"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyTaxEstimate: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The estimate. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2026,
+                     *       "annualSalary": "1200000.00",
+                     *       "old": {
+                     *         "taxable": "580000.00",
+                     *         "tax": "29120.00"
+                     *       },
+                     *       "new": {
+                     *         "taxable": "1125000.00",
+                     *         "tax": "0.00"
+                     *       },
+                     *       "lower": "new",
+                     *       "section80C": {
+                     *         "declared": "125000.00",
+                     *         "providentFund": "36000.00",
+                     *         "used": "150000.00",
+                     *         "limit": "150000.00"
+                     *       },
+                     *       "hra": {
+                     *         "received": "300000.00",
+                     *         "rentLessTenthOfBasic": "180000.00",
+                     *         "shareOfBasic": "300000.00",
+                     *         "exempt": "180000.00"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxEstimate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly submitMyTaxDeclaration: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Submitted. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "status": "submitted",
+                     *       "updatedAt": "2026-12-15T05:30:00Z",
+                     *       "submittedAt": "2026-12-15T05:30:00Z",
+                     *       "values": {
+                     *         "regime": "old",
+                     *         "section80C": {
+                     *           "fixedDeposit": "0.00",
+                     *           "tuition": "0.00",
+                     *           "nsc": "0.00",
+                     *           "nss": "0.00",
+                     *           "postOffice": "0.00",
+                     *           "infraBonds": "0.00",
+                     *           "nscInterest": "0.00",
+                     *           "lifeInsurance": "25000.00",
+                     *           "elss": "50000.00",
+                     *           "nhb": "0.00",
+                     *           "homePrincipal": "0.00",
+                     *           "ppf": "50000.00",
+                     *           "pension80ccc": "0.00"
+                     *         },
+                     *         "otherDeductions": {
+                     *           "d80dd": "0.00",
+                     *           "d80ddb": "0.00",
+                     *           "d80e": "0.00",
+                     *           "d80g": "0.00"
+                     *         },
+                     *         "rent": {
+                     *           "monthly": "20000.00",
+                     *           "metro": true,
+                     *           "landlordName": "A. Landlord"
+                     *         },
+                     *         "homeLoan": {
+                     *           "interest": "0.00",
+                     *           "lender": null
+                     *         },
+                     *         "otherIncome": {
+                     *           "savings": "4000.00",
+                     *           "deposits": "0.00",
+                     *           "rental": "0.00",
+                     *           "other": "0.00"
+                     *         },
+                     *         "previousEmployer": {
+                     *           "employed": false,
+                     *           "salary": "0.00",
+                     *           "pf": "0.00",
+                     *           "pt": "0.00",
+                     *           "tds": "0.00"
+                     *         }
+                     *       },
+                     *       "window": {
+                     *         "opensOn": "2026-04-01",
+                     *         "closesOn": "2027-01-31",
+                     *         "proofsDue": "2027-02-15"
+                     *       },
+                     *       "editable": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclaration"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly replaceTimesheetEntry: {
         readonly parameters: {
             readonly query?: never;
@@ -15255,6 +15907,361 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setTaxDeclarationWindow: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly taxYear: number;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "opensOn": "2026-04-01",
+                 *       "closesOn": "2027-01-31",
+                 *       "proofsDue": "2027-02-15"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationWindow"];
+            };
+        };
+        readonly responses: {
+            /** @description Set. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "opensOn": "2026-04-01",
+                     *       "closesOn": "2027-01-31",
+                     *       "proofsDue": "2027-02-15"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclarationWindow"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTaxDeclarations: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The list. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2026,
+                     *       "window": {
+                     *         "opensOn": "2026-04-01",
+                     *         "closesOn": "2027-01-31",
+                     *         "proofsDue": "2027-02-15"
+                     *       },
+                     *       "counts": {
+                     *         "employees": 1,
+                     *         "newRegime": 0,
+                     *         "oldRegime": 1,
+                     *         "submitted": 1,
+                     *         "draft": 0,
+                     *         "notStarted": 0
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "status": "submitted",
+                     *           "regime": "old",
+                     *           "declared": "125000.00",
+                     *           "updatedAt": "2026-12-15T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclarationList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTaxDeclaration: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The declaration. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "status": "submitted",
+                     *       "updatedAt": "2026-12-15T05:30:00Z",
+                     *       "submittedAt": "2026-12-15T05:30:00Z",
+                     *       "values": {
+                     *         "regime": "old",
+                     *         "section80C": {
+                     *           "fixedDeposit": "0.00",
+                     *           "tuition": "0.00",
+                     *           "nsc": "0.00",
+                     *           "nss": "0.00",
+                     *           "postOffice": "0.00",
+                     *           "infraBonds": "0.00",
+                     *           "nscInterest": "0.00",
+                     *           "lifeInsurance": "25000.00",
+                     *           "elss": "50000.00",
+                     *           "nhb": "0.00",
+                     *           "homePrincipal": "0.00",
+                     *           "ppf": "50000.00",
+                     *           "pension80ccc": "0.00"
+                     *         },
+                     *         "otherDeductions": {
+                     *           "d80dd": "0.00",
+                     *           "d80ddb": "0.00",
+                     *           "d80e": "0.00",
+                     *           "d80g": "0.00"
+                     *         },
+                     *         "rent": {
+                     *           "monthly": "20000.00",
+                     *           "metro": true,
+                     *           "landlordName": "A. Landlord"
+                     *         },
+                     *         "homeLoan": {
+                     *           "interest": "0.00",
+                     *           "lender": null
+                     *         },
+                     *         "otherIncome": {
+                     *           "savings": "4000.00",
+                     *           "deposits": "0.00",
+                     *           "rental": "0.00",
+                     *           "other": "0.00"
+                     *         },
+                     *         "previousEmployer": {
+                     *           "employed": false,
+                     *           "salary": "0.00",
+                     *           "pf": "0.00",
+                     *           "pt": "0.00",
+                     *           "tds": "0.00"
+                     *         }
+                     *       },
+                     *       "window": {
+                     *         "opensOn": "2026-04-01",
+                     *         "closesOn": "2027-01-31",
+                     *         "proofsDue": "2027-02-15"
+                     *       },
+                     *       "editable": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclaration"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly changeTaxDeclaration: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "values": {
+                 *         "regime": "old",
+                 *         "section80C": {
+                 *           "fixedDeposit": "0.00",
+                 *           "tuition": "0.00",
+                 *           "nsc": "0.00",
+                 *           "nss": "0.00",
+                 *           "postOffice": "0.00",
+                 *           "infraBonds": "0.00",
+                 *           "nscInterest": "0.00",
+                 *           "lifeInsurance": "25000.00",
+                 *           "elss": "50000.00",
+                 *           "nhb": "0.00",
+                 *           "homePrincipal": "0.00",
+                 *           "ppf": "50000.00",
+                 *           "pension80ccc": "0.00"
+                 *         },
+                 *         "otherDeductions": {
+                 *           "d80dd": "0.00",
+                 *           "d80ddb": "0.00",
+                 *           "d80e": "0.00",
+                 *           "d80g": "0.00"
+                 *         },
+                 *         "rent": {
+                 *           "monthly": "20000.00",
+                 *           "metro": true,
+                 *           "landlordName": "A. Landlord"
+                 *         },
+                 *         "homeLoan": {
+                 *           "interest": "0.00",
+                 *           "lender": null
+                 *         },
+                 *         "otherIncome": {
+                 *           "savings": "4000.00",
+                 *           "deposits": "0.00",
+                 *           "rental": "0.00",
+                 *           "other": "0.00"
+                 *         },
+                 *         "previousEmployer": {
+                 *           "employed": false,
+                 *           "salary": "0.00",
+                 *           "pf": "0.00",
+                 *           "pt": "0.00",
+                 *           "tds": "0.00"
+                 *         }
+                 *       },
+                 *       "submit": true,
+                 *       "reason": "Rent receipts show Rs 18,000 a month"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxDeclarationChange"];
+            };
+        };
+        readonly responses: {
+            /** @description Changed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "status": "submitted",
+                     *       "updatedAt": "2026-12-15T05:30:00Z",
+                     *       "submittedAt": "2026-12-15T05:30:00Z",
+                     *       "values": {
+                     *         "regime": "old",
+                     *         "section80C": {
+                     *           "fixedDeposit": "0.00",
+                     *           "tuition": "0.00",
+                     *           "nsc": "0.00",
+                     *           "nss": "0.00",
+                     *           "postOffice": "0.00",
+                     *           "infraBonds": "0.00",
+                     *           "nscInterest": "0.00",
+                     *           "lifeInsurance": "25000.00",
+                     *           "elss": "50000.00",
+                     *           "nhb": "0.00",
+                     *           "homePrincipal": "0.00",
+                     *           "ppf": "50000.00",
+                     *           "pension80ccc": "0.00"
+                     *         },
+                     *         "otherDeductions": {
+                     *           "d80dd": "0.00",
+                     *           "d80ddb": "0.00",
+                     *           "d80e": "0.00",
+                     *           "d80g": "0.00"
+                     *         },
+                     *         "rent": {
+                     *           "monthly": "20000.00",
+                     *           "metro": true,
+                     *           "landlordName": "A. Landlord"
+                     *         },
+                     *         "homeLoan": {
+                     *           "interest": "0.00",
+                     *           "lender": null
+                     *         },
+                     *         "otherIncome": {
+                     *           "savings": "4000.00",
+                     *           "deposits": "0.00",
+                     *           "rental": "0.00",
+                     *           "other": "0.00"
+                     *         },
+                     *         "previousEmployer": {
+                     *           "employed": false,
+                     *           "salary": "0.00",
+                     *           "pf": "0.00",
+                     *           "pt": "0.00",
+                     *           "tds": "0.00"
+                     *         }
+                     *       },
+                     *       "window": {
+                     *         "opensOn": "2026-04-01",
+                     *         "closesOn": "2027-01-31",
+                     *         "proofsDue": "2027-02-15"
+                     *       },
+                     *       "editable": true
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxDeclaration"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

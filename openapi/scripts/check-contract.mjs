@@ -42,9 +42,10 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 // provisional, versioned statutory defaults (IMP-077, IMP-078); payslips followed with the
 // monthly runs (IMP-079, IMP-080). gratuity left on 2026-12-14 for the liability report, on the
 // same provisional statutory defaults with their source (IMP-103, BR-GRT-001 open).
+// tax-declarations left on 2026-12-15: declarations are built on the engine's provisional
+// limits under the owner's autonomy directive (IMP-105, BR-TAX-001 and BR-TAX-002 open).
 const RESERVED_SEGMENTS = [
   "tax",
-  "tax-declarations",
   "loans",
   "advances",
   "reimbursements",

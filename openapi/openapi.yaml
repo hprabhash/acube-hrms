@@ -7812,6 +7812,774 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/tax-declaration:
+    get:
+      operationId: getMyTaxDeclaration
+      tags:
+        - Payroll
+      summary: My tax declaration
+      description: The caller's declaration for the tax year (not_started with zero amounts when none is saved), the window and whether it can be changed today. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own declaration.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      parameters:
+        - name: taxYear
+          in: query
+          required: false
+          description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: The declaration.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclaration"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                taxYear: 2026
+                status: submitted
+                updatedAt: "2026-12-15T05:30:00Z"
+                submittedAt: "2026-12-15T05:30:00Z"
+                values:
+                  regime: old
+                  section80C:
+                    fixedDeposit: "0.00"
+                    tuition: "0.00"
+                    nsc: "0.00"
+                    nss: "0.00"
+                    postOffice: "0.00"
+                    infraBonds: "0.00"
+                    nscInterest: "0.00"
+                    lifeInsurance: "25000.00"
+                    elss: "50000.00"
+                    nhb: "0.00"
+                    homePrincipal: "0.00"
+                    ppf: "50000.00"
+                    pension80ccc: "0.00"
+                  otherDeductions:
+                    d80dd: "0.00"
+                    d80ddb: "0.00"
+                    d80e: "0.00"
+                    d80g: "0.00"
+                  rent:
+                    monthly: "20000.00"
+                    metro: true
+                    landlordName: A. Landlord
+                  homeLoan:
+                    interest: "0.00"
+                    lender: null
+                  otherIncome:
+                    savings: "4000.00"
+                    deposits: "0.00"
+                    rental: "0.00"
+                    other: "0.00"
+                  previousEmployer:
+                    employed: false
+                    salary: "0.00"
+                    pf: "0.00"
+                    pt: "0.00"
+                    tds: "0.00"
+                window:
+                  opensOn: "2026-04-01"
+                  closesOn: "2027-01-31"
+                  proofsDue: "2027-02-15"
+                editable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: saveMyTaxDeclaration
+      tags:
+        - Payroll
+      summary: Save my tax declaration
+      description: Saves the values as a draft (a submitted declaration goes back to draft until submitted again; runs keep using the last submission). Refused outside the window (409 window_closed). Previous-employer amounts need employed true (422).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own declaration.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: tax_declaration.saved
+      parameters:
+        - name: taxYear
+          in: query
+          required: false
+          description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxDeclarationValues"
+            example:
+              regime: old
+              section80C:
+                fixedDeposit: "0.00"
+                tuition: "0.00"
+                nsc: "0.00"
+                nss: "0.00"
+                postOffice: "0.00"
+                infraBonds: "0.00"
+                nscInterest: "0.00"
+                lifeInsurance: "25000.00"
+                elss: "50000.00"
+                nhb: "0.00"
+                homePrincipal: "0.00"
+                ppf: "50000.00"
+                pension80ccc: "0.00"
+              otherDeductions:
+                d80dd: "0.00"
+                d80ddb: "0.00"
+                d80e: "0.00"
+                d80g: "0.00"
+              rent:
+                monthly: "20000.00"
+                metro: true
+                landlordName: A. Landlord
+              homeLoan:
+                interest: "0.00"
+                lender: null
+              otherIncome:
+                savings: "4000.00"
+                deposits: "0.00"
+                rental: "0.00"
+                other: "0.00"
+              previousEmployer:
+                employed: false
+                salary: "0.00"
+                pf: "0.00"
+                pt: "0.00"
+                tds: "0.00"
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclaration"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                taxYear: 2026
+                status: draft
+                updatedAt: "2026-12-15T05:30:00Z"
+                submittedAt: null
+                values:
+                  regime: old
+                  section80C:
+                    fixedDeposit: "0.00"
+                    tuition: "0.00"
+                    nsc: "0.00"
+                    nss: "0.00"
+                    postOffice: "0.00"
+                    infraBonds: "0.00"
+                    nscInterest: "0.00"
+                    lifeInsurance: "25000.00"
+                    elss: "50000.00"
+                    nhb: "0.00"
+                    homePrincipal: "0.00"
+                    ppf: "50000.00"
+                    pension80ccc: "0.00"
+                  otherDeductions:
+                    d80dd: "0.00"
+                    d80ddb: "0.00"
+                    d80e: "0.00"
+                    d80g: "0.00"
+                  rent:
+                    monthly: "20000.00"
+                    metro: true
+                    landlordName: A. Landlord
+                  homeLoan:
+                    interest: "0.00"
+                    lender: null
+                  otherIncome:
+                    savings: "4000.00"
+                    deposits: "0.00"
+                    rental: "0.00"
+                    other: "0.00"
+                  previousEmployer:
+                    employed: false
+                    salary: "0.00"
+                    pf: "0.00"
+                    pt: "0.00"
+                    tds: "0.00"
+                window:
+                  opensOn: "2026-04-01"
+                  closesOn: "2027-01-31"
+                  proofsDue: "2027-02-15"
+                editable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/tax-declaration/submit:
+    post:
+      operationId: submitMyTaxDeclaration
+      tags:
+        - Payroll
+      summary: Submit my tax declaration
+      description: Submits the saved values; from then on payroll runs use them. Nothing saved is 409 not_saved; outside the window 409 window_closed.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own declaration.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: tax_declaration.submitted
+      parameters:
+        - name: taxYear
+          in: query
+          required: false
+          description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: Submitted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclaration"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                taxYear: 2026
+                status: submitted
+                updatedAt: "2026-12-15T05:30:00Z"
+                submittedAt: "2026-12-15T05:30:00Z"
+                values:
+                  regime: old
+                  section80C:
+                    fixedDeposit: "0.00"
+                    tuition: "0.00"
+                    nsc: "0.00"
+                    nss: "0.00"
+                    postOffice: "0.00"
+                    infraBonds: "0.00"
+                    nscInterest: "0.00"
+                    lifeInsurance: "25000.00"
+                    elss: "50000.00"
+                    nhb: "0.00"
+                    homePrincipal: "0.00"
+                    ppf: "50000.00"
+                    pension80ccc: "0.00"
+                  otherDeductions:
+                    d80dd: "0.00"
+                    d80ddb: "0.00"
+                    d80e: "0.00"
+                    d80g: "0.00"
+                  rent:
+                    monthly: "20000.00"
+                    metro: true
+                    landlordName: A. Landlord
+                  homeLoan:
+                    interest: "0.00"
+                    lender: null
+                  otherIncome:
+                    savings: "4000.00"
+                    deposits: "0.00"
+                    rental: "0.00"
+                    other: "0.00"
+                  previousEmployer:
+                    employed: false
+                    salary: "0.00"
+                    pf: "0.00"
+                    pt: "0.00"
+                    tds: "0.00"
+                window:
+                  opensOn: "2026-04-01"
+                  closesOn: "2027-01-31"
+                  proofsDue: "2027-02-15"
+                editable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/tax-declaration/estimate:
+    get:
+      operationId: getMyTaxEstimate
+      tags:
+        - Payroll
+      summary: My tax under each regime
+      description: The year's tax on the caller's salary in force (twelve months of it) and the saved declaration, under the old and the new regime, by the engine's provisional rates. An estimate, not the TDS of any month. No salary is 409 no_salary.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own declaration.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      parameters:
+        - name: taxYear
+          in: query
+          required: false
+          description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: The estimate.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxEstimate"
+              example:
+                taxYear: 2026
+                annualSalary: "1200000.00"
+                old:
+                  taxable: "580000.00"
+                  tax: "29120.00"
+                new:
+                  taxable: "1125000.00"
+                  tax: "0.00"
+                lower: new
+                section80C:
+                  declared: "125000.00"
+                  providentFund: "36000.00"
+                  used: "150000.00"
+                  limit: "150000.00"
+                hra:
+                  received: "300000.00"
+                  rentLessTenthOfBasic: "180000.00"
+                  shareOfBasic: "300000.00"
+                  exempt: "180000.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/tax-declarations:
+    get:
+      operationId: listTaxDeclarations
+      tags:
+        - Payroll
+      summary: Everyone's tax declarations
+      description: Everyone employed in the tax year with their declaration's status, regime and declared deductions, and the counts. Reading it is audited.
+      x-acube-authorization:
+        permission: payroll.salary.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.salary.manage and payroll.runs.manage also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: tax_declaration.viewed
+      parameters:
+        - name: taxYear
+          in: query
+          required: false
+          description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+          schema:
+            type: integer
+            minimum: 2000
+            maximum: 2100
+      responses:
+        "200":
+          description: The list.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclarationList"
+              example:
+                taxYear: 2026
+                window:
+                  opensOn: "2026-04-01"
+                  closesOn: "2027-01-31"
+                  proofsDue: "2027-02-15"
+                counts:
+                  employees: 1
+                  newRegime: 0
+                  oldRegime: 1
+                  submitted: 1
+                  draft: 0
+                  notStarted: 0
+                data:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    status: submitted
+                    regime: old
+                    declared: "125000.00"
+                    updatedAt: "2026-12-15T05:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/tax-declarations/{employeeId}:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taxYear
+        in: query
+        required: false
+        description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+        schema:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+    get:
+      operationId: getTaxDeclaration
+      tags:
+        - Payroll
+      summary: One person's tax declaration
+      description: As the employee sees it. Reading it is audited. Someone not employed in the tax year is 404.
+      x-acube-authorization:
+        permission: payroll.salary.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.salary.manage and payroll.runs.manage also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: tax_declaration.viewed
+      responses:
+        "200":
+          description: The declaration.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclaration"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                taxYear: 2026
+                status: submitted
+                updatedAt: "2026-12-15T05:30:00Z"
+                submittedAt: "2026-12-15T05:30:00Z"
+                values:
+                  regime: old
+                  section80C:
+                    fixedDeposit: "0.00"
+                    tuition: "0.00"
+                    nsc: "0.00"
+                    nss: "0.00"
+                    postOffice: "0.00"
+                    infraBonds: "0.00"
+                    nscInterest: "0.00"
+                    lifeInsurance: "25000.00"
+                    elss: "50000.00"
+                    nhb: "0.00"
+                    homePrincipal: "0.00"
+                    ppf: "50000.00"
+                    pension80ccc: "0.00"
+                  otherDeductions:
+                    d80dd: "0.00"
+                    d80ddb: "0.00"
+                    d80e: "0.00"
+                    d80g: "0.00"
+                  rent:
+                    monthly: "20000.00"
+                    metro: true
+                    landlordName: A. Landlord
+                  homeLoan:
+                    interest: "0.00"
+                    lender: null
+                  otherIncome:
+                    savings: "4000.00"
+                    deposits: "0.00"
+                    rental: "0.00"
+                    other: "0.00"
+                  previousEmployer:
+                    employed: false
+                    salary: "0.00"
+                    pf: "0.00"
+                    pt: "0.00"
+                    tds: "0.00"
+                window:
+                  opensOn: "2026-04-01"
+                  closesOn: "2027-01-31"
+                  proofsDue: "2027-02-15"
+                editable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: changeTaxDeclaration
+      tags:
+        - Payroll
+      summary: Change someone's tax declaration
+      description: Payroll corrects a declaration, with a reason kept beside it, at any time (no window). Never the caller's own (403). With submit, payroll runs use the change.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.salary.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Salary structures", HR V E a and payroll V C E A a). Never the caller's own salary.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: tax_declaration.changed_by_payroll
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxDeclarationChange"
+            example:
+              values:
+                regime: old
+                section80C:
+                  fixedDeposit: "0.00"
+                  tuition: "0.00"
+                  nsc: "0.00"
+                  nss: "0.00"
+                  postOffice: "0.00"
+                  infraBonds: "0.00"
+                  nscInterest: "0.00"
+                  lifeInsurance: "25000.00"
+                  elss: "50000.00"
+                  nhb: "0.00"
+                  homePrincipal: "0.00"
+                  ppf: "50000.00"
+                  pension80ccc: "0.00"
+                otherDeductions:
+                  d80dd: "0.00"
+                  d80ddb: "0.00"
+                  d80e: "0.00"
+                  d80g: "0.00"
+                rent:
+                  monthly: "20000.00"
+                  metro: true
+                  landlordName: A. Landlord
+                homeLoan:
+                  interest: "0.00"
+                  lender: null
+                otherIncome:
+                  savings: "4000.00"
+                  deposits: "0.00"
+                  rental: "0.00"
+                  other: "0.00"
+                previousEmployer:
+                  employed: false
+                  salary: "0.00"
+                  pf: "0.00"
+                  pt: "0.00"
+                  tds: "0.00"
+              submit: true
+              reason: Rent receipts show Rs 18,000 a month
+      responses:
+        "200":
+          description: Changed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclaration"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                taxYear: 2026
+                status: submitted
+                updatedAt: "2026-12-15T05:30:00Z"
+                submittedAt: "2026-12-15T05:30:00Z"
+                values:
+                  regime: old
+                  section80C:
+                    fixedDeposit: "0.00"
+                    tuition: "0.00"
+                    nsc: "0.00"
+                    nss: "0.00"
+                    postOffice: "0.00"
+                    infraBonds: "0.00"
+                    nscInterest: "0.00"
+                    lifeInsurance: "25000.00"
+                    elss: "50000.00"
+                    nhb: "0.00"
+                    homePrincipal: "0.00"
+                    ppf: "50000.00"
+                    pension80ccc: "0.00"
+                  otherDeductions:
+                    d80dd: "0.00"
+                    d80ddb: "0.00"
+                    d80e: "0.00"
+                    d80g: "0.00"
+                  rent:
+                    monthly: "20000.00"
+                    metro: true
+                    landlordName: A. Landlord
+                  homeLoan:
+                    interest: "0.00"
+                    lender: null
+                  otherIncome:
+                    savings: "4000.00"
+                    deposits: "0.00"
+                    rental: "0.00"
+                    other: "0.00"
+                  previousEmployer:
+                    employed: false
+                    salary: "0.00"
+                    pf: "0.00"
+                    pt: "0.00"
+                    tds: "0.00"
+                window:
+                  opensOn: "2026-04-01"
+                  closesOn: "2027-01-31"
+                  proofsDue: "2027-02-15"
+                editable: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/tax-declaration-windows/{taxYear}:
+    parameters:
+      - name: taxYear
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+    put:
+      operationId: setTaxDeclarationWindow
+      tags:
+        - Payroll
+      summary: Set the declaration window
+      description: When employees may change their declarations for the tax year, and when proofs are due. The days lie in the tax year (422), opening before closing, proofs on or after closing.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (matrix "Payroll settings", payroll V E a).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: tax_declaration_window.set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxDeclarationWindow"
+            example:
+              opensOn: "2026-04-01"
+              closesOn: "2027-01-31"
+              proofsDue: "2027-02-15"
+      responses:
+        "200":
+          description: Set.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxDeclarationWindow"
+              example:
+                opensOn: "2026-04-01"
+                closesOn: "2027-01-31"
+                proofsDue: "2027-02-15"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/employees:
     get:
       operationId: listPayrollEmployees
@@ -16822,6 +17590,371 @@ components:
           description: Months with pay, oldest first.
           items:
             $ref: "#/components/schemas/YearToDateMonth"
+    TaxDeclarationValues:
+      type: object
+      additionalProperties: false
+      description: What the employee declares. Section names follow the design; limits are the engine's provisional defaults (BR-TAX-001, BR-TAX-002 open).
+      required:
+        - regime
+        - section80C
+        - otherDeductions
+        - rent
+        - homeLoan
+        - otherIncome
+        - previousEmployer
+      properties:
+        regime:
+          $ref: "#/components/schemas/TaxRegime"
+        section80C:
+          type: object
+          additionalProperties: false
+          description: Section 80C items. Provident Fund is counted from payroll and is not declared.
+          required:
+            - fixedDeposit
+            - tuition
+            - nsc
+            - nss
+            - postOffice
+            - infraBonds
+            - nscInterest
+            - lifeInsurance
+            - elss
+            - nhb
+            - homePrincipal
+            - ppf
+            - pension80ccc
+          properties:
+            fixedDeposit:
+              $ref: "#/components/schemas/Rupees"
+            tuition:
+              $ref: "#/components/schemas/Rupees"
+            nsc:
+              $ref: "#/components/schemas/Rupees"
+            nss:
+              $ref: "#/components/schemas/Rupees"
+            postOffice:
+              $ref: "#/components/schemas/Rupees"
+            infraBonds:
+              $ref: "#/components/schemas/Rupees"
+            nscInterest:
+              $ref: "#/components/schemas/Rupees"
+            lifeInsurance:
+              $ref: "#/components/schemas/Rupees"
+            elss:
+              $ref: "#/components/schemas/Rupees"
+            nhb:
+              $ref: "#/components/schemas/Rupees"
+            homePrincipal:
+              $ref: "#/components/schemas/Rupees"
+            ppf:
+              $ref: "#/components/schemas/Rupees"
+            pension80ccc:
+              $ref: "#/components/schemas/Rupees"
+        otherDeductions:
+          type: object
+          additionalProperties: false
+          description: Stored and shown; not yet applied to TDS (KL-104).
+          required:
+            - d80dd
+            - d80ddb
+            - d80e
+            - d80g
+          properties:
+            d80dd:
+              $ref: "#/components/schemas/Rupees"
+            d80ddb:
+              $ref: "#/components/schemas/Rupees"
+            d80e:
+              $ref: "#/components/schemas/Rupees"
+            d80g:
+              $ref: "#/components/schemas/Rupees"
+        rent:
+          type: object
+          additionalProperties: false
+          required:
+            - monthly
+            - metro
+            - landlordName
+          properties:
+            monthly:
+              $ref: "#/components/schemas/Rupees"
+            metro:
+              type: boolean
+              description: "A metro city (Chennai, Mumbai, Delhi, Kolkata): 50% of Basic, otherwise 40%."
+            landlordName:
+              type:
+                - string
+                - "null"
+              minLength: 1
+              maxLength: 120
+        homeLoan:
+          type: object
+          additionalProperties: false
+          required:
+            - interest
+            - lender
+          properties:
+            interest:
+              $ref: "#/components/schemas/Rupees"
+            lender:
+              type:
+                - string
+                - "null"
+              minLength: 1
+              maxLength: 120
+        otherIncome:
+          type: object
+          additionalProperties: false
+          required:
+            - savings
+            - deposits
+            - rental
+            - other
+          properties:
+            savings:
+              $ref: "#/components/schemas/Rupees"
+            deposits:
+              $ref: "#/components/schemas/Rupees"
+            rental:
+              $ref: "#/components/schemas/Rupees"
+            other:
+              $ref: "#/components/schemas/Rupees"
+        previousEmployer:
+          type: object
+          additionalProperties: false
+          description: An earlier employer this tax year. All amounts zero unless employed is true (422).
+          required:
+            - employed
+            - salary
+            - pf
+            - pt
+            - tds
+          properties:
+            employed:
+              type: boolean
+            salary:
+              $ref: "#/components/schemas/Rupees"
+              description: Taxable salary paid by the earlier employer this tax year.
+            pf:
+              $ref: "#/components/schemas/Rupees"
+            pt:
+              $ref: "#/components/schemas/Rupees"
+            tds:
+              $ref: "#/components/schemas/Rupees"
+    TaxDeclarationWindow:
+      type: object
+      additionalProperties: false
+      required:
+        - opensOn
+        - closesOn
+        - proofsDue
+      properties:
+        opensOn:
+          type: string
+          format: date
+        closesOn:
+          type: string
+          format: date
+        proofsDue:
+          type: string
+          format: date
+    TaxDeclaration:
+      type: object
+      required:
+        - employee
+        - taxYear
+        - status
+        - updatedAt
+        - submittedAt
+        - values
+        - window
+        - editable
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        taxYear:
+          type: integer
+          description: The year the tax year starts (2026 is 2026-27).
+        status:
+          type: string
+          enum:
+            - not_started
+            - draft
+            - submitted
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        submittedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        values:
+          $ref: "#/components/schemas/TaxDeclarationValues"
+        window:
+          description: When employees may edit; null when no window is set (open).
+          oneOf:
+            - $ref: "#/components/schemas/TaxDeclarationWindow"
+            - type: "null"
+        editable:
+          type: boolean
+          description: Whether the employee may change it today.
+    TaxRegimeEstimate:
+      type: object
+      required:
+        - taxable
+        - tax
+      properties:
+        taxable:
+          $ref: "#/components/schemas/Rupees"
+        tax:
+          $ref: "#/components/schemas/Rupees"
+    TaxEstimate:
+      type: object
+      required:
+        - taxYear
+        - annualSalary
+        - old
+        - new
+        - lower
+        - section80C
+        - hra
+      properties:
+        taxYear:
+          type: integer
+        annualSalary:
+          $ref: "#/components/schemas/Rupees"
+        old:
+          $ref: "#/components/schemas/TaxRegimeEstimate"
+        new:
+          $ref: "#/components/schemas/TaxRegimeEstimate"
+        lower:
+          type: string
+          enum:
+            - old
+            - new
+            - same
+        section80C:
+          type: object
+          required:
+            - declared
+            - providentFund
+            - used
+            - limit
+          properties:
+            declared:
+              $ref: "#/components/schemas/Rupees"
+            providentFund:
+              $ref: "#/components/schemas/Rupees"
+            used:
+              $ref: "#/components/schemas/Rupees"
+            limit:
+              $ref: "#/components/schemas/Rupees"
+        hra:
+          type: object
+          description: The HRA exemption's three figures for the year; the least is exempt (old regime only).
+          required:
+            - received
+            - rentLessTenthOfBasic
+            - shareOfBasic
+            - exempt
+          properties:
+            received:
+              $ref: "#/components/schemas/Rupees"
+            rentLessTenthOfBasic:
+              $ref: "#/components/schemas/Rupees"
+            shareOfBasic:
+              $ref: "#/components/schemas/Rupees"
+            exempt:
+              $ref: "#/components/schemas/Rupees"
+    TaxDeclarationListItem:
+      type: object
+      required:
+        - employee
+        - status
+        - regime
+        - declared
+        - updatedAt
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        status:
+          type: string
+          enum:
+            - not_started
+            - draft
+            - submitted
+        regime:
+          oneOf:
+            - $ref: "#/components/schemas/TaxRegime"
+            - type: "null"
+        declared:
+          $ref: "#/components/schemas/Rupees"
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    TaxDeclarationList:
+      type: object
+      required:
+        - taxYear
+        - window
+        - counts
+        - data
+      properties:
+        taxYear:
+          type: integer
+        window:
+          oneOf:
+            - $ref: "#/components/schemas/TaxDeclarationWindow"
+            - type: "null"
+        counts:
+          type: object
+          required:
+            - employees
+            - newRegime
+            - oldRegime
+            - submitted
+            - draft
+            - notStarted
+          properties:
+            employees:
+              type: integer
+            newRegime:
+              type: integer
+            oldRegime:
+              type: integer
+            submitted:
+              type: integer
+            draft:
+              type: integer
+            notStarted:
+              type: integer
+        data:
+          type: array
+          description: Everyone employed in the tax year, by employee code.
+          items:
+            $ref: "#/components/schemas/TaxDeclarationListItem"
+    TaxDeclarationChange:
+      type: object
+      additionalProperties: false
+      required:
+        - values
+        - submit
+        - reason
+      properties:
+        values:
+          $ref: "#/components/schemas/TaxDeclarationValues"
+        submit:
+          type: boolean
+          description: Submit it too, so payroll runs use it.
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
     PayrollEmployee:
       type: object
       required:
@@ -17100,6 +18233,7 @@ components:
         - bank
         - tax_ids
         - earlier_pay
+        - declarations
         - settings
       x-enum-varnames:
         - InputPeople
@@ -19238,7 +20372,7 @@ x-acube-reserved-modules:
   - module: Filings, payroll reports, bank advice, journals and payslip PDFs (settings, components, structures, salary revisions, monthly runs and payslips are built on provisional rules under the owner's 2026-12-12 decision, IMP-078 to IMP-080)
     requirements: PAY-006; PAY-009 to PAY-013
     decision: BR-PAY-001; BR-PAY-002; BR-PAY-003
-  - module: Tax declarations and proofs
+  - module: Tax proofs (declarations are built on provisional limits, IMP-105)
     requirements: TAX
     decision: BR-TAX-001; BR-TAX-002
   - module: Loans and advances

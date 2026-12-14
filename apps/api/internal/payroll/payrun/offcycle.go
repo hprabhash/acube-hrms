@@ -84,7 +84,9 @@ func ComputeOffCycle(rules *statutory.Rules, period time.Time, s Settings, e Emp
 	if projection == 0 {
 		projection = e.YTD.Taxable
 	}
-	tax := func(gross Paise) (Paise, error) { return yearTax(rules, s, e, period, gross) }
+	// The tax on the payment is the difference between two computations on the same declaration
+	// (IMP-105), so the same deductions apply to both.
+	tax := func(gross Paise) (Paise, error) { return yearTax(rules, s, e, period, gross, 0, 0) }
 	before, err := tax(projection)
 	if err != nil {
 		return Line{}, err

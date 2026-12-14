@@ -1651,3 +1651,281 @@ report-ytd-employees:
               data:
                 - *people
       "422": *r422
+
+# Tax declarations (IMP-105, TAX-001, TAX-003). The employee declares for a tax year (taxYear
+# is the year it starts; the company's current one when absent); the latest submission is what
+# payroll runs use. Limits and the regime rules are provisional defaults (BR-TAX-001, BR-TAX-002).
+_declValues: &declValues
+  regime: old
+  section80C: { fixedDeposit: "0.00", tuition: "0.00", nsc: "0.00", nss: "0.00", postOffice: "0.00", infraBonds: "0.00", nscInterest: "0.00", lifeInsurance: "25000.00", elss: "50000.00", nhb: "0.00", homePrincipal: "0.00", ppf: "50000.00", pension80ccc: "0.00" }
+  otherDeductions: { d80dd: "0.00", d80ddb: "0.00", d80e: "0.00", d80g: "0.00" }
+  rent: { monthly: "20000.00", metro: true, landlordName: "A. Landlord" }
+  homeLoan: { interest: "0.00", lender: null }
+  otherIncome: { savings: "4000.00", deposits: "0.00", rental: "0.00", other: "0.00" }
+  previousEmployer: { employed: false, salary: "0.00", pf: "0.00", pt: "0.00", tds: "0.00" }
+_declaration: &declaration
+  employee: &declPerson { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
+  taxYear: 2026
+  status: submitted
+  updatedAt: "2026-12-15T05:30:00Z"
+  submittedAt: "2026-12-15T05:30:00Z"
+  values: *declValues
+  window: &declWindow { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" }
+  editable: true
+_taxYear: &taxYear
+  name: taxYear
+  in: query
+  required: false
+  description: The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.
+  schema:
+    type: integer
+    minimum: 2000
+    maximum: 2100
+_declOwn: &declOwn
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own declaration.
+_declRead: &declRead
+  permission: payroll.salary.view
+  scopes: [all]
+  resourceCheck: All-branch grants only. payroll.salary.manage and payroll.runs.manage also read.
+
+me-tax-declaration:
+  get:
+    operationId: getMyTaxDeclaration
+    tags: [Payroll]
+    summary: My tax declaration
+    description: The caller's declaration for the tax year (not_started with zero amounts when none is saved), the window and whether it can be changed today. Needs an employee record (409 no_employee_record).
+    x-acube-authorization: *declOwn
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - *taxYear
+    responses:
+      <<: *self
+      "200":
+        description: The declaration.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclaration"
+            example: *declaration
+      "409": *r409
+  put:
+    operationId: saveMyTaxDeclaration
+    tags: [Payroll]
+    summary: Save my tax declaration
+    description: >-
+      Saves the values as a draft (a submitted declaration goes back to draft until submitted
+      again; runs keep using the last submission). Refused outside the window (409
+      window_closed). Previous-employer amounts need employed true (422).
+    security: *unsafe
+    x-acube-authorization: *declOwn
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: tax_declaration.saved
+    parameters:
+      - *taxYear
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/TaxDeclarationValues"
+          example: *declValues
+    responses:
+      <<: *self
+      "200":
+        description: Saved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclaration"
+            example: { <<: *declaration, status: draft, submittedAt: null }
+      "409": *r409
+      "422": *r422
+
+me-tax-declaration-submit:
+  post:
+    operationId: submitMyTaxDeclaration
+    tags: [Payroll]
+    summary: Submit my tax declaration
+    description: Submits the saved values; from then on payroll runs use them. Nothing saved is 409 not_saved; outside the window 409 window_closed.
+    security: *unsafe
+    x-acube-authorization: *declOwn
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: tax_declaration.submitted
+    parameters:
+      - *taxYear
+    responses:
+      <<: *self
+      "200":
+        description: Submitted.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclaration"
+            example: *declaration
+      "409": *r409
+
+me-tax-estimate:
+  get:
+    operationId: getMyTaxEstimate
+    tags: [Payroll]
+    summary: My tax under each regime
+    description: >-
+      The year's tax on the caller's salary in force (twelve months of it) and the saved
+      declaration, under the old and the new regime, by the engine's provisional rates. An
+      estimate, not the TDS of any month. No salary is 409 no_salary.
+    x-acube-authorization: *declOwn
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - *taxYear
+    responses:
+      <<: *self
+      "200":
+        description: The estimate.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxEstimate"
+            example:
+              taxYear: 2026
+              annualSalary: "1200000.00"
+              old: { taxable: "580000.00", tax: "29120.00" }
+              new: { taxable: "1125000.00", tax: "0.00" }
+              lower: new
+              section80C: { declared: "125000.00", providentFund: "36000.00", used: "150000.00", limit: "150000.00" }
+              hra: { received: "300000.00", rentLessTenthOfBasic: "180000.00", shareOfBasic: "300000.00", exempt: "180000.00" }
+      "409": *r409
+
+tax-declarations:
+  get:
+    operationId: listTaxDeclarations
+    tags: [Payroll]
+    summary: Everyone's tax declarations
+    description: Everyone employed in the tax year with their declaration's status, regime and declared deductions, and the counts. Reading it is audited.
+    x-acube-authorization: *declRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: tax_declaration.viewed
+    parameters:
+      - *taxYear
+    responses:
+      <<: *guarded
+      "200":
+        description: The list.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclarationList"
+            example:
+              taxYear: 2026
+              window: *declWindow
+              counts: { employees: 1, newRegime: 0, oldRegime: 1, submitted: 1, draft: 0, notStarted: 0 }
+              data:
+                - { employee: *declPerson, status: submitted, regime: old, declared: "125000.00", updatedAt: "2026-12-15T05:30:00Z" }
+
+tax-declaration:
+  parameters:
+    - *employeeId
+    - *taxYear
+  get:
+    operationId: getTaxDeclaration
+    tags: [Payroll]
+    summary: One person's tax declaration
+    description: As the employee sees it. Reading it is audited. Someone not employed in the tax year is 404.
+    x-acube-authorization: *declRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: tax_declaration.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The declaration.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclaration"
+            example: *declaration
+      "404": *r404
+  put:
+    operationId: changeTaxDeclaration
+    tags: [Payroll]
+    summary: Change someone's tax declaration
+    description: >-
+      Payroll corrects a declaration, with a reason kept beside it, at any time (no window).
+      Never the caller's own (403). With submit, payroll runs use the change.
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: tax_declaration.changed_by_payroll
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/TaxDeclarationChange"
+          example: { values: *declValues, submit: true, reason: "Rent receipts show Rs 18,000 a month" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Changed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclaration"
+            example: *declaration
+      "404": *r404
+      "422": *r422
+
+tax-declaration-window:
+  parameters:
+    - name: taxYear
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 2000
+        maximum: 2100
+  put:
+    operationId: setTaxDeclarationWindow
+    tags: [Payroll]
+    summary: Set the declaration window
+    description: When employees may change their declarations for the tax year, and when proofs are due. The days lie in the tax year (422), opening before closing, proofs on or after closing.
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: tax_declaration_window.set
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/TaxDeclarationWindow"
+          example: *declWindow
+    responses:
+      <<: *guarded
+      "200":
+        description: Set.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/TaxDeclarationWindow"
+            example: *declWindow
+      "404": *r404
+      "422": *r422

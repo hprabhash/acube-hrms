@@ -1144,7 +1144,7 @@ PayrollInputCategory:
     An input a computation reads (IMP-101): the people in the run and their dates and gender, salary
     revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay
     already approved this tax year, and the payroll settings.
-  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, settings]
+  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, declarations, settings]
   x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputSettings]
 # ---- Payroll reports (IMP-102) ----
 ReportItem:
@@ -1341,3 +1341,207 @@ GratuityRow:
       $ref: "#/Rupees"
     payable:
       $ref: "#/Rupees"
+# Tax declarations (IMP-105, TAX-001, TAX-003). Amounts are for the tax year, but monthly rent.
+TaxDeclarationValues:
+  type: object
+  additionalProperties: false
+  description: What the employee declares. Section names follow the design; limits are the engine's provisional defaults (BR-TAX-001, BR-TAX-002 open).
+  required: [regime, section80C, otherDeductions, rent, homeLoan, otherIncome, previousEmployer]
+  properties:
+    regime:
+      $ref: "#/TaxRegime"
+    section80C:
+      type: object
+      additionalProperties: false
+      description: Section 80C items. Provident Fund is counted from payroll and is not declared.
+      required: [fixedDeposit, tuition, nsc, nss, postOffice, infraBonds, nscInterest, lifeInsurance, elss, nhb, homePrincipal, ppf, pension80ccc]
+      properties:
+        fixedDeposit: { $ref: "#/Rupees" }
+        tuition: { $ref: "#/Rupees" }
+        nsc: { $ref: "#/Rupees" }
+        nss: { $ref: "#/Rupees" }
+        postOffice: { $ref: "#/Rupees" }
+        infraBonds: { $ref: "#/Rupees" }
+        nscInterest: { $ref: "#/Rupees" }
+        lifeInsurance: { $ref: "#/Rupees" }
+        elss: { $ref: "#/Rupees" }
+        nhb: { $ref: "#/Rupees" }
+        homePrincipal: { $ref: "#/Rupees" }
+        ppf: { $ref: "#/Rupees" }
+        pension80ccc: { $ref: "#/Rupees" }
+    otherDeductions:
+      type: object
+      additionalProperties: false
+      description: Stored and shown; not yet applied to TDS (KL-104).
+      required: [d80dd, d80ddb, d80e, d80g]
+      properties:
+        d80dd: { $ref: "#/Rupees" }
+        d80ddb: { $ref: "#/Rupees" }
+        d80e: { $ref: "#/Rupees" }
+        d80g: { $ref: "#/Rupees" }
+    rent:
+      type: object
+      additionalProperties: false
+      required: [monthly, metro, landlordName]
+      properties:
+        monthly: { $ref: "#/Rupees" }
+        metro:
+          type: boolean
+          description: "A metro city (Chennai, Mumbai, Delhi, Kolkata): 50% of Basic, otherwise 40%."
+        landlordName:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 120
+    homeLoan:
+      type: object
+      additionalProperties: false
+      required: [interest, lender]
+      properties:
+        interest: { $ref: "#/Rupees" }
+        lender:
+          type: [string, "null"]
+          minLength: 1
+          maxLength: 120
+    otherIncome:
+      type: object
+      additionalProperties: false
+      required: [savings, deposits, rental, other]
+      properties:
+        savings: { $ref: "#/Rupees" }
+        deposits: { $ref: "#/Rupees" }
+        rental: { $ref: "#/Rupees" }
+        other: { $ref: "#/Rupees" }
+    previousEmployer:
+      type: object
+      additionalProperties: false
+      description: An earlier employer this tax year. All amounts zero unless employed is true (422).
+      required: [employed, salary, pf, pt, tds]
+      properties:
+        employed: { type: boolean }
+        salary:
+          $ref: "#/Rupees"
+          description: Taxable salary paid by the earlier employer this tax year.
+        pf: { $ref: "#/Rupees" }
+        pt: { $ref: "#/Rupees" }
+        tds: { $ref: "#/Rupees" }
+TaxDeclarationWindow:
+  type: object
+  additionalProperties: false
+  required: [opensOn, closesOn, proofsDue]
+  properties:
+    opensOn: { type: string, format: date }
+    closesOn: { type: string, format: date }
+    proofsDue: { type: string, format: date }
+TaxDeclaration:
+  type: object
+  required: [employee, taxYear, status, updatedAt, submittedAt, values, window, editable]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    taxYear:
+      type: integer
+      description: The year the tax year starts (2026 is 2026-27).
+    status:
+      type: string
+      enum: [not_started, draft, submitted]
+    updatedAt: { type: [string, "null"], format: date-time }
+    submittedAt: { type: [string, "null"], format: date-time }
+    values:
+      $ref: "#/TaxDeclarationValues"
+    window:
+      description: When employees may edit; null when no window is set (open).
+      oneOf:
+        - $ref: "#/TaxDeclarationWindow"
+        - type: "null"
+    editable:
+      type: boolean
+      description: Whether the employee may change it today.
+TaxRegimeEstimate:
+  type: object
+  required: [taxable, tax]
+  properties:
+    taxable: { $ref: "#/Rupees" }
+    tax: { $ref: "#/Rupees" }
+TaxEstimate:
+  type: object
+  required: [taxYear, annualSalary, old, new, lower, section80C, hra]
+  properties:
+    taxYear: { type: integer }
+    annualSalary:
+      $ref: "#/Rupees"
+    old: { $ref: "#/TaxRegimeEstimate" }
+    new: { $ref: "#/TaxRegimeEstimate" }
+    lower:
+      type: string
+      enum: [old, new, same]
+    section80C:
+      type: object
+      required: [declared, providentFund, used, limit]
+      properties:
+        declared: { $ref: "#/Rupees" }
+        providentFund: { $ref: "#/Rupees" }
+        used: { $ref: "#/Rupees" }
+        limit: { $ref: "#/Rupees" }
+    hra:
+      type: object
+      description: The HRA exemption's three figures for the year; the least is exempt (old regime only).
+      required: [received, rentLessTenthOfBasic, shareOfBasic, exempt]
+      properties:
+        received: { $ref: "#/Rupees" }
+        rentLessTenthOfBasic: { $ref: "#/Rupees" }
+        shareOfBasic: { $ref: "#/Rupees" }
+        exempt: { $ref: "#/Rupees" }
+TaxDeclarationChange:
+  type: object
+  additionalProperties: false
+  required: [values, submit, reason]
+  properties:
+    values:
+      $ref: "#/TaxDeclarationValues"
+    submit:
+      type: boolean
+      description: Submit it too, so payroll runs use it.
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 300
+TaxDeclarationListItem:
+  type: object
+  required: [employee, status, regime, declared, updatedAt]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    status:
+      type: string
+      enum: [not_started, draft, submitted]
+    regime:
+      oneOf:
+        - $ref: "#/TaxRegime"
+        - type: "null"
+    declared:
+      $ref: "#/Rupees"
+    updatedAt: { type: [string, "null"], format: date-time }
+TaxDeclarationList:
+  type: object
+  required: [taxYear, window, counts, data]
+  properties:
+    taxYear: { type: integer }
+    window:
+      oneOf:
+        - $ref: "#/TaxDeclarationWindow"
+        - type: "null"
+    counts:
+      type: object
+      required: [employees, newRegime, oldRegime, submitted, draft, notStarted]
+      properties:
+        employees: { type: integer }
+        newRegime: { type: integer }
+        oldRegime: { type: integer }
+        submitted: { type: integer }
+        draft: { type: integer }
+        notStarted: { type: integer }
+    data:
+      type: array
+      description: Everyone employed in the tax year, by employee code.
+      items:
+        $ref: "#/TaxDeclarationListItem"

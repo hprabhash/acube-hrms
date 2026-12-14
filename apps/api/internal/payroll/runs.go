@@ -1128,7 +1128,8 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	// What approved runs in the tax year paid before this month, and approved off-cycle runs of
 	// this month (IMP-092).
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
-		coalesce(sum(l.gross) FILTER (WHERE p.period >= $3), 0.00)::text
+		coalesce(sum(l.gross) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
+		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2)
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1
 		  AND (p.period < $2 OR (p.period = $2 AND p.kind = 'off_cycle'))
@@ -1138,8 +1139,9 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	}
 	for rows.Next() {
 		var emp openapi_types.UUID
-		var taxable, tds, half string
-		if err := rows.Scan(&emp, &taxable, &tds, &half); err != nil {
+		var taxable, tds, half, epf string
+		var paidMonths int64
+		if err := rows.Scan(&emp, &taxable, &tds, &half, &epf, &paidMonths); err != nil {
 			rows.Close()
 			return err
 		}
@@ -1147,10 +1149,12 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 		if e == nil {
 			continue
 		}
-		var errs [3]error
+		var errs [4]error
 		e.YTD.Taxable, errs[0] = paise(taxable)
 		e.YTD.TDS, errs[1] = paise(tds)
 		e.YTD.HalfGross, errs[2] = paise(half)
+		e.YTD.EPF, errs[3] = paise(epf)
+		e.YTD.Months = paidMonths
 		if err := errors.Join(errs[:]...); err != nil {
 			rows.Close()
 			return err
@@ -1469,6 +1473,10 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// IMP-105: the latest submitted tax declaration of the tax year.
+	if err := addDeclarations(ctx, tx, taxYearStart(period).Year(), people, order); err != nil {
 		return nil, err
 	}
 	// IMP-099: the professional-tax exemption class, where one is recorded.

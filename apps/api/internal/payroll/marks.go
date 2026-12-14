@@ -13,7 +13,11 @@ import (
 )
 
 // inputCategories in the order they are reported.
-var inputCategories = []string{"people", "salaries", "leave", "bank", "tax_ids", "earlier_pay", "settings"}
+var inputCategories = []string{"people", "salaries", "leave", "bank", "tax_ids", "earlier_pay", "declarations", "settings"}
+
+// emptyMark is the fingerprint of nothing (SHA-256 of the empty string): what a category added
+// later (declarations, IMP-105) stood at for a run computed before it existed.
+const emptyMark = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 
 // changedInputs lists the categories whose fingerprint differs, in report order; none when the
 // run was computed before fingerprints were kept, or when the caller may not be told.
@@ -23,7 +27,11 @@ func changedInputs(stored, now map[string]string) []string {
 		return out
 	}
 	for _, c := range inputCategories {
-		if stored[c] != now[c] {
+		s, ok := stored[c]
+		if !ok {
+			s = emptyMark
+		}
+		if s != now[c] {
 			out = append(out, c)
 		}
 	}

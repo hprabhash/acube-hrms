@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00045
+- **Schema version:** migration 00046
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 81 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 285 functions of schema `app`.
+- **Contents:** 85 tables in 11 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 289 functions of schema `app`.
 
 ## Conventions
 
@@ -3085,6 +3085,251 @@ Triggers:
 - `payroll_bank_advice_payments_check`: `AFTER INSERT ON public.payroll_bank_advice_payments FOR EACH ROW EXECUTE FUNCTION app.payroll_bank_payment_check()`
 - `payroll_bank_advice_payments_no_truncate`: `BEFORE TRUNCATE ON public.payroll_bank_advice_payments FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
+## Tax declarations
+
+### `tax_declaration_windows`
+
+When employees may edit their tax declarations for a tax year (IMP-105, TAX-003).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (closes_on, opens_on, proofs_due, tax_year, tenant_id), UPDATE (closes_on, opens_on, proofs_due); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default                 |
+| ------------ | -------------------------- | ---- | ----------------------- |
+| `id`         | `uuid`                     | no   | `uuidv7()`              |
+| `tenant_id`  | `uuid`                     | no   |                         |
+| `tax_year`   | `integer`                  | no   |                         |
+| `opens_on`   | `date`                     | no   |                         |
+| `closes_on`  | `date`                     | no   |                         |
+| `proofs_due` | `date`                     | no   |                         |
+| `updated_by` | `uuid`                     | no   | `app.current_user_id()` |
+| `updated_at` | `timestamp with time zone` | no   | `now()`                 |
+
+Constraints and indexes:
+
+- Primary key `tax_declaration_windows_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_declaration_windows_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `tax_declaration_windows_tenant_id_tax_year_key`: `UNIQUE (tenant_id, tax_year)`
+- Foreign key `tax_declaration_windows_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_declaration_windows_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `tax_declaration_windows_check`: `CHECK (((opens_on <= closes_on) AND (closes_on <= proofs_due)))`
+- Check `tax_declaration_windows_check1`: `CHECK (((opens_on >= make_date(tax_year, 4, 1)) AND (proofs_due <= make_date((tax_year + 1), 3, 31))))`
+- Check `tax_declaration_windows_tax_year_check`: `CHECK (((tax_year >= 2020) AND (tax_year <= 2100)))`
+
+Row-level security policies:
+
+- `tax_declaration_windows_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `tax_declaration_windows_write` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_declaration_windows_no_delete`: `BEFORE DELETE ON public.tax_declaration_windows FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_declaration_windows_write`: `BEFORE INSERT OR UPDATE ON public.tax_declaration_windows FOR EACH ROW EXECUTE FUNCTION app.tax_declaration_window_write()`
+
+### `tax_declarations`
+
+An employee's income-tax declaration for a tax year, the working copy (IMP-105, TAX-001); runs read tax_declaration_submissions.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (c80_elss, c80_fixed_deposit, c80_home_principal, c80_infra_bonds, c80_life_insurance, c80_nhb, c80_nsc, c80_nsc_interest, c80_nss, c80_pension_80ccc, c80_post_office, c80_ppf, c80_tuition, d80dd, d80ddb, d80e, d80g, employee_id, home_loan_interest, income_deposits, income_other, income_rental, income_savings, landlord_name, lender, previous_employer, previous_income, previous_pf, previous_pt, previous_tds, regime, rent_metro, rent_monthly, status, tax_year, tenant_id), UPDATE (c80_elss, c80_fixed_deposit, c80_home_principal, c80_infra_bonds, c80_life_insurance, c80_nhb, c80_nsc, c80_nsc_interest, c80_nss, c80_pension_80ccc, c80_post_office, c80_ppf, c80_tuition, d80dd, d80ddb, d80e, d80g, home_loan_interest, income_deposits, income_other, income_rental, income_savings, landlord_name, lender, previous_employer, previous_income, previous_pf, previous_pt, previous_tds, regime, rent_metro, rent_monthly, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default         |
+| -------------------- | -------------------------- | ---- | --------------- |
+| `id`                 | `uuid`                     | no   | `uuidv7()`      |
+| `tenant_id`          | `uuid`                     | no   |                 |
+| `employee_id`        | `uuid`                     | no   |                 |
+| `tax_year`           | `integer`                  | no   |                 |
+| `regime`             | `text`                     | no   | `'new'::text`   |
+| `status`             | `text`                     | no   | `'draft'::text` |
+| `c80_fixed_deposit`  | `app.tax_amount`           | no   | `0`             |
+| `c80_tuition`        | `app.tax_amount`           | no   | `0`             |
+| `c80_nsc`            | `app.tax_amount`           | no   | `0`             |
+| `c80_nss`            | `app.tax_amount`           | no   | `0`             |
+| `c80_post_office`    | `app.tax_amount`           | no   | `0`             |
+| `c80_infra_bonds`    | `app.tax_amount`           | no   | `0`             |
+| `c80_nsc_interest`   | `app.tax_amount`           | no   | `0`             |
+| `c80_life_insurance` | `app.tax_amount`           | no   | `0`             |
+| `c80_elss`           | `app.tax_amount`           | no   | `0`             |
+| `c80_nhb`            | `app.tax_amount`           | no   | `0`             |
+| `c80_home_principal` | `app.tax_amount`           | no   | `0`             |
+| `c80_ppf`            | `app.tax_amount`           | no   | `0`             |
+| `c80_pension_80ccc`  | `app.tax_amount`           | no   | `0`             |
+| `d80dd`              | `app.tax_amount`           | no   | `0`             |
+| `d80ddb`             | `app.tax_amount`           | no   | `0`             |
+| `d80e`               | `app.tax_amount`           | no   | `0`             |
+| `d80g`               | `app.tax_amount`           | no   | `0`             |
+| `rent_monthly`       | `app.tax_amount`           | no   | `0`             |
+| `rent_metro`         | `boolean`                  | no   | `false`         |
+| `landlord_name`      | `text`                     | yes  |                 |
+| `home_loan_interest` | `app.tax_amount`           | no   | `0`             |
+| `lender`             | `text`                     | yes  |                 |
+| `income_savings`     | `app.tax_amount`           | no   | `0`             |
+| `income_deposits`    | `app.tax_amount`           | no   | `0`             |
+| `income_rental`      | `app.tax_amount`           | no   | `0`             |
+| `income_other`       | `app.tax_amount`           | no   | `0`             |
+| `previous_employer`  | `boolean`                  | no   | `false`         |
+| `previous_income`    | `app.tax_amount`           | no   | `0`             |
+| `previous_pf`        | `app.tax_amount`           | no   | `0`             |
+| `previous_pt`        | `app.tax_amount`           | no   | `0`             |
+| `previous_tds`       | `app.tax_amount`           | no   | `0`             |
+| `updated_by`         | `uuid`                     | yes  |                 |
+| `updated_at`         | `timestamp with time zone` | no   | `now()`         |
+| `submitted_at`       | `timestamp with time zone` | yes  |                 |
+
+Constraints and indexes:
+
+- Primary key `tax_declarations_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_declarations_tenant_id_employee_id_tax_year_key`: `UNIQUE (tenant_id, employee_id, tax_year)`
+- Unique `tax_declarations_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_declarations_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_declarations_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_declarations_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `tax_declarations_check`: `CHECK ((previous_employer OR (((previous_income)::numeric = (0)::numeric) AND ((previous_pf)::numeric = (0)::numeric) AND ((previous_pt)::numeric = (0)::numeric) AND ((previous_tds)::numeric = (0)::numeric))))`
+- Check `tax_declarations_check1`: `CHECK (((status = 'submitted'::text) = (submitted_at IS NOT NULL)))`
+- Check `tax_declarations_landlord_name_check`: `CHECK (((length(btrim(landlord_name)) >= 1) AND (length(btrim(landlord_name)) <= 120)))`
+- Check `tax_declarations_lender_check`: `CHECK (((length(btrim(lender)) >= 1) AND (length(btrim(lender)) <= 120)))`
+- Check `tax_declarations_regime_check`: `CHECK ((regime = ANY (ARRAY['new'::text, 'old'::text])))`
+- Check `tax_declarations_status_check`: `CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text])))`
+- Check `tax_declarations_tax_year_check`: `CHECK (((tax_year >= 2020) AND (tax_year <= 2100)))`
+
+Row-level security policies:
+
+- `tax_declarations_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_is_employee(employee_id) OR (app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id))))`
+- `tax_declarations_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `tax_declarations_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR (app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_declarations_no_delete`: `BEFORE DELETE ON public.tax_declarations FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_declarations_no_truncate`: `BEFORE TRUNCATE ON public.tax_declarations FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `tax_declarations_snapshot`: `AFTER INSERT OR UPDATE ON public.tax_declarations FOR EACH ROW EXECUTE FUNCTION app.tax_declaration_snapshot()`
+- `tax_declarations_write`: `BEFORE INSERT OR UPDATE ON public.tax_declarations FOR EACH ROW EXECUTE FUNCTION app.tax_declaration_write()`
+
+### `tax_declaration_submissions`
+
+A copy of a tax declaration as submitted, append-only; payroll runs use the latest (IMP-105).
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default         |
+| -------------------- | -------------------------- | ---- | --------------- |
+| `id`                 | `uuid`                     | no   | `uuidv7()`      |
+| `tenant_id`          | `uuid`                     | no   |                 |
+| `employee_id`        | `uuid`                     | no   |                 |
+| `tax_year`           | `integer`                  | no   |                 |
+| `regime`             | `text`                     | no   | `'new'::text`   |
+| `status`             | `text`                     | no   | `'draft'::text` |
+| `c80_fixed_deposit`  | `app.tax_amount`           | no   | `0`             |
+| `c80_tuition`        | `app.tax_amount`           | no   | `0`             |
+| `c80_nsc`            | `app.tax_amount`           | no   | `0`             |
+| `c80_nss`            | `app.tax_amount`           | no   | `0`             |
+| `c80_post_office`    | `app.tax_amount`           | no   | `0`             |
+| `c80_infra_bonds`    | `app.tax_amount`           | no   | `0`             |
+| `c80_nsc_interest`   | `app.tax_amount`           | no   | `0`             |
+| `c80_life_insurance` | `app.tax_amount`           | no   | `0`             |
+| `c80_elss`           | `app.tax_amount`           | no   | `0`             |
+| `c80_nhb`            | `app.tax_amount`           | no   | `0`             |
+| `c80_home_principal` | `app.tax_amount`           | no   | `0`             |
+| `c80_ppf`            | `app.tax_amount`           | no   | `0`             |
+| `c80_pension_80ccc`  | `app.tax_amount`           | no   | `0`             |
+| `d80dd`              | `app.tax_amount`           | no   | `0`             |
+| `d80ddb`             | `app.tax_amount`           | no   | `0`             |
+| `d80e`               | `app.tax_amount`           | no   | `0`             |
+| `d80g`               | `app.tax_amount`           | no   | `0`             |
+| `rent_monthly`       | `app.tax_amount`           | no   | `0`             |
+| `rent_metro`         | `boolean`                  | no   | `false`         |
+| `landlord_name`      | `text`                     | yes  |                 |
+| `home_loan_interest` | `app.tax_amount`           | no   | `0`             |
+| `lender`             | `text`                     | yes  |                 |
+| `income_savings`     | `app.tax_amount`           | no   | `0`             |
+| `income_deposits`    | `app.tax_amount`           | no   | `0`             |
+| `income_rental`      | `app.tax_amount`           | no   | `0`             |
+| `income_other`       | `app.tax_amount`           | no   | `0`             |
+| `previous_employer`  | `boolean`                  | no   | `false`         |
+| `previous_income`    | `app.tax_amount`           | no   | `0`             |
+| `previous_pf`        | `app.tax_amount`           | no   | `0`             |
+| `previous_pt`        | `app.tax_amount`           | no   | `0`             |
+| `previous_tds`       | `app.tax_amount`           | no   | `0`             |
+| `updated_by`         | `uuid`                     | yes  |                 |
+| `updated_at`         | `timestamp with time zone` | no   | `now()`         |
+| `submitted_at`       | `timestamp with time zone` | no   |                 |
+| `declaration_id`     | `uuid`                     | no   |                 |
+| `submitted_by`       | `uuid`                     | yes  |                 |
+
+Constraints and indexes:
+
+- Primary key `tax_declaration_submissions_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_declaration_submissions_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_declaration_submissions_tenant_id_declaration_id_fkey`: `FOREIGN KEY (tenant_id, declaration_id) REFERENCES tax_declarations(tenant_id, id)`
+- Foreign key `tax_declaration_submissions_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_declaration_submissions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_declaration_submissions_tenant_id_submitted_by_fkey`: `FOREIGN KEY (tenant_id, submitted_by) REFERENCES users(tenant_id, id)`
+- Check `tax_declarations_check`: `CHECK ((previous_employer OR (((previous_income)::numeric = (0)::numeric) AND ((previous_pf)::numeric = (0)::numeric) AND ((previous_pt)::numeric = (0)::numeric) AND ((previous_tds)::numeric = (0)::numeric))))`
+- Check `tax_declarations_check1`: `CHECK (((status = 'submitted'::text) = (submitted_at IS NOT NULL)))`
+- Check `tax_declarations_landlord_name_check`: `CHECK (((length(btrim(landlord_name)) >= 1) AND (length(btrim(landlord_name)) <= 120)))`
+- Check `tax_declarations_lender_check`: `CHECK (((length(btrim(lender)) >= 1) AND (length(btrim(lender)) <= 120)))`
+- Check `tax_declarations_regime_check`: `CHECK ((regime = ANY (ARRAY['new'::text, 'old'::text])))`
+- Check `tax_declarations_status_check`: `CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text])))`
+- Check `tax_declarations_tax_year_check`: `CHECK (((tax_year >= 2020) AND (tax_year <= 2100)))`
+- Index `tax_declaration_submissions_latest`: `btree (tenant_id, employee_id, tax_year, submitted_at DESC)`
+
+Row-level security policies:
+
+- `tax_declaration_submissions_insert` (restrictive, INSERT, to acube_app); with check `false`
+- `tax_declaration_submissions_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_declaration_submissions_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_declaration_submissions FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_declaration_submissions_no_truncate`: `BEFORE TRUNCATE ON public.tax_declaration_submissions FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `tax_declaration_changes`
+
+Payroll's reason for changing an employee's tax declaration (IMP-105, TAX-003); append-only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (employee_id, reason, tax_year, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default                 |
+| ------------- | -------------------------- | ---- | ----------------------- |
+| `id`          | `uuid`                     | no   | `uuidv7()`              |
+| `tenant_id`   | `uuid`                     | no   |                         |
+| `employee_id` | `uuid`                     | no   |                         |
+| `tax_year`    | `integer`                  | no   |                         |
+| `reason`      | `text`                     | no   |                         |
+| `created_by`  | `uuid`                     | no   | `app.current_user_id()` |
+| `created_at`  | `timestamp with time zone` | no   | `now()`                 |
+
+Constraints and indexes:
+
+- Primary key `tax_declaration_changes_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_declaration_changes_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_declaration_changes_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `tax_declaration_changes_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_declaration_changes_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `tax_declaration_changes_reason_check`: `CHECK (((length(btrim(reason)) >= 3) AND (length(btrim(reason)) <= 300)))`
+- Check `tax_declaration_changes_tax_year_check`: `CHECK (((tax_year >= 2020) AND (tax_year <= 2100)))`
+- Index `tax_declaration_changes_by_year`: `btree (tenant_id, employee_id, tax_year)`
+
+Row-level security policies:
+
+- `tax_declaration_changes_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_all_scope('payroll.salary.manage'::text) AND (NOT app.bound_user_is_employee(employee_id)))`
+- `tax_declaration_changes_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_declaration_changes_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_declaration_changes FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_declaration_changes_no_truncate`: `BEFORE TRUNCATE ON public.tax_declaration_changes FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Approvals and projects
 
 ### `approval_requests`
@@ -3570,6 +3815,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bound_user_is_employee(p_employee uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_manages_employee(p_employee uuid)`                                                                                                                                                                                                                                                   | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_paid_in(p_run uuid)`                                                                                                                                                                                                                                                                 | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `bound_user_reads_declarations()`                                                                                                                                                                                                                                                                | `boolean`                                                                                                                                                                                                                           | invoker  | acube_app, acube_owner      |             |
 | `bump_credential_epoch(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                              | `bigint`                                                                                                                                                                                                                            | definer  | acube_owner                 |             |
 | `bump_permission_version_del()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `bump_permission_version_ins()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
@@ -3754,6 +4000,9 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `start_containment(p_operation text, p_target uuid, p_action text)`                                                                                                                                                                                                                              | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_owner                 |             |
 | `structure_manage_all()`                                                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `suspend_company(p_tenant uuid, p_admin uuid, p_details jsonb)`                                                                                                                                                                                                                                  | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
+| `tax_declaration_snapshot()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `tax_declaration_window_write()`                                                                                                                                                                                                                                                                 | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `tax_declaration_write()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `token_hash(p_token text)`                                                                                                                                                                                                                                                                       | `bytea`                                                                                                                                                                                                                             | definer  | acube_owner                 |             |
 | `use_clearance_token(a clearance_attempts, p_kind text, p_token text)`                                                                                                                                                                                                                           | `email_verification_tokens`                                                                                                                                                                                                         | definer  | acube_owner                 |             |
 | `user_assignment_covers(p_tenant uuid, p_user uuid, p_all boolean, p_branches uuid[])`                                                                                                                                                                                                           | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |

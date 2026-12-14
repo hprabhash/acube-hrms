@@ -93,6 +93,22 @@ type YTD struct {
 	Taxable   Paise // taxable earnings
 	TDS       Paise
 	HalfGross Paise // gross in the current professional-tax half-year
+	EPF       Paise // employee provident fund deducted (IMP-105: counts towards 80C)
+	Months    int64 // earlier months of the tax year with a regular run (IMP-105: the HRA exemption's months)
+}
+
+// Declaration is the employee's latest submitted tax declaration for the tax year (IMP-105).
+// Amounts are for the year, but rent, which is monthly.
+type Declaration struct {
+	Regime           statutory.Regime
+	Section80C       Paise // the declared 80C items; Provident Fund is added from payroll
+	HomeLoanInterest Paise
+	RentMonthly      Paise
+	Metro            bool
+	OtherIncome      Paise
+	PreviousIncome   Paise // from an earlier employer this tax year
+	PreviousPF       Paise
+	PreviousTDS      Paise
 }
 
 // Employee is everything the month's computation needs about one person.
@@ -104,19 +120,20 @@ type Employee struct {
 	Salary []Pay // the revision in force on the last day employed in the period; nil if none
 	// Earlier revisions in force in the period before Salary, oldest first, and the date Salary
 	// took effect; the month is paid in parts (IMP-094). Without them Salary pays the month.
-	Earlier    []Revision
-	SalaryFrom time.Time
-	LOPTenths  int64      // loss-of-pay days, in tenths of a day, LOPDays included
-	LOPDays    []DatedLOP // the dated part of LOPTenths: unpaid leave (IMP-095)
-	Variable   []Pay      // one-time pay for the month
-	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093)
-	Held       bool
-	HasBank    bool
-	NoPAN      bool              // no valid PAN on file (missing or inoperative), IMP-096
-	PANLast5   string            // the operative PAN's last five characters, kept on the line; the engine does not read it
-	Female     bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
-	PTClass    statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
-	YTD        YTD
+	Earlier     []Revision
+	SalaryFrom  time.Time
+	LOPTenths   int64      // loss-of-pay days, in tenths of a day, LOPDays included
+	LOPDays     []DatedLOP // the dated part of LOPTenths: unpaid leave (IMP-095)
+	Variable    []Pay      // one-time pay for the month
+	Arrears     []Arrear   // arrears for earlier months, paid this month (IMP-093)
+	Held        bool
+	HasBank     bool
+	NoPAN       bool              // no valid PAN on file (missing or inoperative), IMP-096
+	PANLast5    string            // the operative PAN's last five characters, kept on the line; the engine does not read it
+	Female      bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
+	PTClass     statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
+	Declaration *Declaration      // the latest submitted tax declaration, if any (IMP-105)
+	YTD         YTD
 }
 
 // Item is one earning or deduction on the payslip. Statutory deductions have no component.
@@ -340,11 +357,15 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 
 	future, left := projection(period, e.Exited)
 	l.ProjectedTaxable = e.YTD.Taxable + l.Taxable + regularTaxable*Paise(future)
-	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable)
+	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future)
 	if err != nil {
 		return Line{}, err
 	}
-	l.TDS = statutory.MonthlyTDS(tax, e.YTD.TDS, left)
+	deducted := e.YTD.TDS
+	if e.Declaration != nil {
+		deducted += e.Declaration.PreviousTDS
+	}
+	l.TDS = statutory.MonthlyTDS(tax, deducted, left)
 	statutoryItem("TDS", "Income tax (TDS)", l.TDS)
 
 	l.Deductions = deductions
@@ -359,10 +380,33 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 }
 
 // yearTax is the tax year's tax on the projected salary: at the rates in force, or for an
-// employee without a valid PAN by the no-PAN rule (IMP-096).
-func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross Paise) (Paise, error) {
-	r, err := rules.AnnualTax(statutory.TaxInput{Regime: s.Regime, GrossSalary: gross,
-		Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)})
+// employee without a valid PAN by the no-PAN rule (IMP-096). A submitted declaration chooses the
+// regime and adds other and earlier employers' income and, under the old regime, 80C (with
+// Provident Fund), home-loan interest and the HRA exemption (IMP-105).
+func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross, pfMonth Paise, future int64) (Paise, error) {
+	in := statutory.TaxInput{Regime: s.Regime, GrossSalary: gross, Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)}
+	if d := e.Declaration; d != nil {
+		in.Regime = d.Regime
+		in.GrossSalary += d.PreviousIncome
+		in.OtherIncome = d.OtherIncome
+		var hraMonthly, basicMonthly Paise
+		for _, p := range e.Salary {
+			switch {
+			case p.Code == HRACode:
+				hraMonthly += p.Amount
+			case p.Class == ClassWages:
+				basicMonthly += p.Amount
+			}
+		}
+		// The exemption covers the months the projection holds: earlier months paid, this one and the rest.
+		months := Paise(e.YTD.Months + 1 + future)
+		in.Deductions = statutory.Deductions{
+			Section80C:       d.Section80C + e.YTD.EPF + pfMonth*Paise(1+future) + d.PreviousPF,
+			HomeLoanInterest: d.HomeLoanInterest,
+			HRAExempt:        statutory.HRAExemption(hraMonthly*months, d.RentMonthly*months, basicMonthly*months, d.Metro),
+		}
+	}
+	r, err := rules.AnnualTax(in)
 	if err != nil || !e.NoPAN {
 		return r.Total, err
 	}
@@ -408,6 +452,9 @@ func projection(period time.Time, exited *time.Time) (future, left int64) {
 	}
 	return future, future + 1
 }
+
+// HRACode is the component code read as house rent allowance for the HRA exemption (IMP-105).
+const HRACode = "HRA"
 
 func age(born *time.Time, on time.Time) int {
 	if born == nil {

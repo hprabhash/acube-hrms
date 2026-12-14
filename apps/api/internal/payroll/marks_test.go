@@ -31,6 +31,11 @@ func TestChangedInputs(t *testing.T) {
 		{"a category gone", func() map[string]string { m := marks(nil); delete(m, "leave"); return m }(), []string{"leave"}, base},
 		{"computed before fingerprints", marks(map[string]string{"bank": "y"}), []string{}, nil},
 		{"not to be told", nil, []string{}, base},
+		// IMP-105: a run computed before declarations were fingerprinted read none.
+		{"declarations added later, none yet", marks(map[string]string{"declarations": emptyMark}), []string{},
+			func() map[string]string { m := marks(nil); delete(m, "declarations"); return m }()},
+		{"declarations added later, one submitted", marks(map[string]string{"declarations": "y"}), []string{"declarations"},
+			func() map[string]string { m := marks(nil); delete(m, "declarations"); return m }()},
 	} {
 		if got := changedInputs(c.store, c.now); !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
