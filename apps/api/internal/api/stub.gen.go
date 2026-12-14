@@ -356,6 +356,14 @@ func (Unserved) ListMyBankAccounts(context.Context, ListMyBankAccountsRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyGratuity(context.Context, GetMyGratuityRequestObject) (GetMyGratuityResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) EstimateMyGratuity(context.Context, EstimateMyGratuityRequestObject) (EstimateMyGratuityResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyHolidays(context.Context, ListMyHolidaysRequestObject) (ListMyHolidaysResponseObject, error) {
 	return nil, ErrNotImplemented
 }

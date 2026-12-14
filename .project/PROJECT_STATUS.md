@@ -1,6 +1,6 @@
 # Project Status (master)
 
-Updated on 2026-12-14. Living record: rewritten at the end of each unit. **No production deployment, legal sign-off or statutory compliance is claimed.**
+Updated on 2026-12-15. Living record: rewritten at the end of each unit. **No production deployment, legal sign-off or statutory compliance is claimed.**
 
 ## Where things stand
 
@@ -8,10 +8,10 @@ Updated on 2026-12-14. Living record: rewritten at the end of each unit. **No pr
 | --- | --- |
 | Mode | Autonomous product completion under the owner's directives of 2026-12-11 and 2026-12-14. No phase gates; defaults are recorded, never silent |
 | Branch | `security/threat-model`, local commits only. Push, merge, deploy, real data and real payroll need separate explicit permission |
-| Last unit | IMP-109, loans and advances screens (`/loans`, `/payroll/loans`) and fictional demo loans |
-| Next unit | The employee gratuity panel and exit-date estimator on `/loans` (IMP-110), then the remaining modules (see `implementation/SESSION_HANDOFF.md`, section 4) |
-| Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, loss of pay from unpaid leave, PAN with TDS at the higher rate without one, professional tax for women, unlocking an approved run, salary register, journal, bank advice, payslips |
-| Not built | Tax declarations, loans and advances, reimbursements, exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, PAY-010 payroll reports; see `implementation/PRODUCT_COMPLETION_PLAN.md` |
+| Last unit | IMP-110, the employee gratuity panel and exit-date estimator on `/loans` (provisional BR-GRT-001 rule, an estimate only) |
+| Next unit | The remaining modules, starting with reimbursements (plan row 17; see `implementation/SESSION_HANDOFF.md`, section 4) |
+| Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, loss of pay from unpaid leave, PAN with TDS at the higher rate without one, professional tax for women, unlocking an approved run, salary register, journal, bank advice, payslips, payroll reports, gratuity liability and the employee gratuity estimate, tax declarations, loans and advances |
+| Not built | Reimbursements, exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, tax proofs; see `implementation/PRODUCT_COMPLETION_PLAN.md` |
 | Business rules | HR, attendance, leave, payroll and statutory rules are **provisional defaults** under the owner's directive, each a row in `BUSINESS_RULE_DECISIONS.md`, awaiting confirmation by the owner or a CA |
 
 ## Map of records

@@ -332,6 +332,12 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await ask.getByRole("button", { name: "Submit request" }).click();
   await expect(km.getByRole("status")).toContainText("Request submitted", { timeout: 15_000 });
   await expect(km.getByRole("table", { name: "Loan history" })).toContainText("Pending");
+  // Gratuity (IMP-110): Kavin's own, from the API, with an estimate for an exit date.
+  await expect(km.getByRole("region", { name: "Your gratuity" })).toContainText("Earned so far");
+  const est = km.getByRole("region", { name: "Estimate for an exit date" });
+  await est.getByLabel("Exit date").fill("2040-01-01");
+  await expect(est.getByText("Estimated gratuity")).toBeVisible({ timeout: 15_000 });
+  await expect(est.getByText(/15 ÷ 26 × ₹[\d,]+ wages × \d+ years/)).toBeVisible();
   await pay.goto("/payroll/loans");
   await main.getByRole("button", { name: /^Approve loan for Kavin/ }).click({ timeout: 15_000 });
   await expect(main.getByRole("status")).toContainText("Loan approved", { timeout: 15_000 });

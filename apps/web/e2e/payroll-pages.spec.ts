@@ -165,6 +165,7 @@ test("loans and advances", async ({ page }, info) => {
   const main = page.getByRole("main");
   await expect(main.getByRole("table", { name: "Loan history" })).toBeVisible({ timeout: 15_000 });
   await expect(main.getByRole("region", { name: "Plan a loan" }).getByText("₹10,000")).toBeVisible();
+  await expect(main.getByRole("region", { name: "Estimate for an exit date" }).getByText("Estimated gratuity")).toBeVisible();
   if (info.project.name.startsWith("desktop"))
     await expect(page.getByRole("navigation").getByRole("link", { name: "Loans & gratuity" })).toBeVisible();
   await expectClean(page);

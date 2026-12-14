@@ -1487,6 +1487,46 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/gratuity": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My gratuity so far
+         * @description The caller's gratuity on the company's today: service, the years counted (a part year over six months counts as a year), wages under the Code (excluded pay above half added back), what has accrued and what is payable on resignation after the minimum service, the day it becomes payable, and a projection on the same wages. Without a salary in force the amounts are zero and wages null. 409 no_employee_record without an employee record.
+         */
+        readonly get: operations["getMyGratuity"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/gratuity/estimate": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Estimate gratuity for an exit date
+         * @description Gratuity if the caller left on exitDate on monthly wages (default the caller's wages in force), permanent or fixed-term (one year's minimum service instead of the permanent minimum). 422 /exitDate when it is not after joining; 422 /wages when not more than zero.
+         */
+        readonly get: operations["estimateMyGratuity"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/holidays": {
         readonly parameters: {
             readonly query?: never;
@@ -4631,6 +4671,22 @@ export type components = {
          * @enum {string}
          */
         readonly Gender: "female" | "male" | "other";
+        readonly GratuityEstimate: {
+            readonly capped: boolean;
+            readonly eligible: boolean;
+            /** Format: date */
+            readonly exitDate: string;
+            readonly fixedTerm: boolean;
+            readonly formula: components["schemas"]["Rupees"];
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly needYears: number;
+            readonly payable: components["schemas"]["Rupees"];
+            readonly serviceMonths: number;
+            readonly serviceYears: number;
+            readonly wages: components["schemas"]["Rupees"];
+            readonly yearsCounted: number;
+        };
         readonly GratuityReport: {
             /** Format: date */
             readonly asOf: string;
@@ -5055,6 +5111,41 @@ export type components = {
         };
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
+        };
+        /** @description The caller's gratuity (IMP-110); a provisional default (BR-GRT-001 open), not a payout statement. */
+        readonly MyGratuity: {
+            readonly accrued: components["schemas"]["Rupees"];
+            /** Format: date */
+            readonly asOf: string;
+            readonly eligible: boolean;
+            /**
+             * Format: date
+             * @description Joining date plus the minimum service.
+             */
+            readonly eligibleFrom: string;
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly payable: components["schemas"]["Rupees"];
+            readonly perYear: components["schemas"]["Rupees"];
+            /** @description Payable after one, three and five more counted years, on the same wages. */
+            readonly projection: readonly {
+                readonly payable: components["schemas"]["Rupees"];
+                readonly years: number;
+            }[];
+            readonly rule: {
+                readonly ceiling: components["schemas"]["Rupees"];
+                /** Format: date */
+                readonly effectiveFrom: string;
+                readonly fixedTermMinYears: number;
+                readonly minYears: number;
+                readonly source: string;
+                readonly tag: string;
+            };
+            readonly serviceMonths: number;
+            readonly serviceYears: number;
+            /** @description Monthly wages under the Code from the salary in force; null without one. */
+            readonly wages: string | null;
+            readonly yearsCounted: number;
         };
         readonly MyLoans: {
             readonly advance: components["schemas"]["LoanProduct"];
@@ -11393,6 +11484,114 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyGratuity: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Gratuity so far. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "asOf": "2026-12-15",
+                     *       "rule": {
+                     *         "effectiveFrom": "2025-11-21",
+                     *         "source": "Code on Social Security 2020 s.53",
+                     *         "tag": "secondary",
+                     *         "minYears": 5,
+                     *         "fixedTermMinYears": 1,
+                     *         "ceiling": "2000000.00"
+                     *       },
+                     *       "joiningDate": "2021-07-12",
+                     *       "serviceYears": 5,
+                     *       "serviceMonths": 5,
+                     *       "wages": "71250.00",
+                     *       "yearsCounted": 5,
+                     *       "accrued": "205529.00",
+                     *       "payable": "205529.00",
+                     *       "eligible": true,
+                     *       "eligibleFrom": "2026-07-12",
+                     *       "perYear": "41106.00",
+                     *       "projection": [
+                     *         {
+                     *           "years": 6,
+                     *           "payable": "246635.00"
+                     *         },
+                     *         {
+                     *           "years": 8,
+                     *           "payable": "328846.00"
+                     *         },
+                     *         {
+                     *           "years": 10,
+                     *           "payable": "411058.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyGratuity"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly estimateMyGratuity: {
+        readonly parameters: {
+            readonly query: {
+                readonly exitDate: string;
+                readonly fixedTerm?: boolean;
+                readonly wages?: components["schemas"]["Rupees"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The estimate. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exitDate": "2026-12-01",
+                     *       "joiningDate": "2021-07-12",
+                     *       "fixedTerm": false,
+                     *       "wages": "71250.00",
+                     *       "serviceYears": 5,
+                     *       "serviceMonths": 4,
+                     *       "yearsCounted": 5,
+                     *       "needYears": 5,
+                     *       "eligible": true,
+                     *       "formula": "205529.00",
+                     *       "payable": "205529.00",
+                     *       "capped": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GratuityEstimate"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

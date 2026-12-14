@@ -352,3 +352,96 @@ payroll-loan-settle:
       "404": *r404
       "409": *r409
       "422": *r422
+
+# Gratuity for the employee (IMP-110; Loans.dc.html "Your gratuity", "Estimate for an exit date"):
+# the engine of payroll's liability report (IMP-103) on the caller's salary in force. A provisional
+# default (BR-GRT-001 open); an estimate, not a payout statement.
+me-gratuity:
+  get:
+    operationId: getMyGratuity
+    tags: [Payroll]
+    summary: My gratuity so far
+    description: >-
+      The caller's gratuity on the company's today: service, the years counted (a part year over six
+      months counts as a year), wages under the Code (excluded pay above half added back), what has
+      accrued and what is payable on resignation after the minimum service, the day it becomes
+      payable, and a projection on the same wages. Without a salary in force the amounts are zero
+      and wages null. 409 no_employee_record without an employee record.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the caller's own employee record.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Gratuity so far.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/MyGratuity"
+            example:
+              asOf: "2026-12-15"
+              rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53", tag: secondary, minYears: 5, fixedTermMinYears: 1, ceiling: "2000000.00" }
+              joiningDate: "2021-07-12"
+              serviceYears: 5
+              serviceMonths: 5
+              wages: "71250.00"
+              yearsCounted: 5
+              accrued: "205529.00"
+              payable: "205529.00"
+              eligible: true
+              eligibleFrom: "2026-07-12"
+              perYear: "41106.00"
+              projection: [{ years: 6, payable: "246635.00" }, { years: 8, payable: "328846.00" }, { years: 10, payable: "411058.00" }]
+      "409": *r409
+me-gratuity-estimate:
+  get:
+    operationId: estimateMyGratuity
+    tags: [Payroll]
+    summary: Estimate gratuity for an exit date
+    description: >-
+      Gratuity if the caller left on exitDate on monthly wages (default the caller's wages in
+      force), permanent or fixed-term (one year's minimum service instead of the permanent minimum).
+      422 /exitDate when it is not after joining; 422 /wages when not more than zero.
+    x-acube-authorization:
+      permission: self
+      scopes: [own]
+      resourceCheck: Only the caller's own employee record.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - name: exitDate
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: wages
+        in: query
+        required: false
+        schema:
+          $ref: "../components/payroll.yaml#/Rupees"
+      - name: fixedTerm
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+    responses:
+      <<: *self
+      "200":
+        description: The estimate.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/GratuityEstimate"
+            example: { exitDate: "2026-12-01", joiningDate: "2021-07-12", fixedTerm: false, wages: "71250.00", serviceYears: 5, serviceMonths: 4,
+              yearsCounted: 5, needYears: 5, eligible: true, formula: "205529.00", payable: "205529.00", capped: false }
+      "409": *r409
+      "422": *r422

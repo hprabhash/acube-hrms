@@ -12,8 +12,10 @@ import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { Kpi, Kpis } from "./payroll-reports";
-import { cancelLoan, myLoans, quoteLoan, requestLoan, type Loan, type LoanKind } from "./payroll-client";
+import { cancelLoan, myGratuity, myLoans, quoteLoan, requestLoan, type Loan, type LoanKind } from "./payroll-client";
+import { GratuityEstimator, GratuityPanel, serviceWords, type MyGratuity } from "./gratuity";
 import { money, monthName, paise, rupees, shortMonth } from "./payroll-logic";
+import { Chip, Panel, Row, Segmented } from "./loan-parts";
 
 type Mine = Schemas["MyLoans"];
 type Rule = Schemas["LoanRule"];
@@ -94,6 +96,20 @@ export function MyLoans({ api }: { api: ApiClient }) {
   const [form, setForm] = useState<Preset | null>(null);
   const [flash, setFlash] = useState<{ title: string; detail?: string } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
+  const [gratuity, setGratuity] = useState<{ kind: "loading" } | Result<MyGratuity>>({ kind: "loading" });
+
+  // Gratuity is read apart from the loans, so one failing leaves the other on screen (IMP-110).
+  useEffect(() => {
+    let live = true;
+    void myGratuity(api).then((r) => {
+      if (!live) return;
+      if (r.kind === "signed_out") goToSignIn();
+      else setGratuity(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api]);
 
   useEffect(() => {
     let live = true;
@@ -132,7 +148,7 @@ export function MyLoans({ api }: { api: ApiClient }) {
     <div className="flex min-w-0 flex-col gap-5">
       <PageHeader
         title="Loans & gratuity"
-        description="Salary advances and employee loans, recovered through payroll."
+        description="Salary advances and employee loans, with a gratuity estimate based on your service."
         actions={
           <button type="button" className={primaryClass} disabled={!any} onClick={() => setForm({ kind: defaultKind, months: DEFAULTS[defaultKind].months })}>
             <Plus aria-hidden="true" className="size-[15px]" />
@@ -151,7 +167,7 @@ export function MyLoans({ api }: { api: ApiClient }) {
           {problem}
         </p>
       )}
-      <Kpis label="Loans at a glance" className="md:grid-cols-3">
+      <Kpis label="Loans at a glance">
         <Kpi
           label="Advance you can take"
           value={d.netPay ? money(d.advance.limit) : "—"}
@@ -167,12 +183,25 @@ export function MyLoans({ api }: { api: ApiClient }) {
           value={money(rupees(outstanding))}
           detail={active.length ? `${active.length} being recovered through payroll` : "No loans being recovered"}
         />
+        <Kpi
+          label="Gratuity earned"
+          value={gratuity.kind === "ok" ? money(gratuity.data.accrued) : "—"}
+          detail={gratuity.kind === "ok" ? `${serviceWords(gratuity.data.serviceYears, gratuity.data.serviceMonths)} of service` : "Gratuity could not be read"}
+        />
       </Kpis>
 
-      <Borrow mine={d} activeCount={active.length} onRequest={(kind) => setForm({ kind, months: DEFAULTS[kind].months })} />
-      <Planner api={api} mine={d} onRequest={(p) => setForm(p)} />
-      <History loans={d.loans} onCancel={cancel} />
-      <GoodToKnow rule={d.rule} />
+      <div className="grid items-start gap-5 min-[1181px]:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col gap-5">
+          <Borrow mine={d} activeCount={active.length} onRequest={(kind) => setForm({ kind, months: DEFAULTS[kind].months })} />
+          <Planner api={api} mine={d} onRequest={(p) => setForm(p)} />
+          <History loans={d.loans} onCancel={cancel} />
+          <GoodToKnow rule={d.rule} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-5">
+          <GratuityPanel state={gratuity} />
+          {gratuity.kind === "ok" && <GratuityEstimator api={api} gratuity={gratuity.data} />}
+        </div>
+      </div>
 
       {form && (
         <RequestForm
@@ -192,37 +221,6 @@ export function MyLoans({ api }: { api: ApiClient }) {
 }
 
 // ---- Panels ----
-
-function Panel({ id, title, sub, side, children }: { id: string; title: string; sub?: ReactNode; side?: ReactNode; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className={cn(cardClass, "overflow-hidden shadow-xs")}>
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-ac-border px-[18px] py-3.5">
-        <div className="grid gap-0.5">
-          <h2 id={id} className="text-[15px] font-semibold text-ac-fg">
-            {title}
-          </h2>
-          {sub && <p className="text-[12.5px] text-ac-muted">{sub}</p>}
-        </div>
-        {side}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Chip({ tone, children }: { tone: "ok" | "warn" | "neu"; children: ReactNode }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold whitespace-nowrap",
-        tone === "ok" ? "bg-ac-success-soft text-ac-success" : tone === "warn" ? "bg-ac-warning-soft text-ac-warning" : "bg-ac-surface-2 text-ac-fg-2",
-      )}
-    >
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-      {children}
-    </span>
-  );
-}
 
 function Borrow({ mine, activeCount, onRequest }: { mine: Mine; activeCount: number; onRequest: (k: LoanKind) => void }) {
   const r = mine.rule;
@@ -331,28 +329,6 @@ function useQuote(api: ApiClient, kind: LoanKind, amount: number | null, months:
   }, [api, kind, amount, months, key]);
   const now = q && q.key === key ? q : null;
   return { quote: now?.quote ?? null, fail: now?.fail ?? null, retry: () => setAttempt((n) => n + 1) };
-}
-
-function Segmented<T extends string | number>({ label, value, options, onChange, className }: { label: string; value: T | null; options: [T, string][]; onChange: (v: T) => void; className?: string }) {
-  return (
-    <div role="radiogroup" aria-label={label} className={cn("grid gap-1 rounded-[10px] bg-ac-surface-2 p-1", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      {options.map(([v, text]) => (
-        <button
-          key={String(v)}
-          type="button"
-          role="radio"
-          aria-checked={value === v}
-          onClick={() => onChange(v)}
-          className={cn(
-            "h-8 rounded-lg px-2 text-[13px] font-medium text-ac-fg-2 outline-none hover:text-ac-fg focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-            value === v && "bg-ac-card font-semibold text-ac-fg shadow-xs",
-          )}
-        >
-          {text}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function maxFor(mine: Mine, kind: LoanKind) {
@@ -466,15 +442,6 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
         </div>
       </div>
     </Panel>
-  );
-}
-
-function Row({ k, v }: { k: string; v: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-ac-fg-2">{k}</dt>
-      <dd className="text-right font-semibold text-ac-fg tabular-nums">{v}</dd>
-    </div>
   );
 }
 

@@ -2808,6 +2808,28 @@ type FilePurpose string
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
 type Gender string
 
+// GratuityEstimate defines model for GratuityEstimate.
+type GratuityEstimate struct {
+	Capped    bool               `json:"capped"`
+	Eligible  bool               `json:"eligible"`
+	ExitDate  openapi_types.Date `json:"exitDate"`
+	FixedTerm bool               `json:"fixedTerm"`
+
+	// Formula Indian rupees as a decimal string, like "40000.00".
+	Formula     Rupees             `json:"formula"`
+	JoiningDate openapi_types.Date `json:"joiningDate"`
+	NeedYears   int                `json:"needYears"`
+
+	// Payable Indian rupees as a decimal string, like "40000.00".
+	Payable       Rupees `json:"payable"`
+	ServiceMonths int    `json:"serviceMonths"`
+	ServiceYears  int    `json:"serviceYears"`
+
+	// Wages Indian rupees as a decimal string, like "40000.00".
+	Wages        Rupees `json:"wages"`
+	YearsCounted int    `json:"yearsCounted"`
+}
+
 // GratuityReport defines model for GratuityReport.
 type GratuityReport struct {
 	AsOf openapi_types.Date `json:"asOf"`
@@ -3374,6 +3396,46 @@ type MyAsset struct {
 // MyAssetList defines model for MyAssetList.
 type MyAssetList struct {
 	Data []MyAsset `json:"data"`
+}
+
+// MyGratuity The caller's gratuity (IMP-110); a provisional default (BR-GRT-001 open), not a payout statement.
+type MyGratuity struct {
+	// Accrued Indian rupees as a decimal string, like "40000.00".
+	Accrued  Rupees             `json:"accrued"`
+	AsOf     openapi_types.Date `json:"asOf"`
+	Eligible bool               `json:"eligible"`
+
+	// EligibleFrom Joining date plus the minimum service.
+	EligibleFrom openapi_types.Date `json:"eligibleFrom"`
+	JoiningDate  openapi_types.Date `json:"joiningDate"`
+
+	// Payable Indian rupees as a decimal string, like "40000.00".
+	Payable Rupees `json:"payable"`
+
+	// PerYear Indian rupees as a decimal string, like "40000.00".
+	PerYear Rupees `json:"perYear"`
+
+	// Projection Payable after one, three and five more counted years, on the same wages.
+	Projection []struct {
+		// Payable Indian rupees as a decimal string, like "40000.00".
+		Payable Rupees `json:"payable"`
+		Years   int    `json:"years"`
+	} `json:"projection"`
+	Rule struct {
+		// Ceiling Indian rupees as a decimal string, like "40000.00".
+		Ceiling           Rupees             `json:"ceiling"`
+		EffectiveFrom     openapi_types.Date `json:"effectiveFrom"`
+		FixedTermMinYears int                `json:"fixedTermMinYears"`
+		MinYears          int                `json:"minYears"`
+		Source            string             `json:"source"`
+		Tag               string             `json:"tag"`
+	} `json:"rule"`
+	ServiceMonths int `json:"serviceMonths"`
+	ServiceYears  int `json:"serviceYears"`
+
+	// Wages Monthly wages under the Code from the salary in force; null without one.
+	Wages        *string `json:"wages"`
+	YearsCounted int     `json:"yearsCounted"`
 }
 
 // MyLoans defines model for MyLoans.
@@ -5798,6 +5860,13 @@ type PunchMyAttendanceParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// EstimateMyGratuityParams defines parameters for EstimateMyGratuity.
+type EstimateMyGratuityParams struct {
+	ExitDate  openapi_types.Date `form:"exitDate" json:"exitDate"`
+	Wages     *Rupees            `form:"wages,omitempty" json:"wages,omitempty"`
+	FixedTerm *bool              `form:"fixedTerm,omitempty" json:"fixedTerm,omitempty"`
+}
+
 // ListMyHolidaysParams defines parameters for ListMyHolidays.
 type ListMyHolidaysParams struct {
 	Year int `form:"year" json:"year"`
@@ -6778,6 +6847,12 @@ type ServerInterface interface {
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(w http.ResponseWriter, r *http.Request)
+	// GetMyGratuity My gratuity so far
+	// (GET /me/gratuity)
+	GetMyGratuity(w http.ResponseWriter, r *http.Request)
+	// EstimateMyGratuity Estimate gratuity for an exit date
+	// (GET /me/gratuity/estimate)
+	EstimateMyGratuity(w http.ResponseWriter, r *http.Request, params EstimateMyGratuityParams)
 	// ListMyHolidays My holidays
 	// (GET /me/holidays)
 	ListMyHolidays(w http.ResponseWriter, r *http.Request, params ListMyHolidaysParams)
@@ -7692,6 +7767,18 @@ func (_ Unimplemented) GetMyAttendanceToday(w http.ResponseWriter, r *http.Reque
 // ListMyBankAccounts My bank accounts (masked)
 // (GET /me/bank-accounts)
 func (_ Unimplemented) ListMyBankAccounts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyGratuity My gratuity so far
+// (GET /me/gratuity)
+func (_ Unimplemented) GetMyGratuity(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// EstimateMyGratuity Estimate gratuity for an exit date
+// (GET /me/gratuity/estimate)
+func (_ Unimplemented) EstimateMyGratuity(w http.ResponseWriter, r *http.Request, params EstimateMyGratuityParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11740,6 +11827,79 @@ func (siw *ServerInterfaceWrapper) ListMyBankAccounts(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyBankAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyGratuity operation middleware
+func (siw *ServerInterfaceWrapper) GetMyGratuity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyGratuity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EstimateMyGratuity operation middleware
+func (siw *ServerInterfaceWrapper) EstimateMyGratuity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EstimateMyGratuityParams
+
+	// ------------- Required query parameter "exitDate" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "exitDate", r.URL.Query(), &params.ExitDate, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "exitDate"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "exitDate", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "wages" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "wages", r.URL.Query(), &params.Wages, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "wages"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "wages", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "fixedTerm" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fixedTerm", r.URL.Query(), &params.FixedTerm, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fixedTerm"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fixedTerm", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EstimateMyGratuity(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16453,6 +16613,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/loans/{loanId}/cancel", wrapper.CancelMyLoan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/gratuity", wrapper.GetMyGratuity)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/gratuity/estimate", wrapper.EstimateMyGratuity)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/loans", wrapper.ListPayrollLoans)
@@ -34658,6 +34824,364 @@ type ListMyBankAccountsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListMyBankAccountsdefaultApplicationProblemPlusJSONResponse) VisitListMyBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGratuityRequestObject struct {
+}
+
+type GetMyGratuityResponseObject interface {
+	VisitGetMyGratuityResponse(w http.ResponseWriter) error
+}
+
+type GetMyGratuity200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyGratuity200JSONResponse struct {
+	Body    MyGratuity
+	Headers GetMyGratuity200ResponseHeaders
+}
+
+func (response GetMyGratuity200JSONResponse) VisitGetMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGratuity401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGratuity401ApplicationProblemPlusJSONResponse) VisitGetMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGratuity409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGratuity409ApplicationProblemPlusJSONResponse) VisitGetMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGratuity429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyGratuity429ApplicationProblemPlusJSONResponse) VisitGetMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyGratuitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyGratuitydefaultApplicationProblemPlusJSONResponse) VisitGetMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateMyGratuityRequestObject struct {
+	Params EstimateMyGratuityParams
+}
+
+type EstimateMyGratuityResponseObject interface {
+	VisitEstimateMyGratuityResponse(w http.ResponseWriter) error
+}
+
+type EstimateMyGratuity200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type EstimateMyGratuity200JSONResponse struct {
+	Body    GratuityEstimate
+	Headers EstimateMyGratuity200ResponseHeaders
+}
+
+func (response EstimateMyGratuity200JSONResponse) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateMyGratuity401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response EstimateMyGratuity401ApplicationProblemPlusJSONResponse) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateMyGratuity409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response EstimateMyGratuity409ApplicationProblemPlusJSONResponse) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateMyGratuity422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response EstimateMyGratuity422ApplicationProblemPlusJSONResponse) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateMyGratuity429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response EstimateMyGratuity429ApplicationProblemPlusJSONResponse) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateMyGratuitydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response EstimateMyGratuitydefaultApplicationProblemPlusJSONResponse) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -60618,6 +61142,12 @@ type StrictServerInterface interface {
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(ctx context.Context, request ListMyBankAccountsRequestObject) (ListMyBankAccountsResponseObject, error)
+	// GetMyGratuity My gratuity so far
+	// (GET /me/gratuity)
+	GetMyGratuity(ctx context.Context, request GetMyGratuityRequestObject) (GetMyGratuityResponseObject, error)
+	// EstimateMyGratuity Estimate gratuity for an exit date
+	// (GET /me/gratuity/estimate)
+	EstimateMyGratuity(ctx context.Context, request EstimateMyGratuityRequestObject) (EstimateMyGratuityResponseObject, error)
 	// ListMyHolidays My holidays
 	// (GET /me/holidays)
 	ListMyHolidays(ctx context.Context, request ListMyHolidaysRequestObject) (ListMyHolidaysResponseObject, error)
@@ -63573,6 +64103,56 @@ func (sh *strictHandler) ListMyBankAccounts(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMyBankAccountsResponseObject); ok {
 		if err := validResponse.VisitListMyBankAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyGratuity operation middleware
+func (sh *strictHandler) GetMyGratuity(w http.ResponseWriter, r *http.Request) {
+	var request GetMyGratuityRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyGratuity(ctx, request.(GetMyGratuityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyGratuity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyGratuityResponseObject); ok {
+		if err := validResponse.VisitGetMyGratuityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EstimateMyGratuity operation middleware
+func (sh *strictHandler) EstimateMyGratuity(w http.ResponseWriter, r *http.Request, params EstimateMyGratuityParams) {
+	var request EstimateMyGratuityRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EstimateMyGratuity(ctx, request.(EstimateMyGratuityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EstimateMyGratuity")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EstimateMyGratuityResponseObject); ok {
+		if err := validResponse.VisitEstimateMyGratuityResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

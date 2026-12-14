@@ -289,6 +289,10 @@ paths:
     $ref: paths/loans.yaml#/me-loan-quote
   /me/loans/{loanId}/cancel:
     $ref: paths/loans.yaml#/me-loan-cancel
+  /me/gratuity:
+    $ref: paths/loans.yaml#/me-gratuity
+  /me/gratuity/estimate:
+    $ref: paths/loans.yaml#/me-gratuity-estimate
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:

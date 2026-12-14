@@ -2625,3 +2625,66 @@ A read-only `codex exec` review made two findings. Both were assessed.
 2. **"Quote tests assert the request but not the displayed result" (low): partly agreed.**
    - **Not a defect.** The claimed mismatch of figures is not one: the test expects ₹3,280 and ₹1,03,280, which match its fake quote. The review appears to have misread the encoding.
    - **Agreed.** The test did not check that the display follows a new tenure. The fake now answers 24 months with ₹4,432, and the test asserts it.
+
+## IMP-110: The employee's gratuity panel and exit-date estimator (spec, 2026-12-15)
+
+This spec was written after the contract and the RED API test. Both followed the handoff's plan for IMP-110 in SESSION_HANDOFF, which served as the spec until this record.
+
+Source: `DESIGN_SPEC_LOANS.md`, sections "Your gratuity" and "Estimate for an exit date", and the fourth key figure. The rule is BR-GRT-001's provisional default in `statutory.Defaults` (open; not a payout statement).
+
+**API.**
+
+- `GET /me/gratuity` (own record only, not audited). It returns:
+  - the company's today and the rule;
+  - joining date, completed service and the years counted;
+  - Code wages from the salary in force, or null without one;
+  - accrued and payable, and whether payable;
+  - the day it becomes payable (joining plus the minimum years);
+  - one year's formula ("+₹x a year") and a projection after one, three and five more counted years on the same wages.
+- `GET /me/gratuity/estimate?exitDate&wages&fixedTerm`. It uses the caller's joining date, with wages defaulting to their own. It returns service, the years counted, the years needed (fixed-term 1, otherwise the minimum), eligibility, the formula, the payable amount and whether the ceiling applied.
+  - 422 `/exitDate` when the exit date is not after joining.
+  - 422 `/wages` when wages are not more than zero.
+- **Same engine as the liability report.** Both handlers use the engine of the liability report (IMP-103), so the two agree. The test checks this against the report.
+
+**Conflicts with the design (IMP-074).**
+
+- **Fixed-term service.** It counts whole years with a part above six months, as the engine does for everyone. The design's pro-rata years (y + m/12) are not the engine's rule.
+- **Settlement rule.** The recorded "4 years 240 days at settlement" default belongs to final settlement (KL-103), not this estimate.
+- **Joining date.** It is the employee's own and is not editable. The design's estimator lets anyone change it.
+
+**Screen (on `/loans`).**
+
+- **Key figure.** The fourth figure is "Gratuity earned": accrued, with the service.
+- **Layout.** A right column of 380px holds "Your gratuity" and "Estimate for an exit date". It moves below the loans column at 1180px or less.
+- **"Your gratuity".**
+  - **Header and chip.** "Earned so far, as of {day}"; the chip is "Eligible" or "From {month}".
+  - **Amount and formula.** The accrued amount and its formula.
+  - **Timeline.** Joined, eligible and the next counted year.
+  - **Projection bars.** Today, then the three projected points, with "+₹x a year".
+  - **No salary.** Without a salary it says the figures appear once payroll records one.
+- **The estimator.**
+  - **Inputs.** Permanent or Fixed-term, last drawn wages (default the employee's own), the joining date (read-only) and the exit date (default today).
+  - **The result.** It comes from the API: headline, amount, formula with "(capped)", service, counted years and eligible from. "Check the dates" shows on a 422 for the exit date.
+  - **"How gratuity is worked out".** It uses the rule's own words and says it is an estimate.
+- **Not built.** The nominee row (Form F needs document uploads and e-sign, which are not built; say so in the record).
+
+## IMP-110 as built (2026-12-15)
+
+- **API.** `apps/api/internal/payroll/gratuity_me.go`. It reads the caller's employee record (`leave.OwnEmployee`) and the salary in force on the company's today through the caller's own rows. The RLS of 00029 and 00030 already lets employees read their salary, so no migration was needed. Wages are Code wages (`statutory.CodeWages`, with `payrun.ExcludedShare`), as in the liability report. Neither read is audited: it is the caller's own figure, as with the payslip list.
+- **Contract.** Two operations, giving 219 in all; the schemas are `MyGratuity` and `GratuityEstimate`. A malformed exit date is a 422 field error, which is the API's convention for query values.
+- **Web.**
+  - **Files.** `features/payroll/gratuity.tsx` holds `GratuityPanel` and `GratuityEstimator`. The shared `Panel`, `Chip`, `Segmented` and `Row` moved from `loans.tsx` to `loan-parts.tsx`, with no change in behaviour.
+  - **Separate read.** Gratuity is read apart from the loans, so a failure shows an alert in its panel and leaves the loans on screen.
+  - **Milestones.** The labels sit in three even columns, and only the progress bar is proportional. In the first render, positioned labels overlapped at 71% and 86%.
+- **Tests.**
+  - `TestMyGratuity` checks the figures against the liability report on the same day, and the projection and estimates against the engine. Its cases: fixed-term after one year, the ceiling (capped), and the 422s.
+  - `loans.test.tsx` has four gratuity tests: the figures, not yet payable or no salary, the estimator with fixed-term and bad dates, and a failure that keeps the loans.
+  - The mock e2e loans test now checks the estimator. The real-API journey checks Kavin's panel and an estimate.
+
+## IMP-110 Codex review (2026-12-15)
+
+Read-only `codex exec` over the uncommitted change. One finding:
+
+1. **Medium: the projection's `payable` carried the accrued amount.** A projected point before the minimum service showed money that is not payable, and the test accepted either value. **Fixed:** the projection uses the engine's payable amount, and the test asserts it exactly, including zero before five years for Asha.
+
+Codex reported no tenant isolation, authorization, wage-basis, service-counting, eligibility, ceiling or time-zone defect.

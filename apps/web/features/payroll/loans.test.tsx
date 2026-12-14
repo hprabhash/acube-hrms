@@ -68,6 +68,40 @@ const quote = (q: URLSearchParams) => {
   };
 };
 
+const gratuity = (over: Record<string, unknown> = {}) => ({
+  asOf: "2026-12-15",
+  rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53", tag: "secondary", minYears: 5, fixedTermMinYears: 1, ceiling: "2000000.00" },
+  joiningDate: "2021-07-12",
+  serviceYears: 5,
+  serviceMonths: 5,
+  wages: "71250.00",
+  yearsCounted: 5,
+  accrued: "205529.00",
+  payable: "205529.00",
+  eligible: true,
+  eligibleFrom: "2026-07-12",
+  perYear: "41106.00",
+  projection: [
+    { years: 6, payable: "246635.00" },
+    { years: 8, payable: "328846.00" },
+    { years: 10, payable: "411058.00" },
+  ],
+  ...over,
+});
+const estimate = (q: URLSearchParams): [number, unknown] => {
+  const exitDate = q.get("exitDate")!;
+  if (exitDate <= "2021-07-12")
+    return [422, { type: "about:blank", title: "Invalid", status: 422, errors: [{ pointer: "/exitDate", code: "after_joining", detail: "After joining." }] }];
+  const fixed = q.get("fixedTerm") === "true";
+  return [
+    200,
+    {
+      exitDate, joiningDate: "2021-07-12", fixedTerm: fixed, wages: q.get("wages") ?? "71250.00", serviceYears: 5, serviceMonths: 4,
+      yearsCounted: 5, needYears: fixed ? 1 : 5, eligible: true, formula: fixed ? "999999.00" : "205529.00", payable: fixed ? "999999.00" : "205529.00", capped: false,
+    },
+  ];
+};
+
 function setup(
   body: Record<string, unknown> = mine(),
   over: (c: Call) => [number, unknown?] | undefined = () => undefined,
@@ -77,6 +111,8 @@ function setup(
     if (o) return o;
     if (c.url === "/me/loans" && c.method === "GET") return [200, body];
     if (c.url === "/me/loans/quote") return [200, quote(new URLSearchParams(c.search))];
+    if (c.url === "/me/gratuity") return [200, gratuity()];
+    if (c.url === "/me/gratuity/estimate") return estimate(new URLSearchParams(c.search));
     if (c.url === "/me/loans" && c.method === "POST") return [201, loan({ id: "l9", status: "pending", recovered: "0.00", outstanding: "0.00", recoveries: 0 })];
     if (c.url.endsWith("/cancel")) return [200, loan({ status: "cancelled" })];
     return [404];
@@ -253,5 +289,68 @@ describe("MyLoans", () => {
     await screen.findByRole("table", { name: "Loan history" });
     await waitFor(() => expect(screen.getAllByText("₹10,000").length).toBeGreaterThan(1));
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("MyLoans, gratuity", () => {
+  it("shows gratuity earned, its formula and the projection", async () => {
+    const f = setup();
+    render(<MyLoans api={f.api} />);
+    const kpis = await screen.findByRole("region", { name: "Loans at a glance" });
+    expect(await within(kpis).findByText("₹2,05,529")).toBeTruthy();
+    expect(within(kpis).getByText("5 years 5 months of service")).toBeTruthy();
+    const g = screen.getByRole("region", { name: "Your gratuity" });
+    expect(within(g).getByText("Earned so far, as of 15 Dec 2026")).toBeTruthy();
+    expect(within(g).getByText("Eligible")).toBeTruthy();
+    expect(within(g).getByText("15 ÷ 26 × ₹71,250 wages × 5 years")).toBeTruthy();
+    expect(within(g).getByText("+₹41,106 a year")).toBeTruthy();
+    const milestones = within(g).getByRole("list", { name: "Service milestones" });
+    expect(within(milestones).getByText("Jul 2021")).toBeTruthy();
+    expect(within(milestones).getByText("Jul 2026")).toBeTruthy();
+    const bars = within(g).getByRole("list", { name: "Gratuity if you stay" });
+    expect(within(bars).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(bars).getByText("10 yrs")).toBeTruthy();
+  });
+
+  it("says when gratuity is not yet payable, or there is no salary", async () => {
+    const f = setup(mine(), (c) =>
+      c.url === "/me/gratuity" ? [200, gratuity({ serviceYears: 0, serviceMonths: 11, yearsCounted: 1, eligible: false, payable: "0.00", accrued: "41106.00", eligibleFrom: "2031-01-05" })] : undefined,
+    );
+    const { unmount } = render(<MyLoans api={f.api} />);
+    const g = await screen.findByRole("region", { name: "Your gratuity" });
+    expect(await within(g).findByText("From Jan 2031")).toBeTruthy();
+    expect(within(g).getByText(/Payable after 5 years of service/)).toBeTruthy();
+    unmount();
+    render(<MyLoans api={setup(mine(), (c) => (c.url === "/me/gratuity" ? [200, gratuity({ wages: null, accrued: "0.00", payable: "0.00", perYear: "0.00" })] : undefined)).api} />);
+    expect(await screen.findByText(/once payroll records your salary/)).toBeTruthy();
+  });
+
+  it("estimates gratuity for an exit date", async () => {
+    const user = userEvent.setup();
+    const f = setup();
+    render(<MyLoans api={f.api} />);
+    const est = await screen.findByRole("region", { name: "Estimate for an exit date" });
+    await waitFor(() => expect(within(est).getByText("₹2,05,529")).toBeTruthy());
+    const first = new URLSearchParams(f.calls.find((c) => c.url === "/me/gratuity/estimate")!.search);
+    expect(Object.fromEntries(first)).toEqual({ exitDate: "2026-12-15", fixedTerm: "false", wages: "71250.00" });
+    expect(within(est).getByText("Estimated gratuity")).toBeTruthy();
+    expect(within(est).getByText("5 years 4 months")).toBeTruthy();
+
+    await user.click(within(est).getByRole("radio", { name: "Fixed-term" }));
+    await waitFor(() => expect(within(est).getByText("₹9,99,999")).toBeTruthy());
+    expect(new URLSearchParams(f.calls.filter((c) => c.url === "/me/gratuity/estimate").at(-1)!.search).get("fixedTerm")).toBe("true");
+
+    const exit = within(est).getByLabelText("Exit date");
+    await user.clear(exit);
+    await user.type(exit, "2020-01-01");
+    await waitFor(() => expect(within(est).getByText("Check the dates")).toBeTruthy());
+  });
+
+  it("keeps the loans when gratuity cannot be read", async () => {
+    const f = setup(mine(), (c) => (c.url === "/me/gratuity" ? [500] : undefined));
+    render(<MyLoans api={f.api} />);
+    const g = await screen.findByRole("region", { name: "Your gratuity" });
+    expect(await within(g).findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "What you can borrow" })).toBeTruthy();
   });
 });

@@ -8932,6 +8932,131 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/gratuity:
+    get:
+      operationId: getMyGratuity
+      tags:
+        - Payroll
+      summary: My gratuity so far
+      description: "The caller's gratuity on the company's today: service, the years counted (a part year over six months counts as a year), wages under the Code (excluded pay above half added back), what has accrued and what is payable on resignation after the minimum service, the day it becomes payable, and a projection on the same wages. Without a salary in force the amounts are zero and wages null. 409 no_employee_record without an employee record."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: Gratuity so far.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyGratuity"
+              example:
+                asOf: "2026-12-15"
+                rule:
+                  effectiveFrom: "2025-11-21"
+                  source: Code on Social Security 2020 s.53
+                  tag: secondary
+                  minYears: 5
+                  fixedTermMinYears: 1
+                  ceiling: "2000000.00"
+                joiningDate: "2021-07-12"
+                serviceYears: 5
+                serviceMonths: 5
+                wages: "71250.00"
+                yearsCounted: 5
+                accrued: "205529.00"
+                payable: "205529.00"
+                eligible: true
+                eligibleFrom: "2026-07-12"
+                perYear: "41106.00"
+                projection:
+                  - years: 6
+                    payable: "246635.00"
+                  - years: 8
+                    payable: "328846.00"
+                  - years: 10
+                    payable: "411058.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/gratuity/estimate:
+    get:
+      operationId: estimateMyGratuity
+      tags:
+        - Payroll
+      summary: Estimate gratuity for an exit date
+      description: Gratuity if the caller left on exitDate on monthly wages (default the caller's wages in force), permanent or fixed-term (one year's minimum service instead of the permanent minimum). 422 /exitDate when it is not after joining; 422 /wages when not more than zero.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      parameters:
+        - name: exitDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: wages
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/Rupees"
+        - name: fixedTerm
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: The estimate.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GratuityEstimate"
+              example:
+                exitDate: "2026-12-01"
+                joiningDate: "2021-07-12"
+                fixedTerm: false
+                wages: "71250.00"
+                serviceYears: 5
+                serviceMonths: 4
+                yearsCounted: 5
+                needYears: 5
+                eligible: true
+                formula: "205529.00"
+                payable: "205529.00"
+                capped: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/loans:
     get:
       operationId: listPayrollLoans
@@ -18949,6 +19074,132 @@ components:
           description: The first month recovered if approved this month (YYYY-MM).
         endPeriod:
           type: string
+    MyGratuity:
+      type: object
+      description: The caller's gratuity (IMP-110); a provisional default (BR-GRT-001 open), not a payout statement.
+      required:
+        - asOf
+        - rule
+        - joiningDate
+        - serviceYears
+        - serviceMonths
+        - wages
+        - yearsCounted
+        - accrued
+        - payable
+        - eligible
+        - eligibleFrom
+        - perYear
+        - projection
+      properties:
+        asOf:
+          type: string
+          format: date
+        rule:
+          type: object
+          required:
+            - effectiveFrom
+            - source
+            - tag
+            - minYears
+            - fixedTermMinYears
+            - ceiling
+          properties:
+            effectiveFrom:
+              type: string
+              format: date
+            source:
+              type: string
+            tag:
+              type: string
+            minYears:
+              type: integer
+            fixedTermMinYears:
+              type: integer
+            ceiling:
+              $ref: "#/components/schemas/Rupees"
+        joiningDate:
+          type: string
+          format: date
+        serviceYears:
+          type: integer
+        serviceMonths:
+          type: integer
+        wages:
+          description: Monthly wages under the Code from the salary in force; null without one.
+          type:
+            - string
+            - "null"
+          pattern: ^\d{1,10}(\.\d{1,2})?$
+        yearsCounted:
+          type: integer
+        accrued:
+          $ref: "#/components/schemas/Rupees"
+        payable:
+          $ref: "#/components/schemas/Rupees"
+        eligible:
+          type: boolean
+        eligibleFrom:
+          type: string
+          format: date
+          description: Joining date plus the minimum service.
+        perYear:
+          $ref: "#/components/schemas/Rupees"
+        projection:
+          type: array
+          description: Payable after one, three and five more counted years, on the same wages.
+          items:
+            type: object
+            required:
+              - years
+              - payable
+            properties:
+              years:
+                type: integer
+              payable:
+                $ref: "#/components/schemas/Rupees"
+    GratuityEstimate:
+      type: object
+      required:
+        - exitDate
+        - joiningDate
+        - fixedTerm
+        - wages
+        - serviceYears
+        - serviceMonths
+        - yearsCounted
+        - needYears
+        - eligible
+        - formula
+        - payable
+        - capped
+      properties:
+        exitDate:
+          type: string
+          format: date
+        joiningDate:
+          type: string
+          format: date
+        fixedTerm:
+          type: boolean
+        wages:
+          $ref: "#/components/schemas/Rupees"
+        serviceYears:
+          type: integer
+        serviceMonths:
+          type: integer
+        yearsCounted:
+          type: integer
+        needYears:
+          type: integer
+        eligible:
+          type: boolean
+        formula:
+          $ref: "#/components/schemas/Rupees"
+        payable:
+          $ref: "#/components/schemas/Rupees"
+        capped:
+          type: boolean
     PayrollLoan:
       type: object
       required:

@@ -1809,7 +1809,16 @@ Object.assign(LISTS, {
       LOAN({ id: id(1794), number: "LN-2025-031", status: "closed", recovered: "30000.00", recoveries: 3, startPeriod: "2025-04", endPeriod: "2025-06" }),
     ],
   },
-  "/api/v1/me/loans/quote": {
+  "/api/v1/me/gratuity": {
+    asOf: "2026-12-15", joiningDate: "2021-07-12", serviceYears: 5, serviceMonths: 5, wages: "71250.00", yearsCounted: 5,
+    rule: { effectiveFrom: "2025-11-21", source: "Code on Social Security 2020 s.53 (provisional)", tag: "secondary", minYears: 5, fixedTermMinYears: 1, ceiling: "2000000.00" },
+    accrued: "205529.00", payable: "205529.00", eligible: true, eligibleFrom: "2026-07-12", perYear: "41106.00",
+    projection: [{ years: 6, payable: "246635.00" }, { years: 8, payable: "328846.00" }, { years: 10, payable: "411058.00" }],
+  },
+  "/api/v1/me/gratuity/estimate": {
+    exitDate: "2026-12-15", joiningDate: "2021-07-12", fixedTerm: false, wages: "71250.00", serviceYears: 5, serviceMonths: 5,
+    yearsCounted: 5, needYears: 5, eligible: true, formula: "205529.00", payable: "205529.00", capped: false,
+  },  "/api/v1/me/loans/quote": {
     kind: "advance", principal: "30000.00", months: 3, annualRateBp: 0, instalment: "10000.00", interest: "0.00", totalRepayable: "30000.00",
     sharePct: 12, startPeriod: "2026-12", endPeriod: "2027-02",
   },

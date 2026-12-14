@@ -1284,3 +1284,17 @@ The recovery-guard assertions in `db/tests/73` were written with the review fix,
 | Mock e2e | `pnpm build`; `playwright test payroll-pages.spec shell.spec` | 78 passed, 12 skipped (existing size-specific skips); the loans test rerun after the review fix, 6 passed |
 | Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (Kavin requests an advance, payroll approves it) |
 | Review | read-only `codex exec` | two findings; see "IMP-109 Codex review" in IMPLEMENTATION_DECISIONS |
+
+## IMP-110: employee gratuity panel and exit-date estimator (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks passed, 219 operations |
+| RED, API | `go test -tags integration -run TestMyGratuity ./internal/payroll/` | failed as intended: 404 |
+| RED, screen | `vitest run features/payroll/loans.test.tsx` | 4 failed as intended (no gratuity panel) |
+| GREEN | the same two | passed (14 screen tests) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 45 packages ok; after the review fix, `./internal/payroll/...` rerun, ok |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 61 files, 624 tests passed; tsc clean; lint clean |
+| Mock e2e | `pnpm build`; `playwright test payroll-pages.spec -g "loans and advances"` | 6 passed (three sizes, both themes, axe) |
+| Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (Kavin's gratuity panel and an estimate) |
+| Review | read-only `codex exec` | one finding, fixed; see "IMP-110 Codex review" in IMPLEMENTATION_DECISIONS |

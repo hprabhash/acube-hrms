@@ -252,3 +252,6 @@ export const rejectLoan = (api: ApiClient, loanId: string, reason: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/reject", { ...loanPath(loanId), body: { reason } }));
 export const settleLoan = (api: ApiClient, loanId: string, reason: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/settle", { ...loanPath(loanId), body: { reason } }));
+export const myGratuity = (api: ApiClient) => call<Schemas["MyGratuity"]>(() => api.GET("/me/gratuity"));
+export const estimateGratuity = (api: ApiClient, exitDate: string, wages: string | undefined, fixedTerm: boolean) =>
+  call<Schemas["GratuityEstimate"]>(() => api.GET("/me/gratuity/estimate", { params: { query: { exitDate, fixedTerm, ...(wages ? { wages } : {}) } } }));

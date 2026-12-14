@@ -1756,3 +1756,94 @@ PayrollLoans:
     active:
       type: array
       items: { $ref: "#/PayrollLoan" }
+MyGratuity:
+  type: object
+  description: The caller's gratuity (IMP-110); a provisional default (BR-GRT-001 open), not a payout statement.
+  required: [asOf, rule, joiningDate, serviceYears, serviceMonths, wages, yearsCounted, accrued, payable, eligible, eligibleFrom, perYear, projection]
+  properties:
+    asOf:
+      type: string
+      format: date
+    rule:
+      type: object
+      required: [effectiveFrom, source, tag, minYears, fixedTermMinYears, ceiling]
+      properties:
+        effectiveFrom:
+          type: string
+          format: date
+        source:
+          type: string
+        tag:
+          type: string
+        minYears:
+          type: integer
+        fixedTermMinYears:
+          type: integer
+        ceiling:
+          $ref: "#/Rupees"
+    joiningDate:
+      type: string
+      format: date
+    serviceYears:
+      type: integer
+    serviceMonths:
+      type: integer
+    wages:
+      description: Monthly wages under the Code from the salary in force; null without one.
+      type: [string, "null"]
+      pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+    yearsCounted:
+      type: integer
+    accrued:
+      $ref: "#/Rupees"
+    payable:
+      $ref: "#/Rupees"
+    eligible:
+      type: boolean
+    eligibleFrom:
+      type: string
+      format: date
+      description: Joining date plus the minimum service.
+    perYear:
+      $ref: "#/Rupees"
+    projection:
+      type: array
+      description: Payable after one, three and five more counted years, on the same wages.
+      items:
+        type: object
+        required: [years, payable]
+        properties:
+          years:
+            type: integer
+          payable:
+            $ref: "#/Rupees"
+GratuityEstimate:
+  type: object
+  required: [exitDate, joiningDate, fixedTerm, wages, serviceYears, serviceMonths, yearsCounted, needYears, eligible, formula, payable, capped]
+  properties:
+    exitDate:
+      type: string
+      format: date
+    joiningDate:
+      type: string
+      format: date
+    fixedTerm:
+      type: boolean
+    wages:
+      $ref: "#/Rupees"
+    serviceYears:
+      type: integer
+    serviceMonths:
+      type: integer
+    yearsCounted:
+      type: integer
+    needYears:
+      type: integer
+    eligible:
+      type: boolean
+    formula:
+      $ref: "#/Rupees"
+    payable:
+      $ref: "#/Rupees"
+    capped:
+      type: boolean
