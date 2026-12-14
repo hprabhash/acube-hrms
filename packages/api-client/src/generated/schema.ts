@@ -2224,6 +2224,86 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/payroll/reports/department-cost": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Payroll cost by department for a month
+         * @description Every approved or paid run of the month, monthly and off-cycle, grouped by each employee's department in force on the month's last day. Totals equal the sum of the runs' totals. Reading it is audited.
+         */
+        readonly get: operations["getPayrollDepartmentCost"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reports/salary-structure": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Current salary structure of employees
+         * @description Employees not exited on the day, with the salary revision in force that day: each line's monthly amount, monthly gross and annual CTC. Reading it is audited.
+         */
+        readonly get: operations["getPayrollSalaryStructure"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reports/year-to-date": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * One employee's pay for a tax year, month by month
+         * @description The employee's lines in approved or paid runs of the tax year (April to March); monthly and off-cycle runs of a month add together. Reading it is audited.
+         */
+        readonly get: operations["getPayrollYearToDate"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reports/year-to-date/employees": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * People with pay in a tax year
+         * @description Employees with a line in an approved or paid run of the tax year, for the year-to-date picker.
+         */
+        readonly get: operations["listPayrollYearToDateEmployees"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/runs": {
         readonly parameters: {
             readonly query?: never;
@@ -3966,6 +4046,26 @@ export type components = {
             readonly status: components["schemas"]["ActiveStatus"];
             readonly version: components["schemas"]["Version"];
         };
+        readonly DepartmentCost: {
+            readonly cost: components["schemas"]["Rupees"];
+            readonly employerOther: components["schemas"]["Rupees"];
+            readonly employerPf: components["schemas"]["Rupees"];
+            readonly gross: components["schemas"]["Rupees"];
+            /** @description People paid in the month. */
+            readonly headcount: number;
+        };
+        readonly DepartmentCostReport: {
+            /** @description Highest cost first. */
+            readonly departments: readonly components["schemas"]["DepartmentCostRow"][];
+            readonly period: string;
+            /** @description Approved or paid runs of the month counted. */
+            readonly runs: number;
+            readonly totals: components["schemas"]["DepartmentCost"];
+        };
+        readonly DepartmentCostRow: components["schemas"]["DepartmentCost"] & {
+            /** @description Null for people with no department on the month's last day. */
+            readonly department: null | components["schemas"]["ReportDepartment"];
+        };
         readonly DepartmentCreate: {
             /** @description Unique within the organization, ignoring case. */
             readonly name: string;
@@ -5191,6 +5291,18 @@ export type components = {
             readonly id: string;
             readonly name: string;
         };
+        readonly ReportDepartment: {
+            /** Format: uuid */
+            readonly id: string;
+            readonly name: string;
+        };
+        readonly ReportItem: {
+            readonly code: string;
+            /** @enum {string} */
+            readonly kind: "earning" | "deduction";
+            readonly name: string;
+            readonly value: components["schemas"]["Rupees"];
+        };
         /** @enum {string} */
         readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
         readonly Role: {
@@ -5313,6 +5425,22 @@ export type components = {
         };
         readonly SalaryStructureList: {
             readonly data: readonly components["schemas"]["SalaryStructure"][];
+        };
+        readonly SalaryStructureReport: {
+            /** Format: date */
+            readonly asOf: string;
+            readonly rows: readonly components["schemas"]["SalaryStructureRow"][];
+        };
+        readonly SalaryStructureRow: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            readonly branch: string | null;
+            readonly department: string | null;
+            /** Format: date */
+            readonly effectiveFrom: string;
+            readonly employee: components["schemas"]["RunPeople"];
+            /** @description The monthly earnings lines added up. */
+            readonly gross: components["schemas"]["Rupees"];
+            readonly items: readonly components["schemas"]["ReportItem"][];
         };
         readonly SalaryStructureWrite: {
             readonly active: boolean;
@@ -5726,6 +5854,20 @@ export type components = {
          * @description The Monday that starts the week.
          */
         readonly WeekStart: string;
+        readonly YearToDateMonth: {
+            readonly deductions: components["schemas"]["Rupees"];
+            readonly gross: components["schemas"]["Rupees"];
+            readonly items: readonly components["schemas"]["ReportItem"][];
+            readonly net: components["schemas"]["Rupees"];
+            readonly period: string;
+            readonly tds: components["schemas"]["Rupees"];
+        };
+        readonly YearToDateReport: {
+            readonly employee: components["schemas"]["RunPeople"];
+            /** @description Months with pay, oldest first. */
+            readonly months: readonly components["schemas"]["YearToDateMonth"][];
+            readonly taxYear: number;
+        };
     };
     responses: {
         /** @description The request conflicts with the current state (for example a duplicate code or an overlapping period). */
@@ -12452,6 +12594,229 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollDepartmentCost: {
+        readonly parameters: {
+            readonly query: {
+                /** @description The month, YYYY-MM. */
+                readonly period: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "period": "2026-11",
+                     *       "runs": 1,
+                     *       "totals": {
+                     *         "headcount": 2,
+                     *         "gross": "198333.00",
+                     *         "employerPf": "7200.00",
+                     *         "employerOther": "600.00",
+                     *         "cost": "206133.00"
+                     *       },
+                     *       "departments": [
+                     *         {
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "headcount": 2,
+                     *           "gross": "198333.00",
+                     *           "employerPf": "7200.00",
+                     *           "employerOther": "600.00",
+                     *           "cost": "206133.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["DepartmentCostReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollSalaryStructure: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "asOf": "2026-12-14",
+                     *       "rows": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "department": "Engineering",
+                     *           "branch": "Head office",
+                     *           "effectiveFrom": "2026-04-01",
+                     *           "annualCtc": "1200000.00",
+                     *           "gross": "93333.00",
+                     *           "items": [
+                     *             {
+                     *               "code": "BASIC",
+                     *               "name": "Basic",
+                     *               "kind": "earning",
+                     *               "value": "50000.00"
+                     *             },
+                     *             {
+                     *               "code": "HRA",
+                     *               "name": "House rent allowance",
+                     *               "kind": "earning",
+                     *               "value": "25000.00"
+                     *             },
+                     *             {
+                     *               "code": "SPECIAL",
+                     *               "name": "Special allowance",
+                     *               "kind": "earning",
+                     *               "value": "18333.00"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryStructureReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPayrollYearToDate: {
+        readonly parameters: {
+            readonly query: {
+                readonly employeeId: string;
+                /** @description The year the tax year starts in (2026 for April 2026 to March 2027). */
+                readonly taxYear: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The report. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "months": [
+                     *         {
+                     *           "period": "2026-11",
+                     *           "gross": "98333.00",
+                     *           "deductions": "3200.00",
+                     *           "net": "95133.00",
+                     *           "tds": "0.00",
+                     *           "items": [
+                     *             {
+                     *               "code": "BASIC",
+                     *               "name": "Basic",
+                     *               "kind": "earning",
+                     *               "value": "37333.00"
+                     *             },
+                     *             {
+                     *               "code": "EPF",
+                     *               "name": "Employee PF",
+                     *               "kind": "deduction",
+                     *               "value": "3000.00"
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["YearToDateReport"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollYearToDateEmployees: {
+        readonly parameters: {
+            readonly query: {
+                readonly taxYear: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The people. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a5",
+                     *           "code": "ATS-000001",
+                     *           "name": "Asha A"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": {
+                        readonly data: readonly components["schemas"]["RunPeople"][];
+                    };
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

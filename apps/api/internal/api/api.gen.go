@@ -1260,6 +1260,24 @@ func (e ReauthRequestMethod) Valid() bool {
 	}
 }
 
+// Defines values for ReportItemKind.
+const (
+	ReportItemKindDeduction ReportItemKind = "deduction"
+	ReportItemKindEarning   ReportItemKind = "earning"
+)
+
+// Valid indicates whether the value is a known member of the ReportItemKind enum.
+func (e ReportItemKind) Valid() bool {
+	switch e {
+	case ReportItemKindDeduction:
+		return true
+	case ReportItemKindEarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReturnCondition.
 const (
 	ReturnConditionDamaged ReturnCondition = "damaged"
@@ -2324,6 +2342,56 @@ type Department struct {
 
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
+}
+
+// DepartmentCost defines model for DepartmentCost.
+type DepartmentCost struct {
+	// Cost Indian rupees as a decimal string, like "40000.00".
+	Cost Rupees `json:"cost"`
+
+	// EmployerOther Indian rupees as a decimal string, like "40000.00".
+	EmployerOther Rupees `json:"employerOther"`
+
+	// EmployerPf Indian rupees as a decimal string, like "40000.00".
+	EmployerPf Rupees `json:"employerPf"`
+
+	// Gross Indian rupees as a decimal string, like "40000.00".
+	Gross Rupees `json:"gross"`
+
+	// Headcount People paid in the month.
+	Headcount int `json:"headcount"`
+}
+
+// DepartmentCostReport defines model for DepartmentCostReport.
+type DepartmentCostReport struct {
+	// Departments Highest cost first.
+	Departments []DepartmentCostRow `json:"departments"`
+	Period      string              `json:"period"`
+
+	// Runs Approved or paid runs of the month counted.
+	Runs   int            `json:"runs"`
+	Totals DepartmentCost `json:"totals"`
+}
+
+// DepartmentCostRow defines model for DepartmentCostRow.
+type DepartmentCostRow struct {
+	// Cost Indian rupees as a decimal string, like "40000.00".
+	Cost Rupees `json:"cost"`
+
+	// Department Null for people with no department on the month's last day.
+	Department *ReportDepartment `json:"department"`
+
+	// EmployerOther Indian rupees as a decimal string, like "40000.00".
+	EmployerOther Rupees `json:"employerOther"`
+
+	// EmployerPf Indian rupees as a decimal string, like "40000.00".
+	EmployerPf Rupees `json:"employerPf"`
+
+	// Gross Indian rupees as a decimal string, like "40000.00".
+	Gross Rupees `json:"gross"`
+
+	// Headcount People paid in the month.
+	Headcount int `json:"headcount"`
 }
 
 // DepartmentCreate defines model for DepartmentCreate.
@@ -3958,6 +4026,25 @@ type Ref struct {
 	Name string             `json:"name"`
 }
 
+// ReportDepartment defines model for ReportDepartment.
+type ReportDepartment struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// ReportItem defines model for ReportItem.
+type ReportItem struct {
+	Code string         `json:"code"`
+	Kind ReportItemKind `json:"kind"`
+	Name string         `json:"name"`
+
+	// Value Indian rupees as a decimal string, like "40000.00".
+	Value Rupees `json:"value"`
+}
+
+// ReportItemKind defines model for ReportItem.Kind.
+type ReportItemKind string
+
 // ReturnCondition defines model for ReturnCondition.
 type ReturnCondition string
 
@@ -4127,6 +4214,26 @@ type SalaryStructure struct {
 // SalaryStructureList defines model for SalaryStructureList.
 type SalaryStructureList struct {
 	Data []SalaryStructure `json:"data"`
+}
+
+// SalaryStructureReport defines model for SalaryStructureReport.
+type SalaryStructureReport struct {
+	AsOf openapi_types.Date   `json:"asOf"`
+	Rows []SalaryStructureRow `json:"rows"`
+}
+
+// SalaryStructureRow defines model for SalaryStructureRow.
+type SalaryStructureRow struct {
+	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
+	AnnualCtc     Rupees             `json:"annualCtc"`
+	Branch        *string            `json:"branch"`
+	Department    *string            `json:"department"`
+	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	Employee      RunPeople          `json:"employee"`
+
+	// Gross The monthly earnings lines added up.
+	Gross Rupees       `json:"gross"`
+	Items []ReportItem `json:"items"`
 }
 
 // SalaryStructureWrite defines model for SalaryStructureWrite.
@@ -4626,6 +4733,32 @@ type WeekStart = openapi_types.Date
 // Weekday ISO weekday, 1 is Monday and 7 is Sunday.
 type Weekday = int
 
+// YearToDateMonth defines model for YearToDateMonth.
+type YearToDateMonth struct {
+	// Deductions Indian rupees as a decimal string, like "40000.00".
+	Deductions Rupees `json:"deductions"`
+
+	// Gross Indian rupees as a decimal string, like "40000.00".
+	Gross Rupees       `json:"gross"`
+	Items []ReportItem `json:"items"`
+
+	// Net Indian rupees as a decimal string, like "40000.00".
+	Net    Rupees `json:"net"`
+	Period string `json:"period"`
+
+	// Tds Indian rupees as a decimal string, like "40000.00".
+	Tds Rupees `json:"tds"`
+}
+
+// YearToDateReport defines model for YearToDateReport.
+type YearToDateReport struct {
+	Employee RunPeople `json:"employee"`
+
+	// Months Months with pay, oldest first.
+	Months  []YearToDateMonth `json:"months"`
+	TaxYear int               `json:"taxYear"`
+}
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -5084,6 +5217,25 @@ type UpdateOrganizationSettingsParams struct {
 type CreateSalaryComponentParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// GetPayrollDepartmentCostParams defines parameters for GetPayrollDepartmentCost.
+type GetPayrollDepartmentCostParams struct {
+	// Period The month, YYYY-MM.
+	Period string `form:"period" json:"period"`
+}
+
+// GetPayrollYearToDateParams defines parameters for GetPayrollYearToDate.
+type GetPayrollYearToDateParams struct {
+	EmployeeId openapi_types.UUID `form:"employeeId" json:"employeeId"`
+
+	// TaxYear The year the tax year starts in (2026 for April 2026 to March 2027).
+	TaxYear int `form:"taxYear" json:"taxYear"`
+}
+
+// ListPayrollYearToDateEmployeesParams defines parameters for ListPayrollYearToDateEmployees.
+type ListPayrollYearToDateEmployeesParams struct {
+	TaxYear int `form:"taxYear" json:"taxYear"`
 }
 
 // CreatePayrollRunParams defines parameters for CreatePayrollRun.
@@ -6010,6 +6162,18 @@ type ServerInterface interface {
 	// ListPayrollEmployees Employees with their salary
 	// (GET /payroll/employees)
 	ListPayrollEmployees(w http.ResponseWriter, r *http.Request)
+	// GetPayrollDepartmentCost Payroll cost by department for a month
+	// (GET /payroll/reports/department-cost)
+	GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams)
+	// GetPayrollSalaryStructure Current salary structure of employees
+	// (GET /payroll/reports/salary-structure)
+	GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request)
+	// GetPayrollYearToDate One employee's pay for a tax year, month by month
+	// (GET /payroll/reports/year-to-date)
+	GetPayrollYearToDate(w http.ResponseWriter, r *http.Request, params GetPayrollYearToDateParams)
+	// ListPayrollYearToDateEmployees People with pay in a tax year
+	// (GET /payroll/reports/year-to-date/employees)
+	ListPayrollYearToDateEmployees(w http.ResponseWriter, r *http.Request, params ListPayrollYearToDateEmployeesParams)
 	// ListPayrollRuns Payroll runs
 	// (GET /payroll/runs)
 	ListPayrollRuns(w http.ResponseWriter, r *http.Request)
@@ -6978,6 +7142,30 @@ func (_ Unimplemented) ReplaceSalaryComponent(w http.ResponseWriter, r *http.Req
 // ListPayrollEmployees Employees with their salary
 // (GET /payroll/employees)
 func (_ Unimplemented) ListPayrollEmployees(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayrollDepartmentCost Payroll cost by department for a month
+// (GET /payroll/reports/department-cost)
+func (_ Unimplemented) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayrollSalaryStructure Current salary structure of employees
+// (GET /payroll/reports/salary-structure)
+func (_ Unimplemented) GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayrollYearToDate One employee's pay for a tax year, month by month
+// (GET /payroll/reports/year-to-date)
+func (_ Unimplemented) GetPayrollYearToDate(w http.ResponseWriter, r *http.Request, params GetPayrollYearToDateParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListPayrollYearToDateEmployees People with pay in a tax year
+// (GET /payroll/reports/year-to-date/employees)
+func (_ Unimplemented) ListPayrollYearToDateEmployees(w http.ResponseWriter, r *http.Request, params ListPayrollYearToDateEmployeesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11717,6 +11905,132 @@ func (siw *ServerInterfaceWrapper) ListPayrollEmployees(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetPayrollDepartmentCost operation middleware
+func (siw *ServerInterfaceWrapper) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPayrollDepartmentCostParams
+
+	// ------------- Required query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayrollDepartmentCost(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPayrollSalaryStructure operation middleware
+func (siw *ServerInterfaceWrapper) GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayrollSalaryStructure(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPayrollYearToDate operation middleware
+func (siw *ServerInterfaceWrapper) GetPayrollYearToDate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPayrollYearToDateParams
+
+	// ------------- Required query parameter "employeeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "employeeId", r.URL.Query(), &params.EmployeeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "employeeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayrollYearToDate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPayrollYearToDateEmployees operation middleware
+func (siw *ServerInterfaceWrapper) ListPayrollYearToDateEmployees(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPayrollYearToDateEmployeesParams
+
+	// ------------- Required query parameter "taxYear" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "taxYear", r.URL.Query(), &params.TaxYear, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "taxYear"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "taxYear", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPayrollYearToDateEmployees(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPayrollRuns operation middleware
 func (siw *ServerInterfaceWrapper) ListPayrollRuns(w http.ResponseWriter, r *http.Request) {
 
@@ -14614,6 +14928,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/me/payslips/{lineId}/pdf", wrapper.GetMyPayslipPdf)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/reports/department-cost", wrapper.GetPayrollDepartmentCost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/reports/salary-structure", wrapper.GetPayrollSalaryStructure)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/reports/year-to-date", wrapper.GetPayrollYearToDate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/payroll/reports/year-to-date/employees", wrapper.ListPayrollYearToDateEmployees)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/employees", wrapper.ListPayrollEmployees)
@@ -40097,6 +40423,750 @@ func (response ListPayrollEmployeesdefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
+type GetPayrollDepartmentCostRequestObject struct {
+	Params GetPayrollDepartmentCostParams
+}
+
+type GetPayrollDepartmentCostResponseObject interface {
+	VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error
+}
+
+type GetPayrollDepartmentCost200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPayrollDepartmentCost200JSONResponse struct {
+	Body    DepartmentCostReport
+	Headers GetPayrollDepartmentCost200ResponseHeaders
+}
+
+func (response GetPayrollDepartmentCost200JSONResponse) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollDepartmentCost401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollDepartmentCost401ApplicationProblemPlusJSONResponse) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollDepartmentCost403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollDepartmentCost403ApplicationProblemPlusJSONResponse) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollDepartmentCost422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollDepartmentCost422ApplicationProblemPlusJSONResponse) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollDepartmentCost429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollDepartmentCost429ApplicationProblemPlusJSONResponse) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollDepartmentCostdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPayrollDepartmentCostdefaultApplicationProblemPlusJSONResponse) VisitGetPayrollDepartmentCostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollSalaryStructureRequestObject struct {
+}
+
+type GetPayrollSalaryStructureResponseObject interface {
+	VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) error
+}
+
+type GetPayrollSalaryStructure200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPayrollSalaryStructure200JSONResponse struct {
+	Body    SalaryStructureReport
+	Headers GetPayrollSalaryStructure200ResponseHeaders
+}
+
+func (response GetPayrollSalaryStructure200JSONResponse) VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollSalaryStructure401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollSalaryStructure401ApplicationProblemPlusJSONResponse) VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollSalaryStructure403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollSalaryStructure403ApplicationProblemPlusJSONResponse) VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollSalaryStructure429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollSalaryStructure429ApplicationProblemPlusJSONResponse) VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollSalaryStructuredefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPayrollSalaryStructuredefaultApplicationProblemPlusJSONResponse) VisitGetPayrollSalaryStructureResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollYearToDateRequestObject struct {
+	Params GetPayrollYearToDateParams
+}
+
+type GetPayrollYearToDateResponseObject interface {
+	VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error
+}
+
+type GetPayrollYearToDate200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPayrollYearToDate200JSONResponse struct {
+	Body    YearToDateReport
+	Headers GetPayrollYearToDate200ResponseHeaders
+}
+
+func (response GetPayrollYearToDate200JSONResponse) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollYearToDate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollYearToDate401ApplicationProblemPlusJSONResponse) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollYearToDate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollYearToDate403ApplicationProblemPlusJSONResponse) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollYearToDate422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollYearToDate422ApplicationProblemPlusJSONResponse) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollYearToDate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayrollYearToDate429ApplicationProblemPlusJSONResponse) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayrollYearToDatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPayrollYearToDatedefaultApplicationProblemPlusJSONResponse) VisitGetPayrollYearToDateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollYearToDateEmployeesRequestObject struct {
+	Params ListPayrollYearToDateEmployeesParams
+}
+
+type ListPayrollYearToDateEmployeesResponseObject interface {
+	VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error
+}
+
+type ListPayrollYearToDateEmployees200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListPayrollYearToDateEmployees200JSONResponse struct {
+	Body struct {
+		Data []RunPeople `json:"data"`
+	}
+	Headers ListPayrollYearToDateEmployees200ResponseHeaders
+}
+
+func (response ListPayrollYearToDateEmployees200JSONResponse) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollYearToDateEmployees401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollYearToDateEmployees401ApplicationProblemPlusJSONResponse) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollYearToDateEmployees403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollYearToDateEmployees403ApplicationProblemPlusJSONResponse) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollYearToDateEmployees422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollYearToDateEmployees422ApplicationProblemPlusJSONResponse) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollYearToDateEmployees429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListPayrollYearToDateEmployees429ApplicationProblemPlusJSONResponse) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPayrollYearToDateEmployeesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListPayrollYearToDateEmployeesdefaultApplicationProblemPlusJSONResponse) VisitListPayrollYearToDateEmployeesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPayrollRunsRequestObject struct {
 }
 
@@ -54686,6 +55756,18 @@ type StrictServerInterface interface {
 	// ListPayrollEmployees Employees with their salary
 	// (GET /payroll/employees)
 	ListPayrollEmployees(ctx context.Context, request ListPayrollEmployeesRequestObject) (ListPayrollEmployeesResponseObject, error)
+	// GetPayrollDepartmentCost Payroll cost by department for a month
+	// (GET /payroll/reports/department-cost)
+	GetPayrollDepartmentCost(ctx context.Context, request GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error)
+	// GetPayrollSalaryStructure Current salary structure of employees
+	// (GET /payroll/reports/salary-structure)
+	GetPayrollSalaryStructure(ctx context.Context, request GetPayrollSalaryStructureRequestObject) (GetPayrollSalaryStructureResponseObject, error)
+	// GetPayrollYearToDate One employee's pay for a tax year, month by month
+	// (GET /payroll/reports/year-to-date)
+	GetPayrollYearToDate(ctx context.Context, request GetPayrollYearToDateRequestObject) (GetPayrollYearToDateResponseObject, error)
+	// ListPayrollYearToDateEmployees People with pay in a tax year
+	// (GET /payroll/reports/year-to-date/employees)
+	ListPayrollYearToDateEmployees(ctx context.Context, request ListPayrollYearToDateEmployeesRequestObject) (ListPayrollYearToDateEmployeesResponseObject, error)
 	// ListPayrollRuns Payroll runs
 	// (GET /payroll/runs)
 	ListPayrollRuns(ctx context.Context, request ListPayrollRunsRequestObject) (ListPayrollRunsResponseObject, error)
@@ -58534,6 +59616,108 @@ func (sh *strictHandler) ListPayrollEmployees(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPayrollEmployeesResponseObject); ok {
 		if err := validResponse.VisitListPayrollEmployeesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayrollDepartmentCost operation middleware
+func (sh *strictHandler) GetPayrollDepartmentCost(w http.ResponseWriter, r *http.Request, params GetPayrollDepartmentCostParams) {
+	var request GetPayrollDepartmentCostRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayrollDepartmentCost(ctx, request.(GetPayrollDepartmentCostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayrollDepartmentCost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayrollDepartmentCostResponseObject); ok {
+		if err := validResponse.VisitGetPayrollDepartmentCostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayrollSalaryStructure operation middleware
+func (sh *strictHandler) GetPayrollSalaryStructure(w http.ResponseWriter, r *http.Request) {
+	var request GetPayrollSalaryStructureRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayrollSalaryStructure(ctx, request.(GetPayrollSalaryStructureRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayrollSalaryStructure")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayrollSalaryStructureResponseObject); ok {
+		if err := validResponse.VisitGetPayrollSalaryStructureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayrollYearToDate operation middleware
+func (sh *strictHandler) GetPayrollYearToDate(w http.ResponseWriter, r *http.Request, params GetPayrollYearToDateParams) {
+	var request GetPayrollYearToDateRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayrollYearToDate(ctx, request.(GetPayrollYearToDateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayrollYearToDate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayrollYearToDateResponseObject); ok {
+		if err := validResponse.VisitGetPayrollYearToDateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPayrollYearToDateEmployees operation middleware
+func (sh *strictHandler) ListPayrollYearToDateEmployees(w http.ResponseWriter, r *http.Request, params ListPayrollYearToDateEmployeesParams) {
+	var request ListPayrollYearToDateEmployeesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListPayrollYearToDateEmployees(ctx, request.(ListPayrollYearToDateEmployeesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPayrollYearToDateEmployees")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPayrollYearToDateEmployeesResponseObject); ok {
+		if err := validResponse.VisitListPayrollYearToDateEmployeesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

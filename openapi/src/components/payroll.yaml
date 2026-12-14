@@ -1146,3 +1146,132 @@ PayrollInputCategory:
     already approved this tax year, and the payroll settings.
   enum: [people, salaries, leave, bank, tax_ids, earlier_pay, settings]
   x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputSettings]
+# ---- Payroll reports (IMP-102) ----
+ReportItem:
+  type: object
+  required: [code, name, kind, value]
+  properties:
+    code:
+      type: string
+    name:
+      type: string
+    kind:
+      type: string
+      enum: [earning, deduction]
+    value:
+      $ref: "#/Rupees"
+DepartmentCost:
+  type: object
+  required: [headcount, gross, employerPf, employerOther, cost]
+  properties:
+    headcount:
+      type: integer
+      description: People paid in the month.
+    gross:
+      $ref: "#/Rupees"
+    employerPf:
+      $ref: "#/Rupees"
+    employerOther:
+      $ref: "#/Rupees"
+    cost:
+      $ref: "#/Rupees"
+DepartmentCostReport:
+  type: object
+  required: [period, runs, totals, departments]
+  properties:
+    period:
+      type: string
+    runs:
+      type: integer
+      description: Approved or paid runs of the month counted.
+    totals:
+      $ref: "#/DepartmentCost"
+    departments:
+      type: array
+      description: Highest cost first.
+      items:
+        $ref: "#/DepartmentCostRow"
+DepartmentCostRow:
+  allOf:
+    - $ref: "#/DepartmentCost"
+    - type: object
+      required: [department]
+      properties:
+        department:
+          description: Null for people with no department on the month's last day.
+          oneOf:
+            - type: "null"
+            - $ref: "#/ReportDepartment"
+ReportDepartment:
+  type: object
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+SalaryStructureReport:
+  type: object
+  required: [asOf, rows]
+  properties:
+    asOf:
+      type: string
+      format: date
+    rows:
+      type: array
+      items:
+        $ref: "#/SalaryStructureRow"
+SalaryStructureRow:
+  type: object
+  required: [employee, department, branch, effectiveFrom, annualCtc, gross, items]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    department:
+      type: [string, "null"]
+    branch:
+      type: [string, "null"]
+    effectiveFrom:
+      type: string
+      format: date
+    annualCtc:
+      $ref: "#/Rupees"
+    gross:
+      $ref: "#/Rupees"
+      description: The monthly earnings lines added up.
+    items:
+      type: array
+      items:
+        $ref: "#/ReportItem"
+YearToDateReport:
+  type: object
+  required: [employee, taxYear, months]
+  properties:
+    employee:
+      $ref: "#/RunPeople"
+    taxYear:
+      type: integer
+    months:
+      type: array
+      description: Months with pay, oldest first.
+      items:
+        $ref: "#/YearToDateMonth"
+YearToDateMonth:
+  type: object
+  required: [period, gross, deductions, net, tds, items]
+  properties:
+    period:
+      type: string
+    gross:
+      $ref: "#/Rupees"
+    deductions:
+      $ref: "#/Rupees"
+    net:
+      $ref: "#/Rupees"
+    tds:
+      $ref: "#/Rupees"
+    items:
+      type: array
+      items:
+        $ref: "#/ReportItem"

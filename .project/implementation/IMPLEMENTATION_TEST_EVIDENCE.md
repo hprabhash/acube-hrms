@@ -1158,3 +1158,20 @@ The full set of 44 real-API journeys was not rerun for IMP-100: only the payroll
 | Browser, real API | `pnpm build`; `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed |
 | Browser, mock | `playwright test e2e/payroll-pages.spec.ts --workers=1` | 18 passed |
 | Review | Codex read-only | 3 findings: 2 fixed, 1 accepted (KL-101); see IMPLEMENTATION_DECISIONS |
+
+## IMP-102: payroll reports page (2026-12-14)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, API | `go test -tags integration -run TestPayrollReports` | failed as intended: route missing (500); then the ended-position check failed before the review fix |
+| RED, UI | `vitest payroll-reports.test.tsx` | failed as intended: module missing; then the stale-selection test failed before the review fix |
+| RED, navigation | `vitest features/shell` | failed as intended: duplicate icon and the changed payroll items |
+| Database | `db/scripts/test.sh`; `go-test-template.sh`; data dictionary | ALL DATABASE TESTS PASSED; template at version 44; dictionary regenerated |
+| Contract | `bundle.sh`; `go generate`; `check.sh` | ALL CONTRACT CHECKS PASSED |
+| Go | `go test -tags integration -p 2 ./...` before the review fixes; `go test -tags integration ./internal/payroll/...` after them | 44 packages ok; 4 packages ok |
+| Web | `vitest run` before the review fixes; `vitest payroll-reports.test.tsx`, `tsc --noEmit` and `npm run lint` after them | 57 files, 580 tests passed; 7 passed; clean; clean |
+| Browser, real API | `pnpm build`; `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (after the test's department expectation was corrected to the fixtures' Engineering) |
+| Browser, mock | `playwright test e2e/payroll-pages.spec.ts -g "payroll reports" --workers=1` | 6 passed (three sizes, two themes, axe clean) |
+| Review | Codex read-only | 2 medium findings, both fixed test-first; see IMPLEMENTATION_DECISIONS |
+
+The full Vitest suite and the full 44 real-API journeys were not rerun after the review fixes; the fixes touch only the reports page and two report queries.

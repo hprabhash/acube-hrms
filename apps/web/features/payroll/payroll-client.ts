@@ -38,7 +38,15 @@ export const bankAdvice = (api: ApiClient, runId: string) =>
   call<Schemas["BankAdvice"]>(() => api.POST("/payroll/runs/{runId}/bank-advice", run(runId)));
 export const runRegister = (api: ApiClient, runId: string) =>
   call<Schemas["PayrollRegister"]>(() => api.GET("/payroll/runs/{runId}/register", run(runId)));
-/** The run against the approved month before; reading it is audited (IMP-091). */
+// ---- Reports (PAY-010, IMP-102); each read is audited ----
+export const departmentCost = (api: ApiClient, period: string) =>
+  call<Schemas["DepartmentCostReport"]>(() => api.GET("/payroll/reports/department-cost", { params: { query: { period } } }));
+export const salaryStructureReport = (api: ApiClient) =>
+  call<Schemas["SalaryStructureReport"]>(() => api.GET("/payroll/reports/salary-structure"));
+export const yearToDatePeople = async (api: ApiClient, taxYear: number) =>
+  list<Schemas["RunPeople"]>(await call(() => api.GET("/payroll/reports/year-to-date/employees", { params: { query: { taxYear } } })));
+export const yearToDate = (api: ApiClient, employeeId: string, taxYear: number) =>
+  call<Schemas["YearToDateReport"]>(() => api.GET("/payroll/reports/year-to-date", { params: { query: { employeeId, taxYear } } }));/** The run against the approved month before; reading it is audited (IMP-091). */
 export const runVariance = (api: ApiClient, runId: string) =>
   call<Schemas["PayrollRunVariance"]>(() => api.GET("/payroll/runs/{runId}/variance", run(runId)));
 

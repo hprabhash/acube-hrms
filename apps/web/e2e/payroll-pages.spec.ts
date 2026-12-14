@@ -70,6 +70,28 @@ test("a paid run offers its register, journal and bank advice", async ({ page },
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-paid-run.png`, fullPage: true });
 });
 
+// Payroll reports (PayrollReports.dc.html; IMP-102): each tab at every size and theme.
+test("payroll reports", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/reports");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("rowheader", { name: /Venkataraghavan/ })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByLabel("Month")).toHaveValue("0190a0a0-0000-7000-8000-000000001703");
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-register.png`, fullPage: true });
+
+  for (const [tab, check, shot] of [
+    ["Cost by department", main.getByRole("rowheader", { name: "No department" }), "department"],
+    ["Salary structure", main.getByRole("rowheader", { name: /Nithya Raman/ }), "structure"],
+    ["Year to date", main.getByRole("table", { name: /Year to date: Venkataraghavan/ }), "ytd"],
+  ] as const) {
+    await main.getByRole("tab", { name: tab }).click();
+    await expect(check).toBeVisible({ timeout: 15_000 });
+    await expectClean(page);
+    await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reports-${shot}.png`, fullPage: true });
+  }
+});
 test("my payroll and a payslip", async ({ page }, info) => {
   test.setTimeout(60_000);
   await signInAs(page, "e2e-employee");

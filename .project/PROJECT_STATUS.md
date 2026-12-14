@@ -8,7 +8,7 @@ Updated on 2026-12-14. Living record: rewritten at the end of each unit. **No pr
 | --- | --- |
 | Mode | Autonomous product completion under the owner's directives of 2026-12-11 and 2026-12-14. No phase gates; defaults are recorded, never silent |
 | Branch | `security/threat-model`, local commits only. Push, merge, deploy, real data and real payroll need separate explicit permission |
-| Last unit | IMP-101, warning and approval refusal when payroll inputs change after computing |
+| Last unit | IMP-102, payroll reports page: register by month, cost by department, salary structure, year to date |
 | Next unit | The statutory follow-ups of `STATUTORY_RESEARCH_2026-12-14.md`, then the payslip PDF and the stale-run warning (see `implementation/SESSION_HANDOFF.md`, section 4) |
 | Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, loss of pay from unpaid leave, PAN with TDS at the higher rate without one, professional tax for women, unlocking an approved run, salary register, journal, bank advice, payslips |
 | Not built | Tax declarations, loans and advances, reimbursements, exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, PAY-010 payroll reports; see `implementation/PRODUCT_COMPLETION_PLAN.md` |

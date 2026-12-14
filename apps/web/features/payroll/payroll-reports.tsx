@@ -1,0 +1,530 @@
+"use client";
+// Payroll reports (PAY-010, IMP-102; PayrollReports.dc.html): the salary register of any
+// approved month, cost by department, the current salary structure and one employee's year
+// to date, each with its key figures, a table and a CSV file. Run readers see the first,
+// second and fourth; salary readers see the structure. The API checks both again, and audits
+// every read. The design's charts are drawn as share bars; its labour-code KPI and its tax
+// declarations and gratuity tabs wait for their own units (IMP-102 spec).
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Download } from "lucide-react";
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, SelectField } from "@/components/app/kit";
+import { useLoad, type Loaded } from "@/components/app/use-load";
+import { failMessage } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { download } from "@/features/reports/reports-client";
+import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
+import { departmentCost, listRuns, runRegister, salaryStructureReport, yearToDate, yearToDatePeople, type PayrollRun } from "./payroll-client";
+import { fileStem, money, paise, registerCsv, rupees, runName, shortMonth, taxYearOf } from "./payroll-logic";
+import {
+  costShare,
+  departmentCostCsv,
+  departmentName,
+  structureCsv,
+  taxYearName,
+  yearToDateCsv,
+  yearToDateRows,
+  yearTotal,
+} from "./report-logic";
+
+type Tab = "register" | "department" | "structure" | "ytd";
+const TABS: { id: Tab; label: string; runs: boolean }[] = [
+  { id: "register", label: "Salary register", runs: true },
+  { id: "department", label: "Cost by department", runs: true },
+  { id: "structure", label: "Salary structure", runs: false },
+  { id: "ytd", label: "Year to date", runs: true },
+];
+
+const num = (v: string) => <span className="tabular-nums">{money(v)}</span>;
+
+export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiClient; canRuns: boolean; canSalary: boolean; today: string }) {
+  const tabs = TABS.filter((t) => (t.runs ? canRuns : canSalary));
+  const [tab, setTab] = useState<Tab | undefined>(tabs[0]?.id);
+  const refs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  if (!tab) return <EmptyState title="No payroll reports for you">Payroll reports need a payroll role.</EmptyState>;
+
+  function keyTabs(e: KeyboardEvent) {
+    const i = tabs.findIndex((t) => t.id === tab);
+    const next =
+      e.key === "ArrowRight" ? tabs[(i + 1) % tabs.length] : e.key === "ArrowLeft" ? tabs[(i + tabs.length - 1) % tabs.length] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs.at(-1) : undefined;
+    if (next) {
+      e.preventDefault();
+      setTab(next.id);
+      refs.current[next.id]?.focus();
+    }
+  }
+
+  return (
+    <div className="grid min-w-0 gap-4">
+      <div role="tablist" aria-label="Payroll reports" onKeyDown={keyTabs} className="flex gap-1 overflow-x-auto border-b border-ac-border">
+        {tabs.map((t) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              refs.current[t.id] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`report-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`report-pane-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => setTab(t.id)}
+            className={cn(
+              "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
+              tab === t.id ? "border-ac-primary text-ac-fg" : "border-transparent text-ac-muted hover:text-ac-fg",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`report-pane-${tab}`} aria-labelledby={`report-tab-${tab}`} className="grid min-w-0 gap-4">
+        {tab === "register" && <RegisterReport api={api} />}
+        {tab === "department" && <DepartmentReport api={api} />}
+        {tab === "structure" && <StructureReport api={api} />}
+        {tab === "ytd" && <YearToDateReport api={api} today={today} />}
+      </div>
+    </div>
+  );
+}
+
+// ---- Shared pieces ----
+
+function Kpis({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section aria-label={label} className={cn(cardClass, "grid grid-cols-2 divide-ac-border max-md:gap-y-4 md:grid-cols-4 md:divide-x")}>
+      {children}
+    </section>
+  );
+}
+
+function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
+  return (
+    <div className="grid content-start gap-1 px-5 py-4">
+      <p className="text-[12px] text-ac-muted">{label}</p>
+      <p className="text-[22px] leading-tight font-semibold text-ac-fg">{value}</p>
+      {detail && <p className="text-[12px] text-ac-muted">{detail}</p>}
+    </div>
+  );
+}
+
+function Toolbar({ children, onExport, disabled }: { children?: ReactNode; onExport: () => void; disabled?: boolean }) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end gap-3">{children}</div>
+      <button type="button" className={buttonClass} onClick={onExport} disabled={disabled}>
+        <Download aria-hidden="true" className="size-4" />
+        Export CSV
+      </button>
+    </div>
+  );
+}
+
+/** A loaded report counts only for the selection it was asked for: until the new month's or
+ * person's answer arrives, the old one is neither shown nor exported (Codex review). */
+function forSelection<T>(state: Loaded<T>, isFor: (d: T) => boolean): Loaded<T> {
+  return state.kind === "ok" && !isFor(state.data) ? { kind: "loading" } : state;
+}
+
+/** Loading, failure and retry around a loaded report. */
+function Report<T>({ state, retry, label, children }: { state: Loaded<T>; retry: () => void; label: string; children: (d: T) => ReactNode }) {
+  if (state.kind === "loading") return <LoadingRows label={`Loading ${label}`} />;
+  if (state.kind !== "ok") return <ErrorState message={`Couldn't load the report. ${failMessage(state)}`} onRetry={retry} />;
+  return <>{children(state.data)}</>;
+}
+
+/** A thin bar for a share of the whole; the figure is written beside it. */
+function ShareBar({ percent }: { percent: number }) {
+  return (
+    <span aria-hidden="true" className="block h-1.5 w-24 overflow-hidden rounded-full bg-ac-surface-2">
+      <span className="block h-full rounded-full bg-ac-primary" style={{ width: `${Math.min(100, percent)}%` }} />
+    </span>
+  );
+}
+
+const approved = (runs: readonly PayrollRun[]) =>
+  runs.filter((r) => r.status === "approved" || r.status === "disbursed").sort((a, b) => b.period.localeCompare(a.period));
+
+function useApprovedRuns(api: ApiClient) {
+  return useLoad(async () => {
+    const r = await listRuns(api);
+    return r.kind === "ok" ? { ...r, data: approved(r.data) } : r;
+  }, [api]);
+}
+
+function NoApproved() {
+  return <EmptyState title="No approved payroll yet">Reports cover runs once they are approved.</EmptyState>;
+}
+
+function useExport() {
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const save = (name: string, make: () => string) => {
+    try {
+      download(name, make());
+      setNotice({ ok: true, text: `Saved as ${name}.` });
+    } catch {
+      setNotice({ ok: false, text: "The figures did not add up, so no file was saved. Reload the report and try again." });
+    }
+  };
+  const view = notice && (
+    <p role={notice.ok ? "status" : "alert"} className={cn("text-[13px]", notice.ok ? "text-ac-muted" : "text-ac-error")}>
+      {notice.text}
+    </p>
+  );
+  return [save, view] as const;
+}
+
+// ---- Salary register ----
+
+function RegisterReport({ api }: { api: ApiClient }) {
+  const [runs, retryRuns] = useApprovedRuns(api);
+  return (
+    <Report state={runs} retry={retryRuns} label="approved runs">
+      {(list) => (list.length === 0 ? <NoApproved /> : <RegisterOf api={api} runs={list} />)}
+    </Report>
+  );
+}
+
+function RegisterOf({ api, runs }: { api: ApiClient; runs: PayrollRun[] }) {
+  const [runId, setRunId] = useState(runs[0]!.id);
+  const [loaded, retry] = useLoad(() => runRegister(api, runId), [api, runId]);
+  const state = forSelection(loaded, (d) => d.run.id === runId);
+  const [save, notice] = useExport();
+  const run = runs.find((r) => r.id === runId)!;
+  return (
+    <>
+      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-register-${fileStem(run)}.csv`, () => registerCsv(state.data))} disabled={state.kind !== "ok"}>
+        <SelectField label="Month" value={runId} onChange={(e) => setRunId(e.target.value)} options={runs.map((r) => ({ value: r.id, label: runName(r) }))} />
+      </Toolbar>
+      {notice}
+      <Report state={state} retry={retry} label="the salary register">
+        {(reg) => (
+          <>
+            <Kpis label="Register figures">
+              <Kpi label="Employees" value={reg.run.totals.employees} detail={runName(reg.run)} />
+              <Kpi label="Gross pay" value={num(reg.run.totals.gross)} />
+              <Kpi label="Total deductions" value={num(reg.run.totals.deductions)} />
+              <Kpi label="Net pay" value={num(reg.run.totals.net)} detail={`Employer contributions ${money(reg.run.totals.employerContributions)}`} />
+            </Kpis>
+            <section className={cn(cardClass, "overflow-hidden")} aria-label="Salary register">
+              <ScrollRegion label="Salary register table">
+                <table className="w-full min-w-[720px] border-collapse text-[13px]">
+                  <thead className="border-b border-ac-border bg-ac-surface-2">
+                    <tr>
+                      <th scope="col" className={thClass}>Employee</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Paid days</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Gross</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Deductions</th>
+                      <th scope="col" className={cn(thClass, "text-right")}>Net</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {reg.lines.map((l) => (
+                      <tr key={l.id} className="border-b border-ac-border last:border-0">
+                        <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                          <span className="block font-semibold text-ac-fg">{l.employee.name}</span>
+                          <span className="text-[12px] text-ac-muted">{l.employee.code}</span>
+                        </th>
+                        <td className={cn(tdClass, "text-right tabular-nums")}>{l.paidDays}</td>
+                        <td className={cn(tdClass, "text-right")}>{num(l.gross)}</td>
+                        <td className={cn(tdClass, "text-right")}>{num(l.deductions)}</td>
+                        <td className={cn(tdClass, "text-right font-semibold")}>{num(l.net)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollRegion>
+            </section>
+          </>
+        )}
+      </Report>
+    </>
+  );
+}
+
+// ---- Cost by department ----
+
+function DepartmentReport({ api }: { api: ApiClient }) {
+  const [runs, retryRuns] = useApprovedRuns(api);
+  return (
+    <Report state={runs} retry={retryRuns} label="approved runs">
+      {(list) => (list.length === 0 ? <NoApproved /> : <DepartmentOf api={api} periods={[...new Set(list.map((r) => r.period))]} />)}
+    </Report>
+  );
+}
+
+function DepartmentOf({ api, periods }: { api: ApiClient; periods: string[] }) {
+  const [period, setPeriod] = useState(periods[0]!);
+  const [loaded, retry] = useLoad(() => departmentCost(api, period), [api, period]);
+  const state = forSelection(loaded, (d) => d.period === period);
+  const [save, notice] = useExport();
+  return (
+    <>
+      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-department-cost-${period}.csv`, () => departmentCostCsv(state.data))} disabled={state.kind !== "ok"}>
+        <SelectField label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} options={periods.map((p) => ({ value: p, label: shortMonth(p) }))} />
+      </Toolbar>
+      {notice}
+      <Report state={state} retry={retry} label="cost by department">
+        {(r) => <DepartmentTable report={r} />}
+      </Report>
+    </>
+  );
+}
+
+function DepartmentTable({ report: r }: { report: Schemas["DepartmentCostReport"] }) {
+  const top = r.departments[0];
+  return (
+    <>
+      <Kpis label="Department cost figures">
+        <Kpi label="Monthly cost to company" value={num(r.totals.cost)} detail={`${r.runs} approved ${r.runs === 1 ? "run" : "runs"}`} />
+        <Kpi label="Gross pay" value={num(r.totals.gross)} />
+        <Kpi label="Employer contributions" value={num(sum([r.totals.employerPf, r.totals.employerOther]))} detail="PF, ESI and LWF" />
+        <Kpi label="Biggest department" value={top ? departmentName(top) : "—"} detail={top ? `${costShare(top.cost, r.totals.cost)}% of payroll cost` : undefined} />
+      </Kpis>
+      {r.departments.length === 0 ? (
+        <EmptyState title="No pay in this month">The month's runs have no paid lines.</EmptyState>
+      ) : (
+        <section className={cn(cardClass, "overflow-hidden")} aria-label="Cost by department">
+          <ScrollRegion label="Cost by department table">
+            <table className="w-full min-w-[760px] border-collapse text-[13px]">
+              <thead className="border-b border-ac-border bg-ac-surface-2">
+                <tr>
+                  <th scope="col" className={thClass}>Department</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Headcount</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Gross</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Employer PF</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Other employer</th>
+                  <th scope="col" className={cn(thClass, "text-right")}>Cost</th>
+                  <th scope="col" className={thClass}>Share</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.departments.map((d) => {
+                  const share = costShare(d.cost, r.totals.cost);
+                  return (
+                    <tr key={d.department?.id ?? "none"} className="border-b border-ac-border">
+                      <th scope="row" className={cn(tdClass, "text-left font-semibold text-ac-fg")}>{departmentName(d)}</th>
+                      <td className={cn(tdClass, "text-right tabular-nums")}>{d.headcount}</td>
+                      <td className={cn(tdClass, "text-right")}>{num(d.gross)}</td>
+                      <td className={cn(tdClass, "text-right")}>{num(d.employerPf)}</td>
+                      <td className={cn(tdClass, "text-right")}>{num(d.employerOther)}</td>
+                      <td className={cn(tdClass, "text-right font-semibold")}>{num(d.cost)}</td>
+                      <td className={tdClass}>
+                        <span className="flex items-center gap-2">
+                          <ShareBar percent={share} />
+                          <span className="text-[12px] text-ac-muted tabular-nums">{share}%</span>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot className="bg-ac-surface-2 font-semibold">
+                <tr>
+                  <th scope="row" className={cn(tdClass, "text-left")}>Total</th>
+                  <td className={cn(tdClass, "text-right tabular-nums")}>{r.totals.headcount}</td>
+                  <td className={cn(tdClass, "text-right")}>{num(r.totals.gross)}</td>
+                  <td className={cn(tdClass, "text-right")}>{num(r.totals.employerPf)}</td>
+                  <td className={cn(tdClass, "text-right")}>{num(r.totals.employerOther)}</td>
+                  <td className={cn(tdClass, "text-right")}>{num(r.totals.cost)}</td>
+                  <td className={tdClass} />
+                </tr>
+              </tfoot>
+            </table>
+          </ScrollRegion>
+        </section>
+      )}
+    </>
+  );
+}
+
+// ---- Salary structure ----
+
+function StructureReport({ api }: { api: ApiClient }) {
+  const [state, retry] = useLoad(() => salaryStructureReport(api), [api]);
+  const [save, notice] = useExport();
+  return (
+    <>
+      <Toolbar onExport={() => state.kind === "ok" && save(`payroll-salary-structure-${state.data.asOf}.csv`, () => structureCsv(state.data))} disabled={state.kind !== "ok"} />
+      {notice}
+      <Report state={state} retry={retry} label="the salary structure">
+        {(r) =>
+          r.rows.length === 0 ? (
+            <EmptyState title="No salaries recorded">Salaries appear here once they are set in Salary structures.</EmptyState>
+          ) : (
+            <>
+              <Kpis label="Salary structure figures">
+                <Kpi label="Employees with a salary" value={r.rows.length} detail={`As of ${r.asOf}`} />
+                <Kpi label="Annual CTC, all" value={num(sum(r.rows.map((x) => x.annualCtc)))} />
+                <Kpi label="Average annual CTC" value={num(average(r.rows.map((x) => x.annualCtc)))} />
+                <Kpi label="Monthly gross, all" value={num(sum(r.rows.map((x) => x.gross)))} />
+              </Kpis>
+              <section className={cn(cardClass, "overflow-hidden")} aria-label="Salary structure">
+                <ScrollRegion label="Salary structure table">
+                  <table className="w-full min-w-[840px] border-collapse text-[13px]">
+                    <thead className="border-b border-ac-border bg-ac-surface-2">
+                      <tr>
+                        <th scope="col" className={thClass}>Employee</th>
+                        <th scope="col" className={thClass}>Department</th>
+                        <th scope="col" className={thClass}>From</th>
+                        <th scope="col" className={cn(thClass, "text-right")}>Annual CTC</th>
+                        <th scope="col" className={thClass}>Components a month</th>
+                        <th scope="col" className={cn(thClass, "text-right")}>Monthly gross</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {r.rows.map((x) => (
+                        <tr key={x.employee.id} className="border-b border-ac-border last:border-0 align-top">
+                          <th scope="row" className={cn(tdClass, "text-left font-normal")}>
+                            <span className="block font-semibold text-ac-fg">{x.employee.name}</span>
+                            <span className="text-[12px] text-ac-muted">{x.employee.code}</span>
+                          </th>
+                          <td className={tdClass}>
+                            {x.department ?? <span className="text-ac-muted">None</span>}
+                            {x.branch && <span className="block text-[12px] text-ac-muted">{x.branch}</span>}
+                          </td>
+                          <td className={cn(tdClass, "tabular-nums")}>{x.effectiveFrom}</td>
+                          <td className={cn(tdClass, "text-right")}>{num(x.annualCtc)}</td>
+                          <td className={tdClass}>
+                            <ul className="grid gap-0.5 text-[12px]">
+                              {x.items.map((i) => (
+                                <li key={`${i.kind}-${i.code}`} className="flex justify-between gap-4">
+                                  <span className={i.kind === "deduction" ? "text-ac-muted" : undefined}>{i.name}</span>
+                                  <span className="tabular-nums">{i.kind === "deduction" ? `−${money(i.value)}` : money(i.value)}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </td>
+                          <td className={cn(tdClass, "text-right font-semibold")}>{num(x.gross)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </ScrollRegion>
+              </section>
+            </>
+          )
+        }
+      </Report>
+    </>
+  );
+}
+
+const sum = (vs: string[]) => rupees(vs.reduce((a, v) => a + paise(v), 0n));
+const average = (vs: string[]) => (vs.length ? rupees((vs.reduce((a, v) => a + paise(v), 0n) + BigInt(vs.length) / 2n) / BigInt(vs.length)) : "0.00");
+
+// ---- Year to date ----
+
+function YearToDateReport({ api, today }: { api: ApiClient; today: string }) {
+  const current = taxYearOf(today.slice(0, 7));
+  const [year, setYear] = useState(current);
+  const [people, retryPeople] = useLoad(() => yearToDatePeople(api, year), [api, year]);
+  const yearField = (
+    <SelectField
+      label="Tax year"
+      value={String(year)}
+      onChange={(e) => setYear(Number(e.target.value))}
+      options={[current, current - 1, current - 2].map((y) => ({ value: String(y), label: taxYearName(y) }))}
+    />
+  );
+  return (
+    <Report state={people} retry={retryPeople} label="employees">
+      {(list) =>
+        list.length === 0 ? (
+          <>
+            <div className="flex flex-wrap items-end gap-3">{yearField}</div>
+            <EmptyState title="No approved pay in this tax year">Year-to-date figures appear once a run of the year is approved.</EmptyState>
+          </>
+        ) : (
+          <YearToDateOf key={year} api={api} year={year} people={list} yearField={yearField} />
+        )
+      }
+    </Report>
+  );
+}
+
+function YearToDateOf({ api, year, people, yearField }: { api: ApiClient; year: number; people: Schemas["RunPeople"][]; yearField: ReactNode }) {
+  const [employeeId, setEmployeeId] = useState(people[0]!.id);
+  const [loaded, retry] = useLoad(() => yearToDate(api, employeeId, year), [api, employeeId, year]);
+  const state = forSelection(loaded, (d) => d.employee.id === employeeId && d.taxYear === year);
+  const [save, notice] = useExport();
+  const caption = useId();
+  return (
+    <>
+      <Toolbar
+        onExport={() => state.kind === "ok" && save(`payroll-year-to-date-${state.data.employee.code}-${taxYearName(year)}.csv`, () => yearToDateCsv(state.data))}
+        disabled={state.kind !== "ok"}
+      >
+        {yearField}
+        <SelectField
+          label="Employee"
+          value={employeeId}
+          onChange={(e) => setEmployeeId(e.target.value)}
+          options={people.map((p) => ({ value: p.id, label: `${p.name} (${p.code})` }))}
+        />
+      </Toolbar>
+      {notice}
+      <Report state={state} retry={retry} label="the year to date">
+        {(r) => {
+          const rows = yearToDateRows(r);
+          return (
+            <>
+              <Kpis label="Year-to-date figures">
+                <Kpi label="Gross so far" value={num(yearTotal(r, (m) => m.gross))} detail={`${r.months.length} ${r.months.length === 1 ? "month" : "months"} paid`} />
+                <Kpi label="Deductions so far" value={num(yearTotal(r, (m) => m.deductions))} />
+                <Kpi label="Net so far" value={num(yearTotal(r, (m) => m.net))} />
+                <Kpi label="Income tax so far" value={num(yearTotal(r, (m) => m.tds))} detail="TDS deducted" />
+              </Kpis>
+              <section className={cn(cardClass, "overflow-hidden")} aria-labelledby={caption}>
+                <ScrollRegion label="Year to date table">
+                  <table className="w-full min-w-[640px] border-collapse text-[13px]">
+                    <caption id={caption} className="px-4 py-3 text-left text-[13px] font-semibold text-ac-fg">
+                      Year to date: {r.employee.name}, {taxYearName(year)}
+                    </caption>
+                    <thead className="border-y border-ac-border bg-ac-surface-2">
+                      <tr>
+                        <th scope="col" className={thClass}>Component</th>
+                        {r.months.map((m) => (
+                          <th key={m.period} scope="col" className={cn(thClass, "text-right")}>{shortMonth(m.period)}</th>
+                        ))}
+                        <th scope="col" className={cn(thClass, "text-right")}>Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.map((x) => (
+                        <tr key={`${x.kind}-${x.code}`} className="border-b border-ac-border">
+                          <th scope="row" className={cn(tdClass, "text-left font-normal", x.kind === "deduction" && "text-ac-muted")}>{x.name}</th>
+                          {x.values.map((v, i) => (
+                            <td key={r.months[i]!.period} className={cn(tdClass, "text-right")}>{num(v)}</td>
+                          ))}
+                          <td className={cn(tdClass, "text-right font-semibold")}>{num(x.total)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="bg-ac-surface-2 font-semibold">
+                      {(
+                        [
+                          ["Net pay", (m) => m.net],
+                          ["Income tax (TDS)", (m) => m.tds],
+                        ] as const satisfies readonly (readonly [string, (m: Schemas["YearToDateMonth"]) => string])[]
+                      ).map(([name, pick]) => (
+                        <tr key={name}>
+                          <th scope="row" className={cn(tdClass, "text-left")}>{name}</th>
+                          {r.months.map((m) => (
+                            <td key={m.period} className={cn(tdClass, "text-right")}>{num(pick(m))}</td>
+                          ))}
+                          <td className={cn(tdClass, "text-right")}>{num(yearTotal(r, pick))}</td>
+                        </tr>
+                      ))}
+                    </tfoot>
+                  </table>
+                </ScrollRegion>
+              </section>
+            </>
+          );
+        }}
+      </Report>
+    </>
+  );
+}

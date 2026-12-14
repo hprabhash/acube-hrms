@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { MyPayroll, MyPayslip } from "./payslips";
+import { PayrollReports } from "./payroll-reports";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
 import { SalaryStructures } from "./salary";
@@ -43,4 +44,8 @@ export function PayrollSettingsScreen({ csrfToken, canManage }: { csrfToken: str
 
 export function SalaryStructuresScreen({ csrfToken, canManage }: { csrfToken: string; canManage: boolean }) {
   return <SalaryStructures api={useApi(csrfToken)} canManage={canManage} />;
+}
+
+export function PayrollReportsScreen({ csrfToken, canRuns, canSalary, today }: { csrfToken: string; canRuns: boolean; canSalary: boolean; today: string }) {
+  return <PayrollReports api={useApi(csrfToken)} canRuns={canRuns} canSalary={canSalary} today={today} />;
 }

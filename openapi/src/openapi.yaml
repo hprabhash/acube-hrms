@@ -259,6 +259,14 @@ paths:
     $ref: paths/payroll.yaml#/me-payslip
   /me/payslips/{lineId}/pdf:
     $ref: paths/payroll.yaml#/me-payslip-pdf
+  /payroll/reports/department-cost:
+    $ref: paths/payroll.yaml#/report-department-cost
+  /payroll/reports/salary-structure:
+    $ref: paths/payroll.yaml#/report-salary-structure
+  /payroll/reports/year-to-date:
+    $ref: paths/payroll.yaml#/report-year-to-date
+  /payroll/reports/year-to-date/employees:
+    $ref: paths/payroll.yaml#/report-ytd-employees
   /payroll/employees:
     $ref: paths/payroll.yaml#/employees
   /payroll/runs:

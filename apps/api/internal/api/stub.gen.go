@@ -516,6 +516,22 @@ func (Unserved) ListPayrollEmployees(context.Context, ListPayrollEmployeesReques
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPayrollDepartmentCost(context.Context, GetPayrollDepartmentCostRequestObject) (GetPayrollDepartmentCostResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayrollSalaryStructure(context.Context, GetPayrollSalaryStructureRequestObject) (GetPayrollSalaryStructureResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPayrollYearToDate(context.Context, GetPayrollYearToDateRequestObject) (GetPayrollYearToDateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollYearToDateEmployees(context.Context, ListPayrollYearToDateEmployeesRequestObject) (ListPayrollYearToDateEmployeesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListPayrollRuns(context.Context, ListPayrollRunsRequestObject) (ListPayrollRunsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

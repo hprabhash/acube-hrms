@@ -2130,3 +2130,33 @@ A computed run is a snapshot. Its own inputs (one-time pay, loss of pay entered 
 3. *Medium: any salary component change gave a false "salaries changed".* Fixed: only the components used by the people's salary lines are fingerprinted; the API test adds an unused component and expects no change.
 
 The review found the definer function's tenant and permission checks present, and no fingerprint disclosure: the API returns category names only.
+
+## IMP-102: Payroll reports page (PAY-010)
+
+PAY-010 asks for payroll reports that match the run totals. The salary register is built (IMP-087) but can only be downloaded from a run's page. The design export's `PayrollReports.dc.html` has a Payroll reports page with six tabs: Salary register, Cost by department, Salary structure, Tax declarations, Year to date and Gratuity liability. This unit builds four of them. Tax declarations wait for the declarations module (not built). Gratuity liability is IMP-103, once its statutory basis is researched (BR-GRT-001).
+
+**Specification**
+
+1. **Page.** `/payroll/reports`, linked from the payroll navigation, for people who may read payroll runs or salaries. Each tab shows only when its permission allows. The tabs follow the design: a title and description, KPI tiles, the report's table, and a CSV export of the table.
+2. **Salary register** (`payroll.runs.view`, `manage` or `approve`). A month picker lists approved or paid runs, monthly and off-cycle. The table and CSV reuse the existing register endpoint, and the export keeps the check that its lines add up to the run's totals. KPIs: employees, gross, deductions, net pay.
+3. **Cost by department** (`GET /payroll/reports/department-cost?period=YYYY-MM`, same permissions). All approved or paid runs of the month, monthly and off-cycle, grouped by each employee's department in force on the month's last day ("No department" when none). Per department: headcount (distinct people with pay), gross, employer PF (EPF, EPS, EDLI and PF admin), other employer contributions (ESI and LWF), and cost (gross plus employer contributions). Totals are the sums of the runs' totals, which the tests check. KPIs: monthly cost, biggest department and its share, average cost per person, number of departments. Audited as `payroll_report.department_cost_viewed`.
+4. **Salary structure** (`GET /payroll/reports/salary-structure`, `payroll.salary.view`, `payroll.salary.manage` or `payroll.settings.manage`). Employees not exited on the day asked, with the revision in force that day: department, branch, effective date, annual CTC, each line's monthly amount, and monthly gross (the earnings lines' sum). KPIs: people, average annual CTC, revisions effective this tax year, and Basic's share of gross. Audited as `payroll_report.salary_structure_viewed`.
+5. **Year to date** (`GET /payroll/reports/year-to-date?employeeId=&taxYear=2026`, run-read permissions). One employee's approved or paid runs in the tax year (April to March), month by month: each earning and deduction item, gross, deductions, net and TDS. Monthly and off-cycle runs of a month add together. KPIs: gross so far, tax deducted, net paid, employee PF. The employee picker lists people with a line in the year. Audited as `payroll_report.year_to_date_viewed`.
+6. **Exports.** CSV only. Excel and PDF wait (KL-101); the design offers all three.
+7. **Design deviations (IMP-074 log).**
+   - The design's donut and bar insight panels are shown as share meters in the department table, with no separate charts.
+   - Tax declarations and Gratuity liability are absent until built.
+   - The design's "Meets the labour-code wage rule" KPI is not shown: no rule is claimed.
+
+**As built (2026-12-14)**
+
+- **API.** `GET /payroll/reports/department-cost`, `/salary-structure`, `/year-to-date` and `/year-to-date/employees` live in `apps/api/internal/payroll/reports.go`. They read the runs' lines, the salaries and the positions under the tables' row-level security, with no new definer function. Migration 00044 adds the three audit actions only. The department-cost read records the month in the audit details because the audit entity is a UUID. The structure and year-to-date reads record no entity and the employee, respectively. Lines whose problem is `no_salary` are left out, as the run totals leave them out.
+- **Contract.** The rows are named schemas (`DepartmentCostRow`, `ReportDepartment`, `SalaryStructureRow`, `YearToDateMonth`), so the generated Go types are not anonymous structs.
+- **Web.** `/payroll/reports` (`features/payroll/payroll-reports.tsx`, pure builders in `report-logic.ts`). Tabs are an ARIA tablist with arrow, Home and End keys. Every tab has loading, empty, error with retry, and success states. The navigation item "Payroll reports" uses the design's `TrendingUp` icon (nav-icons.csv). The salary-structure tab shows for the salary codes only: the API also lets `payroll.settings.manage` in, but `employee_salaries` row-level security hides salaries from it, so the tab would always be empty.
+- **KPIs, changed from the specification.** Cost by department shows monthly cost, gross pay, employer contributions and the biggest department with its share. Salary structure shows people, annual CTC in total and on average, and monthly gross in total. Year to date shows gross, deductions, net and income tax so far. The specification's "revisions effective this tax year", "Basic's share of gross", "average cost per person", "number of departments" and "employee PF" tiles were dropped. Each is a figure the report does not answer directly, and the four tiles per tab follow the design's layout.
+- **Sums in the browser.** Only a year-to-date row's total, a CTC total or average, and a structure column's zero for a component someone lacks are added in the browser, in whole paise. Every other figure is the API's.
+- **Review (Codex, read-only, 2026-12-14).** Two medium findings, both fixed test-first:
+  1. After the month or employee changed, the last report stayed on screen and exportable until the new one arrived. Now a loaded report counts only for the selection it was asked for (`forSelection`); test "never shows or exports the last month's figures while the chosen month loads".
+  2. The position lookups ignored `effective_to`, so an ended position could still name someone's department. Both queries now require the position to be in force on the day. `TestPayrollReports` gives Pavithra a Finance position that ended on 1 October 2026.
+
+  No tenant-isolation, permission, audit, sum, tax-year or CSV-injection issue was found.

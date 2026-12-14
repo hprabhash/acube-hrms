@@ -233,11 +233,12 @@ export function unpaidLeaveText(l: { leaveType: string; startDate: string; endDa
 
 /** "1234.50" → 123450n paise, exactly. Register amounts are never negative: a negative net
  * blocks approval, and the register exists only for approved runs. */
-const paise = (v: string): bigint => {
+/** A non-negative rupee string in whole paise. */
+export const paise = (v: string): bigint => {
   const [w = "0", f = ""] = v.split(".");
   return BigInt(w) * 100n + BigInt((f + "00").slice(0, 2));
 };
-const rupees = (p: bigint): string => `${p / 100n}.${(p % 100n).toString().padStart(2, "0")}`;
+export const rupees = (p: bigint): string => `${p / 100n}.${(p % 100n).toString().padStart(2, "0")}`;
 /** The net-pay card's line: how many are paid to the bank, what is still held, and what was
  * released after approval to be paid in a later bank advice batch (IMP-090). */
 export function paidToLine(t: Schemas["PayrollRunTotals"]): string {

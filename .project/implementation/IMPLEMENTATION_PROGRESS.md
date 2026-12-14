@@ -217,3 +217,21 @@
 - RED first: the UI test (warning not found), `db/tests/71` (column missing, run without 00043), and the API test (the field missing; then, against the first API-side design, a viewer's read refused with `no_settings`, which moved the fingerprints into a definer function).
 - GREEN: migration 00043 (`input_marks`, `app.payroll_input_marks`), compute stores the fingerprints, the run detail's `inputsChanged`, refusal `inputs_changed`, the Review banner warning and approval block. Run-detail fixtures in eight web test files and the mock API gained the now-required `inputsChanged: []`.
 - Records: KNOWN_LIMITATIONS KL-101, matrix PAY-005, changelog, catalogue fingerprint 285.
+
+## 2026-12-14: payroll reports (IMP-102)
+
+- Specified in IMPLEMENTATION_DECISIONS (IMP-102), with an as-built section recording the changed KPIs and the review.
+- RED first:
+  - `TestPayrollReports` failed: the routes were missing (500), then everyone was in "No department" until the test gave Asha her position.
+  - `payroll-reports.test.tsx` failed: the module was missing.
+  - The navigation tests failed: the icon was not unique, and the payroll items had changed.
+  - After review, the ended-position check and the stale-selection test each failed before their fixes.
+- GREEN:
+  - Migration 00044: the audit actions.
+  - `reports.go`: four handlers.
+  - Named row schemas in the contract.
+  - `/payroll/reports`, with `payroll-reports.tsx` and `report-logic.ts`.
+  - The "Payroll reports" navigation item (`TrendingUp`).
+  - Mock API data and a mock journey at six sizes and themes.
+  - A reports step in the real-API payroll journey.
+- Gratuity research saved as `STATUTORY_RESEARCH_2026-12-14_GRATUITY.md`, for IMP-103.

@@ -70,6 +70,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   Settings,
   ShieldUser,
   TreePalm,
+  TrendingUp,
   Users,
 };
 

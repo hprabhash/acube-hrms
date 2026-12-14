@@ -1442,3 +1442,166 @@ employees:
                     annualCtc: "1200000.00"
                     monthlyCtc: "100000.00"
                     structure: { id: 00000000-0000-7000-8000-000000000e30, name: Standard }
+# ---- Payroll reports (IMP-102, PAY-010) ----
+report-department-cost:
+  get:
+    operationId: getPayrollDepartmentCost
+    tags: [Payroll]
+    summary: Payroll cost by department for a month
+    description: >-
+      Every approved or paid run of the month, monthly and off-cycle, grouped by each employee's
+      department in force on the month's last day. Totals equal the sum of the runs' totals.
+      Reading it is audited.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_report.department_cost_viewed
+    parameters:
+      - name: period
+        in: query
+        required: true
+        description: The month, YYYY-MM.
+        schema:
+          type: string
+          pattern: "^[0-9]{4}-(0[1-9]|1[0-2])$"
+    responses:
+      <<: *guarded
+      "200":
+        description: The report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/DepartmentCostReport"
+            example:
+              period: "2026-11"
+              runs: 1
+              totals: { headcount: 2, gross: "198333.00", employerPf: "7200.00", employerOther: "600.00", cost: "206133.00" }
+              departments:
+                - department: { id: "00000000-0000-7000-8000-0000000000a3", name: Engineering }
+                  headcount: 2
+                  gross: "198333.00"
+                  employerPf: "7200.00"
+                  employerOther: "600.00"
+                  cost: "206133.00"
+      "422": *r422
+report-salary-structure:
+  get:
+    operationId: getPayrollSalaryStructure
+    tags: [Payroll]
+    summary: Current salary structure of employees
+    description: >-
+      Employees not exited on the day, with the salary revision in force that day: each line's
+      monthly amount, monthly gross and annual CTC. Reading it is audited.
+    x-acube-authorization: *salaryView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_report.salary_structure_viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryStructureReport"
+            example:
+              asOf: "2026-12-14"
+              rows:
+                - employee: *people
+                  department: Engineering
+                  branch: Head office
+                  effectiveFrom: "2026-04-01"
+                  annualCtc: "1200000.00"
+                  gross: "93333.00"
+                  items:
+                    - { code: BASIC, name: Basic, kind: earning, value: "50000.00" }
+                    - { code: HRA, name: House rent allowance, kind: earning, value: "25000.00" }
+                    - { code: SPECIAL, name: Special allowance, kind: earning, value: "18333.00" }
+report-year-to-date:
+  get:
+    operationId: getPayrollYearToDate
+    tags: [Payroll]
+    summary: One employee's pay for a tax year, month by month
+    description: >-
+      The employee's lines in approved or paid runs of the tax year (April to March); monthly and
+      off-cycle runs of a month add together. Reading it is audited.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_report.year_to_date_viewed
+    parameters:
+      - name: employeeId
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: taxYear
+        in: query
+        required: true
+        description: The year the tax year starts in (2026 for April 2026 to March 2027).
+        schema:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+    responses:
+      <<: *guarded
+      "200":
+        description: The report.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/YearToDateReport"
+            example:
+              employee: *people
+              taxYear: 2026
+              months:
+                - period: "2026-11"
+                  gross: "98333.00"
+                  deductions: "3200.00"
+                  net: "95133.00"
+                  tds: "0.00"
+                  items:
+                    - { code: BASIC, name: Basic, kind: earning, value: "37333.00" }
+                    - { code: EPF, name: Employee PF, kind: deduction, value: "3000.00" }
+      "422": *r422
+report-ytd-employees:
+  get:
+    operationId: listPayrollYearToDateEmployees
+    tags: [Payroll]
+    summary: People with pay in a tax year
+    description: Employees with a line in an approved or paid run of the tax year, for the year-to-date picker.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: taxYear
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+    responses:
+      <<: *guarded
+      "200":
+        description: The people.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  items:
+                    $ref: "../components/payroll.yaml#/RunPeople"
+            example:
+              data:
+                - *people
+      "422": *r422

@@ -11106,6 +11106,369 @@
     }
    }
   },
+  "/payroll/reports/department-cost": {
+   "get": {
+    "operationId": "getPayrollDepartmentCost",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Payroll cost by department for a month",
+    "description": "Every approved or paid run of the month, monthly and off-cycle, grouped by each employee's department in force on the month's last day. Totals equal the sum of the runs' totals. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll runs\", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_report.department_cost_viewed",
+    "parameters": [
+     {
+      "name": "period",
+      "in": "query",
+      "required": true,
+      "description": "The month, YYYY-MM.",
+      "schema": {
+       "type": "string",
+       "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The report.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DepartmentCostReport"
+        },
+        "example": {
+         "period": "2026-11",
+         "runs": 1,
+         "totals": {
+          "headcount": 2,
+          "gross": "198333.00",
+          "employerPf": "7200.00",
+          "employerOther": "600.00",
+          "cost": "206133.00"
+         },
+         "departments": [
+          {
+           "department": {
+            "id": "00000000-0000-7000-8000-0000000000a3",
+            "name": "Engineering"
+           },
+           "headcount": 2,
+           "gross": "198333.00",
+           "employerPf": "7200.00",
+           "employerOther": "600.00",
+           "cost": "206133.00"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/reports/salary-structure": {
+   "get": {
+    "operationId": "getPayrollSalaryStructure",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Current salary structure of employees",
+    "description": "Employees not exited on the day, with the salary revision in force that day: each line's monthly amount, monthly gross and annual CTC. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.settings.manage also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_report.salary_structure_viewed",
+    "responses": {
+     "200": {
+      "description": "The report.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SalaryStructureReport"
+        },
+        "example": {
+         "asOf": "2026-12-14",
+         "rows": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "ATS-000001",
+            "name": "Asha A"
+           },
+           "department": "Engineering",
+           "branch": "Head office",
+           "effectiveFrom": "2026-04-01",
+           "annualCtc": "1200000.00",
+           "gross": "93333.00",
+           "items": [
+            {
+             "code": "BASIC",
+             "name": "Basic",
+             "kind": "earning",
+             "value": "50000.00"
+            },
+            {
+             "code": "HRA",
+             "name": "House rent allowance",
+             "kind": "earning",
+             "value": "25000.00"
+            },
+            {
+             "code": "SPECIAL",
+             "name": "Special allowance",
+             "kind": "earning",
+             "value": "18333.00"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/reports/year-to-date": {
+   "get": {
+    "operationId": "getPayrollYearToDate",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "One employee's pay for a tax year, month by month",
+    "description": "The employee's lines in approved or paid runs of the tax year (April to March); monthly and off-cycle runs of a month add together. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll runs\", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_report.year_to_date_viewed",
+    "parameters": [
+     {
+      "name": "employeeId",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": true,
+      "description": "The year the tax year starts in (2026 for April 2026 to March 2027).",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The report.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/YearToDateReport"
+        },
+        "example": {
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "months": [
+          {
+           "period": "2026-11",
+           "gross": "98333.00",
+           "deductions": "3200.00",
+           "net": "95133.00",
+           "tds": "0.00",
+           "items": [
+            {
+             "code": "BASIC",
+             "name": "Basic",
+             "kind": "earning",
+             "value": "37333.00"
+            },
+            {
+             "code": "EPF",
+             "name": "Employee PF",
+             "kind": "deduction",
+             "value": "3000.00"
+            }
+           ]
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/reports/year-to-date/employees": {
+   "get": {
+    "operationId": "listPayrollYearToDateEmployees",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "People with pay in a tax year",
+    "description": "Employees with a line in an approved or paid run of the tax year, for the year-to-date picker.",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only (matrix \"Payroll runs\", payroll and finance V a). payroll.runs.manage and payroll.runs.approve also read."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": true,
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The people.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "required": [
+          "data"
+         ],
+         "properties": {
+          "data": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/RunPeople"
+           }
+          }
+         }
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a5",
+           "code": "ATS-000001",
+           "name": "Asha A"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/employees": {
    "get": {
     "operationId": "listPayrollEmployees",
@@ -23596,6 +23959,253 @@
        "lwf": {
         "$ref": "#/components/schemas/Rupees"
        }
+      }
+     }
+    }
+   },
+   "DepartmentCost": {
+    "type": "object",
+    "required": [
+     "headcount",
+     "gross",
+     "employerPf",
+     "employerOther",
+     "cost"
+    ],
+    "properties": {
+     "headcount": {
+      "type": "integer",
+      "description": "People paid in the month."
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "employerPf": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "employerOther": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "cost": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "ReportDepartment": {
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "DepartmentCostRow": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/DepartmentCost"
+     },
+     {
+      "type": "object",
+      "required": [
+       "department"
+      ],
+      "properties": {
+       "department": {
+        "description": "Null for people with no department on the month's last day.",
+        "oneOf": [
+         {
+          "type": "null"
+         },
+         {
+          "$ref": "#/components/schemas/ReportDepartment"
+         }
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "DepartmentCostReport": {
+    "type": "object",
+    "required": [
+     "period",
+     "runs",
+     "totals",
+     "departments"
+    ],
+    "properties": {
+     "period": {
+      "type": "string"
+     },
+     "runs": {
+      "type": "integer",
+      "description": "Approved or paid runs of the month counted."
+     },
+     "totals": {
+      "$ref": "#/components/schemas/DepartmentCost"
+     },
+     "departments": {
+      "type": "array",
+      "description": "Highest cost first.",
+      "items": {
+       "$ref": "#/components/schemas/DepartmentCostRow"
+      }
+     }
+    }
+   },
+   "ReportItem": {
+    "type": "object",
+    "required": [
+     "code",
+     "name",
+     "kind",
+     "value"
+    ],
+    "properties": {
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "earning",
+       "deduction"
+      ]
+     },
+     "value": {
+      "$ref": "#/components/schemas/Rupees"
+     }
+    }
+   },
+   "SalaryStructureRow": {
+    "type": "object",
+    "required": [
+     "employee",
+     "department",
+     "branch",
+     "effectiveFrom",
+     "annualCtc",
+     "gross",
+     "items"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "department": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "effectiveFrom": {
+      "type": "string",
+      "format": "date"
+     },
+     "annualCtc": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees",
+      "description": "The monthly earnings lines added up."
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ReportItem"
+      }
+     }
+    }
+   },
+   "SalaryStructureReport": {
+    "type": "object",
+    "required": [
+     "asOf",
+     "rows"
+    ],
+    "properties": {
+     "asOf": {
+      "type": "string",
+      "format": "date"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SalaryStructureRow"
+      }
+     }
+    }
+   },
+   "YearToDateMonth": {
+    "type": "object",
+    "required": [
+     "period",
+     "gross",
+     "deductions",
+     "net",
+     "tds",
+     "items"
+    ],
+    "properties": {
+     "period": {
+      "type": "string"
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "deductions": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "net": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "tds": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ReportItem"
+      }
+     }
+    }
+   },
+   "YearToDateReport": {
+    "type": "object",
+    "required": [
+     "employee",
+     "taxYear",
+     "months"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "taxYear": {
+      "type": "integer"
+     },
+     "months": {
+      "type": "array",
+      "description": "Months with pay, oldest first.",
+      "items": {
+       "$ref": "#/components/schemas/YearToDateMonth"
       }
      }
     }

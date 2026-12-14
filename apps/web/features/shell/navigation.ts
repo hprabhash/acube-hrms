@@ -10,6 +10,7 @@ import type { Schemas } from "@acube/api-client";
 
 export type IconName =
   | "LayoutDashboard"
+  | "TrendingUp"
   | "Calendar"
   | "CalendarCheck"
   | "FolderKanban"
@@ -231,6 +232,12 @@ export const MENU: MenuSection[] = [
         anyOf: ["payroll.salary.view", "payroll.salary.manage"],
       },
       {
+        id: "payroll-reports",
+        label: "Payroll reports",
+        href: "/payroll/reports",
+        icon: "TrendingUp",
+        anyOf: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.view", "payroll.salary.manage"],
+      },      {
         id: "payroll-settings",
         label: "Payroll settings",
         href: "/payroll/settings",
@@ -335,6 +342,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/me/payroll",
   "/payroll",
   "/payroll/salary",
+  "/payroll/reports",
   "/payroll/settings",
 ]);
 

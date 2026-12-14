@@ -1559,7 +1559,55 @@ Object.assign(LISTS, {
       { code: "TDS", dueBy: "2026-12-07", employees: 2, employeeShare: "31250.00", employerShare: "0.00", total: "31250.00" },
     ],
   },
-  // October, paid: locked, with the register to download (IMP-087).
+  // Payroll reports (IMP-102): the Diwali run's register, November's cost by department, the
+  // salary structure and a year to date, with the long name and a person with no department.
+  [`/api/v1/payroll/runs/${id(1703)}/register`]: {
+    run: { ...PAY_RUN, id: id(1703), kind: "off_cycle", label: "Diwali bonus", payDate: "2026-11-20", status: "disbursed", youComputed: false,
+      totals: { employees: 2, gross: "40000.00", deductions: "0.00", net: "40000.00", employerContributions: "0.00", held: 0, heldNet: "0.00" } },
+    lines: PAY_PEOPLE.slice(0, 2).map((p, i) => ({
+      id: id(1790 + i), employee: p, branch: "Chennai head office", periodDays: 30, paidDays: 30, lopDays: 0, gross: "20000.00", epf: "0.00",
+      esi: "0.00", pt: "0.00", lwf: "0.00", tds: "0.00", otherDeductions: "0.00", deductions: "0.00", net: "20000.00", held: false, flags: [],
+      problem: null, taxable: "20000.00", projectedTaxable: "20000.00",
+      employer: { epf: "0.00", eps: "0.00", edli: "0.00", pfAdmin: "0.00", esi: "0.00", lwf: "0.00" },
+      items: [{ componentId: null, code: "BONUS", name: "Diwali bonus", kind: "earning", value: "20000.00" }],
+    })),
+  },
+  "/api/v1/payroll/reports/department-cost": {
+    period: "2026-11", runs: 2,
+    totals: { headcount: 14, gross: "1840000.00", employerPf: "64800.00", employerOther: "4880.00", cost: "1909680.00" },
+    departments: [
+      { department: { id: id(1795), name: "Engineering and Platform Reliability" }, headcount: 9, gross: "1300000.00", employerPf: "43200.00", employerOther: "0.00", cost: "1343200.00" },
+      { department: { id: id(1796), name: "Human Resources" }, headcount: 4, gross: "480000.00", employerPf: "21600.00", employerOther: "4880.00", cost: "506480.00" },
+      { department: null, headcount: 1, gross: "60000.00", employerPf: "0.00", employerOther: "0.00", cost: "60000.00" },
+    ],
+  },
+  "/api/v1/payroll/reports/salary-structure": {
+    asOf: "2026-12-14",
+    rows: PAY_PEOPLE.map((p, i) => ({
+      employee: p, department: i === 2 ? null : "Engineering and Platform Reliability", branch: i === 2 ? null : "Chennai head office",
+      effectiveFrom: "2026-04-01", annualCtc: "1200000.00", gross: "100000.00",
+      items: [
+        { code: "BASIC", name: "Basic", kind: "earning", value: "50000.00" },
+        { code: "HRA", name: "House rent allowance", kind: "earning", value: "25000.00" },
+        { code: "SPECIAL", name: "Special allowance", kind: "earning", value: "25000.00" },
+        { code: "EPF", name: "Employee provident fund", kind: "deduction", value: "1800.00" },
+      ],
+    })),
+  },
+  "/api/v1/payroll/reports/year-to-date/employees": { data: PAY_PEOPLE },
+  "/api/v1/payroll/reports/year-to-date": {
+    employee: PAY_PEOPLE[0], taxYear: 2026,
+    months: ["2026-04", "2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"].map((period) => ({
+      period, gross: "100000.00", deductions: "3200.00", net: "96800.00", tds: "0.00",
+      items: [
+        { code: "BASIC", name: "Basic", kind: "earning", value: "50000.00" },
+        { code: "HRA", name: "House rent allowance", kind: "earning", value: "25000.00" },
+        { code: "SPECIAL", name: "Special allowance", kind: "earning", value: "25000.00" },
+        { code: "EPF", name: "Employee provident fund", kind: "deduction", value: "3000.00" },
+        { code: "PT", name: "Professional tax", kind: "deduction", value: "200.00" },
+      ],
+    })),
+  },  // October, paid: locked, with the register to download (IMP-087).
   [`/api/v1/payroll/runs/${id(1702)}`]: {
     ...PAY_RUN,
     id: id(1702),

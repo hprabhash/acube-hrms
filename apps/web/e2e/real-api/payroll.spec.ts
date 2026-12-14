@@ -202,6 +202,25 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   expect(batch2[1]?.split(",")[0]).not.toBe(batch);
   expect(batch2[1]).toMatch(/^SAL-\d{6}-[0-9A-F]{8},\d{4}-\d{2}-\d{2},[A-Z]{3}-000902,Nila K,50100098761234,HDFC0001234,\d+\.\d{2},Salary /);
 
+  // Payroll reports (PAY-010, IMP-102): the month's cost by department adds up to the
+  // register's ₹1,50,000 gross (both people are in Engineering), and the year to date
+  // shows Kavin's month.
+  await pay.goto("/payroll/reports");
+  await expect(main.getByRole("rowheader", { name: /Kavin K/ })).toBeVisible({ timeout: 15_000 });
+  await main.getByRole("tab", { name: "Cost by department" }).click();
+  await expect(main.getByRole("rowheader", { name: "Engineering" })).toBeVisible({ timeout: 15_000 });
+  const [dfile] = await Promise.all([pay.waitForEvent("download"), main.getByRole("button", { name: "Export CSV" }).click()]);
+  expect(dfile.suggestedFilename()).toMatch(/^payroll-department-cost-\d{4}-\d{2}\.csv$/);
+  const dept = (await readFile((await dfile.path()) ?? "", "utf8")).replace(/^﻿/, "").trimEnd().split("\r\n");
+  expect(dept[0]).toBe("Department,Headcount,Gross pay,Employer PF,Other employer contributions,Monthly cost");
+  expect(dept[1]).toMatch(/^Engineering,2,150000\.00,/);
+  await main.getByRole("tab", { name: "Year to date" }).click();
+  const ytd = main.getByRole("table", { name: /^Year to date: Kavin K/ });
+  await expect(ytd).toBeVisible({ timeout: 15_000 });
+  await expect(ytd.getByRole("row", { name: /^Basic/ })).toContainText("₹50,000");
+  await main.getByRole("tab", { name: "Salary structure" }).click();
+  await expect(main.getByRole("rowheader", { name: /Nila K/ })).toBeVisible({ timeout: 15_000 });
+
   // Kavin reads the payslip: ₹1,00,000 gross; employee PF 12% of the provisional ₹25,000
   // wage ceiling from 17 Sep 2026 (PAYROLL_STATUTORY_SOURCES.md §2), not of his ₹50,000
   // Basic; EPS at its ₹2,083 maximum. TDS is not asserted: it depends on the run month.
