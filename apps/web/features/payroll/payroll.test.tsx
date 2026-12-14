@@ -9,6 +9,7 @@ import { axeViolations } from "@/test/axe";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
 import { MyPayroll, MyPayslip } from "./payslips";
+import { runRefusal } from "./payroll-client";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
@@ -235,9 +236,9 @@ describe("PayrollRunPage", () => {
     const { api: client, calls } = api((c) => {
       if (c.url === "/payroll/runs/r1/loss-of-pay/e2" && c.method === "PUT") {
         saved = true;
-        return [200, { employee: ravi, days: 1.5 }];
+        return [200, { employee: ravi, days: 1.5, leaveDays: 0, leave: [] }];
       }
-      if (c.url === "/payroll/runs/r1/inputs") return [200, saved ? { ...inputs, lossOfPay: [{ employee: ravi, days: 1.5 }] } : inputs];
+      if (c.url === "/payroll/runs/r1/inputs") return [200, saved ? { ...inputs, lossOfPay: [{ employee: ravi, days: 1.5, leaveDays: 0, leave: [] }] } : inputs];
       return undefined;
     });
     render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
@@ -253,9 +254,46 @@ describe("PayrollRunPage", () => {
     await userEvent.type(within(dialog).getByLabelText("Days"), "1.5");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(calls.find((c) => c.method === "PUT")?.body).toEqual({ days: 1.5 });
-    expect(await screen.findByRole("cell", { name: "1½" })).toBeTruthy();
+    // Entered 1½ and, with no unpaid leave, 1½ in total.
+    expect(await screen.findAllByRole("cell", { name: "1½" })).toHaveLength(2);
   });
 
+  it("lists unpaid leave with the days entered, and clears only what was entered (IMP-095)", async () => {
+    const asha = { id: "e1", code: "ATS-000001", name: "Asha A" };
+    const leave = { leaveType: "Leave without pay", startDate: "2026-11-12", endDate: "2026-11-16", days: 2.5 };
+    const { api: client } = api((c) =>
+      c.url === "/payroll/runs/r1/inputs"
+        ? [200, { ...inputs, lossOfPay: [
+            { employee: asha, days: 0, leaveDays: 2.5, leave: [leave] },
+            { employee: ravi, days: 1, leaveDays: 0.5, leave: [{ ...leave, startDate: "2026-11-30", endDate: "2026-12-01", days: 0.5 }] },
+          ] }]
+        : undefined,
+    );
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /This month's changes/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Loss of pay/ }));
+    const table = await screen.findByRole("table", { name: "Loss of pay" });
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Employee", "Unpaid leave", "Entered", "Total", "Actions"]);
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(within(rows[0]!).getByText("Leave without pay, 12–16 Nov: 2½ days")).toBeTruthy();
+    expect(within(rows[0]!).getAllByRole("cell").map((c) => c.textContent)).toContain("2½");
+    expect(within(rows[0]!).queryByRole("button", { name: /Clear/ })).toBeNull();
+    expect(within(rows[1]!).getByText("Leave without pay, 30 Nov – 1 Dec: ½ day")).toBeTruthy();
+    expect(within(rows[1]!).getAllByRole("cell").map((c) => c.textContent).slice(2, 4)).toEqual(["1", "1½"]);
+    expect(within(rows[1]!).getByRole("button", { name: "Clear entered loss of pay for Ravi S" })).toBeTruthy();
+  });
+
+  it("explains that unpaid leave is counted when there is no loss of pay", async () => {
+    const { api: client } = api(() => undefined);
+    render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    await userEvent.click(await screen.findByRole("tab", { name: /This month's changes/ }));
+    await userEvent.click(await screen.findByRole("button", { name: /Loss of pay/ }));
+    expect(await screen.findByText("Approved unpaid leave is counted when the run is computed. Enter other absences here.")).toBeTruthy();
+  });
+
+  it("asks to compute again when unpaid leave changed before approval", () => {
+    expect(runRefusal("leave_changed")).toBe("Unpaid leave in this month was approved or cancelled after the run was computed. Compute it again, then approve.");
+  });
   it("shows a locked month's changes without editing", async () => {
     const { api: client } = api((c) =>
       c.url === "/payroll/runs/r1" && c.method === "GET"

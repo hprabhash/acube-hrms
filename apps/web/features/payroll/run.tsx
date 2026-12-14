@@ -79,6 +79,7 @@ import {
   bankAdviceCsv,
   changePercent,
   days,
+  unpaidLeaveText,
   FLAG_WORDS,
   LINE_PROBLEM_WORDS,
   money,
@@ -967,16 +968,28 @@ function Changes({
       {view === "arrears" && <ArrearsList period={period} arrears={inputs.arrears} />}
       {view === "lop" &&
         (inputs.lossOfPay.length === 0 ? (
-          <EmptyState title="No loss of pay this month">Entered by hand until attendance feeds it.</EmptyState>
+          <EmptyState title="No loss of pay this month">Approved unpaid leave is counted when the run is computed. Enter other absences here.</EmptyState>
         ) : (
           <InputTable
-            head={["Employee", "Days"]}
+            name="Loss of pay"
+            head={["Employee", "Unpaid leave", "Entered", "Total"]}
             rows={inputs.lossOfPay.map((l) => ({
               id: l.employee.id,
-              cells: [l.employee.name, days(l.days)],
-              remove: editable ? () => remove(`lop-${l.employee.id}`, () => clearLossOfPay(api, runId, l.employee.id)) : undefined,
+              cells: [
+                l.employee.name,
+                l.leave.length === 0
+                  ? "—"
+                  : l.leave.map((x) => (
+                      <span key={`${x.startDate}-${x.endDate}-${x.leaveType}`} className="block">
+                        {unpaidLeaveText(x)}
+                      </span>
+                    )),
+                l.days > 0 ? days(l.days) : "—",
+                days(l.days + l.leaveDays),
+              ],
+              remove: editable && l.days > 0 ? () => remove(`lop-${l.employee.id}`, () => clearLossOfPay(api, runId, l.employee.id)) : undefined,
               removeId: `lop-${l.employee.id}`,
-              label: `Clear loss of pay for ${l.employee.name}`,
+              label: `Clear entered loss of pay for ${l.employee.name}`,
             }))}
             removing={removing}
           />
@@ -1201,19 +1214,21 @@ function ArrearsList({ period, arrears }: { period: string; arrears: PayrollRunI
 }
 
 function InputTable({
+  name,
   head,
   rows,
   removing,
 }: {
+  name?: string;
   head: string[];
-  rows: { id: string; cells: string[]; remove?: () => void; removeId?: string; label: string; removeText?: string; tone?: "neutral" }[];
+  rows: { id: string; cells: ReactNode[]; remove?: () => void; removeId?: string; label: string; removeText?: string; tone?: "neutral" }[];
   removing: string | null;
 }) {
   const canRemove = rows.some((r) => r.remove);
   return (
     <section className={cn(cardClass, "overflow-hidden")}>
       <ScrollRegion label="Changes table">
-        <table className="w-full min-w-[640px] border-collapse text-[13px]">
+        <table aria-label={name} className="w-full min-w-[640px] border-collapse text-[13px]">
           <thead className="border-b border-ac-border bg-ac-surface-2">
             <tr>
               {head.map((h) => (
@@ -1325,7 +1340,7 @@ function AddChange({
   }
 
   const title = { variable: "Add one-time pay", lop: "Record loss of pay", holds: "Hold a salary" }[kind];
-  const existing = kind === "lop" ? new Set(inputs.lossOfPay.map((l) => l.employee.id)) : kind === "holds" ? new Set(inputs.holds.map((h) => h.employee.id)) : null;
+  const existing = kind === "lop" ? new Set(inputs.lossOfPay.filter((l) => l.days > 0).map((l) => l.employee.id)) : kind === "holds" ? new Set(inputs.holds.map((h) => h.employee.id)) : null;
 
   return (
     <FormDialog

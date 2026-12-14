@@ -589,7 +589,7 @@ _inputs: &inputs
       value: "5000.00"
       note: Spot award
       createdAt: "2026-11-25T09:00:00Z"
-  lossOfPay: [{ employee: *people, days: 1.5 }]
+  lossOfPay: [{ employee: *people, days: 1.5, leaveDays: 2, leave: [{ leaveType: "Leave without pay", startDate: "2026-11-12", endDate: "2026-11-13", days: 2 }] }]
   holds: []
   arrears:
     - employee: *people
@@ -819,8 +819,9 @@ run-lop:
     tags: [Payroll]
     summary: Set loss-of-pay days
     description: >-
-      Sets the employee's loss-of-pay days for the month, in half days, at most the days they
-      were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
+      Sets the employee's loss-of-pay days for the month other than unpaid leave (which is counted
+      when the run is computed, IMP-095), in half days, at most the days they were employed in it
+      (422 /days). Not one's own (403). Only while the run is open (409 run_locked).
       Loss of pay belongs to the monthly run (409 off_cycle_input in an off-cycle run).
     security: *unsafe
     x-acube-authorization: *runsManage
@@ -1003,8 +1004,9 @@ run-approve:
     description: >-
       Approves and locks the month. The run must be computed (409 not_computed) with no problem
       left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when
-      another run has paid some of its arrears since it was computed (409 arrears_changed):
-      compute it again (IMP-093).
+      another run has paid some of its arrears since it was computed (409 arrears_changed), nor
+      when approved unpaid leave in the month has changed since (409 leave_changed): compute it
+      again (IMP-093, IMP-095).
     security: *unsafe
     x-acube-authorization: *runsApprove
     x-acube-rate-limit: standard-write

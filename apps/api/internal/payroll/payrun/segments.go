@@ -27,6 +27,28 @@ type Part struct {
 	PaidTenths int64
 }
 
+// DatedLOP is loss of pay on one date (unpaid leave, IMP-095), in tenths of a day: 5 for a
+// half day, 10 for a day.
+type DatedLOP struct {
+	Day    time.Time
+	Tenths int64
+}
+
+// checkDated refuses dated loss of pay outside from..to, of nothing or more than a day, or on
+// a date twice, and returns its total.
+func checkDated(dated []DatedLOP, from, to time.Time) (int64, error) {
+	var sum int64
+	seen := map[time.Time]bool{}
+	for _, d := range dated {
+		if d.Day.Before(from) || d.Day.After(to) || d.Tenths < 1 || d.Tenths > 10 || seen[d.Day] {
+			return 0, fmt.Errorf("%w: loss of pay on %s does not fit the days employed", ErrInput, d.Day.Format(time.DateOnly))
+		}
+		seen[d.Day] = true
+		sum += d.Tenths
+	}
+	return sum, nil
+}
+
 // Segment is the part of the month one revision paid, in the order of the revisions.
 type Segment struct {
 	From, To   time.Time
@@ -34,8 +56,8 @@ type Segment struct {
 }
 
 // split shares the employed days from..to among revisions and the paid tenths among the
-// parts by calendar days.
-func split(revs []Revision, from, to time.Time, paid int64) ([]Segment, error) {
+// parts, weighted by each part's calendar days less its dated loss of pay (IMP-095).
+func split(revs []Revision, from, to time.Time, paid int64, dated []DatedLOP) ([]Segment, error) {
 	segs := make([]Segment, len(revs))
 	for i := range revs {
 		start := from
@@ -49,13 +71,23 @@ func split(revs []Revision, from, to time.Time, paid int64) ([]Segment, error) {
 		segs[i].From = start
 	}
 	segs[len(segs)-1].To = to
-	total, used := int64(days(from, to)), int64(0)
+	weights := make([]int64, len(segs))
+	var total, used int64
+	for i, s := range segs {
+		weights[i] = int64(days(s.From, s.To)) * 10
+		for _, d := range dated {
+			if !d.Day.Before(s.From) && !d.Day.After(s.To) {
+				weights[i] -= d.Tenths
+			}
+		}
+		total += weights[i]
+	}
 	for i := range segs {
-		if i == len(segs)-1 {
-			segs[i].PaidTenths = paid - used
+		if i == len(segs)-1 || total == 0 {
+			segs[len(segs)-1].PaidTenths = paid - used
 			break
 		}
-		segs[i].PaidTenths = paid * int64(days(segs[i].From, segs[i].To)) / total
+		segs[i].PaidTenths = paid * weights[i] / total
 		used += segs[i].PaidTenths
 	}
 	return segs, nil

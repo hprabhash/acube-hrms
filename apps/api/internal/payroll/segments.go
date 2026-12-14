@@ -89,9 +89,10 @@ type partArrays struct {
 	pos       []int32
 	from, to  []time.Time
 	paid      []string
+	lopLeave  []string
 }
 
-func (a *partArrays) add(line string, refs []revisionRef, segs []payrun.Segment) {
+func (a *partArrays) add(line string, refs []revisionRef, segs []payrun.Segment, leave []payrun.DatedLOP) {
 	for i, s := range segs {
 		a.line = append(a.line, line)
 		a.sal = append(a.sal, refs[i].id)
@@ -99,6 +100,7 @@ func (a *partArrays) add(line string, refs []revisionRef, segs []payrun.Segment)
 		a.from = append(a.from, s.From)
 		a.to = append(a.to, s.To)
 		a.paid = append(a.paid, tenths(s.PaidTenths))
+		a.lopLeave = append(a.lopLeave, tenths(datedTenths(leave, s.From, s.To)))
 	}
 }
 
@@ -106,9 +108,9 @@ func storeParts(ctx context.Context, tx db.Tx, b db.Binding, a partArrays) error
 	if len(a.line) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `INSERT INTO payroll_run_line_salaries (tenant_id, line_id, position, salary_id, from_date, to_date, paid_days)
-		SELECT $1, u.l, u.pos, u.sal, u.f, u.t, u.paid
-		FROM unnest($2::uuid[], $3::int[], $4::uuid[], $5::date[], $6::date[], $7::numeric[]) AS u(l, pos, sal, f, t, paid)`,
-		b.TenantID, a.line, a.pos, a.sal, a.from, a.to, a.paid)
+	_, err := tx.Exec(ctx, `INSERT INTO payroll_run_line_salaries (tenant_id, line_id, position, salary_id, from_date, to_date, paid_days, lop_leave_days)
+		SELECT $1, u.l, u.pos, u.sal, u.f, u.t, u.paid, u.lv
+		FROM unnest($2::uuid[], $3::int[], $4::uuid[], $5::date[], $6::date[], $7::numeric[], $8::numeric[]) AS u(l, pos, sal, f, t, paid, lv)`,
+		b.TenantID, a.line, a.pos, a.sal, a.from, a.to, a.paid, a.lopLeave)
 	return err
 }

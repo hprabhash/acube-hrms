@@ -26,6 +26,7 @@ type ArrearMonth struct {
 	Paid       []Part     // the parts the month was paid from; nil if it was paid without a salary
 	Due        []Revision // the revisions now in force in the month, oldest first
 	Prior      Arrear     // arrears for the month already paid in approved runs
+	LOPDays    []DatedLOP // the month's unpaid leave as it stands now, weighting Due's parts
 }
 
 // Arrear is what one earlier month is owed, with the parts that are taxable and PF wages.
@@ -55,7 +56,10 @@ func Arrears(months []ArrearMonth) ([]Arrear, error) {
 		}
 		var dueParts []Part
 		if len(m.Due) > 0 {
-			segs, err := split(m.Due, from, to, m.PaidTenths)
+			if _, err := checkDated(m.LOPDays, from, to); err != nil {
+				return nil, err
+			}
+			segs, err := split(m.Due, from, to, m.PaidTenths, m.LOPDays)
 			if err != nil {
 				return nil, err
 			}

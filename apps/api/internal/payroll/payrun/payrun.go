@@ -105,9 +105,10 @@ type Employee struct {
 	// took effect; the month is paid in parts (IMP-094). Without them Salary pays the month.
 	Earlier    []Revision
 	SalaryFrom time.Time
-	LOPTenths  int64    // loss-of-pay days, in tenths of a day
-	Variable   []Pay    // one-time pay for the month
-	Arrears    []Arrear // arrears for earlier months, paid this month (IMP-093)
+	LOPTenths  int64      // loss-of-pay days, in tenths of a day, LOPDays included
+	LOPDays    []DatedLOP // the dated part of LOPTenths: unpaid leave (IMP-095)
+	Variable   []Pay      // one-time pay for the month
+	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093)
 	Held       bool
 	HasBank    bool
 	YTD        YTD
@@ -127,6 +128,7 @@ type Line struct {
 	PeriodDays       int
 	PaidTenths       int64
 	LOPTenths        int64
+	LOPLeaveTenths   int64 // the dated part of LOPTenths: unpaid leave (IMP-095)
 	Items            []Item
 	Gross            Paise
 	MonthlyEarnings  Paise     // the salary's full-month earnings, before proration
@@ -205,6 +207,13 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 	if e.LOPTenths > available {
 		return Line{}, fmt.Errorf("%w: loss of pay is more than the days employed", ErrInput)
 	}
+	if dated, err := checkDated(e.LOPDays, from, to); err != nil {
+		return Line{}, err
+	} else if dated > e.LOPTenths {
+		return Line{}, fmt.Errorf("%w: dated loss of pay is more than the loss of pay", ErrInput)
+	} else {
+		l.LOPLeaveTenths = dated
+	}
 	l.PaidTenths = available - e.LOPTenths
 	if e.LOPTenths > 0 {
 		l.Flags = append(l.Flags, FlagLOP)
@@ -244,7 +253,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		}
 	}
 	revs := append(append([]Revision{}, e.Earlier...), Revision{From: e.SalaryFrom, Salary: e.Salary})
-	segs, err := split(revs, from, to, l.PaidTenths)
+	segs, err := split(revs, from, to, l.PaidTenths, e.LOPDays)
 	if err != nil {
 		return Line{}, err
 	}

@@ -87,7 +87,17 @@ func TestMidMonthRevisions(t *testing.T) {
 	revB := k.revise("2026-08-21", "1260000.00")
 	// August's recorded part is lost (only a direct write could do this): the line is taken as
 	// paid wholly from its own salary, never as paid nothing.
-	k.e.Exec("ALTER TABLE payroll_run_line_salaries DISABLE TRIGGER payroll_run_line_salaries_guard; DELETE FROM payroll_run_line_salaries WHERE run_id = '" + aug + "'; ALTER TABLE payroll_run_line_salaries ENABLE TRIGGER payroll_run_line_salaries_guard")
+	// Each statement on its own: the deferred wholeness check would otherwise leave trigger
+	// events pending when the table is altered back.
+	for _, s := range []string{
+		"ALTER TABLE payroll_run_line_salaries DISABLE TRIGGER payroll_run_line_salaries_guard",
+		"ALTER TABLE payroll_run_line_salaries DISABLE TRIGGER payroll_run_line_salaries_whole",
+		"DELETE FROM payroll_run_line_salaries WHERE run_id = '" + aug + "'",
+		"ALTER TABLE payroll_run_line_salaries ENABLE TRIGGER payroll_run_line_salaries_whole",
+		"ALTER TABLE payroll_run_line_salaries ENABLE TRIGGER payroll_run_line_salaries_guard",
+	} {
+		k.e.Exec(s)
+	}
 	oct := k.open("2026-10", "2026-10-31")
 	k.compute(oct)
 	sameItems(t, "October, all on the September increment", salaryItems(t, k.ashaLine(oct)), rev2)

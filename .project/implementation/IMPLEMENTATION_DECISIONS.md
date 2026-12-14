@@ -1903,3 +1903,31 @@ Closes the "mid-month revisions" gap in KL-101 (PAY-004, PAY-005): until now a m
   - *Fixed:* the deferred constraint trigger above, with cases for a gap, an overlap, wrong paid days, the wrong last salary and a missing first position. Also the no-parts fallback, with its test.
   - A focused Codex re-check of the fix found one more **medium**: the check ran only after inserts, so a manager could delete one part. *Fixed:* it runs after deletes too. Test 65 refuses deleting one part or all of a live line's parts, and a line's deletion still takes its parts.
   - Codex also noted, and did not report as a defect, that a month with no paid days splits zero among the parts.
+
+## IMP-095: loss of pay from unpaid leave, 2026-12-14 (specification, written before the code)
+
+Closes "loss of pay from attendance and leave" in KL-101 (PAY-005), as far as the decided rules allow. Provisional default under the owner's "for decisions go with defaults please", recorded in BUSINESS_RULE_DECISIONS.md ("Loss of pay from leave"). The deduction itself is the one the Code on Wages, 2019 permits for absence from duty (s.18(2)(b)), in proportion to the absence (s.20). The text was read in the India Code consolidation dated 21 November 2025; its commencement was not independently checked. Which days are unpaid is company policy: the leave types marked unpaid.
+
+1. **Unpaid leave counts by itself.** Computing a monthly run counts each person's approved leave of an unpaid type on the dates it covers within the part of the month they were employed, as the leave module counts them now. Weekly off days and the employee's published holidays are left out, and the half days at the start or end count half. These days are dated loss of pay. Pending, rejected and cancelled leave never counts.
+2. **Entered loss of pay stays.** The run's entered days (`payroll_run_lop`) are loss of pay other than leave, for example an absence. They are undated. A person's loss of pay is the two added. As before, it may not exceed the days they can be paid (409 `invalid_inputs`).
+3. **Attendance does not charge pay.** Absence rules (shifts, grace, half-day thresholds) are not decided (BR-ATT-001), so a day without punches is never treated as unpaid.
+4. **Dated days fall in their part of the month (IMP-094).** Each part's share of the paid days is weighted by its calendar days less its unpaid-leave days, so leave before a mid-month revision reduces the first part. Undated days stay spread. Arrears for an earlier month weight the revisions now in force the same way, from that month's unpaid leave as it stands now.
+5. **Stored and checked at approval.** Each line keeps the unpaid-leave days it charged (`payroll_run_lines.lop_leave_days`, migration 00038, within `lop_days`). Approving re-counts each person's unpaid leave. If it differs from what was computed (leave approved or cancelled since), approval is refused with 409 `leave_changed` and the run must be computed again. Off-cycle runs take no loss of pay, as before.
+6. **Contract and screen.**
+   - Each `LossOfPay` entry of the run's inputs gains `leaveDays` and `leave` (each unpaid request in the month: type, dates, days in the month). `days` is the entered days, 0 when only leave applies.
+   - The Loss of pay tab lists everyone with either, with columns Employee, Unpaid leave, Entered and Total. Only entered days can be cleared. The empty state says unpaid leave is counted when the run is computed.
+
+### IMP-095 built, 2026-12-14
+
+- Engine (`payrun`): `DatedLOP` days are checked (within the days employed, more than nothing and at most a day, one entry a date, within the total loss of pay) and weight each salary part by its calendar days less its unpaid leave. `Line.LOPLeaveTenths` records the dated part. Arrears weight the revisions in force now the same way.
+- Database (migration 00038): `payroll_run_lines.lop_leave_days` and `payroll_run_line_salaries.lop_leave_days`, each checked against its bounds. `app.payroll_unpaid_leave(employees, from, to)` is SECURITY DEFINER, gated by the payroll run permissions and the bound tenant, and covers at most 62 days. Trigger `leave_requests_payroll_lock` takes a per-company advisory lock on any leave decision into or out of approved.
+- API: computing adds each person's unpaid leave to the entered days. Approval takes the same lock, re-counts, and refuses with 409 `leave_changed` if a line or part differs. The run's inputs list unpaid leave per person, with requests and days.
+- Screen: the Loss of pay tab has columns Employee, Unpaid leave, Entered and Total, and only entered days can be cleared. Recording loss of pay remains possible for a person who only has unpaid leave.
+
+### IMP-095 review, 2026-12-14
+
+- **Independent review:** Codex CLI, `codex exec -s read-only`.
+  - It confirmed that the day counting matches `leave/requests.go` and that the function's tenant and permission gate holds.
+  - It found one medium issue: approval re-counted leave without a lock shared with leave decisions, so a decision committing in between could be missed. Fixed with the advisory-lock trigger and a lock taken before the recount.
+  - A focused re-check of that fix found no material issue. It confirmed that no status path bypasses the trigger and found no deadlock risk.
+  - Codex did not run tests.

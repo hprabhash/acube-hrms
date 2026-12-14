@@ -197,7 +197,28 @@ export const LINE_PROBLEM_WORDS: Record<NonNullable<Schemas["PayrollRunLine"]["p
 
 /** Half days as words: 2 → "2", 2.5 → "2½". */
 export function days(n: number): string {
-  return Number.isInteger(n) ? String(n) : `${Math.floor(n)}½`;
+  if (Number.isInteger(n)) return String(n);
+  return n < 1 ? "½" : `${Math.floor(n)}½`;
+}
+
+const SHORT = MONTHS.map((m) => m.slice(0, 3));
+
+/** A leave request's dates, short: "12 Nov", "12–16 Nov", "30 Nov – 1 Dec", or with the
+ * years when they differ. */
+export function dayRange(start: string, end: string): string {
+  const [sy, sm, sd] = start.split("-").map(Number) as [number, number, number];
+  const [ey, em, ed] = end.split("-").map(Number) as [number, number, number];
+  const s = `${sd} ${SHORT[sm - 1]}`;
+  if (start === end) return s;
+  if (sy === ey && sm === em) return `${sd}–${ed} ${SHORT[sm - 1]}`;
+  if (sy === ey) return `${s} – ${ed} ${SHORT[em - 1]}`;
+  return `${s} ${sy} – ${ed} ${SHORT[em - 1]} ${ey}`;
+}
+
+/** One unpaid leave request in a run's loss of pay (IMP-095):
+ * "Leave without pay, 12–16 Nov: 2½ days". */
+export function unpaidLeaveText(l: { leaveType: string; startDate: string; endDate: string; days: number }): string {
+  return `${l.leaveType}, ${dayRange(l.startDate, l.endDate)}: ${days(l.days)} ${l.days === 1 || l.days === 0.5 ? "day" : "days"}`;
 }
 
 // ---- The salary register (PAY-010, IMP-087) ----

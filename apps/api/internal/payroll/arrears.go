@@ -179,9 +179,26 @@ func loadArrears(ctx context.Context, tx db.Tx, run openapi_types.UUID, period t
 		return nil, err
 	}
 
+	// Each month's unpaid leave as it stands now weights the revisions in force now (IMP-095).
+	byMonth := map[time.Time][]string{}
+	for _, m := range months {
+		byMonth[m.month.Period] = append(byMonth[m.month.Period], m.employee)
+	}
+	leave := map[monthOf][]payrun.DatedLOP{}
+	for month, emps := range byMonth {
+		days, err := unpaidLeave(ctx, tx, emps, month, lastOfMonth(month))
+		if err != nil {
+			return nil, err
+		}
+		for emp, d := range days {
+			leave[monthOf{emp, month}] = dated(d)
+		}
+	}
+
 	byEmployee := map[string][]owedMonth{}
 	for _, m := range months {
 		m.month.Prior = prior[m.employee][m.month.Period]
+		m.month.LOPDays = leave[monthOf{m.employee, m.month.Period}]
 		byEmployee[m.employee] = append(byEmployee[m.employee], m)
 	}
 	for emp, list := range byEmployee {

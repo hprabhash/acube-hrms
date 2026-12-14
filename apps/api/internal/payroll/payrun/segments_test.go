@@ -151,3 +151,74 @@ func TestArrearsRefuseAPartOutsideThePeriod(t *testing.T) {
 		t.Errorf("err = %v, want ErrInput", err)
 	}
 }
+
+// Loss of pay from unpaid leave (IMP-095): dated days fall in their part of the month.
+
+func leaveOn(days ...string) []DatedLOP {
+	var out []DatedLOP
+	for _, d := range days {
+		out = append(out, DatedLOP{Day: day(d), Tenths: 10})
+	}
+	return out
+}
+
+func TestComputeChargesUnpaidLeaveToItsPart(t *testing.T) {
+	e := revised("2026-09-16", thirtyFive())
+	e.LOPDays, e.LOPTenths = leaveOn("2026-09-02", "2026-09-03", "2026-09-04"), 30
+	l := compute(t, plain(), e, sep)
+	// 27 paid days weighted 12 : 15 (the first half less its three days of leave).
+	eq(t, "paid tenths", l.PaidTenths, int64(270))
+	eq(t, "first paid", l.Segments[0].PaidTenths, int64(120))
+	eq(t, "second paid", l.Segments[1].PaidTenths, int64(150))
+	eq(t, "basic", item(l, "BASIC"), st.Rupees(8000+11500))
+}
+
+func TestComputeDatedAndEnteredLossOfPay(t *testing.T) {
+	// One dated day in the first half and two entered (undated): 27 paid days weighted
+	// 14 : 15, so 13.0 (rounded down) and 14.0.
+	e := revised("2026-09-16", thirtyFive())
+	e.LOPDays, e.LOPTenths = leaveOn("2026-09-07"), 30
+	l := compute(t, plain(), e, sep)
+	eq(t, "first paid", l.Segments[0].PaidTenths, int64(130))
+	eq(t, "second paid", l.Segments[1].PaidTenths, int64(140))
+}
+
+func TestComputeHalfDayOfUnpaidLeaveInOneRevisionMonth(t *testing.T) {
+	e := worker()
+	e.LOPDays, e.LOPTenths = []DatedLOP{{Day: day("2026-11-10"), Tenths: 5}}, 5
+	l := compute(t, base(), e, nov)
+	eq(t, "paid tenths", l.PaidTenths, int64(295))
+	eq(t, "one part", len(l.Segments), 1)
+	eq(t, "its paid", l.Segments[0].PaidTenths, int64(295))
+}
+
+func TestComputeRefusesDatedLossOfPayThatDoesNotFit(t *testing.T) {
+	for name, lop := range map[string]struct {
+		days   []DatedLOP
+		tenths int64
+	}{
+		"outside the month":   {leaveOn("2026-10-01"), 10},
+		"before joining":      {leaveOn("2026-09-01"), 10},
+		"more than the total": {leaveOn("2026-09-21", "2026-09-22"), 10},
+		"more than a day":     {[]DatedLOP{{Day: day("2026-09-21"), Tenths: 11}}, 11},
+		"nothing on its day":  {[]DatedLOP{{Day: day("2026-09-21"), Tenths: 0}}, 10},
+		"the same day twice":  {leaveOn("2026-09-21", "2026-09-21"), 20},
+	} {
+		e := Employee{ID: "e1", Joined: day("2026-09-10"), HasBank: true, Salary: thirty(), LOPDays: lop.days, LOPTenths: lop.tenths}
+		if _, err := Compute(st.Defaults(), sep, plain(), e); !errors.Is(err, ErrInput) {
+			t.Errorf("%s: err = %v, want ErrInput", name, err)
+		}
+	}
+}
+
+func TestArrearsWeightTheRevisionsNowByUnpaidLeave(t *testing.T) {
+	// September was paid 12 : 15 around the 16 September increment, three days of unpaid
+	// leave in the first half. A revision back-dated to 1 September replaces the first salary:
+	// only the first part is owed; the increment's part is unchanged.
+	paid := []Part{{Salary: thirty(), PaidTenths: 120}, {Salary: thirtyFive(), PaidTenths: 150}}
+	revB := []Pay{{basic, st.Rupees(21000)}, {hra, st.Rupees(10000)}, {conveyance, st.Rupees(1600)}}
+	a := owed(t, ArrearMonth{Period: sep, PeriodDays: 30, PaidTenths: 270, Paid: paid,
+		LOPDays: leaveOn("2026-09-02", "2026-09-03", "2026-09-04"),
+		Due:     rev(revB, Revision{From: day("2026-09-16"), Salary: thirtyFive()})})
+	eq(t, "amount", a[0].Amount, st.Rupees(8400-8000))
+}

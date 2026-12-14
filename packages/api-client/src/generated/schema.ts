@@ -2187,7 +2187,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a payroll run
-         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed): compute it again (IMP-093).
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor when approved unpaid leave in the month has changed since (409 leave_changed): compute it again (IMP-093, IMP-095).
          */
         readonly post: operations["approvePayrollRun"];
         readonly delete?: never;
@@ -2392,7 +2392,7 @@ export type paths = {
         readonly get?: never;
         /**
          * Set loss-of-pay days
-         * @description Sets the employee's loss-of-pay days for the month, in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked). Loss of pay belongs to the monthly run (409 off_cycle_input in an off-cycle run).
+         * @description Sets the employee's loss-of-pay days for the month other than unpaid leave (which is counted when the run is computed, IMP-095), in half days, at most the days they were employed in it (422 /days). Not one's own (403). Only while the run is open (409 run_locked). Loss of pay belongs to the monthly run (409 off_cycle_input in an off-cycle run).
          */
         readonly put: operations["setPayrollRunLossOfPay"];
         readonly post?: never;
@@ -4233,9 +4233,21 @@ export type components = {
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
         /** @description A time of day in the company's time zone, 24-hour `HH:MM`. */
         readonly LocalTime: string;
+        /** @description One person's loss of pay in a monthly run: the days entered by hand (days, 0 when there are none) and the days of approved unpaid leave in the month, counted as the leave module counts them (IMP-095). Their sum is charged when the run is computed. */
         readonly LossOfPay: {
             readonly days: number;
             readonly employee: components["schemas"]["RunPeople"];
+            readonly leave: readonly components["schemas"]["LossOfPayLeave"][];
+            readonly leaveDays: number;
+        };
+        /** @description An approved request of an unpaid leave type, with its days in the run's month. */
+        readonly LossOfPayLeave: {
+            readonly days: number;
+            /** Format: date */
+            readonly endDate: string;
+            readonly leaveType: string;
+            /** Format: date */
+            readonly startDate: string;
         };
         readonly LossOfPayWrite: {
             readonly days: number;
@@ -12612,7 +12624,16 @@ export interface operations {
                      *             "code": "ATS-000001",
                      *             "name": "Asha A"
                      *           },
-                     *           "days": 1.5
+                     *           "days": 1.5,
+                     *           "leaveDays": 2,
+                     *           "leave": [
+                     *             {
+                     *               "leaveType": "Leave without pay",
+                     *               "startDate": "2026-11-12",
+                     *               "endDate": "2026-11-13",
+                     *               "days": 2
+                     *             }
+                     *           ]
                      *         }
                      *       ],
                      *       "holds": [],
@@ -12729,7 +12750,16 @@ export interface operations {
                      *             "code": "ATS-000001",
                      *             "name": "Asha A"
                      *           },
-                     *           "days": 1.5
+                     *           "days": 1.5,
+                     *           "leaveDays": 2,
+                     *           "leave": [
+                     *             {
+                     *               "leaveType": "Leave without pay",
+                     *               "startDate": "2026-11-12",
+                     *               "endDate": "2026-11-13",
+                     *               "days": 2
+                     *             }
+                     *           ]
                      *         }
                      *       ],
                      *       "holds": [],
@@ -12815,7 +12845,16 @@ export interface operations {
                      *             "code": "ATS-000001",
                      *             "name": "Asha A"
                      *           },
-                     *           "days": 1.5
+                     *           "days": 1.5,
+                     *           "leaveDays": 2,
+                     *           "leave": [
+                     *             {
+                     *               "leaveType": "Leave without pay",
+                     *               "startDate": "2026-11-12",
+                     *               "endDate": "2026-11-13",
+                     *               "days": 2
+                     *             }
+                     *           ]
                      *         }
                      *       ],
                      *       "holds": [],
@@ -13076,7 +13115,16 @@ export interface operations {
                      *             "code": "ATS-000001",
                      *             "name": "Asha A"
                      *           },
-                     *           "days": 1.5
+                     *           "days": 1.5,
+                     *           "leaveDays": 2,
+                     *           "leave": [
+                     *             {
+                     *               "leaveType": "Leave without pay",
+                     *               "startDate": "2026-11-12",
+                     *               "endDate": "2026-11-13",
+                     *               "days": 2
+                     *             }
+                     *           ]
                      *         }
                      *       ],
                      *       "holds": [],
@@ -13339,7 +13387,16 @@ export interface operations {
                      *             "code": "ATS-000001",
                      *             "name": "Asha A"
                      *           },
-                     *           "days": 1.5
+                     *           "days": 1.5,
+                     *           "leaveDays": 2,
+                     *           "leave": [
+                     *             {
+                     *               "leaveType": "Leave without pay",
+                     *               "startDate": "2026-11-12",
+                     *               "endDate": "2026-11-13",
+                     *               "days": 2
+                     *             }
+                     *           ]
                      *         }
                      *       ],
                      *       "holds": [],

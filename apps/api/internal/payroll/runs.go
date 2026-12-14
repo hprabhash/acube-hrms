@@ -429,7 +429,7 @@ func readInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID) (api.Payr
 			rows.Close()
 			return out, err
 		}
-		l.Days = float32(f)
+		l.Days, l.Leave = float32(f), []api.LossOfPayLeave{}
 		out.LossOfPay = append(out.LossOfPay, l)
 	}
 	rows.Close()
@@ -462,6 +462,17 @@ func readInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID) (api.Payr
 		return out, err
 	}
 	rows.Close()
+	// Unpaid leave in a monthly run's month, as it stands now (IMP-095).
+	var period time.Time
+	var kind string
+	if err := tx.QueryRow(ctx, `SELECT period, kind FROM payroll_runs WHERE id = $1`, run).Scan(&period, &kind); err != nil {
+		return out, err
+	}
+	if kind == "regular" {
+		if err := addLeaveToInputs(ctx, tx, period, &out); err != nil {
+			return out, err
+		}
+	}
 	out.Arrears, err = readArrears(ctx, tx, run)
 	return out, err
 }
@@ -901,6 +912,11 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		} else if changed {
 			return module.Conflict("arrears_changed", "Another run has paid some of these arrears since this run was computed. Compute it again, then approve.")
 		}
+		if changed, err := leaveChanged(ctx, tx, b, req.RunId); err != nil {
+			return err
+		} else if changed {
+			return module.Conflict("leave_changed", "Unpaid leave in this month has been approved or cancelled since this run was computed. Compute it again, then approve.")
+		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'approved' WHERE id = $1`, req.RunId); err != nil {
 			return err
 		}
@@ -1061,6 +1077,9 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err != nil {
 		return err
 	}
+	if err := addUnpaidLeave(ctx, tx, period, people, order); err != nil {
+		return err
+	}
 
 	// What approved runs in the tax year paid before this month, and approved off-cycle runs of
 	// this month (IMP-092).
@@ -1132,7 +1151,7 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 			it.add(lineID.String(), x, i+1)
 		}
 		if line.Error != payrun.ErrNoSalary {
-			pa.add(lineID.String(), refsOf[id], line.Segments)
+			pa.add(lineID.String(), refsOf[id], line.Segments, e.LOPDays)
 			for _, x := range e.Arrears {
 				ar.add(id, sources[id][x.Period], x)
 			}
@@ -1152,17 +1171,18 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 	if len(l.id) > 0 {
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
-			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings)
+			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
+			lop_leave_days)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
-			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
-			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[])
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
-			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr); err != nil {
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave); err != nil {
 			return err
 		}
 	}
@@ -1188,7 +1208,7 @@ type lineArrays struct {
 	pd                                                            []int32
 	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
 	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
-	arr                                                           []string
+	arr, lopLeave                                                 []string
 	held                                                          []bool
 }
 
@@ -1208,6 +1228,7 @@ func (a *lineArrays) add(id, salary string, l payrun.Line) {
 	a.pd = append(a.pd, int32(l.PeriodDays))
 	a.paid = append(a.paid, tenths(l.PaidTenths))
 	a.lop = append(a.lop, tenths(l.LOPTenths))
+	a.lopLeave = append(a.lopLeave, tenths(l.LOPLeaveTenths))
 	for _, x := range []struct {
 		to *[]string
 		v  statutory.Paise

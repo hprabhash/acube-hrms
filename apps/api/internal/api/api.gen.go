@@ -2740,10 +2740,20 @@ type LineCalc string
 // LocalTime A time of day in the company's time zone, 24-hour `HH:MM`.
 type LocalTime = string
 
-// LossOfPay defines model for LossOfPay.
+// LossOfPay One person's loss of pay in a monthly run: the days entered by hand (days, 0 when there are none) and the days of approved unpaid leave in the month, counted as the leave module counts them (IMP-095). Their sum is charged when the run is computed.
 type LossOfPay struct {
-	Days     float32   `json:"days"`
-	Employee RunPeople `json:"employee"`
+	Days      float32          `json:"days"`
+	Employee  RunPeople        `json:"employee"`
+	Leave     []LossOfPayLeave `json:"leave"`
+	LeaveDays float32          `json:"leaveDays"`
+}
+
+// LossOfPayLeave An approved request of an unpaid leave type, with its days in the run's month.
+type LossOfPayLeave struct {
+	Days      float32            `json:"days"`
+	EndDate   openapi_types.Date `json:"endDate"`
+	LeaveType string             `json:"leaveType"`
+	StartDate openapi_types.Date `json:"startDate"`
 }
 
 // LossOfPayWrite defines model for LossOfPayWrite.

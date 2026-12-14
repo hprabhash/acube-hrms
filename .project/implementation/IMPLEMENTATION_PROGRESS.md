@@ -170,3 +170,11 @@
 
 - A month with a revision taking effect in it is paid in parts, one per revision, sharing the paid days by calendar days (`payrun` segments). Each monthly line records the revisions it paid and each part (migration 00037, `payroll_run_line_salaries`, existing lines backfilled), and arrears for an earlier month compare what is in force now with those recorded parts, so a back-dated revision taking effect mid-month is paid for its part.
 - Next payroll gaps, in order: loss of pay from attendance and leave; PAN and s.206AA; the women's PT concession; unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).
+
+## 2026-12-14: payroll gap 5, loss of pay from unpaid leave (IMP-095)
+
+- Computing a monthly run counts approved leave of unpaid types on its working days in the month (weekly offs and published holidays left out, half days counted half) and adds it to the days entered by hand. The leave days fall in their salary part in a month with a revision.
+- Lines and parts keep the days they charged. Approval re-counts under a lock that leave decisions also take, and refuses with `leave_changed` if the count has changed.
+- The Loss of pay tab lists unpaid leave beside the entered days.
+- Absence from attendance stays manual until absence rules are decided (BR-ATT-001).
+- Next payroll gaps, in order: PAN and s.206AA; the women's PT concession; unlocking an approved run; the payslip PDF; a stale-run warning; the remaining reports (PAY-010).

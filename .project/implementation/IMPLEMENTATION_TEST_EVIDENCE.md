@@ -1023,3 +1023,23 @@ P09 review fixes (CX-P09-3):
 | Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed (before and after the review fixes) |
 | Web | not rerun: no web, contract or fixture change in this unit | — |
 | Review | Codex CLI 0.172.0, `codex exec -s read-only` (independent), then a focused re-check of the fix | one medium (parts not enforced whole), fixed; the re-check's one medium (deletes not checked), fixed; none critical, high or low; it did not run tests |
+
+## Loss of pay from unpaid leave (IMP-095), 2026-12-14
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, engine | `go test ./internal/payroll/payrun/` | build failed: `DatedLOP` undefined |
+| GREEN, engine | same | ok (16 segment tests, 5 new: weighting, dated with entered days, half day, refusals, arrears weighting) |
+| RED, database | `ACUBE_MIGRATE_TO=37 db/scripts/test.sh` | only 66 failed (42703, `lop_leave_days` does not exist) |
+| GREEN, database | `db/scripts/test.sh` | all passed, including the two-connection checks; catalogue fingerprint 276 recorded in 10 |
+| RED, API | `go test -tags integration ./internal/payroll/ -run TestLossOfPayFromUnpaidLeave` | inputs listed no unpaid leave |
+| GREEN, API | same, with `TestMidMonthRevisions` and `TestArrearsFromBackDatedRevisions` | ok |
+| Fixture fix | `TestMidMonthRevisions` deleted parts and re-enabled the guard in one batch, and IMP-094's deferred wholeness check (added in that unit's review) left trigger events pending | found failing; the statements now run one at a time with the wholeness trigger disabled too; no assertion changed |
+| Mutant, API | approval without the `leave_changed` check | caught: approved (200, want 409) |
+| Mutant, engine | parts weighted without the dated days | caught: 2 segment tests fail |
+| All Go | `go test -tags integration -p 2 ./...` | 43 packages ok (before and after the review fix) |
+| Web, RED | `vitest run features/payroll/payroll.test.tsx` | 3 failed (no Loss of pay table, old empty state, no `leave_changed` text) |
+| Web, GREEN | `vitest run`; `tsc --noEmit`; `npm run lint` | 55 files passed. In the full parallel run, `hold-release.test.tsx` and `setup.test.tsx` (unchanged) each timed out once at 5 s; both passed when rerun alone. tsc and lint clean |
+| Mock e2e | `playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` | 30 passed |
+| Real API, all journeys | `playwright test -c playwright.real-api.config.ts` | 44 passed |
+| Review | Codex CLI `codex exec -s read-only` (independent), then a focused re-check of the fix | one medium (approval race with leave decisions), fixed; the re-check found nothing material; Codex did not run tests |

@@ -781,10 +781,39 @@ VariablePayCreate:
       maxLength: 200
 LossOfPay:
   type: object
-  required: [employee, days]
+  description: >-
+    One person's loss of pay in a monthly run: the days entered by hand (days, 0 when there are
+    none) and the days of approved unpaid leave in the month, counted as the leave module counts
+    them (IMP-095). Their sum is charged when the run is computed.
+  required: [employee, days, leaveDays, leave]
   properties:
     employee:
       $ref: "#/RunPeople"
+    days:
+      type: number
+      multipleOf: 0.5
+    leaveDays:
+      type: number
+      multipleOf: 0.5
+    leave:
+      type: array
+      maxItems: 31
+      items:
+        $ref: "#/LossOfPayLeave"
+LossOfPayLeave:
+  type: object
+  description: An approved request of an unpaid leave type, with its days in the run's month.
+  required: [leaveType, startDate, endDate, days]
+  properties:
+    leaveType:
+      type: string
+      maxLength: 100
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
     days:
       type: number
       multipleOf: 0.5

@@ -18,6 +18,9 @@ import {
   taxYearOf,
   taxYearSlips,
   type RunLike,
+  dayRange,
+  unpaidLeaveText,
+  days,
 } from "./payroll-logic";
 
 const run = (over: Partial<RunLike> = {}): RunLike => ({
@@ -190,5 +193,17 @@ describe("arrears (IMP-093)", () => {
     expect(arrearsTaxYear("2026-11", [{ period: "2026-09" }])).toBe("Same tax year");
     expect(arrearsTaxYear("2026-04", [{ period: "2026-03" }, { period: "2026-04" }])).toBe("Earlier tax year · relief");
     expect(arrearsTaxYear("2027-02", [{ period: "2026-12" }])).toBe("Same tax year");
+  });
+});
+
+describe("unpaid leave in loss of pay (IMP-095)", () => {
+  it("shortens a request's dates and counts its days", () => {
+    expect(dayRange("2026-11-12", "2026-11-12")).toBe("12 Nov");
+    expect(dayRange("2026-11-12", "2026-11-16")).toBe("12–16 Nov");
+    expect(dayRange("2026-11-30", "2026-12-01")).toBe("30 Nov – 1 Dec");
+    expect(dayRange("2026-12-31", "2027-01-01")).toBe("31 Dec 2026 – 1 Jan 2027");
+    expect(unpaidLeaveText({ leaveType: "Leave without pay", startDate: "2026-11-12", endDate: "2026-11-12", days: 1 })).toBe("Leave without pay, 12 Nov: 1 day");
+    expect(unpaidLeaveText({ leaveType: "Leave without pay", startDate: "2026-11-12", endDate: "2026-11-16", days: 2.5 })).toBe("Leave without pay, 12–16 Nov: 2½ days");
+    expect(days(0.5)).toBe("½");
   });
 });

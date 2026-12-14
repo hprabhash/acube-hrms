@@ -1620,7 +1620,7 @@ Object.assign(LISTS, {
         createdAt: "2026-11-20T05:00:00Z",
       },
     ],
-    lossOfPay: [{ employee: PAY_PEOPLE[2], days: 1.5 }],
+    lossOfPay: [{ employee: PAY_PEOPLE[2], days: 1.5, leaveDays: 0, leave: [] }],
     holds: [{ employee: PAY_PEOPLE[1], reason: "No bank account on record", createdAt: "2026-11-21T05:00:00Z" }],
     arrears: [
       {
