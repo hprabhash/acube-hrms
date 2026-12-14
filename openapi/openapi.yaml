@@ -7450,6 +7450,57 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/payslips/{lineId}/pdf:
+    parameters:
+      - name: lineId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getMyPayslipPdf
+      tags:
+        - Payroll
+      summary: One of my payslips as a PDF
+      description: "The payslip page as a PDF (IMP-100), under the same access: only the caller's own, and only once the run is marked paid (404 otherwise). The PAN is masked as on the page and the file has no password (NFP-06 open). Not cached."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own salary.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The payslip PDF.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            Content-Disposition:
+              description: attachment; filename="Payslip_<period>.pdf", or Payslip_<period>-off-cycle-<label>.pdf.
+              schema:
+                type: string
+            Cache-Control:
+              description: no-store.
+              schema:
+                type: string
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/employees:
     get:
       operationId: listPayrollEmployees

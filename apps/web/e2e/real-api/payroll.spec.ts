@@ -214,6 +214,14 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await expect(km).toContainText("Gross earnings₹1,00,000");
   await expect(km).toContainText("Employee provident fund₹3,000");
   await expect(km).toContainText("EPS₹2,083");
+  // IMP-100: the same payslip as a PDF.
+  const pdfDownload = kavin.waitForEvent("download");
+  await km.getByRole("button", { name: "Download PDF" }).click();
+  const pdf = await pdfDownload;
+  expect(pdf.suggestedFilename()).toMatch(/^Payslip_\d{4}-\d{2}\.pdf$/);
+  const pdfBody = await readFile((await pdf.path()) ?? "", "latin1");
+  expect(pdfBody.startsWith("%PDF-1.4")).toBe(true);
+  expect(pdfBody).toContain("(Rs 1,00,000.00) Tj");
 
   // An off-cycle run (IMP-092), opened from the run's header: a one-time ₹20,000 for Kavin,
   // with no loss of pay and no comparison; approved by the checker, paid, then a payslip of

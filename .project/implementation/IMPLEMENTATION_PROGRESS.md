@@ -203,3 +203,10 @@
 - RED first: `statutory/ptexempt_test.go` (5 tests, failing on the missing GJ and WB rules, exemptions and the Chennai tag), the API test (404 before the route), the UI test ("None recorded" not found). `db/tests/70` was written before the migration but not run against the old schema separately.
 - GREEN: engine (`PTPerson`, `PTClass`, `AgeOn`, rule `ExemptAge` and `Exempt`), defaults, migration 00042, API, payroll reader, Statutory IDs row and dialog, settings options, mock and real-API journeys.
 - Records: PAYROLL_STATUTORY_SOURCES section 4 and computation notes, KNOWN_LIMITATIONS KL-101, matrix PAY-005 and HR-009.
+
+## 2026-12-14: payslip PDF (IMP-100)
+
+- Specified in IMPLEMENTATION_DECISIONS (IMP-100); business-rule row for a PDF without the PAN password (NFP-06 default).
+- RED first: `platform/pdf/pdf_test.go` and `payroll/payslip_pdf_test.go` (written before the writer and layout); `TestPayrollRunLifecycle` failed on 404 for the PDF route; the UI test "downloads the payslip as a PDF" failed against the committed page.
+- GREEN: the PDF writer, the payslip layout, the contract path, `GetMyPayslipPdf` sharing `readMyPayslip` with the JSON payslip, the Download PDF button with `saveFile`, and a download step in the real-API payroll journey.
+- Records: KNOWN_LIMITATIONS KL-101, matrix PAY-008, changelog.

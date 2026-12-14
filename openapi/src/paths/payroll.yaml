@@ -1364,6 +1364,43 @@ me-payslip:
             example: *payslip
       "404": *r404
       "409": *r409
+me-payslip-pdf:
+  parameters:
+    - *lineId
+  get:
+    operationId: getMyPayslipPdf
+    tags: [Payroll]
+    summary: One of my payslips as a PDF
+    description: >-
+      The payslip page as a PDF (IMP-100), under the same access: only the caller's own, and only once
+      the run is marked paid (404 otherwise). The PAN is masked as on the page and the file has no
+      password (NFP-06 open). Not cached.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The payslip PDF.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          Content-Disposition:
+            description: attachment; filename="Payslip_<period>.pdf", or Payslip_<period>-off-cycle-<label>.pdf.
+            schema:
+              type: string
+          Cache-Control:
+            description: no-store.
+            schema:
+              type: string
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      "404": *r404
+      "409": *r409
 # ---- Payroll people (IMP-082) ----
 employees:
   get:

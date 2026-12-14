@@ -1127,3 +1127,19 @@ P09 review fixes (CX-P09-3):
 | Browser, real API | `pnpm build`, then `E2E_SKIP_BUILD=1` batches: access, activity, assets, attendance, auth; employees, invitation, leave, organisation, payroll; and a third whose filter word "projects" also matched the repository path | 16 passed; 18 passed; 44 passed (all 44 journeys in that one run) |
 | Browser, mock | `playwright test e2e/employees-pages.spec.ts e2e/payroll-pages.spec.ts --workers=1` | 54 passed |
 | Review | Codex read-only | 1 finding (Gujarat scope), fixed with a test; see IMPLEMENTATION_DECISIONS |
+
+## IMP-100: payslip PDF (2026-12-14)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, API | `go test -tags integration -run TestPayrollRunLifecycle ./internal/payroll/` | failed as intended: 404 for `/me/payslips/{lineId}/pdf` |
+| RED, UI | `vitest payroll.test.tsx -t "downloads the payslip"` against the committed `payslips.tsx` | failed as intended (no Download PDF button) |
+| Writer and layout | `go test ./internal/platform/pdf/ ./internal/payroll/ -run "PDF|Rupees"` | 5 and 4 tests pass |
+| Contract | `openapi/scripts/bundle.sh`; `go generate`; `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED (no breaking change) |
+| Go | `go test -tags integration -p 2 ./...` | 44 packages ok (including `platform/pdf` and `payroll`) |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 56 files, 573 tests passed; clean; clean |
+| Browser, real API | `pnpm build`; `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` (downloads Kavin's payslip PDF and checks the file) | 2 passed |
+| Browser, mock | `playwright test e2e/payroll-pages.spec.ts --workers=1` | 18 passed |
+| Review | Codex read-only | no findings |
+
+The full set of 44 real-API journeys was not rerun for IMP-100: only the payroll journey touches the change. It last passed in full for IMP-099 the same day.

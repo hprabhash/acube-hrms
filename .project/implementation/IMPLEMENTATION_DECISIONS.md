@@ -2070,3 +2070,31 @@ Source: `STATUTORY_RESEARCH_2026-12-14.md`. Every value stays a provisional defa
   - Test: `setup.test.tsx`, "states the scope of the Gujarat and West Bengal tables", run red then green.
   - Restricting the table to particular locations needs branch-level PT, which is not built; it is recorded in KL-101.
 - **No findings** on tenant isolation, row-level security, grants, the definer function's gate, cross-company reads, the audit, the bands, the age cut-off, the per-state classes, West Bengal's refusal before October 2026, off-cycle callers (they load the class through `loadInputs`), compliance claims, or the UI states and accessibility.
+
+## IMP-100: Payslip PDF (PAY-008)
+
+The design's payslip page has "Download PDF", with the toast "Payslip_<month>.pdf · password is your PAN in capitals". The IMP-080 decision held the PDF back for the NFP-06 privacy review.
+
+**Default taken** (owner message "for decisions go with defaults please"; recorded in BUSINESS_RULE_DECISIONS):
+- The PDF is generated without a password. The employee downloads it only from their own signed-in session, under the same access as the payslip page.
+- The PAN is shown masked, as on the page.
+- A PAN password makes the PAN a shared secret (NFP-06), and it protects only a file sent outside the session. Emailing payslips is not built, so NFP-06 stays open for that case.
+
+**Specification**
+
+1. `GET /me/payslips/{lineId}/pdf` answers `application/pdf`:
+   - The same access as `GET /me/payslips/{lineId}`: the caller's own line, in a run marked paid. Anything else gets 404.
+   - `Content-Disposition: attachment` with the file name `Payslip_<YYYY-MM>.pdf`, or `Payslip_<YYYY-MM>_<kind>.pdf` for an off-cycle run.
+   - `Cache-Control: no-store`.
+2. The content mirrors the page:
+   - Company name; title ("Payslip for November 2026", or the off-cycle run's name); pay date; the "On hold" note.
+   - Employee, employee code, PAN (masked) or "Not furnished", branch, and days paid with loss of pay.
+   - The earnings and deductions tables with their totals, net pay, the employer contributions that are not zero, and taxable pay with the projected taxable salary for the year.
+   - A footer with the generation date. Amounts in Indian grouping, prefixed "Rs" (the standard PDF fonts have no rupee sign).
+3. The writer is a small PDF 1.4 writer using only Go's standard library (no new dependency): A4 pages, the standard Helvetica fonts in WinAnsi encoding, text and rules.
+   - Characters outside WinAnsi print as "?". This is a known limitation, for example for names in Indian scripts. Embedding a Unicode font needs a font file and a subsetter.
+   - Output is deterministic for the same input and date.
+4. Web: a "Download PDF" button beside Print. It fetches the file with the session and saves it, shows an error notice on failure, and is disabled while it works.
+5. Not built: PDFs for payroll staff of any employee's line, bulk PDFs, email delivery, and the PAN password.
+
+**Review (IMP-100).** Codex read-only review of the uncommitted change on 2026-12-14 (access control, tenant isolation, PDF syntax and escaping, data in the PDF, headers, frontend blob handling and accessibility): no concrete findings. It noted that the endpoint reuses the own-employee and paid-run lookup, the PAN is masked in the query, and the file name is sanitised before it reaches `Content-Disposition`.

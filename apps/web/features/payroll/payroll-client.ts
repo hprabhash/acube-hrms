@@ -146,6 +146,9 @@ export const SETUP_WORDS: Record<string, string> = {
 export const myPayslips = async (api: ApiClient) => list<PayslipSummary>(await call(() => api.GET("/me/payslips")));
 export const myPayslip = (api: ApiClient, lineId: string) =>
   call<Payslip>(() => api.GET("/me/payslips/{lineId}", { params: { path: { lineId } } }));
+/** The payslip as a PDF, fetched with the session (IMP-100). */
+export const myPayslipPdf = (api: ApiClient, lineId: string) =>
+  call<Blob>(() => api.GET("/me/payslips/{lineId}/pdf", { params: { path: { lineId } }, parseAs: "blob" }));
 
 /** Words for the run refusals the contract defines (409 and 403 codes). */
 export function runRefusal(code: string | undefined): string {

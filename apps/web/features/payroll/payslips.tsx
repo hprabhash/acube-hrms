@@ -1,18 +1,20 @@
 "use client";
 // The employee's payroll (PAY-008, X-28; Payslips.dc.html): the latest net pay, tax deducted
 // this tax year, the net pay trend and every payslip; and one payslip in full. Only runs
-// marked paid appear. Not drawn: the PDF download (its PAN password waits for the privacy
-// review and a PAN field), salary advances and the declarations to-do list (KL-101).
+// marked paid appear. The PDF is downloaded without the design's PAN password (IMP-100;
+// NFP-06). Not drawn: salary advances and the declarations to-do list (KL-101).
 import Link from "next/link";
-import { ArrowLeft, Printer } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, Download, Printer } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows } from "@/components/app/kit";
-import { useLoad } from "@/components/app/use-load";
+import { buttonClass, cardClass, EmptyState, ErrorState, LoadingRows, primaryClass } from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { formatDate, ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import { myPayslip, myPayslips, runRefusal } from "./payroll-client";
-import { days, money, monthName, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
+import { saveFile } from "@/lib/save-file";
+import { myPayslip, myPayslipPdf, myPayslips, runRefusal } from "./payroll-client";
+import { days, fileStem, money, monthName, runName, shortMonth, taxYearOf, taxYearSlips } from "./payroll-logic";
 import { PayBreakdown } from "./run";
 
 const sumPaise = (xs: string[]) => xs.reduce((a, x) => a + Math.round(Number(x) * 100), 0);
@@ -45,10 +47,11 @@ export function MyPayroll({ api }: { api: ApiClient }) {
               {latest.held ? "On hold: not paid to your bank. Ask payroll why." : `Pay date ${formatDate(latest.payDate)}`}
             </span>
           </div>
-          <div>
+          <div className="flex flex-wrap items-center gap-2">
             <Link href={`/me/payroll/${latest.lineId}`} className={buttonClass}>
               View payslip
             </Link>
+            <DownloadPdf api={api} lineId={latest.lineId} name={`Payslip_${fileStem(latest)}.pdf`} />
           </div>
           <dl className="grid grid-cols-3 gap-3 border-t border-ac-border pt-4 max-sm:grid-cols-1">
             {(
@@ -167,10 +170,13 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {back}
-        <button type="button" className={cn(buttonClass, "print:hidden")} onClick={() => window.print()}>
-          <Printer aria-hidden="true" className="size-4" />
-          Print
-        </button>
+        <div className="flex flex-wrap items-center gap-2 print:hidden">
+          <DownloadPdf api={api} lineId={lineId} name={`Payslip_${fileStem(p)}.pdf`} />
+          <button type="button" className={buttonClass} onClick={() => window.print()}>
+            <Printer aria-hidden="true" className="size-4" />
+            Print
+          </button>
+        </div>
       </div>
       <article className={cn(cardClass, "grid gap-5 p-6 shadow-sm print:border-0 print:shadow-none")} aria-labelledby="slip-h">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-ac-border pb-4">
@@ -216,5 +222,33 @@ export function MyPayslip({ api, lineId, organization }: { api: ApiClient; lineI
         />
       </article>
     </div>
+  );
+}
+
+/** Fetches the payslip PDF with the session and saves it (IMP-100). */
+function DownloadPdf({ api, lineId, name }: { api: ApiClient; lineId: string; name: string }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function go() {
+    setBusy(true);
+    setFailed(false);
+    const r = await myPayslipPdf(api, lineId);
+    setBusy(false);
+    if (r.kind === "ok") return saveFile(name, r.data);
+    if (r.kind === "signed_out") return goToSignIn();
+    setFailed(true);
+  }
+  return (
+    <>
+      {failed && (
+        <p role="alert" className="text-[13px] text-ac-error">
+          Couldn&apos;t download the PDF. Try again.
+        </p>
+      )}
+      <button type="button" className={primaryClass} onClick={go} disabled={busy} aria-busy={busy}>
+        <Download aria-hidden="true" className="size-4" />
+        Download PDF
+      </button>
+    </>
   );
 }

@@ -412,6 +412,10 @@ func (Unserved) GetMyPayslip(context.Context, GetMyPayslipRequestObject) (GetMyP
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyPayslipPdf(context.Context, GetMyPayslipPdfRequestObject) (GetMyPayslipPdfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyProfileResponseObject, error) {
 	return nil, ErrNotImplemented
 }

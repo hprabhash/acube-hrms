@@ -336,6 +336,7 @@ describe("MyPayroll", () => {
     const { container } = render(<MyPayroll api={client} />);
     expect(await screen.findByText("November 2026 · net pay")).toBeTruthy();
     expect((screen.getByRole("link", { name: "View payslip" })).getAttribute("href")).toBe("/me/payroll/p-2026-11");
+    expect(within(screen.getByRole("region", { name: "Latest payslip" })).getByRole("button", { name: "Download PDF" })).toBeTruthy();
     expect(screen.getByText("Tax year 2026–27")).toBeTruthy();
     expect(screen.getByText("₹24,000")).toBeTruthy();
     expect(screen.getByText(/over 2 months/)).toBeTruthy();
@@ -402,5 +403,35 @@ describe("MyPayslip", () => {
   it("says when the payslip is not the caller's or not paid yet", async () => {
     render(<MyPayslip api={routedApi(() => [404]).api} lineId="p9" organization="Acube" />);
     expect(await screen.findByText("Payslip not found")).toBeTruthy();
+  });
+
+  // IMP-100: Download PDF fetches the file with the session and saves it under the payslip's
+  // name; a failure says so and the button can be used again.
+  it("downloads the payslip as a PDF, and says when it can't", async () => {
+    const slip = {
+      lineId: "p1", period: "2026-11", payDate: "2026-11-30", employee: asha, pan: null, branch: null, periodDays: 30, paidDays: 30, lopDays: 0,
+      gross: "1000.00", deductions: "0.00", net: "1000.00", tds: "0.00", held: false, taxable: "1000.00", projectedTaxable: "12000.00",
+      items: [], employer: { epf: "0.00", eps: "0.00", edli: "0.00", esi: "0.00", lwf: "0.00" }, kind: "regular", label: null,
+    };
+    let fail = false;
+    const { api: client, calls } = routedApi((c) => (c.url.endsWith("/pdf") ? (fail ? [500] : [200, "%PDF-1.4"]) : [200, slip]));
+    const created = vi.fn((_: Blob) => "blob:payslip");
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoke });
+    const clicks: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      clicks.push(this.download);
+    });
+    render(<MyPayslip api={client} lineId="p1" organization="Acube" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Download PDF" }));
+    await vi.waitFor(() => expect(clicks).toEqual(["Payslip_2026-11.pdf"]));
+    expect(calls.some((c) => c.url === "/me/payslips/p1/pdf" && c.method === "GET")).toBe(true);
+    expect(created.mock.calls[0]![0]).toBeInstanceOf(Blob);
+
+    fail = true;
+    await userEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/couldn't download the PDF/i);
+    expect((screen.getByRole("button", { name: "Download PDF" }) as HTMLButtonElement).disabled).toBe(false);
+    click.mockRestore();
   });
 });

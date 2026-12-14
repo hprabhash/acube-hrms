@@ -196,6 +196,7 @@ func TestPayrollRunLifecycle(t *testing.T) {
 		t.Fatalf("payslip before payment: %+v", got)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+l.ID, a, nil), 404, "not yet")
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+l.ID+"/pdf", a, nil), 404, "no PDF yet either")
 
 	// Paid.
 	apitest.Status(t, e.Do(http.MethodPost, base+"/disburse", chk, nil), 403, "an approver alone does not mark it paid")
@@ -219,6 +220,19 @@ func TestPayrollRunLifecycle(t *testing.T) {
 		t.Fatalf("payroll person's payslips: %+v", own)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+slips.Data[0].LineID, pay, nil), 404, "not someone else's, even for payroll")
+
+	// IMP-100: the same payslip as a PDF, to Asha only, never cached.
+	pdf := e.Do(http.MethodGet, "/api/v1/me/payslips/"+slips.Data[0].LineID+"/pdf", a, nil)
+	apitest.Status(t, pdf, 200, "Asha's payslip PDF")
+	if ct, cd, cc := pdf.Header().Get("Content-Type"), pdf.Header().Get("Content-Disposition"), pdf.Header().Get("Cache-Control"); ct != "application/pdf" ||
+		cd != `attachment; filename="Payslip_2026-11.pdf"` || cc != "no-store" {
+		t.Fatalf("headers: %q %q %q", ct, cd, cc)
+	}
+	if b := pdf.Body.String(); !strings.HasPrefix(b, "%PDF-1.4") || !strings.Contains(b, "(Rs 95,133.00) Tj") || !strings.Contains(b, "(ATS-000001) Tj") ||
+		!strings.Contains(b, "(On hold: not paid to the bank) Tj") {
+		t.Fatal("the PDF does not carry the payslip")
+	}
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/payslips/"+slips.Data[0].LineID+"/pdf", pay, nil), 404, "nor someone else's PDF")
 
 	// Others.
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/runs", a, nil), 403, "an employee reads no runs")

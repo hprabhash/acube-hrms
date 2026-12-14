@@ -257,6 +257,8 @@ paths:
     $ref: paths/payroll.yaml#/me-payslips
   /me/payslips/{lineId}:
     $ref: paths/payroll.yaml#/me-payslip
+  /me/payslips/{lineId}/pdf:
+    $ref: paths/payroll.yaml#/me-payslip-pdf
   /payroll/employees:
     $ref: paths/payroll.yaml#/employees
   /payroll/runs:
