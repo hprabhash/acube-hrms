@@ -113,6 +113,15 @@ test("a records manager adds, finds, edits and moves an employee", async ({ page
   await reveal.getByRole("button", { name: "Reveal" }).click();
   await expect(ids).toContainText("ABCPL1234K");
 
+  // Professional-tax exemption class (IMP-099), kept with the statutory IDs.
+  await expect(ids).toContainText("None recorded");
+  await ids.getByRole("button", { name: "Edit professional-tax exemption" }).click();
+  const ptDialog = page.getByRole("dialog", { name: "Professional-tax exemption" });
+  await ptDialog.getByLabel("Exemption").selectOption("armed_forces");
+  await ptDialog.getByRole("button", { name: "Save" }).click();
+  await expect(main.getByRole("status")).toContainText("Exemption saved");
+  await expect(ids).toContainText("Armed forces");
+
   // Invitation (S6b): refused without a work email, sent once one is added.
   await main.getByRole("button", { name: "Send invitation" }).click();
   await expect(main.getByRole("alert")).toContainText("Add a work email");

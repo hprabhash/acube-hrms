@@ -1102,16 +1102,20 @@ func (e ProjectStatus) Valid() bool {
 
 // Defines values for PtCode.
 const (
+	PtCodeGJ          PtCode = "GJ"
 	PtCodeKA          PtCode = "KA"
 	PtCodeLessThannil PtCode = "<nil>"
 	PtCodeMH          PtCode = "MH"
 	PtCodeTNCHENNAI   PtCode = "TN-CHENNAI"
 	PtCodeTS          PtCode = "TS"
+	PtCodeWB          PtCode = "WB"
 )
 
 // Valid indicates whether the value is a known member of the PtCode enum.
 func (e PtCode) Valid() bool {
 	switch e {
+	case PtCodeGJ:
+		return true
 	case PtCodeKA:
 		return true
 	case PtCodeLessThannil:
@@ -1121,6 +1125,32 @@ func (e PtCode) Valid() bool {
 	case PtCodeTNCHENNAI:
 		return true
 	case PtCodeTS:
+		return true
+	case PtCodeWB:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PtExemptionClass.
+const (
+	PtExemptionClassArmedForces        PtExemptionClass = "armed_forces"
+	PtExemptionClassDisability         PtExemptionClass = "disability"
+	PtExemptionClassDisabilityGuardian PtExemptionClass = "disability_guardian"
+	PtExemptionClassLessThannil        PtExemptionClass = "<nil>"
+)
+
+// Valid indicates whether the value is a known member of the PtExemptionClass enum.
+func (e PtExemptionClass) Valid() bool {
+	switch e {
+	case PtExemptionClassArmedForces:
+		return true
+	case PtExemptionClassDisability:
+		return true
+	case PtExemptionClassDisabilityGuardian:
+		return true
+	case PtExemptionClassLessThannil:
 		return true
 	default:
 		return false
@@ -2438,6 +2468,17 @@ type EmployeePatch struct {
 	WorkEmail     *openapi_types.Email `json:"workEmail"`
 }
 
+// EmployeePtExemption The professional-tax exemption class recorded for the employee (IMP-099), or null. A class exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra). Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability.
+type EmployeePtExemption struct {
+	Class     *PtExemptionClass `json:"class"`
+	UpdatedAt *time.Time        `json:"updatedAt"`
+}
+
+// EmployeePtExemptionWrite defines model for EmployeePtExemptionWrite.
+type EmployeePtExemptionWrite struct {
+	Class *PtExemptionClass `json:"class"`
+}
+
 // EmployeeSalary defines model for EmployeeSalary.
 type EmployeeSalary struct {
 	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
@@ -3403,7 +3444,7 @@ type PayrollSettings struct {
 	PayableDaysBasis PayableDaysBasis `json:"payableDaysBasis"`
 	PfEnabled        bool             `json:"pfEnabled"`
 
-	// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies.
+	// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
 	PtCode *PtCode `json:"ptCode"`
 
 	// UpdatedAt Null until the settings are first saved; the values are then the defaults.
@@ -3423,7 +3464,7 @@ type PayrollSettingsWrite struct {
 	PayableDaysBasis PayableDaysBasis `json:"payableDaysBasis"`
 	PfEnabled        bool             `json:"pfEnabled"`
 
-	// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies.
+	// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
 	PtCode *PtCode `json:"ptCode"`
 }
 
@@ -3819,8 +3860,11 @@ type ProjectRateList struct {
 // ProjectStatus Approved by the owner on 2026-12-05.
 type ProjectStatus string
 
-// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies.
+// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
 type PtCode string
+
+// PtExemptionClass defines model for PtExemptionClass.
+type PtExemptionClass string
 
 // Punch defines model for Punch.
 type Punch struct {
@@ -5307,6 +5351,9 @@ type RevealEmployeePanJSONRequestBody = PanRevealRequest
 // ChangeEmployeePositionJSONRequestBody defines body for ChangeEmployeePosition for application/json ContentType.
 type ChangeEmployeePositionJSONRequestBody = PositionCreate
 
+// SetEmployeePtExemptionJSONRequestBody defines body for SetEmployeePtExemption for application/json ContentType.
+type SetEmployeePtExemptionJSONRequestBody = EmployeePtExemptionWrite
+
 // CreateEmployeeSalaryJSONRequestBody defines body for CreateEmployeeSalary for application/json ContentType.
 type CreateEmployeeSalaryJSONRequestBody = EmployeeSalaryCreate
 
@@ -5710,6 +5757,12 @@ type ServerInterface interface {
 	// ChangeEmployeePosition Change position from a date
 	// (POST /employees/{employeeId}/positions)
 	ChangeEmployeePosition(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ChangeEmployeePositionParams)
+	// GetEmployeePtExemption Professional-tax exemption class
+	// (GET /employees/{employeeId}/pt-exemption)
+	GetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
+	// SetEmployeePtExemption Set or clear the professional-tax exemption class
+	// (PUT /employees/{employeeId}/pt-exemption)
+	SetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
 	// ListEmployeeSalaries An employee's salary revisions
 	// (GET /employees/{employeeId}/salaries)
 	ListEmployeeSalaries(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
@@ -6456,6 +6509,18 @@ func (_ Unimplemented) ListEmployeePositions(w http.ResponseWriter, r *http.Requ
 // ChangeEmployeePosition Change position from a date
 // (POST /employees/{employeeId}/positions)
 func (_ Unimplemented) ChangeEmployeePosition(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params ChangeEmployeePositionParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetEmployeePtExemption Professional-tax exemption class
+// (GET /employees/{employeeId}/pt-exemption)
+func (_ Unimplemented) GetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetEmployeePtExemption Set or clear the professional-tax exemption class
+// (PUT /employees/{employeeId}/pt-exemption)
+func (_ Unimplemented) SetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9450,6 +9515,58 @@ func (siw *ServerInterfaceWrapper) ChangeEmployeePosition(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeEmployeePosition(w, r, employeeId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEmployeePtExemption operation middleware
+func (siw *ServerInterfaceWrapper) GetEmployeePtExemption(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEmployeePtExemption(w, r, employeeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEmployeePtExemption operation middleware
+func (siw *ServerInterfaceWrapper) SetEmployeePtExemption(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEmployeePtExemption(w, r, employeeId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14230,6 +14347,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees/{employeeId}/pan/reveal", wrapper.RevealEmployeePan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/employees/{employeeId}/pt-exemption", wrapper.GetEmployeePtExemption)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/employees/{employeeId}/pt-exemption", wrapper.SetEmployeePtExemption)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees/{employeeId}/invitation", wrapper.InviteEmployee)
@@ -26380,6 +26503,416 @@ type ChangeEmployeePositiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ChangeEmployeePositiondefaultApplicationProblemPlusJSONResponse) VisitChangeEmployeePositionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeePtExemptionRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+}
+
+type GetEmployeePtExemptionResponseObject interface {
+	VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error
+}
+
+type GetEmployeePtExemption200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetEmployeePtExemption200JSONResponse struct {
+	Body    EmployeePtExemption
+	Headers GetEmployeePtExemption200ResponseHeaders
+}
+
+func (response GetEmployeePtExemption200JSONResponse) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeePtExemption401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeePtExemption401ApplicationProblemPlusJSONResponse) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeePtExemption403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeePtExemption403ApplicationProblemPlusJSONResponse) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeePtExemption404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeePtExemption404ApplicationProblemPlusJSONResponse) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeePtExemption429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetEmployeePtExemption429ApplicationProblemPlusJSONResponse) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEmployeePtExemptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetEmployeePtExemptiondefaultApplicationProblemPlusJSONResponse) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemptionRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	Body       *SetEmployeePtExemptionJSONRequestBody
+}
+
+type SetEmployeePtExemptionResponseObject interface {
+	VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error
+}
+
+type SetEmployeePtExemption200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SetEmployeePtExemption200JSONResponse struct {
+	Body    EmployeePtExemption
+	Headers SetEmployeePtExemption200ResponseHeaders
+}
+
+func (response SetEmployeePtExemption200JSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemption401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeePtExemption401ApplicationProblemPlusJSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemption403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeePtExemption403ApplicationProblemPlusJSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemption404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeePtExemption404ApplicationProblemPlusJSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemption422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeePtExemption422ApplicationProblemPlusJSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemption429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetEmployeePtExemption429ApplicationProblemPlusJSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmployeePtExemptiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SetEmployeePtExemptiondefaultApplicationProblemPlusJSONResponse) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -53646,6 +54179,12 @@ type StrictServerInterface interface {
 	// ChangeEmployeePosition Change position from a date
 	// (POST /employees/{employeeId}/positions)
 	ChangeEmployeePosition(ctx context.Context, request ChangeEmployeePositionRequestObject) (ChangeEmployeePositionResponseObject, error)
+	// GetEmployeePtExemption Professional-tax exemption class
+	// (GET /employees/{employeeId}/pt-exemption)
+	GetEmployeePtExemption(ctx context.Context, request GetEmployeePtExemptionRequestObject) (GetEmployeePtExemptionResponseObject, error)
+	// SetEmployeePtExemption Set or clear the professional-tax exemption class
+	// (PUT /employees/{employeeId}/pt-exemption)
+	SetEmployeePtExemption(ctx context.Context, request SetEmployeePtExemptionRequestObject) (SetEmployeePtExemptionResponseObject, error)
 	// ListEmployeeSalaries An employee's salary revisions
 	// (GET /employees/{employeeId}/salaries)
 	ListEmployeeSalaries(ctx context.Context, request ListEmployeeSalariesRequestObject) (ListEmployeeSalariesResponseObject, error)
@@ -55743,6 +56282,65 @@ func (sh *strictHandler) ChangeEmployeePosition(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeEmployeePositionResponseObject); ok {
 		if err := validResponse.VisitChangeEmployeePositionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEmployeePtExemption operation middleware
+func (sh *strictHandler) GetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request GetEmployeePtExemptionRequestObject
+
+	request.EmployeeId = employeeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetEmployeePtExemption(ctx, request.(GetEmployeePtExemptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEmployeePtExemption")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEmployeePtExemptionResponseObject); ok {
+		if err := validResponse.VisitGetEmployeePtExemptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetEmployeePtExemption operation middleware
+func (sh *strictHandler) SetEmployeePtExemption(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
+	var request SetEmployeePtExemptionRequestObject
+
+	request.EmployeeId = employeeId
+
+	var body SetEmployeePtExemptionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetEmployeePtExemption(ctx, request.(SetEmployeePtExemptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetEmployeePtExemption")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetEmployeePtExemptionResponseObject); ok {
+		if err := validResponse.VisitSetEmployeePtExemptionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

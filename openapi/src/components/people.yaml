@@ -430,6 +430,30 @@ EmployeePanWrite:
     inoperative:
       type: boolean
       description: True when the PAN is inoperative (for example not linked to Aadhaar); it is then treated as not furnished.
+EmployeePtExemption:
+  type: object
+  description: >-
+    The professional-tax exemption class recorded for the employee (IMP-099), or null. A class
+    exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability
+    of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra).
+    Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability.
+  required: [class, updatedAt]
+  properties:
+    class:
+      $ref: "#/PtExemptionClass"
+    updatedAt:
+      type: [string, "null"]
+      format: date-time
+EmployeePtExemptionWrite:
+  type: object
+  additionalProperties: false
+  required: [class]
+  properties:
+    class:
+      $ref: "#/PtExemptionClass"
+PtExemptionClass:
+  type: [string, "null"]
+  enum: [armed_forces, disability, disability_guardian, null]
 PanRevealRequest:
   type: object
   additionalProperties: false

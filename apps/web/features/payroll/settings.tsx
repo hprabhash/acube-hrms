@@ -39,7 +39,14 @@ const PT = [
   ["KA", "Karnataka"],
   ["TS", "Telangana"],
   ["TN-CHENNAI", "Tamil Nadu (Chennai)"],
+  ["GJ", "Gujarat"],
+  ["WB", "West Bengal (from October 2026)"],
 ] as const;
+/** What each newer table was checked against (IMP-099; Codex review: say the scope where it is chosen). */
+const PT_SCOPE: Partial<Record<string, string>> = {
+  GJ: "The State's schedule (nil up to ₹12,000, ₹200 above). Municipal corporations collect in their own areas; that they use the same table was not verified.",
+  WB: "Slabs from 1 October 2026. Earlier months are refused: the earlier schedule is not configured.",
+};
 const LWF = [
   ["", "None"],
   ["MH", "Maharashtra"],
@@ -187,7 +194,7 @@ function SettingsForm({ api }: { api: ApiClient }) {
         <Check label="Deduct provident fund (EPF)" checked={f.pfEnabled} onChange={(v) => set("pfEnabled", v)} hint="Employee 12% and employer share on PF wages, up to the wage ceiling." />
         <Check label="Deduct Employees' State Insurance (ESI)" checked={f.esiEnabled} onChange={(v) => set("esiEnabled", v)} hint="For employees whose monthly salary is within the ESI limit." />
         <div className="grid grid-cols-2 gap-4 max-sm:grid-cols-1">
-          <SelectField label="Professional tax" value={f.ptCode ?? ""} onChange={(e) => set("ptCode", (e.target.value || null) as SettingsWrite["ptCode"])} options={PT.map(([value, label]) => ({ value, label }))} />
+          <SelectField label="Professional tax" value={f.ptCode ?? ""} onChange={(e) => set("ptCode", (e.target.value || null) as SettingsWrite["ptCode"])} options={PT.map(([value, label]) => ({ value, label }))} hint={PT_SCOPE[f.ptCode ?? ""]} />
           <SelectField label="Labour Welfare Fund" value={f.lwfState ?? ""} onChange={(e) => set("lwfState", (e.target.value || null) as SettingsWrite["lwfState"])} options={LWF.map(([value, label]) => ({ value, label }))} />
         </div>
       </Section>

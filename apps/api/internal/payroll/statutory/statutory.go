@@ -235,13 +235,67 @@ type PTBand struct {
 	February Paise // the February amount, when it differs; zero means Amount
 }
 
+// PTClass is a class of person a state's professional-tax law may exempt (IMP-099). Only the
+// classes the defaults use are offered; a state exempts a class only when its rule lists it.
+type PTClass string
+
+const (
+	PTArmedForces        PTClass = "armed_forces"        // members of the armed forces (Maharashtra s.27A)
+	PTDisability         PTClass = "disability"          // a benchmark disability, 40% or more (Maharashtra s.27A, Telangana entry 39)
+	PTDisabilityGuardian PTClass = "disability_guardian" // parent or guardian of a child with one (Maharashtra s.27A)
+)
+
+// ValidPTClass says whether s names a known exemption class.
+func ValidPTClass(s string) bool {
+	switch PTClass(s) {
+	case PTArmedForces, PTDisability, PTDisabilityGuardian:
+		return true
+	}
+	return false
+}
+
+// PTPerson is what professional tax reads about the person: whether recorded as female, the
+// age on the last day of the period, and the exemption class recorded, if any.
+type PTPerson struct {
+	Female bool
+	Age    int
+	Class  PTClass
+}
+
+// AgeOn is the age in whole years on the date; zero when the birth date is not known.
+func AgeOn(born, on time.Time) int {
+	if born.IsZero() {
+		return 0
+	}
+	a := on.Year() - born.Year()
+	if on.Month() < born.Month() || (on.Month() == born.Month() && on.Day() < born.Day()) {
+		a--
+	}
+	return a
+}
+
 // PTRule is one version of a state's or local body's professional tax.
 type PTRule struct {
 	Version
-	Code       string // "MH", "KA", "TS", "TN-CHENNAI"
+	Code       string // "MH", "KA", "TS", "TN-CHENNAI", "GJ", "WB"
 	HalfYearly bool   // levied on half-yearly income
 	Bands      []PTBand
-	Women      []PTBand // when women have their own table
+	Women      []PTBand  // when women have their own table
+	ExemptAge  int       // persons of this age or over are exempt; zero when the law has no such rule
+	Exempt     []PTClass // the classes the law exempts
+}
+
+// exempt says whether the person owes nothing under this version.
+func (r PTRule) exempt(p PTPerson) bool {
+	if r.ExemptAge > 0 && p.Age >= r.ExemptAge {
+		return true
+	}
+	for _, c := range r.Exempt {
+		if p.Class != "" && c == p.Class {
+			return true
+		}
+	}
+	return false
 }
 
 func (r PTRule) version() Version { return r.Version }
@@ -277,7 +331,7 @@ func band(bands []PTBand, income Paise) (PTBand, bool) {
 }
 
 // PTMonthly is a month's professional tax on the month's gross in a monthly scheme.
-func (r *Rules) PTMonthly(code string, gross Paise, month time.Month, female bool, on time.Time) (Paise, error) {
+func (r *Rules) PTMonthly(code string, gross Paise, month time.Month, p PTPerson, on time.Time) (Paise, error) {
 	rule, err := r.ptRule(code, on)
 	if err != nil {
 		return 0, err
@@ -285,8 +339,11 @@ func (r *Rules) PTMonthly(code string, gross Paise, month time.Month, female boo
 	if rule.HalfYearly {
 		return 0, fmt.Errorf("statutory: professional tax for %q is half-yearly", code)
 	}
+	if rule.exempt(p) {
+		return 0, nil
+	}
 	bands := rule.Bands
-	if female && rule.Women != nil {
+	if p.Female && rule.Women != nil {
 		bands = rule.Women
 	}
 	b, ok := band(bands, gross)
@@ -300,13 +357,16 @@ func (r *Rules) PTMonthly(code string, gross Paise, month time.Month, female boo
 }
 
 // PTHalfYearly is the professional tax on a half-year's income in a half-yearly scheme.
-func (r *Rules) PTHalfYearly(code string, income Paise, on time.Time) (Paise, error) {
+func (r *Rules) PTHalfYearly(code string, income Paise, p PTPerson, on time.Time) (Paise, error) {
 	rule, err := r.ptRule(code, on)
 	if err != nil {
 		return 0, err
 	}
 	if !rule.HalfYearly {
 		return 0, fmt.Errorf("statutory: professional tax for %q is monthly", code)
+	}
+	if rule.exempt(p) {
+		return 0, nil
 	}
 	b, ok := band(rule.Bands, income)
 	if !ok {

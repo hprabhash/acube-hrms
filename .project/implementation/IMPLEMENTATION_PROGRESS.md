@@ -196,3 +196,10 @@
 - A payroll manager asks to unlock an approved run with a reason; an approver who did not ask approves (the run returns to draft, to be computed and approved again) or declines with a note. Paid runs, runs whose bank advice was exported or held salary released, and runs with a later run approved stay locked. Runs computed before an earlier run was unlocked must be computed again.
 - Also on 2026-12-14: all 44 real-API journeys run in three batches after a low-memory stop; the data-dictionary generator fixed and the dictionary regenerated; the statutory research check of PAN and professional tax (`STATUTORY_RESEARCH_2026-12-14.md`).
 - Next: the statutory follow-ups from that research, then the payslip PDF and the stale-run warning.
+
+## 2026-12-14: statutory follow-ups, PT exemptions, Gujarat and West Bengal (IMP-099)
+
+- Specified in IMPLEMENTATION_DECISIONS (IMP-099) from `STATUTORY_RESEARCH_2026-12-14.md`; business-rule rows for the exemptions, Aadhaar in place of a PAN, and gender "other".
+- RED first: `statutory/ptexempt_test.go` (5 tests, failing on the missing GJ and WB rules, exemptions and the Chennai tag), the API test (404 before the route), the UI test ("None recorded" not found). `db/tests/70` was written before the migration but not run against the old schema separately.
+- GREEN: engine (`PTPerson`, `PTClass`, `AgeOn`, rule `ExemptAge` and `Exempt`), defaults, migration 00042, API, payroll reader, Statutory IDs row and dialog, settings options, mock and real-API journeys.
+- Records: PAYROLL_STATUTORY_SOURCES section 4 and computation notes, KNOWN_LIMITATIONS KL-101, matrix PAY-005 and HR-009.

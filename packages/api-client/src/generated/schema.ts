@@ -957,6 +957,32 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/employees/{employeeId}/pt-exemption": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * Professional-tax exemption class
+         * @description The exemption class recorded for professional tax, or null (IMP-099).
+         */
+        readonly get: operations["getEmployeePtExemption"];
+        /**
+         * Set or clear the professional-tax exemption class
+         * @description Records the class (null clears it). Audited without the class. Keep the certificate on file outside the product.
+         */
+        readonly put: operations["setEmployeePtExemption"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/employees/{employeeId}/salaries": {
         readonly parameters: {
             readonly query?: never;
@@ -4065,6 +4091,15 @@ export type components = {
             /** Format: email */
             readonly workEmail?: string | null;
         };
+        /** @description The professional-tax exemption class recorded for the employee (IMP-099), or null. A class exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra). Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability. */
+        readonly EmployeePtExemption: {
+            readonly class: components["schemas"]["PtExemptionClass"];
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+        };
+        readonly EmployeePtExemptionWrite: {
+            readonly class: components["schemas"]["PtExemptionClass"];
+        };
         readonly EmployeeSalary: {
             readonly annualCtc: components["schemas"]["Rupees"];
             /** Format: date-time */
@@ -5083,10 +5118,12 @@ export type components = {
          */
         readonly ProjectStatus: "active" | "on_hold" | "closed";
         /**
-         * @description The professional-tax scheme the statutory engine has rules for; null when none applies.
+         * @description The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
          * @enum {string|null}
          */
-        readonly PtCode: "MH" | "KA" | "TS" | "TN-CHENNAI" | null;
+        readonly PtCode: "MH" | "KA" | "TS" | "TN-CHENNAI" | "GJ" | "WB" | null;
+        /** @enum {string|null} */
+        readonly PtExemptionClass: "armed_forces" | "disability" | "disability_guardian" | null;
         readonly Punch: {
             /** @enum {string} */
             readonly direction: "in" | "out";
@@ -8914,6 +8951,84 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getEmployeePtExemption: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The class, or null. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "class": null,
+                     *       "updatedAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeePtExemption"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly setEmployeePtExemption: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "class": "disability"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeePtExemptionWrite"];
+            };
+        };
+        readonly responses: {
+            /** @description Set; the class. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "class": "disability",
+                     *       "updatedAt": "2026-12-14T09:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeePtExemption"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

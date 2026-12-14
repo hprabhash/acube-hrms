@@ -56,6 +56,14 @@ export const getEmployeePan = (api: ApiClient, employeeId: string) =>
 export const setEmployeePan = (api: ApiClient, employeeId: string, body: EmployeePanWrite) =>
   call<EmployeePan>(() => api.PUT("/employees/{employeeId}/pan", { params: { path: { employeeId } }, body }));
 
+/** The professional-tax exemption class, or null (IMP-099). Sensitive: it may reveal a disability. */
+export type EmployeePtExemption = Schemas["EmployeePtExemption"];
+export type PtExemptionClass = NonNullable<Schemas["PtExemptionClass"]>;
+export const getEmployeePtExemption = (api: ApiClient, employeeId: string) =>
+  call<EmployeePtExemption>(() => api.GET("/employees/{employeeId}/pt-exemption", { params: { path: { employeeId } } }));
+export const setEmployeePtExemption = (api: ApiClient, employeeId: string, cls: PtExemptionClass | null) =>
+  call<EmployeePtExemption>(() => api.PUT("/employees/{employeeId}/pt-exemption", { params: { path: { employeeId } }, body: { class: cls } }));
+
 /** The full PAN, for a reason the audit log keeps. */
 export const revealEmployeePan = (api: ApiClient, employeeId: string, reason: string) =>
   call<{ pan: string }>(() => api.POST("/employees/{employeeId}/pan/reveal", { params: { path: { employeeId } }, body: { reason } }));

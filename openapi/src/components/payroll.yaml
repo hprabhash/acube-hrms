@@ -12,8 +12,10 @@ PayableDaysBasis:
   description: How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open).
 PtCode:
   type: [string, "null"]
-  enum: [MH, KA, TS, TN-CHENNAI, null]
-  description: The professional-tax scheme the statutory engine has rules for; null when none applies.
+  enum: [MH, KA, TS, TN-CHENNAI, GJ, WB, null]
+  description: >-
+    The professional-tax scheme the statutory engine has rules for; null when none applies. West
+    Bengal has rules from 1 October 2026 only (IMP-099).
 LwfState:
   type: [string, "null"]
   enum: [MH, KA, TS, TN, null]

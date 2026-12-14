@@ -3469,6 +3469,103 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/pt-exemption:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getEmployeePtExemption
+      tags:
+        - People
+      summary: Professional-tax exemption class
+      description: The exemption class recorded for professional tax, or null (IMP-099).
+      x-acube-authorization:
+        permission: employees.bank.view
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The class, or null.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePtExemption"
+              example:
+                class: null
+                updatedAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setEmployeePtExemption
+      tags:
+        - People
+      summary: Set or clear the professional-tax exemption class
+      description: Records the class (null clears it). Audited without the class. Keep the certificate on file outside the product.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.bank.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: employee.pt_exemption_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeePtExemptionWrite"
+            example:
+              class: disability
+      responses:
+        "200":
+          description: Set; the class.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePtExemption"
+              example:
+                class: disability
+                updatedAt: "2026-12-14T09:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /employees/{employeeId}/invitation:
     parameters:
       - name: employeeId
@@ -14061,6 +14158,37 @@ components:
         pan:
           type: string
           maxLength: 10
+    PtExemptionClass:
+      type:
+        - string
+        - "null"
+      enum:
+        - armed_forces
+        - disability
+        - disability_guardian
+        - null
+    EmployeePtExemption:
+      type: object
+      description: "The professional-tax exemption class recorded for the employee (IMP-099), or null. A class exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra). Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability."
+      required:
+        - class
+        - updatedAt
+      properties:
+        class:
+          $ref: "#/components/schemas/PtExemptionClass"
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    EmployeePtExemptionWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - class
+      properties:
+        class:
+          $ref: "#/components/schemas/PtExemptionClass"
     Invitation:
       type: object
       required:
@@ -15545,8 +15673,10 @@ components:
         - KA
         - TS
         - TN-CHENNAI
+        - GJ
+        - WB
         - null
-      description: The professional-tax scheme the statutory engine has rules for; null when none applies.
+      description: The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
     LwfState:
       type:
         - string

@@ -2037,3 +2037,36 @@ Closes "the women's professional-tax concession (no gender field)" in KL-101 (PA
 - **Finding 1 (fixed): race between unlocking a run and approving a later one.** Each locked only its own run row, so both could commit, leaving an unlocked month under an approved later month. Fix (rule 6 of the specification): a per-company lock `payroll-lifecycle:<tenant>`, taken by the API first in request, approve-unlock and approve-run, and in the database by `app.payroll_lifecycle_lock` (unlock checks) and inline on `computed` to `approved`. That transition also refuses a run computed before an earlier run of its tax year was unlocked, so whichever commits first, the other is refused. Both need READ COMMITTED (refused otherwise, as for arrears). Test: `two-connection.sh` races both orders; with the locks removed (mutation run), both orders ended `draft` under `approved`.
 - **Finding 2 (fixed, re-check): lock-order inversion.** A direct UPDATE locked its row before its row trigger waited for the lifecycle lock, while the API takes the lock before the row, so the two could deadlock. Fix: `app.payroll_lifecycle_statement_lock`, a BEFORE UPDATE statement trigger on `payroll_runs` and `payroll_run_unlocks`, takes the lock for a bound session before any row is locked. Test: `two-connection.sh` "one lock order"; with the statement trigger disabled (mutation run), PostgreSQL reported `deadlock detected`. Owner sessions without a binding (migrations, test fixtures) are not locked by it.
 - **No findings** on direct transitions, maker-checker, definer functions, policies and grants, the paid, advice and release rules, the tax-year boundary, the handlers' audit and response shape, or the web states and accessibility.
+
+## IMP-099: Statutory follow-ups from the research of 2026-12-14 (PAY-005, HR-009)
+
+Source: `STATUTORY_RESEARCH_2026-12-14.md`. Every value stays a provisional default (AGENTS.md); no compliance is claimed.
+
+**Specification**
+
+1. **Gujarat (`GJ`).** From 1 April 2022, nil up to ₹12,000 a month and ₹200 above. Tagged primary, read on the Commercial Tax site. Not built: the Act's exemptions (its text could not be read) and Explanation II's proportionate tax for someone who leaves mid-month.
+2. **West Bengal (`WB`).** From 1 October 2026: nil up to ₹20,000; ₹100 up to ₹30,000; ₹140 up to ₹50,000; ₹170 up to ₹1,00,000; ₹208 above. Tagged conflict: the notification number is cited as both 1407-F.T. and 1607-F.T., and the Schedule was read only on an unofficial host. Earlier schedules were not researched, so a West Bengal run for a period before October 2026 is refused as not configured rather than taxed at an invented rate. The section 26 exemptions are not offered.
+3. **Chennai.** The source becomes the official GCC page (primary) and the conflict is cleared.
+4. **Telangana.** The source becomes the official First Schedule (primary).
+5. **Exemptions by age.** Maharashtra (s.27A) and Karnataka (s.3(2) proviso) exempt persons aged 65 or over. The age is counted from the recorded date of birth on the last day of the period. With no date of birth recorded, nobody is exempt by age.
+6. **Exemptions by class.** Three classes are offered:
+   - `armed_forces`: Maharashtra.
+   - `disability` (a benchmark disability, 40% or more): Maharashtra and Telangana (entry 39).
+   - `disability_guardian` (parent or guardian of a child with a benchmark disability): Maharashtra.
+
+   A class exempts only where the state's version lists it. Maharashtra's other classes (textile badli workers, MPKBY agents, CRPF and BSF) are not offered.
+7. **Storing the class.** Disability is sensitive personal data, so the class is kept in its own table, `employee_pt_exemptions`, with the same scope and permissions as the PAN (`employees.bank.view` and `employees.bank.manage`). It is set in the Statutory IDs card. The audit (`employee.pt_exemption_set`) records that it changed, never the class. Payroll reads it through `app.payroll_employee_pt_classes`, which needs a payroll permission over the whole company. The UI asks for the certificate to be kept on file; the product stores no certificate.
+8. **Salary TDS without a PAN.** The source becomes s.397(2)(b)(i) of the Income-tax Act 2025 and Rule 162(3)(c). Two points rest only on the 1961-Act circular: nil below the taxable limit, and no cess at 20%. The tag becomes conflict, with the alternative that 20% may apply below the limit.
+9. **Owner decisions recorded, not built:**
+   - Aadhaar quoted in place of a PAN (s.262(7)) is treated as no PAN. Storing Aadhaar is avoided.
+   - Gender "other" and "not recorded" follow the general table (IMP-097).
+   - Odisha's PT was repealed from 1 April 2026 and is not added.
+
+### IMP-099 review, 2026-12-14
+
+- **Independent review:** Codex CLI, `codex exec -s read-only`. Codex did not run tests.
+- **Finding (medium, fixed): Gujarat's scope.** The schedule read is the State's. The research notes that municipal corporations collect in their own areas, and that they use the same table was not verified, so offering "Gujarat" without saying so overstated the check.
+  - Fix: Settings shows the scope under the field when Gujarat is chosen, and the dates when West Bengal is chosen (`aria-describedby`). The sources document and the defaults say the same.
+  - Test: `setup.test.tsx`, "states the scope of the Gujarat and West Bengal tables", run red then green.
+  - Restricting the table to particular locations needs branch-level PT, which is not built; it is recorded in KL-101.
+- **No findings** on tenant isolation, row-level security, grants, the definer function's gate, cross-company reads, the audit, the bands, the age cut-off, the per-state classes, West Bengal's refusal before October 2026, off-cycle callers (they load the class through `loadInputs`), compliance claims, or the UI states and accessibility.

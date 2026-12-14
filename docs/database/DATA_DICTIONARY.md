@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00041
+- **Schema version:** migration 00042
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 80 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 283 functions of schema `app`.
+- **Contents:** 81 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 284 functions of schema `app`.
 
 ## Conventions
 
@@ -1648,6 +1648,41 @@ Triggers:
 
 - `employee_tax_ids_updated_at`: `BEFORE UPDATE ON public.employee_tax_ids FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
+### `employee_pt_exemptions`
+
+Sensitive. The professional-tax exemption class a state's law may exempt; may reveal a disability (IMP-099).
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` DELETE, INSERT, SELECT; `acube_app` UPDATE (class); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default |
+| ------------- | -------------------------- | ---- | ------- |
+| `tenant_id`   | `uuid`                     | no   |         |
+| `employee_id` | `uuid`                     | no   |         |
+| `class`       | `text`                     | no   |         |
+| `created_at`  | `timestamp with time zone` | no   | `now()` |
+| `updated_at`  | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `employee_pt_exemptions_pkey`: `PRIMARY KEY (tenant_id, employee_id)`
+- Foreign key `employee_pt_exemptions_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `employee_pt_exemptions_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `employee_pt_exemptions_class_check`: `CHECK ((class = ANY (ARRAY['armed_forces'::text, 'disability'::text, 'disability_guardian'::text])))`
+
+Row-level security policies:
+
+- `pt_exemptions_scope_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_covers_employee('employees.bank.manage'::text, employee_id)`
+- `pt_exemptions_scope_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_covers_employee('employees.bank.manage'::text, employee_id)`
+- `pt_exemptions_scope_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_covers_employee('employees.bank.view'::text, employee_id) OR app.bound_user_covers_employee('employees.bank.manage'::text, employee_id))`
+- `pt_exemptions_scope_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_covers_employee('employees.bank.manage'::text, employee_id)`; with check `app.bound_user_covers_employee('employees.bank.manage'::text, employee_id)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `employee_pt_exemptions_updated_at`: `BEFORE UPDATE ON public.employee_pt_exemptions FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
 ### `files`
 
 - **Row-level security:** yes
@@ -2266,7 +2301,7 @@ Constraints and indexes:
 - Check `payroll_settings_lwf_state_check`: `CHECK ((lwf_state = ANY (ARRAY['MH'::text, 'KA'::text, 'TS'::text, 'TN'::text])))`
 - Check `payroll_settings_pay_day_check`: `CHECK (((pay_day >= 1) AND (pay_day <= 31)))`
 - Check `payroll_settings_payable_days_basis_check`: `CHECK ((payable_days_basis = ANY (ARRAY['calendar'::text, 'fixed_26'::text, 'fixed_30'::text])))`
-- Check `payroll_settings_pt_code_check`: `CHECK ((pt_code = ANY (ARRAY['MH'::text, 'KA'::text, 'TS'::text, 'TN-CHENNAI'::text])))`
+- Check `payroll_settings_pt_code_check`: `CHECK ((pt_code = ANY (ARRAY['MH'::text, 'KA'::text, 'TS'::text, 'TN-CHENNAI'::text, 'GJ'::text, 'WB'::text])))`
 
 Row-level security policies:
 
@@ -3643,6 +3678,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `payroll_bank_advice_order()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `payroll_bank_payment_check()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `payroll_employee_pans(p_employees uuid[])`                                                                                                                                                                                                                                                      | `TABLE(employee_id uuid, pan_last5 text, operative boolean)`                                                                                                                                                                        | definer  | acube_app, acube_owner      |             |
+| `payroll_employee_pt_classes(p_employees uuid[])`                                                                                                                                                                                                                                                | `TABLE(employee_id uuid, class text)`                                                                                                                                                                                               | definer  | acube_app, acube_owner      |             |
 | `payroll_employees_with_bank(p_employees uuid[])`                                                                                                                                                                                                                                                | `SETOF uuid`                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |             |
 | `payroll_lifecycle_lock(p_tenant uuid)`                                                                                                                                                                                                                                                          | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
 | `payroll_lifecycle_statement_lock()`                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |

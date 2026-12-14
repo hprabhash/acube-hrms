@@ -136,17 +136,17 @@ func TestProfessionalTax(t *testing.T) {
 		{"TS", Rupees(20001), time.February, false, Rupees(200)},
 	}
 	for _, c := range cases {
-		got, err := d.PTMonthly(c.state, c.gross, c.month, c.female, day("2026-12-01"))
+		got, err := d.PTMonthly(c.state, c.gross, c.month, PTPerson{Female: c.female}, day("2026-12-01"))
 		if err != nil {
 			t.Errorf("%s %s: %v", c.state, c.gross, err)
 			continue
 		}
 		eq(t, c.state+" "+c.gross.String()+" "+c.month.String(), got, c.want)
 	}
-	if _, err := d.PTMonthly("TN", Rupees(30000), time.March, false, day("2026-12-01")); err == nil {
+	if _, err := d.PTMonthly("TN", Rupees(30000), time.March, PTPerson{}, day("2026-12-01")); err == nil {
 		t.Error("Tamil Nadu is half-yearly; a monthly amount must be refused")
 	}
-	if _, err := d.PTMonthly("XX", Rupees(30000), time.March, false, day("2026-12-01")); err == nil {
+	if _, err := d.PTMonthly("XX", Rupees(30000), time.March, PTPerson{}, day("2026-12-01")); err == nil {
 		t.Error("an unconfigured state must be refused, not taxed at zero")
 	}
 }
@@ -163,7 +163,7 @@ func TestChennaiHalfYearlyProfessionalTax(t *testing.T) {
 		Rupees(900000): Rupees(1250),
 	}
 	for income, want := range cases {
-		got, err := d.PTHalfYearly("TN-CHENNAI", income, day("2026-12-01"))
+		got, err := d.PTHalfYearly("TN-CHENNAI", income, PTPerson{}, day("2026-12-01"))
 		if err != nil {
 			t.Fatal(err)
 		}

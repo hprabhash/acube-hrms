@@ -289,7 +289,7 @@ func TestHalfYearlyPT(t *testing.T) {
 	eq(t, "november: not due", l.PT, Paise(0))
 	e.YTD = YTD{HalfGross: st.Rupees(250000)}
 	l = compute(t, s, e, day("2026-09-01"))
-	want, err := st.Defaults().PTHalfYearly("TN-CHENNAI", st.Rupees(300000), day("2026-09-01"))
+	want, err := st.Defaults().PTHalfYearly("TN-CHENNAI", st.Rupees(300000), st.PTPerson{}, day("2026-09-01"))
 	if err != nil {
 		t.Fatal(err)
 	}

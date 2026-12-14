@@ -1448,5 +1448,25 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	// IMP-099: the professional-tax exemption class, where one is recorded.
+	rows, err = tx.Query(ctx, `SELECT employee_id, class FROM app.payroll_employee_pt_classes($1::uuid[])`, order)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var emp openapi_types.UUID
+		var class string
+		if err := rows.Scan(&emp, &class); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if e := people[emp.String()]; e != nil {
+			e.PTClass = statutory.PTClass(class)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
 	return refsOf, nil
 }

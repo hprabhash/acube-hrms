@@ -232,6 +232,14 @@ func (Unserved) ChangeEmployeePosition(context.Context, ChangeEmployeePositionRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetEmployeePtExemption(context.Context, GetEmployeePtExemptionRequestObject) (GetEmployeePtExemptionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SetEmployeePtExemption(context.Context, SetEmployeePtExemptionRequestObject) (SetEmployeePtExemptionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListEmployeeSalaries(context.Context, ListEmployeeSalariesRequestObject) (ListEmployeeSalariesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

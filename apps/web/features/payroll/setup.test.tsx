@@ -61,6 +61,19 @@ describe("PayrollSettings", () => {
     expect((await screen.findByRole("status")).textContent).toContain("Settings saved");
   });
 
+  it("states the scope of the Gujarat and West Bengal tables when they are chosen (IMP-099)", async () => {
+    const { api } = settingsApi();
+    render(<PayrollSettings api={api} canManage />);
+    const pt = await screen.findByLabelText("Professional tax");
+    await userEvent.selectOptions(pt, "GJ");
+    expect(screen.getByText(/municipal corporation/i)).toBeTruthy();
+    expect(pt.getAttribute("aria-describedby")).toBeTruthy();
+    await userEvent.selectOptions(pt, "WB");
+    expect(screen.getByText(/1 October 2026/)).toBeTruthy();
+    await userEvent.selectOptions(pt, "MH");
+    expect(screen.queryByText(/municipal corporation|1 October 2026/i)).toBeNull();
+  });
+
   it("lists components and adds one, refusing a code in use", async () => {
     const { api, calls } = settingsApi((c) =>
       c.method === "POST" && c.url === "/payroll/components" ? [409, { code: "code_taken" }] : undefined,

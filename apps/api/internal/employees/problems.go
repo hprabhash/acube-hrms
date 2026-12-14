@@ -22,3 +22,5 @@ func (x problem) VisitListMyBankAccountsResponse(w http.ResponseWriter) error   
 func (x problem) VisitGetEmployeePanResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitSetEmployeePanResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitRevealEmployeePanResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitGetEmployeePtExemptionResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSetEmployeePtExemptionResponse(w http.ResponseWriter) error { return x.Write(w) }

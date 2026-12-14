@@ -155,6 +155,8 @@ paths:
     $ref: paths/people.yaml#/employee-pan
   /employees/{employeeId}/pan/reveal:
     $ref: paths/people.yaml#/employee-pan-reveal
+  /employees/{employeeId}/pt-exemption:
+    $ref: paths/people.yaml#/employee-pt-exemption
   /employees/{employeeId}/invitation:
     $ref: paths/people.yaml#/employee-invitation
   /employees/{employeeId}/documents:

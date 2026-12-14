@@ -29,8 +29,10 @@ import {
   addBankAccount,
   changePosition,
   getEmployeePan,
+  getEmployeePtExemption,
   revealEmployeePan,
   setEmployeePan,
+  setEmployeePtExemption,
   createEmployee,
   inviteEmployee,
   listBankAccounts,
@@ -43,6 +45,8 @@ import {
   type Employee,
   type EmployeeCreate,
   type EmployeePan,
+  type EmployeePtExemption,
+  type PtExemptionClass,
   type Gender,
   type EmployeePatch,
   type EmployeeStatus,
@@ -1078,6 +1082,7 @@ function StatutoryIds({ api, employee, canManage, onSaved }: { api: ApiClient; e
               )}
             </dd>
           </div>
+          <PtExemptionRow api={api} employee={employee} canManage={canManage} onSaved={onSaved} />
         </dl>
       )}
       {dialog === "reveal" && (
@@ -1106,6 +1111,96 @@ function StatutoryIds({ api, employee, canManage, onSaved }: { api: ApiClient; e
         />
       )}
     </section>
+  );
+}
+
+/** The classes a state's professional-tax law may exempt (IMP-099); a class exempts only where the state lists it. */
+const PT_CLASSES: { value: PtExemptionClass; label: string }[] = [
+  { value: "armed_forces", label: "Armed forces" },
+  { value: "disability", label: "Benchmark disability (40% or more)" },
+  { value: "disability_guardian", label: "Parent or guardian of a child with a benchmark disability" },
+];
+
+/** The professional-tax exemption class, in the Statutory IDs card. It may reveal a disability, so it is shown only with the financial-identifier permissions, as the PAN. */
+function PtExemptionRow({ api, employee, canManage, onSaved }: { api: ApiClient; employee: Employee; canManage: boolean; onSaved: (text: string) => void }) {
+  const [state, reload] = useLoad(() => getEmployeePtExemption(api, employee.id), [api, employee.id]);
+  const [saved, setSaved] = useState<EmployeePtExemption | null>(null);
+  const [editing, setEditing] = useState(false);
+  const current = saved ?? (state.kind === "ok" ? state.data : null);
+  const label = current?.class ? PT_CLASSES.find((c) => c.value === current.class)?.label : null;
+  return (
+    <div className="border-b border-ac-border px-5 py-3">
+      <dt className="text-[12px] text-ac-muted">Professional-tax exemption</dt>
+      <dd className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px] font-medium text-ac-fg">
+        {state.kind === "loading" && !current ? (
+          <LoadingRows rows={1} label="Loading the professional-tax exemption" />
+        ) : !current ? (
+          <span className="flex flex-wrap items-center gap-2 font-normal text-ac-muted">
+            Couldn&apos;t load.
+            <button type="button" className="text-ac-link underline-offset-2 hover:underline" onClick={reload}>
+              Try again
+            </button>
+          </span>
+        ) : (
+          <>
+            <span>{label ?? "None recorded"}</span>
+            {canManage && (
+              <button
+                type="button"
+                aria-label="Edit professional-tax exemption"
+                className="h-[22px] rounded-[4px] bg-ac-surface-2 px-2 text-[11px] font-semibold text-ac-link hover:bg-ac-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ac-focus"
+                onClick={() => setEditing(true)}
+              >
+                Edit
+              </button>
+            )}
+            <span className="basis-full text-[12px] font-normal text-ac-muted">Age 65 or over is read from the date of birth where the state exempts it.</span>
+          </>
+        )}
+      </dd>
+      {editing && current && (
+        <PtExemptionDialog
+          api={api}
+          employee={employee}
+          current={current.class ?? null}
+          onClose={() => setEditing(false)}
+          onDone={(next) => {
+            setEditing(false);
+            setSaved(next);
+            onSaved("Exemption saved.");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PtExemptionDialog({ api, employee, current, onClose, onDone }: { api: ApiClient; employee: Employee; current: PtExemptionClass | null; onClose: () => void; onDone: (next: EmployeePtExemption) => void }) {
+  const [value, setValue] = useState<string>(current ?? "");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  async function submit() {
+    setBusy(true);
+    setProblem(null);
+    const r = await setEmployeePtExemption(api, employee.id, value ? (value as PtExemptionClass) : null);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(r.data);
+    setProblem(r.kind === "not_found" ? "This employee can't be found, or is outside your branches." : failMessage(r));
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Professional-tax exemption"
+      description={`For ${employee.displayName}. A class exempts only where the state's law lists it (for example Maharashtra, or Telangana for a disability). People 65 or over are exempt by their date of birth in Maharashtra and Karnataka. Keep the certificate on file; it is not stored here.`}
+      submitLabel="Save"
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <SelectField label="Exemption" value={value} onChange={(e) => setValue(e.target.value)} options={[{ value: "", label: "None" }, ...PT_CLASSES]} />
+    </FormDialog>
   );
 }
 

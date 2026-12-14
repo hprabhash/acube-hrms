@@ -1113,3 +1113,17 @@ P09 review fixes (CX-P09-3):
 | Review fix 1, race | `db/scripts/test.sh` (two-connection, both orders) | passed; mutation run without the lifecycle locks: `FAIL ... (unlock first): 2027-11=draft,2027-12=approved` and `(approval first): 2028-11=draft,2028-12=approved` |
 | Review fix 2, lock order | `db/scripts/test.sh` (two-connection, "one lock order") | passed; mutation run with the statement trigger disabled: `ERROR: deadlock detected` |
 | After the fixes | `db/scripts/test.sh`; Go payroll packages; all Go (`-p 2`); real-API `payroll.spec.ts` | all passed; fingerprint 283; real-API payroll: 2 passed |
+
+## IMP-099: PT exemptions, Gujarat and West Bengal (2026-12-14)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, engine | `go test ./internal/payroll/statutory/` | failed as intended: GJ and WB "not configured"; MH, KA and TS exemptions charged ₹200; the Chennai source tagged C |
+| RED, API | `go test -tags integration -run TestEmployeePTExemption ./internal/employees/` | 404 before the route |
+| RED, UI | `vitest employees.test.tsx -t "professional-tax exemption"`; `setup.test.tsx -t "scope of the Gujarat"` | "None recorded" not found; "municipal corporation" not found |
+| Database | `db/scripts/test.sh` (incl. `70_employee_pt_exemptions.sql`); `go-test-template.sh`; data dictionary `--check` | ALL DATABASE TESTS PASSED; template at version 42; dictionary current; fingerprint 284. Test 70 was written before 00042 but not run against the old schema separately |
+| Go | `go test -tags integration -p 2 ./...` | 44 packages ok |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 56 files, 572 tests passed; clean; clean |
+| Browser, real API | `pnpm build`, then `E2E_SKIP_BUILD=1` batches: access, activity, assets, attendance, auth; employees, invitation, leave, organisation, payroll; and a third whose filter word "projects" also matched the repository path | 16 passed; 18 passed; 44 passed (all 44 journeys in that one run) |
+| Browser, mock | `playwright test e2e/employees-pages.spec.ts e2e/payroll-pages.spec.ts --workers=1` | 54 passed |
+| Review | Codex read-only | 1 finding (Gujarat scope), fixed with a test; see IMPLEMENTATION_DECISIONS |

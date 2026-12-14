@@ -112,9 +112,10 @@ type Employee struct {
 	Arrears    []Arrear   // arrears for earlier months, paid this month (IMP-093)
 	Held       bool
 	HasBank    bool
-	NoPAN      bool   // no valid PAN on file (missing or inoperative), IMP-096
-	PANLast5   string // the operative PAN's last five characters, kept on the line; the engine does not read it
-	Female     bool   // recorded as female: PT follows the state's women's table where it has one (IMP-097)
+	NoPAN      bool              // no valid PAN on file (missing or inoperative), IMP-096
+	PANLast5   string            // the operative PAN's last five characters, kept on the line; the engine does not read it
+	Female     bool              // recorded as female: PT follows the state's women's table where it has one (IMP-097)
+	PTClass    statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
 	YTD        YTD
 }
 
@@ -320,7 +321,8 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		statutoryItem("ESI", "Employee state insurance", esi.Employee)
 	}
 	if s.PTCode != "" {
-		pt, err := professionalTax(rules, s.PTCode, l.Gross, e.YTD.HalfGross, period, e.Female)
+		pt, err := professionalTax(rules, s.PTCode, l.Gross, e.YTD.HalfGross, period,
+			statutory.PTPerson{Female: e.Female, Age: age(e.Born, lastDay(period)), Class: e.PTClass})
 		if err != nil {
 			return Line{}, err
 		}
@@ -370,18 +372,18 @@ func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, g
 
 // professionalTax is the month's tax: monthly schemes every month, half-yearly schemes in
 // September and March on the half-year's income.
-func professionalTax(rules *statutory.Rules, code string, gross, halfSoFar Paise, period time.Time, female bool) (Paise, error) {
+func professionalTax(rules *statutory.Rules, code string, gross, halfSoFar Paise, period time.Time, p statutory.PTPerson) (Paise, error) {
 	half, err := rules.PTIsHalfYearly(code, period)
 	if err != nil {
 		return 0, err
 	}
 	if !half {
-		return rules.PTMonthly(code, gross, period.Month(), female, lastDay(period))
+		return rules.PTMonthly(code, gross, period.Month(), p, lastDay(period))
 	}
 	if m := period.Month(); m != time.September && m != time.March {
 		return 0, nil
 	}
-	return rules.PTHalfYearly(code, halfSoFar+gross, lastDay(period))
+	return rules.PTHalfYearly(code, halfSoFar+gross, p, lastDay(period))
 }
 
 func taxYearStart(period time.Time) time.Time {
@@ -411,9 +413,5 @@ func age(born *time.Time, on time.Time) int {
 	if born == nil {
 		return 0
 	}
-	a := on.Year() - born.Year()
-	if on.Month() < born.Month() || (on.Month() == born.Month() && on.Day() < born.Day()) {
-		a--
-	}
-	return a
+	return statutory.AgeOn(*born, on)
 }

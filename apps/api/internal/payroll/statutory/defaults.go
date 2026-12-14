@@ -55,19 +55,28 @@ func Defaults() *Rules {
 				Code:    "MH",
 				Bands:   []PTBand{{Above: Rupees(7500), Amount: Rupees(175)}, {Above: Rupees(10000), Amount: Rupees(200), February: Rupees(300)}},
 				Women:   []PTBand{{Above: Rupees(25000), Amount: Rupees(200), February: Rupees(300)}},
+				// s.27A (read on mahagst.gov.in, 2026-12-14): 65 or over, the armed forces, a
+				// benchmark disability or a parent or guardian of a child with one. Its other
+				// classes (textile badli workers, MPKBY agents, CRPF and BSF) are not offered.
+				ExemptAge: 65,
+				Exempt:    []PTClass{PTArmedForces, PTDisability, PTDisabilityGuardian},
 			},
 			{
 				Version: v("2025-04-01", "Karnataka Act No. 33 of 2025", TagConflict, "threshold given as below 25,000 or up to 24,999; equal for whole rupees"),
 				Code:    "KA",
 				Bands:   []PTBand{{Above: Rupees(25000) - 1, Amount: Rupees(200), February: Rupees(300)}},
+				// s.3(2) proviso (Act read on PRS, 2026-12-14): persons who have reached 65.
+				ExemptAge: 65,
 			},
 			{
-				Version: v("2025-04-01", "Telangana Tax on Professions Act (secondary)", TagSecondary),
+				Version: v("2025-04-01", "Telangana Tax on Professions Act, First Schedule (tgct.gov.in, read 2026-12-14; no date of effect shown)", TagPrimary),
 				Code:    "TS",
 				Bands:   []PTBand{{Above: Rupees(15000), Amount: Rupees(150)}, {Above: Rupees(20000), Amount: Rupees(200)}},
+				// Entry 39: physically handicapped persons with 40% or more disability.
+				Exempt: []PTClass{PTDisability},
 			},
 			{
-				Version:    v("2024-10-01", "Greater Chennai Corporation circular R.D.(HQ).C.No.PT/SPL/2024, 20 Jan 2025 (secondary)", TagConflict, "top band from 75,000 rather than 75,001"),
+				Version:    v("2024-10-01", "Greater Chennai Corporation revenue department page, half-year II/2024-25 table (chennaicorporation.gov.in, read 2026-12-14)", TagPrimary),
 				Code:       "TN-CHENNAI",
 				HalfYearly: true,
 				Bands: []PTBand{
@@ -76,6 +85,29 @@ func Defaults() *Rules {
 					{Above: Rupees(45000), Amount: Rupees(930)},
 					{Above: Rupees(60000), Amount: Rupees(1025)},
 					{Above: Rupees(75000), Amount: Rupees(1250)},
+				},
+			},
+			{
+				// Exemptions in the 1976 Act and the proportionate tax on leaving mid-month
+				// (Explanation II) are not built: the Act's text was not readable. The schedule is the
+				// State's; municipal corporations collect in their own areas, and that they use the same
+				// table was not verified (Codex review; stated in Settings).
+				Version: v("2022-04-01", "Gujarat Commercial Tax rate schedule (commercialtax.gujarat.gov.in, read 2026-12-14)", TagPrimary),
+				Code:    "GJ",
+				Bands:   []PTBand{{Above: Rupees(12000), Amount: Rupees(200)}},
+			},
+			{
+				// Earlier West Bengal schedules were not researched, so earlier periods are
+				// refused. The section 26 exemptions (941-F.T. of 1981, 368-F.T. of 2013) were
+				// not read and are not offered.
+				Version: v("2026-10-01", "WB Finance Act 2026 s.3(2A) (Gazette, read); Schedule Part A Sl. 1 read on wbxpress, notification 1407-F.T. of 18 Aug 2026", TagConflict,
+					"the notification is also cited as 1607-F.T. of 16 Sep 2026; the Schedule was not read on an official host"),
+				Code: "WB",
+				Bands: []PTBand{
+					{Above: Rupees(20000), Amount: Rupees(100)},
+					{Above: Rupees(30000), Amount: Rupees(140)},
+					{Above: Rupees(50000), Amount: Rupees(170)},
+					{Above: Rupees(100000), Amount: Rupees(208)},
 				},
 			},
 		},
@@ -121,8 +153,9 @@ func Defaults() *Rules {
 			Cap80DSelf: Rupees(25000), Cap80DSenior: Rupees(50000),
 		}},
 		NoPANRules: []NoPANRule{{
-			Version: v("2026-04-01", "s.206AA Income-tax Act 1961 as applied to salary by CBDT Circular 08/2013 para 4.8.1 (read in the official text: higher of the rate in force or 20%; nil below the taxable limit; no cess at 20%); successor provision in the Income-tax Act 2025 (s.397, secondary, not read)", TagSecondary),
-			Rate:    2000,
+			Version: v("2026-04-01", "Income-tax Act 2025 s.397(2)(b)(i), read: the highest of the rate in the provision, the rates in force and 20%; Rule 162(3)(c), read: the same while a PAN is inoperative. Nil below the taxable limit and no cess at 20% come only from CBDT Circular 08/2013 para 4.8.1 under the 1961 Act, not re-issued under the 2025 Act (none found)", TagConflict,
+				"s.397(2) has no salary carve-out: without a current circular, 20% could apply below the taxable limit"),
+			Rate: 2000,
 		}},
 	}
 }

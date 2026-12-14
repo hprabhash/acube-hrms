@@ -1304,6 +1304,7 @@ Object.assign(LISTS, {
     ],
   },
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
+  [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
   [`/api/v1/employees/${id(802)}/bank-accounts`]: {
     data: [
       {

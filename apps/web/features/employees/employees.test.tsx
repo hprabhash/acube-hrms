@@ -550,6 +550,49 @@ describe("EmployeeProfile", () => {
     expect(within(card).queryByRole("button", { name: "Edit PAN" })).toBeNull();
   });
 
+  it("records the professional-tax exemption class, and shows it to a viewer without an edit button (IMP-099)", async () => {
+    const user = userEvent.setup();
+    let put: unknown;
+    const { api } = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/pt-exemption" && c.method === "GET") return [200, { class: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/pt-exemption" && c.method === "PUT") {
+        put = c.body;
+        return [200, { class: "disability", updatedAt: "2026-12-14T10:00:00Z" }];
+      }
+      return undefined;
+    });
+    const { container, unmount } = render(<EmployeeProfile api={api} employeeId="e-d" canManage={false} canViewBank canManageBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const card = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(card).findByText("None recorded")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await user.click(within(card).getByRole("button", { name: "Edit professional-tax exemption" }));
+    const dialog = screen.getByRole("dialog", { name: "Professional-tax exemption" });
+    expect(dialog.textContent).toMatch(/certificate/);
+    expect(dialog.textContent).toMatch(/65 or over/);
+    await user.selectOptions(within(dialog).getByLabelText("Exemption"), "disability");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect((await screen.findByRole("status")).textContent).toMatch(/Exemption saved/);
+    expect(put).toEqual({ class: "disability" });
+    expect(await within(card).findByText("Benchmark disability (40% or more)")).toBeTruthy();
+    unmount();
+
+    const viewer = profileServer((c) => {
+      if (c.url === "/employees/e-d/bank-accounts") return [200, { data: [] }];
+      if (c.url === "/employees/e-d/pan") return [200, { status: "none", masked: null, updatedAt: null }];
+      if (c.url === "/employees/e-d/pt-exemption") return [200, { class: "armed_forces", updatedAt: null }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={viewer.api} employeeId="e-d" canManage={false} canViewBank />);
+    await user.click(await screen.findByRole("tab", { name: "Bank & IDs" }));
+    const read = await screen.findByRole("region", { name: "Statutory IDs" });
+    expect(await within(read).findByText("Armed forces")).toBeTruthy();
+    expect(within(read).queryByRole("button", { name: "Edit professional-tax exemption" })).toBeNull();
+  });
+
   it("forgets a revealed PAN when the profile moves to another person", async () => {
     const user = userEvent.setup();
     const { api } = profileServer((c) => {
