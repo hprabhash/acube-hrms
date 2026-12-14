@@ -234,3 +234,21 @@ export const changeDeclaration = (api: ApiClient, employeeId: string, taxYear: n
   call<TaxDeclaration>(() => api.PUT("/payroll/tax-declarations/{employeeId}", { params: { path: { employeeId }, query: { taxYear } }, body }));
 export const setDeclarationWindow = (api: ApiClient, taxYear: number, body: Schemas["TaxDeclarationWindow"]) =>
   call<Schemas["TaxDeclarationWindow"]>(() => api.PUT("/payroll/tax-declaration-windows/{taxYear}", { params: { path: { taxYear } }, body }));
+
+// ---- Loans and advances (LOAN-001, LOAN-002; IMP-108, IMP-109) ----
+export type Loan = Schemas["Loan"];
+export type LoanKind = Schemas["LoanKind"];
+const loanPath = (loanId: string) => ({ params: { path: { loanId } } });
+export const myLoans = (api: ApiClient) => call<Schemas["MyLoans"]>(() => api.GET("/me/loans"));
+export const quoteLoan = (api: ApiClient, kind: LoanKind, principal: string, months: number) =>
+  call<Schemas["LoanQuote"]>(() => api.GET("/me/loans/quote", { params: { query: { kind, principal, months } } }));
+export const requestLoan = (api: ApiClient, body: Schemas["LoanRequest"]) =>
+  call<Loan>(() => api.POST("/me/loans", { params: { header: key() }, body }));
+export const cancelLoan = (api: ApiClient, loanId: string) => call<Loan>(() => api.POST("/me/loans/{loanId}/cancel", loanPath(loanId)));
+export const payrollLoans = (api: ApiClient) => call<Schemas["PayrollLoans"]>(() => api.GET("/payroll/loans"));
+export const approveLoan = (api: ApiClient, loanId: string) =>
+  call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/approve", loanPath(loanId)));
+export const rejectLoan = (api: ApiClient, loanId: string, reason: string) =>
+  call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/reject", { ...loanPath(loanId), body: { reason } }));
+export const settleLoan = (api: ApiClient, loanId: string, reason: string) =>
+  call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/settle", { ...loanPath(loanId), body: { reason } }));

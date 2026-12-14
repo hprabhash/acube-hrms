@@ -76,8 +76,9 @@ describe("AppSidebar", () => {
     renderSidebar(["approvals.decide"]);
     const u = userEvent.setup();
     const seen: string[] = [];
-    // One tab per item: My records gained Payroll (IMP-081), so Approvals is the 11th stop.
-    for (let i = 0; i < 11; i++) {
+    // One tab per item: My records gained Payroll (IMP-081) and Loans & gratuity (IMP-109),
+    // so Approvals is the 12th stop.
+    for (let i = 0; i < 12; i++) {
       await u.tab();
       seen.push(document.activeElement?.textContent ?? "");
     }

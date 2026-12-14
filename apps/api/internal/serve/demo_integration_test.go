@@ -235,7 +235,42 @@ func TestSeedDemoPayroll(t *testing.T) {
 	if stale := apitest.JSON[struct{ InputsChanged []string }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"], asha, nil), 200).InputsChanged; len(stale) != 0 {
 		t.Fatalf("December is stale: %v", stale)
 	}
+	// IMP-109: fictional loans made before December was computed. Priya's advance is being
+	// recovered, Lakshmi's loan request waits for payroll, and her advance was rejected.
+	type loan struct{ Number, Kind, Status, StartPeriod string }
+	loans := apitest.JSON[struct {
+		Counts   struct{ Active, Pending int }
+		Requests []struct{ Employee struct{ Code string } }
+		Active   []struct {
+			Employee struct{ Code string }
+			Loan     loan
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/payroll/loans", asha, nil), 200)
+	if loans.Counts.Active != 1 || loans.Counts.Pending != 1 || loans.Active[0].Employee.Code != "ATS-000107" || loans.Requests[0].Employee.Code != "ATS-000108" {
+		t.Fatalf("demo loans: %+v", loans)
+	}
 	lakshmi := e.SignIn("lakshmi.sundaram@acubetech.example")
+	mine := apitest.JSON[struct{ Loans []loan }](t, e.Do(http.MethodGet, "/api/v1/me/loans", lakshmi, nil), 200).Loans
+	if len(mine) != 2 || mine[0].Status != "pending" || mine[0].Kind != "loan" || mine[1].Status != "rejected" {
+		t.Fatalf("Lakshmi's loans: %+v", mine)
+	}
+	// Recovered in December when the demo is made in December 2026, the month it is approved.
+	if loans.Active[0].Loan.StartPeriod == "2026-12" {
+		var priya struct{ Items []struct{ Code, Value string } }
+		for _, l := range apitest.JSON[struct {
+			Data []struct {
+				ID       string
+				Employee struct{ Code string }
+			}
+		}](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines", asha, nil), 200).Data {
+			if l.Employee.Code == "ATS-000107" {
+				priya = apitest.JSON[struct{ Items []struct{ Code, Value string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines/"+l.ID, asha, nil), 200)
+			}
+		}
+		if !slices.ContainsFunc(priya.Items, func(i struct{ Code, Value string }) bool { return i.Code == "ADV" && i.Value == "8334.00" }) {
+			t.Fatalf("Priya's December recovery: %+v", priya.Items)
+		}
+	}
 	dec := apitest.JSON[run](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/approve", lakshmi, nil), 200)
 	if dec.Status != "approved" {
 		t.Fatalf("December: %+v", dec)

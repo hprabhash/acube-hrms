@@ -1270,3 +1270,17 @@ The full 44 real-API journeys were not rerun; only the payroll spec, the one thi
 
 No screens changed apart from one label, so the mock and real-API end-to-end suites were not rerun. They run with IMP-109.
 The recovery-guard assertions in `db/tests/73` were written with the review fix, not run RED against the old guard first.
+
+## IMP-109: loans and advances screens and demo loans (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, screens | `vitest run features/payroll/loans.test.tsx features/payroll/payroll-loans.test.tsx` | failed as intended: modules missing |
+| RED, menu | `vitest run features/shell` | 2 failed as intended (no loans items) |
+| RED, demo | `go test -tags integration -run TestSeedDemoPayroll ./internal/serve/` | failed as intended: no loans |
+| GREEN | the same three | passed (19 screen tests after the review fix) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 45 packages ok |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 61 files, 619 tests passed before the review fix (one more after it, run with the loans files); tsc clean; lint clean |
+| Mock e2e | `pnpm build`; `playwright test payroll-pages.spec shell.spec` | 78 passed, 12 skipped (existing size-specific skips); the loans test rerun after the review fix, 6 passed |
+| Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (Kavin requests an advance, payroll approves it) |
+| Review | read-only `codex exec` | two findings; see "IMP-109 Codex review" in IMPLEMENTATION_DECISIONS |

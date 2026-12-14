@@ -1,0 +1,364 @@
+"use client";
+// Payroll's loans and advances (LOAN-001, LOAN-002; IMP-109; Loans.dc.html, payroll view;
+// DESIGN_SPEC_LOANS.md). Key figures, "Requests" with approve and (a project addition, since the
+// API needs a reason) reject, and "Active loans" with settle early (a project addition, the
+// BR-LOAN-001 default). Salary readers read; salary managers decide, never on their own loan.
+// "Export recovery schedule" is not built (KL-105).
+import { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { buttonClass, cardClass, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, TextField } from "@/components/app/kit";
+import { goToSignIn } from "@/components/app/use-load";
+import { failMessage, type Fail, type Result } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { Kpi, Kpis } from "./payroll-reports";
+import { approveLoan, payrollLoans, rejectLoan, settleLoan } from "./payroll-client";
+import { KIND_WORDS } from "./loans";
+import { money, monthName, shortMonth } from "./payroll-logic";
+
+type List = Schemas["PayrollLoans"];
+type Row = Schemas["PayrollLoan"];
+type Load = { kind: "loading" } | Result<List>;
+
+function refusal(f: Fail): string {
+  if (f.kind === "conflict") {
+    switch (f.code) {
+      case "not_pending":
+        return "This request has already been decided.";
+      case "not_active":
+        return "Only a loan being recovered can be settled early.";
+      case "settling":
+        return "This loan is already marked to be settled in the next run.";
+    }
+  }
+  if (f.kind === "forbidden") return "You can't decide your own loan, or you don't have permission to decide loans.";
+  if (f.kind === "invalid" && f.fields.reason) return "Give a reason, in 3 to 300 characters.";
+  return failMessage(f);
+}
+
+const matches = (r: Row, q: string) => {
+  const needle = q.trim().toLowerCase();
+  return !needle || `${r.employee.name} ${r.employee.code} ${r.loan.number} ${r.loan.purpose}`.toLowerCase().includes(needle);
+};
+
+export function PayrollLoans({ api, canManage, selfId }: { api: ApiClient; canManage: boolean; selfId: string | null }) {
+  const [state, setState] = useState<Load>({ kind: "loading" });
+  const [version, setVersion] = useState(0);
+  const [flash, setFlash] = useState<{ title: string; detail?: string } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ mode: "reject" | "settle"; row: Row } | null>(null);
+
+  useEffect(() => {
+    let live = true;
+    void payrollLoans(api).then((r) => {
+      if (!live) return;
+      if (r.kind === "signed_out") goToSignIn();
+      else setState(r);
+    });
+    return () => {
+      live = false;
+    };
+  }, [api, version]);
+  const reload = () => setVersion((n) => n + 1);
+
+  if (state.kind === "loading") return <LoadingRows rows={5} label="Loading loans and advances" />;
+  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
+  const d = state.data;
+  const decides = (r: Row) => canManage && r.employee.id !== selfId;
+
+  async function approve(r: Row) {
+    setBusy(r.loan.id);
+    setProblem(null);
+    setFlash(null);
+    const res = await approveLoan(api, r.loan.id);
+    setBusy(null);
+    if (res.kind === "ok") {
+      const start = res.data.loan.startPeriod;
+      setFlash({
+        title: "Loan approved",
+        detail: `${r.employee.name} · ${money(r.loan.principal)}. ${start ? `The first instalment of ${money(r.loan.instalment)} is deducted in the ${monthName(start)} run.` : ""}`,
+      });
+      reload();
+    } else if (res.kind === "signed_out") goToSignIn();
+    else setProblem(refusal(res));
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <PageHeader title="Loans & advances" description="Salary advances and personal loans, recovered through payroll." />
+      {flash && (
+        <p role="status" className="rounded-lg border border-ac-success/40 bg-ac-success-soft px-3 py-2 text-[13px] text-ac-fg">
+          <b className="font-semibold">{flash.title}</b>
+          {flash.detail && <span className="text-ac-fg-2"> · {flash.detail}</span>}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 py-2 text-[13px] text-ac-fg">
+          {problem}
+        </p>
+      )}
+      <Kpis label="Loans at a glance">
+        <Kpi label="Active loans" value={d.counts.active} detail="Being recovered through payroll" />
+        <Kpi label="Outstanding" value={money(d.outstanding)} detail="Yet to be recovered" />
+        <Kpi
+          label={d.recoveredLast.period ? `Recovered · ${shortMonth(d.recoveredLast.period)}` : "Recovered"}
+          value={money(d.recoveredLast.recovered)}
+          detail={d.recoveredLast.period ? `Deducted in the ${monthName(d.recoveredLast.period)} run` : "No monthly run approved yet"}
+        />
+        <Kpi label="Pending requests" value={d.counts.pending} detail="Awaiting payroll approval" />
+      </Kpis>
+
+      <Requests rows={d.requests} decides={decides} own={(r) => canManage && r.employee.id === selfId} busy={busy} onApprove={approve} onReject={(row) => setAsk({ mode: "reject", row })} />
+      <Active rows={d.active} decides={decides} onSettle={(row) => setAsk({ mode: "settle", row })} />
+
+      {ask && (
+        <ReasonDialog
+          mode={ask.mode}
+          row={ask.row}
+          onClose={() => setAsk(null)}
+          send={(reason) => (ask.mode === "reject" ? rejectLoan(api, ask.row.loan.id, reason) : settleLoan(api, ask.row.loan.id, reason))}
+          onDone={() => {
+            setFlash(
+              ask.mode === "reject"
+                ? { title: "Request rejected", detail: `${ask.row.employee.name} · ${money(ask.row.loan.principal)}` }
+                : { title: "Marked to settle", detail: `${ask.row.employee.name}'s balance is recovered in the next monthly run.` },
+            );
+            setAsk(null);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Toolbar({ id, title, search, value, onChange }: { id: string; title: string; search: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-ac-border px-4 py-3">
+      <h2 id={id} className="text-[15px] font-semibold text-ac-fg">
+        {title}
+      </h2>
+      <span className="relative ml-auto max-[720px]:w-full">
+        <Search aria-hidden="true" className="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-ac-muted" />
+        <input type="search" aria-label={search} placeholder="Search" value={value} onChange={(e) => onChange(e.target.value)} className={cn(inputClass, "h-8 w-[250px] pl-8 max-[720px]:w-full")} />
+      </span>
+    </div>
+  );
+}
+
+function Person({ row, sub }: { row: Row; sub?: string }) {
+  return (
+    <span className="grid">
+      <span className="font-semibold text-ac-fg">{row.employee.name}</span>
+      <span className="text-[12px] text-ac-muted">{sub ?? row.employee.code}</span>
+    </span>
+  );
+}
+
+const th = "px-3 py-2 font-medium";
+
+function Requests({
+  rows,
+  decides,
+  own,
+  busy,
+  onApprove,
+  onReject,
+}: {
+  rows: readonly Row[];
+  decides: (r: Row) => boolean;
+  own: (r: Row) => boolean;
+  busy: string | null;
+  onApprove: (r: Row) => void;
+  onReject: (r: Row) => void;
+}) {
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => rows.filter((r) => matches(r, q)), [rows, q]);
+  return (
+    <section aria-labelledby="loan-requests-h" className={cn(cardClass, "overflow-hidden")}>
+      <Toolbar id="loan-requests-h" title="Requests" search="Search requests" value={q} onChange={setQ} />
+      {rows.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-ac-muted">No requests waiting</p>
+      ) : shown.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-ac-muted">No requests match.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table aria-label="Loan requests" className="w-full min-w-[860px] border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-ac-border text-[12px] text-ac-muted">
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Employee
+                </th>
+                <th scope="col" className={cn(th, "w-[130px]")}>
+                  Type
+                </th>
+                <th scope="col" className={cn(th, "w-[110px] text-right")}>
+                  Amount
+                </th>
+                <th scope="col" className={cn(th, "w-[100px]")}>
+                  Tenure
+                </th>
+                <th scope="col" className={cn(th, "w-[90px] text-right")}>
+                  EMI
+                </th>
+                <th scope="col" className={cn(th, "w-[190px] text-right")}>
+                  <span className="sr-only">Decision</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.loan.id} className="border-b border-ac-border last:border-b-0 hover:bg-ac-hover">
+                  <th scope="row" className="px-4 py-2.5 font-normal">
+                    <Person row={r} sub={r.loan.purpose} />
+                  </th>
+                  <td className="px-3 py-2.5">{KIND_WORDS[r.loan.kind]}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{money(r.loan.principal)}</td>
+                  <td className="px-3 py-2.5">{r.loan.months} months</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{money(r.loan.instalment)}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    {decides(r) ? (
+                      <span className="inline-flex gap-2">
+                        <button type="button" aria-label={`Reject loan for ${r.employee.name}`} className={cn(buttonClass, "h-8")} disabled={busy !== null} onClick={() => onReject(r)}>
+                          Reject
+                        </button>
+                        <button type="button" aria-label={`Approve loan for ${r.employee.name}`} className={cn(primaryClass, "h-8")} disabled={busy !== null} onClick={() => onApprove(r)}>
+                          {busy === r.loan.id ? "Approving…" : "Approve"}
+                        </button>
+                      </span>
+                    ) : own(r) ? (
+                      <span className="text-[12px] text-ac-muted">Your request</span>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > 0 && <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{`Showing ${shown.length} of ${rows.length}`}</p>}
+    </section>
+  );
+}
+
+function Active({ rows, decides, onSettle }: { rows: readonly Row[]; decides: (r: Row) => boolean; onSettle: (r: Row) => void }) {
+  const [q, setQ] = useState("");
+  const shown = useMemo(() => rows.filter((r) => matches(r, q)), [rows, q]);
+  return (
+    <section aria-labelledby="loan-active-h" className={cn(cardClass, "overflow-hidden")}>
+      <Toolbar id="loan-active-h" title="Active loans" search="Search loans" value={q} onChange={setQ} />
+      {rows.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-ac-muted">No loans being recovered</p>
+      ) : shown.length === 0 ? (
+        <p className="px-4 py-8 text-center text-[13px] text-ac-muted">No loans match.</p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table aria-label="Active loans" className="w-full min-w-[820px] border-collapse text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-ac-border text-[12px] text-ac-muted">
+                <th scope="col" className="px-4 py-2 font-medium">
+                  Employee
+                </th>
+                <th scope="col" className={cn(th, "w-[130px]")}>
+                  Type
+                </th>
+                <th scope="col" className={cn(th, "w-[110px] text-right")}>
+                  Principal
+                </th>
+                <th scope="col" className={cn(th, "w-[120px] text-right")}>
+                  Outstanding
+                </th>
+                <th scope="col" className={cn(th, "w-[90px] text-right")}>
+                  EMI
+                </th>
+                <th scope="col" className={cn(th, "w-[90px]")}>
+                  Ends
+                </th>
+                <th scope="col" className={cn(th, "w-[150px] text-right")}>
+                  <span className="sr-only">Settlement</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => (
+                <tr key={r.loan.id} className="border-b border-ac-border last:border-b-0 hover:bg-ac-hover">
+                  <th scope="row" className="px-4 py-2.5 font-normal">
+                    <Person row={r} sub={`${r.employee.code} · ${r.loan.number}`} />
+                  </th>
+                  <td className="px-3 py-2.5">{KIND_WORDS[r.loan.kind]}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{money(r.loan.principal)}</td>
+                  <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{money(r.loan.outstanding)}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums">{money(r.loan.instalment)}</td>
+                  <td className="px-3 py-2.5">{r.loan.endPeriod ? shortMonth(r.loan.endPeriod) : "—"}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    {r.loan.settleReason ? (
+                      <span className="text-[12px] font-medium text-ac-warning">Settling next run</span>
+                    ) : decides(r) ? (
+                      <button type="button" aria-label={`Settle early for ${r.employee.name}`} className={cn(buttonClass, "h-8")} onClick={() => onSettle(r)}>
+                        Settle early
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {rows.length > 0 && <p className="border-t border-ac-border px-4 py-2.5 text-[12px] text-ac-muted">{`Showing ${shown.length} of ${rows.length}`}</p>}
+    </section>
+  );
+}
+
+function ReasonDialog({
+  mode,
+  row,
+  onClose,
+  send,
+  onDone,
+}: {
+  mode: "reject" | "settle";
+  row: Row;
+  onClose: () => void;
+  send: (reason: string) => Promise<Result<Row>>;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [tried, setTried] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const bad = reason.trim().length < 3 || reason.trim().length > 300;
+  async function submit() {
+    setTried(true);
+    setProblem(null);
+    if (bad) return;
+    setBusy(true);
+    const r = await send(reason.trim());
+    setBusy(false);
+    if (r.kind === "ok") onDone();
+    else if (r.kind === "signed_out") goToSignIn();
+    else setProblem(refusal(r));
+  }
+  const reject = mode === "reject";
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title={reject ? "Reject this request?" : "Settle this loan in the next run?"}
+      description={
+        reject
+          ? `${row.employee.name} asked for ${KIND_WORDS[row.loan.kind].toLowerCase()} of ${money(row.loan.principal)}. They see your reason.`
+          : `The next monthly run recovers what ${row.employee.name} still owes of the principal; interest not yet due is waived.`
+      }
+      submitLabel={reject ? "Reject request" : "Settle in next run"}
+      tone={reject ? "danger" : undefined}
+      busy={busy}
+      problem={problem}
+      onSubmit={submit}
+    >
+      <TextField label="Reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} error={tried && bad ? "Give a reason, in 3 to 300 characters." : undefined} />
+    </FormDialog>
+  );
+}
+

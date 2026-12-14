@@ -103,6 +103,9 @@ func seedDemoPayroll(e *Env) {
 	approver := e.SignIn(demoApproverEmail)
 	seedDemoDeclarations(e, asha, priya, approver)
 	for _, m := range []struct{ period, payDate string }{{"2026-10", "2026-10-30"}, {"2026-11", "2026-11-30"}, {"2026-12", "2026-12-30"}} {
+		if m.period == "2026-12" {
+			seedDemoLoans(e, asha, priya, approver) // before December is computed, so it is not stale
+		}
 		r := JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/payroll/runs", asha, map[string]any{"period": m.period, "payDate": m.payDate}), 201)
 		ok(http.MethodPost, "/payroll/runs/"+r.ID+"/compute", nil, 200)
 		if m.period == "2026-12" {
@@ -198,4 +201,24 @@ func seedDemoDeclarations(e *Env, asha, priya, lakshmi Session) {
 		Status(e.T, e.Do(http.MethodPut, "/api/v1/payroll/tax-declarations/"+p.employee+"?taxYear=2026", asha,
 			map[string]any{"values": p.values, "submit": true, "reason": "Entered from the employee's paper declaration form"}), 200, "demo declaration for "+p.employee)
 	}
+}
+
+// seedDemoLoans makes fictional loans through the API once November is paid (IMP-109): Priya's
+// salary advance, which Asha approves, so it is recovered from the month of approval; Lakshmi's
+// advance, which Asha rejects with a reason; and Lakshmi's personal-loan request, waiting for
+// payroll. Amounts follow the provisional rule (BR-LOAN-001 open).
+func seedDemoLoans(e *Env, asha, priya, lakshmi Session) {
+	e.T.Helper()
+	ask := func(who Session, body map[string]any) string {
+		e.T.Helper()
+		return JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/me/loans", who, body), 201).ID
+	}
+	decide := func(id, action string, body any) {
+		e.T.Helper()
+		Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/loans/"+id+"/"+action, asha, body), 200, "demo loans: "+action)
+	}
+	decide(ask(priya, map[string]any{"kind": "advance", "principal": "25000.00", "months": 3, "purpose": "Medical expense"}), "approve", nil)
+	decide(ask(lakshmi, map[string]any{"kind": "advance", "principal": "15000.00", "months": 2, "purpose": "Festival shopping"}), "reject",
+		map[string]any{"reason": "An advance is for urgent needs; the festival bonus run covers this."})
+	ask(lakshmi, map[string]any{"kind": "loan", "principal": "120000.00", "months": 24, "purpose": "Home repairs"})
 }

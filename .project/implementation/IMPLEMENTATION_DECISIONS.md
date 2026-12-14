@@ -2511,3 +2511,117 @@ A read-only `codex exec` review made two findings. Both were assessed.
 2. **"The recovery database guard accepts off-cycle and out-of-schedule recoveries" (medium): fixed.**
    - **The fix.** `app.loan_recovery_check` (00048) now refuses a recovery outside a regular run, before the month of approval, or beyond the balance left after other approved or paid runs and the run's own other rows (23514).
    - **Tests.** `db/tests/73` covers each case, plus the whole balance at once.
+
+## IMP-109: Loans and advances screens and demo loans (spec, 2026-12-15)
+
+Source: `DESIGN_SPEC_LOANS.md` (the extract of `Loans.dc.html`). Every figure on screen comes from the API (IMP-108); the design's numbers are illustrative.
+
+**Routes and menu.** The design keeps both views in one file, chosen by role. Here they are two routes, as tax declarations are:
+
+- `/loans`, "Loans & gratuity", under My records after Payroll (wallet icon), for anyone with an employee record (409 `no_employee_record` shows the kit's state).
+- `/payroll/loans`, "Loans & advances", under Payroll, for `payroll.salary.view` or `payroll.salary.manage` (the API's rule). Decisions are for salary managers only, and never on one's own loan (the row shows "Your request" instead of the buttons).
+
+**Employee view (`/loans`).**
+
+- **Header.** "Loans & gratuity", the design's subtitle, and "Request advance or loan" (primary), which opens the form with Salary advance, 3 months. It is disabled when neither product is available.
+- **Key figures (three).**
+  - "Advance you can take": the limit, or the reason it is not available.
+  - "Personal loan limit": eligible, or after the service years.
+  - "Outstanding": the sum over active loans, or "No loans being recovered".
+  - Not built: the fourth figure, "Gratuity earned", waits for IMP-110.
+- **"What you can borrow".**
+  - The two product cards. The facts come from the rule: interest-free; "None up to ₹20,000, 6% a year above" (the whole principal, the rule's wording); the tenure range; approval "Payroll".
+  - The chip shows "Eligible" (success), or the reason in the kit's warning tone, a project addition:
+    - "Needs a paid payslip";
+    - "After {n} year of service";
+    - "One already open".
+- **"Plan a loan".**
+  - **Controls.** Type segmented; an amount slider from ₹5,000 in steps of ₹5,000, up to the product's limit rounded down to the step; tenure chips (advance 2/3/4/6 and loan 6/12/18/24, kept within the rule's range).
+  - **The quote.** It comes from `GET /me/loans/quote` on each change: monthly deduction, share bar (warning above the rule's guideline), take-home (net pay less the instalment), "Deducted" month range, interest ("None" when zero) and total repaid.
+  - **No payslip yet.** The share and take-home are left out.
+- **"Loan history".**
+  - Columns: Loan (lead tile SA/PL, title, number), Amount, EMI, Recovered (meter: recoveries/months and the month range), Status.
+  - Statuses and tones: Pending (warning), Active (info), Closed (neutral), Rejected (error), Cancelled (neutral). The design draws only Closed, so the other tones are project additions.
+  - A pending loan has "Cancel request".
+  - There is a no-loans empty state, a project addition.
+- **"Good to know".** The design's four items, with the text matching the rule:
+  - recovery starts with the payroll run of the month of approval;
+  - one advance and one loan at a time;
+  - payroll can settle the balance in the next run;
+  - the perquisite note with the rule's threshold.
+- **Request modal (480px).**
+  - **Fields.** Type, Amount (₹ suffix), "Recover over" (the type's chips), Purpose.
+  - **Validation after a submit attempt.** Required fields; an advance above the limit; tenure out of range. The API's 409 and 422 answers are shown as the form's problem.
+  - **The note.** It comes from the quote, not plain division, adding the perquisite note for a loan above the threshold.
+  - **Success.** The status message "Request submitted", and the page reloads.
+- **Not drawn.** The record sheet (unused in the design) and the gratuity panels (IMP-110).
+
+**Payroll view (`/payroll/loans`).**
+
+- **Key figures.** Active loans, Outstanding, "Recovered · {month}" (the latest locked regular run) and Pending requests.
+- **"Requests" table.**
+  - Search; columns Employee (name, purpose), Type, Amount, Tenure, EMI.
+  - Approve, and Reject with a reason (a dialog; a project addition, since the API requires a reason).
+- **"Active loans" table.**
+  - Search; columns Employee, Type, Principal, Outstanding, EMI, Ends.
+  - Settle early with a reason (a project addition; BR-LOAN-001 default).
+  - A loan already marked shows "Settling next run".
+- **Not built.** "Export recovery schedule" (KL-105).
+
+**Demo loans.** In `seedDemoPayroll`, through the API, fictional:
+
+- an advance approved before December's run, recovered in December;
+- a pending personal-loan request;
+- a rejected advance.
+
+They are made so that the December run, computed and waiting, includes the recovery.
+
+**Tests.**
+
+- **RED first:** Vitest for both views (states, eligibility, quote, request, cancel, approve, reject, settle, axe).
+- **The menu:** the navigation test.
+- **The demo:** the demo seed test.
+- **Mock e2e:** the two pages at three sizes in both themes.
+- **Real API:** the payroll spec gains the loans page.
+
+### IMP-109 as built
+
+Differences from the spec and the design (IMP-074 conflicts recorded here):
+
+- **Menu.**
+  - "Loans & advances" uses the HandCoins icon, because the menu test requires one icon per item. The design uses its wallet for both views, as one menu per role.
+  - "Loans & gratuity" keeps Wallet, as `nav-icons.csv` maps it.
+- **Wording.**
+  - The page's subtitle leaves out the gratuity estimate until IMP-110 builds it.
+  - The request form says "Reviewed by payroll": no manager step, per the BR-LOAN-001 default.
+- **Tones and statuses.**
+  - Active shows the kit's success tone through StatusPill; the spec said info, but StatusPill has no info tone.
+  - The not-eligible reasons read "Needs a paid payslip", "Needs 1 year of service" and "One already open", in the warning tone.
+- **The request form.**
+  - Its tenure options are the calculator's chips for the type (advance 2/3/4/6, loan 6/12/18/24). The design's fixed 2/3/6/12/24 list cannot preset the calculator's 4 and 18 (a design gap).
+  - Its note is the API's quote, not plain division, so interest-bearing loans are right.
+- **The calculator.** Take-home is net pay less the quoted instalment, in BigInt paise.
+- **Messages.** Success and refusals show as the kit's status and alert messages, as on the other payroll screens; there are no toasts and no Undo.
+- **"Good to know".** The perquisite item says payroll does not compute it yet (KL-105), instead of the design's statement that it is taxed.
+
+Tests:
+
+- **RED first:** `loans.test.tsx` and `payroll-loans.test.tsx` (modules missing); the navigation test (two items); the demo test (no loans).
+- **Corrected before GREEN** (expectations, not checks dropped):
+  - the no-record message;
+  - the service chip's wording;
+  - `aria-checked` read as an attribute, as other tests do;
+  - the settle button's name, "Settle early for {name}", after axe found a label-content mismatch in the mock e2e.
+- **Updated:** `app-sidebar.test.tsx` counts twelve tab stops, because the menu gained an item.
+- **Fixed after the mock e2e:** axe found dark-mode contrast on primary-soft, so `text-ac-primary-soft-fg` replaced `text-ac-primary` there.
+
+### IMP-109 Codex review (2026-12-15)
+
+A read-only `codex exec` review made two findings. Both were assessed.
+
+1. **"Quote failures and refusals are indistinguishable from loading" (medium): fixed.**
+   - **The fix.** `useQuote` keeps a refusal and its reason. The planner shows it as an alert with "Try again", which asks again.
+   - **Test.** A new test (RED first) refuses the quote, shows the message, then retries.
+2. **"Quote tests assert the request but not the displayed result" (low): partly agreed.**
+   - **Not a defect.** The claimed mismatch of figures is not one: the test expects ₹3,280 and ₹1,03,280, which match its fake quote. The review appears to have misread the encoding.
+   - **Agreed.** The test did not check that the display follows a new tenure. The fake now answers 24 months with ₹4,432, and the test asserts it.

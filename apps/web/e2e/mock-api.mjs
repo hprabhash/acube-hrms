@@ -119,7 +119,15 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
-const PAY_PEOPLE = [
+const LOAN_RULE = {
+  effectiveFrom: "2026-04-01", source: "Provisional default (BR-LOAN-001 open)", advanceMonths: { min: 2, max: 6 }, loanMonths: { min: 2, max: 24 },
+  loanLimit: "300000.00", loanMinServiceYears: 1, interestFreeUpTo: "20000.00", annualRateBp: 600, shareGuidelinePct: 40, perquisiteThreshold: "20000.00",
+};
+const LOAN = (over) => ({
+  id: id(1790), number: "LN-2026-001", kind: "advance", status: "pending", principal: "30000.00", instalment: "10000.00", interest: "0.00",
+  totalRepayable: "30000.00", recovered: "0.00", outstanding: "0.00", months: 3, annualRateBp: 0, recoveries: 0, startPeriod: null, endPeriod: null,
+  settleReason: null, decisionReason: null, purpose: "Medical expense", requestedAt: "2026-11-02T05:30:00Z", decidedAt: null, ...over,
+});const PAY_PEOPLE = [
   { id: id(1761), code: "ATS-000041", name: "Venkataraghavan Srinivasaraghavan Iyengar" },
   { id: id(1762), code: "ATS-000052", name: "Ravi Shankar" },
   { id: id(1763), code: "ATS-000118", name: "Nithya Raman" },
@@ -1789,7 +1797,33 @@ Object.assign(LISTS, {
     employee: PAY_PEOPLE[0], taxYear: 2026, status: "submitted", updatedAt: "2026-11-29T05:30:00Z", submittedAt: "2026-11-29T05:30:00Z",
     values: DECL_VALUES, window: { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" }, editable: true,
   },
-  "/api/v1/me/payslips": {
+  // Loans and advances (IMP-109): every status, a long name, a loan being settled.
+  "/api/v1/me/loans": {
+    rule: LOAN_RULE, netPay: "86800.00", serviceMonths: 34,
+    advance: { limit: "86800.00", available: false, reason: "open" },
+    loan: { limit: "300000.00", available: true, reason: null },
+    loans: [
+      LOAN({ id: id(1791), number: "LN-2026-014", status: "active", recovered: "10000.00", outstanding: "20000.00", recoveries: 1, startPeriod: "2026-11", endPeriod: "2027-01" }),
+      LOAN({ id: id(1792), number: "LN-2026-019", kind: "loan", status: "pending", principal: "120000.00", months: 24, instalment: "5319.00", interest: "7656.00", totalRepayable: "127656.00", annualRateBp: 600, purpose: "Home repairs" }),
+      LOAN({ id: id(1793), number: "LN-2026-006", status: "rejected", principal: "15000.00", months: 2, instalment: "7500.00", totalRepayable: "15000.00", decisionReason: "An advance is for urgent needs; the festival bonus run covers this." }),
+      LOAN({ id: id(1794), number: "LN-2025-031", status: "closed", recovered: "30000.00", recoveries: 3, startPeriod: "2025-04", endPeriod: "2025-06" }),
+    ],
+  },
+  "/api/v1/me/loans/quote": {
+    kind: "advance", principal: "30000.00", months: 3, annualRateBp: 0, instalment: "10000.00", interest: "0.00", totalRepayable: "30000.00",
+    sharePct: 12, startPeriod: "2026-12", endPeriod: "2027-02",
+  },
+  "/api/v1/payroll/loans": {
+    counts: { active: 2, pending: 2 }, outstanding: "106066.00", recoveredLast: { period: "2026-11", recovered: "15000.00" },
+    requests: [
+      { employee: PAY_PEOPLE[0], loan: LOAN({ id: id(1795), number: "LN-2026-021", kind: "loan", status: "pending", principal: "120000.00", months: 24, instalment: "5319.00", totalRepayable: "127656.00", annualRateBp: 600, purpose: "Home repairs after the monsoon flooding in the ground floor of the family house" }) },
+      { employee: PAY_PEOPLE[2], loan: LOAN({ id: id(1796), number: "LN-2026-022", status: "pending", principal: "25000.00", instalment: "8334.00", totalRepayable: "25000.00" }) },
+    ],
+    active: [
+      { employee: PAY_PEOPLE[1], loan: LOAN({ id: id(1797), number: "LN-2026-011", kind: "loan", status: "active", principal: "100000.00", months: 12, instalment: "8607.00", totalRepayable: "103280.00", recovered: "17214.00", outstanding: "86066.00", recoveries: 2, startPeriod: "2026-10", endPeriod: "2027-09", annualRateBp: 600 }) },
+      { employee: PAY_PEOPLE[0], loan: LOAN({ id: id(1798), number: "LN-2026-014", status: "active", recovered: "10000.00", outstanding: "20000.00", recoveries: 1, startPeriod: "2026-11", endPeriod: "2026-12", settleReason: "Leaving at the end of December" }) },
+    ],
+  },  "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
       lineId: id(1740 + i),
       kind: "regular",

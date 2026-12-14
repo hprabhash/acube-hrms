@@ -320,4 +320,20 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await main.getByRole("tab", { name: "Tax declarations" }).click({ timeout: 15_000 });
   const itd = main.getByRole("region", { name: "Tax declarations", exact: true });
   await expect(itd.getByRole("row", { name: /Kavin K/ })).toContainText("₹60,000", { timeout: 15_000 });
+
+  // Loans (IMP-108, IMP-109): Kavin, paid, asks for an advance; payroll approves it.
+  await kavin.goto("/loans");
+  await km.getByRole("region", { name: "What you can borrow" }).getByRole("button", { name: "Request advance" }).click({ timeout: 15_000 });
+  const ask = kavin.getByRole("dialog", { name: "Request an advance or loan" });
+  await ask.getByLabel(/^Amount/).fill("10000");
+  await ask.getByRole("radio", { name: "2 months" }).click();
+  await ask.getByLabel(/^Purpose/).fill("Medical expense");
+  await expect(ask.getByText(/About ₹5,000 a month for 2 months/)).toBeVisible({ timeout: 15_000 });
+  await ask.getByRole("button", { name: "Submit request" }).click();
+  await expect(km.getByRole("status")).toContainText("Request submitted", { timeout: 15_000 });
+  await expect(km.getByRole("table", { name: "Loan history" })).toContainText("Pending");
+  await pay.goto("/payroll/loans");
+  await main.getByRole("button", { name: /^Approve loan for Kavin/ }).click({ timeout: 15_000 });
+  await expect(main.getByRole("status")).toContainText("Loan approved", { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Active loans" })).toContainText("Kavin");
 });

@@ -33,19 +33,17 @@ The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with eve
 
 ## 4. Next actions, in order
 
-1. **Loans and advances screens and demo loans: IMP-109** (write the IMP-109 spec in IMPLEMENTATION_DECISIONS first).
-   - **Design.** `DESIGN_SPEC_LOANS.md`, the extract of `Loans.dc.html`, at full fidelity. Use the API's figures (rule, quote, balances), never the design's.
-   - **Employee view on `/loans`.**
-     - Key figures, the two product cards and the calculator (`GET /me/loans/quote`).
-     - The request modal (`POST /me/loans`), history with cancel, and "Good to know" (perquisite note from `rule.perquisiteThreshold`).
-     - The gratuity panel from the gratuity engine, if its API exists; otherwise record what it needs.
-   - **Payroll view.** Requests with approve and reject (with a reason), active loans with settle early, from `GET /payroll/loans`. For `payroll.salary.view` and `payroll.salary.manage`; the decisions for managers only, never their own.
-   - **Demo loans.** In `seedDemoPayroll` through the API: an advance being recovered, a pending loan request and a closed advance, fictional.
-   - **Tests.** Vitest RED first, mock e2e at three sizes in both themes, and a real-API check.
-   - **Already built (IMP-108).** The API is `apps/api/internal/payroll/loans.go`; the contract is `openapi/src/paths/loans.yaml`.
+1. **Employee gratuity panel and exit-date estimator: IMP-110** (write the IMP-110 spec in IMPLEMENTATION_DECISIONS first).
+   - **Design.** `DESIGN_SPEC_LOANS.md`, sections "Your gratuity" and "Estimate for an exit date", plus the fourth key figure "Gratuity earned". The right column is 380px and moves below at 1180px or less.
+   - **API.**
+     - A new employee read, for example `GET /me/gratuity`: earned so far, service, the milestones and the projection.
+     - An estimate for an exit date, basic pay and employment type.
+     - Both use the gratuity engine behind payroll's liability report (`gratuity.go`, IMP-103) and the recorded BR-GRT-001 defaults, not the design's plain 5-year check. Record that conflict (IMP-074).
+   - **Not built.** The nominee row (Form F) waits for document uploads; say so.
+   - **Tests.** RED first; mock e2e and a real-API check as for IMP-109.
 2. Then the remaining modules (plan rows 16 to 20 in `PRODUCT_COMPLETION_PLAN.md`): reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, document uploads (then tax proofs), shifts and absence rules, the 503 and offline pages, the performance review and the final handover reports.
 
-Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women), IMP-098 (unlocking an approved run), IMP-099 (PT exemptions by age and class, Gujarat and West Bengal, statutory sources updated from the research), IMP-100 (payslip PDF), IMP-101 (stale-run warning), IMP-102 (payroll reports page), IMP-103 (gratuity liability), the BR-GRT-001 defaults (second research pass, official sources), IMP-104 (payroll demo data), IMP-105 (tax declarations API and database), IMP-106 (tax declaration screens), IMP-107 (declarations report and demo declarations) and IMP-108 (loans and advances: API, database and recovery in payroll runs). The statutory research of 2026-12-14 found no women's slab outside Maharashtra in primary sources. The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
+Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women), IMP-098 (unlocking an approved run), IMP-099 (PT exemptions by age and class, Gujarat and West Bengal, statutory sources updated from the research), IMP-100 (payslip PDF), IMP-101 (stale-run warning), IMP-102 (payroll reports page), IMP-103 (gratuity liability), the BR-GRT-001 defaults (second research pass, official sources), IMP-104 (payroll demo data), IMP-105 (tax declarations API and database), IMP-106 (tax declaration screens), IMP-107 (declarations report and demo declarations) IMP-108 (loans and advances: API, database and recovery in payroll runs) and IMP-109 (loans screens and demo loans). The statutory research of 2026-12-14 found no women's slab outside Maharashtra in primary sources. The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
 
 ## 5. Open owner decisions
 

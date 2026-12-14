@@ -31,7 +31,7 @@ describe("buildMenu", () => {
           "holidays",
         ],
       ],
-      ["my-records", ["my-profile", "my-payroll", "my-assets"]],
+      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-assets"]],
     ]);
   });
 
@@ -82,8 +82,9 @@ describe("buildMenu", () => {
       expect(shape([code])).toContainEqual(["payroll", ["payroll-runs", "payroll-reports"]]);
     // Tax declarations (IMP-106): salary readers, and run managers, whose computing reads them.
     expect(shape(["payroll.runs.manage"])).toContainEqual(["payroll", ["payroll-runs", "tax-declarations", "payroll-reports"]]);
+    // Loans and advances (IMP-109): salary readers, the API's rule.
     for (const code of ["payroll.salary.view", "payroll.salary.manage"])
-      expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "payroll-reports", "payroll-settings"]]);
+      expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "payroll-loans", "payroll-reports", "payroll-settings"]]);
     expect(shape(["payroll.settings.manage"])).toContainEqual(["payroll", ["payroll-settings"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",

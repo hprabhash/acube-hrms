@@ -155,3 +155,37 @@ test("payroll's tax declarations", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declarations-change.png` });
 });
+
+// Loans and advances (IMP-109; Loans.dc.html): the employee's page with every loan status and
+// the request form, and payroll's requests and active loans with the long name.
+test("loans and advances", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/loans");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Loan history" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("region", { name: "Plan a loan" }).getByText("₹10,000")).toBeVisible();
+  if (info.project.name.startsWith("desktop"))
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Loans & gratuity" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-loans.png`, fullPage: true });
+  await main.getByRole("region", { name: "What you can borrow" }).getByRole("button", { name: "Request loan" }).click();
+  const form = page.getByRole("dialog", { name: "Request an advance or loan" });
+  await form.getByRole("button", { name: "Submit request" }).click();
+  await expect(form.getByText("Purpose is required.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-loans-request.png` });
+  await page.keyboard.press("Escape");
+
+  await page.goto("/payroll/loans");
+  await expect(main.getByRole("table", { name: "Loan requests" })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Active loans" }).getByText("Settling next run")).toBeVisible();
+  if (info.project.name.startsWith("desktop"))
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Loans & advances" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payroll-loans.png`, fullPage: true });
+  await main.getByRole("button", { name: /^Reject loan for Venkataraghavan/ }).click();
+  await expect(page.getByRole("dialog", { name: "Reject this request?" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payroll-loans-reject.png` });
+});

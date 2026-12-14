@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { MyDeclaration } from "./declaration";
+import { MyLoans } from "./loans";
+import { PayrollLoans } from "./payroll-loans";
 import { TaxDeclarations } from "./declarations";
 import { MyPayroll, MyPayslip } from "./payslips";
 import { PayrollReports } from "./payroll-reports";
@@ -58,4 +60,12 @@ export function SalaryStructuresScreen({ csrfToken, canManage }: { csrfToken: st
 
 export function PayrollReportsScreen({ csrfToken, canRuns, canSalary, today }: { csrfToken: string; canRuns: boolean; canSalary: boolean; today: string }) {
   return <PayrollReports api={useApi(csrfToken)} canRuns={canRuns} canSalary={canSalary} today={today} />;
+}
+
+export function MyLoansScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyLoans api={useApi(csrfToken)} />;
+}
+
+export function PayrollLoansScreen({ csrfToken, canManage, selfId }: { csrfToken: string; canManage: boolean; selfId: string | null }) {
+  return <PayrollLoans api={useApi(csrfToken)} canManage={canManage} selfId={selfId} />;
 }

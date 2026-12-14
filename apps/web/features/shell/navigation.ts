@@ -29,6 +29,8 @@ export type IconName =
   | "FileSpreadsheet"
   | "ClipboardCheck"
   | "MonitorSmartphone"
+  | "Wallet"
+  | "HandCoins"
   | "Package"
   | "RefreshCw"
   | "ChartColumn"
@@ -115,6 +117,12 @@ export const MENU: MenuSection[] = [
         label: "Payroll",
         href: "/me/payroll",
         icon: "FileText",
+      },
+      {
+        id: "my-loans",
+        label: "Loans & gratuity",
+        href: "/loans",
+        icon: "Wallet",
       },
       {
         id: "my-assets",
@@ -241,6 +249,15 @@ export const MENU: MenuSection[] = [
         anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
       },
       {
+        id: "payroll-loans",
+        label: "Loans & advances",
+        href: "/payroll/loans",
+        // The design uses its wallet for both views; one icon per item here (IMP-109).
+        icon: "HandCoins",
+        // Salary readers read them; salary managers decide (IMP-108).
+        anyOf: ["payroll.salary.view", "payroll.salary.manage"],
+      },
+      {
         id: "payroll-reports",
         label: "Payroll reports",
         href: "/payroll/reports",
@@ -349,9 +366,11 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/hr",
   "/team/leave",
   "/me/payroll",
+  "/loans",
   "/payroll",
   "/payroll/salary",
   "/payroll/declarations",
+  "/payroll/loans",
   "/payroll/reports",
   "/payroll/settings",
 ]);
