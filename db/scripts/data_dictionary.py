@@ -28,6 +28,7 @@ GROUPS = [
      "payroll_bank_advice_payments"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes"),
     ("Loans and advances", "employee_loans payroll_run_loan_recoveries"),
+    ("Reimbursements", "claim_types reimbursement_claims"),
     ("Approvals and projects", "approval_requests approval_steps clients projects project_assignments project_assignment_rates"),
     ("Notifications and audit", "notifications notification_deliveries audit_events"),
 ]
@@ -39,7 +40,7 @@ _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_tax_ids employee_pt_exemptions employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears "
-    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions employee_loans payroll_run_loan_recoveries"
+    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions employee_loans payroll_run_loan_recoveries reimbursement_claims"
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events notifications "
@@ -52,7 +53,7 @@ _PERSONAL = (
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
-    "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows"
+    "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows claim_types"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

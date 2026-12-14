@@ -47,7 +47,7 @@ const PLATFORM_BEFORE_TWO_STEP = new Set([
 const RESERVED_SEGMENTS = [
   "tax",
   "advances",
-  "reimbursements",
+  // "reimbursements" left when claims were built on provisional rules (IMP-111), as loans did.
   "claims",
   "exits",
   "settlements",

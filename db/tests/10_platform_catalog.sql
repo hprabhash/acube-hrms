@@ -87,7 +87,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND NOT p.prosecdef),
-  'apply_tenant_policy,bound_user_reads_declarations,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,leave_payroll_lock,loan_recovery_check,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_lifecycle_lock,payroll_lifecycle_statement_lock,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,payroll_unlock_allowed,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all,tax_declaration_window_write,tax_declaration_write', 'invoker functions in app');
+  'apply_tenant_policy,bound_user_reads_declarations,claim_type_write,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,leave_payroll_lock,loan_recovery_check,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_lifecycle_lock,payroll_lifecycle_statement_lock,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_guard,payroll_run_transition,payroll_unlock_allowed,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all,tax_declaration_window_write,tax_declaration_write', 'invoker functions in app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
@@ -287,7 +287,11 @@ SELECT pg_temp.assert_eq(
   -- EXECUTE for acube_app: a loan's balance for its borrower and payroll readers); payroll_input_marks(uuid) is
   -- replaced with the same signature, settings and grants. The count rose by exactly these three (289 to 292);
   -- reviewed 2026-12-15.
-  '292 05592129171adb48c41e8fba0eb16df7', 'app function catalogue fingerprint');
+  -- 00049 (IMP-111): +2. claim_type_write() (invoker trigger, owner only: it keeps the code and stamps
+  -- updated_at) and reimbursement_claim_write() (definer trigger, owner only: it numbers claims across the company
+  -- and guards each status change). No runtime grant. The count rose by exactly these two (292 to 294); reviewed
+  -- 2026-12-15.
+  '294 434b959532dd17e4cea8d290517e50f5', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

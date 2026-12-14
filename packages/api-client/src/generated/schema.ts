@@ -1889,6 +1889,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/reimbursements": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My reimbursement claims
+         * @description The company's active claim types with what the caller has used and has left this tax year (April to March; a monthly limit allows twelve months), their claims, key figures and who approves their business expenses. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["getMyReimbursements"];
+        readonly put?: never;
+        /**
+         * Claim a reimbursement
+         * @description Claims an active type (422 /typeId). The expense date is not in the future nor before the previous tax year (422 /expenseDate); the value is more than zero and at most ₹10,00,000 (422 /value); a type that needs a bill refuses a claim without one (422 /billKept bill_required); a tax-free benefit stays within what is left of the tax year's limit (422 /value over_limit); a project is one the caller is assigned to (422 /projectId). A type with a manager step goes to the caller's approver in the approvals inbox; otherwise, or without an approver, straight to payroll.
+         */
+        readonly post: operations["submitMyReimbursement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/reimbursements/{claimId}/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw a claim
+         * @description Before payroll verifies it (409 not_pending); its approval request is withdrawn too. Only one's own (404).
+         */
+        readonly post: operations["withdrawMyReimbursement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/salary": {
         readonly parameters: {
             readonly query?: never;
@@ -2328,6 +2374,72 @@ export type paths = {
         readonly patch: operations["updateOrganizationSettings"];
         readonly trace?: never;
     };
+    readonly "/payroll/claim-types": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Claim types
+         * @description The company's claim types, active or not, in order, and the source of the suggested set.
+         */
+        readonly get: operations["listClaimTypes"];
+        readonly put?: never;
+        /**
+         * Add a claim type
+         * @description A code unique in the company (409 code_taken); a limit for a monthly or yearly period and none otherwise (422 /limit).
+         */
+        readonly post: operations["createClaimType"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/claim-types/{claimTypeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimTypeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Change a claim type
+         * @description Applies to claims submitted afterwards; the code never changes. If-Match is the type's version.
+         */
+        readonly put: operations["updateClaimType"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/claim-types/suggested": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add the suggested claim types
+         * @description Adds each suggested type whose code the company does not have yet; types already there are left as they are.
+         */
+        readonly post: operations["addSuggestedClaimTypes"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/payroll/components": {
         readonly parameters: {
             readonly query?: never;
@@ -2474,6 +2586,70 @@ export type paths = {
          * @description The next regular run recovers the principal still owed, as far as net pay allows; interest not yet due is waived. Only an active loan (409 not_active), once (409 settling).
          */
         readonly post: operations["settlePayrollLoan"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reimbursements": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Reimbursement claims
+         * @description Everyone's claims, newest first, with key figures; filtered by status if given. Reading it is audited.
+         */
+        readonly get: operations["listPayrollReimbursements"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reimbursements/{claimId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a claim
+         * @description An approved claim (409 not_pending), with a reason the employee sees. Never one's own (403).
+         */
+        readonly post: operations["rejectPayrollReimbursement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/reimbursements/{claimId}/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Verify a claim for payroll
+         * @description An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403).
+         */
+        readonly post: operations["verifyPayrollReimbursement"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3736,6 +3912,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/team/reimbursements": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Claims I approve
+         * @description Claims whose approval step the caller holds, newest first, with the approval request and step to decide through the approvals inbox (POST /approvals/requests/{requestId}/steps/{stepId}/decision).
+         */
+        readonly get: operations["listTeamReimbursements"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/timesheets": {
         readonly parameters: {
             readonly query?: never;
@@ -4326,6 +4522,126 @@ export type components = {
         readonly ChangePasswordRequest: {
             readonly currentPassword: string;
             readonly newPassword: string;
+        };
+        readonly Claim: {
+            /** @description The name of who holds the manager step; null without one. */
+            readonly approver: string | null;
+            readonly billKept: boolean;
+            /** Format: date */
+            readonly expenseDate: string;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly managerDecidedAt: string | null;
+            readonly number: string;
+            readonly project: {
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            } | null;
+            readonly purpose: string;
+            /** Format: date-time */
+            readonly rejectedAt: string | null;
+            readonly rejectReason: string | null;
+            readonly status: components["schemas"]["ClaimStatus"];
+            /** Format: date-time */
+            readonly submittedAt: string;
+            readonly type: {
+                readonly code: string;
+                readonly group: components["schemas"]["ClaimGroup"];
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+            readonly value: components["schemas"]["Rupees"];
+            /** Format: date-time */
+            readonly verifiedAt: string | null;
+            /** Format: date-time */
+            readonly withdrawnAt: string | null;
+        };
+        /**
+         * @description A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
+         * @enum {string}
+         */
+        readonly ClaimGroup: "benefit" | "business";
+        readonly ClaimInput: {
+            /** @description The employee keeps the bill (uploads are not built, KL-106). */
+            readonly billKept: boolean;
+            /** Format: date */
+            readonly expenseDate: string;
+            /** Format: uuid */
+            readonly projectId?: string;
+            readonly purpose: string;
+            /** Format: uuid */
+            readonly typeId: string;
+            readonly value: components["schemas"]["Rupees"];
+        };
+        /**
+         * @description How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
+         * @enum {string}
+         */
+        readonly ClaimPeriod: "month" | "year" | "none";
+        /**
+         * @description submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+         * @enum {string}
+         */
+        readonly ClaimStatus: "submitted" | "approved" | "verified" | "rejected" | "withdrawn";
+        readonly ClaimType: components["schemas"]["ClaimTypeFields"] & {
+            readonly code: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly source: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly ClaimTypeCreate: {
+            readonly active: boolean;
+            readonly billRequired: boolean;
+            readonly code: string;
+            readonly group: components["schemas"]["ClaimGroup"];
+            readonly limit: components["schemas"]["NullableRupees"];
+            readonly limitNote: string;
+            readonly managerStep: boolean;
+            readonly name: string;
+            readonly period: components["schemas"]["ClaimPeriod"];
+            readonly proof: string;
+            readonly sortOrder: number;
+            readonly taxTreatment: components["schemas"]["TaxTreatment"];
+        };
+        readonly ClaimTypeFields: {
+            readonly active: boolean;
+            readonly billRequired: boolean;
+            readonly group: components["schemas"]["ClaimGroup"];
+            readonly limit: components["schemas"]["NullableRupees"];
+            readonly limitNote: string;
+            readonly managerStep: boolean;
+            readonly name: string;
+            readonly period: components["schemas"]["ClaimPeriod"];
+            readonly proof: string;
+            readonly sortOrder: number;
+            readonly taxTreatment: components["schemas"]["TaxTreatment"];
+        };
+        readonly ClaimTypes: {
+            readonly data: readonly components["schemas"]["ClaimType"][];
+            /** @description The suggested set in force, its source, and how many of its codes the company does not have. */
+            readonly suggested: {
+                /** Format: date */
+                readonly effectiveFrom: string;
+                readonly missing: number;
+                readonly source: string;
+            };
+        };
+        readonly ClaimTypeUpdate: {
+            readonly active: boolean;
+            readonly billRequired: boolean;
+            readonly group: components["schemas"]["ClaimGroup"];
+            readonly limit: components["schemas"]["NullableRupees"];
+            readonly limitNote: string;
+            readonly managerStep: boolean;
+            readonly name: string;
+            readonly period: components["schemas"]["ClaimPeriod"];
+            readonly proof: string;
+            readonly sortOrder: number;
+            readonly taxTreatment: components["schemas"]["TaxTreatment"];
         };
         readonly Client: {
             readonly code: components["schemas"]["OrgCode"];
@@ -5161,6 +5477,32 @@ export type components = {
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
             readonly user: components["schemas"]["AccountUser"];
         };
+        readonly MyReimbursements: {
+            /** @description Who approves the caller's claims with a manager step; null sends them straight to payroll. */
+            readonly approver: string | null;
+            readonly claims: readonly components["schemas"]["Claim"][];
+            readonly taxYear: {
+                /** Format: date */
+                readonly end: string;
+                /** Format: date */
+                readonly start: string;
+            };
+            /** @description This tax year's claims, by expense date; waiting is submitted or approved. */
+            readonly totals: {
+                readonly claimed: components["schemas"]["Rupees"];
+                readonly claims: number;
+                readonly verified: components["schemas"]["Rupees"];
+                readonly verifiedClaims: number;
+                readonly waiting: components["schemas"]["Rupees"];
+                readonly waitingClaims: number;
+            };
+            readonly types: readonly {
+                readonly left: components["schemas"]["NullableRupees"];
+                readonly type: components["schemas"]["ClaimType"];
+                readonly used: components["schemas"]["Rupees"];
+                readonly yearLimit: components["schemas"]["NullableRupees"];
+            }[];
+        };
         readonly NamedRef: {
             readonly code: string;
             /** Format: uuid */
@@ -5185,6 +5527,7 @@ export type components = {
             readonly data: readonly components["schemas"]["Notification"][];
             readonly page: components["schemas"]["PageInfo"];
         };
+        readonly NullableRupees: string | null;
         /** @description A background job started by an API call (ADR-009), visible only to the user who started it. */
         readonly Operation: {
             /** Format: date-time */
@@ -5259,6 +5602,10 @@ export type components = {
          * @enum {string}
          */
         readonly PayableDaysBasis: "calendar" | "fixed_26" | "fixed_30";
+        readonly PayrollClaim: {
+            readonly claim: components["schemas"]["Claim"];
+            readonly employee: components["schemas"]["RunPeople"];
+        };
         readonly PayrollEmployee: {
             /** @description The branch of the position in force today. */
             readonly branch: string | null;
@@ -5319,6 +5666,16 @@ export type components = {
             /** @description By branch, then employee code. */
             readonly lines: readonly components["schemas"]["PayrollRunLineDetail"][];
             readonly run: components["schemas"]["PayrollRun"];
+        };
+        readonly PayrollReimbursements: {
+            readonly claims: readonly components["schemas"]["PayrollClaim"][];
+            /** @description Open claims (submitted, approved or verified) without a bill. */
+            readonly missingBills: number;
+            readonly toVerify: number;
+            readonly toVerifyTotal: components["schemas"]["Rupees"];
+            /** @description Verified claims not yet paid. */
+            readonly verified: number;
+            readonly verifiedTotal: components["schemas"]["Rupees"];
         };
         readonly PayrollRun: {
             /** Format: date-time */
@@ -6276,6 +6633,26 @@ export type components = {
         readonly TaxRegimeEstimate: {
             readonly tax: components["schemas"]["Rupees"];
             readonly taxable: components["schemas"]["Rupees"];
+        };
+        /**
+         * @description How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
+         * @enum {string}
+         */
+        readonly TaxTreatment: "exempt" | "old_regime" | "taxable";
+        readonly TeamReimbursements: {
+            readonly claims: readonly {
+                readonly approval: {
+                    readonly pending: boolean;
+                    /** Format: uuid */
+                    readonly requestId: string;
+                    /** Format: uuid */
+                    readonly stepId: string;
+                };
+                readonly claim: components["schemas"]["Claim"];
+                readonly employee: components["schemas"]["RunPeople"];
+            }[];
+            readonly waiting: number;
+            readonly waitingTotal: components["schemas"]["Rupees"];
         };
         readonly Tenant: {
             /** Format: date-time */
@@ -12583,6 +12960,219 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getMyReimbursements: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's claims. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": {
+                     *         "start": "2026-04-01",
+                     *         "end": "2027-03-31"
+                     *       },
+                     *       "approver": "Karthik Raman",
+                     *       "types": [
+                     *         {
+                     *           "type": {
+                     *             "id": "00000000-0000-7000-8000-00000000d001",
+                     *             "code": "HOTEL",
+                     *             "name": "Hotel stay",
+                     *             "group": "business",
+                     *             "limit": null,
+                     *             "period": "none",
+                     *             "limitNote": "₹4,500 / night metro · ₹3,000 others",
+                     *             "proof": "Hotel invoice",
+                     *             "billRequired": false,
+                     *             "managerStep": true,
+                     *             "taxTreatment": "exempt",
+                     *             "active": true,
+                     *             "sortOrder": 7,
+                     *             "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *             "version": "\"1777593600000000\""
+                     *           },
+                     *           "yearLimit": null,
+                     *           "used": "8900.00",
+                     *           "left": null
+                     *         }
+                     *       ],
+                     *       "claims": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d101",
+                     *           "number": "RC-2026-001",
+                     *           "type": {
+                     *             "id": "00000000-0000-7000-8000-00000000d001",
+                     *             "code": "HOTEL",
+                     *             "name": "Hotel stay",
+                     *             "group": "business"
+                     *           },
+                     *           "expenseDate": "2026-11-21",
+                     *           "value": "8900.00",
+                     *           "purpose": "2 nights, Bengaluru · client workshop",
+                     *           "project": null,
+                     *           "billKept": true,
+                     *           "status": "submitted",
+                     *           "approver": "Karthik Raman",
+                     *           "submittedAt": "2026-11-22T09:30:00Z",
+                     *           "managerDecidedAt": null,
+                     *           "verifiedAt": null,
+                     *           "rejectedAt": null,
+                     *           "rejectReason": null,
+                     *           "withdrawnAt": null
+                     *         }
+                     *       ],
+                     *       "totals": {
+                     *         "claimed": "8900.00",
+                     *         "claims": 1,
+                     *         "waiting": "8900.00",
+                     *         "waitingClaims": 1,
+                     *         "verified": "0.00",
+                     *         "verifiedClaims": 0
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyReimbursements"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly submitMyReimbursement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "typeId": "00000000-0000-7000-8000-00000000d001",
+                 *       "expenseDate": "2026-11-21",
+                 *       "value": "8900.00",
+                 *       "purpose": "2 nights, Bengaluru · client workshop",
+                 *       "billKept": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ClaimInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Submitted. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d101",
+                     *       "number": "RC-2026-001",
+                     *       "type": {
+                     *         "id": "00000000-0000-7000-8000-00000000d001",
+                     *         "code": "HOTEL",
+                     *         "name": "Hotel stay",
+                     *         "group": "business"
+                     *       },
+                     *       "expenseDate": "2026-11-21",
+                     *       "value": "8900.00",
+                     *       "purpose": "2 nights, Bengaluru · client workshop",
+                     *       "project": null,
+                     *       "billKept": true,
+                     *       "status": "submitted",
+                     *       "approver": "Karthik Raman",
+                     *       "submittedAt": "2026-11-22T09:30:00Z",
+                     *       "managerDecidedAt": null,
+                     *       "verifiedAt": null,
+                     *       "rejectedAt": null,
+                     *       "rejectReason": null,
+                     *       "withdrawnAt": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Claim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawMyReimbursement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Withdrawn. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d101",
+                     *       "number": "RC-2026-001",
+                     *       "type": {
+                     *         "id": "00000000-0000-7000-8000-00000000d001",
+                     *         "code": "HOTEL",
+                     *         "name": "Hotel stay",
+                     *         "group": "business"
+                     *       },
+                     *       "expenseDate": "2026-11-21",
+                     *       "value": "8900.00",
+                     *       "purpose": "2 nights, Bengaluru · client workshop",
+                     *       "project": null,
+                     *       "billKept": true,
+                     *       "status": "withdrawn",
+                     *       "approver": "Karthik Raman",
+                     *       "submittedAt": "2026-11-22T09:30:00Z",
+                     *       "managerDecidedAt": null,
+                     *       "verifiedAt": null,
+                     *       "rejectedAt": null,
+                     *       "rejectReason": null,
+                     *       "withdrawnAt": "2026-11-23T10:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Claim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMySalary: {
         readonly parameters: {
             readonly query?: never;
@@ -13876,6 +14466,256 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listClaimTypes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The types. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "suggested": {
+                     *         "effectiveFrom": "2026-04-01",
+                     *         "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *         "missing": 9
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d001",
+                     *           "code": "HOTEL",
+                     *           "name": "Hotel stay",
+                     *           "group": "business",
+                     *           "limit": null,
+                     *           "period": "none",
+                     *           "limitNote": "₹4,500 / night metro · ₹3,000 others",
+                     *           "proof": "Hotel invoice",
+                     *           "billRequired": false,
+                     *           "managerStep": true,
+                     *           "taxTreatment": "exempt",
+                     *           "active": true,
+                     *           "sortOrder": 7,
+                     *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *           "version": "\"1777593600000000\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimTypes"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createClaimType: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "HOTEL",
+                 *       "name": "Hotel stay",
+                 *       "group": "business",
+                 *       "limit": null,
+                 *       "period": "none",
+                 *       "limitNote": "₹4,500 / night metro · ₹3,000 others",
+                 *       "proof": "Hotel invoice",
+                 *       "billRequired": false,
+                 *       "managerStep": true,
+                 *       "taxTreatment": "exempt",
+                 *       "active": true,
+                 *       "sortOrder": 7
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ClaimTypeCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d001",
+                     *       "code": "HOTEL",
+                     *       "name": "Hotel stay",
+                     *       "group": "business",
+                     *       "limit": null,
+                     *       "period": "none",
+                     *       "limitNote": "₹4,500 / night metro · ₹3,000 others",
+                     *       "proof": "Hotel invoice",
+                     *       "billRequired": false,
+                     *       "managerStep": true,
+                     *       "taxTreatment": "exempt",
+                     *       "active": true,
+                     *       "sortOrder": 7,
+                     *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimType"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateClaimType: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly claimTypeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Hotel stay",
+                 *       "group": "business",
+                 *       "limit": null,
+                 *       "period": "none",
+                 *       "limitNote": "₹5,000 / night metro · ₹3,000 others",
+                 *       "proof": "Hotel invoice",
+                 *       "billRequired": true,
+                 *       "managerStep": true,
+                 *       "taxTreatment": "exempt",
+                 *       "active": true,
+                 *       "sortOrder": 7
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ClaimTypeUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description The type after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000d001",
+                     *       "code": "HOTEL",
+                     *       "name": "Hotel stay",
+                     *       "group": "business",
+                     *       "limit": null,
+                     *       "period": "none",
+                     *       "limitNote": "₹4,500 / night metro · ₹3,000 others",
+                     *       "proof": "Hotel invoice",
+                     *       "billRequired": false,
+                     *       "managerStep": true,
+                     *       "taxTreatment": "exempt",
+                     *       "active": true,
+                     *       "sortOrder": 7,
+                     *       "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimType"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addSuggestedClaimTypes: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The company's types afterwards. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "suggested": {
+                     *         "effectiveFrom": "2026-04-01",
+                     *         "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *         "missing": 0
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000d001",
+                     *           "code": "HOTEL",
+                     *           "name": "Hotel stay",
+                     *           "group": "business",
+                     *           "limit": null,
+                     *           "period": "none",
+                     *           "limitNote": "₹4,500 / night metro · ₹3,000 others",
+                     *           "proof": "Hotel invoice",
+                     *           "billRequired": false,
+                     *           "managerStep": true,
+                     *           "taxTreatment": "exempt",
+                     *           "active": true,
+                     *           "sortOrder": 7,
+                     *           "source": "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)",
+                     *           "version": "\"1777593600000000\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimTypes"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listSalaryComponents: {
         readonly parameters: {
             readonly query?: never;
@@ -14339,6 +15179,206 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listPayrollReimbursements: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: components["schemas"]["ClaimStatus"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The claims. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "toVerify": 0,
+                     *       "toVerifyTotal": "0.00",
+                     *       "verified": 0,
+                     *       "verifiedTotal": "0.00",
+                     *       "missingBills": 0,
+                     *       "claims": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "claim": {
+                     *             "id": "00000000-0000-7000-8000-00000000d101",
+                     *             "number": "RC-2026-001",
+                     *             "type": {
+                     *               "id": "00000000-0000-7000-8000-00000000d001",
+                     *               "code": "HOTEL",
+                     *               "name": "Hotel stay",
+                     *               "group": "business"
+                     *             },
+                     *             "expenseDate": "2026-11-21",
+                     *             "value": "8900.00",
+                     *             "purpose": "2 nights, Bengaluru · client workshop",
+                     *             "project": null,
+                     *             "billKept": true,
+                     *             "status": "submitted",
+                     *             "approver": "Karthik Raman",
+                     *             "submittedAt": "2026-11-22T09:30:00Z",
+                     *             "managerDecidedAt": null,
+                     *             "verifiedAt": null,
+                     *             "rejectedAt": null,
+                     *             "rejectReason": null,
+                     *             "withdrawnAt": null
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollReimbursements"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectPayrollReimbursement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "The bill is for a personal stay"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "claim": {
+                     *         "id": "00000000-0000-7000-8000-00000000d101",
+                     *         "number": "RC-2026-001",
+                     *         "type": {
+                     *           "id": "00000000-0000-7000-8000-00000000d001",
+                     *           "code": "HOTEL",
+                     *           "name": "Hotel stay",
+                     *           "group": "business"
+                     *         },
+                     *         "expenseDate": "2026-11-21",
+                     *         "value": "8900.00",
+                     *         "purpose": "2 nights, Bengaluru · client workshop",
+                     *         "project": null,
+                     *         "billKept": true,
+                     *         "status": "submitted",
+                     *         "approver": "Karthik Raman",
+                     *         "submittedAt": "2026-11-22T09:30:00Z",
+                     *         "managerDecidedAt": null,
+                     *         "verifiedAt": null,
+                     *         "rejectedAt": null,
+                     *         "rejectReason": null,
+                     *         "withdrawnAt": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollClaim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyPayrollReimbursement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly claimId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Verified. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "claim": {
+                     *         "id": "00000000-0000-7000-8000-00000000d101",
+                     *         "number": "RC-2026-001",
+                     *         "type": {
+                     *           "id": "00000000-0000-7000-8000-00000000d001",
+                     *           "code": "HOTEL",
+                     *           "name": "Hotel stay",
+                     *           "group": "business"
+                     *         },
+                     *         "expenseDate": "2026-11-21",
+                     *         "value": "8900.00",
+                     *         "purpose": "2 nights, Bengaluru · client workshop",
+                     *         "project": null,
+                     *         "billKept": true,
+                     *         "status": "submitted",
+                     *         "approver": "Karthik Raman",
+                     *         "submittedAt": "2026-11-22T09:30:00Z",
+                     *         "managerDecidedAt": null,
+                     *         "verifiedAt": null,
+                     *         "rejectedAt": null,
+                     *         "rejectReason": null,
+                     *         "withdrawnAt": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PayrollClaim"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -18895,6 +19935,73 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTeamReimbursements: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The claims. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "waiting": 1,
+                     *       "waitingTotal": "8900.00",
+                     *       "claims": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "claim": {
+                     *             "id": "00000000-0000-7000-8000-00000000d101",
+                     *             "number": "RC-2026-001",
+                     *             "type": {
+                     *               "id": "00000000-0000-7000-8000-00000000d001",
+                     *               "code": "HOTEL",
+                     *               "name": "Hotel stay",
+                     *               "group": "business"
+                     *             },
+                     *             "expenseDate": "2026-11-21",
+                     *             "value": "8900.00",
+                     *             "purpose": "2 nights, Bengaluru · client workshop",
+                     *             "project": null,
+                     *             "billKept": true,
+                     *             "status": "submitted",
+                     *             "approver": "Karthik Raman",
+                     *             "submittedAt": "2026-11-22T09:30:00Z",
+                     *             "managerDecidedAt": null,
+                     *             "verifiedAt": null,
+                     *             "rejectedAt": null,
+                     *             "rejectReason": null,
+                     *             "withdrawnAt": null
+                     *           },
+                     *           "approval": {
+                     *             "requestId": "00000000-0000-7000-8000-00000000d201",
+                     *             "stepId": "00000000-0000-7000-8000-00000000d301",
+                     *             "pending": true
+                     *           }
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TeamReimbursements"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

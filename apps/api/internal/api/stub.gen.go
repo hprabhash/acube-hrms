@@ -444,6 +444,18 @@ func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyP
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetMyReimbursements(context.Context, GetMyReimbursementsRequestObject) (GetMyReimbursementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SubmitMyReimbursement(context.Context, SubmitMyReimbursementRequestObject) (SubmitMyReimbursementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) WithdrawMyReimbursement(context.Context, WithdrawMyReimbursementRequestObject) (WithdrawMyReimbursementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMySalary(context.Context, ListMySalaryRequestObject) (ListMySalaryResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -540,6 +552,22 @@ func (Unserved) UpdateOrganizationSettings(context.Context, UpdateOrganizationSe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListClaimTypes(context.Context, ListClaimTypesRequestObject) (ListClaimTypesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateClaimType(context.Context, CreateClaimTypeRequestObject) (CreateClaimTypeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddSuggestedClaimTypes(context.Context, AddSuggestedClaimTypesRequestObject) (AddSuggestedClaimTypesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateClaimType(context.Context, UpdateClaimTypeRequestObject) (UpdateClaimTypeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListSalaryComponents(context.Context, ListSalaryComponentsRequestObject) (ListSalaryComponentsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -569,6 +597,18 @@ func (Unserved) RejectPayrollLoan(context.Context, RejectPayrollLoanRequestObjec
 }
 
 func (Unserved) SettlePayrollLoan(context.Context, SettlePayrollLoanRequestObject) (SettlePayrollLoanResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListPayrollReimbursements(context.Context, ListPayrollReimbursementsRequestObject) (ListPayrollReimbursementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectPayrollReimbursement(context.Context, RejectPayrollReimbursementRequestObject) (RejectPayrollReimbursementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyPayrollReimbursement(context.Context, VerifyPayrollReimbursementRequestObject) (VerifyPayrollReimbursementResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -845,6 +885,10 @@ func (Unserved) GetTimesheetReport(context.Context, GetTimesheetReportRequestObj
 }
 
 func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListTeamReimbursements(context.Context, ListTeamReimbursementsRequestObject) (ListTeamReimbursementsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

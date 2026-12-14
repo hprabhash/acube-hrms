@@ -22,6 +22,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/reimbursements"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/timesheets"
 )
 
@@ -197,6 +198,8 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return attendance.Lock(ctx, tx, id)
 	case timesheets.RequestType:
 		return timesheets.Lock(ctx, tx, id)
+	case reimbursements.RequestType:
+		return reimbursements.Lock(ctx, tx, id)
 	}
 	return nil
 }
@@ -210,6 +213,8 @@ func settleSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_typ
 		return attendance.Settle(ctx, tx, id, approve, comment)
 	case timesheets.RequestType:
 		return timesheets.Settle(ctx, tx, id, approve, comment)
+	case reimbursements.RequestType:
+		return reimbursements.Settle(ctx, tx, id, approve, comment)
 	}
 	return nil
 }

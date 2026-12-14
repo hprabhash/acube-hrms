@@ -66,5 +66,9 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000c001` | Asha A's salary advance LN-2026-001 (IMP-108) | ₹30,000 over 3 months, from December 2026 |
 | `00000000-0000-7000-8000-000000000f60` | Asha's line in that run | gross 1,00,000 |
 | `00000000-0000-7000-8000-000000000f70` | One-time pay for Asha in that run | spot award 5,000 |
+| `00000000-0000-7000-8000-00000000d001` | Tenant A's claim type HOTEL, Hotel stay (IMP-111) | business expense, manager then payroll |
+| `00000000-0000-7000-8000-00000000d101` | Asha A's claim RC-2026-001 (IMP-111) | hotel stay ₹8,900, waiting for her manager |
+| `00000000-0000-7000-8000-00000000d201` | The approval request of that claim | type reimbursement.claim |
+| `00000000-0000-7000-8000-00000000d301` | Its one step, for Asha's manager | pending |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

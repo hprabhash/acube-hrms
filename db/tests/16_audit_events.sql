@@ -33,14 +33,14 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'approval.step_decided,asset.acknowledged,asset.assigned,asset.created,asset.returned,asset.updated,asset_request.advanced,asset_request.cancelled,asset_request.created,'
   'attendance.correction_cancelled,attendance.correction_requested,attendance.punched,audit.export_started,auth.oidc_sign_in_succeeded,'
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
-  'auth.two_step_succeeded,client.created,client.updated,department.created,department.updated,'
+  'auth.two_step_succeeded,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
   'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
   'employee_salary.created,employee_salary.viewed,'
   'file.download_link_issued,file.upload_completed,file.upload_started,holiday.added,holiday_calendar.created,holiday_calendar.published,'
   'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,' ||
   'loan.approved,loan.cancelled,loan.list_viewed,loan.rejected,loan.requested,loan.settlement_set,'
   'notification.preferences_updated,organization.settings_updated,payroll_report.department_cost_viewed,payroll_report.gratuity_viewed,payroll_report.salary_structure_viewed,payroll_report.tax_declarations_viewed,payroll_report.year_to_date_viewed,payroll_run.approved,payroll_run.bank_advice_exported,payroll_run.computed,payroll_run.created,payroll_run.disbursed,payroll_run.hold_released,payroll_run.inputs_changed,payroll_run.register_viewed,payroll_run.unlock_declined,payroll_run.unlock_requested,payroll_run.unlocked,payroll_run.variance_viewed,payroll_run.viewed,payroll_settings.updated,project.assignment_created,project.assignment_updated,'
-  'project.billing_rate_set,project.created,project.updated,salary_component.created,salary_component.updated,'
+  'project.billing_rate_set,project.created,project.updated,reimbursement.list_viewed,reimbursement.rejected,reimbursement.submitted,reimbursement.verified,reimbursement.withdrawn,salary_component.created,salary_component.updated,'
   'salary_structure.created,salary_structure.updated,tax_declaration.changed_by_payroll,tax_declaration.saved,tax_declaration.submitted,tax_declaration.viewed,tax_declaration_window.set,timesheet.entry_added,timesheet.entry_deleted,timesheet.entry_updated,' ||
   'timesheet.week_copied,timesheet.week_submitted',
   'application event names (contract-derived allowlist)');

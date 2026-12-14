@@ -2688,3 +2688,123 @@ Read-only `codex exec` over the uncommitted change. One finding:
 1. **Medium: the projection's `payable` carried the accrued amount.** A projected point before the minimum service showed money that is not payable, and the test accepted either value. **Fixed:** the projection uses the engine's payable amount, and the test asserts it exactly, including zero before five years for Asha.
 
 Codex reported no tenant isolation, authorization, wage-basis, service-counting, eligibility, ceiling or time-zone defect.
+
+## IMP-111: Reimbursement claims, API and database (spec, 2026-12-15)
+
+**Scope.**
+
+- **Requirement:** CLM-001.
+- **Design:** `DESIGN_SPEC_REIMBURSEMENTS.md`, extracted from `Reimbursements.dc.html`.
+- **Business rules:** BR-CLM-001 (claim types, limits, bills, tax) and BR-APR-001 (the approval chain). Both stay open, and the defaults below are provisional, under the owner's decisions of 2026-12-12 and "for decisions go with defaults please".
+- **Research:** `STATUTORY_RESEARCH_2026-12-15_REIMBURSEMENTS.md`.
+- **Units:**
+  - IMP-111: the database and the claims API.
+  - IMP-112: payment with salary through regular payroll runs, and the tax.
+  - IMP-113: the screens and the demo claims.
+
+**Defaults recorded (BR-CLM-001 and BR-APR-001).**
+
+1. **Claim types belong to each company.**
+   - **Who edits them.** Payroll edits them, with `payroll.settings.manage`. A new company has none, as with leave types and salary components.
+   - **Suggested set.** "Add suggested types" adds the design's nine types, plus "Other business expense", from the versioned package `claimplan`. Each type keeps its source.
+   - **What a type holds:**
+     - the code, name and group (tax-free benefit or business expense);
+     - the limit and its period (a month, a year, or none);
+     - a limit note (for example "₹8 / km for own vehicle"), the proof needed, and whether a bill is required;
+     - whether the manager approves first;
+     - the tax treatment: exempt, old regime only, or taxable;
+     - whether it is active, and its order.
+2. **Limits.**
+   - **Tax-free benefits.** They are checked against the tax year (April to March) of the expense date. A monthly limit counts as twelve times the month, as the design does. "Used" is every claim in the tax year that is not rejected or withdrawn.
+   - **Business limit notes are not checked.** These are the per-km, per-night and per-day notes, the trips for LTA and the 15 March deadline; they appear as notes only (KL-106).
+3. **Bills.**
+   - **Uploads are not built** (they need document uploads). The employee states that they have kept the bill (`billKept`).
+   - **Types that require a bill** refuse a claim without one (422 `/billKept` `bill_required`).
+   - **"Bill missing"** shows for business claims without one. The payroll verifier decides.
+4. **Approval chain.**
+   - **Manager first, where the type says so.** For those types the claim files an approval request (`reimbursement.claim`) in the shared approvals inbox, for the approver leave uses (`app.leave_approver`, the reporting manager with its fallback). The decision settles the claim. Without an approver it goes straight to payroll.
+   - **The suggested set.** Business types go to the manager and then payroll. Tax-free types go to payroll alone, as the policy table and the candidate's `approvals.md` say. The design's form contradicts this, and the conflict is recorded under IMP-074.
+   - **Certification fees.** The policy table's "L&D, then payroll" becomes manager then payroll, because no L&D step exists.
+5. **Payroll verifies or rejects.**
+   - **Who.** All-branch `payroll.salary.manage`, never on one's own claim (403).
+   - **Rejection needs a reason** of 3 to 300 characters. The manager's rejection also needs one, a correction to the design, which asks for none (`approvals.md` requires one).
+   - **Verified claims are paid** with the next regular payroll run computed after verification (IMP-112).
+6. **Statuses.**
+   - **Stored:** `submitted`, `approved` (manager done, waiting for payroll), `verified`, `rejected`, `withdrawn`.
+   - **Derived:** "Paid" is derived when the claim's run is disbursed (IMP-112). Payroll's paid state is never typed in.
+   - **Withdraw.** The owner withdraws a submitted claim. Its approval request is cancelled, and the claim is kept for the audit trail; the design deletes it instead.
+7. **The claim itself.**
+   - **Fields:** a type (active), an expense date (not in the future, and not before the start of the previous tax year), an amount from ₹1 to ₹10,00,000, what it was for (3 to 300 characters), an optional client project, and whether the bill is kept.
+   - **Project.** The project must be one the employee is a member of.
+   - **Number.** RC-{year}-{nnn}, per company and year, as loans are numbered.
+
+**API.**
+
+- **Employee:**
+  - `GET /me/reimbursements`: types with the caller's used and left for the tax year, claims and key figures.
+  - `POST /me/reimbursements`: idempotent, returns 201.
+  - `POST /me/reimbursements/{claimId}/withdraw`.
+- **Manager:** the approvals inbox shows each claim. `GET /team/reimbursements` lists the claims whose approval step the caller holds, with the step ID; the decision goes through `POST /approvals/requests/{id}/steps/{stepId}/decision`.
+- **Payroll:**
+  - `GET /payroll/reimbursements` (audited): all claims with key figures and filters.
+  - `POST /payroll/reimbursements/{claimId}/verify`.
+  - `POST /payroll/reimbursements/{claimId}/reject`.
+  - `GET` and `POST /payroll/claim-types`, `PUT /payroll/claim-types/{id}` (optimistic, with an ETag), and `POST /payroll/claim-types/suggested`.
+- **Contract checker.** "reimbursements" leaves the checker's reserved path segments, as loans did; the reserved-modules entry keeps what is still blocked.
+- **Conflicts.** 409 `not_pending` for a decision on a claim that is no longer waiting.
+
+**Database (migration 00049).**
+
+- **Tables:**
+  - `claim_types`;
+  - `reimbursement_claims`, with the tenant on every key and the employee, type and project as composite foreign keys;
+  - `reimbursement_claim_events`, append-only: who did what, when, and the reason.
+- **Access.**
+  - RLS: the employee reads their own claims; the approver reads the claims they decide; salary readers read all.
+  - Writes go through definer checks for status transitions (SQLSTATE 55000 for a wrong state).
+- **Tests.** Database tests, catalogue entries and the data dictionary.
+
+**Tests first.**
+
+- `TestReimbursements`:
+  - submit, with the limit, bill and date checks;
+  - the manager step through the approvals inbox, and a type with no manager step going straight to payroll;
+  - withdraw; verify and reject; never one's own;
+  - tenant isolation;
+  - type management, the suggested set and its ETag.
+- `claimplan` unit tests.
+- Database tests for the RLS and the transition guards.
+
+## IMP-111 as built (2026-12-15)
+
+- **Database.**
+  - **Migration 00049.** It adds `claim_types` and `reimbursement_claims`. Decisions are columns on the claim, stamped by the definer trigger: who and when for the manager, payroll and a rejection, the reason, and the withdrawal. There is no separate events table. The audit trail records each action, and the claim keeps who decided what.
+  - **The approver.** The trigger takes `approver_user_id` from the first step of the claim's approval request. It checks that the request is the caller's own pending `reimbursement.claim` for this claim, so payroll can show who approves without reading the approval rows. A claim cannot borrow someone else's request (db/tests/74).
+- **API.**
+  - **Package.** `apps/api/internal/reimbursements` holds the handlers. `Lock` and `Settle` are called by the approvals inbox for `reimbursement.claim`.
+  - **Claim types.** Reading them needs `payroll.settings.manage` or a salary code. Employees get the active types inside `GET /me/reimbursements`.
+  - **Approver.** An employee who is their own approver (for example the HR fallback) goes straight to payroll.
+  - **Audit.** Audit rows that name no single record (the list, the suggested set) carry no entity ID.
+- **Contract.**
+  - **Operations.** Eleven operations on nine paths, giving 230 in all.
+  - **`value`, not `amount`.** A claim's figure is `value`, because the checker keeps `amount` for billing.
+  - **Reserved segments.** "reimbursements" leaves them. The reserved-modules entry now names bills, checked business limits, LTA trips and the March payout.
+  - **Example IDs** are registered in `docs/api/EXAMPLES.md`.
+- **Tests.**
+  - `claimplan` unit tests: the suggested set, year limits, the tax year, the checks, and taxation by regime.
+  - `db/tests/74`: types, claims, readers, each transition, never one's own, and never deleted. Catalogue tests 10 (fingerprint 294) and 16 (audit actions) are updated, and the data dictionary has a "Reimbursements" group.
+  - `TestReimbursements`: the full flow through the approvals inbox, with isolation and audit.
+
+## IMP-111 Codex review (2026-12-15)
+
+This was an independent read-only `codex exec`, with five findings. Each was assessed:
+
+1. **High: the database let a claim skip the manager step.** Fixed. When the type has a manager step, the definer guard refuses a claim without an approval request (23514). Without that request, the claim is accepted only if the claimant has no approver, or is their own approver. The guard also refuses a type out of use. db/tests/74 covers both.
+2. **Medium: concurrent submissions.** Limits are per employee. A per-employee advisory lock already makes one person's submissions serial, so the check holds.
+   - A payroll edit to the type can still land between the check and the insert. The claim is then judged under the terms in force when it was checked. That is accepted and recorded, not changed.
+   - `FOR SHARE` from the app was ruled out: row locks need the UPDATE policy, which employees do not pass. The guard holds the type row `FOR SHARE` for the insert.
+3. **Medium: claims did not keep the terms they were filed under.** Fixed. The claim keeps its own `claim_group` and `tax_treatment`, taken from the type at insert and frozen afterwards. Readers show the claim's group. Payment (IMP-112) will tax by the claim's treatment. The type's name and code are still shown as they are now.
+4. **Medium: the database ranges were wider than the API's.** These were aligned in part.
+   - The amount must now be at least ₹1.
+   - The rejection reason stays at 1 to 2000 characters in the database. A manager's rejection comes through the shared approvals inbox under its own rules. Payroll's 3 to 300 characters is the API's rule for its own rejections.
+5. **Low: an unknown `status` filter returned an empty list.** Fixed. There is no request validator, so the handler answers 422 `/status`. The integration test covers it.

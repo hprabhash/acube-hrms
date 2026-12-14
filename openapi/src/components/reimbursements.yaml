@@ -1,0 +1,193 @@
+# Reimbursement claims (CLM-001; IMP-111). Provisional defaults (BR-CLM-001, BR-APR-001 open).
+ClaimGroup:
+  type: string
+  enum: [benefit, business]
+  description: A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
+ClaimPeriod:
+  type: string
+  enum: [month, year, none]
+  description: How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
+TaxTreatment:
+  type: string
+  enum: [exempt, old_regime, taxable]
+  description: How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
+ClaimStatus:
+  type: string
+  enum: [submitted, approved, verified, rejected, withdrawn]
+  description: submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+NullableRupees:
+  type: [string, "null"]
+  pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+ClaimTypeFields:
+  type: object
+  required: &typeRequired [name, group, limit, period, limitNote, proof, billRequired, managerStep, taxTreatment, active, sortOrder]
+  properties: &typeFields
+    name: { type: string, minLength: 2, maxLength: 80 }
+    group: { $ref: "#/ClaimGroup" }
+    limit: { $ref: "#/NullableRupees" }
+    period: { $ref: "#/ClaimPeriod" }
+    limitNote: { type: string, maxLength: 120 }
+    proof: { type: string, maxLength: 120 }
+    billRequired: { type: boolean }
+    managerStep: { type: boolean }
+    taxTreatment: { $ref: "#/TaxTreatment" }
+    active: { type: boolean }
+    sortOrder: { type: integer, minimum: 0, maximum: 999 }
+ClaimTypeUpdate:
+  type: object
+  additionalProperties: false
+  required: *typeRequired
+  properties: *typeFields
+ClaimTypeCreate:
+  type: object
+  additionalProperties: false
+  required: [code, name, group, limit, period, limitNote, proof, billRequired, managerStep, taxTreatment, active, sortOrder]
+  properties:
+    <<: *typeFields
+    code: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,19}$" }
+ClaimType:
+  allOf:
+    - $ref: "#/ClaimTypeFields"
+    - type: object
+      required: [id, code, source, version]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        source: { type: string }
+        version: { $ref: "./common.yaml#/schemas/Version" }
+ClaimTypes:
+  type: object
+  required: [suggested, data]
+  properties:
+    suggested:
+      type: object
+      description: The suggested set in force, its source, and how many of its codes the company does not have.
+      required: [effectiveFrom, source, missing]
+      properties:
+        effectiveFrom: { type: string, format: date }
+        source: { type: string }
+        missing: { type: integer }
+    data:
+      type: array
+      items: { $ref: "#/ClaimType" }
+ClaimInput:
+  type: object
+  additionalProperties: false
+  required: [typeId, expenseDate, value, purpose, billKept]
+  properties:
+    typeId: { type: string, format: uuid }
+    expenseDate: { type: string, format: date }
+    value: { $ref: "payroll.yaml#/Rupees" }
+    purpose: { type: string, minLength: 3, maxLength: 300 }
+    projectId: { type: string, format: uuid }
+    billKept: { type: boolean, description: "The employee keeps the bill (uploads are not built, KL-106)." }
+Claim:
+  type: object
+  required: [id, number, type, expenseDate, value, purpose, project, billKept, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt]
+  properties:
+    id: { type: string, format: uuid }
+    number: { type: string }
+    type:
+      type: object
+      required: [id, code, name, group]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        group: { $ref: "#/ClaimGroup" }
+    expenseDate: { type: string, format: date }
+    value: { $ref: "payroll.yaml#/Rupees" }
+    purpose: { type: string }
+    project:
+      type: [object, "null"]
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    billKept: { type: boolean }
+    status: { $ref: "#/ClaimStatus" }
+    approver:
+      type: [string, "null"]
+      description: The name of who holds the manager step; null without one.
+    submittedAt: { type: string, format: date-time }
+    managerDecidedAt: { type: [string, "null"], format: date-time }
+    verifiedAt: { type: [string, "null"], format: date-time }
+    rejectedAt: { type: [string, "null"], format: date-time }
+    rejectReason: { type: [string, "null"] }
+    withdrawnAt: { type: [string, "null"], format: date-time }
+MyReimbursements:
+  type: object
+  required: [taxYear, approver, types, claims, totals]
+  properties:
+    taxYear:
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: string, format: date }
+        end: { type: string, format: date }
+    approver:
+      type: [string, "null"]
+      description: Who approves the caller's claims with a manager step; null sends them straight to payroll.
+    types:
+      type: array
+      items:
+        type: object
+        required: [type, yearLimit, used, left]
+        properties:
+          type: { $ref: "#/ClaimType" }
+          yearLimit: { $ref: "#/NullableRupees" }
+          used: { $ref: "payroll.yaml#/Rupees" }
+          left: { $ref: "#/NullableRupees" }
+    claims:
+      type: array
+      items: { $ref: "#/Claim" }
+    totals:
+      type: object
+      description: This tax year's claims, by expense date; waiting is submitted or approved.
+      required: [claimed, claims, waiting, waitingClaims, verified, verifiedClaims]
+      properties:
+        claimed: { $ref: "payroll.yaml#/Rupees" }
+        claims: { type: integer }
+        waiting: { $ref: "payroll.yaml#/Rupees" }
+        waitingClaims: { type: integer }
+        verified: { $ref: "payroll.yaml#/Rupees" }
+        verifiedClaims: { type: integer }
+PayrollClaim:
+  type: object
+  required: [employee, claim]
+  properties:
+    employee: { $ref: "payroll.yaml#/RunPeople" }
+    claim: { $ref: "#/Claim" }
+TeamReimbursements:
+  type: object
+  required: [waiting, waitingTotal, claims]
+  properties:
+    waiting: { type: integer }
+    waitingTotal: { $ref: "payroll.yaml#/Rupees" }
+    claims:
+      type: array
+      items:
+        type: object
+        required: [employee, claim, approval]
+        properties:
+          employee: { $ref: "payroll.yaml#/RunPeople" }
+          claim: { $ref: "#/Claim" }
+          approval:
+            type: object
+            required: [requestId, stepId, pending]
+            properties:
+              requestId: { type: string, format: uuid }
+              stepId: { type: string, format: uuid }
+              pending: { type: boolean }
+PayrollReimbursements:
+  type: object
+  required: [toVerify, toVerifyTotal, verified, verifiedTotal, missingBills, claims]
+  properties:
+    toVerify: { type: integer }
+    toVerifyTotal: { $ref: "payroll.yaml#/Rupees" }
+    verified: { type: integer, description: "Verified claims not yet paid." }
+    verifiedTotal: { $ref: "payroll.yaml#/Rupees" }
+    missingBills: { type: integer, description: "Open claims (submitted, approved or verified) without a bill." }
+    claims:
+      type: array
+      items: { $ref: "#/PayrollClaim" }

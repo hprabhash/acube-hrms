@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00048
+- **Schema version:** migration 00049
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 87 tables in 12 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 292 functions of schema `app`.
+- **Contents:** 89 tables in 13 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 294 functions of schema `app`.
 
 ## Conventions
 
@@ -3451,6 +3451,145 @@ Triggers:
 - `payroll_run_loan_recoveries_no_truncate`: `BEFORE TRUNCATE ON public.payroll_run_loan_recoveries FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `payroll_run_loan_recoveries_no_update`: `BEFORE UPDATE ON public.payroll_run_loan_recoveries FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 
+## Reimbursements
+
+### `claim_types`
+
+A company's reimbursement claim types: limit, proof, approval step and tax treatment (IMP-111, CLM-001; provisional, BR-CLM-001).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (active, bill_required, claim_group, code, limit_amount, limit_note, limit_period, manager_step, name, proof, sort_order, source, tax_treatment, tenant_id), UPDATE (active, bill_required, claim_group, limit_amount, limit_note, limit_period, manager_step, name, proof, sort_order, source, tax_treatment); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column          | Type                       | Null | Default    |
+| --------------- | -------------------------- | ---- | ---------- |
+| `id`            | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`     | `uuid`                     | no   |            |
+| `code`          | `text`                     | no   |            |
+| `name`          | `text`                     | no   |            |
+| `claim_group`   | `text`                     | no   |            |
+| `limit_amount`  | `numeric(12,2)`            | yes  |            |
+| `limit_period`  | `text`                     | no   |            |
+| `limit_note`    | `text`                     | no   | `''::text` |
+| `proof`         | `text`                     | no   | `''::text` |
+| `bill_required` | `boolean`                  | no   | `false`    |
+| `manager_step`  | `boolean`                  | no   | `false`    |
+| `tax_treatment` | `text`                     | no   |            |
+| `active`        | `boolean`                  | no   | `true`     |
+| `sort_order`    | `integer`                  | no   | `0`        |
+| `source`        | `text`                     | no   | `''::text` |
+| `created_at`    | `timestamp with time zone` | no   | `now()`    |
+| `updated_at`    | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `claim_types_pkey`: `PRIMARY KEY (id)`
+- Unique `claim_types_tenant_id_code_key`: `UNIQUE (tenant_id, code)`
+- Unique `claim_types_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `claim_types_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `claim_types_check`: `CHECK (((limit_period = 'none'::text) = (limit_amount IS NULL)))`
+- Check `claim_types_claim_group_check`: `CHECK ((claim_group = ANY (ARRAY['benefit'::text, 'business'::text])))`
+- Check `claim_types_code_check`: `CHECK ((code ~ '^[A-Z][A-Z0-9_]{1,19}$'::text))`
+- Check `claim_types_limit_amount_check`: `CHECK ((limit_amount > (0)::numeric))`
+- Check `claim_types_limit_note_check`: `CHECK ((length(limit_note) <= 120))`
+- Check `claim_types_limit_period_check`: `CHECK ((limit_period = ANY (ARRAY['month'::text, 'year'::text, 'none'::text])))`
+- Check `claim_types_name_check`: `CHECK (((length(btrim(name)) >= 2) AND (length(btrim(name)) <= 80)))`
+- Check `claim_types_proof_check`: `CHECK ((length(proof) <= 120))`
+- Check `claim_types_source_check`: `CHECK ((length(source) <= 600))`
+- Check `claim_types_tax_treatment_check`: `CHECK ((tax_treatment = ANY (ARRAY['exempt'::text, 'old_regime'::text, 'taxable'::text])))`
+
+Row-level security policies:
+
+- `claim_types_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `claim_types_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('payroll.settings.manage'::text)`; with check `app.bound_user_all_scope('payroll.settings.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `claim_types_no_delete`: `BEFORE DELETE ON public.claim_types FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `claim_types_no_truncate`: `BEFORE TRUNCATE ON public.claim_types FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `claim_types_write`: `BEFORE INSERT OR UPDATE ON public.claim_types FOR EACH ROW EXECUTE FUNCTION app.claim_type_write()`
+
+### `reimbursement_claims`
+
+An employee's reimbursement claim, the manager's and payroll's decisions (IMP-111, CLM-001).
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (amount, approval_request_id, bill_kept, claim_type_id, employee_id, expense_date, id, project_id, purpose, tenant_id), UPDATE (reject_reason, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default                 |
+| --------------------- | -------------------------- | ---- | ----------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`              |
+| `tenant_id`           | `uuid`                     | no   |                         |
+| `employee_id`         | `uuid`                     | no   |                         |
+| `number`              | `text`                     | no   |                         |
+| `claim_type_id`       | `uuid`                     | no   |                         |
+| `claim_group`         | `text`                     | no   |                         |
+| `tax_treatment`       | `text`                     | no   |                         |
+| `expense_date`        | `date`                     | no   |                         |
+| `amount`              | `numeric(12,2)`            | no   |                         |
+| `purpose`             | `text`                     | no   |                         |
+| `project_id`          | `uuid`                     | yes  |                         |
+| `bill_kept`           | `boolean`                  | no   |                         |
+| `approval_request_id` | `uuid`                     | yes  |                         |
+| `approver_user_id`    | `uuid`                     | yes  |                         |
+| `status`              | `text`                     | no   | `'submitted'::text`     |
+| `submitted_by`        | `uuid`                     | no   | `app.current_user_id()` |
+| `submitted_at`        | `timestamp with time zone` | no   | `now()`                 |
+| `manager_decided_by`  | `uuid`                     | yes  |                         |
+| `manager_decided_at`  | `timestamp with time zone` | yes  |                         |
+| `verified_by`         | `uuid`                     | yes  |                         |
+| `verified_at`         | `timestamp with time zone` | yes  |                         |
+| `rejected_by`         | `uuid`                     | yes  |                         |
+| `rejected_at`         | `timestamp with time zone` | yes  |                         |
+| `reject_reason`       | `text`                     | yes  |                         |
+| `withdrawn_at`        | `timestamp with time zone` | yes  |                         |
+
+Constraints and indexes:
+
+- Primary key `reimbursement_claims_pkey`: `PRIMARY KEY (id)`
+- Unique `reimbursement_claims_tenant_id_approval_request_id_key`: `UNIQUE (tenant_id, approval_request_id)`
+- Unique `reimbursement_claims_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `reimbursement_claims_tenant_id_number_key`: `UNIQUE (tenant_id, number)`
+- Foreign key `reimbursement_claims_tenant_id_approval_request_id_fkey`: `FOREIGN KEY (tenant_id, approval_request_id) REFERENCES approval_requests(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_approver_user_id_fkey`: `FOREIGN KEY (tenant_id, approver_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_claim_type_id_fkey`: `FOREIGN KEY (tenant_id, claim_type_id) REFERENCES claim_types(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `reimbursement_claims_tenant_id_manager_decided_by_fkey`: `FOREIGN KEY (tenant_id, manager_decided_by) REFERENCES users(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_project_id_fkey`: `FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_rejected_by_fkey`: `FOREIGN KEY (tenant_id, rejected_by) REFERENCES users(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_submitted_by_fkey`: `FOREIGN KEY (tenant_id, submitted_by) REFERENCES users(tenant_id, id)`
+- Foreign key `reimbursement_claims_tenant_id_verified_by_fkey`: `FOREIGN KEY (tenant_id, verified_by) REFERENCES users(tenant_id, id)`
+- Check `reimbursement_claims_amount_check`: `CHECK (((amount >= (1)::numeric) AND (amount <= (1000000)::numeric)))`
+- Check `reimbursement_claims_check`: `CHECK (((status = 'verified'::text) = ((verified_at IS NOT NULL) AND (verified_by IS NOT NULL))))`
+- Check `reimbursement_claims_check1`: `CHECK (((status = 'rejected'::text) = ((rejected_at IS NOT NULL) AND (rejected_by IS NOT NULL) AND (reject_reason IS NOT NULL))))`
+- Check `reimbursement_claims_check2`: `CHECK (((status = 'withdrawn'::text) = (withdrawn_at IS NOT NULL)))`
+- Check `reimbursement_claims_check3`: `CHECK (((manager_decided_at IS NULL) = (manager_decided_by IS NULL)))`
+- Check `reimbursement_claims_check4`: `CHECK (((approval_request_id IS NULL) = (approver_user_id IS NULL)))`
+- Check `reimbursement_claims_claim_group_check`: `CHECK ((claim_group = ANY (ARRAY['benefit'::text, 'business'::text])))`
+- Check `reimbursement_claims_number_check`: `CHECK ((number ~ '^RC-[0-9]{4}-[0-9]{3,}$'::text))`
+- Check `reimbursement_claims_purpose_check`: `CHECK (((length(btrim(purpose)) >= 3) AND (length(btrim(purpose)) <= 300)))`
+- Check `reimbursement_claims_reject_reason_check`: `CHECK (((length(btrim(reject_reason)) >= 1) AND (length(btrim(reject_reason)) <= 2000)))`
+- Check `reimbursement_claims_status_check`: `CHECK ((status = ANY (ARRAY['submitted'::text, 'approved'::text, 'verified'::text, 'rejected'::text, 'withdrawn'::text])))`
+- Check `reimbursement_claims_tax_treatment_check`: `CHECK ((tax_treatment = ANY (ARRAY['exempt'::text, 'old_regime'::text, 'taxable'::text])))`
+- Index `reimbursement_claims_by_employee`: `btree (tenant_id, employee_id, status)`
+- Index `reimbursement_claims_by_status`: `btree (tenant_id, status)`
+
+Row-level security policies:
+
+- `reimbursement_claims_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
+- `reimbursement_claims_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR app.bound_user_reads_declarations())`
+- `reimbursement_claims_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR ((approval_request_id IS NOT NULL) AND app.bound_user_approves(approval_request_id)) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `reimbursement_claims_no_delete`: `BEFORE DELETE ON public.reimbursement_claims FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `reimbursement_claims_no_truncate`: `BEFORE TRUNCATE ON public.reimbursement_claims FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `reimbursement_claims_write`: `BEFORE INSERT OR UPDATE ON public.reimbursement_claims FOR EACH ROW EXECUTE FUNCTION app.reimbursement_claim_write()`
+
 ## Approvals and projects
 
 ### `approval_requests`
@@ -3942,6 +4081,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bump_permission_version_ins()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `bump_permission_version_upd()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `check_reauth(p_reauth app.assertion, b record)`                                                                                                                                                                                                                                                 | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `claim_type_write()`                                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `clearance_close_tokens()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `clearance_email_ok(a clearance_attempts, p_email text)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `clearance_on_credential_change()`                                                                                                                                                                                                                                                               | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
@@ -4103,6 +4243,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `record_refusal(p_operation text, p_reason text, p_target uuid, p_role uuid, p_request uuid)`                                                                                                                                                                                                    | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_owner                 |             |
 | `record_totp_failure(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                                | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `records_manage_covers(p_branch_id uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `reimbursement_claim_write()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `reject_change()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `require_active_branch(p_tenant uuid, p_branch_id uuid)`                                                                                                                                                                                                                                         | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
 | `require_parameter(p_key text)`                                                                                                                                                                                                                                                                  | `integer`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |

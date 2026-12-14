@@ -9057,6 +9057,805 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/reimbursements:
+    get:
+      operationId: getMyReimbursements
+      tags:
+        - Payroll
+      summary: My reimbursement claims
+      description: The company's active claim types with what the caller has used and has left this tax year (April to March; a monthly limit allows twelve months), their claims, key figures and who approves their business expenses. Needs an employee record (409 no_employee_record).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own claims.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's claims.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyReimbursements"
+              example:
+                taxYear:
+                  start: "2026-04-01"
+                  end: "2027-03-31"
+                approver: Karthik Raman
+                types:
+                  - type:
+                      id: 00000000-0000-7000-8000-00000000d001
+                      code: HOTEL
+                      name: Hotel stay
+                      group: business
+                      limit: null
+                      period: none
+                      limitNote: ₹4,500 / night metro · ₹3,000 others
+                      proof: Hotel invoice
+                      billRequired: false
+                      managerStep: true
+                      taxTreatment: exempt
+                      active: true
+                      sortOrder: 7
+                      source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                      version: '"1777593600000000"'
+                    yearLimit: null
+                    used: "8900.00"
+                    left: null
+                claims:
+                  - id: 00000000-0000-7000-8000-00000000d101
+                    number: RC-2026-001
+                    type:
+                      id: 00000000-0000-7000-8000-00000000d001
+                      code: HOTEL
+                      name: Hotel stay
+                      group: business
+                    expenseDate: "2026-11-21"
+                    value: "8900.00"
+                    purpose: 2 nights, Bengaluru · client workshop
+                    project: null
+                    billKept: true
+                    status: submitted
+                    approver: Karthik Raman
+                    submittedAt: "2026-11-22T09:30:00Z"
+                    managerDecidedAt: null
+                    verifiedAt: null
+                    rejectedAt: null
+                    rejectReason: null
+                    withdrawnAt: null
+                totals:
+                  claimed: "8900.00"
+                  claims: 1
+                  waiting: "8900.00"
+                  waitingClaims: 1
+                  verified: "0.00"
+                  verifiedClaims: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: submitMyReimbursement
+      tags:
+        - Payroll
+      summary: Claim a reimbursement
+      description: Claims an active type (422 /typeId). The expense date is not in the future nor before the previous tax year (422 /expenseDate); the value is more than zero and at most ₹10,00,000 (422 /value); a type that needs a bill refuses a claim without one (422 /billKept bill_required); a tax-free benefit stays within what is left of the tax year's limit (422 /value over_limit); a project is one the caller is assigned to (422 /projectId). A type with a manager step goes to the caller's approver in the approvals inbox; otherwise, or without an approver, straight to payroll.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own claims.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: reimbursement.submitted
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimInput"
+            example:
+              typeId: 00000000-0000-7000-8000-00000000d001
+              expenseDate: "2026-11-21"
+              value: "8900.00"
+              purpose: 2 nights, Bengaluru · client workshop
+              billKept: true
+      responses:
+        "201":
+          description: Submitted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+              example:
+                id: 00000000-0000-7000-8000-00000000d101
+                number: RC-2026-001
+                type:
+                  id: 00000000-0000-7000-8000-00000000d001
+                  code: HOTEL
+                  name: Hotel stay
+                  group: business
+                expenseDate: "2026-11-21"
+                value: "8900.00"
+                purpose: 2 nights, Bengaluru · client workshop
+                project: null
+                billKept: true
+                status: submitted
+                approver: Karthik Raman
+                submittedAt: "2026-11-22T09:30:00Z"
+                managerDecidedAt: null
+                verifiedAt: null
+                rejectedAt: null
+                rejectReason: null
+                withdrawnAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/reimbursements/{claimId}/withdraw:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: withdrawMyReimbursement
+      tags:
+        - Payroll
+      summary: Withdraw a claim
+      description: Before payroll verifies it (409 not_pending); its approval request is withdrawn too. Only one's own (404).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own claims.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: reimbursement.withdrawn
+      responses:
+        "200":
+          description: Withdrawn.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Claim"
+              example:
+                id: 00000000-0000-7000-8000-00000000d101
+                number: RC-2026-001
+                type:
+                  id: 00000000-0000-7000-8000-00000000d001
+                  code: HOTEL
+                  name: Hotel stay
+                  group: business
+                expenseDate: "2026-11-21"
+                value: "8900.00"
+                purpose: 2 nights, Bengaluru · client workshop
+                project: null
+                billKept: true
+                status: withdrawn
+                approver: Karthik Raman
+                submittedAt: "2026-11-22T09:30:00Z"
+                managerDecidedAt: null
+                verifiedAt: null
+                rejectedAt: null
+                rejectReason: null
+                withdrawnAt: "2026-11-23T10:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /team/reimbursements:
+    get:
+      operationId: listTeamReimbursements
+      tags:
+        - Payroll
+      summary: Claims I approve
+      description: Claims whose approval step the caller holds, newest first, with the approval request and step to decide through the approvals inbox (POST /approvals/requests/{requestId}/steps/{stepId}/decision).
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only claims whose approval step the caller holds (the approvals inbox decides them).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The claims.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamReimbursements"
+              example:
+                waiting: 1
+                waitingTotal: "8900.00"
+                claims:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    claim:
+                      id: 00000000-0000-7000-8000-00000000d101
+                      number: RC-2026-001
+                      type:
+                        id: 00000000-0000-7000-8000-00000000d001
+                        code: HOTEL
+                        name: Hotel stay
+                        group: business
+                      expenseDate: "2026-11-21"
+                      value: "8900.00"
+                      purpose: 2 nights, Bengaluru · client workshop
+                      project: null
+                      billKept: true
+                      status: submitted
+                      approver: Karthik Raman
+                      submittedAt: "2026-11-22T09:30:00Z"
+                      managerDecidedAt: null
+                      verifiedAt: null
+                      rejectedAt: null
+                      rejectReason: null
+                      withdrawnAt: null
+                    approval:
+                      requestId: 00000000-0000-7000-8000-00000000d201
+                      stepId: 00000000-0000-7000-8000-00000000d301
+                      pending: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/reimbursements:
+    get:
+      operationId: listPayrollReimbursements
+      tags:
+        - Payroll
+      summary: Reimbursement claims
+      description: Everyone's claims, newest first, with key figures; filtered by status if given. Reading it is audited.
+      x-acube-authorization:
+        permission: payroll.salary.view
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.salary.manage and payroll.runs.manage also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: reimbursement.list_viewed
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/ClaimStatus"
+      responses:
+        "200":
+          description: The claims.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollReimbursements"
+              example:
+                toVerify: 0
+                toVerifyTotal: "0.00"
+                verified: 0
+                verifiedTotal: "0.00"
+                missingBills: 0
+                claims:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      code: ATS-000001
+                      name: Asha A
+                    claim:
+                      id: 00000000-0000-7000-8000-00000000d101
+                      number: RC-2026-001
+                      type:
+                        id: 00000000-0000-7000-8000-00000000d001
+                        code: HOTEL
+                        name: Hotel stay
+                        group: business
+                      expenseDate: "2026-11-21"
+                      value: "8900.00"
+                      purpose: 2 nights, Bengaluru · client workshop
+                      project: null
+                      billKept: true
+                      status: submitted
+                      approver: Karthik Raman
+                      submittedAt: "2026-11-22T09:30:00Z"
+                      managerDecidedAt: null
+                      verifiedAt: null
+                      rejectedAt: null
+                      rejectReason: null
+                      withdrawnAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/reimbursements/{claimId}/verify:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: verifyPayrollReimbursement
+      tags:
+        - Payroll
+      summary: Verify a claim for payroll
+      description: An approved claim (409 not_pending) is paid with the next regular payroll run (IMP-112). Never one's own (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.salary.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. Never the caller's own claim (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: reimbursement.verified
+      responses:
+        "200":
+          description: Verified.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollClaim"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                claim:
+                  id: 00000000-0000-7000-8000-00000000d101
+                  number: RC-2026-001
+                  type:
+                    id: 00000000-0000-7000-8000-00000000d001
+                    code: HOTEL
+                    name: Hotel stay
+                    group: business
+                  expenseDate: "2026-11-21"
+                  value: "8900.00"
+                  purpose: 2 nights, Bengaluru · client workshop
+                  project: null
+                  billKept: true
+                  status: submitted
+                  approver: Karthik Raman
+                  submittedAt: "2026-11-22T09:30:00Z"
+                  managerDecidedAt: null
+                  verifiedAt: null
+                  rejectedAt: null
+                  rejectReason: null
+                  withdrawnAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/reimbursements/{claimId}/reject:
+    parameters:
+      - name: claimId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: rejectPayrollReimbursement
+      tags:
+        - Payroll
+      summary: Reject a claim
+      description: An approved claim (409 not_pending), with a reason the employee sees. Never one's own (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.salary.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. Never the caller's own claim (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: reimbursement.rejected
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoanReason"
+            example:
+              reason: The bill is for a personal stay
+      responses:
+        "200":
+          description: Rejected.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PayrollClaim"
+              example:
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  code: ATS-000001
+                  name: Asha A
+                claim:
+                  id: 00000000-0000-7000-8000-00000000d101
+                  number: RC-2026-001
+                  type:
+                    id: 00000000-0000-7000-8000-00000000d001
+                    code: HOTEL
+                    name: Hotel stay
+                    group: business
+                  expenseDate: "2026-11-21"
+                  value: "8900.00"
+                  purpose: 2 nights, Bengaluru · client workshop
+                  project: null
+                  billKept: true
+                  status: submitted
+                  approver: Karthik Raman
+                  submittedAt: "2026-11-22T09:30:00Z"
+                  managerDecidedAt: null
+                  verifiedAt: null
+                  rejectedAt: null
+                  rejectReason: null
+                  withdrawnAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/claim-types:
+    get:
+      operationId: listClaimTypes
+      tags:
+        - Payroll
+      summary: Claim types
+      description: The company's claim types, active or not, in order, and the source of the suggested set.
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.salary.view and payroll.salary.manage also read.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The types.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimTypes"
+              example:
+                suggested:
+                  effectiveFrom: "2026-04-01"
+                  source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                  missing: 9
+                data:
+                  - id: 00000000-0000-7000-8000-00000000d001
+                    code: HOTEL
+                    name: Hotel stay
+                    group: business
+                    limit: null
+                    period: none
+                    limitNote: ₹4,500 / night metro · ₹3,000 others
+                    proof: Hotel invoice
+                    billRequired: false
+                    managerStep: true
+                    taxTreatment: exempt
+                    active: true
+                    sortOrder: 7
+                    source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                    version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createClaimType
+      tags:
+        - Payroll
+      summary: Add a claim type
+      description: A code unique in the company (409 code_taken); a limit for a monthly or yearly period and none otherwise (422 /limit).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: claim_type.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimTypeCreate"
+            example:
+              code: HOTEL
+              name: Hotel stay
+              group: business
+              limit: null
+              period: none
+              limitNote: ₹4,500 / night metro · ₹3,000 others
+              proof: Hotel invoice
+              billRequired: false
+              managerStep: true
+              taxTreatment: exempt
+              active: true
+              sortOrder: 7
+      responses:
+        "201":
+          description: Added.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimType"
+              example:
+                id: 00000000-0000-7000-8000-00000000d001
+                code: HOTEL
+                name: Hotel stay
+                group: business
+                limit: null
+                period: none
+                limitNote: ₹4,500 / night metro · ₹3,000 others
+                proof: Hotel invoice
+                billRequired: false
+                managerStep: true
+                taxTreatment: exempt
+                active: true
+                sortOrder: 7
+                source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/claim-types/{claimTypeId}:
+    parameters:
+      - name: claimTypeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateClaimType
+      tags:
+        - Payroll
+      summary: Change a claim type
+      description: Applies to claims submitted afterwards; the code never changes. If-Match is the type's version.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: claim_type.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ClaimTypeUpdate"
+            example:
+              name: Hotel stay
+              group: business
+              limit: null
+              period: none
+              limitNote: ₹5,000 / night metro · ₹3,000 others
+              proof: Hotel invoice
+              billRequired: true
+              managerStep: true
+              taxTreatment: exempt
+              active: true
+              sortOrder: 7
+      responses:
+        "200":
+          description: The type after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimType"
+              example:
+                id: 00000000-0000-7000-8000-00000000d001
+                code: HOTEL
+                name: Hotel stay
+                group: business
+                limit: null
+                period: none
+                limitNote: ₹4,500 / night metro · ₹3,000 others
+                proof: Hotel invoice
+                billRequired: false
+                managerStep: true
+                taxTreatment: exempt
+                active: true
+                sortOrder: 7
+                source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /payroll/claim-types/suggested:
+    post:
+      operationId: addSuggestedClaimTypes
+      tags:
+        - Payroll
+      summary: Add the suggested claim types
+      description: Adds each suggested type whose code the company does not have yet; types already there are left as they are.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: claim_type.suggested_added
+      responses:
+        "200":
+          description: The company's types afterwards.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ClaimTypes"
+              example:
+                suggested:
+                  effectiveFrom: "2026-04-01"
+                  source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                  missing: 0
+                data:
+                  - id: 00000000-0000-7000-8000-00000000d001
+                    code: HOTEL
+                    name: Hotel stay
+                    group: business
+                    limit: null
+                    period: none
+                    limitNote: ₹4,500 / night metro · ₹3,000 others
+                    proof: Hotel invoice
+                    billRequired: false
+                    managerStep: true
+                    taxTreatment: exempt
+                    active: true
+                    sortOrder: 7
+                    source: Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)
+                    version: '"1777593600000000"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/loans:
     get:
       operationId: listPayrollLoans
@@ -19200,6 +19999,501 @@ components:
           $ref: "#/components/schemas/Rupees"
         capped:
           type: boolean
+    ClaimGroup:
+      type: string
+      enum:
+        - benefit
+        - business
+      description: A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
+    NullableRupees:
+      type:
+        - string
+        - "null"
+      pattern: ^\d{1,10}(\.\d{1,2})?$
+    ClaimPeriod:
+      type: string
+      enum:
+        - month
+        - year
+        - none
+      description: How the limit runs; a monthly limit allows twelve months in a tax year; none means actuals, with the note shown, not checked.
+    TaxTreatment:
+      type: string
+      enum:
+        - exempt
+        - old_regime
+        - taxable
+      description: How a paid claim is taxed; old_regime is exempt under the old regime only (provisional, BR-CLM-001).
+    ClaimTypeFields:
+      type: object
+      required:
+        - name
+        - group
+        - limit
+        - period
+        - limitNote
+        - proof
+        - billRequired
+        - managerStep
+        - taxTreatment
+        - active
+        - sortOrder
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        group:
+          $ref: "#/components/schemas/ClaimGroup"
+        limit:
+          $ref: "#/components/schemas/NullableRupees"
+        period:
+          $ref: "#/components/schemas/ClaimPeriod"
+        limitNote:
+          type: string
+          maxLength: 120
+        proof:
+          type: string
+          maxLength: 120
+        billRequired:
+          type: boolean
+        managerStep:
+          type: boolean
+        taxTreatment:
+          $ref: "#/components/schemas/TaxTreatment"
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 999
+    ClaimType:
+      allOf:
+        - $ref: "#/components/schemas/ClaimTypeFields"
+        - type: object
+          required:
+            - id
+            - code
+            - source
+            - version
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            source:
+              type: string
+            version:
+              $ref: "#/components/schemas/Version"
+    ClaimStatus:
+      type: string
+      enum:
+        - submitted
+        - approved
+        - verified
+        - rejected
+        - withdrawn
+      description: submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
+    Claim:
+      type: object
+      required:
+        - id
+        - number
+        - type
+        - expenseDate
+        - value
+        - purpose
+        - project
+        - billKept
+        - status
+        - approver
+        - submittedAt
+        - managerDecidedAt
+        - verifiedAt
+        - rejectedAt
+        - rejectReason
+        - withdrawnAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        type:
+          type: object
+          required:
+            - id
+            - code
+            - name
+            - group
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            name:
+              type: string
+            group:
+              $ref: "#/components/schemas/ClaimGroup"
+        expenseDate:
+          type: string
+          format: date
+        value:
+          $ref: "#/components/schemas/Rupees"
+        purpose:
+          type: string
+        project:
+          type:
+            - object
+            - "null"
+          required:
+            - id
+            - name
+          properties:
+            id:
+              type: string
+              format: uuid
+            name:
+              type: string
+        billKept:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/ClaimStatus"
+        approver:
+          type:
+            - string
+            - "null"
+          description: The name of who holds the manager step; null without one.
+        submittedAt:
+          type: string
+          format: date-time
+        managerDecidedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        verifiedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        rejectReason:
+          type:
+            - string
+            - "null"
+        withdrawnAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    MyReimbursements:
+      type: object
+      required:
+        - taxYear
+        - approver
+        - types
+        - claims
+        - totals
+      properties:
+        taxYear:
+          type: object
+          required:
+            - start
+            - end
+          properties:
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+        approver:
+          type:
+            - string
+            - "null"
+          description: Who approves the caller's claims with a manager step; null sends them straight to payroll.
+        types:
+          type: array
+          items:
+            type: object
+            required:
+              - type
+              - yearLimit
+              - used
+              - left
+            properties:
+              type:
+                $ref: "#/components/schemas/ClaimType"
+              yearLimit:
+                $ref: "#/components/schemas/NullableRupees"
+              used:
+                $ref: "#/components/schemas/Rupees"
+              left:
+                $ref: "#/components/schemas/NullableRupees"
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/Claim"
+        totals:
+          type: object
+          description: This tax year's claims, by expense date; waiting is submitted or approved.
+          required:
+            - claimed
+            - claims
+            - waiting
+            - waitingClaims
+            - verified
+            - verifiedClaims
+          properties:
+            claimed:
+              $ref: "#/components/schemas/Rupees"
+            claims:
+              type: integer
+            waiting:
+              $ref: "#/components/schemas/Rupees"
+            waitingClaims:
+              type: integer
+            verified:
+              $ref: "#/components/schemas/Rupees"
+            verifiedClaims:
+              type: integer
+    ClaimInput:
+      type: object
+      additionalProperties: false
+      required:
+        - typeId
+        - expenseDate
+        - value
+        - purpose
+        - billKept
+      properties:
+        typeId:
+          type: string
+          format: uuid
+        expenseDate:
+          type: string
+          format: date
+        value:
+          $ref: "#/components/schemas/Rupees"
+        purpose:
+          type: string
+          minLength: 3
+          maxLength: 300
+        projectId:
+          type: string
+          format: uuid
+        billKept:
+          type: boolean
+          description: The employee keeps the bill (uploads are not built, KL-106).
+    TeamReimbursements:
+      type: object
+      required:
+        - waiting
+        - waitingTotal
+        - claims
+      properties:
+        waiting:
+          type: integer
+        waitingTotal:
+          $ref: "#/components/schemas/Rupees"
+        claims:
+          type: array
+          items:
+            type: object
+            required:
+              - employee
+              - claim
+              - approval
+            properties:
+              employee:
+                $ref: "#/components/schemas/RunPeople"
+              claim:
+                $ref: "#/components/schemas/Claim"
+              approval:
+                type: object
+                required:
+                  - requestId
+                  - stepId
+                  - pending
+                properties:
+                  requestId:
+                    type: string
+                    format: uuid
+                  stepId:
+                    type: string
+                    format: uuid
+                  pending:
+                    type: boolean
+    PayrollClaim:
+      type: object
+      required:
+        - employee
+        - claim
+      properties:
+        employee:
+          $ref: "#/components/schemas/RunPeople"
+        claim:
+          $ref: "#/components/schemas/Claim"
+    PayrollReimbursements:
+      type: object
+      required:
+        - toVerify
+        - toVerifyTotal
+        - verified
+        - verifiedTotal
+        - missingBills
+        - claims
+      properties:
+        toVerify:
+          type: integer
+        toVerifyTotal:
+          $ref: "#/components/schemas/Rupees"
+        verified:
+          type: integer
+          description: Verified claims not yet paid.
+        verifiedTotal:
+          $ref: "#/components/schemas/Rupees"
+        missingBills:
+          type: integer
+          description: Open claims (submitted, approved or verified) without a bill.
+        claims:
+          type: array
+          items:
+            $ref: "#/components/schemas/PayrollClaim"
+    LoanReason:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
+    ClaimTypes:
+      type: object
+      required:
+        - suggested
+        - data
+      properties:
+        suggested:
+          type: object
+          description: The suggested set in force, its source, and how many of its codes the company does not have.
+          required:
+            - effectiveFrom
+            - source
+            - missing
+          properties:
+            effectiveFrom:
+              type: string
+              format: date
+            source:
+              type: string
+            missing:
+              type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ClaimType"
+    ClaimTypeCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - name
+        - group
+        - limit
+        - period
+        - limitNote
+        - proof
+        - billRequired
+        - managerStep
+        - taxTreatment
+        - active
+        - sortOrder
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        group:
+          $ref: "#/components/schemas/ClaimGroup"
+        limit:
+          $ref: "#/components/schemas/NullableRupees"
+        period:
+          $ref: "#/components/schemas/ClaimPeriod"
+        limitNote:
+          type: string
+          maxLength: 120
+        proof:
+          type: string
+          maxLength: 120
+        billRequired:
+          type: boolean
+        managerStep:
+          type: boolean
+        taxTreatment:
+          $ref: "#/components/schemas/TaxTreatment"
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 999
+        code:
+          type: string
+          pattern: ^[A-Z][A-Z0-9_]{1,19}$
+    ClaimTypeUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - group
+        - limit
+        - period
+        - limitNote
+        - proof
+        - billRequired
+        - managerStep
+        - taxTreatment
+        - active
+        - sortOrder
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        group:
+          $ref: "#/components/schemas/ClaimGroup"
+        limit:
+          $ref: "#/components/schemas/NullableRupees"
+        period:
+          $ref: "#/components/schemas/ClaimPeriod"
+        limitNote:
+          type: string
+          maxLength: 120
+        proof:
+          type: string
+          maxLength: 120
+        billRequired:
+          type: boolean
+        managerStep:
+          type: boolean
+        taxTreatment:
+          $ref: "#/components/schemas/TaxTreatment"
+        active:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+          maximum: 999
     PayrollLoan:
       type: object
       required:
@@ -19252,16 +20546,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PayrollLoan"
-    LoanReason:
-      type: object
-      additionalProperties: false
-      required:
-        - reason
-      properties:
-        reason:
-          type: string
-          minLength: 3
-          maxLength: 300
     PayrollEmployee:
       type: object
       required:
@@ -21688,7 +22972,7 @@ x-acube-reserved-modules:
   - module: Loan perquisite valuation, a manager approval step and per-loan recovery schedules (requests, payroll approval, recovery in payroll runs and early settlement are built on provisional rules, IMP-108)
     requirements: LOAN-003
     decision: BR-LOAN-001; BR-TAX-002
-  - module: Reimbursements
+  - module: Reimbursement bills (uploads), checked business limits (per km, night or day), LTA trips and the March payout of unclaimed benefits (claims, the manager step, payroll verification and claim types are built on provisional rules, IMP-111)
     requirements: CLM
     decision: BR-CLM-001; BR-APR-001
   - module: Exits and full and final settlement

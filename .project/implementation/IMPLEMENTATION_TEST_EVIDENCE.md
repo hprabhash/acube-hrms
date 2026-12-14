@@ -1298,3 +1298,17 @@ The recovery-guard assertions in `db/tests/73` were written with the review fix,
 | Mock e2e | `pnpm build`; `playwright test payroll-pages.spec -g "loans and advances"` | 6 passed (three sizes, both themes, axe) |
 | Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (Kavin's gratuity panel and an estimate) |
 | Review | read-only `codex exec` | one finding, fixed; see "IMP-110 Codex review" in IMPLEMENTATION_DECISIONS |
+
+## IMP-111: reimbursement claims, API and database (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit, RED then GREEN | `go test ./internal/payroll/claimplan/` | failed to build before the package, then 5 tests passed |
+| Database, RED then GREEN | `ACUBE_MIGRATE_TO=48 bash db/scripts/test.sh`, then `bash db/scripts/test.sh` | 74 failed without migration 00049; all database tests passed (also after the review fixes) |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks passed, 230 operations |
+| RED, API | `go test -tags integration -run TestReimbursements ./internal/reimbursements/` | failed as intended: 404 |
+| GREEN | the same | passed (also after the review fixes) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 47 packages ok, after the review fixes |
+| Data dictionary | `generate-data-dictionary.sh`; `--check`; `python -m unittest discover -s db/scripts` | current; generator tests ok |
+| Web, e2e | not affected | no screen in this unit (IMP-113) |
+| Review | read-only `codex exec` | five findings: four fixed, one assessed and recorded; see "IMP-111 Codex review" in IMPLEMENTATION_DECISIONS |

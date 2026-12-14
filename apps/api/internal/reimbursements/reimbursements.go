@@ -1,0 +1,840 @@
+// Package reimbursements serves reimbursement claims (CLM-001; IMP-111): the company's claim
+// types, an employee's claims within the provisional rules of package claimplan, the manager step
+// through the approvals inbox (request type reimbursement.claim), and payroll's verification.
+// Types, limits, the approval chain and tax treatment are provisional defaults (BR-CLM-001 and
+// BR-APR-001 open); bills are declared, not uploaded (KL-106). Payment with salary is IMP-112.
+package reimbursements
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/claimplan"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+// RequestType is the approval request type of a claim's manager step.
+const RequestType = "reimbursement.claim"
+
+const (
+	codeSettings     = "payroll.settings.manage"
+	codeSalaryView   = "payroll.salary.view"
+	codeSalaryManage = "payroll.salary.manage"
+	codeRunsManage   = "payroll.runs.manage"
+)
+
+// Handlers serves the reimbursement operations.
+type Handlers struct{ module.Base }
+
+type problem struct{ module.Problem }
+
+func (x problem) VisitGetMyReimbursementsResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitSubmitMyReimbursementResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitWithdrawMyReimbursementResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListTeamReimbursementsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitListPayrollReimbursementsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitVerifyPayrollReimbursementResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitRejectPayrollReimbursementResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitListClaimTypesResponse(w http.ResponseWriter) error         { return x.Write(w) }
+func (x problem) VisitCreateClaimTypeResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitUpdateClaimTypeResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitAddSuggestedClaimTypesResponse(w http.ResponseWriter) error { return x.Write(w) }
+
+// answer maps a guard's 55000 (the claim moved on) to 409 not_pending.
+func answer(ctx context.Context, err error) (problem, bool, error) {
+	if db.SQLState(err) == "55000" {
+		err = module.Conflict("not_pending", "This claim has been decided or withdrawn since.")
+	}
+	p, ok, err := module.Respond(ctx, err)
+	return problem{p}, ok, err
+}
+
+func audit(ctx context.Context, tx db.Tx, b db.Binding, action, entity, id string) error {
+	return db.RecordAudit(ctx, tx, b, action, entity, id, httpx.RequestIDFrom(ctx))
+}
+
+// needAll refuses with 403 unless the caller holds one of codes for all branches.
+func needAll(ctx context.Context, tx db.Tx, codes ...string) error {
+	for _, c := range codes {
+		var ok bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope($1)`, c).Scan(&ok); err != nil {
+			return err
+		}
+		if ok {
+			return nil
+		}
+	}
+	return module.Refuse(httpx.Forbidden())
+}
+
+func paise(s string) (statutory.Paise, error) {
+	v, err := payroll.ParseDecimal(s)
+	return statutory.Paise(v), err
+}
+
+// add appends a zero element to a slice of an unnamed generated type and returns it to fill.
+func add[S ~[]E, E any](s *S) *E {
+	var e E
+	*s = append(*s, e)
+	return &(*s)[len(*s)-1]
+}
+
+// ---- Claim types ----
+
+const typeCols = `t.id, t.code, t.name, t.claim_group, t.limit_amount::text, t.limit_period, t.limit_note, t.proof,
+	t.bill_required, t.manager_step, t.tax_treatment, t.active, t.sort_order, t.source, t.updated_at`
+
+func scanType(row pgx.Row) (api.ClaimType, error) {
+	var t api.ClaimType
+	var v time.Time
+	var group, period, tax string
+	err := row.Scan(&t.Id, &t.Code, &t.Name, &group, &t.Limit, &period, &t.LimitNote, &t.Proof, &t.BillRequired, &t.ManagerStep,
+		&tax, &t.Active, &t.SortOrder, &t.Source, &v)
+	t.Group, t.Period, t.TaxTreatment, t.Version = api.ClaimGroup(group), api.ClaimPeriod(period), api.TaxTreatment(tax), module.ETag(v)
+	return t, err
+}
+
+func readTypes(ctx context.Context, tx db.Tx, activeOnly bool) ([]api.ClaimType, error) {
+	q := `SELECT ` + typeCols + ` FROM claim_types t`
+	if activeOnly {
+		q += ` WHERE t.active`
+	}
+	rows, err := tx.Query(ctx, q+` ORDER BY t.sort_order, t.name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []api.ClaimType{}
+	for rows.Next() {
+		t, err := scanType(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// planType is a stored type as claimplan checks it.
+func planType(t api.ClaimType) (claimplan.Type, error) {
+	out := claimplan.Type{Code: t.Code, Name: t.Name, Group: claimplan.Group(t.Group), Period: claimplan.Period(t.Period),
+		BillRequired: t.BillRequired, ManagerStep: t.ManagerStep, Tax: claimplan.Treatment(t.TaxTreatment)}
+	if t.Limit != nil {
+		l, err := paise(*t.Limit)
+		if err != nil {
+			return out, err
+		}
+		out.Limit = l
+	}
+	return out, nil
+}
+
+func typesAnswer(ctx context.Context, tx db.Tx) (api.ClaimTypes, error) {
+	var out api.ClaimTypes
+	today, err := leave.BusinessDate(ctx, tx)
+	if err != nil {
+		return out, err
+	}
+	s, err := claimplan.SuggestedOn(today)
+	if err != nil {
+		return out, err
+	}
+	if out.Data, err = readTypes(ctx, tx, false); err != nil {
+		return out, err
+	}
+	have := map[string]bool{}
+	for _, t := range out.Data {
+		have[t.Code] = true
+	}
+	for _, t := range s.Types {
+		if !have[t.Code] {
+			out.Suggested.Missing++
+		}
+	}
+	out.Suggested.EffectiveFrom = openapi_types.Date{Time: s.EffectiveFrom}
+	out.Suggested.Source = s.Source.Ref
+	return out, nil
+}
+
+func (h *Handlers) ListClaimTypes(ctx context.Context, _ api.ListClaimTypesRequestObject) (api.ListClaimTypesResponseObject, error) {
+	var out api.ClaimTypes
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := needAll(ctx, tx, codeSettings, codeSalaryView, codeSalaryManage); err != nil {
+			return err
+		}
+		var err error
+		out, err = typesAnswer(ctx, tx)
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListClaimTypes200JSONResponse{Body: out}, nil
+}
+
+// typeFields checks a type's fields and returns its limit for the database.
+func typeFields(name string, period api.ClaimPeriod, limit *string, note, proof string) (string, *string, error) {
+	name = strings.TrimSpace(name)
+	if n := len([]rune(name)); n < 2 || n > 80 {
+		return name, nil, module.Invalid("/name", "length", "Name the type in 2 to 80 characters.")
+	}
+	if len([]rune(note)) > 120 || len([]rune(proof)) > 120 {
+		return name, nil, module.Invalid("/limitNote", "length", "Keep the notes to 120 characters.")
+	}
+	if (period == api.ClaimPeriodNone) != (limit == nil) {
+		return name, nil, module.Invalid("/limit", "period", "A monthly or yearly limit needs an amount; actuals have none.")
+	}
+	if limit != nil {
+		v, err := paise(*limit)
+		if err != nil || v <= 0 {
+			return name, nil, module.Invalid("/limit", "positive", "Enter a limit more than zero.")
+		}
+		s := v.String()
+		return name, &s, nil
+	}
+	return name, nil, nil
+}
+
+func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeRequestObject) (api.CreateClaimTypeResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reimbursements: no body")
+	}
+	in := *req.Body
+	var out api.ClaimType
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSettings); err != nil {
+			return err
+		}
+		name, limit, err := typeFields(in.Name, in.Period, in.Limit, in.LimitNote, in.Proof)
+		if err != nil {
+			return err
+		}
+		var taken bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM claim_types WHERE code = $1)`, in.Code).Scan(&taken); err != nil {
+			return err
+		}
+		if taken {
+			return module.Conflict("code_taken", "Another claim type has this code.")
+		}
+		var id openapi_types.UUID
+		if err := tx.QueryRow(ctx, `INSERT INTO claim_types (tenant_id, code, name, claim_group, limit_amount, limit_period, limit_note, proof,
+			bill_required, manager_step, tax_treatment, active, sort_order, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, '') RETURNING id`,
+			b.TenantID, in.Code, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
+			string(in.TaxTreatment), in.Active, in.SortOrder).Scan(&id); err != nil {
+			return err
+		}
+		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, id)); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "claim_type.created", "claim_type", id.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.CreateClaimType201JSONResponse{Body: out, Headers: api.CreateClaimType201ResponseHeaders{
+		ETag: module.Ptr(out.Version), Location: module.Location("/payroll/claim-types/%s", out.Id)}}, nil
+}
+
+func (h *Handlers) UpdateClaimType(ctx context.Context, req api.UpdateClaimTypeRequestObject) (api.UpdateClaimTypeResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reimbursements: no body")
+	}
+	in := *req.Body
+	var out api.ClaimType
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSettings); err != nil {
+			return err
+		}
+		version, err := module.Version(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		var cur time.Time
+		err = tx.QueryRow(ctx, `SELECT updated_at FROM claim_types WHERE id = $1 FOR NO KEY UPDATE`, req.ClaimTypeId).Scan(&cur)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if !cur.Equal(version) {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		name, limit, err := typeFields(in.Name, in.Period, in.Limit, in.LimitNote, in.Proof)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE claim_types SET name = $2, claim_group = $3, limit_amount = $4, limit_period = $5, limit_note = $6,
+			proof = $7, bill_required = $8, manager_step = $9, tax_treatment = $10, active = $11, sort_order = $12 WHERE id = $1`,
+			req.ClaimTypeId, name, string(in.Group), limit, string(in.Period), in.LimitNote, in.Proof, in.BillRequired, in.ManagerStep,
+			string(in.TaxTreatment), in.Active, in.SortOrder); err != nil {
+			return err
+		}
+		if out, err = scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1`, req.ClaimTypeId)); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "claim_type.updated", "claim_type", req.ClaimTypeId.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.UpdateClaimType200JSONResponse{Body: out, Headers: api.UpdateClaimType200ResponseHeaders{ETag: module.Ptr(out.Version)}}, nil
+}
+
+func (h *Handlers) AddSuggestedClaimTypes(ctx context.Context, _ api.AddSuggestedClaimTypesRequestObject) (api.AddSuggestedClaimTypesResponseObject, error) {
+	var out api.ClaimTypes
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSettings); err != nil {
+			return err
+		}
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		s, err := claimplan.SuggestedOn(today)
+		if err != nil {
+			return err
+		}
+		have, err := readTypes(ctx, tx, false)
+		if err != nil {
+			return err
+		}
+		taken := map[string]bool{}
+		for _, t := range have {
+			taken[t.Code] = true
+		}
+		added := 0
+		for i, t := range s.Types {
+			if taken[t.Code] {
+				continue
+			}
+			var limit *string
+			if t.Period != claimplan.NoLimit {
+				limit = module.Ptr(t.Limit.String())
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO claim_types (tenant_id, code, name, claim_group, limit_amount, limit_period, limit_note, proof,
+				bill_required, manager_step, tax_treatment, active, sort_order, source) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, true, $12, $13)`,
+				b.TenantID, t.Code, t.Name, string(t.Group), limit, string(t.Period), t.LimitNote, t.Proof, t.BillRequired, t.ManagerStep,
+				string(t.Tax), i+1, s.Source.Ref); err != nil {
+				return err
+			}
+			added++
+		}
+		if out, err = typesAnswer(ctx, tx); err != nil {
+			return err
+		}
+		if added == 0 {
+			return nil
+		}
+		return audit(ctx, tx, b, "claim_type.suggested_added", "claim_types", "")
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.AddSuggestedClaimTypes200JSONResponse{Body: out}, nil
+}
+
+// ---- Claims ----
+
+const claimSelect = `SELECT c.id, c.number, t.id, t.code, t.name, c.claim_group, c.expense_date, c.amount::text, c.purpose,
+	p.id, p.name, c.bill_kept, c.status, u.display_name, c.submitted_at, c.manager_decided_at, c.verified_at, c.rejected_at,
+	c.reject_reason, c.withdrawn_at, e.id, e.employee_code, ` + personName + `, c.approval_request_id
+	FROM reimbursement_claims c
+	JOIN claim_types t ON t.tenant_id = c.tenant_id AND t.id = c.claim_type_id
+	JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
+	LEFT JOIN projects p ON p.tenant_id = c.tenant_id AND p.id = c.project_id
+	LEFT JOIN users u ON u.tenant_id = c.tenant_id AND u.id = c.approver_user_id `
+
+const personName = `concat_ws(' ', coalesce(nullif(e.preferred_name, ''), e.first_name), e.last_name)`
+
+type claimRow struct {
+	claim    api.Claim
+	employee api.RunPeople
+	request  *openapi_types.UUID
+}
+
+func scanClaims(rows pgx.Rows) ([]claimRow, error) {
+	defer rows.Close()
+	out := []claimRow{}
+	for rows.Next() {
+		var r claimRow
+		c := &r.claim
+		var group, status string
+		var projectID *openapi_types.UUID
+		var projectName *string
+		if err := rows.Scan(&c.Id, &c.Number, &c.Type.Id, &c.Type.Code, &c.Type.Name, &group, &c.ExpenseDate.Time, &c.Value, &c.Purpose,
+			&projectID, &projectName, &c.BillKept, &status, &c.Approver, &c.SubmittedAt, &c.ManagerDecidedAt, &c.VerifiedAt, &c.RejectedAt,
+			&c.RejectReason, &c.WithdrawnAt, &r.employee.Id, &r.employee.Code, &r.employee.Name, &r.request); err != nil {
+			return nil, err
+		}
+		c.Type.Group, c.Status = api.ClaimGroup(group), api.ClaimStatus(status)
+		if projectID != nil && projectName != nil {
+			c.Project = &struct {
+				Id   openapi_types.UUID `json:"id"`
+				Name string             `json:"name"`
+			}{Id: *projectID, Name: *projectName}
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func readClaim(ctx context.Context, tx db.Tx, id openapi_types.UUID) (claimRow, error) {
+	rows, err := tx.Query(ctx, claimSelect+`WHERE c.id = $1`, id)
+	if err != nil {
+		return claimRow{}, err
+	}
+	list, err := scanClaims(rows)
+	if err != nil {
+		return claimRow{}, err
+	}
+	if len(list) == 0 {
+		return claimRow{}, module.NotFound()
+	}
+	return list[0], nil
+}
+
+// used is what the employee has claimed of a type in the tax year starting on from (not
+// rejected or withdrawn).
+func used(ctx context.Context, tx db.Tx, employee, typeID openapi_types.UUID, from time.Time) (statutory.Paise, error) {
+	var s string
+	if err := tx.QueryRow(ctx, `SELECT coalesce(sum(amount), 0)::text FROM reimbursement_claims
+		WHERE employee_id = $1 AND claim_type_id = $2 AND expense_date >= $3 AND expense_date < $3::date + interval '1 year'
+		  AND status NOT IN ('rejected', 'withdrawn')`, employee, typeID, from).Scan(&s); err != nil {
+		return 0, err
+	}
+	return paise(s)
+}
+
+func (h *Handlers) GetMyReimbursements(ctx context.Context, _ api.GetMyReimbursementsRequestObject) (api.GetMyReimbursementsResponseObject, error) {
+	out := api.MyReimbursements{Claims: []api.Claim{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		start := claimplan.TaxYearStart(today)
+		out.TaxYear.Start, out.TaxYear.End = openapi_types.Date{Time: start}, openapi_types.Date{Time: start.AddDate(1, 0, -1)}
+		if err := tx.QueryRow(ctx, `SELECT u.display_name FROM users u WHERE u.id = app.leave_approver($1)`, me).Scan(&out.Approver); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		types, err := readTypes(ctx, tx, true)
+		if err != nil {
+			return err
+		}
+		for _, t := range types {
+			pt, err := planType(t)
+			if err != nil {
+				return err
+			}
+			u, err := used(ctx, tx, me, t.Id, start)
+			if err != nil {
+				return err
+			}
+			item := add(&out.Types)
+			item.Type, item.Used = t, u.String()
+			if y := pt.YearLimit(); y != nil {
+				item.YearLimit, item.Left = module.Ptr(y.String()), module.Ptr(max(0, *y-u).String())
+			}
+		}
+		rows, err := tx.Query(ctx, claimSelect+`WHERE c.employee_id = $1 ORDER BY c.submitted_at DESC, c.number DESC`, me)
+		if err != nil {
+			return err
+		}
+		list, err := scanClaims(rows)
+		if err != nil {
+			return err
+		}
+		var claimed, waiting, verified statutory.Paise
+		for _, r := range list {
+			out.Claims = append(out.Claims, r.claim)
+			if r.claim.ExpenseDate.Time.Before(start) {
+				continue
+			}
+			v, err := paise(r.claim.Value)
+			if err != nil {
+				return err
+			}
+			switch r.claim.Status {
+			case api.ClaimStatusSubmitted, api.ClaimStatusApproved:
+				waiting += v
+				out.Totals.WaitingClaims++
+			case api.ClaimStatusVerified:
+				verified += v
+				out.Totals.VerifiedClaims++
+			default:
+				continue
+			}
+			claimed += v
+			out.Totals.Claims++
+		}
+		out.Totals.Claimed, out.Totals.Waiting, out.Totals.Verified = claimed.String(), waiting.String(), verified.String()
+		return nil
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetMyReimbursements200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyReimbursementRequestObject) (api.SubmitMyReimbursementResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reimbursements: no body")
+	}
+	in := *req.Body
+	var out api.Claim
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		// One claim at a time per person, so the limit check holds.
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('reimbursement-claim:' || $1::text, 0))`, me); err != nil {
+			return err
+		}
+		t, err := scanType(tx.QueryRow(ctx, `SELECT `+typeCols+` FROM claim_types t WHERE t.id = $1 AND t.active`, in.TypeId))
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.Invalid("/typeId", "unknown", "Choose an active claim type.")
+		}
+		if err != nil {
+			return err
+		}
+		pt, err := planType(t)
+		if err != nil {
+			return err
+		}
+		day := in.ExpenseDate.Time
+		if day.After(today) || day.Before(claimplan.TaxYearStart(today).AddDate(-1, 0, 0)) {
+			return module.Invalid("/expenseDate", "range", "The expense date cannot be in the future or before last tax year.")
+		}
+		purpose := strings.TrimSpace(in.Purpose)
+		if n := len([]rune(purpose)); n < 3 || n > 300 {
+			return module.Invalid("/purpose", "length", "Say what it was for, in 3 to 300 characters.")
+		}
+		value, err := paise(in.Value)
+		if err != nil {
+			return module.Invalid("/value", "format", "Enter an amount in rupees.")
+		}
+		u, err := used(ctx, tx, me, t.Id, claimplan.TaxYearStart(day))
+		if err != nil {
+			return err
+		}
+		var over *claimplan.OverLimit
+		switch err := claimplan.Check(pt, value, u, in.BillKept); {
+		case errors.Is(err, claimplan.ErrAmount):
+			return module.Invalid("/value", "range", "Enter an amount more than zero and at most ₹10,00,000.")
+		case errors.Is(err, claimplan.ErrBill):
+			return module.Invalid("/billKept", "bill_required", t.Name+" needs a bill.")
+		case errors.As(err, &over):
+			return module.Invalid("/value", "over_limit", fmt.Sprintf("Only ₹%s of your %s limit is left this year.", over.Left, t.Name))
+		case err != nil:
+			return err
+		}
+		if in.ProjectId != nil {
+			var member bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM project_assignments a WHERE a.employee_id = $1 AND a.project_id = $2)`,
+				me, *in.ProjectId).Scan(&member); err != nil {
+				return err
+			}
+			if !member {
+				return module.Invalid("/projectId", "not_assigned", "Choose a project you are assigned to.")
+			}
+		}
+		var id openapi_types.UUID
+		if err := tx.QueryRow(ctx, `SELECT uuidv7()`).Scan(&id); err != nil {
+			return err
+		}
+		var request *openapi_types.UUID
+		if t.ManagerStep {
+			var approver *openapi_types.UUID
+			if err := tx.QueryRow(ctx, `SELECT app.leave_approver($1)`, me).Scan(&approver); err != nil {
+				return err
+			}
+			// Without an approver the claim goes straight to payroll (IMP-111 default 4).
+			if approver != nil && approver.String() != b.UserID {
+				var apr openapi_types.UUID
+				if err := tx.QueryRow(ctx, `INSERT INTO approval_requests (tenant_id, request_type, subject_id, requested_by_user_id)
+					VALUES ($1, $2, $3, $4) RETURNING id`, b.TenantID, RequestType, id, b.UserID).Scan(&apr); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id) VALUES ($1, $2, 1, $3)`,
+					b.TenantID, apr, *approver); err != nil {
+					return err
+				}
+				request = &apr
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO reimbursement_claims (id, tenant_id, employee_id, claim_type_id, expense_date, amount, purpose,
+			project_id, bill_kept, approval_request_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+			id, b.TenantID, me, t.Id, day, value.String(), purpose, in.ProjectId, in.BillKept, request); err != nil {
+			return err
+		}
+		r, err := readClaim(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out = r.claim
+		return audit(ctx, tx, b, "reimbursement.submitted", "reimbursement_claim", id.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.SubmitMyReimbursement201JSONResponse{Body: out, Headers: api.SubmitMyReimbursement201ResponseHeaders{
+		ETag: module.Ptr(fmt.Sprintf(`"%s"`, out.Id)), Location: module.Location("/me/reimbursements")}}, nil
+}
+
+func (h *Handlers) WithdrawMyReimbursement(ctx context.Context, req api.WithdrawMyReimbursementRequestObject) (api.WithdrawMyReimbursementResponseObject, error) {
+	var out api.Claim
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		// Lock the claim, then its approval rows, in the order a decision takes them.
+		var status string
+		var request *openapi_types.UUID
+		err = tx.QueryRow(ctx, `SELECT status, approval_request_id FROM reimbursement_claims WHERE id = $1 AND employee_id = $2 FOR NO KEY UPDATE`,
+			req.ClaimId, me).Scan(&status, &request)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		if status != "submitted" && status != "approved" {
+			return module.Conflict("not_pending", "Only a claim payroll has not verified can be withdrawn.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = 'withdrawn' WHERE id = $1`, req.ClaimId); err != nil {
+			return err
+		}
+		if request != nil {
+			if _, err := tx.Exec(ctx, `UPDATE approval_requests SET status = 'cancelled', decided_at = now() WHERE id = $1 AND status = 'pending'`, *request); err != nil {
+				return err
+			}
+		}
+		r, err := readClaim(ctx, tx, req.ClaimId)
+		if err != nil {
+			return err
+		}
+		out = r.claim
+		return audit(ctx, tx, b, "reimbursement.withdrawn", "reimbursement_claim", req.ClaimId.String())
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.WithdrawMyReimbursement200JSONResponse{Body: out}, nil
+}
+
+// ---- The manager step (the approvals inbox decides it) ----
+
+// Lock locks the claim behind an approval request, before the decision takes its approval rows.
+func Lock(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID) error {
+	_, err := tx.Exec(ctx, `SELECT 1 FROM reimbursement_claims WHERE approval_request_id = $1 FOR NO KEY UPDATE`, approvalRequest)
+	return err
+}
+
+// Settle records the approver's decision on the claim behind an approval request: approved
+// (on to payroll) or rejected with the approver's comment. The approvals package calls it
+// inside the decision's transaction.
+func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, approved bool, comment *string) error {
+	status := "rejected"
+	if approved {
+		status = "approved"
+		comment = nil
+	}
+	tag, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3 WHERE approval_request_id = $1 AND status = 'submitted'`,
+		approvalRequest, status, comment)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return fmt.Errorf("settle reimbursement_claims: %d submitted rows for approval request %s", tag.RowsAffected(), approvalRequest)
+	}
+	return nil
+}
+
+func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamReimbursementsRequestObject) (api.ListTeamReimbursementsResponseObject, error) {
+	out := api.TeamReimbursements{}
+	out.Claims = out.Claims[:0]
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		rows, err := tx.Query(ctx, claimSelect+`WHERE c.approver_user_id = $1 AND c.status <> 'withdrawn' ORDER BY c.submitted_at DESC, c.number DESC`, b.UserID)
+		if err != nil {
+			return err
+		}
+		list, err := scanClaims(rows)
+		if err != nil {
+			return err
+		}
+		var waiting statutory.Paise
+		for _, r := range list {
+			if r.request == nil {
+				continue
+			}
+			item := add(&out.Claims)
+			item.Employee, item.Claim = r.employee, r.claim
+			item.Approval.RequestId = *r.request
+			var step openapi_types.UUID
+			var stepStatus string
+			if err := tx.QueryRow(ctx, `SELECT id, status FROM approval_steps WHERE approval_request_id = $1 AND approver_user_id = $2 ORDER BY step_number LIMIT 1`,
+				*r.request, b.UserID).Scan(&step, &stepStatus); err != nil {
+				return err
+			}
+			item.Approval.StepId, item.Approval.Pending = step, stepStatus == "pending" && r.claim.Status == api.ClaimStatusSubmitted
+			if item.Approval.Pending {
+				v, err := paise(r.claim.Value)
+				if err != nil {
+					return err
+				}
+				waiting += v
+				out.Waiting++
+			}
+		}
+		out.WaitingTotal = waiting.String()
+		return nil
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	if out.Claims == nil {
+		out.Claims = out.Claims[:0:0]
+	}
+	return api.ListTeamReimbursements200JSONResponse{Body: out}, nil
+}
+
+// ---- Payroll ----
+
+func (h *Handlers) ListPayrollReimbursements(ctx context.Context, req api.ListPayrollReimbursementsRequestObject) (api.ListPayrollReimbursementsResponseObject, error) {
+	out := api.PayrollReimbursements{Claims: []api.PayrollClaim{}}
+	if s := req.Params.Status; s != nil && !s.Valid() {
+		pr, _, err := answer(ctx, module.Invalid("/status", "unknown", "Filter by submitted, approved, verified, rejected or withdrawn."))
+		return pr, err
+	}
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage, codeRunsManage); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, claimSelect+`WHERE ($1::text IS NULL OR c.status = $1) ORDER BY c.submitted_at DESC, c.number DESC`, req.Params.Status)
+		if err != nil {
+			return err
+		}
+		list, err := scanClaims(rows)
+		if err != nil {
+			return err
+		}
+		var toVerify, verified statutory.Paise
+		for _, r := range list {
+			out.Claims = append(out.Claims, api.PayrollClaim{Employee: r.employee, Claim: r.claim})
+			v, err := paise(r.claim.Value)
+			if err != nil {
+				return err
+			}
+			switch r.claim.Status {
+			case api.ClaimStatusApproved:
+				toVerify += v
+				out.ToVerify++
+			case api.ClaimStatusVerified:
+				verified += v
+				out.Verified++
+			}
+			if !r.claim.BillKept && (r.claim.Status == api.ClaimStatusSubmitted || r.claim.Status == api.ClaimStatusApproved || r.claim.Status == api.ClaimStatusVerified) {
+				out.MissingBills++
+			}
+		}
+		out.ToVerifyTotal, out.VerifiedTotal = toVerify.String(), verified.String()
+		return audit(ctx, tx, b, "reimbursement.list_viewed", "reimbursement_claims", "")
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListPayrollReimbursements200JSONResponse{Body: out}, nil
+}
+
+// decide is payroll's verification or rejection of an approved claim, never the caller's own.
+func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, action string, reason *string) (api.PayrollClaim, error) {
+	var out api.PayrollClaim
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSalaryManage); err != nil {
+			return err
+		}
+		var employee openapi_types.UUID
+		var cur string
+		err := tx.QueryRow(ctx, `SELECT employee_id, status FROM reimbursement_claims WHERE id = $1 FOR NO KEY UPDATE`, id).Scan(&employee, &cur)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		}
+		if err != nil {
+			return err
+		}
+		var self bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_is_employee($1)`, employee).Scan(&self); err != nil {
+			return err
+		}
+		if self {
+			return module.Refuse(httpx.Forbidden())
+		}
+		if cur != "approved" {
+			return module.Conflict("not_pending", "Only a claim waiting for payroll can be verified or rejected.")
+		}
+		if _, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3 WHERE id = $1`, id, status, reason); err != nil {
+			return err
+		}
+		r, err := readClaim(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		out = api.PayrollClaim{Employee: r.employee, Claim: r.claim}
+		return audit(ctx, tx, b, action, "reimbursement_claim", id.String())
+	})
+	return out, err
+}
+
+func (h *Handlers) VerifyPayrollReimbursement(ctx context.Context, req api.VerifyPayrollReimbursementRequestObject) (api.VerifyPayrollReimbursementResponseObject, error) {
+	out, err := h.decide(ctx, req.ClaimId, "verified", "reimbursement.verified", nil)
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.VerifyPayrollReimbursement200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) RejectPayrollReimbursement(ctx context.Context, req api.RejectPayrollReimbursementRequestObject) (api.RejectPayrollReimbursementResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("reimbursements: no body")
+	}
+	reason := strings.TrimSpace(req.Body.Reason)
+	if n := len([]rune(reason)); n < 3 || n > 300 {
+		pr, _, err := answer(ctx, module.Invalid("/reason", "length", "Give a reason, in 3 to 300 characters."))
+		return pr, err
+	}
+	out, err := h.decide(ctx, req.ClaimId, "rejected", "reimbursement.rejected", &reason)
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.RejectPayrollReimbursement200JSONResponse{Body: out}, nil
+}

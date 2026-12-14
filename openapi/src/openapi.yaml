@@ -293,6 +293,24 @@ paths:
     $ref: paths/loans.yaml#/me-gratuity
   /me/gratuity/estimate:
     $ref: paths/loans.yaml#/me-gratuity-estimate
+  /me/reimbursements:
+    $ref: paths/reimbursements.yaml#/me-reimbursements
+  /me/reimbursements/{claimId}/withdraw:
+    $ref: paths/reimbursements.yaml#/me-reimbursement-withdraw
+  /team/reimbursements:
+    $ref: paths/reimbursements.yaml#/team-reimbursements
+  /payroll/reimbursements:
+    $ref: paths/reimbursements.yaml#/payroll-reimbursements
+  /payroll/reimbursements/{claimId}/verify:
+    $ref: paths/reimbursements.yaml#/payroll-reimbursement-verify
+  /payroll/reimbursements/{claimId}/reject:
+    $ref: paths/reimbursements.yaml#/payroll-reimbursement-reject
+  /payroll/claim-types:
+    $ref: paths/reimbursements.yaml#/payroll-claim-types
+  /payroll/claim-types/{claimTypeId}:
+    $ref: paths/reimbursements.yaml#/payroll-claim-type
+  /payroll/claim-types/suggested:
+    $ref: paths/reimbursements.yaml#/payroll-claim-types-suggested
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:
@@ -698,7 +716,7 @@ x-acube-reserved-modules:
       decision: BR-LOAN-001; BR-TAX-002,
     }
   - {
-      module: Reimbursements,
+      module: "Reimbursement bills (uploads), checked business limits (per km, night or day), LTA trips and the March payout of unclaimed benefits (claims, the manager step, payroll verification and claim types are built on provisional rules, IMP-111)",
       requirements: CLM,
       decision: BR-CLM-001; BR-APR-001,
     }
