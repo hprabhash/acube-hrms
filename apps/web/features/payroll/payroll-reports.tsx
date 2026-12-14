@@ -95,15 +95,15 @@ export function PayrollReports({ api, canRuns, canSalary, today }: { api: ApiCli
 
 // ---- Shared pieces ----
 
-function Kpis({ label, children }: { label: string; children: ReactNode }) {
+export function Kpis({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <section aria-label={label} className={cn(cardClass, "grid grid-cols-2 divide-ac-border max-md:gap-y-4 md:grid-cols-4 md:divide-x")}>
+    <section aria-label={label} className={cn(cardClass, "grid grid-cols-2 divide-ac-border max-md:gap-y-4 md:grid-cols-4 md:divide-x", className)}>
       {children}
     </section>
   );
 }
 
-function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
+export function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
   return (
     <div className="grid content-start gap-1 px-5 py-4">
       <p className="text-[12px] text-ac-muted">{label}</p>

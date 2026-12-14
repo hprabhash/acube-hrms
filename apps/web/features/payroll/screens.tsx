@@ -2,6 +2,8 @@
 // Client entry points for payroll; each gets the session's CSRF token.
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
+import { MyDeclaration } from "./declaration";
+import { TaxDeclarations } from "./declarations";
 import { MyPayroll, MyPayslip } from "./payslips";
 import { PayrollReports } from "./payroll-reports";
 import { PayrollRunPage } from "./run";
@@ -33,6 +35,14 @@ export function PayrollRunScreen({
 
 export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {
   return <MyPayroll api={useApi(csrfToken)} />;
+}
+
+export function MyDeclarationScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyDeclaration api={useApi(csrfToken)} />;
+}
+
+export function TaxDeclarationsScreen({ csrfToken, ...rest }: { csrfToken: string; canChange: boolean; canWindow: boolean; selfId: string | null }) {
+  return <TaxDeclarations api={useApi(csrfToken)} {...rest} />;
 }
 
 export function MyPayslipScreen({ csrfToken, lineId, organization }: { csrfToken: string; lineId: string; organization: string }) {

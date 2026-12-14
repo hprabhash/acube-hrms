@@ -109,3 +109,48 @@ test("my payroll and a payslip", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payslip.png`, fullPage: true });
 });
+
+// Tax declarations (IMP-106): the employee's Declaration tab, its six steps and the regime
+// cards (Payslips.dc.html "decl"), and payroll's list with the sheet (Declarations.dc.html).
+test("my tax declaration", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAs(page, "e2e-employee");
+  await page.goto("/me/payroll?tab=decl");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("radio", { name: /New regime/ })).toContainText("₹26,000", { timeout: 15_000 });
+  await expect(main.getByText("Limit reached. Extra amounts won't reduce tax.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declaration.png`, fullPage: true });
+  for (const [step, check, shot] of [
+    ["Other deductions", "Interest on education loan", "other"],
+    ["House rent", "Exempt (lowest of the three)", "rent"],
+    ["Previous employer", "Not applicable.", "previous"],
+  ] as const) {
+    await main.getByRole("navigation", { name: "Declaration sections" }).getByRole("button", { name: new RegExp(step) }).click();
+    await expect(main.getByText(check, { exact: true })).toBeVisible();
+    await expectClean(page);
+    await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declaration-${shot}.png`, fullPage: true });
+  }
+});
+
+test("payroll's tax declarations", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/payroll/declarations");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("rowheader", { name: /Venkataraghavan/ })).toBeVisible({ timeout: 15_000 });
+  if (info.project.name.startsWith("desktop"))
+    await expect(page.getByRole("navigation").getByRole("link", { name: "Tax declarations" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declarations.png`, fullPage: true });
+
+  await main.getByRole("button", { name: /^Venkataraghavan.*open declaration$/ }).click();
+  const sheet = page.getByRole("dialog", { name: /Venkataraghavan/ });
+  await expect(sheet.getByText("Children's tuition fees")).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declarations-sheet.png` });
+  await sheet.getByRole("button", { name: "Change declaration" }).click();
+  await expect(sheet.getByLabel("Reason (shown in the audit log)")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-declarations-change.png` });
+});

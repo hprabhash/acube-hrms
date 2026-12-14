@@ -37,6 +37,7 @@ export type IconName =
   | "FileText"
   | "IndianRupee"
   | "Layers"
+  | "ReceiptText"
   | "Scale";
 
 export interface MenuItem {
@@ -232,6 +233,14 @@ export const MENU: MenuSection[] = [
         anyOf: ["payroll.salary.view", "payroll.salary.manage"],
       },
       {
+        id: "tax-declarations",
+        label: "Tax declarations",
+        href: "/payroll/declarations",
+        icon: "ReceiptText",
+        // Salary readers, and run managers, whose computing reads submissions (00046).
+        anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
+      },
+      {
         id: "payroll-reports",
         label: "Payroll reports",
         href: "/payroll/reports",
@@ -342,6 +351,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/me/payroll",
   "/payroll",
   "/payroll/salary",
+  "/payroll/declarations",
   "/payroll/reports",
   "/payroll/settings",
 ]);

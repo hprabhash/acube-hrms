@@ -213,3 +213,22 @@ export function runRefusal(code: string | undefined): string {
       return "";
   }
 }
+
+// ---- Tax declarations (TAX-001, TAX-003; IMP-105, IMP-106) ----
+export type TaxDeclaration = Schemas["TaxDeclaration"];
+export type TaxDeclarationValues = Schemas["TaxDeclarationValues"];
+export type TaxEstimate = Schemas["TaxEstimate"];
+const year = (taxYear?: number) => ({ params: { query: taxYear === undefined ? {} : { taxYear } } });
+export const myDeclaration = (api: ApiClient, taxYear?: number) => call<TaxDeclaration>(() => api.GET("/me/tax-declaration", year(taxYear)));
+export const saveMyDeclaration = (api: ApiClient, taxYear: number, body: TaxDeclarationValues) =>
+  call<TaxDeclaration>(() => api.PUT("/me/tax-declaration", { ...year(taxYear), body }));
+export const submitMyDeclaration = (api: ApiClient, taxYear: number) => call<TaxDeclaration>(() => api.POST("/me/tax-declaration/submit", year(taxYear)));
+export const myTaxEstimate = (api: ApiClient, taxYear: number) => call<TaxEstimate>(() => api.GET("/me/tax-declaration/estimate", year(taxYear)));
+export const listDeclarations = (api: ApiClient, taxYear?: number) =>
+  call<Schemas["TaxDeclarationList"]>(() => api.GET("/payroll/tax-declarations", year(taxYear)));
+export const getDeclaration = (api: ApiClient, employeeId: string, taxYear: number) =>
+  call<TaxDeclaration>(() => api.GET("/payroll/tax-declarations/{employeeId}", { params: { path: { employeeId }, query: { taxYear } } }));
+export const changeDeclaration = (api: ApiClient, employeeId: string, taxYear: number, body: Schemas["TaxDeclarationChange"]) =>
+  call<TaxDeclaration>(() => api.PUT("/payroll/tax-declarations/{employeeId}", { params: { path: { employeeId }, query: { taxYear } }, body }));
+export const setDeclarationWindow = (api: ApiClient, taxYear: number, body: Schemas["TaxDeclarationWindow"]) =>
+  call<Schemas["TaxDeclarationWindow"]>(() => api.PUT("/payroll/tax-declaration-windows/{taxYear}", { params: { path: { taxYear } }, body }));

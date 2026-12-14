@@ -286,4 +286,32 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await km.getByRole("region", { name: "All payslips" }).getByRole("link", { name: /^Festival bonus · / }).click({ timeout: 15_000 });
   await expect(km.getByRole("heading", { name: /^Payslip: Festival bonus · / })).toBeVisible({ timeout: 15_000 });
   await expect(km).toContainText("Gross earnings₹20,000");
+
+  // Tax declarations (TAX-001, TAX-003, IMP-106): Kavin picks the old regime, declares PPF and
+  // submits; payroll sees it submitted and changes it with a reason. The estimate is the API's.
+  await kavin.goto("/me/payroll?tab=decl");
+  await expect(km.getByRole("radio", { name: /Old regime/ })).toContainText("₹", { timeout: 15_000 });
+  await km.getByRole("radio", { name: /Old regime/ }).click();
+  await km.getByLabel("Public Provident Fund (PPF) amount").fill("50000");
+  await km.getByRole("button", { name: "Save declaration" }).click();
+  await expect(km.getByRole("status")).toContainText("Declaration saved");
+  await km.getByRole("button", { name: "Submit to payroll" }).click();
+  await expect(km.getByRole("status")).toContainText("Submitted to payroll");
+  await expect(km.getByText(/^Submitted \d+ \w+ \d{4}\./)).toBeVisible();
+
+  await pay.goto("/payroll/declarations");
+  const kavinRow = main.getByRole("row", { name: /Kavin K/ });
+  await expect(kavinRow).toContainText("Submitted", { timeout: 15_000 });
+  await expect(kavinRow).toContainText("₹50,000");
+  await main.getByRole("button", { name: /^Kavin K.*open declaration$/ }).click();
+  const sheet = pay.getByRole("dialog", { name: "Kavin K" });
+  await expect(sheet.getByText("Public Provident Fund (PPF)")).toBeVisible({ timeout: 15_000 });
+  await sheet.getByRole("button", { name: "Change declaration" }).click();
+  await sheet.getByLabel("Public Provident Fund (PPF) amount").fill("60000");
+  await sheet.getByLabel("Reason (shown in the audit log)").fill("Proof shows a larger PPF deposit");
+  await sheet.getByRole("button", { name: "Save change" }).click();
+  await expect(sheet.getByRole("status")).toContainText("Kavin K's declaration changed and submitted.");
+  await expect(sheet.getByText("Public Provident Fund (PPF)").locator("..")).toContainText("₹60,000");
+  await pay.keyboard.press("Escape");
+  await expect(kavinRow).toContainText("₹60,000");
 });

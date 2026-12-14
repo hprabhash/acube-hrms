@@ -2321,3 +2321,38 @@ The design's employee Declaration tab (09-01) and payroll's list (09-02), on the
    - **"Set window"** (payroll settings): opens, closes and proofs due.
    - **Not drawn:** proofs columns, review decisions, "Remind pending" and "Export for TDS". These wait for proofs (TAX-002) and email.
 3. **Tests first:** component tests against the fake API, then the real-API journey (an employee saves and submits; payroll sees it and changes it with a reason), then the design check at 1440, 1024 and 390 in both themes.
+
+### IMP-106 as built
+
+- **Employee tab** (`features/payroll/declaration.tsx`, `/me/payroll?tab=decl`). The page gains `TabLinks` (Payslips, Declaration). `MyDeclaration` loads the declaration, then `DeclarationForm` keeps a working copy and the estimate (`GET /me/tax-declaration/estimate`), which it reloads after each save.
+  - **Regime card.** The estimate's two taxes, the "Lower tax" chip from `lower`, and the savings note. "Save regime" sends the last saved values with the chosen regime, so unsaved amounts stay unsaved, and is disabled while the regime is unchanged.
+  - **Form 124.** The six steps, their subtexts and the design's texts. The 80C meter uses the typed amounts plus the estimate's Provident Fund (read-only, locked; "From payslips" without an estimate). The HRA aside shows the estimate's figures, which are worked from the saved declaration, and says so.
+  - **Amounts.** Whole rupees in number inputs, sent as `"N.00"`. Sums are BigInt paise; the screen only adds what was typed, and the API computes every tax figure.
+  - **Footer.** "Save declaration" and "Submit to payroll", which saves the working copy first and then submits. Outcomes are an inline `role="status"` or `role="alert"` line, since the kit has no toast. 422 `previous_employer` gets its words; 409 `window_closed` says the window is closed.
+  - **States.** Status line (Not started, Draft saved {date}, Submitted {date}). "Proofs are due by {date}" when editable with a window. Read-only (fieldset disabled, no save or submit buttons, regime radios disabled) outside the window, with "closed on {date}. Ask payroll to change yours" or "open on {date}". No salary: no estimate, form still works. No employee record: an empty state.
+- **Payroll list** (`features/payroll/declarations.tsx`, `/payroll/declarations`).
+  - **Access.** The menu entry ("Tax declarations", icon ReceiptText) and the page follow the API's read rule: `payroll.salary.view`, `payroll.salary.manage` or `payroll.runs.manage` (computing reads submissions). "Change declaration" needs `payroll.salary.manage` and is never offered on one's own row (`session.employee.id`; the API refuses anyway). "Set window" needs `payroll.settings.manage`.
+  - **Page.** Header with the tax year. Key figures: Employees, New regime, Old regime, Submitted to payroll (with draft and not-started counts), Declarations close (or "No window"). Five across from 1100px, three from 720px.
+  - **Table.** Status tabs with counts, search by name or code, and the regime filter. The row header is a button named "{name} {code}, open declaration".
+  - **Sheet.** A Radix dialog placed as a 480px right sheet: "n of N", previous and next buttons (Alt+Up/Down), Esc. The declaration is shown read-only, listing only declared amounts per section.
+  - **Change.** The same `DeclarationSection` components in a compact, one-column mode with every section stacked (no HRA aside: the estimate is the employee's own). A Tax regime select, a required reason (3 or more characters after trimming, as the API) and "Submit for payroll" checked by default. A save reloads the list.
+  - **Window.** "Set window" is a form dialog with three dates; 422 `order` and `tax_year` get their words.
+- **DRY.** `Kpis` and `Kpi` are exported from `payroll-reports.tsx` (with an optional class). The section bodies are one component, used by both screens.
+- **Design deviations, recorded.**
+  - The top row of the employee tab is one column below 1100px, not the design's 760px. With the PF card not built, the regime card was squeezed at tablet width.
+  - The list's statuses are this project's, not the design's proof states.
+  - Change and window are additions (TAX-001, TAX-003).
+- **Mock e2e fixture fix.** `e2e/mock-api.mjs` now answers a dated report (`asOf`) for the day asked. The gratuity tab's fixed 2026-12-14 stopped matching the default day on 2026-12-15 and the tab waited forever. This was a pre-existing date-dependent fixture, not a product fault.
+- **Codex review (read-only), four findings, all accepted and fixed test-first** (the new assertions failed before the fix):
+  1. **Unverified limits shown as guidance (P1).** The design's hints stated limits for 80DD, 80DDB, 80E, 80G and 80TTA, the ₹75,000 standard deduction, the ₹2,00,000 home-loan cap and the ₹1,00,000 landlord-PAN threshold. None is in the decision register for this Act, and the engine does not apply the first five (KL-104). Codex cited an official source with different 80DD limits.
+     - The four Chapter VI-A rows now say "Recorded for payroll; not yet used in the estimate or TDS".
+     - Savings interest says it is taxed in full for now.
+     - Rental income asks for the taxable amount, without a percentage.
+     - The new regime reads "Lower slab rates, few deductions".
+     - The home loan says the estimate applies payroll's yearly limit.
+     - The rent hint no longer states a threshold.
+     - These are design-text deviations, recorded here.
+  2. **"Total declared" read as everything entered.** It is now "Deductions declared" (80C, Chapter VI-A and home-loan interest, the API's `declared`); the list's column is "Deductions".
+  3. **Estimate not marked provisional.** The regime card now says "Estimates use provisional rates and limits that payroll has not yet confirmed; they are a guide, not tax advice."
+  4. **New-regime note overgeneralised.** It now says that only deductions and the HRA exemption don't reduce TDS, while other income and an earlier employer's figures still count.
+- **Found while fixing.** The 80C meter now counts an earlier employer's PF, as the estimate does.

@@ -124,7 +124,16 @@ const PAY_PEOPLE = [
   { id: id(1762), code: "ATS-000052", name: "Ravi Shankar" },
   { id: id(1763), code: "ATS-000118", name: "Nithya Raman" },
 ];
-const PAY_RUN = {
+const DZ = "0.00";
+const DECL_VALUES = {
+  regime: "old",
+  section80C: { fixedDeposit: DZ, tuition: "60000.00", nsc: DZ, nss: DZ, postOffice: DZ, infraBonds: DZ, nscInterest: DZ, lifeInsurance: "25000.00", elss: DZ, nhb: DZ, homePrincipal: DZ, ppf: "50000.00", pension80ccc: DZ },
+  otherDeductions: { d80dd: DZ, d80ddb: DZ, d80e: "40000.00", d80g: DZ },
+  rent: { monthly: "18000.00", metro: true, landlordName: "Kamala Natarajan Subramaniam" },
+  homeLoan: { interest: "160000.00", lender: "Fictional Home Finance" },
+  otherIncome: { savings: "4000.00", deposits: "12000.00", rental: DZ, other: DZ },
+  previousEmployer: { employed: false, salary: DZ, pf: DZ, pt: DZ, tds: DZ },
+};const PAY_RUN = {
   id: id(1701),
   kind: "regular",
   label: null,
@@ -1746,6 +1755,32 @@ Object.assign(LISTS, {
           : { id: id(1780 + i), effectiveFrom: "2026-04-01", annualCtc: i === 0 ? "3600000.00" : "780000.00", monthlyCtc: i === 0 ? "300000.00" : "65000.00", structure: { id: id(1770), name: "Standard salaried staff across all delivery centres" } },
     })),
   },
+  // Tax declarations (IMP-106): an old-regime draft with the 80C limit passed, the estimate,
+  // and payroll's list with every status and the long name.
+  "/api/v1/me/tax-declaration": {
+    employee: PAY_PEOPLE[0], taxYear: 2026, status: "draft", updatedAt: "2026-11-30T05:30:00Z", submittedAt: null,
+    values: DECL_VALUES, window: { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" }, editable: true,
+  },
+  "/api/v1/me/tax-declaration/estimate": {
+    taxYear: 2026, annualSalary: "1080000.00",
+    old: { taxable: "694600.00", tax: "41542.00" }, new: { taxable: "1005000.00", tax: "26000.00" }, lower: "new",
+    section80C: { declared: "135000.00", providentFund: "21600.00", used: "150000.00", limit: "150000.00" },
+    hra: { received: "216000.00", rentLessTenthOfBasic: "174000.00", shareOfBasic: "216000.00", exempt: "174000.00" },
+  },
+  "/api/v1/payroll/tax-declarations": {
+    taxYear: 2026,
+    window: { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" },
+    counts: { employees: 3, newRegime: 1, oldRegime: 1, submitted: 1, draft: 1, notStarted: 1 },
+    data: [
+      { employee: PAY_PEOPLE[0], status: "submitted", regime: "old", declared: "335000.00", updatedAt: "2026-11-29T05:30:00Z" },
+      { employee: PAY_PEOPLE[1], status: "draft", regime: "new", declared: "0.00", updatedAt: "2026-12-01T05:30:00Z" },
+      { employee: PAY_PEOPLE[2], status: "not_started", regime: null, declared: "0.00", updatedAt: null },
+    ],
+  },
+  [`/api/v1/payroll/tax-declarations/${id(1761)}`]: {
+    employee: PAY_PEOPLE[0], taxYear: 2026, status: "submitted", updatedAt: "2026-11-29T05:30:00Z", submittedAt: "2026-11-29T05:30:00Z",
+    values: DECL_VALUES, window: { opensOn: "2026-04-01", closesOn: "2027-01-31", proofsDue: "2027-02-15" }, editable: true,
+  },
   "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
       lineId: id(1740 + i),
@@ -1931,5 +1966,8 @@ createServer((req, res) => {
   const session = token && SESSIONS[token];
   if (!session) return problem(res, 401, "unauthenticated");
   res.writeHead(200, { "content-type": "application/json", etag: '"1"' });
-  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : body));
+  // A dated report answers for the day asked (the screen shows only the chosen day's report).
+  const asOf = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("asOf");
+  const dated = asOf && body && typeof body === "object" && "asOf" in body ? { ...body, asOf } : body;
+  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : dated));
 }).listen(port, "127.0.0.1");

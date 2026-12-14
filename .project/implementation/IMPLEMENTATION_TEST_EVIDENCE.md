@@ -1219,3 +1219,17 @@ The full Vitest suite and the full 44 real-API journeys were not rerun after the
 | Go | `go test -tags integration -p 2 -count=1 ./...` | 44 packages ok; payroll and contract packages again after the review fix and the enum regeneration |
 | Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 57 files, 583 tests passed; tsc clean; lint clean |
 | Review | read-only `codex exec` | 1 finding (a window could open before 1 April), fixed test-first in the database; the API's matching case was added with the fix and not run alone first |
+
+## IMP-106: tax declaration screens (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, employee tab | `vitest run features/payroll/declaration.test.tsx` | failed as intended: `./declaration` did not exist |
+| RED, payroll list | `vitest run features/payroll/declarations.test.tsx` | failed as intended: `./declarations` did not exist |
+| RED, menu | `vitest run features/shell/navigation.test.ts` | 1 failed as intended (no Tax declarations item) |
+| RED, review fixes | `vitest run features/payroll/declaration.test.tsx` | 3 failed as intended (note, "Deductions declared", previous employer's PF in the meter) |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 59 files, 599 tests passed (declaration 8, declarations 8); tsc clean; lint clean |
+| Design check (mock) | `playwright test payroll-pages.spec -g declaration` (1440, 834, 390; light and dark) | 12 passed; axe and viewport-edge checks clean; screenshots in `evidence/payroll/*-declaration*.png` |
+| Mock e2e, payroll and shell | `playwright test payroll-pages.spec shell.spec` | the gratuity tab hung on a stale fixture date (fixed in the mock); 6 shell cases timed out tearing down under load, then `shell.spec` alone passed 36 of 36 and payroll reports 6 of 6 |
+| Real API | `playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (desktop, mobile): Kavin saves and submits; payroll sees ₹50,000 submitted and changes it to ₹60,000 with a reason |
+| Review | read-only `codex exec` | 4 findings (unverified limits in hints, "Total declared", provisional estimate, new-regime note), all fixed test-first |

@@ -5,7 +5,7 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** the IMP-105 commit (tax declarations API and database); check with `git log --oneline -5`.
+- **HEAD:** the IMP-106 commit (tax declaration screens); check with `git log --oneline -5`.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume
@@ -33,10 +33,13 @@ The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with eve
 
 ## 4. Next actions, in order
 
-1. **Tax declaration screens, IMP-106** (spec: IMPLEMENTATION_DECISIONS IMP-106; design extract `DESIGN_SPEC_TAX_DECLARATIONS.md`). The API is IMP-105: `/me/tax-declaration` (GET, PUT, `/submit`, `/estimate`), `/payroll/tax-declarations` (list, GET and PUT with a reason), `/payroll/tax-declaration-windows/{taxYear}`. Build test-first: client functions in `features/payroll/payroll-client.ts`, component tests against the fake API, then the `/me/payroll` tabs with the Declaration tab, then `/payroll/declarations` with its sheet, the menu entry, the mock server, the real-API journey and the design check. Then IMP-107: the declarations tab in Payroll reports, and demo declarations in `seedDemoPayroll`.
+1. **Declarations report tab and demo declarations, IMP-107** (write the IMP-107 spec in IMPLEMENTATION_DECISIONS first).
+   - **Report tab.** A "Tax declarations" tab on `/payroll/reports` for salary readers: one row per employee for the tax year, with regime, status, 80C (declared and with PF), Chapter VI-A, rent, home-loan interest, other income and the previous employer, plus key figures and a CSV export. Read through a new audited `GET /payroll/reports/tax-declarations`, following IMP-102's report pattern: contract first, then the integration test RED, then the handler and the audit action migration.
+   - **Demo declarations.** In `seedDemoPayroll`, through the API with fictional figures: some submitted (old and new regime), a draft and some not started, and a window for 2026-27.
+   - **Already built (IMP-106).** The screens are `features/payroll/declaration.tsx` (employee) and `declarations.tsx` (payroll).
 2. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, document uploads (then tax proofs), shifts and absence rules, the 503 and offline pages, the performance review and the final handover reports.
 
-Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women), IMP-098 (unlocking an approved run), IMP-099 (PT exemptions by age and class, Gujarat and West Bengal, statutory sources updated from the research), IMP-100 (payslip PDF), IMP-101 (stale-run warning), IMP-102 (payroll reports page), IMP-103 (gratuity liability), the BR-GRT-001 defaults (second research pass, official sources) and IMP-104 (payroll demo data). The statutory research of 2026-12-14 found no women's slab outside Maharashtra in primary sources. The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
+Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women), IMP-098 (unlocking an approved run), IMP-099 (PT exemptions by age and class, Gujarat and West Bengal, statutory sources updated from the research), IMP-100 (payslip PDF), IMP-101 (stale-run warning), IMP-102 (payroll reports page), IMP-103 (gratuity liability), the BR-GRT-001 defaults (second research pass, official sources), IMP-104 (payroll demo data), IMP-105 (tax declarations API and database) and IMP-106 (tax declaration screens). The statutory research of 2026-12-14 found no women's slab outside Maharashtra in primary sources. The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
 
 ## 5. Open owner decisions
 
