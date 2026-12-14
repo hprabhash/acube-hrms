@@ -2195,3 +2195,22 @@ The design's Payroll reports page has a Gratuity liability tab. The statutory ba
   3. *The As of field is uncontrolled* (medium). **Fixed test-first.** The field is controlled and follows the company's today until someone picks a day; a Vitest case re-rendering with a new today failed first.
   4. *The default day reads `tenants` without the tenant* (low). **Fixed.** The query now selects `WHERE id = $1` with the request's tenant. RLS already limited it to one row; this makes the guarantee local.
   Gates after the fixes: payroll Go packages (integration) ok; payroll-reports Vitest 9 passed; tsc and lint clean.
+
+## IMP-104: Payroll demo data (PAY-001 to PAY-010, demo)
+
+The local demo (`pnpm demo`, `apitest.SeedDemo`) has every module's data except payroll, so payroll pages open empty for manual acceptance testing. This unit gives the demo company coherent, fictional payroll, made through the API so that every figure comes from the engine (no hand-written results).
+
+1. **Who.** Asha A (the demo's administrator) runs payroll: settings, salaries and runs (`payroll.settings.manage`, `payroll.salary.manage`, `payroll.runs.view`, `payroll.runs.manage`). Lakshmi Sundaram (ATS-000108, Accountant) gets a sign-in with `payroll.runs.view` and `payroll.runs.approve`, as the maker-checker approver.
+2. **Settings.** Pay day 30, calendar days, PF and ESI on, professional tax `TN-CHENNAI` (the head office), labour welfare fund `TN`, new regime by default. All are the engine's provisional defaults; nothing is claimed compliant.
+3. **Components and structure.** Basic (wages), House rent allowance and Special allowance (excluded), as the tests use; the structure "Standard": Basic 40% of CTC, HRA 50% of Basic, Special the balance.
+4. **Salaries.** All thirteen demo people get an illustrative annual CTC (from Rs 2,16,000 for the intern, ESI-covered, to Rs 30,00,000), in force from 1 April 2026 or their joining date if later. Each gets a fictional primary bank account (IFSC `DEMO0000001`, which no bank uses) sealed as the API seals one, and a fictional PAN sealed the same way, except Nithya Raman (ATS-000111), whose missing PAN shows the no-PAN flag.
+5. **Runs.** October and November 2026 are computed by Asha, approved by Lakshmi and marked paid, so payslips, the register, reports and year to date have two months. December 2026 is computed and waits for approval: Lakshmi's inbox has work and the page shows a draft month.
+6. **Tests.** `TestSeedDemoPayroll` (written first, RED): three runs (December computed, November and October paid); Asha sees two payslips; Lakshmi can approve December; the November department costs add up to the run's totals; the gratuity report lists every demo person; Nithya's line is flagged for no PAN. `TestSeedDemo` keeps passing.
+7. **Records.** `docs/development/DEMO_DATA.md` and `LOCAL_DEMO.md` gain the payroll section and Lakshmi's sign-in; the demo banner in `scripts/demo.mjs` names her.
+**As built (2026-12-15)**
+
+- `apps/api/internal/apitest/seed_payroll.go`, `seedDemoPayroll`, called at the end of `SeedDemo`. Everything after the bank accounts and PANs goes through the API, as Asha, Priya and Lakshmi.
+- **Change to item 1.** Asha cannot record her own salary (the API refuses it, as it should), so Priya Venkatesh, the HR manager, gets `payroll.salary.manage` and records Asha's. Lakshmi approves runs that include her own pay, as the payroll person does in the tests; the maker-checker rule is about who computed the run.
+- **DRY.** The bank-account and PAN sealing moved into `Env.sealAccount` and `Env.sealPAN`, which the browser seed's Kavin and Nila now use too. An account's seal is bound to its row id, so the helper returns the id the row must use.
+- **Tests.** `TestSeedDemoPayroll` failed first (403: Asha had no payroll access) and now passes with `TestSeedDemo`. December's approval by Lakshmi works, and Nithya's line carries the no-PAN flag without blocking approval.
+- **Docs.** The `LOCAL_DEMO.md` Payroll section and the demo banner's Lakshmi line.- **Codex review (read-only, 2026-12-15).** One finding: the December no-PAN check counted one `no_pan` and looked for Nithya's code separately, so it could pass with the flag on someone else. **Fixed:** the test now decodes the thirteen lines and requires the flag on Nithya's line and on no other. Codex found no sealing mismatch with the API, no risk to the browser seed, no real-looking personal or bank data, and no sign-in-limit risk.

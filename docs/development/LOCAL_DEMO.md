@@ -85,6 +85,13 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
 - **Team leave** (Priya Venkatesh, a line manager; Team): her direct reports away today, and their approved or pending leave in the next 60 days (IMP-073).
 - **People overview** (Asha; People): headcount, joiners and leavers this month, attrition over 12 months, today's attendance rate, departments, this month's leave, who is on approved leave today, her inbox by kind and branch statistics, for all branches or one (IMP-072).
 - **Reports** (provisional rules, IMP-070): Reports (Asha; Insights). Headcount today by branch and department; Joiners and leavers this year with attrition; Leave, Attendance and Timesheet hours for a period. Change the branch, department or dates; Export CSV downloads the table.
+- **Payroll** (provisional statutory defaults, IMP-104; nothing here is a compliance claim, and every amount is fictional):
+  - Payroll runs (Asha; Payroll): October and November 2026 are paid; December is computed and waits for approval. Open a run for its lines, register, variance, statutory dues and bank advice. Nithya Raman, the intern, has no PAN and is flagged.
+  - Approve December as Lakshmi Sundaram (`lakshmi.sundaram@acubetech.example`, the demo password), the accountant: maker-checker means Asha, who computed it, cannot.
+  - Payroll setup (Asha): settings (Chennai professional tax, Tamil Nadu labour welfare fund, PF and ESI on), the Basic, HRA and Special allowance components and the Standard structure; salaries on each person's profile (Asha's own salary was recorded by Priya: nobody records their own).
+  - Payslips (Asha, Priya, Lakshmi, Arjun, Meena or Farhan): October and November, with Download PDF.
+  - Payroll reports (Asha): the salary register, cost by department, salary structure, year to date and gratuity liability (provisional, not an actuarial valuation).
+  - Bank accounts use the IFSC `DEMO0000001`, which no bank uses; the account numbers and PANs are made up.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
 

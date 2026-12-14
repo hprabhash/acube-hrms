@@ -1195,3 +1195,13 @@ The full Vitest suite and the full 44 real-API journeys were not rerun after the
 | Review | read-only `codex exec` | 4 findings: inactive components rejected (payroll pays them too); month-end service, the uncontrolled As of field and the unbound tenant read fixed (IMPLEMENTATION_DECISIONS IMP-103) |
 | RED, review fixes | `go test ./internal/payroll/statutory/`; `vitest payroll-reports.test.tsx` | failed as intended: `CompletedService` undefined; As of stayed on the old today |
 | After the review | payroll Go packages (integration); `vitest run`; `tsc`; lint; `pnpm build`; real-API payroll; mock reports (`E2E_PORT=3157`, port 3100 being another project's server) | ok; 57 files, 583 tests passed; clean; clean; built; 2 passed; 6 passed |
+
+## IMP-104: payroll demo data (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED | `go test -tags integration -run TestSeedDemoPayroll ./internal/serve/` | failed as intended: 403, Asha had no payroll access |
+| Demo seed | `go test -tags integration -run TestSeedDemo ./internal/serve/` | ok (`TestSeedDemo` and `TestSeedDemoPayroll`, again after the review fix) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 44 packages ok |
+| Browser, real API | `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed (the browser seed's sealing now goes through the shared helpers) |
+| Review | read-only `codex exec` | 1 finding (a weak test assertion), fixed |

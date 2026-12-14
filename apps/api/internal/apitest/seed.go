@@ -52,6 +52,7 @@ func SeedDemo(e *Env) {
 	seedDemoAttendance(e)
 	seedDemoTimesheets(e)
 	seedDemoAssets(e)
+	seedDemoPayroll(e)
 }
 
 // seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),
@@ -432,18 +433,11 @@ func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 	kavin := e.User(tenant, at("kavin"), "Kavin K")
 	e.GrantRoleKey(kavin, "employee")
 	// A fictional account number, sealed as the API seals one, so the bank advice can open it.
-	account := uuid.Must(uuid.NewV7()).String()
-	sealed, err := e.Fields.Seal([]byte("acube-bank-account-v1\x00"+tenant+"\x00"+account), []byte("50100012344321"))
-	if err != nil {
-		e.T.Fatal(err)
-	}
+	account, sealed := e.sealAccount(tenant, "50100012344321")
 	// A fictional PAN for Kavin, sealed as the API seals one (IMP-096); Nila has none, so the run
 	// shows the no-PAN exception.
 	kavinEmp := uuid.Must(uuid.NewV7()).String()
-	pan, err := e.Fields.Seal([]byte("acube-pan-v1\x00"+tenant+"\x00"+kavinEmp), []byte("AAAPK1234K"))
-	if err != nil {
-		e.T.Fatal(err)
-	}
+	pan := e.sealPAN(tenant, kavinEmp, "AAAPK1234K")
 	e.Exec(`WITH x AS (INSERT INTO employees (id, tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
 	  VALUES ($10::uuid, $1, $2, $3, 'Kavin', 'K', $4, '2026-01-05', 'active') RETURNING id),
 	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
@@ -454,11 +448,7 @@ func seedBrowserPayroll(e *Env, tenant, adminEmail, fixture, code string) {
 	e.Exec(`INSERT INTO employee_tax_ids (tenant_id, employee_id, pan_ciphertext, pan_last5) VALUES ($1, $2, $3, '1234K')`, tenant, kavinEmp, pan)
 	// Nila, with no sign-in: her salary is held in the run, then released after approval and
 	// paid in the bank advice's second batch (IMP-090).
-	nilaAccount := uuid.Must(uuid.NewV7()).String()
-	nilaSealed, err := e.Fields.Seal([]byte("acube-bank-account-v1\x00"+tenant+"\x00"+nilaAccount), []byte("50100098761234"))
-	if err != nil {
-		e.T.Fatal(err)
-	}
+	nilaAccount, nilaSealed := e.sealAccount(tenant, "50100098761234")
 	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, employee_code, first_name, last_name, joining_date, status)
 	  VALUES ($1, $2, 'Nila', 'K', '2026-01-05', 'active') RETURNING id),
 	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)

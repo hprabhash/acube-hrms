@@ -43,5 +43,5 @@ No compliance claim is made without evidence.
 | 16 | Loans and advances | S17 | Planned |
 | 17 | Reimbursements, exits and final settlement | S18, S19 | Planned (scope as specified) |
 | 18 | Reports and dashboards | S14, S21 | S14 implemented on provisional rules: headcount, joiners and leavers, leave, attendance and timesheet hours with CSV export; payroll and other reports wait (IMP-070, KL-96); the HR people overview (03-01) built from the reports (IMP-072, KL-98) |
-| 19 | Full demo data set, clean-install check, manual testing guide | — | Planned |
+| 19 | Full demo data set, clean-install check, manual testing guide | — | In progress: payroll demo data done (IMP-104) |
 | 20 | Final audit and owner handoff | AUD | Planned |

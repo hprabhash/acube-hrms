@@ -188,6 +188,7 @@ process.stdout.write(`
  Sign in as either user, with the password  ${PASSWORD}
    Asha A   asha@tenant-a.example  or  ATS-000001   (Tenant A Pvt Ltd)
    Bala B   bala@tenant-b.example                    (Tenant B Pvt Ltd)
+   Lakshmi  lakshmi.sundaram@acubetech.example       (approves payroll)
 
  Password reset links are printed here, marked ">>> [demo email]".
  Data is temporary and synthetic. Press Ctrl+C to stop.

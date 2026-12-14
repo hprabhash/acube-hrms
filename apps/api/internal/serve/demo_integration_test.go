@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -161,6 +162,63 @@ func TestSeedDemo(t *testing.T) {
 	}
 	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/asset-requests", s, nil), 200, "requests"); strings.Count(got, `"kind"`) != 4 {
 		t.Fatal(got)
+	}
+}
+
+// IMP-104: the demo company's payroll, made through the API. October and November 2026 are
+// paid, December waits for Lakshmi's approval; every demo person has a salary, and Nithya,
+// with no PAN, is flagged.
+func TestSeedDemoPayroll(t *testing.T) {
+	e := apitest.New(t)
+	apitest.SeedDemo(e)
+	asha := e.SignIn("asha@tenant-a.example")
+	type run struct{ ID, Period, Status string }
+	runs := apitest.JSON[struct{ Data []run }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs", asha, nil), 200).Data
+	got := []string{}
+	byPeriod := map[string]string{}
+	for _, r := range runs {
+		got = append(got, r.Period+":"+r.Status)
+		byPeriod[r.Period] = r.ID
+	}
+	if strings.Join(got, ",") != "2026-12:computed,2026-11:disbursed,2026-10:disbursed" {
+		t.Fatalf("runs: %v", got)
+	}
+	type totals struct {
+		Employees int
+		Gross     string
+	}
+	nov := apitest.JSON[struct{ Totals totals }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-11"], asha, nil), 200)
+	if nov.Totals.Employees != 13 {
+		t.Fatalf("November: %+v", nov.Totals)
+	}
+	cost := apitest.JSON[struct{ Totals struct{ Gross string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/reports/department-cost?period=2026-11", asha, nil), 200)
+	if cost.Totals.Gross != nov.Totals.Gross {
+		t.Fatalf("department costs %s, run %s", cost.Totals.Gross, nov.Totals.Gross)
+	}
+	if slips := apitest.JSON[struct{ Data []struct{ Period string } }](t, e.Do(http.MethodGet, "/api/v1/me/payslips", asha, nil), 200).Data; len(slips) != 2 {
+		t.Fatalf("Asha's payslips: %+v", slips)
+	}
+	// Only Nithya's line is flagged for no PAN (Codex review: tie the flag to her row).
+	type line struct {
+		Employee struct{ Code string }
+		Flags    []string
+	}
+	lines := apitest.JSON[struct{ Data []line }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines", asha, nil), 200).Data
+	if len(lines) != 13 {
+		t.Fatalf("December lines: %d", len(lines))
+	}
+	for _, l := range lines {
+		if flagged := slices.Contains(l.Flags, "no_pan"); flagged != (l.Employee.Code == "ATS-000111") {
+			t.Errorf("%s: flags %v", l.Employee.Code, l.Flags)
+		}
+	}
+	if g := apitest.JSON[struct{ Rows []struct{ Payable string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/reports/gratuity?asOf=2026-12-14", asha, nil), 200); len(g.Rows) != 13 {
+		t.Fatalf("gratuity rows: %d", len(g.Rows))
+	}
+	lakshmi := e.SignIn("lakshmi.sundaram@acubetech.example")
+	dec := apitest.JSON[run](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/approve", lakshmi, nil), 200)
+	if dec.Status != "approved" {
+		t.Fatalf("December: %+v", dec)
 	}
 }
 
