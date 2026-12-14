@@ -2098,3 +2098,35 @@ The design's payslip page has "Download PDF", with the toast "Payslip_<month>.pd
 5. Not built: PDFs for payroll staff of any employee's line, bulk PDFs, email delivery, and the PAN password.
 
 **Review (IMP-100).** Codex read-only review of the uncommitted change on 2026-12-14 (access control, tenant isolation, PDF syntax and escaping, data in the PDF, headers, frontend blob handling and accessibility): no concrete findings. It noted that the endpoint reuses the own-employee and paid-run lookup, the PAN is masked in the query, and the file name is sanitised before it reaches `Content-Disposition`.
+
+
+## IMP-101: Warning when payroll inputs change after computing (PAY-005)
+
+A computed run is a snapshot. Its own inputs (one-time pay, loss of pay entered by hand, holds) already return it to draft. Unpaid leave, arrears paid elsewhere and an earlier run's unlock are checked at approval (IMP-093, IMP-095, IMP-098). Everything else a computation reads can change unseen, and KL-101 records that a monthly run computed before a same-month off-cycle run was approved gives no warning.
+
+**Specification**
+
+1. **Fingerprints at compute.** Migration 00043 adds `payroll_runs.input_marks` (a JSON object) and the SECURITY DEFINER function `app.payroll_input_marks(run)`. The function gives a SHA-256 per input category of what the computation reads. Computing a run takes it before reading any input and stores it with the lines. The categories:
+   - `people`: who is in the run (a monthly run: everyone employed in the month; an off-cycle run: the people with one-time pay) and their joining, exit and birth dates and gender.
+   - `salaries`: their revisions in force by the month's end, and the revisions' lines with the salary components they use.
+   - `leave`: approved unpaid leave in the month.
+   - `bank`: who has a primary bank account.
+   - `tax_ids`: the PAN's last five characters and status, and the PT exemption class.
+   - `earlier_pay`: which runs of the tax year are approved or paid (what the tax projection reads).
+   - `settings`: the payroll settings used.
+
+   Arrears have no category of their own: a back-dated revision changes `salaries`, and arrears paid elsewhere change `earlier_pay` (and keep their own check at approval).
+2. **Who may ask.** The function answers only to a bound user with a payroll-runs permission (view, manage or approve) over the whole company, for a run of the caller's company; anyone else gets NULL. It answers fingerprints, never values. It is a definer so the answer does not depend on who asks: a viewer or approver cannot read salaries, bank accounts or PANs, but is told that they changed.
+3. **Compared on reading.** The run detail answers `inputsChanged`, the categories whose fingerprint differs from the function's answer now. It is answered for a computed run only and is empty otherwise, including for runs computed before 00043, which have no fingerprints. Nothing is written.
+4. **Warning.** The run page's Review banner on a computed run with changes reads "Inputs changed since this run was computed. Changed: salaries, bank accounts. Compute again before approving." The header's "Compute again" button does it. Approval is disabled with the reason.
+5. **Approval refuses.** A run whose inputs changed gets 409 `inputs_changed`, after the existing leave, arrears and unlock checks. This is stricter than a warning alone: approving pay on outdated inputs is what the warning exists to prevent, and leave and arrears already refuse the same way (default; recorded in BUSINESS_RULE_DECISIONS).
+6. **Design.** The design has no stale-run state, so the warning reuses the Review banner's warning tone (IMP-074 conflict log: none).
+
+**Design change during the unit.** The first build regathered the inputs in the API and hashed them there. The integration test showed that a payroll viewer cannot read the payroll settings (the request was refused with `no_settings`) nor salaries, so the answer depended on who asked. The fingerprints moved into the definer function above, and the API-side gathering was removed.
+
+**Review (IMP-101).** Codex read-only review on 2026-12-14. Three findings, each assessed:
+1. *High: an input changing during a computation could be fingerprinted as used.* Fixed: the fingerprints are taken before any input is read, so such a change shows as changed. No race test; this follows from statement order under READ COMMITTED.
+2. *High: a change committing between approval's check and its update escapes the refusal.* Accepted and recorded in KL-101. Closing it needs a lock taken by every input write (salaries, bank, PAN, settings, employees). Unpaid leave already has one (IMP-095), and the others are rarely written during an approval. Recorded for the owner, not fixed.
+3. *Medium: any salary component change gave a false "salaries changed".* Fixed: only the components used by the people's salary lines are fingerprinted; the API test adds an unused component and expects no change.
+
+The review found the definer function's tenant and permission checks present, and no fingerprint disclosure: the API returns category names only.

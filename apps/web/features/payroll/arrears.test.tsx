@@ -16,7 +16,7 @@ const totals = { employees: 2, gross: "250000.00", deductions: "10000.00", net: 
 const runOf = (over: Record<string, unknown> = {}) => ({
   id: "r1", kind: "regular", label: null, period: "2026-11", payDate: "2026-11-30", status: "computed", computedAt: "2026-11-27T08:00:00Z",
   computedBy: "Payroll", youComputed: false, approvedAt: null, approvedBy: null, disbursedAt: null, disbursedBy: null, totals,
-  problems: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 }, statutory: [], ...over,
+  problems: [], inputsChanged: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0 }, statutory: [], ...over,
 });
 const owed = [
   {

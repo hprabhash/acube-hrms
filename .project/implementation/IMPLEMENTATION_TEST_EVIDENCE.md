@@ -1143,3 +1143,18 @@ P09 review fixes (CX-P09-3):
 | Review | Codex read-only | no findings |
 
 The full set of 44 real-API journeys was not rerun for IMP-100: only the payroll journey touches the change. It last passed in full for IMP-099 the same day.
+
+## IMP-101: stale-run warning (2026-12-14)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, database | `db/scripts/test.sh` with 00043 held back | failed as intended: `71_payroll_run_input_marks.sql` (column missing) |
+| RED, UI | `vitest payroll.test.tsx -t IMP-101` | failed as intended ("Inputs changed since this run was computed" not found) |
+| RED, API | `go test -tags integration -run TestInputsChangedSinceCompute` against the first, API-side design | failed: a viewer's read refused with `no_settings`, so the design moved to a definer function |
+| Database | `db/scripts/test.sh`; `go-test-template.sh`; data dictionary `--check` | ALL DATABASE TESTS PASSED; template at version 43; dictionary current; catalogue fingerprint 285 |
+| Contract | `bundle.sh`; `go generate`; `check.sh` | ALL CONTRACT CHECKS PASSED |
+| Go | `go test -tags integration -p 2 ./...` before the review fixes; `go test -tags integration ./internal/payroll/...` after them | 44 packages ok; 4 packages ok |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 56 files, 574 tests passed; clean; clean (eight run-detail fixtures and the mock API gained `inputsChanged: []`) |
+| Browser, real API | `pnpm build`; `E2E_SKIP_BUILD=1 playwright test -c playwright.real-api.config.ts payroll.spec` | 2 passed |
+| Browser, mock | `playwright test e2e/payroll-pages.spec.ts --workers=1` | 18 passed |
+| Review | Codex read-only | 3 findings: 2 fixed, 1 accepted (KL-101); see IMPLEMENTATION_DECISIONS |

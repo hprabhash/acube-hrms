@@ -511,12 +511,20 @@ PayrollRunDetail:
   allOf:
     - $ref: "#/PayrollRun"
     - type: object
-      required: [problems, counts, statutory]
+      required: [problems, inputsChanged, counts, statutory]
       properties:
         problems:
           type: array
           items:
             $ref: "#/RunProblem"
+        inputsChanged:
+          type: array
+          description: >-
+            On a computed run, the inputs that changed since it was computed (IMP-101); approval is
+            refused until it is computed again. Empty in any other state, and for a run computed
+            before input fingerprints were kept.
+          items:
+            $ref: "#/PayrollInputCategory"
         counts:
           type: object
           required: [lop, joiners, leavers, held, noSalary, variable, noPan]
@@ -1130,3 +1138,11 @@ PayrollEmployeeList:
       items:
         $ref: "#/PayrollEmployee"
       description: Every employee of the company, by name.
+PayrollInputCategory:
+  type: string
+  description: >-
+    An input a computation reads (IMP-101): the people in the run and their dates and gender, salary
+    revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay
+    already approved this tax year, and the payroll settings.
+  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, settings]
+  x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputSettings]

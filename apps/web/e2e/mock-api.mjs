@@ -1550,6 +1550,7 @@ Object.assign(LISTS, {
   [`/api/v1/payroll/runs/${id(1701)}`]: {
     ...PAY_RUN,
     problems: [{ employee: PAY_PEOPLE[1], problem: "no_bank" }],
+    inputsChanged: [],
     counts: { lop: 1, joiners: 1, leavers: 0, held: 1, noSalary: 0, variable: 1, noPan: 1 },
     statutory: [
       { code: "EPF", dueBy: "2026-12-15", employees: 3, employeeShare: "5400.00", employerShare: "5400.00", total: "10800.00" },
@@ -1571,6 +1572,7 @@ Object.assign(LISTS, {
     disbursedAt: "2026-10-31T06:00:00Z",
     disbursedBy: "Pooja Payroll",
     problems: [],
+    inputsChanged: [],
     counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 },
     statutory: [],
   },

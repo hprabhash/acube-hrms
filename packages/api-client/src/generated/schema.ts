@@ -2283,7 +2283,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve a payroll run
-         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor when approved unpaid leave in the month has changed since (409 leave_changed): compute it again (IMP-093, IMP-095).
+         * @description Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
          */
         readonly post: operations["approvePayrollRun"];
         readonly delete?: never;
@@ -4635,6 +4635,11 @@ export type components = {
             /** @description Every employee of the company, by name. */
             readonly data: readonly components["schemas"]["PayrollEmployee"][];
         };
+        /**
+         * @description An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, and the payroll settings.
+         * @enum {string}
+         */
+        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "settings";
         /** @description The salary register of an approved or paid run (PAY-010, IMP-087). Lines are every employee in the run, so their totals are the run's totals; employees with no salary, who were left out of the run, are not listed. */
         readonly PayrollRegister: {
             /** @description By branch, then employee code. */
@@ -4692,6 +4697,8 @@ export type components = {
                 /** @description One-time pay entries. */
                 readonly variable: number;
             };
+            /** @description On a computed run, the inputs that changed since it was computed (IMP-101); approval is refused until it is computed again. Empty in any other state, and for a run computed before input fingerprints were kept. */
+            readonly inputsChanged: readonly components["schemas"]["PayrollInputCategory"][];
             readonly problems: readonly components["schemas"]["RunProblem"][];
             readonly statutory: readonly components["schemas"]["StatutoryDue"][];
         };
@@ -12566,6 +12573,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -12660,6 +12668,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -12753,6 +12762,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -12902,6 +12912,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -12996,6 +13007,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -13862,6 +13874,7 @@ export interface operations {
                      *         "youRequested": true
                      *       },
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -13957,6 +13970,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -14060,6 +14074,7 @@ export interface operations {
                      *       },
                      *       "unlock": null,
                      *       "problems": [],
+                     *       "inputsChanged": [],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,

@@ -16,7 +16,7 @@ const runOf = (status: string) => ({
   id: "r1", period: "2026-11", payDate: "2026-11-30", status, computedAt: status === "draft" ? null : "2026-11-27T08:00:00Z",
   computedBy: status === "draft" ? null : "Payroll", youComputed: false, approvedAt: null, approvedBy: null, disbursedAt: null, disbursedBy: null,
   totals: { employees: 3, gross: "250000.00", deductions: "10000.00", net: "240000.00", employerContributions: "5000.00", held: 0, heldNet: "0.00", released: 0, releasedNet: "0.00" },
-  problems: [], counts: { lop: 1, joiners: 1, leavers: 0, held: 0, noSalary: 0, variable: 0 }, statutory: [],
+  problems: [], inputsChanged: [], counts: { lop: 1, joiners: 1, leavers: 0, held: 0, noSalary: 0, variable: 0 }, statutory: [],
 });
 const compared = {
   period: "2026-11",

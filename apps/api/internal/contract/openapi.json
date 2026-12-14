@@ -11345,6 +11345,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -11474,6 +11475,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -12781,6 +12783,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -12859,7 +12862,7 @@
      "Payroll"
     ],
     "summary": "Approve a payroll run",
-    "description": "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor when approved unpaid leave in the month has changed since (409 leave_changed): compute it again (IMP-093, IMP-095).",
+    "description": "Approves and locks the month. The run must be computed (409 not_computed) with no problem left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when another run has paid some of its arrears since it was computed (409 arrears_changed), nor when approved unpaid leave in the month has changed since (409 leave_changed), nor when an earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other input it read has changed since (409 inputs_changed; the run's inputsChanged lists them): compute it again (IMP-093, IMP-095, IMP-098, IMP-101).",
     "security": [
      {
       "session": [],
@@ -12916,6 +12919,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -13070,6 +13074,7 @@
           "youRequested": true
          },
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -13208,6 +13213,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -13356,6 +13362,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -13494,6 +13501,7 @@
          },
          "unlock": null,
          "problems": [],
+         "inputsChanged": [],
          "counts": {
           "lop": 0,
           "joiners": 0,
@@ -23965,6 +23973,28 @@
      }
     }
    },
+   "PayrollInputCategory": {
+    "type": "string",
+    "description": "An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, and the payroll settings.",
+    "enum": [
+     "people",
+     "salaries",
+     "leave",
+     "bank",
+     "tax_ids",
+     "earlier_pay",
+     "settings"
+    ],
+    "x-enum-varnames": [
+     "InputPeople",
+     "InputSalaries",
+     "InputLeave",
+     "InputBank",
+     "InputTaxIds",
+     "InputEarlierPay",
+     "InputSettings"
+    ]
+   },
    "StatutoryDue": {
     "type": "object",
     "required": [
@@ -24017,6 +24047,7 @@
       "type": "object",
       "required": [
        "problems",
+       "inputsChanged",
        "counts",
        "statutory"
       ],
@@ -24025,6 +24056,13 @@
         "type": "array",
         "items": {
          "$ref": "#/components/schemas/RunProblem"
+        }
+       },
+       "inputsChanged": {
+        "type": "array",
+        "description": "On a computed run, the inputs that changed since it was computed (IMP-101); approval is refused until it is computed again. Empty in any other state, and for a run computed before input fingerprints were kept.",
+        "items": {
+         "$ref": "#/components/schemas/PayrollInputCategory"
         }
        },
        "counts": {

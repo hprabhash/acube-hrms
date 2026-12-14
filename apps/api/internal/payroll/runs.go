@@ -118,6 +118,14 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
 		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
 		Totals: r.Totals, Unlock: r.Unlock, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
+		InputsChanged: []api.PayrollInputCategory{},
+	}
+	changed, err := inputsChangedSince(ctx, tx, r.Id)
+	if err != nil {
+		return d, err
+	}
+	for _, c := range changed {
+		d.InputsChanged = append(d.InputsChanged, api.PayrollInputCategory(c))
 	}
 	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+`, l.error FROM payroll_run_lines l
 		JOIN employees e ON e.tenant_id = l.tenant_id AND e.id = l.employee_id
@@ -938,6 +946,9 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		} else if changed {
 			return module.Conflict("earlier_run_unlocked", "An earlier payroll run of this tax year was unlocked since this run was computed. Compute it again, then approve.")
 		}
+		if len(d.InputsChanged) > 0 {
+			return module.Conflict("inputs_changed", "Inputs changed since this run was computed. Compute it again, then approve.")
+		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_runs SET status = 'approved' WHERE id = $1`, req.RunId); err != nil {
 			return err
 		}
@@ -1025,8 +1036,14 @@ func paise(s string) (statutory.Paise, error) {
 
 func tenths(t int64) string { return fmt.Sprintf("%d.%d", t/10, t%10) }
 
-// compute replaces the run's lines with a fresh computation.
+// compute replaces the run's lines with a fresh computation and keeps its inputs' fingerprints
+// (IMP-101). They are taken before any input is read: under READ COMMITTED a change committing
+// meanwhile then shows as changed, never as already counted.
 func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time) error {
+	var marks []byte
+	if err := tx.QueryRow(ctx, `SELECT app.payroll_input_marks($1)`, run).Scan(&marks); err != nil {
+		return err
+	}
 	kind, err := runKind(ctx, tx, run)
 	if err != nil {
 		return err
@@ -1036,9 +1053,15 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 		return err
 	}
 	if kind == string(api.OffCycle) {
-		return computeOffCycle(ctx, tx, b, run, period, s)
+		err = computeOffCycle(ctx, tx, b, run, period, s)
+	} else {
+		err = computeRegular(ctx, tx, b, run, period, s)
 	}
-	return computeRegular(ctx, tx, b, run, period, s)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `UPDATE payroll_runs SET input_marks = $2 WHERE id = $1`, run, marks)
+	return err
 }
 
 // loadSettings reads the company's payroll settings for a computation.

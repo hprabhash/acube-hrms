@@ -819,6 +819,39 @@ func (e PayrollEmployeeStatus) Valid() bool {
 	}
 }
 
+// Defines values for PayrollInputCategory.
+const (
+	InputBank       PayrollInputCategory = "bank"
+	InputEarlierPay PayrollInputCategory = "earlier_pay"
+	InputLeave      PayrollInputCategory = "leave"
+	InputPeople     PayrollInputCategory = "people"
+	InputSalaries   PayrollInputCategory = "salaries"
+	InputSettings   PayrollInputCategory = "settings"
+	InputTaxIds     PayrollInputCategory = "tax_ids"
+)
+
+// Valid indicates whether the value is a known member of the PayrollInputCategory enum.
+func (e PayrollInputCategory) Valid() bool {
+	switch e {
+	case InputBank:
+		return true
+	case InputEarlierPay:
+		return true
+	case InputLeave:
+		return true
+	case InputPeople:
+		return true
+	case InputSalaries:
+		return true
+	case InputSettings:
+		return true
+	case InputTaxIds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PayrollRunKind.
 const (
 	OffCycle PayrollRunKind = "off_cycle"
@@ -3102,6 +3135,9 @@ type PayrollEmployeeList struct {
 	Data []PayrollEmployee `json:"data"`
 }
 
+// PayrollInputCategory An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, and the payroll settings.
+type PayrollInputCategory string
+
 // PayrollRegister The salary register of an approved or paid run (PAY-010, IMP-087). Lines are every employee in the run, so their totals are the run's totals; employees with no salary, who were left out of the run, are not listed.
 type PayrollRegister struct {
 	// Lines By branch, then employee code.
@@ -3181,6 +3217,9 @@ type PayrollRunDetail struct {
 	DisbursedAt *time.Time         `json:"disbursedAt"`
 	DisbursedBy *string            `json:"disbursedBy"`
 	Id          openapi_types.UUID `json:"id"`
+
+	// InputsChanged On a computed run, the inputs that changed since it was computed (IMP-101); approval is refused until it is computed again. Empty in any other state, and for a run computed before input fingerprints were kept.
+	InputsChanged []PayrollInputCategory `json:"inputsChanged"`
 
 	// Kind regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
 	Kind PayrollRunKind `json:"kind"`

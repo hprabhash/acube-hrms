@@ -210,3 +210,10 @@
 - RED first: `platform/pdf/pdf_test.go` and `payroll/payslip_pdf_test.go` (written before the writer and layout); `TestPayrollRunLifecycle` failed on 404 for the PDF route; the UI test "downloads the payslip as a PDF" failed against the committed page.
 - GREEN: the PDF writer, the payslip layout, the contract path, `GetMyPayslipPdf` sharing `readMyPayslip` with the JSON payslip, the Download PDF button with `saveFile`, and a download step in the real-API payroll journey.
 - Records: KNOWN_LIMITATIONS KL-101, matrix PAY-008, changelog.
+
+## 2026-12-14: stale-run warning (IMP-101)
+
+- Specified in IMPLEMENTATION_DECISIONS (IMP-101); business-rule row for refusing approval after inputs change.
+- RED first: the UI test (warning not found), `db/tests/71` (column missing, run without 00043), and the API test (the field missing; then, against the first API-side design, a viewer's read refused with `no_settings`, which moved the fingerprints into a definer function).
+- GREEN: migration 00043 (`input_marks`, `app.payroll_input_marks`), compute stores the fingerprints, the run detail's `inputsChanged`, refusal `inputs_changed`, the Review banner warning and approval block. Run-detail fixtures in eight web test files and the mock API gained the now-required `inputsChanged: []`.
+- Records: KNOWN_LIMITATIONS KL-101, matrix PAY-005, changelog, catalogue fingerprint 285.

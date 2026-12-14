@@ -546,6 +546,7 @@ _run: &run
 _runDetail: &runDetail
   <<: *run
   problems: []
+  inputsChanged: []
   counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 }
   statutory:
     - { code: EPF, employees: 1, employeeShare: "3000.00", employerShare: "3125.00", total: "6125.00", dueBy: "2026-12-15" }
@@ -1006,8 +1007,10 @@ run-approve:
       Approves and locks the month. The run must be computed (409 not_computed) with no problem
       left (409 run_problems). Not by whoever last computed it (403 maker_checker). Not when
       another run has paid some of its arrears since it was computed (409 arrears_changed), nor
-      when approved unpaid leave in the month has changed since (409 leave_changed): compute it
-      again (IMP-093, IMP-095).
+      when approved unpaid leave in the month has changed since (409 leave_changed), nor when an
+      earlier run of the tax year was unlocked since (409 earlier_run_unlocked), nor when any other
+      input it read has changed since (409 inputs_changed; the run's inputsChanged lists them):
+      compute it again (IMP-093, IMP-095, IMP-098, IMP-101).
     security: *unsafe
     x-acube-authorization: *runsApprove
     x-acube-rate-limit: standard-write

@@ -5,7 +5,7 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** the IMP-100 commit (payslip PDF); check with `git log --oneline -5`.
+- **HEAD:** the IMP-101 commit (stale-run warning); check with `git log --oneline -5`.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume
@@ -33,11 +33,10 @@ The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with eve
 
 ## 4. Next actions, in order
 
-1. **Stale-run warning (IMP-101, next):** specified as IMP-101 in IMPLEMENTATION_DECISIONS: split each computation into gathering and computing, keep SHA-256 fingerprints per input category in `payroll_runs.input_marks` at compute, answer `inputsChanged` on the run detail by regathering, show the warning in the run's Review banner, block approval (`approveBlock`) and refuse it with 409 `inputs_changed`. The UI test is written (RED).
-2. **PAY-010 reports:** salary structures, year to date, tax declarations summary, gratuity liability.
-3. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
+1. **PAY-010 reports (next):** salary structures, year to date, tax declarations summary, gratuity liability.
+2. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
 
-Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women), IMP-098 (unlocking an approved run), IMP-099 (PT exemptions by age and class, Gujarat and West Bengal, statutory sources updated from the research), IMP-100 (payslip PDF). The statutory research of 2026-12-14 found no women's slab outside Maharashtra in primary sources. The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
+Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women), IMP-098 (unlocking an approved run), IMP-099 (PT exemptions by age and class, Gujarat and West Bengal, statutory sources updated from the research), IMP-100 (payslip PDF), IMP-101 (stale-run warning). The statutory research of 2026-12-14 found no women's slab outside Maharashtra in primary sources. The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
 
 ## 5. Open owner decisions
 

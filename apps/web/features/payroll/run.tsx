@@ -274,7 +274,9 @@ export function PayrollRunPage({
         ? "You computed this run, so someone else must approve it."
         : run.problems.length
           ? "Fix the problems under Review, then compute again."
-          : null;
+          : run.inputsChanged.length
+            ? "Inputs changed since this run was computed. Compute it again, then approve."
+            : null;
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
@@ -659,6 +661,17 @@ function Totals({ run }: { run: PayrollRunDetail }) {
   );
 }
 
+/** What each input category is called in the stale-run warning (IMP-101). */
+const INPUT_NAMES: Record<PayrollRunDetail["inputsChanged"][number], string> = {
+  people: "people in the run",
+  salaries: "salaries",
+  leave: "unpaid leave",
+  bank: "bank accounts",
+  tax_ids: "PAN or professional-tax exemptions",
+  earlier_pay: "pay already approved this tax year",
+  settings: "payroll settings",
+};
+
 const TONES: Record<ReviewCheck["tone"], string> = {
   error: "bg-ac-error-soft text-ac-error",
   warning: "bg-ac-warning-soft text-ac-warning",
@@ -677,7 +690,9 @@ function Review({ run, checks, onEmployees }: { run: PayrollRunDetail; checks: R
             : ["Not computed yet", "Add this month's changes, then compute.", "warning"]
           : run.problems.length
             ? [`${run.problems.length} ${run.problems.length === 1 ? "problem" : "problems"} to fix before you can approve`, "Fix the employee's record or hold their salary, then compute again.", "error"]
-            : ["Ready for approval", "Someone other than the person who computed it approves the run.", "success"];
+            : run.inputsChanged.length
+              ? ["Inputs changed since this run was computed", `Changed: ${run.inputsChanged.map((c) => INPUT_NAMES[c]).join(", ")}. Compute again before approving.`, "warning"]
+              : ["Ready for approval", "Someone other than the person who computed it approves the run.", "success"];
   return (
     <div className="grid gap-4">
       <div

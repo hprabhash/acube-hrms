@@ -87,7 +87,7 @@ describe("the run page's journal button", () => {
   const page = (status: string, reply: [number, unknown?]) => {
     const { api, calls } = routedApi((c) => {
       if (c.url === "/payroll/runs/r1" && c.method === "GET")
-        return [200, { ...run, status, problems: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 1, noSalary: 0, variable: 1 }, statutory: [] }];
+        return [200, { ...run, status, problems: [], inputsChanged: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 1, noSalary: 0, variable: 1 }, statutory: [] }];
       if (c.url === "/payroll/runs/r1/lines") return [200, { data: [] }];
       if (c.url === "/payroll/runs/r1/register") return reply;
       return [404];

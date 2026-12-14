@@ -26,7 +26,7 @@ const runOf = (status: string, totals: Record<string, unknown> = {}) => ({
   id: "r1", period: "2026-11", payDate: "2026-11-30", status, computedAt: "2026-11-27T08:00:00Z", computedBy: "Payroll", youComputed: false,
   approvedAt: status === "computed" ? null : "2026-11-28T09:00:00Z", approvedBy: status === "computed" ? null : "Checker", disbursedAt: null, disbursedBy: null,
   totals: { employees: 4, gross: "200000.00", deductions: "10000.00", net: "190000.00", employerContributions: "5000.00", held: 2, heldNet: "50000.00", released: 0, releasedNet: "0.00", ...totals },
-  problems: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 2, noSalary: 0, variable: 0 }, statutory: [],
+  problems: [], inputsChanged: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 2, noSalary: 0, variable: 0 }, statutory: [],
 });
 const holds = (nilaRelease: unknown = null) => ({
   variable: [],

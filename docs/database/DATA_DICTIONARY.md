@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00042
+- **Schema version:** migration 00043
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 81 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 284 functions of schema `app`.
+- **Contents:** 81 tables in 10 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 285 functions of schema `app`.
 
 ## Conventions
 
@@ -2515,26 +2515,27 @@ A company's payroll for one month (IMP-079); locked once approved.
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` INSERT (id, kind, label, pay_date, period, tenant_id), UPDATE (pay_date, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (id, kind, label, pay_date, period, tenant_id), UPDATE (input_marks, pay_date, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column         | Type                       | Null | Default                 | Description                                                             |
-| -------------- | -------------------------- | ---- | ----------------------- | ----------------------------------------------------------------------- |
-| `id`           | `uuid`                     | no   | `uuidv7()`              |                                                                         |
-| `tenant_id`    | `uuid`                     | no   |                         |                                                                         |
-| `period`       | `date`                     | no   |                         |                                                                         |
-| `pay_date`     | `date`                     | no   |                         |                                                                         |
-| `status`       | `text`                     | no   | `'draft'::text`         |                                                                         |
-| `computed_at`  | `timestamp with time zone` | yes  |                         |                                                                         |
-| `computed_by`  | `uuid`                     | yes  |                         |                                                                         |
-| `approved_at`  | `timestamp with time zone` | yes  |                         |                                                                         |
-| `approved_by`  | `uuid`                     | yes  |                         |                                                                         |
-| `disbursed_at` | `timestamp with time zone` | yes  |                         |                                                                         |
-| `disbursed_by` | `uuid`                     | yes  |                         |                                                                         |
-| `created_by`   | `uuid`                     | yes  | `app.current_user_id()` |                                                                         |
-| `created_at`   | `timestamp with time zone` | no   | `now()`                 |                                                                         |
-| `updated_at`   | `timestamp with time zone` | no   | `now()`                 |                                                                         |
-| `kind`         | `text`                     | no   | `'regular'::text`       | regular: the month's run; off_cycle: one-time pay outside it (IMP-092). |
-| `label`        | `text`                     | yes  |                         |                                                                         |
+| Column         | Type                       | Null | Default                 | Description                                                                               |
+| -------------- | -------------------------- | ---- | ----------------------- | ----------------------------------------------------------------------------------------- |
+| `id`           | `uuid`                     | no   | `uuidv7()`              |                                                                                           |
+| `tenant_id`    | `uuid`                     | no   |                         |                                                                                           |
+| `period`       | `date`                     | no   |                         |                                                                                           |
+| `pay_date`     | `date`                     | no   |                         |                                                                                           |
+| `status`       | `text`                     | no   | `'draft'::text`         |                                                                                           |
+| `computed_at`  | `timestamp with time zone` | yes  |                         |                                                                                           |
+| `computed_by`  | `uuid`                     | yes  |                         |                                                                                           |
+| `approved_at`  | `timestamp with time zone` | yes  |                         |                                                                                           |
+| `approved_by`  | `uuid`                     | yes  |                         |                                                                                           |
+| `disbursed_at` | `timestamp with time zone` | yes  |                         |                                                                                           |
+| `disbursed_by` | `uuid`                     | yes  |                         |                                                                                           |
+| `created_by`   | `uuid`                     | yes  | `app.current_user_id()` |                                                                                           |
+| `created_at`   | `timestamp with time zone` | no   | `now()`                 |                                                                                           |
+| `updated_at`   | `timestamp with time zone` | no   | `now()`                 |                                                                                           |
+| `kind`         | `text`                     | no   | `'regular'::text`       | regular: the month's run; off_cycle: one-time pay outside it (IMP-092).                   |
+| `label`        | `text`                     | yes  |                         |                                                                                           |
+| `input_marks`  | `jsonb`                    | yes  |                         | SHA-256 per input category of what the last computation read (IMP-101); fingerprints only |
 
 Constraints and indexes:
 
@@ -2548,6 +2549,7 @@ Constraints and indexes:
 - Check `payroll_runs_check1`: `CHECK (((status = 'draft'::text) OR ((computed_at IS NOT NULL) AND (computed_by IS NOT NULL))))`
 - Check `payroll_runs_check2`: `CHECK (((status = ANY (ARRAY['approved'::text, 'disbursed'::text])) = ((approved_at IS NOT NULL) AND (approved_by IS NOT NULL))))`
 - Check `payroll_runs_check3`: `CHECK (((status = 'disbursed'::text) = ((disbursed_at IS NOT NULL) AND (disbursed_by IS NOT NULL))))`
+- Check `payroll_runs_input_marks_check`: `CHECK (((input_marks IS NULL) OR (jsonb_typeof(input_marks) = 'object'::text)))`
 - Check `payroll_runs_kind_check`: `CHECK ((kind = ANY (ARRAY['regular'::text, 'off_cycle'::text])))`
 - Check `payroll_runs_label_check`: `CHECK ((((kind = 'regular'::text) AND (label IS NULL)) OR ((kind = 'off_cycle'::text) AND (label IS NOT NULL) AND ((length(btrim(label)) >= 3) AND (length(btrim(label)) <= 80)))))`
 - Check `payroll_runs_maker_checker`: `CHECK (((approved_by IS NULL) OR (approved_by <> computed_by)))`
@@ -3680,6 +3682,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `payroll_employee_pans(p_employees uuid[])`                                                                                                                                                                                                                                                      | `TABLE(employee_id uuid, pan_last5 text, operative boolean)`                                                                                                                                                                        | definer  | acube_app, acube_owner      |             |
 | `payroll_employee_pt_classes(p_employees uuid[])`                                                                                                                                                                                                                                                | `TABLE(employee_id uuid, class text)`                                                                                                                                                                                               | definer  | acube_app, acube_owner      |             |
 | `payroll_employees_with_bank(p_employees uuid[])`                                                                                                                                                                                                                                                | `SETOF uuid`                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |             |
+| `payroll_input_marks(p_run uuid)`                                                                                                                                                                                                                                                                | `jsonb`                                                                                                                                                                                                                             | definer  | acube_app, acube_owner      |             |
 | `payroll_lifecycle_lock(p_tenant uuid)`                                                                                                                                                                                                                                                          | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
 | `payroll_lifecycle_statement_lock()`                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_line_salaries_whole()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |

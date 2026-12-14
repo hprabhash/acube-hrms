@@ -45,6 +45,7 @@ const counts = { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable:
 const detail = (over: Record<string, unknown> = {}) => ({
   ...runRow(),
   problems: [],
+  inputsChanged: [],
   counts,
   statutory: [
     { code: "EPF", dueBy: "2026-12-15", employees: 2, employeeShare: "3600.00", employerShare: "3600.00", total: "7200.00" },
@@ -152,6 +153,30 @@ describe("PayrollRunPage", () => {
     render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
     expect((await screen.findByRole("button", { name: /Approve and lock/ }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("You computed this run, so someone else must approve it.")).toBeTruthy();
+  });
+
+  it("warns when inputs changed after computing, and keeps approval until computed again (IMP-101)", async () => {
+    let inputsChanged = ["salaries", "bank", "earlier_pay"];
+    const { api: client, calls } = api((c) => {
+      if (c.url === "/payroll/runs/r1/compute") inputsChanged = [];
+      return c.url === "/payroll/runs/r1" && c.method === "GET"
+        ? [200, detail({ inputsChanged })]
+        : c.url === "/payroll/runs/r1/compute"
+          ? [200, detail()]
+          : undefined;
+    });
+    const { container } = render(<PayrollRunPage api={client} runId="r1" canManage canApprove />);
+    expect(await screen.findByText("Inputs changed since this run was computed")).toBeTruthy();
+    expect(screen.getByText("Changed: salaries, bank accounts, pay already approved this tax year. Compute again before approving.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Approve and lock/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Inputs changed since this run was computed. Compute it again, then approve.")).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Compute again" }));
+    expect(calls.some((c) => c.url === "/payroll/runs/r1/compute" && c.method === "POST")).toBe(true);
+    expect(await screen.findByText("Ready for approval")).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Approve and lock/ }) as HTMLButtonElement).disabled).toBe(false);
+    expect(runRefusal("inputs_changed")).toBe("Salaries, bank accounts, tax IDs or other inputs changed after the run was computed. Compute it again, then approve.");
   });
 
   it("approves after confirmation, then offers marking it paid", async () => {

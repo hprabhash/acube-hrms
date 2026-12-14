@@ -25,7 +25,7 @@ const runOf = (status: string, unlock: Unlock) => ({
   approvedAt: status === "draft" ? null : "2026-11-28T09:00:00Z", approvedBy: status === "draft" ? null : "Checker",
   disbursedAt: status === "disbursed" ? "2026-11-30T09:00:00Z" : null, disbursedBy: status === "disbursed" ? "Payroll" : null,
   totals: { employees: 2, gross: "200000.00", deductions: "10000.00", net: "190000.00", employerContributions: "5000.00", held: 0, heldNet: "0.00", released: 0, releasedNet: "0.00" },
-  unlock, problems: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 }, statutory: [],
+  unlock, problems: [], inputsChanged: [], counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 }, statutory: [],
 });
 
 function page({

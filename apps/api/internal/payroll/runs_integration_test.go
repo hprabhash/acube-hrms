@@ -27,8 +27,9 @@ type runDetail struct {
 		Employee runPeople
 		Problem  string
 	}
-	Counts    struct{ Lop, Held, Variable, NoSalary, NoPan int }
-	Statutory []struct {
+	InputsChanged []string
+	Counts        struct{ Lop, Held, Variable, NoSalary, NoPan int }
+	Statutory     []struct {
 		Code, EmployeeShare, Total string
 		DueBy                      *string
 	}
