@@ -25,18 +25,20 @@ From PowerShell, Git Bash by full path: `& "C:\Program Files\Git\bin\bash.exe" -
 | Go | `go test -tags integration -p 2 ./...` in `apps/api` (the whole suite, not one package) |
 | Web | in `apps/web`: `npx vitest run`, `npx tsc --noEmit -p .`, `npm run lint` |
 | Mock e2e | `npx playwright test e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts --workers=1` (or the module's specs) |
-| Real API | `npx playwright test -c playwright.real-api.config.ts` (44 journeys) |
+| Real API | `pnpm build` once, then with `E2E_SKIP_BUILD=1` run the spec files in three batches (`access activity assets attendance auth`; `employees invitation leave organisation payroll`; `projects reports security timesheets`) with `npx playwright test -c playwright.real-api.config.ts <files>`: 16 + 18 + 10 = 44 journeys. A single full run can be stopped for low memory |
+| Data dictionary | after a migration: `bash db/scripts/generate-data-dictionary.sh` (then `--check`); generator tests `python -m unittest discover -s db/scripts -p "test_*.py"` |
 | Review | `Get-Content prompt.txt -Raw \| codex exec -s read-only -C <repo> -` (independent); otherwise a labelled Claude self-review |
 
 The catalogue fingerprint in `db/tests/10_platform_catalog.sql` changes with every new `app` function. Do not drop `acube_test_go_*` databases.
 
 ## 4. Next actions, in order
 
-1. **Unlocking an approved run** (with audit and maker-checker), **payslip PDF**, **stale-run warning** (inputs changed since compute).
-2. **PAY-010 reports:** salary structures, year to date, tax declarations summary, gratuity liability.
-3. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
+1. **Statutory research check** of PAN (s.206AA and its successor in the Income-tax Act, 2025) and professional tax (Maharashtra, Gujarat, Tamil Nadu, Karnataka, West Bengal and other states), primary sources only; record verified versus provisional in `PAYROLL_STATUTORY_SOURCES.md`.
+2. **Unlocking an approved run** (with audit and maker-checker), **payslip PDF**, **stale-run warning** (inputs changed since compute).
+3. **PAY-010 reports:** salary structures, year to date, tax declarations summary, gratuity liability.
+4. Then the remaining modules (plan rows 15 to 20 in `PRODUCT_COMPLETION_PLAN.md`): tax declarations, loans and advances, reimbursements, exits and final settlement (blocked on HR-011), onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in and email delivery, the payroll demo seed, the 503 and offline pages, the performance review and the final handover reports.
 
-Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women; Gujarat and Tamil Nadu still need a primary-source check for a women's slab). `db/scripts/generate-data-dictionary.sh` fails on the current catalogue (`data_dictionary.py` cannot split a row), so `docs/database/DATA_DICTIONARY.md` still describes the foundation schema; fixing the generator is a pending chore. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
+Done in this session: IMP-093 (arrears), IMP-094 (mid-month revisions), IMP-095 (loss of pay from unpaid leave), IMP-096 (PAN and TDS without one), IMP-097 (gender and professional tax for women; Gujarat and Tamil Nadu still need a primary-source check for a women's slab). The data-dictionary generator was fixed (JSON extracts; policies, triggers, grants and functions added) and the dictionary regenerated at migration 00040. Absence from attendance stays manual until BR-ATT-001 (shifts and absence rules) is decided.
 
 ## 5. Open owner decisions
 

@@ -178,6 +178,8 @@ jobs:
         run: bash db/scripts/test-db-guard-selftest.sh
       - name: Database suite (migrations up, down, up; 35 test files; races; concurrency)
         run: bash db/scripts/test.sh
+      - name: Data dictionary generator tests
+        run: python3 -m unittest discover -s db/scripts -p "test_*.py"
       - run: node db/scripts/check-queries.mjs
       - run: node db/scripts/check-audit-actions.mjs
       - run: node db/scripts/check-permission-codes.mjs

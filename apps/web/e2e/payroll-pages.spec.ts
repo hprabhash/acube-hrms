@@ -39,7 +39,7 @@ test("payroll runs and a run", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-changes.png`, fullPage: true });
   await main.getByRole("button", { name: "Add one-time pay" }).click();
-  await expect(page.getByRole("dialog", { name: "Add one-time pay" }).getByLabel("Component")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Add one-time pay" }).getByLabel("Component", { exact: true })).toBeVisible();
   await expectClean(page);
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await main.getByRole("button", { name: "Arrears 1" }).click();

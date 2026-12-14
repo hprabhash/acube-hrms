@@ -1,38 +1,74 @@
 """Builds docs/database/DATA_DICTIONARY.md from catalog extracts.
 
 Called by db/scripts/generate-data-dictionary.sh with the extract directory and
-the output path. Every table must appear in GROUPS, so a new table cannot be
-left out of the dictionary silently.
+the output path. Each extract is one JSON document (psql's json_agg), so values
+that span lines, such as CHECK expressions and comments, cannot break parsing.
+Every table must appear in GROUPS and DATA_CLASS, so a new table cannot be left
+out of the dictionary or unclassified silently. Tested by test_data_dictionary.py.
 """
 import collections
+import json
 import sys
 
 GROUPS = [
-    ("Platform", "tenants platform_users platform_sessions platform_audit_events organization_settings employee_id_sequences"),
+    ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
+     "organization_settings employee_id_sequences company_suspension_requests"),
     ("Organization", "branches departments designations holiday_calendars holidays"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
-     "trusted_devices invitations password_reset_tokens oidc_sign_in_flows roles role_permissions user_roles user_role_branches"),
-    ("People", "employees employee_positions employee_bank_accounts files employee_documents"),
+     "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
+     "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
+     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts"),
+    ("People", "employees employee_positions employee_bank_accounts employee_tax_ids files employee_documents"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections timesheet_weeks timesheet_entries"),
+    ("Leave", "leave_types leave_settings leave_requests leave_adjustments"),
+    ("Assets", "assets asset_requests asset_custody"),
+    ("Payroll", "payroll_settings salary_components salary_structures salary_structure_lines employee_salaries "
+     "employee_salary_lines payroll_runs payroll_run_lines payroll_run_line_items payroll_run_line_salaries payroll_run_lop "
+     "payroll_run_variable payroll_run_arrears payroll_run_holds payroll_hold_releases payroll_bank_advices "
+     "payroll_bank_advice_payments"),
     ("Approvals and projects", "approval_requests approval_steps clients projects project_assignments project_assignment_rates"),
     ("Notifications and audit", "notifications notification_deliveries audit_events"),
 ]
-DATA_CLASS = {
-    "employee_bank_accounts": "Sensitive", "project_assignment_rates": "Sensitive (business-confidential)", "password_credentials": "Sensitive", "mfa_totp_factors": "Sensitive",
-    "mfa_recovery_codes": "Sensitive", "platform_users": "Sensitive",
-    "employees": "Personal", "users": "Personal", "sessions": "Personal", "external_identities": "Personal",
-    "invitations": "Personal", "audit_events": "Personal", "notifications": "Personal", "platform_sessions": "Personal",
-    "platform_audit_events": "Personal", "trusted_devices": "Personal", "password_reset_tokens": "Personal",
-    "employee_positions": "Personal",
-    "files": "Personal (contents may be Sensitive)", "employee_documents": "Personal (contents may be Sensitive)",
-}
-KIND = {"u": "Unique", "f": "Foreign key", "x": "Exclusion", "c": "Check"}
+
+# Data classes of NON_FUNCTIONAL_REQUIREMENTS.md. Sensitive: credentials, secrets,
+# bank and tax identifiers, pay. Personal: about an identifiable person.
+# Internal: configuration and reference data.
+_SENSITIVE = (
+    "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
+    "employee_bank_accounts employee_tax_ids employee_salaries employee_salary_lines payroll_run_lines "
+    "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears "
+    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments"
+)
+_PERSONAL = (
+    "employees employee_positions users sessions external_identities invitations audit_events notifications "
+    "notification_deliveries platform_sessions platform_audit_events trusted_devices password_reset_tokens "
+    "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
+    "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
+    "attendance_punches attendance_corrections timesheet_weeks timesheet_entries leave_requests leave_adjustments "
+    "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches"
+)
+_INTERNAL = (
+    "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
+    "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
+    "salary_components salary_structures salary_structure_lines payroll_runs clients projects"
+)
+DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
+DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})
+DATA_CLASS.update({t: "Internal" for t in _INTERNAL.split()})
+DATA_CLASS.update({
+    "project_assignment_rates": "Sensitive (business-confidential)",
+    "files": "Personal (contents may be Sensitive)",
+    "employee_documents": "Personal (contents may be Sensitive)",
+})
+KIND = {"p": "Primary key", "u": "Unique", "f": "Foreign key", "x": "Exclusion", "c": "Check"}
+EXTRACTS = ("tables", "columns", "constraints", "indexes", "policies", "triggers", "grants", "functions")
 
 HEADER = """# Data Dictionary
 
-- **Date:** 2026-12-05
-- **Status:** For review (Prompt 04)
-- **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration; do not edit the tables by hand.
+- **Schema version:** migration {version:05d}
+- **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
+- **Contents:** {tables} tables in {groups} groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the {functions} functions of schema `app`.
 
 ## Conventions
 
@@ -45,7 +81,8 @@ HEADER = """# Data Dictionary
 | Money and hours | `numeric`; no floating-point columns (checked by `db/tests/01_schema_rules.sql`) |
 | Statuses | `text` with a `CHECK` list, so values are visible and changed only by migration |
 | Deletion | No blanket soft delete. Records that matter for history use a status; audit tables are append-only |
-| Secrets | Only hashes of tokens and passwords; bank account numbers and TOTP secrets are application-encrypted `bytea` |
+| Secrets | Only hashes of tokens and passwords; bank account numbers, PANs and TOTP secrets are application-encrypted `bytea` |
+| Writes | Many tables are written only through `SECURITY DEFINER` functions of schema `app`, which check permission, branch scope and version; their grants below show what the application role may do directly |
 
 ## Approved values
 
@@ -61,69 +98,128 @@ HEADER = """# Data Dictionary
 | --- | --- | --- |
 | Default roles for `projects.billing.view` and `projects.billing.manage` | Finance viewer reads; org admin reads and sets | Approved 2026-12-06 (BR-PRJ-001) as defaults for a new organization; each organization can change them (RBAC-003) |
 | `employees.status` | `probation`, `active`, `on_notice`, `exited` | From the design tabs (glossary); transitions are not approved rules |
-| `employees.employee_code` format (approved `ATS-000001` style) | `^[A-Z][A-Z0-9]{1,9}-[0-9]{6}$` | Approved format (BR-HR-001). Legacy codes that do not match need the open BR-HR-001 decision |
+| `employees.employee_code` format (approved `ATS-000001` style) | `^[A-Z][A-Z0-9]{{1,9}}-[0-9]{{6}}$` | Approved format (BR-HR-001). Legacy codes that do not match need the open BR-HR-001 decision |
 | `organization_settings` minimums | Positive values only | Platform minimums to be set in Prompt 06 (BR-SEC-001) |
 """
 
 
-def esc(text):
-    return text.replace("|", "\\|")
+def cell(text):
+    """Text for a table cell: pipes escaped, line breaks folded to spaces."""
+    return " ".join((text or "").split()).replace("|", "\\|")
+
+
+def code(text):
+    return "`" + cell(text) + "`" if text else ""
+
+
+def load(extract_dir):
+    data = {}
+    for name in EXTRACTS:
+        with open(f"{extract_dir}/{name}.json", encoding="utf-8") as fh:
+            raw = fh.read().strip()
+        data[name] = json.loads(raw) if raw else []
+        if data[name] is None:
+            data[name] = []
+    with open(f"{extract_dir}/version.txt", encoding="utf-8") as fh:
+        data["version"] = int(fh.read().strip())
+    return data
+
+
+def by_table(rows):
+    grouped = collections.defaultdict(list)
+    for row in rows:
+        grouped[row["table"]].append(row)
+    return grouped
+
+
+def check_coverage(tables):
+    grouped = [t for _g, names in GROUPS for t in names.split()]
+    dupes = sorted({t for t in grouped if grouped.count(t) > 1})
+    if dupes:
+        sys.exit("tables listed twice in GROUPS: " + ", ".join(dupes))
+    missing_db = sorted(set(grouped) - set(tables))
+    if missing_db:
+        sys.exit("tables listed in GROUPS but not in the database: " + ", ".join(missing_db))
+    missing_group = sorted(set(tables) - set(grouped))
+    if missing_group:
+        sys.exit("tables missing from GROUPS: " + ", ".join(missing_group))
+    unclassified = sorted(set(tables) - set(DATA_CLASS))
+    if unclassified:
+        sys.exit("tables missing from DATA_CLASS: " + ", ".join(unclassified))
+
+
+def table_section(t, cols, cons, idx, pols, trigs, grants):
+    out = [f"### `{t['name']}`", ""]
+    if t.get("comment"):
+        out += [" ".join(t["comment"].split()), ""]
+    rls = "yes" + (", forced" if t.get("force_rls") else "") if t.get("rls") else "no (platform or pre-tenant table)"
+    out += [f"- **Row-level security:** {rls}", f"- **Data class:** {DATA_CLASS[t['name']]}"]
+    if grants:
+        out.append("- **Grants:** " + "; ".join(f"`{g['grantee']}` {g['privileges']}" for g in grants))
+    out.append("")
+    described = any(c.get("comment") for c in cols)
+    if described:
+        out += ["| Column | Type | Null | Default | Description |", "| --- | --- | --- | --- | --- |"]
+    else:
+        out += ["| Column | Type | Null | Default |", "| --- | --- | --- | --- |"]
+    for c in cols:
+        row = f"| `{c['name']}` | `{cell(c['type'])}` | {'no' if c['not_null'] else 'yes'} | {code(c.get('default'))} |"
+        if described:
+            row += f" {cell(c.get('comment'))} |"
+        out.append(row)
+    if cons or idx:
+        out += ["", "Constraints and indexes:", ""]
+        out += [f"- {KIND[c['kind']]} `{c['name']}`: {code(c['definition'])}" for c in cons]
+        out += [f"- Index `{i['name']}`: {code(i['definition'])}" for i in idx]
+    if pols:
+        out += ["", "Row-level security policies:", ""]
+        for p in pols:
+            parts = [f"{p['mode'].lower()}, {p['command']}, to {cell(p['roles'])}"]
+            if p.get("using"):
+                parts.append("using " + code(p["using"]))
+            if p.get("with_check"):
+                parts.append("with check " + code(p["with_check"]))
+            out.append(f"- `{p['name']}` ({parts[0]})" + ("; " + "; ".join(parts[1:]) if parts[1:] else ""))
+    if trigs:
+        out += ["", "Triggers:", ""]
+        out += [f"- `{g['name']}`: {code(g['definition'])}" for g in trigs]
+    out.append("")
+    return out
+
+
+def build(data):
+    tables = {t["name"]: t for t in data["tables"]}
+    check_coverage(tables)
+    cols, cons, idx = by_table(data["columns"]), by_table(data["constraints"]), by_table(data["indexes"])
+    pols, trigs, grants = by_table(data["policies"]), by_table(data["triggers"]), by_table(data["grants"])
+    funcs = data["functions"]
+    out = [HEADER.format(version=data["version"], tables=len(tables), groups=len(GROUPS), functions=len(funcs))]
+    for group, names in GROUPS:
+        out += [f"## {group}", ""]
+        for name in names.split():
+            out += table_section(tables[name], cols[name], cons[name], idx[name], pols[name], trigs[name], grants[name])
+    out += [
+        "## Functions of schema `app`",
+        "",
+        "Definer functions run with their owner's rights and a fixed `search_path`; each checks the caller's permission itself.",
+        "",
+        "| Function | Returns | Security | Execute | Description |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for f in funcs:
+        out.append(
+            f"| `{f['name']}({cell(f['args'])})` | `{cell(f['returns'])}` | {'definer' if f['definer'] else 'invoker'} "
+            f"| {cell(f.get('execute')) or 'owner only'} | {cell(f.get('comment'))} |"
+        )
+    out.append("")
+    return "\n".join(out)
 
 
 def main(extract_dir, output):
-    cols, meta = collections.OrderedDict(), {}
-    with open(f"{extract_dir}/cols.tsv", encoding="utf-8") as fh:
-        for line in fh:
-            table, comment, rls, _num, name, typ, notnull, default = line.rstrip("\n").split("\t")
-            meta[table] = (comment, rls == "t")
-            cols.setdefault(table, []).append((name, typ, notnull == "t", default))
-    cons = collections.defaultdict(list)
-    with open(f"{extract_dir}/cons.tsv", encoding="utf-8") as fh:
-        for line in fh:
-            table, kind, definition = line.rstrip("\n").split("\t", 2)
-            cons[table].append((kind, definition))
-    idx = collections.defaultdict(list)
-    with open(f"{extract_dir}/idx.tsv", encoding="utf-8") as fh:
-        for line in fh:
-            table, definition = line.rstrip("\n").split("\t", 1)
-            if "_pkey" in definition:
-                continue
-            idx[table].append(definition.split(" USING ", 1)[1] if " USING " in definition else definition)
-
-    out, done = [HEADER], set()
-    for group, names in GROUPS:
-        out += [f"## {group}", ""]
-        for table in names.split():
-            if table not in cols:
-                sys.exit(f"table {table} is listed in GROUPS but not in the database")
-            done.add(table)
-            comment, rls = meta[table]
-            out += [f"### `{table}`", ""]
-            if comment:
-                out += [comment, ""]
-            out += [
-                "- **Row-level security:** " + ("yes" if rls else "no (platform or pre-tenant table)"),
-                "- **Data class:** " + DATA_CLASS.get(table, "Internal"),
-                "",
-                "| Column | Type | Null | Default |",
-                "| --- | --- | --- | --- |",
-            ]
-            for name, typ, notnull, default in cols[table]:
-                out.append(f"| `{name}` | `{typ}` | {'no' if notnull else 'yes'} | {('`' + esc(default) + '`') if default else ''} |")
-            keyed = [c for c in cons[table] if c[0] in "ufx"]
-            checks = [c for c in cons[table] if c[0] == "c"]
-            if keyed or checks or idx[table]:
-                out += ["", "Constraints and indexes:", ""]
-                out += [f"- {KIND[k]}: `{esc(d)}`" for k, d in keyed]
-                out += [f"- Check: `{esc(d)}`" for _k, d in checks]
-                out += [f"- Index: `{esc(d)}`" for d in idx[table]]
-            out.append("")
-    missing = set(cols) - done
-    if missing:
-        sys.exit("tables missing from GROUPS: " + ", ".join(sorted(missing)))
+    text = build(load(extract_dir))
     with open(output, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("\n".join(out))
-    print(f"PASS data dictionary: {len(done)} tables written to {output}")
+        fh.write(text)
+    print(f"PASS data dictionary: written to {output}")
 
 
 if __name__ == "__main__":

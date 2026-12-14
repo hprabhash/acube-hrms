@@ -211,7 +211,7 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   const v = pay.getByRole("dialog", { name: "Add one-time pay" });
   const kavinOption = (await v.getByRole("option", { name: /^Kavin K/ }).textContent()) ?? "";
   await v.getByLabel("Employee").selectOption({ label: kavinOption });
-  await v.getByLabel("Component").selectOption({ label: "Special allowance (earning)" });
+  await v.getByLabel("Component", { exact: true }).selectOption({ label: "Special allowance (earning)" });
   await v.getByLabel("Amount (₹)").fill("20000");
   await v.getByRole("button", { name: "Save" }).click();
   await expect(v).toBeHidden();

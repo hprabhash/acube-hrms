@@ -1084,3 +1084,13 @@ P09 review fixes (CX-P09-3):
 | Mock e2e | `playwright test e2e/employees-pages.spec.ts --workers=1` | 36 passed |
 | Real API | `playwright test -c playwright.real-api.config.ts` | **incomplete**: stopped by the harness for low system memory after 16 of 44 journeys, all passing, including the extended employee journey (gender set and shown) on desktop-light. The remaining 28 did not run; rerun before relying on them |
 | Review | Codex CLI `codex exec -s read-only` (independent) | no findings; Codex did not run tests |
+
+## Real-API journeys in batches and the data-dictionary generator, 2026-12-14
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Real API, completing the IMP-097 run | `pnpm build`; then `E2E_SKIP_BUILD=1 npx playwright test -c playwright.real-api.config.ts <files>` in three batches, one worker | batch 1 (access, activity, assets, attendance, auth): 16 passed. Batch 2 (employees, invitation, leave, organisation, payroll): 17 passed, 1 failed: the mobile payroll journey's `getByLabel("Component")` matched the dialog's loading placeholder (`aria-label="Loading components"`) before the select appeared. The locator was made exact here and in the mock spec; payroll rerun: 2 passed. Batch 3 (projects, reports, security, timesheets): 10 passed. All 44 journeys ran on HEAD 3773f6d plus the locator fix: 44 passed, 0 skipped, after one fix |
+| Mock e2e | `playwright test e2e/payroll-pages.spec.ts --workers=1` | 18 passed |
+| Generator, RED | `bash db/scripts/generate-data-dictionary.sh` with the old generator | `ValueError: not enough values to unpack (expected 3, got 1)` at `data_dictionary.py:83`: psql's unaligned output does not escape multi-line CHECK definitions and comments, so one row spans several lines |
+| Generator, GREEN | `python -m unittest discover -s db/scripts -p "test_*.py"` | 9 tests OK (multi-line values, every table part, functions, group order, unknown or missing tables, unclassified tables, JSON load) |
+| Dictionary | `generate-data-dictionary.sh`, then `--check` | written at migration 00040: 79 tables (catalogue: 79), 716 constraints (716), 198 policies (198), triggers, table and column grants, 278 `app` functions; `--check` passes, and fails with a line appended |

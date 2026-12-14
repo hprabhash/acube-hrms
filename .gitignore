@@ -43,3 +43,6 @@ yarn-error.log*
 # NFR-002 breakpoint run (apps/web/playwright.breakpoints.config.ts): its screenshots are reviewed, not kept
 .project/implementation/evidence/**/w768-*.png
 .project/implementation/evidence/**/w1280-*.png
+
+# Python bytecode (db/scripts/test_data_dictionary.py)
+__pycache__/
