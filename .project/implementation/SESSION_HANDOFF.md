@@ -5,7 +5,8 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** the IMP-119 records commit (uploads API, after `7d826d7` and the real-API specs `5d87276`); check with `git log --oneline -5`.
+- **HEAD:** the IMP-120 commit (document screens, `4da9152`); IMP-125 (settlement run, migration 00058) and IMP-126 (exit screens) are in progress and land as their own commits.
+- **Held, uncommitted:** `apps/web/e2e/real-api/documents.spec.ts` needs Hema HR (`hr@`) to hold `employees.records.view` in `SeedBrowser` (`apps/api/internal/apitest/seed.go`, beside the documents grant); add it once IMP-125 has committed its seed changes, run the journey, then commit both.; check with `git log --oneline -5`.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume
