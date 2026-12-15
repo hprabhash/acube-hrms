@@ -1,0 +1,709 @@
+// Package settlement computes a full-and-final settlement (HR-011, IMP-125a): the lines, totals,
+// receivable and due dates for one leaver. It is pure: no database and no HTTP. The caller loads
+// the inputs, including the TDS worked out by the payroll off-cycle method (IMP-092), and stores
+// the result.
+//
+// Every rule is a PROVISIONAL default of BR-EXT-001 (.project/BUSINESS_RULE_DECISIONS.md), from
+// .project/research/EXIT_SETTLEMENT_RESEARCH_2026-12-15.md section 8, held in Settings with its
+// source. None is owner-approved and no compliance is claimed; section 9 of the research lists
+// the points awaiting the owner, a legal adviser or a CA.
+//
+// Reuse:
+//   - Salary for the days worked, arrears, and employee PF, ESI, PT and LWF on the wage lines come
+//     from the payroll engine (payrun.Compute) for the LWD's month, with the employee leaving on
+//     the LWD. Its own TDS is discarded: the caller supplies the settlement's TDS.
+//   - Gratuity comes from the statutory engine (statutory.Rules.Gratuity, BR-GRT-001) on the Code
+//     wages of the full month (statutory.CodeWages), as the gratuity report computes it. The
+//     BR-GRT-001 Q4 fifth-year rule (240 or 190 days worked) is applied here, at settlement only.
+//
+// Money is integer paise. Per-day amounts (notice pay, shortfall, leave encashment) are worked
+// out in one division, monthly × days ÷ divisor, rounded half up to the rupee, as the payroll
+// engine prorates (payrun.prorate and statutory.roundRupee, unexported, mirrored in perDay). The
+// 50% cap is rounded down to the paisa so it is never exceeded.
+package settlement
+
+import (
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/payrun"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+)
+
+// Paise is an amount of money in paise.
+type Paise = statutory.Paise
+
+// Hundredths is a number of days in hundredths of a day: 750 is 7.5 days.
+type Hundredths int64
+
+// Kind says how a line counts in the totals.
+type Kind string
+
+const (
+	Earning   Kind = "earning"   // paid to the employee, in Gross
+	Deduction Kind = "deduction" // a statutory deduction: PF, ESI, PT, LWF, TDS
+	Recovery  Kind = "recovery"  // a recovery: loans, advances, the notice shortfall set off
+	Info      Kind = "info"      // shown, not counted: the shortfall worked out, and what is receivable
+)
+
+// Separation types, as exit_cases stores them (IMP-124).
+const (
+	Resignation   = "resignation"
+	Termination   = "termination"
+	Retirement    = "retirement"
+	EndOfContract = "end_of_contract"
+	Absconding    = "absconding"
+	Medical       = "medical"
+	Death         = "death"
+)
+
+var separationTypes = []string{Resignation, Termination, Retirement, EndOfContract, Absconding, Medical, Death}
+
+// Setting values.
+const (
+	EncashWholeBalance   = "whole_balance"   // the whole earned-leave balance
+	EncashStatutoryFloor = "statutory_floor" // only the days the law forces, given by the caller
+	CapBaseCodeWages     = "code_wages"      // s.2(y) wages paid in the settlement
+	CapBaseWageLines     = "wage_lines"      // the gross of the wage lines
+	DueFromLWD           = "lwd"             // the settlement due date runs from the LWD
+	DueFromAcceptance    = "acceptance"      // ... or from the resignation's acceptance
+)
+
+// Line codes.
+const (
+	CodeArrears           = payrun.ArrearsCode
+	CodeNoticePay         = "NOTICE_PAY"
+	CodeLeaveEncashment   = "LEAVE_ENCASHMENT"
+	CodeGratuity          = "GRATUITY"
+	CodeGratuityReview    = "GRATUITY_REVIEW"
+	CodeClaims            = "CLAIMS"
+	CodeTDS               = "TDS"
+	CodeNoticeRecovery    = "NOTICE_RECOVERY"
+	CodeNoticeShortfall   = "NOTICE_SHORTFALL"
+	CodeReceivableLoan    = "RECEIVABLE_LOAN"
+	CodeReceivableNotice  = "RECEIVABLE_NOTICE"
+	CodeReceivableDeficit = "RECEIVABLE_DEFICIT"
+)
+
+const noticePayID = "settlement:notice_pay"
+
+// ErrInput reports inputs or settings that cannot be computed.
+var ErrInput = errors.New("settlement: invalid input")
+
+// Value is a setting's value and where it comes from.
+type Value[T any] struct {
+	Value  T
+	Source string
+}
+
+// Settings are the company's settlement settings. Each is a versioned company setting in the
+// product; here it is the value in force and its source.
+type Settings struct {
+	NoticeDaysProbation      Value[int]          // notice an employee on probation owes, calendar days
+	NoticeDaysConfirmed      Value[int]          // notice a confirmed employee owes
+	NoticeRecoveryTypes      Value[[]string]     // separation types a notice shortfall is recovered on
+	ShortfallDivisor         Value[int64]        // shortfall per day = fixed gross ÷ this
+	NoticeInLieuDivisor      Value[int64]        // notice pay in lieu per day = fixed gross ÷ this
+	NoticeInLieuClass        Value[string]       // the payroll class of notice pay in lieu: payrun.ClassWages, ClassExcluded or ClassNone
+	NoticeInLieuIsWage       Value[bool]         // notice pay in lieu is a wage line (not set off against, in the wage-lines cap base)
+	EncashmentDivisor        Value[int64]        // leave encashment per day = fixed gross ÷ this
+	EncashmentMode           Value[string]       // EncashWholeBalance or EncashStatutoryFloor
+	DeductionCapBP           Value[statutory.BP] // deductions from wages at most this share of the cap base
+	CapBase                  Value[string]       // CapBaseCodeWages or CapBaseWageLines
+	StatutoryInsideCap       Value[bool]         // PF, ESI, PT, LWF and TDS use up the cap first
+	SetOffAgainstClaims      Value[bool]         // the shortfall may be set off against unpaid claims
+	ShortfallInsideCap       Value[bool]         // the shortfall set-off uses what is left of the 50% cap after statutory deductions and loans
+	GratuityWaiveMinService  Value[[]string]     // separation types gratuity is paid on without the minimum service
+	FifthYearRule            Value[bool]         // BR-GRT-001 Q4: enough days worked in a final fifth year completes five years
+	FifthYearDaysSixDay      Value[int]          // days needed where the establishment works six days a week
+	FifthYearDaysShorterWeek Value[int]          // days needed where it works fewer
+	SettlementDueWorkingDays Value[int]          // the settlement is due this many working days after the trigger
+	DueTrigger               Value[string]       // DueFromLWD or DueFromAcceptance
+	GratuityDueDays          Value[int]          // gratuity is due this many calendar days after the LWD
+	LettersDueDays           Value[int]          // service certificate and relieving letter, calendar days after the LWD
+}
+
+const (
+	brExt    = "Provisional default, BR-EXT-001 (owner directives 2026-12-13 and 2026-12-15), not owner-approved; "
+	research = "research EXIT_SETTLEMENT_RESEARCH_2026-12-15 "
+	q4Source = "Provisional default (BR-GRT-001 Q4, 2026-12-15); STATUTORY_RESEARCH_2026-12-14_GRATUITY_2.md section 4 and Q4"
+)
+
+// DefaultSettings are the provisional defaults of BR-EXT-001.
+func DefaultSettings() Settings {
+	return Settings{
+		NoticeDaysProbation: Value[int]{30, brExt + research + "8.2: policy, agent default, not a statute; point 9.2"},
+		NoticeDaysConfirmed: Value[int]{60, brExt + research + "8.2: policy, agent default; the appointment letter prevails (handbook 6.1); point 9.2"},
+		NoticeRecoveryTypes: Value[[]string]{[]string{Resignation}, brExt + research + "8.3 (shortfall on the employee's notice); " +
+			"implementation default IMP-125a: only a resignation owes notice, so no recovery on death or employer-initiated exits; absconding open (point 9.16)"},
+		ShortfallDivisor:    Value[int64]{30, brExt + research + "8.3: fixed gross ÷ 30, the design's sample; point 9.3"},
+		NoticeInLieuDivisor: Value[int64]{30, brExt + research + "8.3: notice pay in lieu on the same per-day basis as the shortfall"},
+		NoticeInLieuClass: Value[string]{payrun.ClassNone, "Provisional implementation default IMP-125a: notice pay in lieu is not PF wages " +
+			"(PF on it is unresolved, " + research + "section 5 and point 9.14); it is in gross for ESI and PT"},
+		NoticeInLieuIsWage: Value[bool]{true, "Provisional implementation default IMP-125a: wages in lieu of notice (TN s.41, KA s.39, TG s.47, MSO para 23, " +
+			research + "8.5 line 3) are treated as wages, so the shortfall is never set off against them"},
+		EncashmentDivisor: Value[int64]{26, brExt + research + "8.4: monthly fixed gross ÷ 26; point 9.5"},
+		EncashmentMode: Value[string]{EncashWholeBalance, brExt + research + "8.4: whole earned-leave balance on every separation; " +
+			"conflicts with handbook 7.11, owner decision required (point 9.5)"},
+		DeductionCapBP: Value[statutory.BP]{5000, brExt + "Code on Wages s.18(3), Wages (Central) Rules r.13; " + research + "section 7 and 8.5"},
+		CapBase:        Value[string]{CapBaseCodeWages, brExt + research + "8.5: the cap base is s.2(y) wages paid in the settlement; FAQ Q37 open (point 9.9)"},
+		StatutoryInsideCap: Value[bool]{true, brExt + research + "8.5 ordering under the cap: statutory deductions first, then advances and loans; " +
+			"whether TDS sits outside the cap is open (section 5, point 9.9)"},
+		SetOffAgainstClaims: Value[bool]{false, "Provisional implementation default IMP-125a: " + research +
+			"8.3 names leave encashment (and Telangana service compensation) as the non-wage dues to set off against, not reimbursements"},
+		ShortfallInsideCap: Value[bool]{true, brExt + research + "8.3, 8.5 and point 9.9: whether a set-off against non-wage dues " +
+			"is a deduction from wages under Code on Wages s.18 is unsettled; the safer reading counts it inside the same 50% cap, " +
+			"after statutory deductions and loans (8.5 ordering). The other reading (outside the cap, as a set-off against non-wage dues) " +
+			"awaits the owner or a legal adviser"},
+		GratuityWaiveMinService: Value[[]string]{[]string{Death}, "Provisional default BR-GRT-001: SS Code s.53(1) waives the minimum service on death or disablement (" +
+			research + "section 4); disablement is not a separation type, and whether medical separation counts is open"},
+		FifthYearRule:            Value[bool]{true, q4Source + ": on by default at settlement; the liability report keeps strict completed years"},
+		FifthYearDaysSixDay:      Value[int]{240, q4Source + ": 240 days actually worked in the 12 months before exit (SS Code s.54(B)(a))"},
+		FifthYearDaysShorterWeek: Value[int]{190, q4Source + ": 190 days where the establishment works fewer than six days a week (SS Code s.54(B)(a))"},
+		SettlementDueWorkingDays: Value[int]{2, brExt + "Code on Wages s.17(2); " + research + "1.2 and 8.6; point 9.1"},
+		DueTrigger:               Value[string]{DueFromLWD, brExt + research + "8.6: the LWD (practice); the literal s.17(2) reading is the acceptance date (point 9.1)"},
+		GratuityDueDays:          Value[int]{30, brExt + "SS Code s.56(3); " + research + "section 4 and 8.6"},
+		LettersDueDays:           Value[int]{10, brExt + "Model Standing Orders 2026 para 14(1)(ii); " + research + "section 6 and 8.6; point 9.15"},
+	}
+}
+
+func (s Settings) validate() error {
+	bad := func(what string) error { return fmt.Errorf("%w: setting %s", ErrInput, what) }
+	switch {
+	case s.NoticeDaysProbation.Value < 0 || s.NoticeDaysConfirmed.Value < 0:
+		return bad("notice days")
+	case s.ShortfallDivisor.Value <= 0 || s.NoticeInLieuDivisor.Value <= 0 || s.EncashmentDivisor.Value <= 0:
+		return bad("divisor")
+	case s.DeductionCapBP.Value < 0 || s.DeductionCapBP.Value > 10000:
+		return bad("deduction cap")
+	case s.EncashmentMode.Value != EncashWholeBalance && s.EncashmentMode.Value != EncashStatutoryFloor:
+		return bad("encashment mode")
+	case s.CapBase.Value != CapBaseCodeWages && s.CapBase.Value != CapBaseWageLines:
+		return bad("cap base")
+	case s.DueTrigger.Value != DueFromLWD && s.DueTrigger.Value != DueFromAcceptance:
+		return bad("due trigger")
+	case s.FifthYearDaysSixDay.Value < 0 || s.FifthYearDaysShorterWeek.Value < 0:
+		return bad("fifth-year days")
+	case s.SettlementDueWorkingDays.Value < 0 || s.GratuityDueDays.Value < 0 || s.LettersDueDays.Value < 0:
+		return bad("due days")
+	}
+	seen := map[string]bool{}
+	for _, t := range s.NoticeRecoveryTypes.Value {
+		if !slices.Contains(separationTypes, t) || seen[t] {
+			return bad(fmt.Sprintf("notice recovery type %q", t))
+		}
+		seen[t] = true
+	}
+	switch s.NoticeInLieuClass.Value {
+	case payrun.ClassWages, payrun.ClassExcluded, payrun.ClassNone:
+	default:
+		return bad("notice pay class")
+	}
+	return nil
+}
+
+// Notice is the notice owed and served, in calendar days.
+type Notice struct {
+	Required      *int // the case's notice; nil takes the tier's default from Settings
+	Served        int
+	Waived        int  // waived by HR with a reason
+	ReleasedEarly bool // the employer released the employee early and pays notice in lieu
+	InLieuDays    int  // days paid in lieu; zero with ReleasedEarly pays all the notice left
+}
+
+// Loan is an approved loan or advance with a balance left to recover.
+type Loan struct {
+	ID      string
+	Kind    string // payrun.LoanKindAdvance or payrun.LoanKindLoan
+	Balance Paise  // outstanding principal and interest due (IMP-108 "settle early")
+}
+
+// Input is everything the settlement needs about one leaver.
+type Input struct {
+	Type       string // a separation type
+	Probation  bool   // on probation at the LWD: the notice tier
+	Joined     time.Time
+	LWD        time.Time // the final last working day
+	AcceptedOn time.Time // the resignation's acceptance, when DueTrigger is DueFromAcceptance
+
+	// The final month, for the payroll engine.
+	Payroll     payrun.Settings
+	Salary      []payrun.Pay // the revision in force on the LWD, monthly amounts: its earnings are the fixed gross
+	LOPTenths   int64        // loss of pay in the LWD's month, tenths of a day, LOPDays included
+	LOPDays     []payrun.DatedLOP
+	Arrears     []payrun.Arrear // arrears owed (IMP-093: leavers wait for the settlement)
+	Born        *time.Time
+	Female      bool
+	PTClass     statutory.PTClass
+	PTHalfGross Paise // gross so far in a half-yearly professional-tax half-year
+
+	Notice          Notice
+	RecoveryConsent bool // the employee consented to the shortfall being set off against non-wage dues
+
+	EarnedLeave Hundredths  // the earned-leave balance at the LWD
+	FloorLeave  *Hundredths // the days the law forces to be paid, for EncashStatutoryFloor
+
+	FixedTerm bool // a fixed-term employee: gratuity's shorter minimum service
+	// Days actually worked in the 12 calendar months before the exit, as attendance shows them
+	// (SS Code s.54(B) Explanation, plus paid weekly offs and holidays); nil when it cannot show them.
+	FifthYearDaysWorked *int
+	SixDayWeek          bool   // the establishment works six days a week (240 days) rather than fewer (190)
+	GratuityOverride    *Paise // a precomputed gratuity (a manual, audited s.53(6) forfeiture); nil uses the engine
+
+	Claims Paise  // verified reimbursement claims not yet paid
+	Loans  []Loan // in recovery order
+	TDS    Paise  // the settlement's TDS by the off-cycle method (IMP-092), from the caller
+
+	WorkingDay func(time.Time) bool // the company's working calendar: weekly offs and published holidays
+}
+
+// Line is one line of the settlement statement.
+type Line struct {
+	Code   string
+	Label  string
+	Kind   Kind
+	Amount Paise
+	Wage   bool   // a wage line: never set off against, and in the wage-lines cap base
+	Basis  string // how the amount was worked out
+	Ref    string // the loan's ID on loan lines
+}
+
+// Dues are the due dates.
+type Dues struct {
+	Settlement time.Time // wages and the settlement, by the working-day rule
+	Gratuity   time.Time
+	Letters    time.Time // service certificate and relieving letter
+}
+
+// Result is the computed settlement.
+type Result struct {
+	Lines      []Line
+	Gross      Paise // the earnings
+	Deductions Paise // statutory deductions and recoveries
+	Net        Paise // Gross − Deductions, never below zero
+	Receivable Paise // still owed by the employee: shortfall not set off, loans above the cap, any deficit
+
+	FixedGross      Paise
+	ShortfallDays   int
+	ShortfallAmount Paise
+	NoticePayDays   int
+	CapBase         Paise
+	Cap             Paise
+	Due             Dues
+
+	// GratuityManualReview: gratuity turns on BR-GRT-001 Q4 but attendance cannot show the days,
+	// so strict five years was applied; GratuityReviewReason says why.
+	GratuityManualReview bool
+	GratuityReviewReason string
+}
+
+// perDay is monthly × num ÷ den, rounded half up to the rupee, in one division (mirrors
+// payrun.prorate). All values are non-negative.
+func perDay(monthly Paise, num, den int64) Paise {
+	r := (int64(monthly)*num + den*50) / (den * 100)
+	return Paise(r * 100)
+}
+
+func days(h Hundredths) string {
+	if h%100 == 0 {
+		return fmt.Sprintf("%d", h/100)
+	}
+	return fmt.Sprintf("%d.%02d", h/100, h%100)
+}
+
+// Compute works out the settlement.
+func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
+	if err := s.validate(); err != nil {
+		return Result{}, err
+	}
+	if err := check(in, s); err != nil {
+		return Result{}, err
+	}
+	var res Result
+	for _, p := range in.Salary {
+		if p.Kind == payrun.Earning {
+			res.FixedGross += p.Amount
+		}
+	}
+
+	// Notice: what is owed, waived, paid in lieu and short.
+	required := s.NoticeDaysConfirmed.Value
+	if in.Probation {
+		required = s.NoticeDaysProbation.Value
+	}
+	if in.Notice.Required != nil {
+		required = *in.Notice.Required
+	}
+	left := max(0, required-in.Notice.Served-in.Notice.Waived)
+	if in.Notice.ReleasedEarly {
+		res.NoticePayDays = in.Notice.InLieuDays
+		if res.NoticePayDays == 0 {
+			res.NoticePayDays = left
+		}
+		if res.NoticePayDays > left {
+			return Result{}, fmt.Errorf("%w: %d days in lieu, but only %d days of notice are left", ErrInput, res.NoticePayDays, left)
+		}
+	}
+	if slices.Contains(s.NoticeRecoveryTypes.Value, in.Type) {
+		res.ShortfallDays = left - res.NoticePayDays
+	}
+	noticePay := perDay(res.FixedGross, int64(res.NoticePayDays), s.NoticeInLieuDivisor.Value)
+
+	// The final month from the payroll engine: salary, arrears, notice pay in lieu, and PF, ESI,
+	// PT and LWF on them. Its TDS is not used, so any regime will do.
+	ps := in.Payroll
+	if ps.Regime == "" {
+		ps.Regime = statutory.RegimeNew
+	}
+	lwd := in.LWD
+	e := payrun.Employee{
+		ID: "settlement", Joined: in.Joined, Exited: &lwd, Born: in.Born, Female: in.Female, PTClass: in.PTClass,
+		Salary: in.Salary, LOPTenths: in.LOPTenths, LOPDays: in.LOPDays, Arrears: in.Arrears,
+		HasBank: true, YTD: payrun.YTD{HalfGross: in.PTHalfGross},
+	}
+	if noticePay > 0 {
+		e.Variable = []payrun.Pay{{Component: payrun.Component{
+			ID: noticePayID, Code: CodeNoticePay, Name: "Notice pay in lieu", Kind: payrun.Earning, Class: s.NoticeInLieuClass.Value, Taxable: true,
+		}, Amount: noticePay}}
+	}
+	period := time.Date(lwd.Year(), lwd.Month(), 1, 0, 0, 0, 0, time.UTC)
+	month, err := payrun.Compute(rules, period, ps, e)
+	if errors.Is(err, payrun.ErrInput) {
+		return Result{}, fmt.Errorf("%w: %v", ErrInput, err)
+	}
+	if err != nil {
+		return Result{}, err
+	}
+	if month.Error == payrun.ErrNoSalary {
+		return Result{}, fmt.Errorf("%w: no salary in force on the LWD", ErrInput)
+	}
+
+	class := map[string]string{}
+	for _, p := range in.Salary {
+		class[p.ID] = p.Class
+	}
+	class[noticePayID] = s.NoticeInLieuClass.Value
+	paidDays := fmt.Sprintf("%s of %d days paid", days(Hundredths(month.PaidTenths*10)), month.PeriodDays)
+	var salaryLines, statutoryLines []Line
+	var noticeLine *Line
+	var wages, excluded, wageLines, statutoryTotal Paise
+	for _, it := range month.Items {
+		if it.Amount <= 0 || it.Code == CodeTDS {
+			continue
+		}
+		if it.Kind == payrun.Deduction {
+			statutoryLines = append(statutoryLines, Line{Code: it.Code, Label: it.Name, Kind: Deduction, Amount: it.Amount,
+				Basis: "Payroll engine on the final month's wage lines, statutory rules for " + period.Format("January 2006")})
+			statutoryTotal += it.Amount
+			continue
+		}
+		switch class[it.ComponentID] {
+		case payrun.ClassWages:
+			wages += it.Amount
+		case payrun.ClassExcluded:
+			excluded += it.Amount
+		}
+		switch {
+		case it.ComponentID == noticePayID:
+			l := Line{Code: CodeNoticePay, Label: "Notice pay in lieu", Kind: Earning, Amount: it.Amount, Wage: s.NoticeInLieuIsWage.Value,
+				Basis: fmt.Sprintf("Fixed gross %s ÷ %d × %d days released early", res.FixedGross, s.NoticeInLieuDivisor.Value, res.NoticePayDays)}
+			noticeLine = &l
+		case it.Code == CodeArrears && it.ComponentID == "":
+			// Added after the salary below, from the arrears themselves.
+		default:
+			salaryLines = append(salaryLines, Line{Code: it.Code, Label: it.Name, Kind: Earning, Amount: it.Amount, Wage: true,
+				Basis: "Salary for days worked to the LWD: " + paidDays + " (payroll engine proration)"})
+		}
+	}
+	if month.ArrearsEarnings > 0 {
+		var w, x Paise
+		for _, a := range in.Arrears {
+			w, x = w+a.Wages, x+a.Excluded
+		}
+		wages, excluded = wages+w, excluded+x
+		salaryLines = append(salaryLines, Line{Code: CodeArrears, Label: "Salary arrears", Kind: Earning, Amount: month.ArrearsEarnings, Wage: true,
+			Basis: "Arrears owed for earlier months (arrears engine)"})
+	}
+	if noticeLine != nil {
+		salaryLines = append(salaryLines, *noticeLine)
+	}
+	for _, l := range salaryLines {
+		if l.Wage {
+			wageLines += l.Amount
+		}
+	}
+	res.Lines = append(res.Lines, salaryLines...)
+
+	// Non-wage earnings.
+	var pool Paise
+	encashDays := in.EarnedLeave
+	if s.EncashmentMode.Value == EncashStatutoryFloor {
+		encashDays = min(encashDays, *in.FloorLeave)
+	}
+	if enc := perDay(res.FixedGross, int64(encashDays), s.EncashmentDivisor.Value*100); enc > 0 {
+		res.Lines = append(res.Lines, Line{Code: CodeLeaveEncashment, Label: "Leave encashment", Kind: Earning, Amount: enc,
+			Basis: fmt.Sprintf("Fixed gross %s ÷ %d × %s days of earned leave (%s)", res.FixedGross, s.EncashmentDivisor.Value, days(encashDays), s.EncashmentMode.Value)})
+		pool += enc
+	}
+	grat, err := gratuityAmount(rules, in, s)
+	if err != nil {
+		return Result{}, err
+	}
+	if grat.amount > 0 {
+		// Gratuity is never in the set-off pool. This is a hard rule, not a setting: gratuity is
+		// protected and may be reduced only by s.53(6) forfeiture (SS Code; BR-EXT-001; research
+		// EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 4 and point 9.12).
+		res.Lines = append(res.Lines, Line{Code: CodeGratuity, Label: "Gratuity", Kind: Earning, Amount: grat.amount, Basis: grat.basis})
+	}
+	var info []Line
+	if grat.review != nil {
+		res.GratuityManualReview, res.GratuityReviewReason = true, grat.review.Basis
+		info = append(info, *grat.review)
+	}
+	if in.Claims > 0 {
+		res.Lines = append(res.Lines, Line{Code: CodeClaims, Label: "Verified claims not yet paid", Kind: Earning, Amount: in.Claims,
+			Basis: "Verified reimbursement claims (IMP-111, IMP-112)"})
+		if s.SetOffAgainstClaims.Value {
+			pool += in.Claims
+		}
+	}
+	for _, l := range res.Lines {
+		res.Gross += l.Amount
+	}
+
+	// Statutory deductions, then the caller's TDS.
+	res.Lines = append(res.Lines, statutoryLines...)
+	if in.TDS > 0 {
+		res.Lines = append(res.Lines, Line{Code: CodeTDS, Label: "Income tax (TDS)", Kind: Deduction, Amount: in.TDS,
+			Basis: "TDS by the off-cycle method (IMP-092), supplied by payroll"})
+		statutoryTotal += in.TDS
+	}
+	res.Deductions = statutoryTotal
+	available := max(0, res.Gross-res.Deductions)
+
+	// Loans and advances within the cap on wages; the rest is receivable.
+	switch s.CapBase.Value {
+	case CapBaseCodeWages:
+		res.CapBase = statutory.CodeWages(wages, excluded, payrun.ExcludedShare)
+	case CapBaseWageLines:
+		res.CapBase = wageLines
+	}
+	res.Cap = Paise(int64(res.CapBase) * int64(s.DeductionCapBP.Value) / 10000)
+	room := res.Cap
+	if s.StatutoryInsideCap.Value {
+		room = max(0, room-statutoryTotal)
+	}
+	for _, loan := range in.Loans {
+		amount := max(0, min(loan.Balance, room, available))
+		room, available = room-amount, available-amount
+		code, label := payrun.LoanCode, "Loan recovery"
+		if loan.Kind == payrun.LoanKindAdvance {
+			code, label = payrun.AdvanceCode, "Salary advance recovery"
+		}
+		if amount > 0 {
+			res.Lines = append(res.Lines, Line{Code: code, Label: label, Kind: Recovery, Amount: amount, Ref: loan.ID,
+				Basis: fmt.Sprintf("Within %s%% of %s (%s): %s", bpText(s.DeductionCapBP.Value), res.CapBase, s.CapBase.Value, res.Cap)})
+			res.Deductions += amount
+		}
+		if rest := loan.Balance - amount; rest > 0 {
+			info = append(info, Line{Code: CodeReceivableLoan, Label: "Receivable: " + label, Kind: Info, Amount: rest, Ref: loan.ID,
+				Basis: fmt.Sprintf("Balance %s less %s recovered within the cap", loan.Balance, amount)})
+			res.Receivable += rest
+		}
+	}
+
+	// The notice shortfall, set off only against non-wage dues and only with consent. It comes
+	// after the loans (research 8.5 orders statutory deductions, then advances and loans, under the
+	// cap; the shortfall is not in that list) and, with ShortfallInsideCap, uses only what is left
+	// of the cap.
+	if res.ShortfallDays > 0 {
+		res.ShortfallAmount = perDay(res.FixedGross, int64(res.ShortfallDays), s.ShortfallDivisor.Value)
+		var setOff Paise
+		if in.RecoveryConsent {
+			setOff = max(0, min(res.ShortfallAmount, pool, available))
+			if s.ShortfallInsideCap.Value {
+				setOff = max(0, min(setOff, room))
+			}
+		}
+		if setOff > 0 {
+			basis := "Set off against non-wage dues with the employee's consent"
+			if s.ShortfallInsideCap.Value {
+				basis += fmt.Sprintf(", within what is left of %s%% of %s (%s): %s", bpText(s.DeductionCapBP.Value), res.CapBase, s.CapBase.Value, res.Cap)
+			}
+			res.Lines = append(res.Lines, Line{Code: CodeNoticeRecovery, Label: "Notice shortfall recovery", Kind: Recovery, Amount: setOff, Basis: basis})
+			res.Deductions += setOff
+		}
+		res.Lines = append(res.Lines, Line{Code: CodeNoticeShortfall, Label: "Notice shortfall", Kind: Info, Amount: res.ShortfallAmount,
+			Basis: fmt.Sprintf("Fixed gross %s ÷ %d × %d days (%d required − %d served − %d waived − %d paid in lieu)",
+				res.FixedGross, s.ShortfallDivisor.Value, res.ShortfallDays, required, in.Notice.Served, in.Notice.Waived, res.NoticePayDays)})
+		if rest := res.ShortfallAmount - setOff; rest > 0 {
+			why := "No consent to set it off"
+			if in.RecoveryConsent {
+				why = "More than the non-wage dues it may be set off against"
+				if s.ShortfallInsideCap.Value {
+					why += ", or than what is left of the 50% cap"
+				}
+			}
+			info = append(info, Line{Code: CodeReceivableNotice, Label: "Receivable: notice shortfall", Kind: Info, Amount: rest, Basis: why})
+			res.Receivable += rest
+		}
+	}
+
+	res.Net = res.Gross - res.Deductions
+	if res.Net < 0 {
+		info = append(info, Line{Code: CodeReceivableDeficit, Label: "Receivable: deductions above the earnings", Kind: Info, Amount: -res.Net,
+			Basis: "Net payable is never below zero"})
+		res.Receivable += -res.Net
+		res.Net = 0
+	}
+	res.Lines = append(res.Lines, info...)
+
+	res.Due, err = dues(in, s)
+	return res, err
+}
+
+func bpText(b statutory.BP) string {
+	if b%100 == 0 {
+		return fmt.Sprintf("%d", b/100)
+	}
+	return fmt.Sprintf("%d.%02d", b/100, b%100)
+}
+
+// gratuity is the gratuity worked out for the settlement: the amount payable and its basis, or,
+// when eligibility turns on BR-GRT-001 Q4 and attendance cannot show the days, a review line.
+type gratuity struct {
+	amount Paise
+	basis  string
+	review *Line
+}
+
+const q4Note = "BR-GRT-001 Q4 (SS Code s.54(B); High Court view: Madras 1996 and 2011, Kerala 2015, Delhi 2024; no Supreme Court ruling found)"
+
+// gratuityAmount works out the gratuity.
+//
+// BR-GRT-001 Q4 (STATUTORY_RESEARCH_2026-12-14_GRATUITY_2.md, Q4): when strict service is one
+// year short of the minimum (4 completed years) and the employee actually worked the threshold
+// days in the 12 months before exit, the fifth year is completed; "a year once completed counts as
+// one year", so the amount is on the minimum years too. Fixed-term staff have their own one-year
+// minimum and are left to the strict rule. When attendance cannot show the days, strict five
+// years applies and the case is flagged for manual review.
+func gratuityAmount(rules *statutory.Rules, in Input, s Settings) (gratuity, error) {
+	if in.GratuityOverride != nil {
+		return gratuity{amount: *in.GratuityOverride, basis: "Gratuity determined by payroll (manual, audited amount)"}, nil
+	}
+	var wages, excluded Paise
+	for _, p := range in.Salary {
+		switch p.Class {
+		case payrun.ClassWages:
+			wages += p.Amount
+		case payrun.ClassExcluded:
+			excluded += p.Amount
+		}
+	}
+	monthly := statutory.CodeWages(wages, excluded, payrun.ExcludedShare)
+	years, months := statutory.CompletedService(in.Joined, in.LWD)
+	g, err := rules.Gratuity(monthly, years, months, in.FixedTerm, in.LWD)
+	if err != nil {
+		return gratuity{}, err
+	}
+	text := func(g statutory.GratuityResult, why string) string {
+		return fmt.Sprintf("Code wages %s × %d years counted (%dy %dm), BR-GRT-001 rule: %s%s",
+			monthly, g.Years, years, months, g.Version.Source.Ref, why)
+	}
+	switch {
+	case g.Eligible:
+		return gratuity{amount: g.Amount, basis: text(g, "")}, nil
+	case slices.Contains(s.GratuityWaiveMinService.Value, in.Type):
+		return gratuity{amount: g.Accrued, basis: text(g, "; minimum service waived on "+in.Type)}, nil
+	}
+	rule, err := rules.GratuityRuleOn(in.LWD)
+	if err != nil {
+		return gratuity{}, err
+	}
+	if !s.FifthYearRule.Value || in.FixedTerm || years != rule.MinYears-1 {
+		return gratuity{}, nil
+	}
+	need, week := s.FifthYearDaysShorterWeek.Value, "fewer than six days a week"
+	if in.SixDayWeek {
+		need, week = s.FifthYearDaysSixDay.Value, "six days a week"
+	}
+	deemed, err := rules.Gratuity(monthly, rule.MinYears, 0, false, in.LWD)
+	if err != nil {
+		return gratuity{}, err
+	}
+	if in.FifthYearDaysWorked == nil {
+		reason := fmt.Sprintf("%dy %dm of service: gratuity is due only if %d days were actually worked (%s) in the 12 months before exit, "+
+			"and attendance cannot show them; strict %d years applied, manual review needed under %s",
+			years, months, need, week, rule.MinYears, q4Note)
+		return gratuity{review: &Line{Code: CodeGratuityReview, Label: "Gratuity awaiting manual review", Kind: Info,
+			Amount: deemed.Amount, Basis: reason + ". Amount if the days are confirmed: " + text(deemed, "")}}, nil
+	}
+	if worked := *in.FifthYearDaysWorked; worked >= need {
+		return gratuity{amount: deemed.Amount, basis: text(deemed, fmt.Sprintf(
+			"; fifth year completed by %d days worked in the 12 months before exit (at least %d, %s) under %s",
+			worked, need, week, q4Note))}, nil
+	}
+	return gratuity{}, nil
+}
+
+// dues works out the due dates.
+func dues(in Input, s Settings) (Dues, error) {
+	from := in.LWD
+	if s.DueTrigger.Value == DueFromAcceptance {
+		from = in.AcceptedOn
+	}
+	d := from
+	for n, tries := 0, 0; n < s.SettlementDueWorkingDays.Value; {
+		d = d.AddDate(0, 0, 1)
+		if in.WorkingDay(d) {
+			n++
+		}
+		if tries++; tries > 366 {
+			return Dues{}, fmt.Errorf("%w: the working calendar has no working days after %s", ErrInput, from.Format(time.DateOnly))
+		}
+	}
+	return Dues{
+		Settlement: d,
+		Gratuity:   in.LWD.AddDate(0, 0, s.GratuityDueDays.Value),
+		Letters:    in.LWD.AddDate(0, 0, s.LettersDueDays.Value),
+	}, nil
+}
+
+// check refuses inputs that cannot be computed.
+func check(in Input, s Settings) error {
+	bad := func(format string, a ...any) error {
+		return fmt.Errorf("%w: "+format, append([]any{ErrInput}, a...)...)
+	}
+	switch {
+	case !slices.Contains(separationTypes, in.Type):
+		return bad("unknown separation type %q", in.Type)
+	case in.LWD.IsZero() || in.LWD.Before(in.Joined):
+		return bad("the LWD is before joining")
+	case in.WorkingDay == nil:
+		return bad("no working calendar")
+	case in.Notice.Served < 0 || in.Notice.Waived < 0 || in.Notice.InLieuDays < 0 || (in.Notice.Required != nil && *in.Notice.Required < 0):
+		return bad("negative notice days")
+	case in.Notice.InLieuDays > 0 && !in.Notice.ReleasedEarly:
+		return bad("days in lieu without an early release")
+	case in.EarnedLeave < 0:
+		return bad("negative leave balance")
+	case s.EncashmentMode.Value == EncashStatutoryFloor && (in.FloorLeave == nil || *in.FloorLeave < 0):
+		return bad("the statutory-floor mode needs the floor days")
+	case in.Claims < 0 || in.TDS < 0:
+		return bad("negative amount")
+	case in.GratuityOverride != nil && *in.GratuityOverride < 0:
+		return bad("negative gratuity")
+	case in.FifthYearDaysWorked != nil && (*in.FifthYearDaysWorked < 0 || *in.FifthYearDaysWorked > 366):
+		return bad("days worked in the 12 months before exit")
+	case s.DueTrigger.Value == DueFromAcceptance && in.AcceptedOn.IsZero():
+		return bad("no acceptance date for the due date")
+	}
+	for _, l := range in.Loans {
+		if l.Balance < 0 || (l.Kind != payrun.LoanKindAdvance && l.Kind != payrun.LoanKindLoan) {
+			return bad("loan %s", l.ID)
+		}
+	}
+	return nil
+}

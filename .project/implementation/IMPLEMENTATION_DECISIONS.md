@@ -3616,3 +3616,33 @@ A subagent built this unit under the spec; I reviewed it and reran the checks. T
   - Medium, "a handler can reopen after the window": a false positive. The state function reads such a ticket as closed, and the DB test refuses a reopen after 8 days.
   - Low, a description: fixed.
 - **Not built:** KL-109.
+
+## IMP-125a as built: the settlement calculation (2026-12-15)
+
+A subagent built this unit, test-first; I reviewed it and reran the checks.
+
+`apps/api/internal/settlement` is pure: `Compute(rules, Input, Settings)` returns ordered lines (earning, deduction, recovery, info), the totals, the net (never below zero), the receivable, and the due dates. No database is involved; IMP-125 wires it to exit cases and the off-cycle run.
+
+- **Reused:**
+  - `payrun.Compute` for the final month: proration, loss of pay, arrears, PF, ESI, PT and LWF. Its own TDS is discarded, because the caller supplies TDS by the off-cycle method (IMP-092).
+  - `statutory.CodeWages`, `CompletedService` and `Rules.Gratuity`.
+- **Rules and settings.** Every rule is a setting with a provisional BR-EXT-001 or BR-GRT-001 source:
+  - notice of 30 days on probation and 60 confirmed;
+  - shortfall at fixed gross ÷ 30 per day;
+  - notice pay in lieu at ÷ 30;
+  - leave encashment at ÷ 26, of the whole balance or the statutory floor;
+  - loans within 50% of the cap base;
+  - due dates of LWD + 2 working days (settlement), + 30 days (gratuity) and + 10 days (letters).
+- **Defaults chosen for ambiguous points,** each a setting and each an open point for the owner, CA or legal adviser:
+  - notice is recovered only on resignation, not on death, employer-initiated exits or absconding (9.16);
+  - notice pay in lieu is not PF wages (9.14) but counts as a wage line;
+  - the cap base is Code wages (9.9), and statutory deductions sit inside the cap;
+  - no set-off against claims;
+  - medical separation does not waive gratuity's minimum service;
+  - the due-date trigger is the LWD (9.1);
+  - loans above the cap are receivable, not set off.
+- **BR-GRT-001 Q4, on by default.** A fifth year with 240 days worked (190 on a shorter week) counts as five years. The basis line names the days, the rule and the High Court view. When attendance can't show the days, strict five years applies, with a manual-review info line showing the amount that would be due.
+- **Codex review (read-only).**
+  1. *High: gratuity could be set off through a setting.* Fixed RED first: the setting was removed, and gratuity is never set off (SS Code s.53(6); research section 4).
+  2. *High: the shortfall set-off could pass the 50% cap.* Fixed RED first. A `ShortfallInsideCap` setting, true by default as the safer reading of point 9.9, limits the set-off to the cap left after statutory deductions and loans; the rest is receivable. Loans come first, as research 8.5 orders them. Two earlier expectations were re-worked by hand for the new rule.
+  3. *Medium: separation types in the recovery setting were not validated.* Fixed.

@@ -273,3 +273,4 @@
 - IMP-121: onboarding API and database (migration 00052, joiners as employees, checklist, settings, readiness), the never-joined payroll and report rule, demo joiners. Screens: IMP-122 (in progress).
 - IMP-122: onboarding screens and the joiner page. Open: KL-110 (High, item scope), fixed next in IMP-128.
 - IMP-117: help desk API and database (migration 00053), the SLA and reopen settings, demo tickets, and browser-test users for help desk and onboarding. Screens: IMP-118.
+- IMP-125a: settlement calculation package (pure, 93% covered). Next: IMP-124, exit cases, clearance and the end of sign-in.

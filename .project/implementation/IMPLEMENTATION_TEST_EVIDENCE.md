@@ -1414,3 +1414,11 @@ Built by a subagent, RED first: `ACUBE_MIGRATE_TO=52 db/scripts/test.sh` failed 
 | Go template | `go-test-template.sh` | ready (version 53) |
 | Contract | `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
 | Go | `go test -tags integration -p 2 -count=1 ./...` | 50 packages ok. The uncommitted settlement package failed to build only because it was being edited during the run; rerun alone, it passed |
+
+## IMP-125a: settlement calculation (2026-12-15)
+
+The subagent confirmed RED against a stub `Compute`: every case failed on its assertions. The Codex fixes were also RED first. My rerun:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Settlement | `gofmt -l`; `go vet`; `go test -count=1 -cover ./internal/settlement/` | clean; clean; ok, 93.3% coverage |
