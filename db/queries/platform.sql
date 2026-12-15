@@ -21,7 +21,24 @@ SELECT * FROM app.platform_session(@session_token);
 SELECT app.platform_sign_out(@session_token);
 
 -- name: PlatformStartTotpEnrolment :one
-SELECT app.platform_start_totp_enrolment(@session_token, @enrolment_token, @secret_ciphertext) AS ok;
+-- 00062 (E10): ok, invalid_code, locked (with the lock's end), confirmed or no_session.
+SELECT * FROM app.platform_start_totp_enrolment(@session_token, @enrolment_code, @secret_ciphertext);
+
+-- name: PlatformPendingTotp :one
+SELECT * FROM app.platform_pending_totp(@session_token);
+
+-- name: PlatformTouchSession :exec
+SELECT app.platform_touch_session(@session_token);
+
+-- name: PlatformGetTenant :one
+SELECT * FROM app.platform_get_tenant(@session_token, @tenant_id::uuid);
+
+-- name: PlatformOverview :many
+-- 00062 (IMP-129): per company, the record's status and dates and counts only (PLAT-004, PLAT-006).
+SELECT * FROM app.platform_overview(@session_token);
+
+-- name: PlatformSecurityPosture :one
+SELECT * FROM app.platform_security_posture(@session_token);
 
 -- name: PlatformConfirmTotpEnrolment :one
 SELECT * FROM app.platform_confirm_totp_enrolment(@session_token, @assertion::app.assertion);

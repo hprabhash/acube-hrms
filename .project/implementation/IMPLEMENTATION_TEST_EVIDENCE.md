@@ -1670,3 +1670,19 @@ The last two are both caused by shared accounts in one run (KL-115), not a produ
 Rerun in a fresh invocation, `leave`, `notifications`, `projects`, `security` and `timesheets`: 10 passed, security 2 failed (sessions left by the other journeys). `security.spec.ts` alone: 4 passed. `activity` and `onboarding` (changed by IMP-136) passed in the full run, as did the idempotency-covered creates across every journey.
 
 KL-113 and KL-114: the idempotency unit had numbered its limitation KL-113, which was already taken by the settlement test-order limitation. It is renumbered to KL-114 in the limitations, decisions and progress files.
+
+### IMP-129: platform API, first enrolment and overview (2026-12-16)
+
+Test-first: `db/tests/86_platform.sql` was written before migration 00062 and failed at version 61 (the new functions and the column did not exist); it passes at 62. The `internal/platformadmin` integration tests (`TestPlatformSignInAndFirstEnrolment`, `TestPlatformTwoStepCountsAndLocks`, `TestPlatformAndTenantSessionsAreIsolated`, `TestPlatformCompanies`, `TestPlatformOverviewIsAggregatesOnly`, `TestPlatformOperationsAreServed`, `TestSeedPlatform`) were run with the platform zone not wired: every platform operation answered 404, sign-in included. They pass once it is wired.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | all pass at 62, incl. `86_platform.sql` and the catalogue fingerprint `374 10768790de6f7c2954a84b0c8ddf678a` |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 62) |
+| Data dictionary | generate, `--check`; `python -m unittest discover -s db/scripts -p "test_*.py"` | current; 9 tests OK |
+| DB scripts | permission codes, audit actions (17 platform names), tenant-filter queries, sqlc | pass |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass (302 operations); no breaking changes |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration`; archtest | clean; ok |
+| Go platform | `go test -tags integration -count=1 ./internal/platformadmin/` | 7 tests pass |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed (before the Codex fix; `internal/platformadmin` rerun after it) |
+| Codex | `codex exec -s read-only` | two Medium: the lock race (reproduced RED in `86_platform.sql`, fixed; database tests rerun: all pass) and free-text reasons in the platform audit (assessed, UI hint added in IMP-130) |

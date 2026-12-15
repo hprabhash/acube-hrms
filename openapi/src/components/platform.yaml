@@ -172,9 +172,120 @@ TenantStatusChange:
       minLength: 1
       maxLength: 500
       description: Recorded in the platform audit log.
+PlatformTotpEnrolmentStart:
+  type: object
+  additionalProperties: false
+  required: [enrolmentCode]
+  description: First authenticator enrolment (E10, r5 C.2). No `pattern` and no `minLength`, so every string of 0 to 64 characters reaches the database, which alone decides whether it is the stored code.
+  properties:
+    enrolmentCode:
+      type: string
+      writeOnly: true
+      maxLength: 64
+      description: >-
+        The one-time enrolment code issued when the platform admin was created or reset. Never
+        returned, logged or audited. A body that does not match this schema is rejected with 422
+        validation_failed and is not counted. Any string of 0 to 64 characters that is not the
+        stored code (empty, malformed, wrong, or none stored) gets the same 422
+        enrolment_code_invalid and is counted (3 attempts, then a 15-minute lock, D22).
+PlatformOverview:
+  type: object
+  additionalProperties: false
+  required: [totals, companies, security, recentEvents]
+  description: >-
+    Platform aggregates (IMP-129). Per company only its record's status and dates, counts and a
+    day: never a name, email or other identity data of a company's people (PLAT-004, PLAT-006).
+  properties:
+    totals:
+      type: object
+      additionalProperties: false
+      required: [companies, active, suspended, employees, activeUsers, openRequests]
+      properties:
+        companies: { type: integer, minimum: 0 }
+        active: { type: integer, minimum: 0 }
+        suspended: { type: integer, minimum: 0 }
+        employees: { type: integer, minimum: 0 }
+        activeUsers: { type: integer, minimum: 0 }
+        openRequests: { type: integer, minimum: 0 }
+    companies:
+      type: array
+      items:
+        $ref: "#/PlatformCompanyHealth"
+    security:
+      type: object
+      additionalProperties: false
+      required: [admins, adminsWithTwoStep, lockedAdmins, failedSignIns24h]
+      description: The platform's own accounts (platform admins), never a company's.
+      properties:
+        admins: { type: integer, minimum: 0, description: Active platform admins. }
+        adminsWithTwoStep: { type: integer, minimum: 0, description: Active platform admins with a confirmed authenticator. }
+        lockedAdmins: { type: integer, minimum: 0, description: Platform admins whose sign-in or two-step is locked now. }
+        failedSignIns24h: { type: integer, minimum: 0, description: Failed platform sign-ins in the last 24 hours. }
+    recentEvents:
+      type: array
+      maxItems: 10
+      description: The latest platform audit events, newest first.
+      items:
+        $ref: "#/PlatformAuditEvent"
+PlatformCompanyHealth:
+  type: object
+  additionalProperties: false
+  required:
+    [
+      id,
+      name,
+      status,
+      createdAt,
+      suspendedAt,
+      employees,
+      activeUsers,
+      lastSignInOn,
+      openRequests,
+      firstAdminPending,
+      reissueAvailableAt,
+    ]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      description: The company's name (its record).
+    status:
+      type: string
+      enum: [active, suspended]
+    createdAt:
+      type: string
+      format: date-time
+    suspendedAt:
+      type: [string, "null"]
+      format: date-time
+    employees:
+      type: integer
+      minimum: 0
+      description: Employee records not exited.
+    activeUsers:
+      type: integer
+      minimum: 0
+      description: Accounts with sign-in access (status active).
+    lastSignInOn:
+      type: [string, "null"]
+      format: date
+      description: The day, in the company's time zone, of the latest sign-in by any of its people; never who.
+    openRequests:
+      type: integer
+      minimum: 0
+      description: Open second-admin and suspension requests waiting for the platform.
+    firstAdminPending:
+      type: boolean
+      description: The first admin's invitation is not yet accepted and no administrator is active.
+    reissueAvailableAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the first admin's invitation may next be re-issued (first_admin_reissue_min_seconds); null when re-issue is not possible.
 PlatformAuditEvent:
   type: object
-  required: [id, occurredAt, admin, action, targetTenantId, requestId, details]
+  required: [id, occurredAt, admin, action, targetTenantId, targetTenantName, requestId, details]
   properties:
     id:
       type: string
@@ -192,6 +303,9 @@ PlatformAuditEvent:
     targetTenantId:
       type: [string, "null"]
       format: uuid
+    targetTenantName:
+      type: [string, "null"]
+      description: The company's name (its record), when the event concerns a company.
     requestId:
       type: [string, "null"]
     details:

@@ -551,6 +551,10 @@ paths:
     $ref: paths/platform.yaml#/platform-tenant-reactivate
   /platform/audit-events:
     $ref: paths/platform.yaml#/platform-audit-events
+  /platform/overview:
+    $ref: paths/platform.yaml#/platform-overview
+  /platform/tenants/{tenantId}/first-admin-invitation/reissue:
+    $ref: paths/platform.yaml#/platform-tenant-first-admin-reissue
 components:
   securitySchemes:
     session:

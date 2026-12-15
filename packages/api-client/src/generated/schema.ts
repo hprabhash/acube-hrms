@@ -4606,7 +4606,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Complete platform two-step verification
-         * @description Verifies the signed-in platform admin with a 6-digit authenticator code or a single-use recovery code (BR-SEC-001). On success the platform session is rotated, marked verified and a new cookie is set. After 3 wrong codes, verification locks for 15 minutes (BR-SEC-001 values, applied to platform admins pending owner confirmation; see SECURITY_CONTROLS.md).
+         * @description Verifies the signed-in platform admin with a 6-digit authenticator code or a single-use recovery code (BR-SEC-001). On success the platform session is rotated, marked verified and a new cookie is set. After 3 wrong codes, verification locks for 15 minutes (D22, approved 2026-12-07). A wrong code is `422` on its field; while locked, `429 two_step_locked` with `Retry-After`; without a confirmed authenticator, `409 two_step_not_enrolled`; an already verified session, `409 two_step_already_verified`.
          */
         readonly post: operations["verifyPlatformTwoStep"];
         readonly delete?: never;
@@ -4646,7 +4646,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Start platform authenticator enrolment
-         * @description Creates an unconfirmed authenticator secret for a platform admin who has none, replacing any earlier unconfirmed one. Returns `409` if an authenticator is already confirmed: replacing a confirmed authenticator needs a verified session and is not offered in this release.
+         * @description First enrolment (E10, r5 Part C). Needs the one-time enrolment code issued when the admin was created or reset. Creates an unconfirmed authenticator secret, replacing any earlier unconfirmed one, and binds the enrolment to this session: only this session can confirm it. Returns `409` if an authenticator is already confirmed (checked before the lock and the code). A schema-valid code that is not the stored one is `422 enrolment_code_invalid`, counted: after 3, enrolment and its confirmation lock for 15 minutes (`429 two_step_locked` with `Retry-After`; D22). Wrong codes and locked attempts write `platform.totp_enrolment_failed` (platform log, database-only). The secret is shown once (`Cache-Control: no-store`).
          */
         readonly post: operations["startPlatformTotpEnrolment"];
         readonly delete?: never;
@@ -4666,9 +4666,29 @@ export type paths = {
         readonly put?: never;
         /**
          * Confirm platform authenticator enrolment
-         * @description Confirms the authenticator with a current code, marks the session verified, rotates the session cookie and returns recovery codes once. Recovery codes are stored only as hashes and each works once.
+         * @description Confirms the authenticator with a current code, marks the session verified, rotates the session cookie and returns recovery codes once. Recovery codes are stored only as hashes and each works once. Only the session that started the enrolment can confirm it, and not while enrolment is locked (E10, r5 C.4 and C.5). A wrong code is `422` and counted like a two-step code (U-5).
          */
         readonly post: operations["confirmPlatformTotpEnrolment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/overview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Platform overview
+         * @description Aggregates for the platform overview (IMP-129): per company its status, created and suspended dates, the counts of current employees and active users, the day of the latest sign-in (never who), open platform requests and whether the first admin's invitation may be re-issued; the platform totals; the platform's own security posture; and the latest platform audit events. No name, email or other identity data of a company's people (PLAT-004, PLAT-006).
+         */
+        readonly get: operations["getPlatformOverview"];
+        readonly put?: never;
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4690,7 +4710,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Create an organization
-         * @description Creates the organization, its default settings and employee ID sequence, and invites the first organization admin (ORG-001). Prefix and slug are unique across the platform (BR-AUTH-004).
+         * @description Creates the organization, its default settings and employee ID sequence, and invites the first organization admin (ORG-001). Prefix and slug are unique across the platform (BR-AUTH-004): one in use is `409 tenant_identifier_taken`, its field named in `errors`. A first admin's address that cannot be used is the generic `409 tenant_not_created` (the platform is not told why). A retry after a lost answer meets the slug and prefix now in use, so it never creates a second company; the answer is not replayed (KL-114).
          */
         readonly post: operations["createTenant"];
         readonly delete?: never;
@@ -4715,6 +4735,28 @@ export type paths = {
         readonly get: operations["getTenant"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/platform/tenants/{tenantId}/first-admin-invitation/reissue": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Re-issue the first admin's invitation
+         * @description Revokes the first admin's open invitation and emails a new one to the same address (v16 11.10). Allowed only while the company is active, its first admin has not accepted and no administrator is active, and not again within first_admin_reissue_min_seconds. Takes no user, email or role input, and the platform never sees the address or the token. Any condition not met is the one `409 reissue_not_available`.
+         */
+        readonly post: operations["reissueFirstAdminInvitation"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -8000,10 +8042,67 @@ export type components = {
             readonly requestId: string | null;
             /** Format: uuid */
             readonly targetTenantId: string | null;
+            /** @description The company's name (its record), when the event concerns a company. */
+            readonly targetTenantName: string | null;
         };
         readonly PlatformAuditEventPage: {
             readonly data: readonly components["schemas"]["PlatformAuditEvent"][];
             readonly page: components["schemas"]["PageInfo"];
+        };
+        readonly PlatformCompanyHealth: {
+            /** @description Accounts with sign-in access (status active). */
+            readonly activeUsers: number;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description Employee records not exited. */
+            readonly employees: number;
+            /** @description The first admin's invitation is not yet accepted and no administrator is active. */
+            readonly firstAdminPending: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * Format: date
+             * @description The day, in the company's time zone, of the latest sign-in by any of its people; never who.
+             */
+            readonly lastSignInOn: string | null;
+            /** @description The company's name (its record). */
+            readonly name: string;
+            /** @description Open second-admin and suspension requests waiting for the platform. */
+            readonly openRequests: number;
+            /**
+             * Format: date-time
+             * @description When the first admin's invitation may next be re-issued (first_admin_reissue_min_seconds); null when re-issue is not possible.
+             */
+            readonly reissueAvailableAt: string | null;
+            /** @enum {string} */
+            readonly status: "active" | "suspended";
+            /** Format: date-time */
+            readonly suspendedAt: string | null;
+        };
+        /** @description Platform aggregates (IMP-129). Per company only its record's status and dates, counts and a day: never a name, email or other identity data of a company's people (PLAT-004, PLAT-006). */
+        readonly PlatformOverview: {
+            readonly companies: readonly components["schemas"]["PlatformCompanyHealth"][];
+            /** @description The latest platform audit events, newest first. */
+            readonly recentEvents: readonly components["schemas"]["PlatformAuditEvent"][];
+            /** @description The platform's own accounts (platform admins), never a company's. */
+            readonly security: {
+                /** @description Active platform admins. */
+                readonly admins: number;
+                /** @description Active platform admins with a confirmed authenticator. */
+                readonly adminsWithTwoStep: number;
+                /** @description Failed platform sign-ins in the last 24 hours. */
+                readonly failedSignIns24h: number;
+                /** @description Platform admins whose sign-in or two-step is locked now. */
+                readonly lockedAdmins: number;
+            };
+            readonly totals: {
+                readonly active: number;
+                readonly activeUsers: number;
+                readonly companies: number;
+                readonly employees: number;
+                readonly openRequests: number;
+                readonly suspended: number;
+            };
         };
         readonly PlatformSession: {
             /** Format: date-time */
@@ -8027,6 +8126,11 @@ export type components = {
             /** Format: email */
             readonly email: string;
             readonly password: string;
+        };
+        /** @description First authenticator enrolment (E10, r5 C.2). No `pattern` and no `minLength`, so every string of 0 to 64 characters reaches the database, which alone decides whether it is the stored code. */
+        readonly PlatformTotpEnrolmentStart: {
+            /** @description The one-time enrolment code issued when the platform admin was created or reset. Never returned, logged or audited. A body that does not match this schema is rejected with 422 validation_failed and is not counted. Any string of 0 to 64 characters that is not the stored code (empty, malformed, wrong, or none stored) gets the same 422 enrolment_code_invalid and is counted (3 attempts, then a 15-minute lock, D22). */
+            readonly enrolmentCode: string;
         };
         readonly PlatformTwoStepRequest: {
             /** @enum {string} */
@@ -26535,7 +26639,8 @@ export interface operations {
                      *           },
                      *           "action": "platform.tenant_created",
                      *           "targetTenantId": "00000000-0000-7000-8000-00000000000a",
-                     *           "requestId": "01JEXAMPLE0000000000000012",
+                     *           "targetTenantName": "Tenant A Pvt Ltd",
+                     *           "requestId": null,
                      *           "details": {}
                      *         }
                      *       ],
@@ -26720,6 +26825,8 @@ export interface operations {
             /** @description New codes, shown only now. */
             readonly 200: {
                 headers: {
+                    /** @description no-store (r5 C.7). The body carries a secret shown once. */
+                    readonly "Cache-Control"?: string;
                     readonly "X-Request-Id": components["headers"]["RequestId"];
                     readonly [name: string]: unknown;
                 };
@@ -26747,11 +26854,22 @@ export interface operations {
             readonly path?: never;
             readonly cookie?: never;
         };
-        readonly requestBody?: never;
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "enrolmentCode": "0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PlatformTotpEnrolmentStart"];
+            };
+        };
         readonly responses: {
             /** @description Secret to add to an authenticator app. Shown once. */
             readonly 200: {
                 headers: {
+                    /** @description no-store (r5 C.7). The body carries a secret shown once. */
+                    readonly "Cache-Control"?: string;
                     readonly "X-Request-Id": components["headers"]["RequestId"];
                     readonly [name: string]: unknown;
                 };
@@ -26767,6 +26885,7 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -26792,6 +26911,8 @@ export interface operations {
             /** @description Enabled. Recovery codes are shown only now. The session cookie is replaced. */
             readonly 200: {
                 headers: {
+                    /** @description no-store (r5 C.7). The body carries recovery codes shown once. */
+                    readonly "Cache-Control"?: string;
                     readonly "Set-Cookie": components["headers"]["SetCookie"];
                     readonly "X-Request-Id": components["headers"]["RequestId"];
                     readonly [name: string]: unknown;
@@ -26811,6 +26932,65 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPlatformOverview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The overview. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "totals": {
+                     *         "companies": 1,
+                     *         "active": 1,
+                     *         "suspended": 0,
+                     *         "employees": 12,
+                     *         "activeUsers": 9,
+                     *         "openRequests": 0
+                     *       },
+                     *       "companies": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000000a",
+                     *           "name": "Tenant A Pvt Ltd",
+                     *           "status": "active",
+                     *           "createdAt": "2026-12-01T00:00:00Z",
+                     *           "suspendedAt": null,
+                     *           "employees": 12,
+                     *           "activeUsers": 9,
+                     *           "lastSignInOn": "2026-12-14",
+                     *           "openRequests": 0,
+                     *           "firstAdminPending": false,
+                     *           "reissueAvailableAt": null
+                     *         }
+                     *       ],
+                     *       "security": {
+                     *         "admins": 2,
+                     *         "adminsWithTwoStep": 2,
+                     *         "lockedAdmins": 0,
+                     *         "failedSignIns24h": 0
+                     *       },
+                     *       "recentEvents": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PlatformOverview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -26965,6 +27145,26 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly reissueFirstAdminInvitation: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly tenantId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            readonly 204: components["responses"]["NoContent"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

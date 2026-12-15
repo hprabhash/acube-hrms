@@ -94,6 +94,11 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - Bank accounts use the IFSC `DEMO0000001`, which no bank uses; the account numbers and PANs are made up.
 - **My profile** (any user): Overview shows your own record; Bank & IDs your own accounts, masked; Security your sessions, password and two-step. Read-only: changes go through HR.
 - **Holidays** (any user): the published holidays of the year for your branch and the whole organisation. Bala B, in the other company, sees none of Acubetech's.
+- **Platform administration** (IMP-129, IMP-130; a separate zone with its own accounts and cookie, at <http://localhost:3000/platform/sign-in>):
+  - Ravi Menon (`ravi@platform.example`, the demo password) has an authenticator: add the key `KRSXG5CTMVRXEZLUKRSXG5CTMVRXEZLU` to any authenticator app and type its code at the two-step step;
+  - Nila Iyer (`nila@platform.example`, the demo password) has none yet: she enrols with the one-time enrolment code `e10ce10ce10ce10ce10ce10ce10ce10ce10ce10ce10ce10ce10ce10ce10ce10c`, as the operator would hand it over. Three wrong codes lock enrolment for 15 minutes;
+  - Overview: counts per company (employees, active users, the last sign-in day, open requests), never a person's name or email; Companies: create one (its first admin's invitation is printed in the terminal), suspend or reactivate with a reason, re-issue a pending first admin's invitation; Audit log: the platform's own events. Kestrel Labs waits for its first admin; Banyan Retail is suspended.
+  - A tenant session is never valid in the platform zone, nor the reverse.
 
 The demo data is synthetic. The 2026 holiday dates are illustrative, not a government notification. Menu items appear only for screens that are built.
 

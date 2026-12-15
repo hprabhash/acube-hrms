@@ -1803,6 +1803,24 @@ func (e PendingRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for PlatformCompanyHealthStatus.
+const (
+	PlatformCompanyHealthStatusActive    PlatformCompanyHealthStatus = "active"
+	PlatformCompanyHealthStatusSuspended PlatformCompanyHealthStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the PlatformCompanyHealthStatus enum.
+func (e PlatformCompanyHealthStatus) Valid() bool {
+	switch e {
+	case PlatformCompanyHealthStatusActive:
+		return true
+	case PlatformCompanyHealthStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlatformTwoStepRequestMethod.
 const (
 	PlatformTwoStepRequestMethodRecoveryCode PlatformTwoStepRequestMethod = "recovery_code"
@@ -6345,12 +6363,77 @@ type PlatformAuditEvent struct {
 	OccurredAt     time.Time           `json:"occurredAt"`
 	RequestId      *string             `json:"requestId"`
 	TargetTenantId *openapi_types.UUID `json:"targetTenantId"`
+
+	// TargetTenantName The company's name (its record), when the event concerns a company.
+	TargetTenantName *string `json:"targetTenantName"`
 }
 
 // PlatformAuditEventPage defines model for PlatformAuditEventPage.
 type PlatformAuditEventPage struct {
 	Data []PlatformAuditEvent `json:"data"`
 	Page PageInfo             `json:"page"`
+}
+
+// PlatformCompanyHealth defines model for PlatformCompanyHealth.
+type PlatformCompanyHealth struct {
+	// ActiveUsers Accounts with sign-in access (status active).
+	ActiveUsers int       `json:"activeUsers"`
+	CreatedAt   time.Time `json:"createdAt"`
+
+	// Employees Employee records not exited.
+	Employees int `json:"employees"`
+
+	// FirstAdminPending The first admin's invitation is not yet accepted and no administrator is active.
+	FirstAdminPending bool               `json:"firstAdminPending"`
+	Id                openapi_types.UUID `json:"id"`
+
+	// LastSignInOn The day, in the company's time zone, of the latest sign-in by any of its people; never who.
+	LastSignInOn *openapi_types.Date `json:"lastSignInOn"`
+
+	// Name The company's name (its record).
+	Name string `json:"name"`
+
+	// OpenRequests Open second-admin and suspension requests waiting for the platform.
+	OpenRequests int `json:"openRequests"`
+
+	// ReissueAvailableAt When the first admin's invitation may next be re-issued (first_admin_reissue_min_seconds); null when re-issue is not possible.
+	ReissueAvailableAt *time.Time                  `json:"reissueAvailableAt"`
+	Status             PlatformCompanyHealthStatus `json:"status"`
+	SuspendedAt        *time.Time                  `json:"suspendedAt"`
+}
+
+// PlatformCompanyHealthStatus defines model for PlatformCompanyHealth.Status.
+type PlatformCompanyHealthStatus string
+
+// PlatformOverview Platform aggregates (IMP-129). Per company only its record's status and dates, counts and a day: never a name, email or other identity data of a company's people (PLAT-004, PLAT-006).
+type PlatformOverview struct {
+	Companies []PlatformCompanyHealth `json:"companies"`
+
+	// RecentEvents The latest platform audit events, newest first.
+	RecentEvents []PlatformAuditEvent `json:"recentEvents"`
+
+	// Security The platform's own accounts (platform admins), never a company's.
+	Security struct {
+		// Admins Active platform admins.
+		Admins int `json:"admins"`
+
+		// AdminsWithTwoStep Active platform admins with a confirmed authenticator.
+		AdminsWithTwoStep int `json:"adminsWithTwoStep"`
+
+		// FailedSignIns24h Failed platform sign-ins in the last 24 hours.
+		FailedSignIns24h int `json:"failedSignIns24h"`
+
+		// LockedAdmins Platform admins whose sign-in or two-step is locked now.
+		LockedAdmins int `json:"lockedAdmins"`
+	} `json:"security"`
+	Totals struct {
+		Active       int `json:"active"`
+		ActiveUsers  int `json:"activeUsers"`
+		Companies    int `json:"companies"`
+		Employees    int `json:"employees"`
+		OpenRequests int `json:"openRequests"`
+		Suspended    int `json:"suspended"`
+	} `json:"totals"`
 }
 
 // PlatformSession defines model for PlatformSession.
@@ -6375,6 +6458,12 @@ type PlatformSession struct {
 type PlatformSignInRequest struct {
 	Email    openapi_types.Email `json:"email"`
 	Password *string             `json:"password,omitempty"`
+}
+
+// PlatformTotpEnrolmentStart First authenticator enrolment (E10, r5 C.2). No `pattern` and no `minLength`, so every string of 0 to 64 characters reaches the database, which alone decides whether it is the stored code.
+type PlatformTotpEnrolmentStart struct {
+	// EnrolmentCode The one-time enrolment code issued when the platform admin was created or reset. Never returned, logged or audited. A body that does not match this schema is rejected with 422 validation_failed and is not counted. Any string of 0 to 64 characters that is not the stored code (empty, malformed, wrong, or none stored) gets the same 422 enrolment_code_invalid and is counted (3 attempts, then a 15-minute lock, D22).
+	EnrolmentCode *string `json:"enrolmentCode,omitempty"`
 }
 
 // PlatformTwoStepRequest defines model for PlatformTwoStepRequest.
@@ -9492,6 +9581,9 @@ type PlatformSignInJSONRequestBody = PlatformSignInRequest
 // VerifyPlatformTwoStepJSONRequestBody defines body for VerifyPlatformTwoStep for application/json ContentType.
 type VerifyPlatformTwoStepJSONRequestBody = PlatformTwoStepRequest
 
+// StartPlatformTotpEnrolmentJSONRequestBody defines body for StartPlatformTotpEnrolment for application/json ContentType.
+type StartPlatformTotpEnrolmentJSONRequestBody = PlatformTotpEnrolmentStart
+
 // ConfirmPlatformTotpEnrolmentJSONRequestBody defines body for ConfirmPlatformTotpEnrolment for application/json ContentType.
 type ConfirmPlatformTotpEnrolmentJSONRequestBody = TotpConfirmRequest
 
@@ -10423,6 +10515,9 @@ type ServerInterface interface {
 	// ConfirmPlatformTotpEnrolment Confirm platform authenticator enrolment
 	// (POST /platform/auth/two-step/totp/confirm)
 	ConfirmPlatformTotpEnrolment(w http.ResponseWriter, r *http.Request)
+	// GetPlatformOverview Platform overview
+	// (GET /platform/overview)
+	GetPlatformOverview(w http.ResponseWriter, r *http.Request)
 	// ListTenants Organizations
 	// (GET /platform/tenants)
 	ListTenants(w http.ResponseWriter, r *http.Request, params ListTenantsParams)
@@ -10432,6 +10527,9 @@ type ServerInterface interface {
 	// GetTenant An organization
 	// (GET /platform/tenants/{tenantId})
 	GetTenant(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
+	// ReissueFirstAdminInvitation Re-issue the first admin's invitation
+	// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
+	ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
 	// ReactivateTenant Reactivate an organization
 	// (POST /platform/tenants/{tenantId}/reactivate)
 	ReactivateTenant(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
@@ -12114,6 +12212,12 @@ func (_ Unimplemented) ConfirmPlatformTotpEnrolment(w http.ResponseWriter, r *ht
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetPlatformOverview Platform overview
+// (GET /platform/overview)
+func (_ Unimplemented) GetPlatformOverview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListTenants Organizations
 // (GET /platform/tenants)
 func (_ Unimplemented) ListTenants(w http.ResponseWriter, r *http.Request, params ListTenantsParams) {
@@ -12129,6 +12233,12 @@ func (_ Unimplemented) CreateTenant(w http.ResponseWriter, r *http.Request, para
 // GetTenant An organization
 // (GET /platform/tenants/{tenantId})
 func (_ Unimplemented) GetTenant(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReissueFirstAdminInvitation Re-issue the first admin's invitation
+// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
+func (_ Unimplemented) ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20604,6 +20714,20 @@ func (siw *ServerInterfaceWrapper) ConfirmPlatformTotpEnrolment(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
+// GetPlatformOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetPlatformOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlatformOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTenants operation middleware
 func (siw *ServerInterfaceWrapper) ListTenants(w http.ResponseWriter, r *http.Request) {
 
@@ -20721,6 +20845,32 @@ func (siw *ServerInterfaceWrapper) GetTenant(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetTenant(w, r, tenantId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReissueFirstAdminInvitation operation middleware
+func (siw *ServerInterfaceWrapper) ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "tenantId" -------------
+	var tenantId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "tenantId", chi.URLParam(r, "tenantId"), &tenantId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tenantId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReissueFirstAdminInvitation(w, r, tenantId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23247,6 +23397,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/platform/audit-events", wrapper.ListPlatformAuditEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/platform/overview", wrapper.GetPlatformOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/platform/tenants/{tenantId}/first-admin-invitation/reissue", wrapper.ReissueFirstAdminInvitation)
 	})
 
 	return r
@@ -75909,7 +76065,8 @@ type RegeneratePlatformRecoveryCodesResponseObject interface {
 }
 
 type RegeneratePlatformRecoveryCodes200ResponseHeaders struct {
-	XRequestId *string
+	CacheControl *string
+	XRequestId   *string
 }
 
 type RegeneratePlatformRecoveryCodes200JSONResponse struct {
@@ -75924,6 +76081,15 @@ func (response RegeneratePlatformRecoveryCodes200JSONResponse) VisitRegeneratePl
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
 	if response.Headers.XRequestId != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -76043,6 +76209,7 @@ func (response RegeneratePlatformRecoveryCodesdefaultApplicationProblemPlusJSONR
 }
 
 type StartPlatformTotpEnrolmentRequestObject struct {
+	Body *StartPlatformTotpEnrolmentJSONRequestBody
 }
 
 type StartPlatformTotpEnrolmentResponseObject interface {
@@ -76050,7 +76217,8 @@ type StartPlatformTotpEnrolmentResponseObject interface {
 }
 
 type StartPlatformTotpEnrolment200ResponseHeaders struct {
-	XRequestId *string
+	CacheControl *string
+	XRequestId   *string
 }
 
 type StartPlatformTotpEnrolment200JSONResponse struct {
@@ -76065,6 +76233,15 @@ func (response StartPlatformTotpEnrolment200JSONResponse) VisitStartPlatformTotp
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
 	if response.Headers.XRequestId != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -76125,6 +76302,31 @@ func (response StartPlatformTotpEnrolment409ApplicationProblemPlusJSONResponse) 
 		}
 	}
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPlatformTotpEnrolment422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response StartPlatformTotpEnrolment422ApplicationProblemPlusJSONResponse) VisitStartPlatformTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -76217,8 +76419,9 @@ type ConfirmPlatformTotpEnrolmentResponseObject interface {
 }
 
 type ConfirmPlatformTotpEnrolment200ResponseHeaders struct {
-	SetCookie  *string
-	XRequestId *string
+	CacheControl *string
+	SetCookie    *string
+	XRequestId   *string
 }
 
 type ConfirmPlatformTotpEnrolment200JSONResponse struct {
@@ -76233,6 +76436,15 @@ func (response ConfirmPlatformTotpEnrolment200JSONResponse) VisitConfirmPlatform
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.CacheControl != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Cache-Control", *response.Headers.CacheControl, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Cache-Control: %w", err)
+			}
+			w.Header().Set("Cache-Control", v)
+		}
+	}
 	if response.Headers.SetCookie != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -76390,6 +76602,172 @@ type ConfirmPlatformTotpEnrolmentdefaultApplicationProblemPlusJSONResponse struc
 }
 
 func (response ConfirmPlatformTotpEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitConfirmPlatformTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformOverviewRequestObject struct {
+}
+
+type GetPlatformOverviewResponseObject interface {
+	VisitGetPlatformOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetPlatformOverview200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPlatformOverview200JSONResponse struct {
+	Body    PlatformOverview
+	Headers GetPlatformOverview200ResponseHeaders
+}
+
+func (response GetPlatformOverview200JSONResponse) VisitGetPlatformOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformOverview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPlatformOverview401ApplicationProblemPlusJSONResponse) VisitGetPlatformOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformOverview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPlatformOverview403ApplicationProblemPlusJSONResponse) VisitGetPlatformOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformOverview429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPlatformOverview429ApplicationProblemPlusJSONResponse) VisitGetPlatformOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlatformOverviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPlatformOverviewdefaultApplicationProblemPlusJSONResponse) VisitGetPlatformOverviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -76987,6 +77365,209 @@ type GetTenantdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetTenantdefaultApplicationProblemPlusJSONResponse) VisitGetTenantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReissueFirstAdminInvitationRequestObject struct {
+	TenantId openapi_types.UUID `json:"tenantId"`
+}
+
+type ReissueFirstAdminInvitationResponseObject interface {
+	VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error
+}
+
+type ReissueFirstAdminInvitation204Response = NoContentResponse
+
+func (response ReissueFirstAdminInvitation204Response) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(204)
+	return nil
+}
+
+type ReissueFirstAdminInvitation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReissueFirstAdminInvitation401ApplicationProblemPlusJSONResponse) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReissueFirstAdminInvitation403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReissueFirstAdminInvitation403ApplicationProblemPlusJSONResponse) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReissueFirstAdminInvitation404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReissueFirstAdminInvitation404ApplicationProblemPlusJSONResponse) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReissueFirstAdminInvitation409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReissueFirstAdminInvitation409ApplicationProblemPlusJSONResponse) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReissueFirstAdminInvitation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReissueFirstAdminInvitation429ApplicationProblemPlusJSONResponse) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReissueFirstAdminInvitationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ReissueFirstAdminInvitationdefaultApplicationProblemPlusJSONResponse) VisitReissueFirstAdminInvitationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -85423,6 +86004,9 @@ type StrictServerInterface interface {
 	// ConfirmPlatformTotpEnrolment Confirm platform authenticator enrolment
 	// (POST /platform/auth/two-step/totp/confirm)
 	ConfirmPlatformTotpEnrolment(ctx context.Context, request ConfirmPlatformTotpEnrolmentRequestObject) (ConfirmPlatformTotpEnrolmentResponseObject, error)
+	// GetPlatformOverview Platform overview
+	// (GET /platform/overview)
+	GetPlatformOverview(ctx context.Context, request GetPlatformOverviewRequestObject) (GetPlatformOverviewResponseObject, error)
 	// ListTenants Organizations
 	// (GET /platform/tenants)
 	ListTenants(ctx context.Context, request ListTenantsRequestObject) (ListTenantsResponseObject, error)
@@ -85432,6 +86016,9 @@ type StrictServerInterface interface {
 	// GetTenant An organization
 	// (GET /platform/tenants/{tenantId})
 	GetTenant(ctx context.Context, request GetTenantRequestObject) (GetTenantResponseObject, error)
+	// ReissueFirstAdminInvitation Re-issue the first admin's invitation
+	// (POST /platform/tenants/{tenantId}/first-admin-invitation/reissue)
+	ReissueFirstAdminInvitation(ctx context.Context, request ReissueFirstAdminInvitationRequestObject) (ReissueFirstAdminInvitationResponseObject, error)
 	// ReactivateTenant Reactivate an organization
 	// (POST /platform/tenants/{tenantId}/reactivate)
 	ReactivateTenant(ctx context.Context, request ReactivateTenantRequestObject) (ReactivateTenantResponseObject, error)
@@ -92952,6 +93539,13 @@ func (sh *strictHandler) RegeneratePlatformRecoveryCodes(w http.ResponseWriter, 
 func (sh *strictHandler) StartPlatformTotpEnrolment(w http.ResponseWriter, r *http.Request) {
 	var request StartPlatformTotpEnrolmentRequestObject
 
+	var body StartPlatformTotpEnrolmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.StartPlatformTotpEnrolment(ctx, request.(StartPlatformTotpEnrolmentRequestObject))
 	}
@@ -92996,6 +93590,30 @@ func (sh *strictHandler) ConfirmPlatformTotpEnrolment(w http.ResponseWriter, r *
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConfirmPlatformTotpEnrolmentResponseObject); ok {
 		if err := validResponse.VisitConfirmPlatformTotpEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlatformOverview operation middleware
+func (sh *strictHandler) GetPlatformOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetPlatformOverviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPlatformOverview(ctx, request.(GetPlatformOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlatformOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlatformOverviewResponseObject); ok {
+		if err := validResponse.VisitGetPlatformOverviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -93081,6 +93699,32 @@ func (sh *strictHandler) GetTenant(w http.ResponseWriter, r *http.Request, tenan
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTenantResponseObject); ok {
 		if err := validResponse.VisitGetTenantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReissueFirstAdminInvitation operation middleware
+func (sh *strictHandler) ReissueFirstAdminInvitation(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID) {
+	var request ReissueFirstAdminInvitationRequestObject
+
+	request.TenantId = tenantId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReissueFirstAdminInvitation(ctx, request.(ReissueFirstAdminInvitationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReissueFirstAdminInvitation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReissueFirstAdminInvitationResponseObject); ok {
+		if err := validResponse.VisitReissueFirstAdminInvitationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1056,6 +1056,10 @@ func (Unserved) ConfirmPlatformTotpEnrolment(context.Context, ConfirmPlatformTot
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPlatformOverview(context.Context, GetPlatformOverviewRequestObject) (GetPlatformOverviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTenants(context.Context, ListTenantsRequestObject) (ListTenantsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1065,6 +1069,10 @@ func (Unserved) CreateTenant(context.Context, CreateTenantRequestObject) (Create
 }
 
 func (Unserved) GetTenant(context.Context, GetTenantRequestObject) (GetTenantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReissueFirstAdminInvitation(context.Context, ReissueFirstAdminInvitationRequestObject) (ReissueFirstAdminInvitationResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

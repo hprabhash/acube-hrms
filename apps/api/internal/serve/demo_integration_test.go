@@ -40,6 +40,7 @@ func TestServeDemo(t *testing.T) {
 		t.Fatal(err)
 	}
 	apitest.SeedDemo(e)
+	apitest.SeedPlatform(e, true) // the platform zone's demo admins and companies (IMP-129)
 	ctx, cancel := context.WithCancel(context.Background())
 	m := &mailer.Mailer{
 		Store:     mailer.NewPGStore(e.D.Pool(t, testdb.Mailer)),
@@ -71,6 +72,7 @@ func TestServeForBrowserTests(t *testing.T) {
 	e := apitest.NewFor(t, o.Origin)
 	e.MailerKey() // reset requests queue their email
 	apitest.SeedBrowser(e)
+	apitest.SeedPlatform(e, false) // the platform journey's admins (IMP-130)
 	apitest.ServeUntilStopped(t, e, o)
 }
 

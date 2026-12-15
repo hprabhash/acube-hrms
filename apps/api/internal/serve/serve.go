@@ -21,6 +21,8 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/onboarding"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platformadmin"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
@@ -50,6 +52,7 @@ type (
 	Helpdesk     = helpdesk.Handlers
 	Exits        = exits.Handlers
 	Files        = files.Handlers
+	PlatformZone = platformadmin.Handlers
 )
 
 // API is every served operation.
@@ -73,6 +76,7 @@ type API struct {
 	*Helpdesk
 	*Exits
 	*Files
+	*PlatformZone
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -82,10 +86,12 @@ var _ api.StrictServerInterface = (*API)(nil)
 var _ api.IdempotencyStore = (*API)(nil)
 
 // Providers are the adapters modules need beyond the database: private storage and the malware
-// scanner for uploads (IMP-119). Without them the upload operations answer 503.
+// scanner for uploads (IMP-119). Without them the upload operations answer 503. Platform is the
+// acube_platform pool's functions (IMP-129); without it the platform operations answer 503.
 type Providers struct {
-	Storage storage.Storage
-	Scanner scan.Scanner
+	Storage  storage.Storage
+	Scanner  scan.Scanner
+	Platform *db.Platform
 }
 
 // New builds the API on the identity handlers' database, signer, limiter and keys.
@@ -97,5 +103,7 @@ func New(a *authn.Handlers, p Providers) *API {
 		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base}, Reports: &reports.Handlers{Base: base}, Claims: &reimbursements.Handlers{Base: base},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
 		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base},
-		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner}}
+		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner},
+		PlatformZone: &platformadmin.Handlers{DB: p.Platform, Signer: a.Signer, Limiter: a.Limiter, CSRFKey: a.CSRFKey, Fields: a.Fields,
+			TrustedProxies: a.TrustedProxies, PasswordParams: a.PasswordParams, Log: a.Log}}
 }

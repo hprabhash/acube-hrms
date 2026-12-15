@@ -197,6 +197,7 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
+	providers.Platform = db.NewPlatform(platform) // the platform zone (ADR-008, IMP-129)
 
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {

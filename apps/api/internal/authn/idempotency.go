@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/contract"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
@@ -41,7 +42,9 @@ func (h *Handlers) Idempotency(c *contract.Contract) func(http.Handler) http.Han
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			op, ok := c.IdempotentOperation(r)
 			keys := r.Header.Values(contract.IdempotencyHeader)
-			if !ok || len(keys) == 0 || h.Fields == nil {
+			// The platform zone (createTenant) never stores an answer under a tenant session, even
+			// when the browser holds both cookies (X-14, IMP-129); KL-114 stays recorded.
+			if !ok || len(keys) == 0 || h.Fields == nil || strings.Contains(r.URL.Path, "/platform/") {
 				next.ServeHTTP(w, r)
 				return
 			}

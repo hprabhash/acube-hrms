@@ -47,6 +47,22 @@ _shared:
       $ref: "../components/common.yaml#/headers/ETag"
     Location:
       $ref: "../components/common.yaml#/headers/Location"
+  noStore: &noStore
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    Cache-Control:
+      description: no-store (r5 C.7). The body carries a secret shown once.
+      schema:
+        type: string
+  noStoreCookie: &noStoreCookie
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    Set-Cookie:
+      $ref: "../components/common.yaml#/headers/SetCookie"
+    Cache-Control:
+      description: no-store (r5 C.7). The body carries recovery codes shown once.
+      schema:
+        type: string
   unsafe: &unsafe
     - platformSession: []
       csrfToken: []
@@ -190,8 +206,10 @@ platform-two-step:
     description: >-
       Verifies the signed-in platform admin with a 6-digit authenticator code or a single-use recovery
       code (BR-SEC-001). On success the platform session is rotated, marked verified and a new cookie is
-      set. After 3 wrong codes, verification locks for 15 minutes (BR-SEC-001 values, applied to
-      platform admins pending owner confirmation; see SECURITY_CONTROLS.md).
+      set. After 3 wrong codes, verification locks for 15 minutes (D22, approved 2026-12-07). A wrong
+      code is `422` on its field; while locked, `429 two_step_locked` with `Retry-After`; without a
+      confirmed authenticator, `409 two_step_not_enrolled`; an already verified session,
+      `409 two_step_already_verified`.
     security: *unsafe
     x-acube-authorization:
       permission: self
@@ -233,9 +251,14 @@ platform-two-step-totp:
     tags: [Platform]
     summary: Start platform authenticator enrolment
     description: >-
-      Creates an unconfirmed authenticator secret for a platform admin who has none, replacing any
-      earlier unconfirmed one. Returns `409` if an authenticator is already confirmed: replacing a
-      confirmed authenticator needs a verified session and is not offered in this release.
+      First enrolment (E10, r5 Part C). Needs the one-time enrolment code issued when the admin was
+      created or reset. Creates an unconfirmed authenticator secret, replacing any earlier
+      unconfirmed one, and binds the enrolment to this session: only this session can confirm it.
+      Returns `409` if an authenticator is already confirmed (checked before the lock and the code).
+      A schema-valid code that is not the stored one is `422 enrolment_code_invalid`, counted: after
+      3, enrolment and its confirmation lock for 15 minutes (`429 two_step_locked` with
+      `Retry-After`; D22). Wrong codes and locked attempts write `platform.totp_enrolment_failed`
+      (platform log, database-only). The secret is shown once (`Cache-Control: no-store`).
     security: *unsafe
     x-acube-authorization:
       permission: self
@@ -245,11 +268,19 @@ platform-two-step-totp:
     x-acube-rate-limit: two-step
     x-acube-sensitivity: secret
     x-acube-audit: platform.totp_enrolment_started
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/platform.yaml#/PlatformTotpEnrolmentStart"
+          example:
+            enrolmentCode: 0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f
     responses:
       <<: *self
       "200":
         description: Secret to add to an authenticator app. Shown once.
-        headers: *requestId
+        headers: *noStore
         content:
           application/json:
             schema:
@@ -258,6 +289,7 @@ platform-two-step-totp:
               secret: JBSWY3DPEHPK3PXP
               otpauthUri: otpauth://totp/ACUBE%20HRMS%20Platform:admin%40platform.example?secret=JBSWY3DPEHPK3PXP&issuer=ACUBE%20HRMS%20Platform
       "409": *r409
+      "422": *r422
 
 platform-two-step-totp-confirm:
   post:
@@ -267,6 +299,8 @@ platform-two-step-totp-confirm:
     description: >-
       Confirms the authenticator with a current code, marks the session verified, rotates the session
       cookie and returns recovery codes once. Recovery codes are stored only as hashes and each works once.
+      Only the session that started the enrolment can confirm it, and not while enrolment is locked
+      (E10, r5 C.4 and C.5). A wrong code is `422` and counted like a two-step code (U-5).
     security: *unsafe
     x-acube-authorization:
       permission: self
@@ -288,11 +322,7 @@ platform-two-step-totp-confirm:
       <<: *self
       "200":
         description: Enabled. Recovery codes are shown only now. The session cookie is replaced.
-        headers:
-          X-Request-Id:
-            $ref: "../components/common.yaml#/headers/RequestId"
-          Set-Cookie:
-            $ref: "../components/common.yaml#/headers/SetCookie"
+        headers: *noStoreCookie
         content:
           application/json:
             schema:
@@ -321,7 +351,7 @@ platform-two-step-recovery-codes:
       <<: *self
       "200":
         description: New codes, shown only now.
-        headers: *requestId
+        headers: *noStore
         content:
           application/json:
             schema:
@@ -371,7 +401,11 @@ platform-tenants:
     summary: Create an organization
     description: >-
       Creates the organization, its default settings and employee ID sequence, and invites the first
-      organization admin (ORG-001). Prefix and slug are unique across the platform (BR-AUTH-004).
+      organization admin (ORG-001). Prefix and slug are unique across the platform (BR-AUTH-004):
+      one in use is `409 tenant_identifier_taken`, its field named in `errors`. A first admin's
+      address that cannot be used is the generic `409 tenant_not_created` (the platform is not told
+      why). A retry after a lost answer meets the slug and prefix now in use, so it never creates a
+      second company; the answer is not replayed (KL-114).
     security: *unsafe
     x-acube-authorization: *tenantsManage
     x-acube-two-step: verified
@@ -548,6 +582,78 @@ platform-audit-events:
                     }
                   action: platform.tenant_created
                   targetTenantId: 00000000-0000-7000-8000-00000000000a
-                  requestId: 01JEXAMPLE0000000000000012
+                  targetTenantName: Tenant A Pvt Ltd
+                  requestId: null
                   details: {}
               page: { limit: 25, nextCursor: null }
+
+platform-overview:
+  get:
+    operationId: getPlatformOverview
+    tags: [Platform]
+    summary: Platform overview
+    description: >-
+      Aggregates for the platform overview (IMP-129): per company its status, created and suspended
+      dates, the counts of current employees and active users, the day of the latest sign-in (never
+      who), open platform requests and whether the first admin's invitation may be re-issued; the
+      platform totals; the platform's own security posture; and the latest platform audit events.
+      No name, email or other identity data of a company's people (PLAT-004, PLAT-006).
+    security:
+      - platformSession: []
+    x-acube-authorization:
+      permission: platform.tenants.view
+      scopes: [all]
+      resourceCheck: Platform admins only.
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The overview.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/platform.yaml#/PlatformOverview"
+            example:
+              totals: { companies: 1, active: 1, suspended: 0, employees: 12, activeUsers: 9, openRequests: 0 }
+              companies:
+                - id: 00000000-0000-7000-8000-00000000000a
+                  name: Tenant A Pvt Ltd
+                  status: active
+                  createdAt: "2026-12-01T00:00:00Z"
+                  suspendedAt: null
+                  employees: 12
+                  activeUsers: 9
+                  lastSignInOn: "2026-12-14"
+                  openRequests: 0
+                  firstAdminPending: false
+                  reissueAvailableAt: null
+              security: { admins: 2, adminsWithTwoStep: 2, lockedAdmins: 0, failedSignIns24h: 0 }
+              recentEvents: []
+
+platform-tenant-first-admin-reissue:
+  parameters: *tenantParam
+  post:
+    operationId: reissueFirstAdminInvitation
+    tags: [Platform]
+    summary: Re-issue the first admin's invitation
+    description: >-
+      Revokes the first admin's open invitation and emails a new one to the same address (v16
+      11.10). Allowed only while the company is active, its first admin has not accepted and no
+      administrator is active, and not again within first_admin_reissue_min_seconds. Takes no user,
+      email or role input, and the platform never sees the address or the token. Any condition not
+      met is the one `409 reissue_not_available`.
+    security: *unsafe
+    x-acube-authorization: *tenantsManage
+    x-acube-two-step: verified
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: platform.first_admin_invitation_reissued
+    responses:
+      <<: *guarded
+      "204": *r204
+      "404": *r404
+      "409": *r409

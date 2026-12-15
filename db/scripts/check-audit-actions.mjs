@@ -29,6 +29,7 @@ const NAME = /^[a-z][a-z_]*(\.[a-z][a-z_]*)+$/;
 const DATABASE_ONLY = new Set([
   "auth.recovery_code_used",
   "platform.recovery_code_used",
+  "platform.totp_enrolment_failed", // r5 C.6 and D.4 #5 (E10, migration 00062, IMP-129)
   "user.action_refused", // r5 D.3 #22: a Part F refusal
   // r5 D.3 #1-#5: sensitive-role grant requests (unit D3)
   "role_grant.requested",

@@ -23,9 +23,10 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt1',
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_audit_events(:'pt1', NULL, 10)), 0::bigint, 'list audit with an unverified session');
 SELECT pg_temp.assert_eq(app.platform_regenerate_recovery_codes(:'pt1'), NULL::text[], 'regenerate codes with an unverified session');
 -- Enrolment without, or with a wrong, enrolment token.
-SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt1', NULL, decode(repeat('7a', 32), 'hex')), false, 'enrolment without the enrolment token');
-SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt1', repeat('0', 64), decode(repeat('7a', 32), 'hex')), false, 'enrolment with a wrong enrolment token');
-SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt1', :'enrol', decode(repeat('7a', 32), 'hex')), true, 'enrolment with the enrolment token');
+-- 00062 (E10): the start function returns a typed outcome; db/tests/86_platform.sql covers it.
+SELECT pg_temp.assert_eq((SELECT outcome FROM app.platform_start_totp_enrolment(:'pt1', NULL, decode(repeat('7a', 32), 'hex'))), 'invalid_code', 'enrolment without the enrolment token');
+SELECT pg_temp.assert_eq((SELECT outcome FROM app.platform_start_totp_enrolment(:'pt1', repeat('0', 64), decode(repeat('7a', 32), 'hex'))), 'invalid_code', 'enrolment with a wrong enrolment token');
+SELECT pg_temp.assert_eq((SELECT outcome FROM app.platform_start_totp_enrolment(:'pt1', :'enrol', decode(repeat('7a', 32), 'hex'))), 'ok', 'enrolment with the enrolment token');
 SELECT session_token AS pt2, cardinality(codes) AS ncodes FROM app.platform_confirm_totp_enrolment(:'pt1',
   pg_temp.asrt(:'p1', 'totp', '-', 'platform_totp_enrol', encode(sha256(decode(repeat('7a', 32), 'hex')), 'hex') || ':3000')) \gset
 SELECT pg_temp.assert_eq(:'ncodes'::int, 10, 'platform recovery codes issued');
@@ -33,7 +34,7 @@ SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_session(:'pt1')), 0:
 SELECT pg_temp.assert_eq((SELECT two_step_verified FROM app.platform_session(:'pt2')), true, 'enrolment gives a verified session');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt2', NULL, NULL, 10)), 2::bigint, 'verified session lists tenants');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.platform_list_tenants(:'pt2', 'bogus', NULL, 10)), 0::bigint, 'invalid status filter');
-SELECT pg_temp.assert_eq(app.platform_start_totp_enrolment(:'pt2', :'enrol', decode(repeat('7b', 32), 'hex')), false, 'enrolment token reused after confirmation');
+SELECT pg_temp.assert_eq((SELECT outcome FROM app.platform_start_totp_enrolment(:'pt2', :'enrol', decode(repeat('7b', 32), 'hex'))), 'confirmed', 'enrolment token reused after confirmation');
 -- Next sign-in: two-step with step reuse refused, then completed.
 SELECT session_token AS pt3 FROM app.platform_sign_in(pg_temp.asrt(:'p1', 'password', '-', 'platform_sign_in', '-'), NULL, NULL) \gset
 SELECT session_id AS pt3id FROM app.platform_session(:'pt3') \gset
@@ -137,10 +138,12 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND has_function_privilege('acube_platform', p.oid, 'EXECUTE')),
-  'platform_action_suspension_request,platform_complete_two_step,platform_complete_two_step_recovery,platform_confirm_totp_enrolment,platform_create_tenant,platform_dismiss_suspension_request,platform_find_account,platform_fulfil_second_admin_request,platform_list_audit_events,platform_list_second_admin_requests,platform_list_suspension_requests,platform_list_tenants,platform_reactivate_tenant,platform_record_sign_in_failure,platform_record_two_step_failure,platform_regenerate_recovery_codes,platform_reissue_first_admin_invitation,platform_session,platform_sign_in,platform_sign_out,platform_start_totp_enrolment,platform_suspend_tenant,platform_two_step_context',
+  'platform_action_suspension_request,platform_complete_two_step,platform_complete_two_step_recovery,platform_confirm_totp_enrolment,platform_create_tenant,platform_dismiss_suspension_request,platform_find_account,platform_fulfil_second_admin_request,platform_get_tenant,platform_list_audit_events,platform_list_second_admin_requests,platform_list_suspension_requests,platform_list_tenants,platform_overview,platform_pending_totp,platform_reactivate_tenant,platform_record_sign_in_failure,platform_record_two_step_failure,platform_regenerate_recovery_codes,platform_reissue_first_admin_invitation,platform_security_posture,platform_session,platform_sign_in,platform_sign_out,platform_start_totp_enrolment,platform_suspend_tenant,platform_touch_session,platform_two_step_context',
   -- 00009 D8a: platform_suspend_tenant and platform_reactivate_tenant added.
   -- 00009 D8b: platform_list_suspension_requests, platform_action_suspension_request and
   -- platform_dismiss_suspension_request added.
+  -- 00062 (IMP-129): platform_get_tenant, platform_overview, platform_pending_totp,
+  -- platform_security_posture and platform_touch_session added.
   'functions granted to acube_platform');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname IN ('app', 'public') AND p.proname IN ('find_session', 'find_invitation', 'find_password_reset')), 0::bigint, 'hash-accepting lookups remain');
@@ -362,7 +365,14 @@ SELECT pg_temp.assert_eq(
   -- security) and idempotency_sweep (definer, search_path pinned, EXECUTE for acube_app: deletes expired keys of the
   -- bound company only). The count rose by exactly these five (364 to 369); without them the fingerprint is still
   -- 364 12a9a0d286e03ceb1df60ec9a3848ea9; 2026-12-15.
-  '369 86a213de5fda3524abe4355a2c0376ed', 'app function catalogue fingerprint');
+  -- 00062 (IMP-129, reviewed 2026-12-15): +5 definer functions granted to acube_platform only
+  -- (platform_pending_totp, platform_touch_session, platform_get_tenant, platform_overview,
+  -- platform_security_posture); platform_start_totp_enrolment (typed E10 outcome) and
+  -- platform_list_audit_events (admin and company names) were replaced, not added;
+  -- platform_confirm_totp_enrolment, platform_record_two_step_failure,
+  -- platform_complete_two_step_recovery and platform_record_sign_in_failure changed in place.
+  -- The count rose by exactly these five (369 to 374).
+  '374 10768790de6f7c2954a84b0c8ddf678a', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

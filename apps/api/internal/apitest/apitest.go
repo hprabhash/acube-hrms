@@ -131,7 +131,8 @@ func NewFor(t *testing.T, origin string) *Env {
 	}
 	e.Store, e.Scanner = store, &SwitchScanner{}
 	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, Storage: store.Handler(),
-		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner}), c, log)})
+		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner,
+			Platform: db.NewPlatform(e.D.Pool(t, testdb.Platform))}), c, log)})
 	return e
 }
 
