@@ -1,7 +1,8 @@
 // One mapping from API answers to screen outcomes for every module (docs/api/README.md):
 // success with its ETag, and each refusal the contract defines.
-import { describe, expect, it } from "vitest";
-import { call } from "./api-result";
+import { afterEach, describe, expect, it } from "vitest";
+import { call, failMessage } from "./api-result";
+import { connectionState, resetConnection } from "./connection";
 
 const answer = (status: number, body?: unknown, headers: Record<string, string> = {}) => async () => {
   const response = new Response(body === undefined ? null : JSON.stringify(body), { status, headers });
@@ -46,5 +47,26 @@ describe("call", () => {
 
   it("treats a network failure as an error", async () => {
     expect(await call(async () => { throw new TypeError("offline"); })).toEqual({ kind: "error" });
+  });
+});
+
+// IMP-127: the 503 and offline states learn from every API call.
+afterEach(() => resetConnection());
+
+describe("call and the connection store", () => {
+  it("maps 503 to unavailable and marks the service unavailable", async () => {
+    expect(await call(answer(503, { status: 503, code: "unavailable" }))).toEqual({ kind: "unavailable" });
+    expect(connectionState().unavailable).toBe(true);
+  });
+
+  it("marks the browser offline on a network failure, and back online on the next answer", async () => {
+    await call(async () => { throw new TypeError("Failed to fetch"); });
+    expect(connectionState().offline).toBe(true);
+    await call(answer(404, { status: 404 }));
+    expect(connectionState().offline).toBe(false);
+  });
+
+  it("says plainly that ACUBE is unavailable, without naming a cause", () => {
+    expect(failMessage({ kind: "unavailable" })).toBe("ACUBE is unavailable right now. Try again in a few minutes.");
   });
 });

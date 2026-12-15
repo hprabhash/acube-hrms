@@ -1,6 +1,7 @@
 // The current request's session, for Server Components and route handlers.
 import { cookies } from "next/headers";
-import { readSession, SESSION_COOKIE, type Session } from "./read-session";
+import { redirect } from "next/navigation";
+import { ApiUnavailableError, readSession, SESSION_COOKIE, type Session } from "./read-session";
 
 /** The API origin reachable from the web server (never sent to the browser). */
 function apiOrigin(): string {
@@ -15,4 +16,23 @@ export async function currentSession(): Promise<Session | null> {
     apiOrigin: apiOrigin(),
     cookie: jar.get(SESSION_COOKIE)?.value,
   });
+}
+
+/**
+ * The session for a signed-in page: sign-in without one, and /unavailable when the API
+ * answers 503 or cannot be reached, instead of the 500 page (IMP-127).
+ */
+export async function signedInSession(): Promise<Session> {
+  let session: Session | null = null;
+  let unavailable = false;
+  try {
+    session = await currentSession();
+  } catch (e) {
+    if (!(e instanceof ApiUnavailableError)) throw e;
+    unavailable = true;
+  }
+  // redirect() throws, so it stays outside the try.
+  if (unavailable) redirect("/unavailable");
+  if (!session) redirect("/sign-in");
+  return session;
 }

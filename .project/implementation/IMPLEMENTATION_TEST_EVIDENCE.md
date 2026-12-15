@@ -1375,3 +1375,12 @@ Built by subagents, RED first. The review fixes had 18 failing tests before the 
 | Build | `pnpm build` | ok; `/announcements` and `/hr/announcements` listed |
 | Mock e2e | `playwright test announcements-pages dashboard-pages shell --workers=1` | 54 passed (before the review fixes); after the fixes the subagent ran announcements and payroll pages, 60 passed |
 | Real-API journey | `e2e/real-api/announcements.spec.ts` | not run: held back until the browser seed grants `announcements.manage` (after IMP-121) |
+
+## IMP-127: system pages, 503 and offline (2026-12-15)
+
+The subagent ran vitest (72 files, 755 tests), tsc, lint and the build, all clean, plus the system-pages e2e (503, offline and 401 at three sizes in both themes, with axe): 24 passed. The shell change wraps every app page, so I ran the whole mock suite.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Build | `pnpm build` | ok; `/unavailable` is a static route |
+| Full mock e2e | `playwright test --workers=1` | 474 passed, 12 skipped (35.6 min) |

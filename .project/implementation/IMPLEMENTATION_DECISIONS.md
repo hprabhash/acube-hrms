@@ -3353,3 +3353,75 @@ A subagent built this unit under the spec; I reviewed its work and reran the che
   - `components/app/radio-group.tsx` (`RadioGroup`) gives every hand-made radio group a roving tab stop, arrow keys, Home and End, and skips disabled radios. It is applied in the announcement, loan, reimbursement and declaration screens; no raw `role="radiogroup"` is left.
   - `components/app/first-error-focus.ts` moves the focus to the first invalid field after a refused submit, or a 422 response.
   - A scheduled time that the clocks skip, or repeat, in the company time zone is refused with "That time doesn't exist or happens twice in the company's time zone (the clocks change). Pick another time."
+
+## IMP-127: System pages, 503 and offline, spec (2026-12-15)
+
+**Source.** `SystemPages.dc.html` (2026-12-12 export): the states at L2244-2255 and the groups at L2256; the stage markup at L1317-1330 and its CSS at L980-1010.
+
+**Inventory before this unit.**
+- 403 "No access": built (`NoAccess` in `components/app/kit.tsx`), shown by every screen on a 403 answer.
+- 404 "Page not found": built (`app/not-found.tsx`, `app/(app)/not-found.tsx`, `NotFoundState`).
+- 500 "Something went wrong": built (`app/error.tsx`, `app/global-error.tsx`, `app/(app)/error.tsx`, `ServerErrorState`).
+- Content "empty": built as the kit's `EmptyState` in every list.
+- 401 "Session expired": not built. A 401 answer sends the browser straight to `/sign-in` (`goToSignIn`).
+- 503 "Scheduled maintenance": not built. A 503 answer is a generic error line on the screen; on the server, a 503 from the session lookup shows the 500 page.
+- Offline "No connection": not built. A network failure is a generic error line.
+- 410, 423, unsupported browser, module not enabled: not built.
+
+**Built in this unit.**
+1. **503 (service unavailable).** Trigger: the API's `unavailable` problem (503, docs/api/ERRORS.md: a dependency is down or the server is shutting down).
+   - `call()` maps 503 to a new outcome, `unavailable`, with its own sentence, and reports it to a connection store (`lib/connection.ts`).
+   - In the shell, the store shows the 503 stage in place of the page. The page stays mounted but hidden, so nothing typed is lost. Focus moves to the stage heading.
+   - "Try again" asks the API (GET /auth/session; any answer other than 503 means it is back). The shell also checks every 15 seconds. When the API is back, the page returns, focus moves to the page, the change is announced, and every screen whose load failed while ACUBE was down loads again (`useLoad`). A load that failed on a working connection (a 500) is left alone, so two failing loads cannot keep rerunning each other.
+   - Server side: when the session lookup answers 503, or the API cannot be reached, the signed-in layout redirects to `/unavailable`, the same stage with "Try again" linking to `/`.
+2. **Offline.** Trigger: the browser's `offline` event (or `navigator.onLine` false), or an API call failing with a network error.
+   - A banner at the top of the content panel, inside a polite live region: "No connection", "You're offline", the words below and "Try again". The page stays usable and everything typed stays in place.
+   - It clears by itself on the `online` event (after a check), on any API answer, or when "Try again" or the 15-second check reaches the API. Failed loads then load again, and "You're back online" is announced.
+3. **401 (session expired).** Trigger: a 401 answer to a signed-in screen (`goToSignIn`). The shell shows the 401 stage, "You've been signed out", with "Sign in again" (to `/sign-in`), instead of an unexplained jump to sign-in. Without the shell, the old redirect still happens.
+
+**Design deviations (recorded for IMP-074).**
+- 503 (L2251): the kicker and title claim a scheduled upgrade ("Scheduled maintenance", "We're upgrading ACUBE"), with an ETA, steps, "View status page" and a foot about notices. The API's 503 never says why (ERRORS.md), and there is no maintenance schedule or status page. So the stage reads "Service unavailable" / "ACUBE is unavailable right now", has "Try again", and the ETA pill becomes "Checking again automatically". Code 503, gear icon and info tone are kept.
+- Offline (L2252): the design shows a full stage that says typed work "is saved on this device and syncs", with "3 changes waiting to sync" and "Last synced". There is no offline store or sync queue, and replaying HR writes later is unsafe. Storing form data on the device would keep personal data in the browser. So it is a banner that keeps the page in place, and the words say what is true: what you typed stays on the page, so you can save it once you're back online. The neutral tone, wifi-off icon, kicker, title and "Try again" are kept.
+- 401 (L2246): "sessions end after 12 hours of inactivity" is not a rule in this product (the idle timeout is a company setting), and "you'll come straight back here" contradicts IMP-054 (no return-to after sign-in). The foot about drafts kept on the device is left out (no drafts are kept). The text says sessions end after a period of inactivity or when signed out elsewhere.
+- Stage headings are h1, because the stage replaces the page.
+
+**Not built, and why.**
+- 423 "Account locked": the API never answers 423. Sign-in limits are 429 and are shown on the sign-in form.
+- 410 "Link expired": the API answers unusable invitation and reset links with 404 or 422, and the signed-out screens already say "It may have expired or already been used" in the Login, ResetPassword and Activate frames.
+- "Unsupported browser": there is no supported-browser policy to test against, so a detector would invent one.
+- "Module not enabled": the API has no per-company module switch.
+
+**Tests.** Vitest RED first: `lib/connection.test.ts`, `lib/api-result.test.ts`, `components/app/use-load.test.tsx`, `features/system/system-pages.test.tsx`, `features/system/connection-gate.test.tsx` and `features/session/read-session.test.ts`. Mock e2e with axe at three sizes and both themes (`e2e/system-pages.spec.ts`), with the mock API answering 503 for the session `e2e-unavailable`.
+**Codex review (read-only), 2026-12-15.** (1) Medium: an older, slower check could finish after a newer one and bring the 503 stage back. Fixed RED first: only the latest check counts. (2) Low: the banner also appears after an API network failure while the browser reports itself online, so "Check your internet connection" (L2252) now reads "Check your connection". During the build, a real loop was also found and fixed RED first: a 500 and a network failure could keep rerunning each other's loads, so only loads that failed while ACUBE was down load again.
+
+## IMP-127 as built (2026-12-15)
+
+A subagent built this unit under the spec above; I reviewed it.
+
+**Built now.**
+
+- **503.** An API answer of 503 becomes the `unavailable` result.
+  - The shell shows the service-unavailable page over the screen and keeps the screen mounted, so typed text survives. The focus moves to the page's heading.
+  - "Try again" and a check every 15 seconds call `GET /auth/session`. Only the loads that failed while the API was down run again, and only the latest check counts.
+  - On the server side, `signedInSession()` redirects to `/unavailable`.
+- **Offline.** A polite live-region banner shows on the browser's `offline` event, or when an API call fails with a network error, and recovers by itself.
+- **401.** "You've been signed out", focused, with "Sign in again".
+
+**Already built:** 403, 404, 500 and the empty states.
+
+**Not built, because the app has no real trigger** (inventing one would mean inventing server behaviour): 423 (the API never answers it), 410 (unusable links answer 404 or 422 and are already handled), an unsupported browser (no browser policy) and a disabled module (no module switch).
+
+**Design deviations, recorded under IMP-074:**
+
+- The 503 page doesn't claim a scheduled upgrade, an ETA or a status page, because the API's 503 never names a cause.
+- Offline is a truthful banner, not the design's sync page, because there is no offline store; replaying HR writes from the device would be unsafe.
+- The 401 page leaves out "12 hours" (the idle timeout is a company setting), the return-to promise (forbidden by IMP-054) and the drafts.
+
+**Review.** Codex (read-only, run by the subagent) raised two findings, both fixed:
+
+1. A stale check could bring the 503 page back after a newer check succeeded.
+2. The offline wording.
+
+**Problem found while building.** A loop between a 500 answer and a network failure kept rerunning each other's loads. The fix was made RED first.
+
+**Tests written after their code:** two, `session.test.ts` and one focus test. Recorded honestly.

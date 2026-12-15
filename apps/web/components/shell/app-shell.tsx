@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { buildMenu } from "@/features/shell/navigation";
+import { ConnectionGate } from "@/features/system/connection-gate";
 import type { Session } from "@/features/session/read-session";
 import { LiveSidebar } from "./live-sidebar";
 import { ShellProvider } from "./shell-context";
@@ -35,7 +36,9 @@ export async function AppShell({
         }}
       >
         <LiveSidebar menu={menu} organization={session.organization.name} />
-        <SidebarInset className="acube-panel">{children}</SidebarInset>
+        <SidebarInset className="acube-panel">
+          <ConnectionGate>{children}</ConnectionGate>
+        </SidebarInset>
       </ShellProvider>
     </SidebarProvider>
   );

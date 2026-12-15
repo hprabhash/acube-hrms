@@ -12,7 +12,7 @@ const nav = vi.hoisted(() => ({ path: "/payroll/runs/2026-13" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.path }));
 
 import { NoAccess } from "@/components/app/kit";
-import { NotFoundState, ServerErrorState } from "./system-pages";
+import { OfflineBanner, NotFoundState, ServerErrorState, SignedOutState, UnavailableState } from "./system-pages";
 
 describe("NoAccess (403)", () => {
   it("names the page, explains who can help and links back to the dashboard", async () => {
@@ -79,5 +79,68 @@ describe("ServerErrorState (500)", () => {
     render(<ServerErrorState error="just a string" retry={() => {}} />);
     expect(screen.getByRole("heading", { name: "That didn't work on our side" })).toBeTruthy();
     expect(screen.queryByText(/just a string/)).toBeNull();
+  });
+});
+
+// IMP-127: the 503, offline and 401 states. The design's maintenance schedule, status page,
+// offline sync queue and "12 hours" are not real here, so the words say only what is true.
+describe("UnavailableState (503)", () => {
+  it("says ACUBE is unavailable without claiming a cause, and tries again in place", async () => {
+    const user = userEvent.setup();
+    const retry = vi.fn();
+    const { container } = render(<UnavailableState onRetry={retry} />);
+    expect(screen.getByText("503")).toBeTruthy();
+    expect(screen.getByText("Service unavailable")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "ACUBE is unavailable right now" })).toBeTruthy();
+    expect(container.textContent).toMatch(/nothing you typed is lost/i);
+    expect(screen.getByText("Checking again automatically")).toBeTruthy();
+    // No invented upgrade, ETA or status page.
+    expect(container.textContent).not.toMatch(/upgrad|maintenance window|Back by|status page/i);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says it is checking while a check is running, and keeps the button usable afterwards", () => {
+    const { rerender } = render(<UnavailableState onRetry={() => {}} checking />);
+    const button = screen.getByRole("button", { name: "Checking…" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    rerender(<UnavailableState onRetry={() => {}} />);
+    expect(screen.getByRole("button", { name: "Try again" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("outside the shell, tries again by reloading the dashboard and promises nothing about a page", async () => {
+    const { container } = render(<UnavailableState />);
+    expect(screen.getByRole("link", { name: "Try again" }).getAttribute("href")).toBe("/");
+    expect(container.textContent).not.toMatch(/typed|Checking again/i);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("SignedOutState (401)", () => {
+  it("says the session ended and links to sign-in, with no promise to come back or keep drafts", async () => {
+    const { container } = render(<SignedOutState />);
+    expect(screen.getByText("401")).toBeTruthy();
+    expect(screen.getByText("Session expired")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "You've been signed out" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Sign in again" }).getAttribute("href")).toBe("/sign-in");
+    expect(container.textContent).not.toMatch(/12 hours|straight back|drafts/i);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("OfflineBanner", () => {
+  it("says the browser is offline, that typed work stays on the page, and tries again", async () => {
+    const user = userEvent.setup();
+    const retry = vi.fn();
+    const { container } = render(<OfflineBanner onRetry={retry} />);
+    expect(screen.getByText("No connection")).toBeTruthy();
+    expect(screen.getByText("You're offline")).toBeTruthy();
+    expect(container.textContent).toMatch(/What you've typed stays on this page/);
+    // No sync queue exists, so nothing claims to be saved on the device or synced.
+    expect(container.textContent).not.toMatch(/sync|saved on this device/i);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(await axeViolations(container)).toEqual([]);
   });
 });

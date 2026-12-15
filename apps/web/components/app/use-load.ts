@@ -1,29 +1,49 @@
 "use client";
-// Loads one API result for a screen, with a reload. A signed-out answer sends the user to
-// sign-in; every other refusal is kept for the screen to show.
+// Loads one API result for a screen, with a reload. A signed-out answer shows the shell's 401
+// stage (or goes to sign-in without a shell); every other refusal is kept for the screen to show.
+// A load that failed while ACUBE was unavailable or offline runs again when it is back (IMP-127).
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Fail, Result } from "@/lib/api-result";
+import { connectionState, noteSignedOut, onRecovered } from "@/lib/connection";
 
 export type Loaded<T> = { kind: "loading" } | { kind: "ok"; data: T; etag?: string } | Fail;
 
-export function goToSignIn() {
-  window.location.assign("/sign-in");
+/** Ends the screen's work after a 401: the shell's 401 stage, or sign-in where there is no shell. */
+export function goToSignIn(assign: (url: string) => void = (url) => window.location.assign(url)) {
+  if (!noteSignedOut()) assign("/sign-in");
 }
+
+// Failures that may pass once the connection or the service is back; refusals stay as they are.
+const RETRYABLE = new Set<Loaded<unknown>["kind"]>(["error", "unavailable"]);
 
 export function useLoad<T>(load: () => Promise<Result<T>>, deps: readonly unknown[]): [Loaded<T>, () => void] {
   const [state, setState] = useState<Loaded<T>>({ kind: "loading" });
   const seq = useRef(0);
+  const failedWhileDown = useRef(false);
   const run = useCallback(() => {
     const n = ++seq.current;
     setState((s) => (s.kind === "ok" ? s : { kind: "loading" }));
     void load().then((r) => {
       if (n !== seq.current) return;
       if (r.kind === "signed_out") goToSignIn();
+      // Only a failure while ACUBE was down loads again on recovery: a 500 on a working
+      // connection would fail again, and two such loads could keep rerunning each other.
+      const c = connectionState();
+      failedWhileDown.current = RETRYABLE.has(r.kind) && (c.offline || c.unavailable);
       setState(r);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => run(), [run]);
+  useEffect(
+    () =>
+      onRecovered(() => {
+        if (!failedWhileDown.current) return;
+        failedWhileDown.current = false;
+        run();
+      }),
+    [run],
+  );
   return [state, run];
 }
 

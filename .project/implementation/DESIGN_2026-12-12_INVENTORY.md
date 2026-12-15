@@ -69,7 +69,7 @@ Status:
 | Onboarding, Exits | — | Not built | Employee lifecycle |
 | Reimbursements | `/reimbursements`, `/payroll/reimbursements` | Built | IMP-113 (API IMP-111, payment IMP-112): the employee view, team claims, the claim drawer, the record sheet and payroll's To verify, All claims and Policy; deviations in "IMP-113 as built" |
 | Tickets, Announcements, Handbook, Learning, Appraisals, Integrations | — | Not built | Outside the module list of the 2026-12-12 directive, except Handbook (policies) |
-| SystemPages | `not-found`, error pages | Built | |
+| SystemPages | `not-found`, error pages, `/unavailable`, shell 503 and 401 pages, offline banner | Built | IMP-127; 423, 410, unsupported browser and disabled module have no trigger in the app (recorded) |
 | DesignSystem | — | Reference only | |
 
 ## Obsolete implementations removed

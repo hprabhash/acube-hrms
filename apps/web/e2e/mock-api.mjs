@@ -2125,6 +2125,9 @@ createServer((req, res) => {
       }),
     );
   }
+  // IMP-127: this session's API is down, so every call answers 503 `unavailable`.
+  if (/(?:^|;\s*)__Host-acube_session=e2e-unavailable(?:;|$)/.test(req.headers.cookie ?? ""))
+    return problem(res, 503, "unavailable");
   const path = (req.url ?? "").split("?")[0];
   const tsm =
     /^\/api\/v1\/me\/timesheets\/(\d{4}-\d{2}-\d{2})(\/projects)?$/.exec(path);

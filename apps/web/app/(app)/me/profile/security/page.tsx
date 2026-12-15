@@ -2,9 +2,8 @@
 // two-step verification for the signed-in user. The layout guarantees a
 // session; the screen loads its lists from the API in the browser.
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { AppHeader } from "@/components/shell/app-header";
-import { currentSession } from "@/features/session/session";
+import { signedInSession } from "@/features/session/session";
 import { SecurityPageClient } from "@/features/security/security-page-client";
 import { doneNotice } from "@/features/security/done-notice";
 import { MyProfileHeader } from "@/features/employees/profile-header";
@@ -16,8 +15,7 @@ export default async function SecurityPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const session = await currentSession();
-  if (!session) redirect("/sign-in");
+  const session = await signedInSession();
   const { done } = await searchParams;
   return (
     <>

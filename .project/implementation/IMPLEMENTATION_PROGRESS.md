@@ -269,3 +269,4 @@
 - IMP-114: dark-mode hover of primary buttons meets AA contrast through one shared kit class; KL-107 closed.
 - IMP-115: announcements API and database (migration 00051, 9 operations, RLS by audience, read receipts, demo posts). Codex: publishing by edit now audited; idempotency gap (KL-70) queued as IMP-123.
 - IMP-116: announcement screens, reader, dashboard card and unread badge; shared RadioGroup keyboard helper and first-error focus across modules (Codex findings). Real-API journey waits for the seed grant (after IMP-121).
+- IMP-127: 503 service-unavailable page with automatic recovery, offline banner, 401 signed-out page; remaining design states recorded as having no trigger.

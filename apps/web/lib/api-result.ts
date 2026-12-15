@@ -2,6 +2,7 @@
 // (docs/api/README.md): success with the record's ETag, and each refusal the contract
 // defines. Screens switch on `kind`; nothing here throws.
 import { attempt, waitMinutes } from "@/features/auth/auth-client";
+import { noteAnswer, noteNetworkFailure } from "./connection";
 
 export type Fail =
   | { kind: "signed_out" }
@@ -11,6 +12,8 @@ export type Fail =
   | { kind: "conflict"; code?: string }
   | { kind: "invalid"; fields: Record<string, string> }
   | { kind: "limited"; minutes: number }
+  /** 503: the service is down for now (IMP-127); the shell shows its stage. */
+  | { kind: "unavailable" }
   | { kind: "error" };
 
 export type Result<T> = { kind: "ok"; data: T; etag?: string } | Fail;
@@ -20,9 +23,13 @@ type Answer = { response: Response; data?: unknown; error?: unknown };
 /** Runs an API call and maps its answer. 2xx is success; the body is the data. */
 export async function call<T>(fn: () => Promise<Answer>): Promise<Result<T>> {
   const r = await attempt(fn);
-  if (!r) return { kind: "error" };
+  if (!r) {
+    noteNetworkFailure();
+    return { kind: "error" };
+  }
   const { response } = r;
   const s = response.status;
+  noteAnswer(s);
   if (s >= 200 && s < 300) return { kind: "ok", data: r.data as T, etag: response.headers.get("etag") ?? undefined };
   const problem = (r.error ?? {}) as { code?: string; errors?: { pointer?: string; code?: string }[] };
   switch (s) {
@@ -45,6 +52,8 @@ export async function call<T>(fn: () => Promise<Answer>): Promise<Result<T>> {
     }
     case 429:
       return { kind: "limited", minutes: waitMinutes(response) };
+    case 503:
+      return { kind: "unavailable" };
     default:
       return { kind: "error" };
   }
@@ -67,6 +76,8 @@ export function failMessage(f: Fail): string {
       return "Check the highlighted fields.";
     case "limited":
       return `Too many requests. Try again in ${f.minutes} ${f.minutes === 1 ? "minute" : "minutes"}.`;
+    case "unavailable":
+      return "ACUBE is unavailable right now. Try again in a few minutes.";
     default:
       return "Something went wrong. Check your connection and try again.";
   }

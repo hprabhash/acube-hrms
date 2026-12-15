@@ -17,6 +17,17 @@ export interface ReadSessionOptions {
   fetch?: typeof globalThis.fetch;
 }
 
+/**
+ * The API answered 503 or could not be reached: the signed-in layout sends the browser to
+ * /unavailable instead of the 500 page (IMP-127). The message never carries the cookie.
+ */
+export class ApiUnavailableError extends Error {
+  constructor(detail: string) {
+    super(`session lookup unavailable: ${detail}`);
+    this.name = "ApiUnavailableError";
+  }
+}
+
 /** The session, null when signed out; throws on any unexpected answer. */
 export async function readSession({
   apiOrigin,
@@ -24,15 +35,22 @@ export async function readSession({
   fetch = globalThis.fetch,
 }: ReadSessionOptions): Promise<Session | null> {
   if (!cookie || !TOKEN.test(cookie)) return null;
-  const res = await fetch(`${apiOrigin}/api/v1/auth/session`, {
-    method: "GET",
-    cache: "no-store",
-    headers: {
-      accept: "application/json",
-      cookie: `${SESSION_COOKIE}=${cookie}`,
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${apiOrigin}/api/v1/auth/session`, {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        accept: "application/json",
+        cookie: `${SESSION_COOKIE}=${cookie}`,
+      },
+    });
+  } catch {
+    // A connection failure; its text can name hosts, so only the kind is kept.
+    throw new ApiUnavailableError("no connection");
+  }
   if (res.status === 401) return null;
+  if (res.status === 503) throw new ApiUnavailableError("status 503");
   if (res.status !== 200)
     throw new Error(`session lookup failed with status ${res.status}`);
   return (await res.json()) as Session;

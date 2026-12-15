@@ -2,7 +2,7 @@
 // The web server forwards only the session cookie to the API and trusts the
 // API's answer; it decides nothing about authorization itself.
 import { describe, expect, it, vi } from "vitest";
-import { readSession } from "./read-session";
+import { ApiUnavailableError, readSession } from "./read-session";
 
 const API = "http://api.internal:8080";
 const session = { user: { id: "u" }, permissions: [], csrfToken: "t" };
@@ -61,6 +61,25 @@ describe("readSession", () => {
       expect(err).toBeInstanceOf(Error);
       expect(String((err as Error).message)).toContain(String(status));
       expect(String((err as Error).message)).not.toContain("secret-token");
+    }
+  });
+
+  // IMP-127: the signed-in layout sends these to /unavailable instead of the 500 page.
+  it("names a 503, or an API it cannot reach, as unavailable, without echoing the cookie", async () => {
+    const down = await readSession({ apiOrigin: API, cookie: "secret-token", fetch: respond(503, {}) }).catch((e: Error) => e);
+    expect(down).toBeInstanceOf(ApiUnavailableError);
+    const unreachable = await readSession({
+      apiOrigin: API,
+      cookie: "secret-token",
+      fetch: vi.fn(async () => {
+        throw new TypeError("fetch failed: connect ECONNREFUSED secret-token");
+      }),
+    }).catch((e: Error) => e);
+    expect(unreachable).toBeInstanceOf(ApiUnavailableError);
+    expect(String((unreachable as Error).message)).not.toContain("secret-token");
+    for (const status of [403, 500]) {
+      const other = await readSession({ apiOrigin: API, cookie: "abc", fetch: respond(status, {}) }).catch((e: Error) => e);
+      expect(other).not.toBeInstanceOf(ApiUnavailableError);
     }
   });
 

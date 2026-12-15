@@ -1,6 +1,6 @@
 // The system-page stage of the 2026-12-12 design (SystemPages.dc.html: .spstage, .spart,
 // .spcode, .sp-kicker): a glow in the state's tone, an icon tile with the status code,
-// a kicker, a title, plain words, the ways out and a foot line (ADM-003, IMP-085).
+// a kicker, a title, plain words, the ways out and a foot line (ADM-003, IMP-085, IMP-127).
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,8 @@ const TONES = {
   warn: { glow: "var(--color-ac-warning-soft)", ink: "text-ac-warning", badge: "bg-ac-warning" },
   info: { glow: "var(--color-ac-info-soft)", ink: "text-ac-info", badge: "bg-ac-info" },
   err: { glow: "var(--color-ac-error-soft)", ink: "text-ac-error", badge: "bg-ac-error" },
+  // The design's neutral tone (offline, link expired): surface-2 glow, fg-2 ink.
+  neu: { glow: "var(--color-ac-surface-2)", ink: "text-ac-fg-2", badge: "bg-ac-fg-2" },
 } as const;
 
 export type SystemTone = keyof typeof TONES;
@@ -24,6 +26,7 @@ export function SystemState({
   actions,
   foot,
   role,
+  focusable = false,
 }: {
   tone: SystemTone;
   code: string;
@@ -35,6 +38,8 @@ export function SystemState({
   actions: ReactNode;
   foot?: ReactNode;
   role?: "alert";
+  /** The heading can take focus, for a stage that replaces the page (IMP-127). */
+  focusable?: boolean;
 }) {
   const t = TONES[tone];
   const Heading = level === 1 ? "h1" : "h2";
@@ -58,7 +63,7 @@ export function SystemState({
           </span>
         </div>
         <p className={cn("text-[11.5px] font-bold tracking-[.14em] uppercase", t.ink)}>{kicker}</p>
-        <Heading id={`system-${code}`} className="text-[24px] leading-8 font-bold text-ac-fg max-md:text-[20px] max-md:leading-7">
+        <Heading id={`system-${code}`} tabIndex={focusable ? -1 : undefined} className="outline-none text-[24px] leading-8 font-bold text-ac-fg max-md:text-[20px] max-md:leading-7">
           {title}
         </Heading>
         <div className="grid gap-3 text-[14px] text-ac-fg-2">{children}</div>
