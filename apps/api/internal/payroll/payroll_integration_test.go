@@ -195,8 +195,8 @@ func TestSalaryRevisions(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'employee_salary.created'`); n != 2 {
 		t.Fatalf("created audit events: %d", n)
 	}
-	if logs := e.Logs(); strings.Contains(logs, "1200000") || strings.Contains(logs, "40000.00") {
-		t.Fatal("a salary amount reached the logs (SEC-005)")
+	if found := e.LogsMention("1200000", "40000.00"); len(found) > 0 {
+		t.Fatalf("a salary amount reached the logs (SEC-005): %v", found)
 	}
 }
 
@@ -280,7 +280,7 @@ func TestPayrollEmployees(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'employee_salary.viewed' AND entity_type = 'payroll_employees'`); n != 3 {
 		t.Fatalf("list reads audited: %d", n)
 	}
-	if logs := e.Logs(); strings.Contains(logs, "1200000") || strings.Contains(logs, "9900000") {
-		t.Fatal("a salary amount reached the logs (SEC-005)")
+	if found := e.LogsMention("1200000", "9900000"); len(found) > 0 {
+		t.Fatalf("a salary amount reached the logs (SEC-005): %v", found)
 	}
 }

@@ -206,6 +206,7 @@ me-tickets:
                 - { kind: raised, actor: *person, fromStatus: null, toStatus: open, assignee: null, at: "2026-12-15T04:00:00Z" }
               actions: [reply, close]
               viewerRole: requester
+      "409": *r409
       "422": *r422
 
 ticket:

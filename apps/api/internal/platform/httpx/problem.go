@@ -70,6 +70,16 @@ func Unavailable() Problem {
 // Conflict is a 409 with one of the documented conflict codes.
 func Conflict(code, title string) Problem { return problem(409, code, title) }
 
+// IdempotencyKeyReused is the 422 for an Idempotency-Key already used with another request (IMP-123).
+func IdempotencyKeyReused() Problem {
+	return problem(422, "idempotency_key_reused", "This Idempotency-Key was used for another request")
+}
+
+// IdempotencyInProgress is the 409 for a request whose Idempotency-Key is still being processed (IMP-123).
+func IdempotencyInProgress() Problem {
+	return problem(409, "idempotency_in_progress", "This request is still being processed")
+}
+
 // Validation is a 422 with field errors.
 func Validation(errs ...FieldError) Problem {
 	p := problem(422, "validation_failed", "Some fields need attention")

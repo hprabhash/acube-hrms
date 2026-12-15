@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -205,6 +206,26 @@ func (e *Env) WantNotified(typ, want string) {
 	if got := e.Notified(typ); got != want {
 		e.T.Fatalf("%s notified %q, want %q", typ, got, want)
 	}
+}
+
+// LogsMention lists the values that the API's logs carry as numbers of their own (MentionsNumber),
+// for the checks that no amount reaches the logs (SEC-005).
+func (e *Env) LogsMention(values ...string) []string {
+	logs := e.Logs()
+	var out []string
+	for _, v := range values {
+		if MentionsNumber(logs, v) {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// MentionsNumber reports whether text holds v as a number of its own: not inside a longer
+// number, an identifier or a timestamp's fraction. A plain substring check failed by chance
+// when a log line's time read "…:51.951339+05:30" and the amount was 95133 (IMP-123 finding).
+func MentionsNumber(text, v string) bool {
+	return regexp.MustCompile(`(?:^|[^0-9A-Za-z.])` + regexp.QuoteMeta(v) + `(?:[^0-9A-Za-z]|$)`).MatchString(text)
 }
 
 // SetPassword gives a user a password.

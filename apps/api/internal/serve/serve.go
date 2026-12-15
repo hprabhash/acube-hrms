@@ -77,6 +77,10 @@ type API struct {
 
 var _ api.StrictServerInterface = (*API)(nil)
 
+// The composed API stores Idempotency-Key answers (IMP-123): api.Routes installs the middleware
+// only for a server that has it.
+var _ api.IdempotencyStore = (*API)(nil)
+
 // Providers are the adapters modules need beyond the database: private storage and the malware
 // scanner for uploads (IMP-119). Without them the upload operations answer 503.
 type Providers struct {

@@ -129,6 +129,7 @@ file-uploads:
                 url: https://storage.invalid/upload-example
                 headers: { Content-Type: application/pdf }
                 expiresAt: "2026-12-06T06:15:00Z"
+      "409": *r409
       "422": *r422
 
 file-complete:

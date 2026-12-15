@@ -413,6 +413,7 @@ employee-bank-accounts:
               isPrimary: true
               verifiedAt: null
       "404": *r404
+      "409": *r409
       "422": *r422
 
 employee-invitation:

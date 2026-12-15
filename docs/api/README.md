@@ -70,7 +70,7 @@ These have no paths, schemas, fields, permissions or workflows, because their bu
 | Nulls                 | A field present in a schema is always returned; unknown values are `null`, not omitted                                             |
 | Paging                | Cursor-based: `limit` (1 to 100, default 25) and `cursor`; responses carry `page.nextCursor`, null on the last page                |
 | Filtering and sorting | Named query parameters per list; `sort` takes a listed field, prefixed with `-` for descending                                     |
-| Creation              | `201` with `Location` and `ETag`. Creating `POST` requests accept an optional `Idempotency-Key`                                    |
+| Creation              | `201` with `Location` and `ETag`. Creating `POST` requests accept an optional `Idempotency-Key` (1 to 100 visible ASCII characters, kept 24 hours per person and operation): a retry with the same key and body gets the original answer with `Idempotency-Replayed: true`; another body is `422 idempotency_key_reused`; a request still running is `409 idempotency_in_progress`. Only successes are kept (IMP-123) |
 | Updates               | `PATCH` with a JSON body of the fields to change. `If-Match` is required: a stale value returns `412`, a missing one `428`         |
 | Background work       | `202` with an `Operation` and `Location: /operations/{id}`; poll until `succeeded` or `failed`                                     |
 | Correlation           | Every response carries `X-Request-Id`, also in problem bodies and audit events. Client-supplied request IDs are ignored            |

@@ -248,8 +248,8 @@ func TestPayrollRunLifecycle(t *testing.T) {
 			t.Errorf("audit %s: %d, want %d", action, n, want)
 		}
 	}
-	if logs := e.Logs(); strings.Contains(logs, "95133") || strings.Contains(logs, "98333") {
-		t.Fatal("pay amounts reached the logs")
+	if found := e.LogsMention("95133", "98333"); len(found) > 0 {
+		t.Fatalf("pay amounts reached the logs: %v", found)
 	}
 }
 

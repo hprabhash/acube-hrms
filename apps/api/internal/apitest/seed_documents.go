@@ -2,7 +2,10 @@
 
 package apitest
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 // seedDemoDocuments (IMP-119) gives the demo company employee documents in every state, made
 // through the API as people would: Asha's PAN card (verified by Priya), her current address
@@ -28,7 +31,7 @@ func seedDemoDocuments(e *Env) {
 		e.T.Helper()
 		id := e.Upload(s, name, ct, body)
 		return JSON[doc](e.T, e.Do(http.MethodPost, "/api/v1/me/documents", s, map[string]any{"fileId": id, "documentType": docType},
-			"Idempotency-Key", "demo-document-"+name), 201).ID
+			"Idempotency-Key", "demo-document-"+strings.NewReplacer(" ", "-", ",", "").Replace(name)), 201).ID
 	}
 	const ashaDocs = "/api/v1/employees/00000000-0000-7000-8000-0000000000a5/documents/"
 

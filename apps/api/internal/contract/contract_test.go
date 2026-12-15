@@ -227,3 +227,28 @@ func TestTheMiddlewareHandsOnTheValidatedValue(t *testing.T) {
 		t.Fatalf("replayed bytes %q", replay)
 	}
 }
+
+// IMP-123: the idempotency middleware learns from the contract which operations take a key.
+func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
+	c := load(t)
+	if len(c.idempotent) != 41 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 41 (40 tenant creates and createTenant)", len(c.idempotent))
+	}
+	r := chi.NewRouter()
+	var got string
+	var ok bool
+	for _, p := range []string{"/api/v1/branches", "/api/v1/employees/{employeeId}/positions", "/api/v1/employees/{employeeId}"} {
+		r.Post(p, func(_ http.ResponseWriter, r *http.Request) { got, ok = c.IdempotentOperation(r) })
+	}
+	for _, x := range []struct{ path, want string }{
+		{"/api/v1/branches", "createBranch"},
+		{"/api/v1/employees/0190/positions", "changeEmployeePosition"},
+		{"/api/v1/employees/0190", ""},
+	} {
+		got, ok = "", false
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, x.path, nil))
+		if got != x.want || ok != (x.want != "") {
+			t.Errorf("%s: got %q %v, want %q", x.path, got, ok, x.want)
+		}
+	}
+}

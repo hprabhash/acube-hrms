@@ -16,6 +16,12 @@ import (
 // ErrNotImplemented is what Unserved returns: the operation is answered as 404.
 var ErrNotImplemented = errors.New("api: operation not served")
 
+// IdempotencyStore is a server that stores the answers of operations taking an Idempotency-Key
+// (IMP-123); the identity handlers implement it, so the composed API does.
+type IdempotencyStore interface {
+	Idempotency(*contract.Contract) func(http.Handler) http.Handler
+}
+
 // Routes mounts every contract operation on the /api/v1 router. Order inside
 // an operation: Chi routing, then path, query and header parameters (field
 // errors), then the contract body middleware, then the strict handler.
@@ -37,9 +43,15 @@ func Routes(ssi StrictServerInterface, c *contract.Contract, log *slog.Logger) f
 				httpx.WriteProblem(w, r, httpx.Internal())
 			},
 		})
+		// The last middleware runs first: the contract body check, then the idempotency store
+		// (IMP-123), so an invalid body never reserves a key.
+		mws := []MiddlewareFunc{c.BodyMiddleware}
+		if s, ok := ssi.(IdempotencyStore); ok {
+			mws = []MiddlewareFunc{s.Idempotency(c), c.BodyMiddleware}
+		}
 		HandlerWithOptions(strict, ChiServerOptions{
 			BaseRouter:       r,
-			Middlewares:      []MiddlewareFunc{c.BodyMiddleware},
+			Middlewares:      mws,
 			ErrorHandlerFunc: paramError,
 		})
 	}

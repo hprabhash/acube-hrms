@@ -17,7 +17,7 @@ GROUPS = [
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
-     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts"),
+     "second_admin_requests account_action_requests recovery_restrictions clearance_attempts idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_pt_exemptions files employee_documents"),
     ("Attendance and timesheets", "attendance_punches attendance_corrections timesheet_weeks timesheet_entries"),
     ("Leave", "leave_types leave_settings leave_requests leave_adjustments"),
@@ -44,7 +44,7 @@ _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_tax_ids employee_pt_exemptions employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears "
-    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines"
+    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions tax_proofs tax_proof_events employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines idempotency_keys"
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events notifications "

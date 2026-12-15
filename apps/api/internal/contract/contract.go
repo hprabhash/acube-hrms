@@ -32,6 +32,41 @@ type Contract struct {
 	// routes maps "METHOD /api/v1/path/{param}", the Chi route pattern, to the
 	// operation, for the body middleware.
 	routes map[string]route
+	// idempotent maps the same route keys to the operations that declare an Idempotency-Key
+	// header (IMP-123).
+	idempotent map[string]string
+}
+
+// IdempotencyHeader is the header the contract's IdempotencyKey parameter names.
+const IdempotencyHeader = "Idempotency-Key"
+
+// acceptsIdempotencyKey reports whether an operation declares the Idempotency-Key header, inline
+// or through a shared parameter.
+func acceptsIdempotencyKey(op map[string]any, shared map[string]any) bool {
+	params, _ := op["parameters"].([]any)
+	for _, x := range params {
+		p, _ := x.(map[string]any)
+		if ref, ok := p["$ref"].(string); ok {
+			p, _ = shared[strings.TrimPrefix(ref, "#/components/parameters/")].(map[string]any)
+		}
+		if in, _ := p["in"].(string); in == "header" {
+			if name, _ := p["name"].(string); strings.EqualFold(name, IdempotencyHeader) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// IdempotentOperation names the routed operation of r when its contract declares the
+// Idempotency-Key header. It must run after Chi routing.
+func (c *Contract) IdempotentOperation(r *http.Request) (string, bool) {
+	rc := chi.RouteContext(r.Context())
+	if rc == nil {
+		return "", false
+	}
+	id, ok := c.idempotent[r.Method+" "+rc.RoutePattern()]
+	return id, ok
 }
 
 type route struct {
@@ -62,12 +97,17 @@ func Load() (*Contract, error) {
 		s0, _ := servers[0].(map[string]any)
 		prefix, _ = s0["url"].(string)
 	}
-	out := &Contract{bodies: map[string]*Schema{}, routes: map[string]route{}}
+	components, _ := root["components"].(map[string]any)
+	shared, _ := components["parameters"].(map[string]any)
+	out := &Contract{bodies: map[string]*Schema{}, routes: map[string]route{}, idempotent: map[string]string{}}
 	for p, item := range paths {
 		ops, _ := item.(map[string]any)
 		for method, o := range ops {
 			op, _ := o.(map[string]any)
 			id, _ := op["operationId"].(string)
+			if id != "" && acceptsIdempotencyKey(op, shared) {
+				out.idempotent[strings.ToUpper(method)+" "+prefix+p] = id
+			}
 			rb, ok := op["requestBody"].(map[string]any)
 			if !ok || id == "" {
 				continue

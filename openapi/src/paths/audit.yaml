@@ -183,6 +183,7 @@ audit-exports:
             schema:
               $ref: "../components/audit.yaml#/Operation"
             example: *operationA
+      "409": *r409
       "422": *r422
 
 operation:

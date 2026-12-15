@@ -221,6 +221,7 @@ hr-announcements:
             schema:
               $ref: "../components/announcements.yaml#/Announcement"
             example: { <<: *post, reads: 0 }
+      "409": *r409
       "422": *r422
 
 hr-announcement:

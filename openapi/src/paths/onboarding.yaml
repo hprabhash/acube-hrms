@@ -273,6 +273,7 @@ hr-onboarding:
             schema:
               $ref: "../components/onboarding.yaml#/Onboarding"
             example: { <<: *onboarding, stage: offer_accepted, version: '"1"' }
+      "409": *r409
       "422": *r422
 
 hr-onboarding-settings:

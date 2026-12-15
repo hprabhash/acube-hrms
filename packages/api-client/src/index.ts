@@ -2,8 +2,10 @@
 // ./generated/schema.ts; nothing here duplicates them.
 import createClient, { type Client, type Middleware } from "openapi-fetch";
 import type { components, paths } from "./generated/schema";
+import { idempotencyMiddleware, type IdempotencyMemory } from "./idempotency";
 
 export type { components, operations, paths } from "./generated/schema";
+export { createIdempotencyMemory, type IdempotencyMemory } from "./idempotency";
 export type Schemas = components["schemas"];
 export type Problem = Schemas["Problem"];
 
@@ -16,6 +18,8 @@ export interface ApiClientOptions {
   getCsrfToken?: () => string | undefined;
   /** Custom fetch, for example one that forwards the session cookie from a Server Component. */
   fetch?: typeof globalThis.fetch;
+  /** Where Idempotency-Keys of unanswered creates are remembered for their retry (IMP-123); the tab's by default. */
+  idempotencyMemory?: IdempotencyMemory;
 }
 
 export type ApiClient = Client<paths>;
@@ -34,7 +38,7 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       return request;
     },
   };
-  client.use(csrf);
+  client.use(csrf, idempotencyMiddleware(options.idempotencyMemory));
   return client;
 }
 

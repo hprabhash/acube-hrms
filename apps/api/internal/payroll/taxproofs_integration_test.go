@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -53,9 +54,14 @@ type taxProofQueue struct {
 
 const myProofs = "/api/v1/me/tax-proofs?taxYear=2026"
 
+// proofKeys numbers each submission: every submit is its own action with its own Idempotency-Key, as
+// a screen sends (IMP-123 stores keys, so reusing one for another body is refused).
+var proofKeys atomic.Int64
+
 // submitProof submits a tax proof as the session.
 func submitProof(e *apitest.Env, s apitest.Session, section, claimed string, files ...string) *httptest.ResponseRecorder {
-	return e.Do(http.MethodPost, myProofs, s, map[string]any{"section": section, "claimed": claimed, "fileIds": files}, "Idempotency-Key", "proof-"+section+"-"+claimed)
+	return e.Do(http.MethodPost, myProofs, s, map[string]any{"section": section, "claimed": claimed, "fileIds": files},
+		"Idempotency-Key", fmt.Sprintf("proof-%s-%s-%d", section, claimed, proofKeys.Add(1)))
 }
 
 // TAX-002, IMP-137: an employee proves each declared section with files; payroll verifies (at most
