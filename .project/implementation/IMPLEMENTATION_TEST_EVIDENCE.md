@@ -1532,3 +1532,7 @@ Test-first: `db/tests/82_settlements.sql` failed at migration 57 and passes at 5
 | Python | `python -m unittest discover -s db/scripts -p "test_*.py"` | 9 passed |
 | Catalogues | `check-permission-codes.mjs`, `check-audit-actions.mjs`, `check-queries.mjs` | pass |
 | Web types | `npx tsc --noEmit -p .` (apps/web, read-only) | clean |
+
+### Held real-API journeys, run after IMP-125 (2026-12-15)
+
+`SeedBrowser` now gives Hema HR `employees.records.view` beside the documents codes, so she can open a record (`go test -tags integration -p 1 -count=1 ./internal/serve/ ./internal/apitest/`: ok). `pnpm build`, then `npx playwright test -c playwright.real-api.config.ts e2e/real-api/documents.spec.ts e2e/real-api/exits.spec.ts --workers=1`: 4 passed (desktop-light, mobile-dark): the documents journey (Devi uploads through the web origin to local storage, the type check and the fake scan; Hema verifies; Devi downloads) and the exits journey (IMP-126: Leela resigns, Devi accepts, Hema confirms, Ravi IT and Pooja Payroll clear).

@@ -433,8 +433,9 @@ func SeedBrowser(e *Env) {
 		seedBrowserHelpdesk(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "903", 1))
 		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
 		seedBrowserExits(e, t.tenant, t.email, f, hr, devi, deviEmp, strings.Replace(t.code, "900", "904", 1))
-		// The documents journey (IMP-120): Hema HR reviews and uploads employee documents.
-		e.Grant(hr, "employees.documents.view", "employees.documents.manage")
+		// The documents journey (IMP-120): Hema HR opens an employee's record and reviews and
+		// uploads their documents.
+		e.Grant(hr, "employees.records.view", "employees.documents.view", "employees.documents.manage")
 	}
 }
 
