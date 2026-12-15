@@ -4,8 +4,8 @@
 // footer. Additions the design lacks, recorded in IMP-120: "Upload document" (the employee's
 // own, pending review; a documents manager's, verified), Verify and Reject with a note for
 // documents managers, the rejected status with its note, and a "No documents yet" state.
-import { useId, useState, type DragEvent } from "react";
-import { FileText, Upload, X } from "lucide-react";
+import { useId, useState } from "react";
+import { Upload } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import { Busy, buttonClass, cardClass, EmptyState, ErrorState, FormDialog, LoadingRows, primaryClass, SelectField, StatusPill } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
@@ -24,22 +24,14 @@ import {
   type DocumentType,
   type EmployeeDocument,
 } from "./documents-client";
-import { formatSize, UPLOAD_ACCEPT, UPLOAD_HINT, uploadFile, type UploadStage } from "./upload";
+import { FileChip, FileDropZone, isWebUrl } from "./file-parts";
+import { formatSize, UPLOAD_HINT, uploadFile, type UploadStage } from "./upload";
 
 const STATUS: Record<DocumentStatus, { pill: string; label: string }> = {
   verified: { pill: "approved", label: "Verified" },
   pending_review: { pill: "pending", label: "Pending review" },
   rejected: { pill: "rejected", label: "Rejected" },
 };
-
-function isWebUrl(url: string) {
-  try {
-    const p = new URL(url, window.location.origin).protocol;
-    return p === "https:" || p === "http:";
-  } catch {
-    return false;
-  }
-}
 
 function day(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone }).format(new Date(iso));
@@ -260,7 +252,6 @@ function UploadDialog({
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<UploadStage | null>(null);
-  const [over, setOver] = useState(false);
   // The stored upload whose scan was pending, for the file it was made from: Upload again only
   // completes it, so a retry leaves no second pending file (Codex, IMP-120).
   const [pending, setPending] = useState<{ file: File; id: string } | null>(null);
@@ -319,52 +310,8 @@ function UploadDialog({
       />
       <div className="grid gap-1.5">
         <span className="text-[13px] text-ac-fg">File</span>
-        <label
-          onDragOver={(e: DragEvent) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e: DragEvent) => {
-            e.preventDefault();
-            setOver(false);
-            if (!busy) choose(e.dataTransfer.files[0]);
-          }}
-          className={cn(
-            // Payslips.dc.html .dropz (L855-856): dashed, centred, surface-2; hover primary-soft.
-            "grid cursor-pointer justify-items-center gap-1 rounded-xl border-[1.5px] border-dashed border-ac-border-strong bg-ac-surface-2 px-4 py-[18px] text-center transition-colors motion-reduce:transition-none hover:border-ac-ring hover:bg-ac-primary-soft has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ac-ring/50",
-            over && "border-ac-ring bg-ac-primary-soft",
-            errors.file && "border-ac-error",
-          )}
-        >
-          <Upload aria-hidden="true" className="size-[18px] text-ac-muted" />
-          <span className="text-[13px] font-semibold text-ac-fg">Choose a file</span>
-          <span className="text-[12px] text-ac-muted">or drop it here</span>
-          <span id={`${id}-h`} className="text-[12px] text-ac-muted">
-            {UPLOAD_HINT}
-          </span>
-          <input
-            type="file"
-            className="sr-only"
-            accept={UPLOAD_ACCEPT}
-            disabled={busy}
-            aria-invalid={errors.file ? true : undefined}
-            aria-describedby={[`${id}-h`, errors.file ? `${id}-e` : ""].filter(Boolean).join(" ")}
-            onChange={(e) => choose(e.target.files?.[0])}
-          />
-        </label>
-        {file && (
-          <div className="flex items-center gap-3 rounded-xl border border-ac-border bg-ac-surface-2 px-3 py-2.5">
-            <FileText aria-hidden="true" className="size-5 shrink-0 text-ac-error" />
-            <div className="grid min-w-0 flex-1">
-              <span className="truncate text-[12.5px] font-semibold text-ac-fg">{file.name}</span>
-              <span className="text-[11.5px] text-ac-muted">{formatSize(file.size)}</span>
-            </div>
-            <button type="button" aria-label="Remove file" className="rounded-md p-1 text-ac-muted hover:bg-ac-hover hover:text-ac-fg" disabled={busy} onClick={() => setFile(null)}>
-              <X aria-hidden="true" className="size-4" />
-            </button>
-          </div>
-        )}
+        <FileDropZone title="Choose a file" sub="or drop it here" hint={UPLOAD_HINT} hintId={`${id}-h`} disabled={busy} invalid={!!errors.file} errorId={`${id}-e`} onFiles={(fs) => choose(fs[0])} />
+        {file && <FileChip name={file.name} detail={formatSize(file.size)} disabled={busy} onRemove={() => setFile(null)} />}
         {errors.file && (
           <p id={`${id}-e`} className="text-[12px] text-ac-error">
             {errors.file}

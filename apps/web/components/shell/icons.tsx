@@ -51,6 +51,7 @@ import {
   SlidersHorizontal,
   LogOut,
   Compass,
+  SquareCheck,
   type LucideIcon,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
@@ -99,6 +100,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   Inbox,
   SlidersHorizontal,
   LogOut,
+  SquareCheck,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {

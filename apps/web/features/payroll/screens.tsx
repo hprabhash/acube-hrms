@@ -3,6 +3,8 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { MyDeclaration } from "./declaration";
+import { MyTaxProofs } from "./my-tax-proofs";
+import { TaxProofVerification } from "./tax-proof-verification";
 import { MyLoans } from "./loans";
 import { PayrollLoans } from "./payroll-loans";
 import { PayrollReimbursements } from "./payroll-reimbursements";
@@ -112,4 +114,14 @@ export function PayrollReimbursementsScreen({
   selfId: string | null;
 }) {
   return <PayrollReimbursements api={useApi(csrfToken)} canManage={canManage} canSettings={canSettings} canReadTypes={canReadTypes} selfId={selfId} />;
+}
+
+/** The employee's Proofs tab (TAX-002; IMP-138). */
+export function MyTaxProofsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
+  return <MyTaxProofs api={useApi(csrfToken)} today={today} />;
+}
+
+/** Payroll's proof verification (TAX-002; IMP-138). */
+export function TaxProofVerificationScreen({ csrfToken, ...rest }: { csrfToken: string; canDecide: boolean; selfId: string | null; today: string }) {
+  return <TaxProofVerification api={useApi(csrfToken)} {...rest} />;
 }

@@ -1580,3 +1580,18 @@ Test-first: with `db/tests/83_tax_proofs.sql` written first, `ACUBE_MIGRATE_TO=5
 | Codex | `codex exec -s read-only` | High (run managers read a proof's files and history) and Medium (concurrent first submissions): both fixed. The High was RED first in Go (403 expected, 200 got); its DB assertions were added before the policy change but not run in between. The Medium race was not reproduced through the API before the fix |
 
 Not run: Playwright (no screens in this unit).
+## IMP-138: tax proof screens (2026-12-15)
+
+Test-first: `file-parts.test.tsx`, `tax-proofs-logic.test.ts`, `my-tax-proofs.test.tsx`, `tax-proof-verification.test.tsx` and the navigation assertion were written first; the first run failed (the four modules missing, and the menu without "proof-verification"). The Codex fix was RED first too (the KPI test failed before the rename).
+
+| Check | Command (apps/web) | Result |
+| --- | --- | --- |
+| Targeted | `npx vitest run features/files features/payroll/tax-proofs-logic.test.ts features/payroll/my-tax-proofs.test.tsx`, `… tax-proof-verification.test.tsx features/shell` | 49 and 38 passed, including the documents tests after the shared-piece refactor |
+| Full | `npx vitest run` | 99 files, 1011 tests passed (before the Codex fix; the changed file rerun after it: 11 passed) |
+| Types | `npx tsc --noEmit -p .` | clean (before and after the Codex fix) |
+| Lint | `npm run lint` | clean (before and after the Codex fix) |
+| Build | `pnpm build` | built, `/payroll/proofs` listed (again after the Codex fix) |
+| Mock e2e | `E2E_SKIP_BUILD=1 E2E_PORT=3157 MOCK_API_PORT=3257 npx playwright test e2e/tax-proofs-pages.spec.ts --workers=1` | 18 passed (six projects, axe clean), before and after the Codex fix; screenshots in `evidence/tax-proofs/` |
+| Mock e2e | same, `e2e/employees-pages.spec.ts -g "ocument"` | 6 passed (the documents dialog on the shared pieces) |
+| Real API | `e2e/real-api/tax-proofs.spec.ts` | not run here: the seed was being changed by another agent; the caller runs it |
+| Review | `codex exec -s read-only` | 1 Medium, fixed RED first; no Critical, High or Low |

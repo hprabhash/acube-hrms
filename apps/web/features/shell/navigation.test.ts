@@ -100,7 +100,10 @@ describe("buildMenu", () => {
     expect(shape(["payroll.runs.manage"])).toContainEqual(["payroll", ["payroll-runs", "tax-declarations", "payroll-reimbursements", "payroll-reports"]]);
     // Loans and advances (IMP-109): salary readers, the API's rule.
     for (const code of ["payroll.salary.view", "payroll.salary.manage"])
-      expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "payroll-loans", "payroll-reimbursements", "payroll-reports", "payroll-settings"]]);
+      expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "proof-verification", "payroll-loans", "payroll-reimbursements", "payroll-reports", "payroll-settings"]]);
+    // Proof verification (IMP-138; ProofVerification.dc.html, sidebar "Proof verification"):
+    // salary readers only; run managers read verified amounts in runs, never the proofs (IMP-137).
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "proof-verification")).toMatchObject({ label: "Proof verification", href: "/payroll/proofs", icon: "SquareCheck" });
     expect(shape(["payroll.settings.manage"])).toContainEqual(["payroll", ["payroll-settings"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",

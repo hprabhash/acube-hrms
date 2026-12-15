@@ -3945,3 +3945,41 @@ A subagent built this unit, test-first: `db/tests/83_tax_proofs.sql` failed at m
 - **Demo** (`apitest/seed_taxproofs.go`, after the documents): Asha's 80C verified by Priya, her house rent sent back for more receipts, Arjun's 80C under review, his house rent rejected by Asha and his 80E verified by Asha at ₹25,000 of ₹30,000 with a reason; generated sample PDFs.
 - **Deviations (recorded):** paths `/me/tax-proofs` and `/payroll/tax-proofs` instead of the spec's `/me/tax/proofs` (the contract checker reserves the segment "tax"); 80C is one proof for the total; the design's "Push to payroll" is dropped for the stale-run pattern.
 - **Codex review (read-only).** High: run managers could read a proof's files and history; fixed RED first in the API (403 on the queue and detail for `payroll.runs.manage` only) and in the database (files and history for the employee and salary readers; the new DB assertions were added before the policy change but not run in between). Medium: two first submissions of one section at once could end in an unmapped unique violation; fixed by construction (`ON CONFLICT DO NOTHING`, then the existing row is locked and submitted again as a new round); the concurrent test (four sessions) passes but did not reproduce the race before the fix. No Critical or Low findings.
+
+## IMP-138 as built: tax proof screens (2026-12-15)
+
+TAX-002, on IMP-137's API (`25b131b`). A subagent built this unit, test-first (Vitest RED for every component before its code). Design: `DESIGN_SPEC_TAX_PROOFS.md` (Payslips.dc.html tab "proof", ProofVerification.dc.html). Rules are the API's provisional defaults (BR-TAX-001, BR-TAX-002 open); nothing here claims compliance.
+
+- **Shared upload pieces** (`apps/web/features/files/file-parts.tsx`): the drop zone over a hidden file input (`.dropz`, stacked, and `.pf-drop`, in a row), the file chip with the red kind tile (`.pf-file`, `.pf-fi`) and `isWebUrl`. They were extracted from IMP-120's upload dialog, and `documents.tsx` now uses them (DRY). The dialog's chip now shows the file kind ("PDF") instead of a file icon.
+- **My payroll › Proofs** (`/me/payroll?tab=proofs`, `features/payroll/my-tax-proofs.tsx`), between Declaration and the unbuilt Tax statement (L2548):
+  - The top card has the ring ("{done} of {req} submitted"), the proofs-due date with the days left (or "Proofs were due …", or "Payroll hasn't set a proof deadline yet"), the API's rule ("After {date}, payroll counts only verified amounts for your TDS") and the tips.
+  - There is one card per declared section, showing the status pill, Declared and Verified, when it was submitted and its round, and payroll's note (needs info, rejected, or verified at a lower amount). The card lists the files sent, each with Download, and has the proof amount (whole rupees), the upload and "Submit proof".
+  - A card under review keeps its form behind "Replace proof". After needs info or a rejection, the form is open and its button reads "Submit again". A verified card has no form ("Ask payroll to undo it…").
+  - "Other sections" lists the undeclared sections, with "Go to declaration".
+  - Empty states: no submitted declaration ("Submit your declaration first"), the new regime ("No proofs needed on the new regime"), no employee record, and nothing declared. A closed year shows a notice and no forms. A passed deadline still lets the employee submit, as the API allows.
+- **Proof verification** (`/payroll/proofs`, `features/payroll/tax-proof-verification.tsx`; menu item "Proof verification" under Payroll after Tax declarations, icon SquareCheck):
+  - Read with `payroll.salary.view` or `.manage`. Run managers are left out, matching the API.
+  - KPIs: Under review (with the oldest wait), Verified (of all proofs), Needs info / rejected, and Proofs due (with the days left).
+  - The table has one row per employee and section, with search, a Section filter, the To review / Done / All segment with counts, and "Showing n of N". The wide table scrolls sideways and can be scrolled from the keyboard.
+  - The 480px sheet has previous and next (also Alt+↑/↓) over the list it was opened from. Its Proof tab shows the lower-than-declared or higher-than-declared alert, payroll's reason, the amounts (the eligible limit is marked "provisional; guidance only"), the reviewer and the history. Its Documents tab lists this round's files and earlier rounds' files, each with Download, through the audited short-lived link; only http(s) links are followed.
+  - Decisions (`payroll.salary.manage`, never on one's own proof):
+    - "Verify ₹{min(proof, declared)}" in one click;
+    - "Verify a lower amount" (amount at most the cap, with a 3–500 character reason);
+    - "Ask for info" (from under review only), with a reason;
+    - "Reject" (from under review or needs info), with a reason;
+    - "Undo" (from verified or rejected).
+    The sheet closes on a decision, as in Reimbursements. On one's own proof the sheet says "This is your own proof. Another payroll manager decides it."
+  - Every 409 and 422 code gets a sentence (`proofRefusal`, `submitRefusal` in `tax-proofs-logic.ts`).
+- **Deviations from the design (IMP-074 rule; recorded):**
+  - Files: A20 wins over "one PDF per item". The upload takes PDF, PNG or JPG, up to five files of 10 MB each. Each file is uploaded and scanned as soon as it is chosen; a pending scan gets "Try again" (resume), and a sixth file is refused with a sentence. The prototype attaches a fixed file name.
+  - The ring counts every declared section, not only 80C and HRA. 80E has a card (the API takes its proof). 80DD, 80DDB, 80E and 80G say "Recorded for payroll; not yet used for TDS" (KL-104).
+  - The employee sees "Needs info", "Rejected", payroll's reason and the files sent, which the design does not draw.
+  - The fixed date, "44 days left", "5 working days", "January TDS" and "HR" give way to the API's due date and "payroll". The proof-higher message says payroll verifies up to the declared amount, the API's cap; the design says "the eligible limit".
+  - The Proofs tab has no count badge: the tabs are drawn on the server without the data.
+  - Payroll: there is no "Send reminders" (no API; notifications are KL-108) and no "Push to payroll" (IMP-137: a decision marks a computed run stale). The sheet also has no copy code.
+  - The KPI "Awaiting review" is named "Under review" (Codex, below). "Of 214 employees: 38%" becomes "Of n proofs": there is no headcount base. The table has no Branch filter, Sort, Group or card view, as in the help desk and exit tables; the Section filter is a select.
+  - The sheet's Document tab is "Documents", with files to download in place of the design's preview placeholder.
+  - Ask, Reject and a lower verification ask for a reason, which the design does not (spec default 2; the PRD needs one).
+- **Mock data** (`e2e/mock-api.mjs`): the employee's proofs in every state (a long file name, a long note, verified lower, rejected, not submitted, not declared). Payroll's queue has every status, the longest name with a long branch, ₹1,25,00,000, a row without a branch, and the mock payroll user's own proof. Details have the history and earlier files.
+- **Real-API journey** (`e2e/real-api/tax-proofs.spec.ts`; not run here, because the seed was being changed by another agent): Tara T declares PPF under the old regime and submits. She uploads and submits an 80C proof. Pooja Payroll asks for more. Tara submits again at ₹48,000 with another file. Pooja downloads it and verifies ₹48,000, and Tara sees it verified. It uses only existing seed users: tara@ (seedBrowserHelpdesk) and pay@ (seedBrowserPayroll, `payroll.salary.manage`, no employee record). It assumes the declaration window is open in the browser companies, as the payroll journey does for Kavin. Not covered: the recomputed run's TDS.
+- **Codex review (read-only).** One Medium: the "Awaiting review" KPI counted only the Under review status, while the To review segment also holds Needs info. Assessed: the count follows the design (L2254), and Needs info has its own KPI, so `toReview` would count it twice. Fixed RED first by naming the KPI "Under review" ("Oldest waiting n days"). No Critical, High or Low findings.

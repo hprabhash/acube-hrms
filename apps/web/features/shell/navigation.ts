@@ -51,7 +51,8 @@ export type IconName =
   | "LifeBuoy"
   | "Inbox"
   | "SlidersHorizontal"
-  | "LogOut";
+  | "LogOut"
+  | "SquareCheck";
 
 export interface MenuItem {
   id: string;
@@ -350,6 +351,15 @@ export const MENU: MenuSection[] = [
         anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
       },
       {
+        // ProofVerification.dc.html (sidebar "Proof verification", checksq; IMP-138). Salary
+        // readers only: run managers read verified amounts in runs, never the proofs (IMP-137).
+        id: "proof-verification",
+        label: "Proof verification",
+        href: "/payroll/proofs",
+        icon: "SquareCheck",
+        anyOf: ["payroll.salary.view", "payroll.salary.manage"],
+      },
+      {
         id: "payroll-loans",
         label: "Loans & advances",
         href: "/payroll/loans",
@@ -481,6 +491,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/payroll",
   "/payroll/salary",
   "/payroll/declarations",
+  "/payroll/proofs",
   "/payroll/loans",
   "/payroll/reimbursements",
   "/payroll/reports",
