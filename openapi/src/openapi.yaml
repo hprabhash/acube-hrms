@@ -515,6 +515,10 @@ paths:
     $ref: paths/projects.yaml#/project-assignments
   /projects/{projectId}/assignments/{assignmentId}:
     $ref: paths/projects.yaml#/project-assignment
+  /assignments:
+    $ref: paths/projects.yaml#/assignments
+  /project-hours:
+    $ref: paths/projects.yaml#/project-hours
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:

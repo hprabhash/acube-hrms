@@ -245,6 +245,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/assignments": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Assignments across projects
+         * @description Assignments of every project the caller may read them for (IMP-133): all of them with all scope, those of projects the caller manages with project scope, and those of direct reports with team scope. Newest start first. Never includes rates.
+         */
+        readonly get: operations["listAssignments"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/attendance/corrections": {
         readonly parameters: {
             readonly query?: never;
@@ -602,13 +622,13 @@ export type paths = {
         };
         /**
          * Clients
-         * @description Clients (PRJ-001).
+         * @description Clients (PRJ-001), with the primary contact (personal data of the client's contact) and the approved hours of the client's projects the caller may read.
          */
         readonly get: operations["listClients"];
         readonly put?: never;
         /**
          * Create a client
-         * @description Codes are unique within the organization.
+         * @description Codes are unique within the organization. Left out, the code is made from the name. The contact email and phone are checked (422 with a pointer).
          */
         readonly post: operations["createClient"];
         readonly delete?: never;
@@ -634,7 +654,7 @@ export type paths = {
         readonly head?: never;
         /**
          * Change a client
-         * @description The code cannot change.
+         * @description The code cannot change. Only the fields sent change; null clears an optional field.
          */
         readonly patch: operations["updateClient"];
         readonly trace?: never;
@@ -4807,6 +4827,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/project-hours": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Approved and pending hours per project
+         * @description Timesheet hours per project by week or month of the work date, for the projects the caller may read (IMP-133). At most 731 days. Hours only: never a person or an entry.
+         */
+        readonly get: operations["getProjectHours"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/projects": {
         readonly parameters: {
             readonly query?: never;
@@ -5717,6 +5757,12 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
             readonly project: {
+                readonly client: {
+                    readonly code: string;
+                    /** Format: uuid */
+                    readonly id: string;
+                    readonly name: string;
+                };
                 readonly code: string;
                 /** Format: uuid */
                 readonly id: string;
@@ -5772,6 +5818,11 @@ export type components = {
         readonly AssignmentRateList: {
             readonly data: readonly components["schemas"]["AssignmentRate"][];
         };
+        /**
+         * @description Against today in the company's time zone. `current`: in force today; `upcoming`: starts later; `ended`: ended before today; `ending_soon`: in force today and ending within 30 days (provisional default, IMP-133).
+         * @enum {string}
+         */
+        readonly AssignmentStatus: "current" | "upcoming" | "ended" | "ending_soon";
         readonly AttendanceDay: {
             /** @description A pending or approved correction for the day. */
             readonly correction: components["schemas"]["DayCorrection"] | null;
@@ -6059,23 +6110,49 @@ export type components = {
             readonly sortOrder: number;
             readonly taxTreatment: components["schemas"]["TaxTreatment"];
         };
+        /** @description A client (PRJ-001). The primary contact's name, email and phone are personal data of the client's contact (IMP-133). `approvedHours` sums the approved timesheet hours of the client's projects that the caller may read. */
         readonly Client: {
+            readonly approvedHours: components["schemas"]["Hours"];
+            readonly billingAddress: string | null;
+            readonly city: string | null;
             readonly code: components["schemas"]["OrgCode"];
+            readonly contactEmail: string | null;
+            readonly contactName: string | null;
+            readonly contactPhone: string | null;
+            readonly contactRole: string | null;
             /** Format: uuid */
             readonly id: string;
+            readonly industry: string | null;
             readonly name: string;
             readonly status: components["schemas"]["ActiveStatus"];
             readonly version: components["schemas"]["Version"];
         };
         readonly ClientCreate: {
-            readonly code: components["schemas"]["OrgCode"];
+            readonly billingAddress?: string;
+            readonly city?: string;
+            /** @description Left out, a code is made from the name (capitals, digits and hyphens, made unique). It cannot change later. */
+            readonly code?: components["schemas"]["OrgCode"];
+            readonly contactEmail?: string;
+            readonly contactName?: string;
+            /** @description Digits, spaces, brackets and hyphens, optionally starting with +. */
+            readonly contactPhone?: string;
+            readonly contactRole?: string;
+            readonly industry?: string;
             readonly name: string;
         };
         readonly ClientPage: {
             readonly data: readonly components["schemas"]["Client"][];
             readonly page: components["schemas"]["PageInfo"];
         };
+        /** @description Only the fields sent change; null clears an optional field. */
         readonly ClientPatch: {
+            readonly billingAddress?: string | null;
+            readonly city?: string | null;
+            readonly contactEmail?: string | null;
+            readonly contactName?: string | null;
+            readonly contactPhone?: string | null;
+            readonly contactRole?: string | null;
+            readonly industry?: string | null;
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
@@ -6627,6 +6704,8 @@ export type components = {
             /** @enum {string} */
             readonly tier: "probation" | "confirmed";
         };
+        /** @description 2 to 10 capital letters, digits or underscores, starting with a letter; unique in the company. */
+        readonly ExternalKey: string;
         /** @description A published post addressed to the caller. */
         readonly FeedAnnouncement: {
             readonly audience: components["schemas"]["AnnouncementAudience"];
@@ -8235,6 +8314,8 @@ export type components = {
             readonly type: string;
         };
         readonly Project: {
+            /** @description Approved timesheet hours on the project to date. */
+            readonly approvedHours: components["schemas"]["Hours"];
             readonly billable: boolean;
             readonly client: {
                 readonly code: string;
@@ -8247,6 +8328,8 @@ export type components = {
             /** Format: date */
             readonly endDate: string | null;
             readonly estimatedHours: components["schemas"]["Hours"] | null;
+            /** @description A typed reference such as a Jira project key; no integration (IMP-133). */
+            readonly externalKey: string | null;
             /** Format: uuid */
             readonly id: string;
             readonly manager: components["schemas"]["PersonRef"] | null;
@@ -8255,6 +8338,7 @@ export type components = {
             readonly startDate: string;
             readonly status: components["schemas"]["ProjectStatus"];
             readonly version: components["schemas"]["Version"];
+            readonly warnAtPercent: components["schemas"]["WarnAtPercent"];
         };
         readonly ProjectCreate: {
             /**
@@ -8269,11 +8353,34 @@ export type components = {
             /** Format: date */
             readonly endDate?: string;
             readonly estimatedHours?: components["schemas"]["Hours"];
+            readonly externalKey?: components["schemas"]["ExternalKey"];
             /** Format: uuid */
             readonly managerEmployeeId?: string;
             readonly name: string;
             /** Format: date */
             readonly startDate: string;
+            readonly warnAtPercent?: components["schemas"]["WarnAtPercent"];
+        };
+        /** @description Approved and pending (submitted, not yet decided) timesheet hours per project and period, for the projects the caller may read. A period with no hours has no row. Never names a person or an entry. */
+        readonly ProjectHours: {
+            readonly data: readonly components["schemas"]["ProjectHoursPeriod"][];
+            /** Format: date */
+            readonly from: string;
+            /** @enum {string} */
+            readonly grain: "week" | "month";
+            /** Format: date */
+            readonly to: string;
+        };
+        readonly ProjectHoursPeriod: {
+            readonly approvedHours: components["schemas"]["Hours"];
+            readonly pendingHours: components["schemas"]["Hours"];
+            /**
+             * Format: date
+             * @description The Monday of the week, or the first day of the month.
+             */
+            readonly periodStart: string;
+            /** Format: uuid */
+            readonly projectId: string;
         };
         readonly ProjectPage: {
             readonly data: readonly components["schemas"]["Project"][];
@@ -8285,10 +8392,12 @@ export type components = {
             /** Format: date */
             readonly endDate?: string | null;
             readonly estimatedHours?: components["schemas"]["Hours"] | null;
+            readonly externalKey?: components["schemas"]["ExternalKey"] | null;
             /** Format: uuid */
             readonly managerEmployeeId?: string | null;
             readonly name?: string;
             readonly status?: components["schemas"]["ProjectStatus"];
+            readonly warnAtPercent?: components["schemas"]["WarnAtPercent"];
         };
         readonly ProjectRateLine: {
             /** Format: uuid */
@@ -9502,6 +9611,8 @@ export type components = {
          * @enum {string}
          */
         readonly WageClass: "wages" | "excluded" | "none";
+        /** @description Warn when approved hours reach this percentage of the estimate. 80 by default (provisional default, IMP-133). */
+        readonly WarnAtPercent: number;
         /** @description ISO weekday, 1 is Monday and 7 is Sunday. */
         readonly Weekday: number;
         /**
@@ -10587,6 +10698,78 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listAssignments: {
+        readonly parameters: {
+            readonly query?: {
+                readonly clientId?: string;
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                readonly employeeId?: string;
+                /** @description With `to`, only assignments in force on some day from `from` to `to` (inclusive). */
+                readonly from?: string;
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly projectId?: string;
+                readonly status?: components["schemas"]["AssignmentStatus"];
+                readonly to?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Assignments. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a9",
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "P",
+                     *             "client": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a7",
+                     *               "code": "CL1",
+                     *               "name": "Client one"
+                     *             }
+                     *           },
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "startDate": "2026-05-01",
+                     *           "endDate": null,
+                     *           "allocationPercent": "50.00",
+                     *           "billable": true,
+                     *           "roleOnProject": null,
+                     *           "version": "\"1777593600000000\""
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AssignmentPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listAttendanceCorrections: {
         readonly parameters: {
             readonly query?: {
@@ -11451,6 +11634,14 @@ export interface operations {
                      *           "code": "CL1",
                      *           "name": "Client one",
                      *           "status": "active",
+                     *           "industry": "Retail",
+                     *           "city": "Chennai",
+                     *           "contactName": "Sunita Rao",
+                     *           "contactRole": "IT Director",
+                     *           "contactEmail": "client-contact@tenant-a.example",
+                     *           "contactPhone": "+91 44 2811 4500",
+                     *           "billingAddress": "14 Cathedral Road, Chennai 600086",
+                     *           "approvedHours": "120.00",
                      *           "version": "\"1777593600000000\""
                      *         }
                      *       ],
@@ -11506,6 +11697,14 @@ export interface operations {
                      *       "code": "CL1",
                      *       "name": "Client one",
                      *       "status": "active",
+                     *       "industry": "Retail",
+                     *       "city": "Chennai",
+                     *       "contactName": "Sunita Rao",
+                     *       "contactRole": "IT Director",
+                     *       "contactEmail": "client-contact@tenant-a.example",
+                     *       "contactPhone": "+91 44 2811 4500",
+                     *       "billingAddress": "14 Cathedral Road, Chennai 600086",
+                     *       "approvedHours": "120.00",
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -11557,6 +11756,14 @@ export interface operations {
                      *       "code": "CL1",
                      *       "name": "Client one",
                      *       "status": "active",
+                     *       "industry": "Retail",
+                     *       "city": "Chennai",
+                     *       "contactName": "Sunita Rao",
+                     *       "contactRole": "IT Director",
+                     *       "contactEmail": "client-contact@tenant-a.example",
+                     *       "contactPhone": "+91 44 2811 4500",
+                     *       "billingAddress": "14 Cathedral Road, Chennai 600086",
+                     *       "approvedHours": "120.00",
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -17425,7 +17632,12 @@ export interface operations {
                      *           "project": {
                      *             "id": "00000000-0000-7000-8000-0000000000a8",
                      *             "code": "P1",
-                     *             "name": "P"
+                     *             "name": "P",
+                     *             "client": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a7",
+                     *               "code": "CL1",
+                     *               "name": "Client one"
+                     *             }
                      *           },
                      *           "employee": {
                      *             "id": "00000000-0000-7000-8000-0000000000a5",
@@ -27273,6 +27485,52 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getProjectHours: {
+        readonly parameters: {
+            readonly query: {
+                readonly from: string;
+                readonly grain: "week" | "month";
+                readonly projectId?: string;
+                readonly to: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Hours. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "grain": "month",
+                     *       "from": "2026-06-01",
+                     *       "to": "2026-11-30",
+                     *       "data": [
+                     *         {
+                     *           "projectId": "00000000-0000-7000-8000-0000000000a8",
+                     *           "periodStart": "2026-11-01",
+                     *           "approvedHours": "120.00",
+                     *           "pendingHours": "8.00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProjectHours"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listProjects: {
         readonly parameters: {
             readonly query?: {
@@ -27317,6 +27575,9 @@ export interface operations {
                      *           "startDate": "2026-05-01",
                      *           "endDate": null,
                      *           "status": "active",
+                     *           "warnAtPercent": 80,
+                     *           "externalKey": "KRT",
+                     *           "approvedHours": "120.00",
                      *           "version": "\"1777593600000000\""
                      *         }
                      *       ],
@@ -27387,6 +27648,9 @@ export interface operations {
                      *       "startDate": "2026-05-01",
                      *       "endDate": null,
                      *       "status": "active",
+                     *       "warnAtPercent": 80,
+                     *       "externalKey": "KRT",
+                     *       "approvedHours": "120.00",
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -27437,6 +27701,9 @@ export interface operations {
                      *       "startDate": "2026-05-01",
                      *       "endDate": null,
                      *       "status": "active",
+                     *       "warnAtPercent": 80,
+                     *       "externalKey": "KRT",
+                     *       "approvedHours": "120.00",
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -27498,6 +27765,9 @@ export interface operations {
                      *       "startDate": "2026-05-01",
                      *       "endDate": null,
                      *       "status": "on_hold",
+                     *       "warnAtPercent": 80,
+                     *       "externalKey": "KRT",
+                     *       "approvedHours": "120.00",
                      *       "version": "\"1777593600000000\""
                      *     }
                      */
@@ -27548,7 +27818,12 @@ export interface operations {
                      *           "project": {
                      *             "id": "00000000-0000-7000-8000-0000000000a8",
                      *             "code": "P1",
-                     *             "name": "P"
+                     *             "name": "P",
+                     *             "client": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a7",
+                     *               "code": "CL1",
+                     *               "name": "Client one"
+                     *             }
                      *           },
                      *           "employee": {
                      *             "id": "00000000-0000-7000-8000-0000000000a5",
@@ -27621,7 +27896,12 @@ export interface operations {
                      *       "project": {
                      *         "id": "00000000-0000-7000-8000-0000000000a8",
                      *         "code": "P1",
-                     *         "name": "P"
+                     *         "name": "P",
+                     *         "client": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a7",
+                     *           "code": "CL1",
+                     *           "name": "Client one"
+                     *         }
                      *       },
                      *       "employee": {
                      *         "id": "00000000-0000-7000-8000-0000000000a5",
@@ -27686,7 +27966,12 @@ export interface operations {
                      *       "project": {
                      *         "id": "00000000-0000-7000-8000-0000000000a8",
                      *         "code": "P1",
-                     *         "name": "P"
+                     *         "name": "P",
+                     *         "client": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a7",
+                     *           "code": "CL1",
+                     *           "name": "Client one"
+                     *         }
                      *       },
                      *       "employee": {
                      *         "id": "00000000-0000-7000-8000-0000000000a5",

@@ -309,14 +309,20 @@ func seedDemoNotificationSpread(e *Env) {
 // manages two projects. Rates are illustrative demo numbers, not real prices.
 func seedDemoProjects(e *Env) {
 	e.T.Helper()
-	e.Exec(`INSERT INTO clients (id, tenant_id, code, name, status) VALUES
-	    ('00000000-0000-7000-8000-0000000e0001', $1, 'NORTHWIND', 'Northwind Retail', 'active'),
-	    ('00000000-0000-7000-8000-0000000e0002', $1, 'BLUEPEAK', 'Bluepeak Logistics', 'active'),
-	    ('00000000-0000-7000-8000-0000000e0003', $1, 'INTERNAL', 'Acubetech internal', 'active')`, TenantA)
+	// IMP-133: each client's industry, city, fictional primary contact (example.com addresses and
+	// numbers from the fictional range) and billing address; projects with external keys.
+	e.Exec(`INSERT INTO clients (id, tenant_id, code, name, status, industry, city, contact_name, contact_role, contact_email, contact_phone, billing_address) VALUES
+	    ('00000000-0000-7000-8000-0000000e0001', $1, 'NORTHWIND', 'Northwind Retail', 'active', 'Retail', 'Chennai', 'Sunita Rao', 'IT Director',
+	     'sunita.rao@northwind.example.com', '+91 44 2811 4500', '14 Cathedral Road, Gopalapuram, Chennai 600086'),
+	    ('00000000-0000-7000-8000-0000000e0002', $1, 'BLUEPEAK', 'Bluepeak Logistics', 'active', 'Logistics', 'Bengaluru', 'Rahul Shetty', 'Head of Operations',
+	     'rahul.shetty@bluepeak.example.com', '+91 80 4719 2200', '88 Outer Ring Road, Bellandur, Bengaluru 560103'),
+	    ('00000000-0000-7000-8000-0000000e0003', $1, 'INTERNAL', 'Acubetech internal', 'active', 'Internal', 'Chennai', NULL, NULL, NULL, NULL, NULL)`, TenantA)
 	e.Exec(`INSERT INTO projects (id, tenant_id, client_id, code, name, description, manager_employee_id, billable, estimated_hours, start_date, end_date, status) VALUES
 	    ('00000000-0000-7000-8000-0000000e0101', $1, '00000000-0000-7000-8000-0000000e0001', 'NW-PORTAL', 'Customer portal rebuild', 'Rebuild of the self-service portal.', '00000000-0000-7000-8000-0000000d0101', true, 2400, '2026-04-01', NULL, 'active'),
 	    ('00000000-0000-7000-8000-0000000e0102', $1, '00000000-0000-7000-8000-0000000e0002', 'BP-TRACK', 'Fleet tracking app', NULL, '00000000-0000-7000-8000-0000000d0101', true, 1200, '2026-07-01', '2027-03-31', 'active'),
 	    ('00000000-0000-7000-8000-0000000e0103', $1, '00000000-0000-7000-8000-0000000e0003', 'INT-HRMS', 'Internal HR system', NULL, NULL, false, NULL, '2026-01-05', NULL, 'on_hold')`, TenantA)
+	e.Exec(`UPDATE projects SET external_key = k.key FROM (VALUES ('NW-PORTAL', 'NWP'), ('BP-TRACK', 'BPT'), ('INT-HRMS', 'HRMS')) k (code, key)
+	    WHERE projects.tenant_id = $1 AND projects.code = k.code`, TenantA)
 	e.Exec(`INSERT INTO project_assignments (id, tenant_id, project_id, employee_id, start_date, end_date, allocation_percent, billable, role_on_project) VALUES
 	    ('00000000-0000-7000-8000-0000000e0201', $1, '00000000-0000-7000-8000-0000000e0101', '00000000-0000-7000-8000-0000000d0102', '2026-04-01', NULL, 60, true, 'Tech lead'),
 	    ('00000000-0000-7000-8000-0000000e0202', $1, '00000000-0000-7000-8000-0000000e0101', '00000000-0000-7000-8000-0000000d0103', '2026-04-01', NULL, 100, true, 'Developer'),

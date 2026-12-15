@@ -112,6 +112,10 @@ class BuildTest(unittest.TestCase):
         self.assertEqual(len(grouped), len(set(grouped)), "no table is grouped twice")
         self.assertEqual(sorted(set(grouped) - set(dd.DATA_CLASS)), [], "every grouped table has a data class")
 
+    def test_client_contacts_make_clients_personal(self):
+        # IMP-133 (Codex): a client's primary contact is an identifiable person.
+        self.assertTrue(dd.DATA_CLASS["clients"].startswith("Personal"), dd.DATA_CLASS["clients"])
+
 
 class LoadTest(unittest.TestCase):
     def test_reads_json_extracts_with_line_breaks_and_empty_ones(self):

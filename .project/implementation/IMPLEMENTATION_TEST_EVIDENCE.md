@@ -1702,3 +1702,22 @@ Test-first: `features/platform/platform-logic.test.ts`, `platform-client.test.ts
 | Real-API journey | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/platform.spec.ts --workers=1` | 2 passed: desktop-light sets up the authenticator with the enrolment code, mobile-dark verifies with an existing one; each creates a company, suspends and reactivates it, finds the three audit rows and signs out |
 | Go | `go test -tags integration -count=1 ./internal/platformadmin/ ./internal/serve/`; gofmt; vet | pass; clean |
 | Codex | `codex exec -s read-only` | two Medium, both fixed test-first |
+
+### IMP-133: client directory and project setup API (2026-12-16)
+
+Test-first: `ACUBE_MIGRATE_TO=62 bash db/scripts/test.sh` failed only `87_client_directory.sql` (96 other files passed). `TestClientDirectory`, `TestProjectSetup`, `TestListAssignments` and `TestProjectHours` failed against the HEAD code, run in a temporary worktree: the contract refused the new fields and paths with 422. **Lapse:** the handlers were written before that run (recorded under IMP-133 as built). The Codex fixes were RED first: `TestListAssignments` failed with "a report outside the grant's branches: P2:Asha A,P1:Asha A,P4:Asha A,P3:Asha A", and `test_client_contacts_make_clients_personal` failed on "Internal (…)".
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 63: 87 files, incl. `87_client_directory.sql` and `10_platform_catalog.sql` (fingerprint `376 eb963750c27095c9998d456a96522375`), two connections and concurrency |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 63) |
+| Data dictionary | generate, `--check`; `python -m unittest discover -s db/scripts -p "test_*.py"` | current; 10 tests OK |
+| DB scripts | permission codes (55), audit actions, tenant-filter queries (50 queries, 58 definer calls) | pass |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass (304 operations); no breaking changes |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean |
+| Go projects | `go test -tags integration -p 1 -count=1 ./internal/projects/` | ok, after the Codex fix |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed (archtest included), run after the Codex fix; an earlier full run before the fix also passed |
+| Web types | `npx tsc --noEmit -p .` (apps/web) | clean |
+| Codex | `codex exec -s read-only` | one High (team scope across branches) and one Medium (data class), both fixed test-first; no Critical or Low |
+
+Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-134).

@@ -58,7 +58,7 @@ _PERSONAL = (
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
-    "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows claim_types "
+    "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
@@ -66,6 +66,7 @@ DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})
 DATA_CLASS.update({t: "Internal" for t in _INTERNAL.split()})
 DATA_CLASS.update({
     "project_assignment_rates": "Sensitive (business-confidential)",
+    "clients": "Personal (the primary contact's name, role, email and phone; the rest is Internal)",
     "files": "Personal (contents may be Sensitive)",
     "employee_documents": "Personal (contents may be Sensitive)",
     "tax_proof_files": "Personal (contents may be Sensitive)",

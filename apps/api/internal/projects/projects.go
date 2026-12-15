@@ -11,10 +11,12 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
@@ -190,15 +192,135 @@ func sameRef(a, b *openapi_types.UUID) bool {
 
 // ---- Clients ----
 
-const clientCols = `id, code, name, status, updated_at`
+// clientSelect reads clients with the approved hours of their projects the caller may read
+// (app.project_hour_totals applies the project scope).
+const clientSelect = `SELECT c.id, c.code, c.name, c.status, c.industry, c.city, c.contact_name, c.contact_role, c.contact_email,
+	c.contact_phone, c.billing_address, coalesce((SELECT sum(t.approved_hours) FROM app.project_hour_totals() t
+	JOIN projects hp ON hp.tenant_id = c.tenant_id AND hp.id = t.project_id WHERE hp.client_id = c.id), 0)::numeric(12, 2)::text, c.updated_at
+	FROM clients c`
 
 func scanClient(row pgx.Row) (api.Client, time.Time, error) {
 	var c api.Client
 	var v time.Time
 	var status string
-	err := row.Scan(&c.Id, &c.Code, &c.Name, &status, &v)
+	err := row.Scan(&c.Id, &c.Code, &c.Name, &status, &c.Industry, &c.City, &c.ContactName, &c.ContactRole, &c.ContactEmail,
+		&c.ContactPhone, &c.BillingAddress, &c.ApprovedHours, &v)
 	c.Status, c.Version = api.ActiveStatus(status), module.ETag(v)
 	return c, v, err
+}
+
+func loadClient(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Client, time.Time, error) {
+	return scanClient(tx.QueryRow(ctx, clientSelect+` WHERE c.id = $1`, id))
+}
+
+var (
+	emailRE = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+	phoneRE = regexp.MustCompile(`^\+?[0-9][0-9 ()-]{5,23}$`)
+)
+
+// clientFields are a client's optional descriptive fields, trimmed (blank is none).
+type clientFields struct {
+	industry, city, contactName, contactRole, contactEmail, contactPhone, billingAddress *string
+}
+
+// optional trims v; blank is none; longer than max runes is a 422 at pointer.
+func optional(pointer string, v *string, max int, what string) (*string, error) {
+	t := trimmed(v)
+	if t != nil && len([]rune(*t)) > max {
+		return nil, module.Invalid(pointer, "too_long", "Keep the "+what+" to "+strconv.Itoa(max)+" characters.")
+	}
+	return t, nil
+}
+
+// check validates every field, in form order.
+func (f *clientFields) check() error {
+	var err error
+	if f.industry, err = optional("/industry", f.industry, 100, "industry"); err != nil {
+		return err
+	}
+	if f.city, err = optional("/city", f.city, 100, "city"); err != nil {
+		return err
+	}
+	if f.contactName, err = optional("/contactName", f.contactName, 200, "contact's name"); err != nil {
+		return err
+	}
+	if f.contactRole, err = optional("/contactRole", f.contactRole, 100, "contact's role"); err != nil {
+		return err
+	}
+	if f.contactEmail, err = optional("/contactEmail", f.contactEmail, 254, "email"); err != nil {
+		return err
+	}
+	if f.contactEmail != nil && !emailRE.MatchString(*f.contactEmail) {
+		return module.Invalid("/contactEmail", "invalid", "Enter a valid email.")
+	}
+	if f.contactPhone, err = optional("/contactPhone", f.contactPhone, 25, "phone"); err != nil {
+		return err
+	}
+	if f.contactPhone != nil && !phoneRE.MatchString(*f.contactPhone) {
+		return module.Invalid("/contactPhone", "invalid", "Enter a phone number of 6 to 24 digits, spaces, brackets or hyphens, optionally starting with +.")
+	}
+	if f.billingAddress, err = optional("/billingAddress", f.billingAddress, 1000, "billing address"); err != nil {
+		return err
+	}
+	return nil
+}
+
+// codeFrom makes a client code from a name: capitals and digits, other runs as one hyphen, at
+// most 20 characters; "CLIENT" when nothing is left.
+func codeFrom(n string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToUpper(n) {
+		if (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') {
+			if dash && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			b.WriteRune(r)
+			dash = false
+		} else {
+			dash = true
+		}
+	}
+	s := b.String()
+	if len(s) > 20 {
+		s = strings.TrimRight(s[:20], "-")
+	}
+	if s == "" {
+		s = "CLIENT"
+	}
+	return s
+}
+
+// freeCode is base, or base with the first free suffix "-2" to "-99" (cut to fit 20).
+func freeCode(ctx context.Context, tx db.Tx, base string) (string, error) {
+	taken := map[string]bool{}
+	rows, err := tx.Query(ctx, `SELECT code FROM clients WHERE left(code, $2) = $1`, base[:min(len(base), 17)], min(len(base), 17))
+	if err != nil {
+		return "", err
+	}
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			rows.Close()
+			return "", err
+		}
+		taken[c] = true
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return "", err
+	}
+	if !taken[base] {
+		return base, nil
+	}
+	for i := 2; i < 100; i++ {
+		suffix := "-" + strconv.Itoa(i)
+		c := strings.TrimRight(base[:min(len(base), 20-len(suffix))], "-") + suffix
+		if !taken[c] {
+			return c, nil
+		}
+	}
+	return "", module.Conflict("duplicate_code", "A client with this code already exists")
 }
 
 func (h *Handlers) ListClients(ctx context.Context, req api.ListClientsRequestObject) (api.ListClientsResponseObject, error) {
@@ -219,9 +341,9 @@ func (h *Handlers) ListClients(ctx context.Context, req api.ListClientsRequestOb
 		if cur != nil {
 			key, id = &cur.Key, &cur.ID
 		}
-		rows, err := tx.Query(ctx, `SELECT `+clientCols+` FROM clients
-			WHERE ($1::text IS NULL OR status = $1) AND ($2::text IS NULL OR (code, id) > ($2, $3::uuid))
-			ORDER BY code, id LIMIT $4`, status, key, id, limit+1)
+		rows, err := tx.Query(ctx, clientSelect+`
+			WHERE ($1::text IS NULL OR c.status = $1) AND ($2::text IS NULL OR (c.code, c.id) > ($2, $3::uuid))
+			ORDER BY c.code, c.id LIMIT $4`, status, key, id, limit+1)
 		if err != nil {
 			return err
 		}
@@ -257,22 +379,40 @@ func (h *Handlers) CreateClient(ctx context.Context, req api.CreateClientRequest
 		if err := needAll(ctx, tx, masterManage); err != nil {
 			return err
 		}
-		if !codeRE.MatchString(string(req.Body.Code)) {
+		in := req.Body
+		code := trimmed(in.Code)
+		if code != nil && !codeRE.MatchString(*code) {
 			return module.Invalid("/code", "invalid", codeHelp)
 		}
-		n, err := name("/name", req.Body.Name)
+		n, err := name("/name", in.Name)
 		if err != nil {
 			return err
 		}
-		c, v, err = scanClient(tx.QueryRow(ctx, `INSERT INTO clients (tenant_id, code, name) VALUES ($1, $2, $3) RETURNING `+clientCols,
-			b.TenantID, string(req.Body.Code), n))
+		f := clientFields{in.Industry, in.City, in.ContactName, in.ContactRole, in.ContactEmail, in.ContactPhone, in.BillingAddress}
+		if err := f.check(); err != nil {
+			return err
+		}
+		if code == nil {
+			c, err := freeCode(ctx, tx, codeFrom(n))
+			if err != nil {
+				return err
+			}
+			code = &c
+		}
+		var id openapi_types.UUID
+		err = tx.QueryRow(ctx, `INSERT INTO clients (tenant_id, code, name, industry, city, contact_name, contact_role, contact_email, contact_phone, billing_address)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+			b.TenantID, *code, n, f.industry, f.city, f.contactName, f.contactRole, f.contactEmail, f.contactPhone, f.billingAddress).Scan(&id)
 		if db.SQLState(err) == db.StateUnique {
 			return module.Conflict("duplicate_code", "A client with this code already exists")
 		}
 		if err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "client.created", "client", c.Id.String())
+		if c, v, err = loadClient(ctx, tx, id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "client.created", "client", id.String())
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err
@@ -295,7 +435,8 @@ func (h *Handlers) UpdateClient(ctx context.Context, req api.UpdateClientRequest
 		if err != nil {
 			return err
 		}
-		cur, curV, err := scanClient(tx.QueryRow(ctx, `SELECT `+clientCols+` FROM clients WHERE id = $1 FOR NO KEY UPDATE`, req.ClientId))
+		var curV time.Time
+		err = tx.QueryRow(ctx, `SELECT updated_at FROM clients WHERE id = $1 FOR NO KEY UPDATE`, req.ClientId).Scan(&curV)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}
@@ -305,17 +446,43 @@ func (h *Handlers) UpdateClient(ctx context.Context, req api.UpdateClientRequest
 		if !curV.Equal(version) {
 			return module.Refuse(httpx.StaleVersion())
 		}
+		cur, _, err := loadClient(ctx, tx, req.ClientId)
+		if err != nil {
+			return err
+		}
+		in := req.Body
 		n, status := cur.Name, string(cur.Status)
-		if req.Body.Name != nil {
-			if n, err = name("/name", *req.Body.Name); err != nil {
+		if in.Name != nil {
+			if n, err = name("/name", *in.Name); err != nil {
 				return err
 			}
 		}
-		if req.Body.Status != nil {
-			status = string(*req.Body.Status)
+		if in.Status != nil {
+			status = string(*in.Status)
 		}
-		c, v, err = scanClient(tx.QueryRow(ctx, `UPDATE clients SET name = $2, status = $3 WHERE id = $1 RETURNING `+clientCols, req.ClientId, n, status))
-		if err != nil {
+		f := clientFields{cur.Industry, cur.City, cur.ContactName, cur.ContactRole, cur.ContactEmail, cur.ContactPhone, cur.BillingAddress}
+		for _, x := range []struct {
+			field string
+			dst   **string
+			src   *string
+		}{
+			{"industry", &f.industry, in.Industry}, {"city", &f.city, in.City}, {"contactName", &f.contactName, in.ContactName},
+			{"contactRole", &f.contactRole, in.ContactRole}, {"contactEmail", &f.contactEmail, in.ContactEmail},
+			{"contactPhone", &f.contactPhone, in.ContactPhone}, {"billingAddress", &f.billingAddress, in.BillingAddress},
+		} {
+			if httpx.BodyHas(ctx, x.field) {
+				*x.dst = x.src
+			}
+		}
+		if err := f.check(); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE clients SET name = $2, status = $3, industry = $4, city = $5, contact_name = $6, contact_role = $7,
+			contact_email = $8, contact_phone = $9, billing_address = $10 WHERE id = $1`,
+			req.ClientId, n, status, f.industry, f.city, f.contactName, f.contactRole, f.contactEmail, f.contactPhone, f.billingAddress); err != nil {
+			return err
+		}
+		if c, v, err = loadClient(ctx, tx, req.ClientId); err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "client.updated", "client", c.Id.String())
@@ -331,9 +498,11 @@ func (h *Handlers) UpdateClient(ctx context.Context, req api.UpdateClientRequest
 const personName = `coalesce(nullif(btrim(m.preferred_name), ''), m.first_name || ' ' || m.last_name)`
 
 const projectSelect = `SELECT p.id, p.code, p.name, p.description, c.id, c.code, c.name, m.id, m.employee_code, ` + personName + `,
-	p.billable, p.estimated_hours::text, p.start_date, p.end_date, p.status, p.updated_at
+	p.billable, p.estimated_hours::text, p.start_date, p.end_date, p.status, p.warn_at_percent, p.external_key,
+	coalesce(h.approved_hours, 0)::numeric(12, 2)::text, p.updated_at
 	FROM projects p JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
-	LEFT JOIN employees m ON m.tenant_id = p.tenant_id AND m.id = p.manager_employee_id`
+	LEFT JOIN employees m ON m.tenant_id = p.tenant_id AND m.id = p.manager_employee_id
+	LEFT JOIN app.project_hour_totals() h ON h.project_id = p.id`
 
 // visible: the bound user may read the project (view or manage covers it).
 const visible = `(app.bound_user_covers_project('` + masterView + `', p.manager_employee_id)
@@ -346,8 +515,10 @@ func scanProject(row pgx.Row) (api.Project, time.Time, error) {
 	var mCode, mName *string
 	var end *time.Time
 	var status string
+	var warn int16
 	err := row.Scan(&p.Id, &p.Code, &p.Name, &p.Description, &p.Client.Id, &p.Client.Code, &p.Client.Name, &mID, &mCode, &mName,
-		&p.Billable, &p.EstimatedHours, &start, &end, &status, &v)
+		&p.Billable, &p.EstimatedHours, &start, &end, &status, &warn, &p.ExternalKey, &p.ApprovedHours, &v)
+	p.WarnAtPercent = api.WarnAtPercent(warn)
 	if mID != nil {
 		p.Manager = &api.PersonRef{Id: *mID, EmployeeCode: *mCode, DisplayName: *mName}
 	}
@@ -455,6 +626,47 @@ func checkDescription(d *string) error {
 	return nil
 }
 
+// defaultWarnAt: warn when approved hours reach 80% of the estimate (provisional default,
+// IMP-133; the database default is the same).
+const defaultWarnAt = 80
+
+var keyRE = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,9}$`)
+
+func checkWarn(w int) error {
+	if w < 1 || w > 100 {
+		return module.Invalid("/warnAtPercent", "invalid", "Use 1 to 100%.")
+	}
+	return nil
+}
+
+func keyConflict() error {
+	return module.Conflict("duplicate_external_key", "Another project already uses this key")
+}
+
+// keyTaken: err is the unique violation of the external key.
+func keyTaken(err error) bool {
+	var pe *pgconn.PgError
+	return errors.As(err, &pe) && pe.Code == db.StateUnique && pe.ConstraintName == "projects_tenant_id_external_key_key"
+}
+
+// checkKey: the external key has the format and no other project of the company uses it.
+func checkKey(ctx context.Context, tx db.Tx, key *string, self *openapi_types.UUID) error {
+	if key == nil {
+		return nil
+	}
+	if !keyRE.MatchString(*key) {
+		return module.Invalid("/externalKey", "invalid", "Use 2 to 10 capital letters, digits or underscores, starting with a letter.")
+	}
+	var taken bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM projects WHERE external_key = $1 AND ($2::uuid IS NULL OR id <> $2))`, *key, self).Scan(&taken); err != nil {
+		return err
+	}
+	if taken {
+		return keyConflict()
+	}
+	return nil
+}
+
 // checkManager: the manager is an employee of the company; with project scope only, it must be
 // the caller, so the project stays in their scope (otherwise 403).
 func checkManager(ctx context.Context, tx db.Tx, b db.Binding, m *openapi_types.UUID) error {
@@ -523,11 +735,26 @@ func (h *Handlers) CreateProject(ctx context.Context, req api.CreateProjectReque
 			return err
 		}
 		billable := in.Billable != nil && *in.Billable
+		warn := defaultWarnAt
+		if in.WarnAtPercent != nil {
+			warn = int(*in.WarnAtPercent)
+		}
+		if err := checkWarn(warn); err != nil {
+			return err
+		}
+		key := (*string)(in.ExternalKey)
+		if err := checkKey(ctx, tx, key, nil); err != nil {
+			return err
+		}
 		var id openapi_types.UUID
-		err = tx.QueryRow(ctx, `INSERT INTO projects (tenant_id, client_id, code, name, description, manager_employee_id, billable, estimated_hours, start_date, end_date)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9, $10) RETURNING id`,
+		err = tx.QueryRow(ctx, `INSERT INTO projects (tenant_id, client_id, code, name, description, manager_employee_id, billable, estimated_hours, start_date, end_date,
+			warn_at_percent, external_key)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9, $10, $11, $12) RETURNING id`,
 			b.TenantID, in.ClientId, string(in.Code), n, trimmed(in.Description), in.ManagerEmployeeId, billable, in.EstimatedHours,
-			in.StartDate.Time, dateOf(in.EndDate)).Scan(&id)
+			in.StartDate.Time, dateOf(in.EndDate), warn, key).Scan(&id)
+		if keyTaken(err) {
+			return keyConflict()
+		}
 		if db.SQLState(err) == db.StateUnique {
 			return module.Conflict("duplicate_code", "A project with this code already exists")
 		}
@@ -615,9 +842,26 @@ func (h *Handlers) UpdateProject(ctx context.Context, req api.UpdateProjectReque
 		if in.Billable != nil {
 			billable = *in.Billable
 		}
-		if _, err := tx.Exec(ctx, `UPDATE projects SET name = $2, description = $3, manager_employee_id = $4, billable = $5,
-			estimated_hours = $6::numeric, end_date = $7, status = $8 WHERE id = $1`,
-			req.ProjectId, n, desc, manager, billable, est, end, status); err != nil {
+		warn, key := int(cur.WarnAtPercent), cur.ExternalKey
+		if in.WarnAtPercent != nil {
+			warn = int(*in.WarnAtPercent)
+			if err := checkWarn(warn); err != nil {
+				return err
+			}
+		}
+		if httpx.BodyHas(ctx, "externalKey") {
+			key = (*string)(in.ExternalKey)
+			if err := checkKey(ctx, tx, key, &req.ProjectId); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE projects SET name = $2, description = $3, manager_employee_id = $4, billable = $5,
+			estimated_hours = $6::numeric, end_date = $7, status = $8, warn_at_percent = $9, external_key = $10 WHERE id = $1`,
+			req.ProjectId, n, desc, manager, billable, est, end, status, warn, key)
+		if keyTaken(err) {
+			return keyConflict()
+		}
+		if err != nil {
 			return err
 		}
 		if p, v, err = loadProject(ctx, tx, req.ProjectId); err != nil {

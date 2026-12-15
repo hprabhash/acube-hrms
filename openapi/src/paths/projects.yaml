@@ -65,6 +65,14 @@ _clientA: &clientA
   code: CL1
   name: Client one
   status: active
+  industry: Retail
+  city: Chennai
+  contactName: Sunita Rao
+  contactRole: IT Director
+  contactEmail: client-contact@tenant-a.example
+  contactPhone: "+91 44 2811 4500"
+  billingAddress: 14 Cathedral Road, Chennai 600086
+  approvedHours: "120.00"
   version: '"1777593600000000"'
 _projectA: &projectA
   id: 00000000-0000-7000-8000-0000000000a8
@@ -79,10 +87,17 @@ _projectA: &projectA
   startDate: "2026-05-01"
   endDate: null
   status: active
+  warnAtPercent: 80
+  externalKey: KRT
+  approvedHours: "120.00"
   version: '"1777593600000000"'
 _assignmentA: &assignmentA
   id: 00000000-0000-7000-8000-0000000000a9
-  project: { id: 00000000-0000-7000-8000-0000000000a8, code: P1, name: P }
+  project:
+    id: 00000000-0000-7000-8000-0000000000a8
+    code: P1
+    name: P
+    client: { id: 00000000-0000-7000-8000-0000000000a7, code: CL1, name: Client one }
   employee:
     {
       id: 00000000-0000-7000-8000-0000000000a5,
@@ -124,10 +139,12 @@ clients:
     operationId: listClients
     tags: [Projects]
     summary: Clients
-    description: Clients (PRJ-001).
+    description: >-
+      Clients (PRJ-001), with the primary contact (personal data of the client's contact) and the
+      approved hours of the client's projects the caller may read.
     x-acube-authorization: *masterView
     x-acube-rate-limit: standard-read
-    x-acube-sensitivity: internal
+    x-acube-sensitivity: personal
     x-acube-audit: none
     parameters:
       - name: status
@@ -152,11 +169,13 @@ clients:
     operationId: createClient
     tags: [Projects]
     summary: Create a client
-    description: Codes are unique within the organization.
+    description: >-
+      Codes are unique within the organization. Left out, the code is made from the name. The
+      contact email and phone are checked (422 with a pointer).
     security: *unsafe
     x-acube-authorization: *masterManage
     x-acube-rate-limit: standard-write
-    x-acube-sensitivity: internal
+    x-acube-sensitivity: personal
     x-acube-audit: client.created
     parameters:
       - *idempotencyKey
@@ -194,11 +213,11 @@ client:
     operationId: updateClient
     tags: [Projects]
     summary: Change a client
-    description: The code cannot change.
+    description: The code cannot change. Only the fields sent change; null clears an optional field.
     security: *unsafe
     x-acube-authorization: *masterManage
     x-acube-rate-limit: standard-write
-    x-acube-sensitivity: internal
+    x-acube-sensitivity: personal
     x-acube-audit: client.updated
     parameters:
       - *ifMatch
@@ -492,3 +511,119 @@ project-assignment:
       "412": *r412
       "422": *r422
       "428": *r428
+
+assignments:
+  get:
+    operationId: listAssignments
+    tags: [Projects]
+    summary: Assignments across projects
+    description: >-
+      Assignments of every project the caller may read them for (IMP-133): all of them with all
+      scope, those of projects the caller manages with project scope, and those of direct reports
+      with team scope. Newest start first. Never includes rates.
+    x-acube-authorization: *assignView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: projectId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: clientId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: employeeId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/projects.yaml#/AssignmentStatus"
+      - name: from
+        in: query
+        description: With `to`, only assignments in force on some day from `from` to `to` (inclusive).
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Assignments.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/AssignmentPage"
+            example:
+              data: [*assignmentA]
+              page: { limit: 25, nextCursor: null }
+      "422": *r422
+
+project-hours:
+  get:
+    operationId: getProjectHours
+    tags: [Projects]
+    summary: Approved and pending hours per project
+    description: >-
+      Timesheet hours per project by week or month of the work date, for the projects the caller
+      may read (IMP-133). At most 731 days. Hours only: never a person or an entry.
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: grain
+        in: query
+        required: true
+        schema:
+          type: string
+          enum: [week, month]
+      - name: from
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: projectId
+        in: query
+        schema:
+          type: string
+          format: uuid
+    responses:
+      <<: *guarded
+      "200":
+        description: Hours.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/ProjectHours"
+            example:
+              grain: month
+              from: "2026-06-01"
+              to: "2026-11-30"
+              data:
+                - projectId: 00000000-0000-7000-8000-0000000000a8
+                  periodStart: "2026-11-01"
+                  approvedHours: "120.00"
+                  pendingHours: "8.00"
+      "422": *r422

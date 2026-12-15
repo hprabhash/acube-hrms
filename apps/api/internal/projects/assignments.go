@@ -18,16 +18,18 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
 )
 
-const assignmentSelect = `SELECT a.id, pr.id, pr.code, pr.name, m.id, m.employee_code, ` + personName + `,
+const assignmentSelect = `SELECT a.id, pr.id, pr.code, pr.name, cl.id, cl.code, cl.name, m.id, m.employee_code, ` + personName + `,
 	a.start_date, a.end_date, a.allocation_percent::text, a.billable, a.role_on_project, a.updated_at
 	FROM project_assignments a JOIN projects pr ON pr.tenant_id = a.tenant_id AND pr.id = a.project_id
+	JOIN clients cl ON cl.tenant_id = pr.tenant_id AND cl.id = pr.client_id
 	JOIN employees m ON m.tenant_id = a.tenant_id AND m.id = a.employee_id`
 
 func scanAssignment(row pgx.Row) (api.Assignment, time.Time, error) {
 	var a api.Assignment
 	var v, start time.Time
 	var end *time.Time
-	err := row.Scan(&a.Id, &a.Project.Id, &a.Project.Code, &a.Project.Name, &a.Employee.Id, &a.Employee.EmployeeCode, &a.Employee.DisplayName,
+	err := row.Scan(&a.Id, &a.Project.Id, &a.Project.Code, &a.Project.Name, &a.Project.Client.Id, &a.Project.Client.Code, &a.Project.Client.Name,
+		&a.Employee.Id, &a.Employee.EmployeeCode, &a.Employee.DisplayName,
 		&start, &end, &a.AllocationPercent, &a.Billable, &a.RoleOnProject, &v)
 	a.StartDate, a.EndDate, a.Version = openapi_types.Date{Time: start}, apiDate(end), module.ETag(v)
 	return a, v, err
@@ -76,12 +78,111 @@ func assignmentPage(ctx context.Context, tx db.Tx, where string, args []any, c *
 	return out, rows.Err()
 }
 
-// teamOnly limits assignments to the caller's direct reports (their position in effect today
-// names the caller's employee record as reporting manager). $3 is the caller's user id.
-const teamOnly = ` AND EXISTS (SELECT 1 FROM employee_positions ep JOIN employees me ON me.tenant_id = ep.tenant_id AND me.id = ep.reporting_manager_id
-	WHERE ep.tenant_id = a.tenant_id AND ep.employee_id = a.employee_id AND me.user_id = $3
+// teamOf limits assignments to the caller's direct reports (their position in effect today
+// names the caller's employee record as reporting manager) whose branch the caller's
+// assignments.view grant covers (Codex, IMP-133); user is the placeholder of the caller's user id.
+func teamOf(user string) string {
+	return `(EXISTS (SELECT 1 FROM employee_positions ep JOIN employees me ON me.tenant_id = ep.tenant_id AND me.id = ep.reporting_manager_id
+	WHERE ep.tenant_id = a.tenant_id AND ep.employee_id = a.employee_id AND me.user_id = ` + user + `
 	  AND ep.effective_from <= (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)
-	  AND (ep.effective_to IS NULL OR ep.effective_to > (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)))`
+	  AND (ep.effective_to IS NULL OR ep.effective_to > (SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)))
+	AND (app.bound_user_covers_employee('` + assignView + `', a.employee_id) OR app.bound_user_covers_employee('` + assignManage + `', a.employee_id)))`
+}
+
+// endingSoonDays: an assignment in force today that ends within this many days is "ending
+// soon" (provisional default, IMP-133, from the design's "Ending in 30 days").
+const endingSoonDays = 30
+
+// statusWhere is the condition for an assignment status against today ($n).
+func statusWhere(s api.AssignmentStatus, today string) string {
+	current := `a.start_date <= ` + today + ` AND (a.end_date IS NULL OR a.end_date >= ` + today + `)`
+	switch s {
+	case api.AssignmentStatusCurrent:
+		return current
+	case api.AssignmentStatusUpcoming:
+		return `a.start_date > ` + today
+	case api.AssignmentStatusEnded:
+		return `a.end_date < ` + today
+	default: // ending_soon
+		return current + ` AND a.end_date <= ` + today + ` + ` + strconv.Itoa(endingSoonDays)
+	}
+}
+
+// ListAssignments answers assignments across projects (IMP-133): those of projects the caller
+// covers with assignments.view or .manage (all or project scope), and those of the caller's
+// direct reports (team scope). Newest start first.
+func (h *Handlers) ListAssignments(ctx context.Context, req api.ListAssignmentsRequestObject) (api.ListAssignmentsResponseObject, error) {
+	var out api.AssignmentPage
+	q := req.Params
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, assignView); err != nil {
+			return err
+		}
+		if q.From != nil && q.To != nil && q.To.Before(q.From.Time) {
+			return module.Invalid("/to", "before_start", "The end of the range cannot be before its start.")
+		}
+		where := `($1::uuid IS NULL OR a.project_id = $1) AND ($2::uuid IS NULL OR pr.client_id = $2) AND ($3::uuid IS NULL OR a.employee_id = $3)
+			AND ($4::date IS NULL OR a.end_date IS NULL OR a.end_date >= $4) AND ($5::date IS NULL OR a.start_date <= $5)
+			AND (app.bound_user_covers_project('` + assignView + `', pr.manager_employee_id)
+			     OR app.bound_user_covers_project('` + assignManage + `', pr.manager_employee_id) OR ` + teamOf("$6") + `)`
+		args := []any{q.ProjectId, q.ClientId, q.EmployeeId, dateOf(q.From), dateOf(q.To), b.UserID}
+		if q.Status != nil {
+			if !q.Status.Valid() {
+				return module.Invalid("/status", "invalid", "Choose current, upcoming, ended or ending_soon.")
+			}
+			where += ` AND ` + statusWhere(*q.Status, `(SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t)`)
+		}
+		var err error
+		out, err = assignmentPage(ctx, tx, where, args, q.Cursor, limitOf(q.Limit), true)
+		return err
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.ListAssignments200JSONResponse{Body: out}, nil
+}
+
+// GetProjectHours answers approved and pending hours per project and week or month, for the
+// projects the caller may read (app.project_hour_series applies the scope).
+func (h *Handlers) GetProjectHours(ctx context.Context, req api.GetProjectHoursRequestObject) (api.GetProjectHoursResponseObject, error) {
+	q := req.Params
+	out := api.ProjectHours{Grain: api.ProjectHoursGrain(q.Grain), From: q.From, To: q.To, Data: []api.ProjectHoursPeriod{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		if err := module.Need(ctx, tx, masterView); err != nil {
+			return err
+		}
+		if !q.Grain.Valid() {
+			return module.Invalid("/grain", "invalid", "Choose week or month.")
+		}
+		if q.To.Before(q.From.Time) {
+			return module.Invalid("/to", "before_start", "The end of the range cannot be before its start.")
+		}
+		if q.To.Sub(q.From.Time) > 731*24*time.Hour {
+			return module.Invalid("/to", "too_long", "Ask for at most 731 days.")
+		}
+		rows, err := tx.Query(ctx, `SELECT project_id, period_start, approved_hours::text, pending_hours::text
+			FROM app.project_hour_series($1, $2, $3) WHERE ($4::uuid IS NULL OR project_id = $4) ORDER BY period_start, project_id`,
+			string(q.Grain), q.From.Time, q.To.Time, q.ProjectId)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r api.ProjectHoursPeriod
+			var start time.Time
+			if err := rows.Scan(&r.ProjectId, &start, &r.ApprovedHours, &r.PendingHours); err != nil {
+				return err
+			}
+			r.PeriodStart = openapi_types.Date{Time: start}
+			out.Data = append(out.Data, r)
+		}
+		return rows.Err()
+	})
+	if p, ok, err := answer(ctx, err); ok || err != nil {
+		return p, err
+	}
+	return api.GetProjectHours200JSONResponse{Body: out}, nil
+}
 
 func (h *Handlers) ListProjectAssignments(ctx context.Context, req api.ListProjectAssignmentsRequestObject) (api.ListProjectAssignmentsResponseObject, error) {
 	var out api.AssignmentPage
@@ -104,7 +205,7 @@ func (h *Handlers) ListProjectAssignments(ctx context.Context, req api.ListProje
 		where := `a.project_id = $1 AND ($2::date IS NULL OR (a.start_date <= $2 AND (a.end_date IS NULL OR a.end_date >= $2)))`
 		args := []any{req.ProjectId, dateOf(req.Params.OnDate)}
 		if !ok {
-			where += teamOnly
+			where += ` AND ` + teamOf("$3")
 			args = append(args, b.UserID)
 		}
 		out, err = assignmentPage(ctx, tx, where, args, req.Params.Cursor, limitOf(req.Params.Limit), false)

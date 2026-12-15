@@ -4112,6 +4112,35 @@ A subagent built this unit to the spec above, test-first: the five new Vitest fi
 - **Layout fix:** on phones the companies table's visually hidden "Actions" header (absolutely positioned) escaped its scroller and widened the layout to 722 px; the table scrollers are now positioned, focusable regions. The mock e2e now checks the layout width (RED: "Expected 390, Received 722").
 - **Codex review (read-only).** No Critical, High or Low findings; two Medium, both fixed test-first: sign-out ignored a failed API call and showed the password step over a session still open (Vitest RED, then fixed), and the empty page after exactly 100 rows (above).
 
+## IMP-133 as built: the client directory and project setup API (2026-12-16)
+
+Built to the spec above (IMP-133 and IMP-134), test-first. `ACUBE_MIGRATE_TO=62 bash db/scripts/test.sh` failed only `87_client_directory.sql`. The four new Go integration tests failed against the HEAD code: the contract refused the new fields and paths with 422. **Lapse:** the handler code was written before that run, so RED was shown by running the tests in a temporary worktree at HEAD (since removed). Every later fix was RED first.
+
+- **Migration 00063** (`00063_client_directory.sql`):
+  - **Clients gain** `industry`, `city`, `contact_name`, `contact_role`, `contact_email` (at most 254 characters, one `@`, a dot in the domain), `contact_phone` (`+` and 6 to 24 digits, spaces, brackets or hyphens) and `billing_address` (1 to 1,000 characters). The text fields are trimmed and length-checked. Only these columns gain UPDATE; the code stays fixed.
+  - **Projects gain** `warn_at_percent` (1 to 100, default 80) and `external_key` (`^[A-Z][A-Z0-9_]{1,9}$`, unique per company). Both are updatable.
+  - **`app.project_hour_totals()`** gives each project's approved, approved-billable and submitted (pending) hours. **`app.project_hour_series(grain, from, to)`** gives approved and pending hours by week or month; it refuses a bad grain, a reversed range or one over 731 days (22023). Both are definer functions: the timesheet RLS hides other people's entries (00026), so the functions apply the scope themselves. They cover the caller's company only, and projects the caller covers with `projects.master.view` or `.manage`: all scope, or the projects they manage (00022). `search_path` is pinned; EXECUTE goes to `acube_app` only. Billable hours follow the assignment in force on the work date.
+  - Down is local-test-only (ACB04 guard).
+  - The catalogue fingerprint is now `376 eb963750c27095c9998d456a96522375`.
+- **Contract and endpoints.**
+  - `Client` gains the seven fields (nullable) and `approvedHours`. On `ClientCreate` only the name is required: a code left out is generated (`codeFrom`: capitals and digits, runs joined by hyphens, at most 20 characters, "CLIENT" when nothing is left; `freeCode` adds -2 to -99). `ClientPatch` follows PATCH semantics (only sent fields change; null clears). The client operations are now `personal` sensitivity.
+  - `Project`, `ProjectCreate` and `ProjectPatch` gain `warnAtPercent` and `externalKey`; `Project` gains `approvedHours`. A taken key answers 409 `duplicate_external_key`: it is checked first, and the constraint is the backstop. 422 pointers: `/warnAtPercent`, `/externalKey`, and each client field.
+  - `Assignment.project` gains its `client`.
+  - **`GET /assignments`** (`listAssignments`) needs `projects.assignments.view`. It filters by `projectId`, `clientId`, `employeeId`, `status` (current, upcoming, ended, ending_soon against the company's today) and a `from`/`to` overlap, newest start first, with a cursor. A reversed range answers 422 `/to`; an unknown status answers 422 `/status`. The caller sees the projects they cover with `.view` or `.manage` (all or project scope), and their direct reports' assignments within the branches their grant covers (team).
+  - **`GET /project-hours`** (`getProjectHours`) needs `projects.master.view`. `grain`, `from` and `to` are required, `projectId` optional; 422 at `/grain` or `/to`.
+- **Demo seed:** fictional client contacts (example.com), industries, cities, addresses and external keys NWP, BPT and HRMS. The browser seed is unchanged.
+- **Data dictionary:** `clients` is classified Personal (the contact's name, role, email and phone; the rest is Internal).
+- **Defaults** (BUSINESS_RULE_DECISIONS, "Client directory and project setup"): warn at 80%; ending soon within 30 days; the key format; the generated client code; hours as approved and submitted weeks.
+- **Deviations (IMP-074):**
+  - The spec says the client code "stays editable". It is editable in the form until saving and fixed afterwards: the code is the client's reference, as project and employee codes are.
+  - A project-scope reader's client hours count only their own projects.
+  - "Planned" hours and a per-project timesheet approver are not built (spec points 4 and 5).
+  - 0% allocations stay impossible (point 8).
+- **Codex review (read-only):**
+  - **High:** the team clause showed a direct report's assignments outside the branches the caller's `projects.assignments.view` grant covers. Fixed RED first: `TestListAssignments` failed with "a report outside the grant's branches: P2:Asha A,…". The team clause now also needs `app.bound_user_covers_employee`, on `GET /assignments` and on the project's own list.
+  - **Medium:** the data dictionary classified `clients` as Internal. Fixed RED first: a new unittest failed on "Internal (…)", and `clients` is now Personal.
+  - No Critical or Low findings.
+- **Not built:** KL-87 (updated).
 # Next units: implementation specs (draft for IMPLEMENTATION_DECISIONS.md, 2026-12-16)
 
 Written read-only against the working tree of 2026-12-16 (branch `security/threat-model`, HEAD `9dd6872`). Nothing in the repository was changed. IMP-140 to IMP-151 were unused (checked with grep over `.project/`, `docs/` and `apps/`). Every unit's defaults follow the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level included). Each default is recorded under its IMP number, and each design conflict is recorded under IMP-074. Migration numbers are left open. `00062_platform.sql` is already in the working tree, so each unit takes the next free number at build time.

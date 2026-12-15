@@ -1059,6 +1059,10 @@ paths:
                       id: 00000000-0000-7000-8000-0000000000a8
                       code: P1
                       name: P
+                      client:
+                        id: 00000000-0000-7000-8000-0000000000a7
+                        code: CL1
+                        name: Client one
                     employee:
                       id: 00000000-0000-7000-8000-0000000000a5
                       employeeCode: ATS-000001
@@ -19973,7 +19977,7 @@ paths:
       tags:
         - Projects
       summary: Clients
-      description: Clients (PRJ-001).
+      description: Clients (PRJ-001), with the primary contact (personal data of the client's contact) and the approved hours of the client's projects the caller may read.
       x-acube-authorization:
         permission: projects.master.view
         scopes:
@@ -19981,7 +19985,7 @@ paths:
           - all
         resourceCheck: Projects of the caller's organization; with project scope, only projects the caller manages.
       x-acube-rate-limit: standard-read
-      x-acube-sensitivity: internal
+      x-acube-sensitivity: personal
       x-acube-audit: none
       parameters:
         - name: status
@@ -20006,6 +20010,14 @@ paths:
                     code: CL1
                     name: Client one
                     status: active
+                    industry: Retail
+                    city: Chennai
+                    contactName: Sunita Rao
+                    contactRole: IT Director
+                    contactEmail: client-contact@tenant-a.example
+                    contactPhone: +91 44 2811 4500
+                    billingAddress: 14 Cathedral Road, Chennai 600086
+                    approvedHours: "120.00"
                     version: '"1777593600000000"'
                 page:
                   limit: 25
@@ -20023,7 +20035,7 @@ paths:
       tags:
         - Projects
       summary: Create a client
-      description: Codes are unique within the organization.
+      description: Codes are unique within the organization. Left out, the code is made from the name. The contact email and phone are checked (422 with a pointer).
       security:
         - session: []
           csrfToken: []
@@ -20034,7 +20046,7 @@ paths:
           - all
         resourceCheck: With project scope, only projects the caller manages; clients need all scope to create or change.
       x-acube-rate-limit: standard-write
-      x-acube-sensitivity: internal
+      x-acube-sensitivity: personal
       x-acube-audit: client.created
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
@@ -20066,6 +20078,14 @@ paths:
                 code: CL1
                 name: Client one
                 status: active
+                industry: Retail
+                city: Chennai
+                contactName: Sunita Rao
+                contactRole: IT Director
+                contactEmail: client-contact@tenant-a.example
+                contactPhone: +91 44 2811 4500
+                billingAddress: 14 Cathedral Road, Chennai 600086
+                approvedHours: "120.00"
                 version: '"1777593600000000"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -20092,7 +20112,7 @@ paths:
       tags:
         - Projects
       summary: Change a client
-      description: The code cannot change.
+      description: The code cannot change. Only the fields sent change; null clears an optional field.
       security:
         - session: []
           csrfToken: []
@@ -20103,7 +20123,7 @@ paths:
           - all
         resourceCheck: With project scope, only projects the caller manages; clients need all scope to create or change.
       x-acube-rate-limit: standard-write
-      x-acube-sensitivity: internal
+      x-acube-sensitivity: personal
       x-acube-audit: client.updated
       parameters:
         - $ref: "#/components/parameters/IfMatch"
@@ -20132,6 +20152,14 @@ paths:
                 code: CL1
                 name: Client one
                 status: active
+                industry: Retail
+                city: Chennai
+                contactName: Sunita Rao
+                contactRole: IT Director
+                contactEmail: client-contact@tenant-a.example
+                contactPhone: +91 44 2811 4500
+                billingAddress: 14 Cathedral Road, Chennai 600086
+                approvedHours: "120.00"
                 version: '"1777593600000000"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -20219,6 +20247,9 @@ paths:
                     startDate: "2026-05-01"
                     endDate: null
                     status: active
+                    warnAtPercent: 80
+                    externalKey: KRT
+                    approvedHours: "120.00"
                     version: '"1777593600000000"'
                 page:
                   limit: 25
@@ -20294,6 +20325,9 @@ paths:
                 startDate: "2026-05-01"
                 endDate: null
                 status: active
+                warnAtPercent: 80
+                externalKey: KRT
+                approvedHours: "120.00"
                 version: '"1777593600000000"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -20357,6 +20391,9 @@ paths:
                 startDate: "2026-05-01"
                 endDate: null
                 status: active
+                warnAtPercent: 80
+                externalKey: KRT
+                approvedHours: "120.00"
                 version: '"1777593600000000"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -20423,6 +20460,9 @@ paths:
                 startDate: "2026-05-01"
                 endDate: null
                 status: on_hold
+                warnAtPercent: 80
+                externalKey: KRT
+                approvedHours: "120.00"
                 version: '"1777593600000000"'
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -20492,6 +20532,10 @@ paths:
                       id: 00000000-0000-7000-8000-0000000000a8
                       code: P1
                       name: P
+                      client:
+                        id: 00000000-0000-7000-8000-0000000000a7
+                        code: CL1
+                        name: Client one
                     employee:
                       id: 00000000-0000-7000-8000-0000000000a5
                       employeeCode: ATS-000001
@@ -20568,6 +20612,10 @@ paths:
                   id: 00000000-0000-7000-8000-0000000000a8
                   code: P1
                   name: P
+                  client:
+                    id: 00000000-0000-7000-8000-0000000000a7
+                    code: CL1
+                    name: Client one
                 employee:
                   id: 00000000-0000-7000-8000-0000000000a5
                   employeeCode: ATS-000001
@@ -20652,6 +20700,10 @@ paths:
                   id: 00000000-0000-7000-8000-0000000000a8
                   code: P1
                   name: P
+                  client:
+                    id: 00000000-0000-7000-8000-0000000000a7
+                    code: CL1
+                    name: Client one
                 employee:
                   id: 00000000-0000-7000-8000-0000000000a5
                   employeeCode: ATS-000001
@@ -20676,6 +20728,171 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /assignments:
+    get:
+      operationId: listAssignments
+      tags:
+        - Projects
+      summary: Assignments across projects
+      description: "Assignments of every project the caller may read them for (IMP-133): all of them with all scope, those of projects the caller manages with project scope, and those of direct reports with team scope. Newest start first. Never includes rates."
+      x-acube-authorization:
+        permission: projects.assignments.view
+        scopes:
+          - team
+          - project
+          - all
+        resourceCheck: Assignments of direct reports (team), of projects the caller manages (project), or all.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: projectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: clientId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: employeeId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/AssignmentStatus"
+        - name: from
+          in: query
+          description: With `to`, only assignments in force on some day from `from` to `to` (inclusive).
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Assignments.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AssignmentPage"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000a9
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: P
+                      client:
+                        id: 00000000-0000-7000-8000-0000000000a7
+                        code: CL1
+                        name: Client one
+                    employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    startDate: "2026-05-01"
+                    endDate: null
+                    allocationPercent: "50.00"
+                    billable: true
+                    roleOnProject: null
+                    version: '"1777593600000000"'
+                page:
+                  limit: 25
+                  nextCursor: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /project-hours:
+    get:
+      operationId: getProjectHours
+      tags:
+        - Projects
+      summary: Approved and pending hours per project
+      description: "Timesheet hours per project by week or month of the work date, for the projects the caller may read (IMP-133). At most 731 days. Hours only: never a person or an entry."
+      x-acube-authorization:
+        permission: projects.master.view
+        scopes:
+          - project
+          - all
+        resourceCheck: Projects of the caller's organization; with project scope, only projects the caller manages.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: grain
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - week
+              - month
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: projectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Hours.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProjectHours"
+              example:
+                grain: month
+                from: "2026-06-01"
+                to: "2026-11-30"
+                data:
+                  - projectId: 00000000-0000-7000-8000-0000000000a8
+                    periodStart: "2026-11-01"
+                    approvedHours: "120.00"
+                    pendingHours: "8.00"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -22577,6 +22794,7 @@ components:
             - id
             - code
             - name
+            - client
           properties:
             id:
               type: string
@@ -22585,6 +22803,20 @@ components:
               type: string
             name:
               type: string
+            client:
+              type: object
+              required:
+                - id
+                - code
+                - name
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                code:
+                  type: string
+                name:
+                  type: string
         employee:
           $ref: "#/components/schemas/PersonRef"
         startDate:
@@ -31686,13 +31918,26 @@ components:
             - "null"
           maxLength: 1000
           description: Shown to the requester. Required to reject.
+    Hours:
+      type: string
+      pattern: ^\d{1,8}(\.\d{1,2})?$
+      description: Decimal hours as a string.
     Client:
       type: object
+      description: A client (PRJ-001). The primary contact's name, email and phone are personal data of the client's contact (IMP-133). `approvedHours` sums the approved timesheet hours of the client's projects that the caller may read.
       required:
         - id
         - code
         - name
         - status
+        - industry
+        - city
+        - contactName
+        - contactRole
+        - contactEmail
+        - contactPhone
+        - billingAddress
+        - approvedHours
         - version
       properties:
         id:
@@ -31704,6 +31949,36 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/ActiveStatus"
+        industry:
+          type:
+            - string
+            - "null"
+        city:
+          type:
+            - string
+            - "null"
+        contactName:
+          type:
+            - string
+            - "null"
+        contactRole:
+          type:
+            - string
+            - "null"
+        contactEmail:
+          type:
+            - string
+            - "null"
+        contactPhone:
+          type:
+            - string
+            - "null"
+        billingAddress:
+          type:
+            - string
+            - "null"
+        approvedHours:
+          $ref: "#/components/schemas/Hours"
         version:
           $ref: "#/components/schemas/Version"
     ClientPage:
@@ -31722,19 +31997,42 @@ components:
       type: object
       additionalProperties: false
       required:
-        - code
         - name
       properties:
         code:
           $ref: "#/components/schemas/OrgCode"
+          description: Left out, a code is made from the name (capitals, digits and hyphens, made unique). It cannot change later.
         name:
           type: string
           minLength: 1
           maxLength: 200
+        industry:
+          type: string
+          maxLength: 100
+        city:
+          type: string
+          maxLength: 100
+        contactName:
+          type: string
+          maxLength: 200
+        contactRole:
+          type: string
+          maxLength: 100
+        contactEmail:
+          type: string
+          maxLength: 254
+        contactPhone:
+          type: string
+          maxLength: 25
+          description: Digits, spaces, brackets and hyphens, optionally starting with +.
+        billingAddress:
+          type: string
+          maxLength: 1000
     ClientPatch:
       type: object
       additionalProperties: false
       minProperties: 1
+      description: Only the fields sent change; null clears an optional field.
       properties:
         name:
           type: string
@@ -31742,6 +32040,41 @@ components:
           maxLength: 200
         status:
           $ref: "#/components/schemas/ActiveStatus"
+        industry:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        city:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        contactName:
+          type:
+            - string
+            - "null"
+          maxLength: 200
+        contactRole:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+        contactEmail:
+          type:
+            - string
+            - "null"
+          maxLength: 254
+        contactPhone:
+          type:
+            - string
+            - "null"
+          maxLength: 25
+        billingAddress:
+          type:
+            - string
+            - "null"
+          maxLength: 1000
     ProjectStatus:
       type: string
       enum:
@@ -31749,10 +32082,11 @@ components:
         - on_hold
         - closed
       description: Approved by the owner on 2026-12-05.
-    Hours:
-      type: string
-      pattern: ^\d{1,8}(\.\d{1,2})?$
-      description: Decimal hours as a string.
+    WarnAtPercent:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: Warn when approved hours reach this percentage of the estimate. 80 by default (provisional default, IMP-133).
     Project:
       type: object
       required:
@@ -31767,6 +32101,9 @@ components:
         - startDate
         - endDate
         - status
+        - warnAtPercent
+        - externalKey
+        - approvedHours
         - version
       properties:
         id:
@@ -31780,6 +32117,16 @@ components:
           type:
             - string
             - "null"
+        warnAtPercent:
+          $ref: "#/components/schemas/WarnAtPercent"
+        externalKey:
+          type:
+            - string
+            - "null"
+          description: A typed reference such as a Jira project key; no integration (IMP-133).
+        approvedHours:
+          $ref: "#/components/schemas/Hours"
+          description: Approved timesheet hours on the project to date.
         client:
           type: object
           required:
@@ -31828,6 +32175,10 @@ components:
             $ref: "#/components/schemas/Project"
         page:
           $ref: "#/components/schemas/PageInfo"
+    ExternalKey:
+      type: string
+      pattern: ^[A-Z][A-Z0-9_]{1,9}$
+      description: 2 to 10 capital letters, digits or underscores, starting with a letter; unique in the company.
     ProjectCreate:
       type: object
       additionalProperties: false
@@ -31864,6 +32215,10 @@ components:
         endDate:
           type: string
           format: date
+        warnAtPercent:
+          $ref: "#/components/schemas/WarnAtPercent"
+        externalKey:
+          $ref: "#/components/schemas/ExternalKey"
     ProjectPatch:
       type: object
       additionalProperties: false
@@ -31896,6 +32251,12 @@ components:
           format: date
         status:
           $ref: "#/components/schemas/ProjectStatus"
+        warnAtPercent:
+          $ref: "#/components/schemas/WarnAtPercent"
+        externalKey:
+          oneOf:
+            - $ref: "#/components/schemas/ExternalKey"
+            - type: "null"
     AssignmentCreate:
       type: object
       additionalProperties: false
@@ -31942,6 +32303,57 @@ components:
             - string
             - "null"
           maxLength: 100
+    AssignmentStatus:
+      type: string
+      enum:
+        - current
+        - upcoming
+        - ended
+        - ending_soon
+      description: "Against today in the company's time zone. `current`: in force today; `upcoming`: starts later; `ended`: ended before today; `ending_soon`: in force today and ending within 30 days (provisional default, IMP-133)."
+    ProjectHoursPeriod:
+      type: object
+      required:
+        - projectId
+        - periodStart
+        - approvedHours
+        - pendingHours
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        periodStart:
+          type: string
+          format: date
+          description: The Monday of the week, or the first day of the month.
+        approvedHours:
+          $ref: "#/components/schemas/Hours"
+        pendingHours:
+          $ref: "#/components/schemas/Hours"
+    ProjectHours:
+      type: object
+      description: Approved and pending (submitted, not yet decided) timesheet hours per project and period, for the projects the caller may read. A period with no hours has no row. Never names a person or an entry.
+      required:
+        - grain
+        - from
+        - to
+        - data
+      properties:
+        grain:
+          type: string
+          enum:
+            - week
+            - month
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProjectHoursPeriod"
     Money:
       type: object
       additionalProperties: false

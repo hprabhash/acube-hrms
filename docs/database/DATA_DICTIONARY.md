@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00062
+- **Schema version:** migration 00063
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 115 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 374 functions of schema `app`.
+- **Contents:** 115 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 376 functions of schema `app`.
 
 ## Conventions
 
@@ -3963,18 +3963,25 @@ Row-level security policies:
 ### `clients`
 
 - **Row-level security:** yes
-- **Data class:** Internal
-- **Grants:** `acube_app` INSERT, SELECT; `acube_app` UPDATE (name, status); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Data class:** Personal (the primary contact's name, role, email and phone; the rest is Internal)
+- **Grants:** `acube_app` INSERT, SELECT; `acube_app` UPDATE (billing_address, city, contact_email, contact_name, contact_phone, contact_role, industry, name, status); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column       | Type                       | Null | Default          |
-| ------------ | -------------------------- | ---- | ---------------- |
-| `id`         | `uuid`                     | no   | `uuidv7()`       |
-| `tenant_id`  | `uuid`                     | no   |                  |
-| `code`       | `text`                     | no   |                  |
-| `name`       | `text`                     | no   |                  |
-| `status`     | `text`                     | no   | `'active'::text` |
-| `created_at` | `timestamp with time zone` | no   | `now()`          |
-| `updated_at` | `timestamp with time zone` | no   | `now()`          |
+| Column            | Type                       | Null | Default          | Description                                             |
+| ----------------- | -------------------------- | ---- | ---------------- | ------------------------------------------------------- |
+| `id`              | `uuid`                     | no   | `uuidv7()`       |                                                         |
+| `tenant_id`       | `uuid`                     | no   |                  |                                                         |
+| `code`            | `text`                     | no   |                  |                                                         |
+| `name`            | `text`                     | no   |                  |                                                         |
+| `status`          | `text`                     | no   | `'active'::text` |                                                         |
+| `created_at`      | `timestamp with time zone` | no   | `now()`          |                                                         |
+| `updated_at`      | `timestamp with time zone` | no   | `now()`          |                                                         |
+| `industry`        | `text`                     | yes  |                  |                                                         |
+| `city`            | `text`                     | yes  |                  |                                                         |
+| `contact_name`    | `text`                     | yes  |                  | Primary contact at the client: personal data (IMP-133). |
+| `contact_role`    | `text`                     | yes  |                  |                                                         |
+| `contact_email`   | `text`                     | yes  |                  | Primary contact's email: personal data (IMP-133).       |
+| `contact_phone`   | `text`                     | yes  |                  | Primary contact's phone: personal data (IMP-133).       |
+| `billing_address` | `text`                     | yes  |                  |                                                         |
 
 Constraints and indexes:
 
@@ -3982,7 +3989,14 @@ Constraints and indexes:
 - Unique `clients_tenant_id_code_key`: `UNIQUE (tenant_id, code)`
 - Unique `clients_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
 - Foreign key `clients_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `clients_billing_address_check`: `CHECK (((length(btrim(billing_address)) >= 1) AND (length(btrim(billing_address)) <= 1000)))`
+- Check `clients_city_check`: `CHECK (((length(btrim(city)) >= 1) AND (length(btrim(city)) <= 100)))`
 - Check `clients_code_check`: `CHECK ((code ~ '^[A-Z0-9][A-Z0-9_-]{0,19}$'::text))`
+- Check `clients_contact_email_check`: `CHECK (((length(contact_email) <= 254) AND (contact_email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'::text)))`
+- Check `clients_contact_name_check`: `CHECK (((length(btrim(contact_name)) >= 1) AND (length(btrim(contact_name)) <= 200)))`
+- Check `clients_contact_phone_check`: `CHECK ((contact_phone ~ '^\+?[0-9][0-9 ()-]{5,23}$'::text))`
+- Check `clients_contact_role_check`: `CHECK (((length(btrim(contact_role)) >= 1) AND (length(btrim(contact_role)) <= 100)))`
+- Check `clients_industry_check`: `CHECK (((length(btrim(industry)) >= 1) AND (length(btrim(industry)) <= 100)))`
 - Check `clients_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 200)))`
 - Check `clients_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
 
@@ -4000,29 +4014,32 @@ Triggers:
 
 - **Row-level security:** yes
 - **Data class:** Internal
-- **Grants:** `acube_app` INSERT, SELECT; `acube_app` UPDATE (billable, description, end_date, estimated_hours, manager_employee_id, name, status); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT, SELECT; `acube_app` UPDATE (billable, description, end_date, estimated_hours, external_key, manager_employee_id, name, status, warn_at_percent); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default          |
-| --------------------- | -------------------------- | ---- | ---------------- |
-| `id`                  | `uuid`                     | no   | `uuidv7()`       |
-| `tenant_id`           | `uuid`                     | no   |                  |
-| `client_id`           | `uuid`                     | no   |                  |
-| `code`                | `text`                     | no   |                  |
-| `name`                | `text`                     | no   |                  |
-| `description`         | `text`                     | yes  |                  |
-| `manager_employee_id` | `uuid`                     | yes  |                  |
-| `billable`            | `boolean`                  | no   | `false`          |
-| `estimated_hours`     | `numeric(10,2)`            | yes  |                  |
-| `start_date`          | `date`                     | no   |                  |
-| `end_date`            | `date`                     | yes  |                  |
-| `status`              | `text`                     | no   | `'active'::text` |
-| `created_at`          | `timestamp with time zone` | no   | `now()`          |
-| `updated_at`          | `timestamp with time zone` | no   | `now()`          |
+| Column                | Type                       | Null | Default          | Description                                                                                              |
+| --------------------- | -------------------------- | ---- | ---------------- | -------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`       |                                                                                                          |
+| `tenant_id`           | `uuid`                     | no   |                  |                                                                                                          |
+| `client_id`           | `uuid`                     | no   |                  |                                                                                                          |
+| `code`                | `text`                     | no   |                  |                                                                                                          |
+| `name`                | `text`                     | no   |                  |                                                                                                          |
+| `description`         | `text`                     | yes  |                  |                                                                                                          |
+| `manager_employee_id` | `uuid`                     | yes  |                  |                                                                                                          |
+| `billable`            | `boolean`                  | no   | `false`          |                                                                                                          |
+| `estimated_hours`     | `numeric(10,2)`            | yes  |                  |                                                                                                          |
+| `start_date`          | `date`                     | no   |                  |                                                                                                          |
+| `end_date`            | `date`                     | yes  |                  |                                                                                                          |
+| `status`              | `text`                     | no   | `'active'::text` |                                                                                                          |
+| `created_at`          | `timestamp with time zone` | no   | `now()`          |                                                                                                          |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`          |                                                                                                          |
+| `warn_at_percent`     | `smallint`                 | no   | `80`             | Warn when approved hours reach this percentage of the estimate (IMP-133; 80 is a provisional default).   |
+| `external_key`        | `text`                     | yes  |                  | An optional typed reference such as a Jira project key, unique in the company (IMP-133). No integration. |
 
 Constraints and indexes:
 
 - Primary key `projects_pkey`: `PRIMARY KEY (id)`
 - Unique `projects_tenant_id_code_key`: `UNIQUE (tenant_id, code)`
+- Unique `projects_tenant_id_external_key_key`: `UNIQUE (tenant_id, external_key)`
 - Unique `projects_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
 - Foreign key `projects_tenant_id_client_id_fkey`: `FOREIGN KEY (tenant_id, client_id) REFERENCES clients(tenant_id, id)`
 - Foreign key `projects_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
@@ -4031,8 +4048,10 @@ Constraints and indexes:
 - Check `projects_code_check`: `CHECK ((code ~ '^[A-Z0-9][A-Z0-9_-]{0,19}$'::text))`
 - Check `projects_description_check`: `CHECK ((length(description) <= 4000))`
 - Check `projects_estimated_hours_check`: `CHECK ((estimated_hours >= (0)::numeric))`
+- Check `projects_external_key_check`: `CHECK ((external_key ~ '^[A-Z][A-Z0-9_]{1,9}$'::text))`
 - Check `projects_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 200)))`
 - Check `projects_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'on_hold'::text, 'closed'::text])))`
+- Check `projects_warn_at_percent_check`: `CHECK (((warn_at_percent >= 1) AND (warn_at_percent <= 100)))`
 - Index `projects_client_idx`: `btree (tenant_id, client_id)`
 - Index `projects_manager_idx`: `btree (tenant_id, manager_employee_id)`
 
@@ -5659,6 +5678,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `platform_suspension_decision_start(p_token text, p_request_id uuid, OUT s platform_sessions, OUT r company_suspension_requests)`                                                                                                                                                                | `record`                                                                                                                                                                                                                                                                            | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `platform_touch_session(p_token text)`                                                                                                                                                                                                                                                           | `void`                                                                                                                                                                                                                                                                              | definer  | acube_owner, acube_platform |                                                                                                                                                                                                                           |
 | `platform_two_step_context(p_token text)`                                                                                                                                                                                                                                                        | `TABLE(secret_ciphertext bytea, locked_until timestamp with time zone)`                                                                                                                                                                                                             | definer  | acube_owner, acube_platform |                                                                                                                                                                                                                           |
+| `project_hour_series(p_grain text, p_from date, p_to date)`                                                                                                                                                                                                                                      | `TABLE(project_id uuid, period_start date, approved_hours numeric, pending_hours numeric)`                                                                                                                                                                                          | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
+| `project_hour_totals()`                                                                                                                                                                                                                                                                          | `TABLE(project_id uuid, approved_hours numeric, billable_hours numeric, pending_hours numeric)`                                                                                                                                                                                     | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
 | `purge_consumed_assertions()`                                                                                                                                                                                                                                                                    | `integer`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `purge_stale_bindings()`                                                                                                                                                                                                                                                                         | `integer`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `rate_limit_hit(p_key bytea, p_window_seconds integer, OUT hit_count integer, OUT reset_at timestamp with time zone)`                                                                                                                                                                            | `record`                                                                                                                                                                                                                                                                            | definer  | acube_auth, acube_owner     |                                                                                                                                                                                                                           |

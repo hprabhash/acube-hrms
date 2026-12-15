@@ -3,7 +3,26 @@
 # endpoints only (BR-PRJ-001).
 Client:
   type: object
-  required: [id, code, name, status, version]
+  description: >-
+    A client (PRJ-001). The primary contact's name, email and phone are personal data of the
+    client's contact (IMP-133). `approvedHours` sums the approved timesheet hours of the
+    client's projects that the caller may read.
+  required:
+    [
+      id,
+      code,
+      name,
+      status,
+      industry,
+      city,
+      contactName,
+      contactRole,
+      contactEmail,
+      contactPhone,
+      billingAddress,
+      approvedHours,
+      version,
+    ]
   properties:
     id:
       type: string
@@ -14,23 +33,63 @@ Client:
       type: string
     status:
       $ref: "./common.yaml#/schemas/ActiveStatus"
+    industry:
+      type: [string, "null"]
+    city:
+      type: [string, "null"]
+    contactName:
+      type: [string, "null"]
+    contactRole:
+      type: [string, "null"]
+    contactEmail:
+      type: [string, "null"]
+    contactPhone:
+      type: [string, "null"]
+    billingAddress:
+      type: [string, "null"]
+    approvedHours:
+      $ref: "./common.yaml#/schemas/Hours"
     version:
       $ref: "./common.yaml#/schemas/Version"
 ClientCreate:
   type: object
   additionalProperties: false
-  required: [code, name]
+  required: [name]
   properties:
     code:
       $ref: "./organization.yaml#/OrgCode"
+      description: Left out, a code is made from the name (capitals, digits and hyphens, made unique). It cannot change later.
     name:
       type: string
       minLength: 1
       maxLength: 200
+    industry:
+      type: string
+      maxLength: 100
+    city:
+      type: string
+      maxLength: 100
+    contactName:
+      type: string
+      maxLength: 200
+    contactRole:
+      type: string
+      maxLength: 100
+    contactEmail:
+      type: string
+      maxLength: 254
+    contactPhone:
+      type: string
+      maxLength: 25
+      description: Digits, spaces, brackets and hyphens, optionally starting with +.
+    billingAddress:
+      type: string
+      maxLength: 1000
 ClientPatch:
   type: object
   additionalProperties: false
   minProperties: 1
+  description: Only the fields sent change; null clears an optional field.
   properties:
     name:
       type: string
@@ -38,6 +97,27 @@ ClientPatch:
       maxLength: 200
     status:
       $ref: "./common.yaml#/schemas/ActiveStatus"
+    industry:
+      type: [string, "null"]
+      maxLength: 100
+    city:
+      type: [string, "null"]
+      maxLength: 100
+    contactName:
+      type: [string, "null"]
+      maxLength: 200
+    contactRole:
+      type: [string, "null"]
+      maxLength: 100
+    contactEmail:
+      type: [string, "null"]
+      maxLength: 254
+    contactPhone:
+      type: [string, "null"]
+      maxLength: 25
+    billingAddress:
+      type: [string, "null"]
+      maxLength: 1000
 ClientPage:
   type: object
   required: [data, page]
@@ -67,6 +147,9 @@ Project:
       startDate,
       endDate,
       status,
+      warnAtPercent,
+      externalKey,
+      approvedHours,
       version,
     ]
   properties:
@@ -79,6 +162,14 @@ Project:
       type: string
     description:
       type: [string, "null"]
+    warnAtPercent:
+      $ref: "#/WarnAtPercent"
+    externalKey:
+      type: [string, "null"]
+      description: A typed reference such as a Jira project key; no integration (IMP-133).
+    approvedHours:
+      $ref: "./common.yaml#/schemas/Hours"
+      description: Approved timesheet hours on the project to date.
     client:
       type: object
       required: [id, code, name]
@@ -142,6 +233,10 @@ ProjectCreate:
     endDate:
       type: string
       format: date
+    warnAtPercent:
+      $ref: "#/WarnAtPercent"
+    externalKey:
+      $ref: "#/ExternalKey"
 ProjectPatch:
   type: object
   additionalProperties: false
@@ -168,6 +263,23 @@ ProjectPatch:
       format: date
     status:
       $ref: "#/ProjectStatus"
+    warnAtPercent:
+      $ref: "#/WarnAtPercent"
+    externalKey:
+      oneOf:
+        - $ref: "#/ExternalKey"
+        - type: "null"
+WarnAtPercent:
+  type: integer
+  minimum: 1
+  maximum: 100
+  description: >-
+    Warn when approved hours reach this percentage of the estimate. 80 by default (provisional
+    default, IMP-133).
+ExternalKey:
+  type: string
+  pattern: "^[A-Z][A-Z0-9_]{1,9}$"
+  description: 2 to 10 capital letters, digits or underscores, starting with a letter; unique in the company.
 ProjectPage:
   type: object
   required: [data, page]
@@ -198,7 +310,7 @@ Assignment:
       format: uuid
     project:
       type: object
-      required: [id, code, name]
+      required: [id, code, name, client]
       properties:
         id:
           type: string
@@ -207,6 +319,17 @@ Assignment:
           type: string
         name:
           type: string
+        client:
+          type: object
+          required: [id, code, name]
+          properties:
+            id:
+              type: string
+              format: uuid
+            code:
+              type: string
+            name:
+              type: string
     employee:
       $ref: "./common.yaml#/schemas/PersonRef"
     startDate:
@@ -273,3 +396,46 @@ AssignmentPage:
         $ref: "#/Assignment"
     page:
       $ref: "./common.yaml#/schemas/PageInfo"
+AssignmentStatus:
+  type: string
+  enum: [current, upcoming, ended, ending_soon]
+  description: >-
+    Against today in the company's time zone. `current`: in force today; `upcoming`: starts
+    later; `ended`: ended before today; `ending_soon`: in force today and ending within 30
+    days (provisional default, IMP-133).
+ProjectHours:
+  type: object
+  description: >-
+    Approved and pending (submitted, not yet decided) timesheet hours per project and period,
+    for the projects the caller may read. A period with no hours has no row. Never names a
+    person or an entry.
+  required: [grain, from, to, data]
+  properties:
+    grain:
+      type: string
+      enum: [week, month]
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+    data:
+      type: array
+      items:
+        $ref: "#/ProjectHoursPeriod"
+ProjectHoursPeriod:
+  type: object
+  required: [projectId, periodStart, approvedHours, pendingHours]
+  properties:
+    projectId:
+      type: string
+      format: uuid
+    periodStart:
+      type: string
+      format: date
+      description: The Monday of the week, or the first day of the month.
+    approvedHours:
+      $ref: "./common.yaml#/schemas/Hours"
+    pendingHours:
+      $ref: "./common.yaml#/schemas/Hours"

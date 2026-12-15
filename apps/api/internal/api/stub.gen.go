@@ -60,6 +60,10 @@ func (Unserved) ReturnAsset(context.Context, ReturnAssetRequestObject) (ReturnAs
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAssignments(context.Context, ListAssignmentsRequestObject) (ListAssignmentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAttendanceCorrections(context.Context, ListAttendanceCorrectionsRequestObject) (ListAttendanceCorrectionsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -1081,6 +1085,10 @@ func (Unserved) ReactivateTenant(context.Context, ReactivateTenantRequestObject)
 }
 
 func (Unserved) SuspendTenant(context.Context, SuspendTenantRequestObject) (SuspendTenantResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetProjectHours(context.Context, GetProjectHoursRequestObject) (GetProjectHoursResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

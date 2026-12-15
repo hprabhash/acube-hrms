@@ -406,6 +406,12 @@ me-assignments:
                       id: 00000000-0000-7000-8000-0000000000a8,
                       code: P1,
                       name: P,
+                      client:
+                        {
+                          id: 00000000-0000-7000-8000-0000000000a7,
+                          code: CL1,
+                          name: Client one,
+                        },
                     }
                   employee:
                     {
