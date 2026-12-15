@@ -62,8 +62,14 @@ type UploadTicket struct {
 // StartUpload registers an employee_document upload as the session and returns its ticket.
 func (e *Env) StartUpload(s Session, name, contentType string, body []byte) UploadTicket {
 	e.T.Helper()
+	return e.StartUploadFor(s, "employee_document", name, contentType, body)
+}
+
+// StartUploadFor registers an upload for the purpose as the session and returns its ticket.
+func (e *Env) StartUploadFor(s Session, purpose, name, contentType string, body []byte) UploadTicket {
+	e.T.Helper()
 	return JSON[UploadTicket](e.T, e.Do(http.MethodPost, "/api/v1/files/uploads", s, map[string]any{
-		"purpose": "employee_document", "originalName": name, "contentType": contentType,
+		"purpose": purpose, "originalName": name, "contentType": contentType,
 		"sizeBytes": len(body), "checksumSha256": Checksum(body)}), 201)
 }
 
@@ -81,7 +87,13 @@ func (e *Env) PutUpload(t UploadTicket, body []byte) int {
 // is ready.
 func (e *Env) Upload(s Session, name, contentType string, body []byte) string {
 	e.T.Helper()
-	t := e.StartUpload(s, name, contentType, body)
+	return e.UploadFor(s, "employee_document", name, contentType, body)
+}
+
+// UploadFor is Upload for the purpose (tax_proof, IMP-137).
+func (e *Env) UploadFor(s Session, purpose, name, contentType string, body []byte) string {
+	e.T.Helper()
+	t := e.StartUploadFor(s, purpose, name, contentType, body)
 	if code := e.PutUpload(t, body); code != http.StatusNoContent {
 		e.T.Fatalf("upload of %s: storage answered %d", name, code)
 	}

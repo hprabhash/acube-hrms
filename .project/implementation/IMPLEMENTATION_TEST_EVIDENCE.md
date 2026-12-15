@@ -1557,3 +1557,25 @@ RED first:
 | Mock e2e (final) | same, `e2e/settlements-pages.spec.ts e2e/exits-pages.spec.ts e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts` (after the fixes and the mock-data correction) | 120 passed |
 | Real API | `e2e/real-api/settlements.spec.ts` | not run, held: the seed has no leaver ready to settle (IMP-126b as built), and migration 00059 of the other unit was uncommitted |
 | Review | `codex exec -s read-only` | 3 Medium: 2 fixed RED first, 1 assessed as a false positive (encoding); no Critical, High or Low |
+
+## IMP-137: tax proof submission and verification, API and database (2026-12-15)
+
+Test-first: with `db/tests/83_tax_proofs.sql` written first, `ACUBE_MIGRATE_TO=58 bash db/scripts/test.sh` failed only on that test (the audit names missing). `payroll/taxproofs_integration_test.go` was written before the handlers. Its first runs failed on the 422 pointer (`/fileIds/0` against the contract's `/fileIds`) and on a resubmission over a verified proof (the file check answered before the `verified` refusal). Both were fixed in the handler. Earlier, test 83 had joined `files` under row security, so the "someone else's file" case never reached the guard; the test was corrected to insert the file ids directly.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED (migrations to 59, down and up); catalogue fingerprint `358 c355e52e81ab3225499fa8495e6760eb` |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 59) |
+| Tax proofs | `go test -tags integration -count=1 -run TestTaxProofs ./internal/payroll/` | pass: permissions (run viewer, run manager and employee refused; another company sees nothing, 404 on its proof), own proof only, the verifier never on their own proof (403), file purpose, uploader and one-proof checks, states and history, audit counts; TDS: declared amounts before the due date, once due and unproved, 80C from Provident Fund only and no HRA exemption, the verified ₹80,000 after verification, each step `inputsChanged` ["declarations"]; four concurrent first submissions give one proof |
+| Demo | `go test -tags integration -run TestSeedDemo ./internal/serve/` | pass: five proofs in every state, eight ready proof files |
+| Files | `go test -tags integration ./internal/files/` | pass (the `tax_proof` policy test added; the invalid-purpose case now uses `claim_bill`) |
+| Go | `gofmt -l .`, `go vet ./...`, `go vet -tags integration ./...` | clean |
+| Go | `go test -tags integration -p 1 -count=1 ./...` | 54 packages ok, none failing (run before and after the Codex fixes) |
+| Contract | `bash openapi/scripts/bundle.sh`, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED (297 operations). The FilePurpose enum addition is listed in `openapi/approved-breaking-changes.txt`; the two example ids are registered in `docs/api/EXAMPLES.md` |
+| Dictionary | `generate-data-dictionary.sh` then `--check` | current (the three tables classified) |
+| Python | `python -m unittest discover -s db/scripts -p "test_*.py"` | 9 passed |
+| Catalogues | `check-audit-actions.mjs`, `check-permission-codes.mjs`, `check-queries.mjs` | pass |
+| Web types | `npx tsc --noEmit -p .` (apps/web, read-only) | clean |
+| Codex | `codex exec -s read-only` | High (run managers read a proof's files and history) and Medium (concurrent first submissions): both fixed. The High was RED first in Go (403 expected, 200 got); its DB assertions were added before the policy change but not run in between. The Medium race was not reproduced through the API before the fix |
+
+Not run: Playwright (no screens in this unit).

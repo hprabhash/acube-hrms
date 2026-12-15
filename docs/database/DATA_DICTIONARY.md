@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00058
+- **Schema version:** migration 00059
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 108 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 352 functions of schema `app`.
+- **Contents:** 111 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 358 functions of schema `app`.
 
 ## Conventions
 
@@ -3377,6 +3377,157 @@ Triggers:
 - `tax_declaration_changes_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_declaration_changes FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `tax_declaration_changes_no_truncate`: `BEFORE TRUNCATE ON public.tax_declaration_changes FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
+### `tax_proofs`
+
+An employee's proof for one declared section of a tax year (IMP-137, TAX-002): the amount it supports, payroll's decision and the verified amount TDS uses after proofs are due.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (claimed_amount, employee_id, section, tax_year, tenant_id), UPDATE (claimed_amount, reason, status, verified_amount); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default             | Description                                                                                                                 |
+| ----------------- | -------------------------- | ---- | ------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `uuid`                     | no   | `uuidv7()`          |                                                                                                                             |
+| `tenant_id`       | `uuid`                     | no   |                     |                                                                                                                             |
+| `employee_id`     | `uuid`                     | no   |                     |                                                                                                                             |
+| `tax_year`        | `integer`                  | no   |                     |                                                                                                                             |
+| `section`         | `text`                     | no   |                     | c80 (the 80C items as one), hra (rent for the year), home_loan (interest), d80dd, d80ddb, d80e or d80g.                     |
+| `claimed_amount`  | `app.tax_amount`           | no   |                     |                                                                                                                             |
+| `status`          | `text`                     | no   | `'submitted'::text` |                                                                                                                             |
+| `verified_amount` | `app.tax_amount`           | yes  |                     |                                                                                                                             |
+| `reason`          | `text`                     | yes  |                     | Why payroll asked for information or rejected, or why it verified less than the lower of the proof and the declared amount. |
+| `round`           | `integer`                  | no   | `1`                 | Each submission is a round; the files of the current round are the proof's.                                                 |
+| `version`         | `integer`                  | no   | `1`                 |                                                                                                                             |
+| `submitted_by`    | `uuid`                     | yes  |                     |                                                                                                                             |
+| `submitted_at`    | `timestamp with time zone` | no   | `now()`             |                                                                                                                             |
+| `reviewed_by`     | `uuid`                     | yes  |                     |                                                                                                                             |
+| `reviewed_at`     | `timestamp with time zone` | yes  |                     |                                                                                                                             |
+| `updated_at`      | `timestamp with time zone` | no   | `now()`             |                                                                                                                             |
+
+Constraints and indexes:
+
+- Primary key `tax_proofs_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_proofs_tenant_id_employee_id_tax_year_section_key`: `UNIQUE (tenant_id, employee_id, tax_year, section)`
+- Unique `tax_proofs_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_proofs_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_proofs_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_proofs_tenant_id_reviewed_by_fkey`: `FOREIGN KEY (tenant_id, reviewed_by) REFERENCES users(tenant_id, id)`
+- Foreign key `tax_proofs_tenant_id_submitted_by_fkey`: `FOREIGN KEY (tenant_id, submitted_by) REFERENCES users(tenant_id, id)`
+- Check `tax_proofs_claimed_amount_check`: `CHECK (((claimed_amount)::numeric > (0)::numeric))`
+- Check `tax_proofs_reason`: `CHECK ( CASE status WHEN 'submitted'::text THEN (reason IS NULL) WHEN 'verified'::text THEN true ELSE (reason IS NOT NULL) END)`
+- Check `tax_proofs_reason_check`: `CHECK (((length(btrim(reason)) >= 3) AND (length(btrim(reason)) <= 500)))`
+- Check `tax_proofs_reviewed`: `CHECK (((status = 'submitted'::text) = ((reviewed_by IS NULL) AND (reviewed_at IS NULL))))`
+- Check `tax_proofs_round_check`: `CHECK ((round >= 1))`
+- Check `tax_proofs_section_check`: `CHECK ((section = ANY (ARRAY['c80'::text, 'hra'::text, 'home_loan'::text, 'd80dd'::text, 'd80ddb'::text, 'd80e'::text, 'd80g'::text])))`
+- Check `tax_proofs_status_check`: `CHECK ((status = ANY (ARRAY['submitted'::text, 'needs_info'::text, 'verified'::text, 'rejected'::text])))`
+- Check `tax_proofs_tax_year_check`: `CHECK (((tax_year >= 2020) AND (tax_year <= 2100)))`
+- Check `tax_proofs_verified`: `CHECK (((status = 'verified'::text) = (verified_amount IS NOT NULL)))`
+- Check `tax_proofs_verified_amount`: `CHECK (((verified_amount IS NULL) OR (((verified_amount)::numeric > (0)::numeric) AND ((verified_amount)::numeric <= (claimed_amount)::numeric))))`
+- Check `tax_proofs_version_check`: `CHECK ((version >= 1))`
+- Index `tax_proofs_by_year`: `btree (tenant_id, tax_year, status)`
+
+Row-level security policies:
+
+- `tax_proofs_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
+- `tax_proofs_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_reads_declarations())`
+- `tax_proofs_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`; with check `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_proofs_guard`: `BEFORE INSERT OR UPDATE ON public.tax_proofs FOR EACH ROW EXECUTE FUNCTION app.tax_proof_guard()`
+- `tax_proofs_log`: `AFTER INSERT OR UPDATE ON public.tax_proofs FOR EACH ROW EXECUTE FUNCTION app.tax_proof_log()`
+- `tax_proofs_no_delete`: `BEFORE DELETE ON public.tax_proofs FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_proofs_no_truncate`: `BEFORE TRUNCATE ON public.tax_proofs FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `tax_proofs_verify`: `BEFORE INSERT OR UPDATE ON public.tax_proofs FOR EACH ROW EXECUTE FUNCTION app.tax_proof_check()`
+
+### `tax_proof_files`
+
+The files of a tax proof, by round (IMP-137): files of purpose tax_proof, each attached once; append-only.
+
+- **Row-level security:** yes
+- **Data class:** Personal (contents may be Sensitive)
+- **Grants:** `acube_app` INSERT (file_id, proof_id, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    |
+| ------------- | -------------------------- | ---- | ---------- |
+| `id`          | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`                     | no   |            |
+| `proof_id`    | `uuid`                     | no   |            |
+| `employee_id` | `uuid`                     | no   |            |
+| `round`       | `integer`                  | no   |            |
+| `file_id`     | `uuid`                     | no   |            |
+| `created_at`  | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `tax_proof_files_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_proof_files_tenant_id_file_id_key`: `UNIQUE (tenant_id, file_id)`
+- Unique `tax_proof_files_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_proof_files_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_proof_files_tenant_id_file_id_fkey`: `FOREIGN KEY (tenant_id, file_id) REFERENCES files(tenant_id, id)`
+- Foreign key `tax_proof_files_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_proof_files_tenant_id_proof_id_fkey`: `FOREIGN KEY (tenant_id, proof_id) REFERENCES tax_proofs(tenant_id, id)`
+- Check `tax_proof_files_round_check`: `CHECK ((round >= 1))`
+- Index `tax_proof_files_by_proof`: `btree (tenant_id, proof_id, round)`
+
+Row-level security policies:
+
+- `tax_proof_files_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_is_employee(employee_id)`
+- `tax_proof_files_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_proof_files_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_proof_files FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_proof_files_guard`: `BEFORE INSERT OR UPDATE ON public.tax_proof_files FOR EACH ROW EXECUTE FUNCTION app.tax_proof_file_guard()`
+- `tax_proof_files_no_truncate`: `BEFORE TRUNCATE ON public.tax_proof_files FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `tax_proof_events`
+
+Every submission and decision on a tax proof, with its amounts and reason (IMP-137); append-only, written by a trigger.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default    |
+| ----------------- | -------------------------- | ---- | ---------- |
+| `id`              | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`       | `uuid`                     | no   |            |
+| `proof_id`        | `uuid`                     | no   |            |
+| `employee_id`     | `uuid`                     | no   |            |
+| `action`          | `text`                     | no   |            |
+| `status`          | `text`                     | no   |            |
+| `claimed_amount`  | `app.tax_amount`           | no   |            |
+| `verified_amount` | `app.tax_amount`           | yes  |            |
+| `reason`          | `text`                     | yes  |            |
+| `round`           | `integer`                  | no   |            |
+| `actor`           | `uuid`                     | yes  |            |
+| `created_at`      | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `tax_proof_events_pkey`: `PRIMARY KEY (id)`
+- Unique `tax_proof_events_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `tax_proof_events_tenant_id_actor_fkey`: `FOREIGN KEY (tenant_id, actor) REFERENCES users(tenant_id, id)`
+- Foreign key `tax_proof_events_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `tax_proof_events_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `tax_proof_events_tenant_id_proof_id_fkey`: `FOREIGN KEY (tenant_id, proof_id) REFERENCES tax_proofs(tenant_id, id)`
+- Check `tax_proof_events_action_check`: `CHECK ((action = ANY (ARRAY['submitted'::text, 'resubmitted'::text, 'verified'::text, 'needs_info'::text, 'rejected'::text, 'undone'::text])))`
+- Index `tax_proof_events_by_proof`: `btree (tenant_id, proof_id, created_at)`
+
+Row-level security policies:
+
+- `tax_proof_events_insert` (restrictive, INSERT, to acube_app); with check `false`
+- `tax_proof_events_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_is_employee(employee_id) OR app.bound_user_all_scope('payroll.salary.view'::text) OR app.bound_user_all_scope('payroll.salary.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `tax_proof_events_append_only`: `BEFORE DELETE OR UPDATE ON public.tax_proof_events FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `tax_proof_events_no_truncate`: `BEFORE TRUNCATE ON public.tax_proof_events FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Loans and advances
 
 ### `employee_loans`
@@ -5369,6 +5520,12 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `tax_declaration_snapshot()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `tax_declaration_window_write()`                                                                                                                                                                                                                                                                 | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `tax_declaration_write()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
+| `tax_proof_check()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
+| `tax_proof_declared(p_employee uuid, p_year integer, p_section text)`                                                                                                                                                                                                                            | `numeric`                                                                                                                                                                                                                           | invoker  | acube_app, acube_owner      | The declared amount of a proof section in the employee's latest submission of the tax year; nil without one or under the new regime (IMP-137).                                                                            |
+| `tax_proof_file_guard()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
+| `tax_proof_guard()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
+| `tax_proof_log()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
+| `tax_year_payroll_closed(p_year integer)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      | Whether the tax year's March regular run is approved or paid, after which its tax proofs no longer change (IMP-137).                                                                                                      |
 | `token_hash(p_token text)`                                                                                                                                                                                                                                                                       | `bytea`                                                                                                                                                                                                                             | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `use_clearance_token(a clearance_attempts, p_kind text, p_token text)`                                                                                                                                                                                                                           | `email_verification_tokens`                                                                                                                                                                                                         | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `user_access_ended(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                                  | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |

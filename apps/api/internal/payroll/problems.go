@@ -85,3 +85,13 @@ func (x problem) VisitRejectPayrollLoanResponse(w http.ResponseWriter) error    
 func (x problem) VisitSettlePayrollLoanResponse(w http.ResponseWriter) error       { return x.Write(w) }
 func (x problem) VisitGetMyGratuityResponse(w http.ResponseWriter) error           { return x.Write(w) }
 func (x problem) VisitEstimateMyGratuityResponse(w http.ResponseWriter) error      { return x.Write(w) }
+
+// Tax proofs (IMP-137).
+func (x problem) VisitListMyTaxProofsResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitSubmitMyTaxProofResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListTaxProofsResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitGetTaxProofResponse(w http.ResponseWriter) error          { return x.Write(w) }
+func (x problem) VisitVerifyTaxProofResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitAskTaxProofInfoResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitRejectTaxProofResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitUndoTaxProofDecisionResponse(w http.ResponseWriter) error { return x.Write(w) }

@@ -1,0 +1,601 @@
+package payroll
+
+// Tax proofs (IMP-137, TAX-002): an employee proves each section of their latest old-regime
+// declaration with one to five uploaded files (purpose tax_proof); payroll verifies (at most the
+// lower of the proof and the declared amount, a lower amount with a reason), asks for
+// information or rejects with a reason, and undoes a decision, never on their own proof. The
+// database enforces all of it (migration 00059); runs use verified amounts once proofs are due
+// (declarations_run.go). Amounts are never logged. Rules are provisional (BR-TAX-001, BR-TAX-002).
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/files"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll/statutory"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+// proofSections in the order the employee's list shows them.
+var proofSections = []api.TaxProofSection{api.C80, api.Hra, api.HomeLoan, api.D80dd, api.D80ddb, api.D80e, api.D80g}
+
+// proofSelect is a proof as the contract shows it, with the declared amount of the latest
+// submission (row security limits both to what the caller may read).
+const proofSelect = `SELECT p.id, e.id, e.employee_code, ` + personName + `, p.tax_year, p.section,
+	app.tax_proof_declared(p.employee_id, p.tax_year, p.section)::text, p.claimed_amount::text, p.verified_amount::text,
+	p.status, p.reason, p.round, p.version, p.submitted_at, p.reviewed_at, p.reviewed_by
+	FROM tax_proofs p JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id`
+
+type proofRow struct {
+	api.TaxProof
+	reviewer *openapi_types.UUID
+}
+
+func scanProof(r pgx.Row) (proofRow, error) {
+	var p proofRow
+	var section, status string
+	err := r.Scan(&p.Id, &p.Employee.Id, &p.Employee.Code, &p.Employee.Name, &p.TaxYear, &section, &p.Declared, &p.Claimed, &p.Verified,
+		&status, &p.Reason, &p.Round, &p.Version, &p.SubmittedAt, &p.ReviewedAt, &p.reviewer)
+	p.Section, p.Status, p.Files = api.TaxProofSection(section), api.TaxProofStatus(status), []api.FileInfo{}
+	return p, err
+}
+
+// readProofs reads the proofs the query selects, with the files of each one's current round.
+func readProofs(ctx context.Context, tx db.Tx, where string, args ...any) ([]proofRow, error) {
+	rows, err := tx.Query(ctx, proofSelect+` WHERE `+where+` ORDER BY p.submitted_at, p.id`, args...)
+	if err != nil {
+		return nil, err
+	}
+	out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (proofRow, error) { return scanProof(r) })
+	if err != nil || len(out) == 0 {
+		return out, err
+	}
+	ids := make([]openapi_types.UUID, len(out))
+	at := map[openapi_types.UUID]int{}
+	for i, p := range out {
+		ids[i], at[p.Id] = p.Id, i
+	}
+	// Row security shows a file to its uploader and to salary readers (migration 00059); a run
+	// manager reads the amounts only.
+	frows, err := tx.Query(ctx, `SELECT x.proof_id, `+files.InfoColumns+` FROM tax_proof_files x
+		JOIN tax_proofs p ON p.tenant_id = x.tenant_id AND p.id = x.proof_id AND p.round = x.round
+		JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+		WHERE x.proof_id = ANY ($1) ORDER BY x.created_at, x.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer frows.Close()
+	for frows.Next() {
+		var proof openapi_types.UUID
+		f, err := files.ScanInfo(frows, &proof)
+		if err != nil {
+			return nil, err
+		}
+		p := &out[at[proof]]
+		p.Files = append(p.Files, f)
+	}
+	return out, frows.Err()
+}
+
+func readProof(ctx context.Context, tx db.Tx, id openapi_types.UUID) (proofRow, error) {
+	out, err := readProofs(ctx, tx, `p.id = $1`, id)
+	if err != nil {
+		return proofRow{}, err
+	}
+	if len(out) == 0 {
+		return proofRow{}, module.NotFound()
+	}
+	return out[0], nil
+}
+
+// proofAnswer is answer, with the database's closed-year refusal (55000) as 409.
+func proofAnswer(ctx context.Context, err error) (problem, bool, error) {
+	if db.SQLState(err) == "55000" {
+		err = errYearClosed()
+	}
+	return answer(ctx, err)
+}
+
+func errYearClosed() error {
+	return module.Conflict("year_closed", "The tax year's March payroll is approved; its proofs no longer change.")
+}
+
+func yearClosed(ctx context.Context, tx db.Tx, year int) (bool, error) {
+	var closed bool
+	err := tx.QueryRow(ctx, `SELECT app.tax_year_payroll_closed($1)`, year).Scan(&closed)
+	return closed, err
+}
+
+// ---- The employee ----
+
+func (h *Handlers) ListMyTaxProofs(ctx context.Context, req api.ListMyTaxProofsRequestObject) (api.ListMyTaxProofsResponseObject, error) {
+	var out api.MyTaxProofs
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		year, err := taxYearOf(ctx, tx, req.Params.TaxYear)
+		if err != nil {
+			return err
+		}
+		out.TaxYear = year
+		var regime *string
+		err = tx.QueryRow(ctx, `SELECT regime FROM tax_declaration_submissions WHERE employee_id = $1 AND tax_year = $2
+			ORDER BY submitted_at DESC, id DESC LIMIT 1`, me, year).Scan(&regime)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if regime != nil {
+			out.Regime = module.Ptr(api.TaxRegime(*regime))
+		}
+		w, err := readWindow(ctx, tx, year)
+		if err != nil {
+			return err
+		}
+		if w != nil {
+			today, err := leave.BusinessDate(ctx, tx)
+			if err != nil {
+				return err
+			}
+			out.ProofsDue, out.DeadlinePassed = &w.ProofsDue, today.After(w.ProofsDue.Time)
+		}
+		if out.YearClosed, err = yearClosed(ctx, tx, year); err != nil {
+			return err
+		}
+		proofs, err := readProofs(ctx, tx, `p.employee_id = $1 AND p.tax_year = $2`, me, year)
+		if err != nil {
+			return err
+		}
+		bySection := map[api.TaxProofSection]*api.TaxProof{}
+		for i := range proofs {
+			bySection[proofs[i].Section] = &proofs[i].TaxProof
+		}
+		out.Items = make([]api.MyTaxProofItem, len(proofSections))
+		for i, s := range proofSections {
+			item := &out.Items[i]
+			item.Section, item.Proof = s, bySection[s]
+			if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3)::text`, me, year, string(s)).Scan(&item.Declared); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListMyTaxProofs200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) SubmitMyTaxProof(ctx context.Context, req api.SubmitMyTaxProofRequestObject) (api.SubmitMyTaxProofResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("payroll: no body")
+	}
+	in := *req.Body
+	var out proofRow
+	var year int
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		me, err := leave.OwnEmployee(ctx, tx, b)
+		if err != nil {
+			return err
+		}
+		if year, err = taxYearOf(ctx, tx, req.Params.TaxYear); err != nil {
+			return err
+		}
+		claimed, err := paise(in.Claimed)
+		if err != nil || claimed <= 0 {
+			return module.Invalid("/claimed", "required", "Enter the amount your documents support.")
+		}
+		if n := len(in.FileIds); n < 1 || n > files.Policies["tax_proof"].PerRecord {
+			return module.Invalid("/fileIds", "count", "Add one to five files.")
+		}
+		if closed, err := yearClosed(ctx, tx, year); err != nil {
+			return err
+		} else if closed {
+			return errYearClosed()
+		}
+		var declared string
+		if err := tx.QueryRow(ctx, `SELECT app.tax_proof_declared($1, $2, $3)::text`, me, year, string(in.Section)).Scan(&declared); err != nil {
+			return err
+		}
+		if d, err := paise(declared); err != nil {
+			return err
+		} else if d <= 0 {
+			return module.Conflict("not_declared", "Declare this section under the old regime and submit your declaration first.")
+		}
+		var id openapi_types.UUID
+		var status string
+		exists := false
+		find := func() error {
+			err := tx.QueryRow(ctx, `SELECT id, status FROM tax_proofs WHERE employee_id = $1 AND tax_year = $2 AND section = $3 FOR UPDATE`,
+				me, year, string(in.Section)).Scan(&id, &status)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil
+			} else if err != nil {
+				return err
+			}
+			exists = true
+			if status == "verified" {
+				return module.Conflict("verified", "This proof is verified. Ask payroll to undo the verification to submit it again.")
+			}
+			return nil
+		}
+		if err := find(); err != nil {
+			return err
+		}
+		// Each file: a ready tax_proof upload of the caller's, attached to no proof yet.
+		for _, f := range in.FileIds {
+			var ok bool
+			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM files f WHERE f.id = $1 AND f.uploaded_by_user_id = $2
+				AND f.purpose = 'tax_proof' AND f.status = 'ready'
+				AND NOT EXISTS (SELECT 1 FROM tax_proof_files x WHERE x.tenant_id = f.tenant_id AND x.file_id = f.id))`, f, b.UserID).Scan(&ok); err != nil {
+				return err
+			}
+			if !ok {
+				return module.Invalid("/fileIds", "file", "Upload each file as a tax proof first; a file belongs to one proof.")
+			}
+		}
+		if !exists {
+			// A first submission of the same section from another device may be under way: then
+			// this one waits for it and submits again over it (Codex, IMP-137).
+			err := tx.QueryRow(ctx, `INSERT INTO tax_proofs (tenant_id, employee_id, tax_year, section, claimed_amount) VALUES ($1, $2, $3, $4, $5)
+				ON CONFLICT (tenant_id, employee_id, tax_year, section) DO NOTHING RETURNING id`, b.TenantID, me, year, string(in.Section), in.Claimed).Scan(&id)
+			if errors.Is(err, pgx.ErrNoRows) {
+				if err := find(); err != nil {
+					return err
+				}
+				if !exists {
+					return errors.New("payroll: a tax proof neither inserted nor found")
+				}
+			} else if err != nil {
+				return err
+			}
+		}
+		if exists {
+			if _, err := tx.Exec(ctx, `UPDATE tax_proofs SET status = 'submitted', claimed_amount = $2 WHERE id = $1`, id, in.Claimed); err != nil {
+				return err
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO tax_proof_files (tenant_id, proof_id, file_id) SELECT $1, $2, unnest($3::uuid[])`,
+			b.TenantID, id, in.FileIds); err != nil {
+			if db.SQLState(err) == "23505" {
+				return module.Invalid("/fileIds", "file", "A file belongs to one proof.")
+			}
+			return err
+		}
+		if out, err = readProof(ctx, tx, id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "tax_proof.submitted", "tax_proof", id.String())
+	})
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.SubmitMyTaxProof201JSONResponse{Body: out.TaxProof, Headers: api.SubmitMyTaxProof201ResponseHeaders{
+		ETag: module.Ptr(fmt.Sprintf(`"%d"`, out.Version)), Location: module.Location("/me/tax-proofs?taxYear=%d", year)}}, nil
+}
+
+// ---- Payroll ----
+
+func (h *Handlers) ListTaxProofs(ctx context.Context, req api.ListTaxProofsRequestObject) (api.ListTaxProofsResponseObject, error) {
+	out := api.TaxProofQueue{Data: []api.TaxProofQueueItem{}}
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage); err != nil { // not run managers, who read amounts in runs only (Codex)
+			return err
+		}
+		year, err := taxYearOf(ctx, tx, req.Params.TaxYear)
+		if err != nil {
+			return err
+		}
+		out.TaxYear = year
+		w, err := readWindow(ctx, tx, year)
+		if err != nil {
+			return err
+		}
+		if w != nil {
+			out.ProofsDue = &w.ProofsDue
+		}
+		c := &out.Counts
+		if err := tx.QueryRow(ctx, `SELECT count(*) FILTER (WHERE status = 'submitted'), count(*) FILTER (WHERE status = 'needs_info'),
+			count(*) FILTER (WHERE status = 'verified'), count(*) FILTER (WHERE status = 'rejected'), count(*),
+			min(submitted_at) FILTER (WHERE status = 'submitted')
+			FROM tax_proofs WHERE tax_year = $1`, year).Scan(&c.Submitted, &c.NeedsInfo, &c.Verified, &c.Rejected, &c.All, &out.OldestSubmittedAt); err != nil {
+			return err
+		}
+		c.ToReview, c.Done = c.Submitted+c.NeedsInfo, c.Verified+c.Rejected
+		var status, section *string
+		if req.Params.Status != nil {
+			status = module.Ptr(string(*req.Params.Status))
+		}
+		if req.Params.Section != nil {
+			section = module.Ptr(string(*req.Params.Section))
+		}
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT p.id, e.id, e.employee_code, `+personName+`, br.name, p.section,
+			app.tax_proof_declared(p.employee_id, p.tax_year, p.section)::text, p.claimed_amount::text, p.verified_amount::text, p.status,
+			p.submitted_at, p.reviewed_at,
+			(SELECT count(*) FROM tax_proof_files x WHERE x.tenant_id = p.tenant_id AND x.proof_id = p.id AND x.round = p.round)::int
+			FROM tax_proofs p JOIN employees e ON e.tenant_id = p.tenant_id AND e.id = p.employee_id
+			LEFT JOIN LATERAL (SELECT bb.name FROM employee_positions ep JOIN branches bb ON bb.tenant_id = ep.tenant_id AND bb.id = ep.branch_id
+			    WHERE ep.tenant_id = e.tenant_id AND ep.employee_id = e.id AND ep.effective_from <= $4
+			    ORDER BY ep.effective_from DESC LIMIT 1) br ON true
+			WHERE p.tax_year = $1 AND ($2::text IS NULL OR p.status = $2) AND ($3::text IS NULL OR p.section = $3)
+			ORDER BY p.submitted_at, p.id`, year, status, section, today)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var r api.TaxProofQueueItem
+			var sec, st string
+			if err := rows.Scan(&r.Id, &r.Employee.Id, &r.Employee.Code, &r.Employee.Name, &r.Branch, &sec, &r.Declared, &r.Claimed, &r.Verified,
+				&st, &r.SubmittedAt, &r.ReviewedAt, &r.Files); err != nil {
+				return err
+			}
+			r.Section, r.Status = api.TaxProofSection(sec), api.TaxProofStatus(st)
+			out.Data = append(out.Data, r)
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "tax_proof.viewed", "tax_proof", "")
+	})
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.ListTaxProofs200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) GetTaxProof(ctx context.Context, req api.GetTaxProofRequestObject) (api.GetTaxProofResponseObject, error) {
+	var out api.TaxProofDetail
+	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSalaryView, codeSalaryManage); err != nil { // not run managers, who read amounts in runs only (Codex)
+			return err
+		}
+		p, err := readProof(ctx, tx, req.ProofId)
+		if err != nil {
+			return err
+		}
+		out = detailOf(p.TaxProof)
+		today, err := leave.BusinessDate(ctx, tx)
+		if err != nil {
+			return err
+		}
+		err = tx.QueryRow(ctx, `SELECT bb.name FROM employee_positions ep JOIN branches bb ON bb.tenant_id = ep.tenant_id AND bb.id = ep.branch_id
+			WHERE ep.employee_id = $1 AND ep.effective_from <= $2 ORDER BY ep.effective_from DESC LIMIT 1`, p.Employee.Id, today).Scan(&out.Branch)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if p.reviewer != nil {
+			var name string
+			err := tx.QueryRow(ctx, `SELECT display_name FROM users WHERE id = $1`, *p.reviewer).Scan(&name)
+			switch {
+			case err == nil:
+				out.ReviewedBy = &api.TaxProofReviewer{Id: *p.reviewer, Name: name}
+			case !errors.Is(err, pgx.ErrNoRows):
+				return err
+			}
+		}
+		if out.EligibleLimit, err = eligibleLimit(p.TaxYear, p.Section); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT action, status, claimed_amount::text, verified_amount::text, reason, round, created_at
+			FROM tax_proof_events WHERE proof_id = $1 ORDER BY created_at, id`, p.Id)
+		if err != nil {
+			return err
+		}
+		out.History, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.TaxProofEvent, error) {
+			var ev api.TaxProofEvent
+			var action, status string
+			err := r.Scan(&action, &status, &ev.Claimed, &ev.Verified, &ev.Reason, &ev.Round, &ev.At)
+			ev.Action, ev.Status = api.TaxProofEventAction(action), api.TaxProofStatus(status)
+			return ev, err
+		})
+		if err != nil {
+			return err
+		}
+		rows, err = tx.Query(ctx, `SELECT `+files.InfoColumns+` FROM tax_proof_files x JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+			WHERE x.proof_id = $1 AND x.round < $2 ORDER BY x.round, x.created_at, x.id`, p.Id, p.Round)
+		if err != nil {
+			return err
+		}
+		if out.EarlierFiles, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (api.FileInfo, error) { return files.ScanInfo(r) }); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, "tax_proof.viewed", "tax_proof", p.Id.String())
+	})
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetTaxProof200JSONResponse{Body: out}, nil
+}
+
+// detailOf is the proof as the detail starts it, before the branch, reviewer, limit and history.
+func detailOf(p api.TaxProof) api.TaxProofDetail {
+	return api.TaxProofDetail{Id: p.Id, Employee: p.Employee, TaxYear: p.TaxYear, Section: p.Section, Declared: p.Declared, Claimed: p.Claimed,
+		Verified: p.Verified, Status: p.Status, Reason: p.Reason, Round: p.Round, Version: p.Version, SubmittedAt: p.SubmittedAt,
+		ReviewedAt: p.ReviewedAt, Files: p.Files, History: []api.TaxProofEvent{}, EarlierFiles: []api.FileInfo{}}
+}
+
+// eligibleLimit is the engine's provisional limit for the section on the tax year's first day,
+// for 80C and home-loan interest; none for the others (BR-TAX-001 open).
+func eligibleLimit(year int, section api.TaxProofSection) (*string, error) {
+	rule, err := statutory.Defaults().TaxRuleOn(time.Date(year, 4, 1, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		return nil, err
+	}
+	switch section {
+	case api.C80:
+		return module.Ptr(rule.Cap80C.String()), nil
+	case api.HomeLoan:
+		return module.Ptr(rule.CapHomeLoan.String()), nil
+	}
+	return nil, nil
+}
+
+// decideProof applies one of payroll's decisions to a proof: never the caller's own (403), only from
+// the statuses allowed (409 state), within the tax year (409 year_closed). set is the update's
+// SET list, its arguments from $2.
+func (h *Handlers) decideProof(ctx context.Context, id openapi_types.UUID, from []string, action string,
+	set func(p proofRow) (string, []any, error)) (api.TaxProof, error) {
+	var out proofRow
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, codeSalaryManage); err != nil {
+			return err
+		}
+		var emp openapi_types.UUID
+		var status string
+		err := tx.QueryRow(ctx, `SELECT employee_id, status FROM tax_proofs WHERE id = $1 FOR UPDATE`, id).Scan(&emp, &status)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return module.NotFound()
+		} else if err != nil {
+			return err
+		}
+		var own bool
+		if err := tx.QueryRow(ctx, `SELECT app.bound_user_is_employee($1)`, emp).Scan(&own); err != nil {
+			return err
+		}
+		if own {
+			return module.Refuse(httpx.Forbidden())
+		}
+		p, err := readProof(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		closed, err := yearClosed(ctx, tx, p.TaxYear)
+		if err != nil {
+			return err
+		}
+		if closed {
+			return errYearClosed()
+		}
+		allowed := false
+		for _, s := range from {
+			allowed = allowed || s == status
+		}
+		if !allowed {
+			return module.Conflict("state", "This proof is "+strings.ReplaceAll(status, "_", " ")+"; that is not possible now.")
+		}
+		sets, args, err := set(p)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE tax_proofs SET `+sets+` WHERE id = $1`, append([]any{id}, args...)...); err != nil {
+			return err
+		}
+		if out, err = readProof(ctx, tx, id); err != nil {
+			return err
+		}
+		return audit(ctx, tx, b, action, "tax_proof", id.String())
+	})
+	return out.TaxProof, err
+}
+
+// proofReason trims a reason and refuses one shorter than three characters.
+func proofReason(s *string) (string, error) {
+	r := ""
+	if s != nil {
+		r = strings.TrimSpace(*s)
+	}
+	if len([]rune(r)) < 3 {
+		return "", module.Invalid("/reason", "required", "Tell the employee what is missing or wrong.")
+	}
+	return r, nil
+}
+
+func (h *Handlers) VerifyTaxProof(ctx context.Context, req api.VerifyTaxProofRequestObject) (api.VerifyTaxProofResponseObject, error) {
+	var in api.TaxProofVerify
+	if req.Body != nil {
+		in = *req.Body
+	}
+	out, err := h.decideProof(ctx, req.ProofId, []string{"submitted", "needs_info"}, "tax_proof.verified", func(p proofRow) (string, []any, error) {
+		claimed, err := paise(p.Claimed)
+		if err != nil {
+			return "", nil, err
+		}
+		declared, err := paise(p.Declared)
+		if err != nil {
+			return "", nil, err
+		}
+		limit := min(claimed, declared)
+		amount := limit
+		if in.Verified != nil {
+			if amount, err = paise(*in.Verified); err != nil || amount <= 0 {
+				return "", nil, module.Invalid("/verified", "required", "Enter the amount the documents support, above nil; reject the proof otherwise.")
+			}
+		}
+		if amount > limit {
+			return "", nil, module.Invalid("/verified", "above_limit", "Verify at most "+limit.String()+", the lower of the proof and the declared amount.")
+		}
+		if limit <= 0 {
+			return "", nil, module.Conflict("not_declared", "The section is no longer declared under the old regime; reject the proof instead.")
+		}
+		var reason *string
+		if in.Reason != nil && strings.TrimSpace(*in.Reason) != "" || amount < limit {
+			r, err := proofReason(in.Reason)
+			if err != nil {
+				return "", nil, err
+			}
+			reason = &r
+		}
+		return `status = 'verified', verified_amount = $2, reason = $3`, []any{amount.String(), reason}, nil
+	})
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.VerifyTaxProof200JSONResponse{Body: out}, nil
+}
+
+// sendBack asks for information or rejects, with a reason.
+func (h *Handlers) sendBack(ctx context.Context, id openapi_types.UUID, body *api.TaxProofReason, status, action string, from ...string) (api.TaxProof, error) {
+	var reason *string
+	if body != nil {
+		reason = &body.Reason
+	}
+	return h.decideProof(ctx, id, from, action, func(proofRow) (string, []any, error) {
+		r, err := proofReason(reason)
+		if err != nil {
+			return "", nil, err
+		}
+		return `status = $2, verified_amount = NULL, reason = $3`, []any{status, r}, nil
+	})
+}
+
+func (h *Handlers) AskTaxProofInfo(ctx context.Context, req api.AskTaxProofInfoRequestObject) (api.AskTaxProofInfoResponseObject, error) {
+	out, err := h.sendBack(ctx, req.ProofId, req.Body, "needs_info", "tax_proof.info_requested", "submitted")
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.AskTaxProofInfo200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) RejectTaxProof(ctx context.Context, req api.RejectTaxProofRequestObject) (api.RejectTaxProofResponseObject, error) {
+	out, err := h.sendBack(ctx, req.ProofId, req.Body, "rejected", "tax_proof.rejected", "submitted", "needs_info")
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.RejectTaxProof200JSONResponse{Body: out}, nil
+}
+
+func (h *Handlers) UndoTaxProofDecision(ctx context.Context, req api.UndoTaxProofDecisionRequestObject) (api.UndoTaxProofDecisionResponseObject, error) {
+	out, err := h.decideProof(ctx, req.ProofId, []string{"verified", "rejected"}, "tax_proof.undone", func(proofRow) (string, []any, error) {
+		return `status = 'submitted', verified_amount = NULL, reason = NULL`, nil, nil
+	})
+	if pr, ok, err := proofAnswer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.UndoTaxProofDecision200JSONResponse{Body: out}, nil
+}

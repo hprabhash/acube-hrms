@@ -18,3 +18,9 @@ POST /files/uploads the request property `checksumSha256` became required
 POST /employees/{employeeId}/documents request property `documentType` was restricted to a list of enum values
 POST /employees/{employeeId}/documents the `documentType` response's property pattern `^[a-z][a-z_]{1,49}$` was removed for the status `201`
 GET /employees/{employeeId}/documents the `data/items/documentType` response's property pattern `^[a-z][a-z_]{1,49}$` was removed for the status `200`
+
+# IMP-137: FilePurpose gains `tax_proof` (TAX-002 proof uploads through the shared flow; the files policy named it as IMP-137's from IMP-119). Approved as an owner-level default under the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level decisions included); no external clients exist.
+GET /employees/{employeeId}/documents added the new `tax_proof` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `tax_proof` enum value to the `file/purpose` response property for the response status `201`
+POST /files/uploads added the new `tax_proof` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `tax_proof` enum value to the `purpose` response property for the response status `200`

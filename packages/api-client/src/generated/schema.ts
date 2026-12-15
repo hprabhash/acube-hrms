@@ -2848,6 +2848,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/me/tax-proofs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My tax proofs
+         * @description Every section with its declared amount (from the latest submitted declaration; nil unless old-regime) and its proof, if any, with the proofs' due date. Needs an employee record (409 no_employee_record).
+         */
+        readonly get: operations["listMyTaxProofs"];
+        readonly put?: never;
+        /**
+         * Submit a tax proof
+         * @description Submits a proof for a declared section with one to five ready files of purpose tax_proof that the caller uploaded and has not attached elsewhere (422 /fileIds), claiming an amount above nil (422 /claimed). Submitting again replaces the proof's files with a new round: before review, after "needs info" or after a rejection; a verified proof is undone by payroll first (409 verified). 409 not_declared when the latest submitted declaration is not old-regime or does not declare the section; 409 year_closed once the tax year's March run is approved.
+         */
+        readonly post: operations["submitMyTaxProof"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/me/tickets": {
         readonly parameters: {
             readonly query?: never;
@@ -4291,6 +4315,136 @@ export type paths = {
          */
         readonly put: operations["changeTaxDeclaration"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proofs": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Tax proofs to verify
+         * @description Every proof of the tax year, one per employee and section, oldest first, filtered by status and section, with counts over the whole year and when the longest-waiting proof was submitted. Reading it is audited.
+         */
+        readonly get: operations["listTaxProofs"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proofs/{proofId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * One tax proof
+         * @description The proof with its files, earlier files, history, the employee's branch and the section's provisional limit. Reading it is audited.
+         */
+        readonly get: operations["getTaxProof"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proofs/{proofId}/ask": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask for more information
+         * @description Sends a proof under review back to the employee with what is missing (422 /reason). Never the caller's own proof (403); 409 state from any other status.
+         */
+        readonly post: operations["askTaxProofInfo"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proofs/{proofId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a tax proof
+         * @description Rejects a proof under review or waiting for information, with the reason (422 /reason); it then counts as nil. Never the caller's own proof (403); 409 state from any other status.
+         */
+        readonly post: operations["rejectTaxProof"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proofs/{proofId}/undo": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Undo a decision
+         * @description Puts a verified or rejected proof back under review. Never the caller's own proof (403); 409 state from any other status.
+         */
+        readonly post: operations["undoTaxProofDecision"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/tax-proofs/{proofId}/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Verify a tax proof
+         * @description Verifies a proof under review or waiting for information, at the amount given or, when absent, the lower of the proof and the declared amount. Never above that (422 /verified); a lower amount needs a reason (422 /reason). Never the caller's own proof (403). 409 state from any other status, year_closed once the tax year's March run is approved.
+         */
+        readonly post: operations["verifyTaxProof"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6421,10 +6575,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each). Later units add their own purposes (`ticket_attachment`, `claim_bill`).
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document";
+        readonly FilePurpose: "employee_document" | "tax_proof";
         /**
          * @description Optional; used where a state's professional tax has a women's table (IMP-097).
          * @enum {string}
@@ -6993,6 +7147,27 @@ export type components = {
                 readonly used: components["schemas"]["Rupees"];
                 readonly yearLimit: components["schemas"]["NullableRupees"];
             }[];
+        };
+        readonly MyTaxProofItem: {
+            readonly declared: components["schemas"]["Rupees"];
+            readonly proof: components["schemas"]["TaxProof"] | null;
+            readonly section: components["schemas"]["TaxProofSection"];
+        };
+        readonly MyTaxProofs: {
+            /** @description The company's today is after proofsDue. Proofs may still be submitted and verified; runs whose month ends after proofsDue count verified amounts only. */
+            readonly deadlinePassed: boolean;
+            /** @description Every section, declared or not. */
+            readonly items: readonly components["schemas"]["MyTaxProofItem"][];
+            /**
+             * Format: date
+             * @description The window's proofs_due date, if a window is set.
+             */
+            readonly proofsDue: string | null;
+            /** @description The regime of the latest submitted declaration; null when none is submitted. Proofs apply to the old regime only. */
+            readonly regime: components["schemas"]["TaxRegime"] | null;
+            readonly taxYear: number;
+            /** @description The tax year's March run is approved; proofs no longer change. */
+            readonly yearClosed: boolean;
         };
         readonly MyTickets: {
             readonly data: readonly components["schemas"]["Ticket"][];
@@ -8522,6 +8697,125 @@ export type components = {
                 readonly used: components["schemas"]["Rupees"];
             };
             readonly taxYear: number;
+        };
+        readonly TaxProof: {
+            readonly claimed: components["schemas"]["Rupees"];
+            readonly declared: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            /** @description The files of the current round. */
+            readonly files: readonly components["schemas"]["FileInfo"][];
+            /** Format: uuid */
+            readonly id: string;
+            /** @description Payroll's reason for asking for information, rejecting, or verifying a lower amount. */
+            readonly reason: string | null;
+            /** Format: date-time */
+            readonly reviewedAt: string | null;
+            /** @description Each submission is a round. */
+            readonly round: number;
+            readonly section: components["schemas"]["TaxProofSection"];
+            readonly status: components["schemas"]["TaxProofStatus"];
+            /** Format: date-time */
+            readonly submittedAt: string;
+            /** @description The year the tax year starts (2026 is 2026-27). */
+            readonly taxYear: number;
+            /** @description The amount payroll verified; null unless verified. */
+            readonly verified: string | null;
+            readonly version: number;
+        };
+        /** @description Over the whole tax year, whatever the filters. */
+        readonly TaxProofCounts: {
+            readonly all: number;
+            /** @description verified and rejected. */
+            readonly done: number;
+            readonly needsInfo: number;
+            readonly rejected: number;
+            readonly submitted: number;
+            /** @description submitted and needs_info. */
+            readonly toReview: number;
+            readonly verified: number;
+        };
+        readonly TaxProofDetail: components["schemas"]["TaxProof"] & {
+            /** @description The employee's branch today. */
+            readonly branch: string | null;
+            /** @description Files of earlier rounds, kept for the record. */
+            readonly earlierFiles: readonly components["schemas"]["FileInfo"][];
+            /** @description The engine's provisional limit for the section in the tax year (80C, home-loan interest), shown as guidance and not applied to the verified amount; null where none is configured (BR-TAX-001). */
+            readonly eligibleLimit: string | null;
+            readonly history: readonly components["schemas"]["TaxProofEvent"][];
+            readonly reviewedBy: components["schemas"]["TaxProofReviewer"] | null;
+        };
+        readonly TaxProofEvent: {
+            /** @enum {string} */
+            readonly action: "submitted" | "resubmitted" | "verified" | "needs_info" | "rejected" | "undone";
+            /** Format: date-time */
+            readonly at: string;
+            readonly claimed: components["schemas"]["Rupees"];
+            readonly reason: string | null;
+            readonly round: number;
+            readonly status: components["schemas"]["TaxProofStatus"];
+            readonly verified: string | null;
+        };
+        readonly TaxProofQueue: {
+            readonly counts: components["schemas"]["TaxProofCounts"];
+            readonly data: readonly components["schemas"]["TaxProofQueueItem"][];
+            /**
+             * Format: date-time
+             * @description When the longest-waiting proof under review was submitted.
+             */
+            readonly oldestSubmittedAt: string | null;
+            /** Format: date */
+            readonly proofsDue: string | null;
+            readonly taxYear: number;
+        };
+        readonly TaxProofQueueItem: {
+            readonly branch: string | null;
+            readonly claimed: components["schemas"]["Rupees"];
+            readonly declared: components["schemas"]["Rupees"];
+            readonly employee: components["schemas"]["RunPeople"];
+            /** @description Files in the current round. */
+            readonly files: number;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date-time */
+            readonly reviewedAt: string | null;
+            readonly section: components["schemas"]["TaxProofSection"];
+            readonly status: components["schemas"]["TaxProofStatus"];
+            /** Format: date-time */
+            readonly submittedAt: string;
+            readonly verified: string | null;
+        };
+        readonly TaxProofReason: {
+            /** @description What is missing or wrong, for the employee (3 or more characters). */
+            readonly reason: string;
+        };
+        readonly TaxProofReviewer: {
+            /**
+             * Format: uuid
+             * @description The reviewer's user ID.
+             */
+            readonly id: string;
+            readonly name: string;
+        };
+        /**
+         * @description c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104).
+         * @enum {string}
+         */
+        readonly TaxProofSection: "c80" | "hra" | "home_loan" | "d80dd" | "d80ddb" | "d80e" | "d80g";
+        /**
+         * @description submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
+         * @enum {string}
+         */
+        readonly TaxProofStatus: "submitted" | "needs_info" | "verified" | "rejected";
+        readonly TaxProofSubmit: {
+            readonly claimed: components["schemas"]["Rupees"];
+            /** @description Ready files of purpose tax_proof the caller uploaded and has not attached elsewhere. */
+            readonly fileIds: readonly string[];
+            readonly section: components["schemas"]["TaxProofSection"];
+        };
+        readonly TaxProofVerify: {
+            /** @description Required (3 or more characters) when verifying less than the lower of the proof and the declared amount. */
+            readonly reason?: string | null;
+            readonly verified?: components["schemas"]["Rupees"];
         };
         /** @enum {string} */
         readonly TaxRegime: "new" | "old";
@@ -19681,6 +19975,188 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listMyTaxProofs: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The proofs. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2026,
+                     *       "regime": "old",
+                     *       "proofsDue": "2027-02-15",
+                     *       "deadlinePassed": false,
+                     *       "yearClosed": false,
+                     *       "items": [
+                     *         {
+                     *           "section": "c80",
+                     *           "declared": "125000.00",
+                     *           "proof": {
+                     *             "id": "00000000-0000-7000-8000-00000000f911",
+                     *             "employee": {
+                     *               "id": "00000000-0000-7000-8000-0000000000a5",
+                     *               "code": "ATS-000001",
+                     *               "name": "Asha A"
+                     *             },
+                     *             "taxYear": 2026,
+                     *             "section": "c80",
+                     *             "declared": "125000.00",
+                     *             "claimed": "125000.00",
+                     *             "verified": null,
+                     *             "status": "submitted",
+                     *             "reason": null,
+                     *             "round": 1,
+                     *             "version": 1,
+                     *             "submittedAt": "2026-12-10T05:30:00Z",
+                     *             "reviewedAt": null,
+                     *             "files": [
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000f901",
+                     *                 "purpose": "tax_proof",
+                     *                 "originalName": "ELSS statement.pdf",
+                     *                 "contentType": "application/pdf",
+                     *                 "sizeBytes": 48211,
+                     *                 "status": "ready",
+                     *                 "createdAt": "2026-12-10T05:30:00Z"
+                     *               }
+                     *             ]
+                     *           }
+                     *         },
+                     *         {
+                     *           "section": "hra",
+                     *           "declared": "216000.00",
+                     *           "proof": null
+                     *         },
+                     *         {
+                     *           "section": "home_loan",
+                     *           "declared": "0.00",
+                     *           "proof": null
+                     *         },
+                     *         {
+                     *           "section": "d80dd",
+                     *           "declared": "0.00",
+                     *           "proof": null
+                     *         },
+                     *         {
+                     *           "section": "d80ddb",
+                     *           "declared": "0.00",
+                     *           "proof": null
+                     *         },
+                     *         {
+                     *           "section": "d80e",
+                     *           "declared": "0.00",
+                     *           "proof": null
+                     *         },
+                     *         {
+                     *           "section": "d80g",
+                     *           "declared": "0.00",
+                     *           "proof": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyTaxProofs"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly submitMyTaxProof: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "section": "c80",
+                 *       "claimed": "125000.00",
+                 *       "fileIds": [
+                 *         "00000000-0000-7000-8000-00000000f901"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxProofSubmit"];
+            };
+        };
+        readonly responses: {
+            /** @description Submitted, under review. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f911",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "section": "c80",
+                     *       "declared": "125000.00",
+                     *       "claimed": "125000.00",
+                     *       "verified": null,
+                     *       "status": "submitted",
+                     *       "reason": null,
+                     *       "round": 1,
+                     *       "version": 1,
+                     *       "submittedAt": "2026-12-10T05:30:00Z",
+                     *       "reviewedAt": null,
+                     *       "files": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f901",
+                     *           "purpose": "tax_proof",
+                     *           "originalName": "ELSS statement.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 48211,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMyTickets: {
         readonly parameters: {
             readonly query?: never;
@@ -25244,6 +25720,421 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listTaxProofs: {
+        readonly parameters: {
+            readonly query?: {
+                readonly section?: components["schemas"]["TaxProofSection"];
+                readonly status?: components["schemas"]["TaxProofStatus"];
+                /** @description The year the tax year starts (2026 for 2026-27). The company's current tax year when absent. */
+                readonly taxYear?: number;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The queue. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "taxYear": 2026,
+                     *       "proofsDue": "2027-02-15",
+                     *       "counts": {
+                     *         "submitted": 1,
+                     *         "needsInfo": 0,
+                     *         "verified": 0,
+                     *         "rejected": 0,
+                     *         "toReview": 1,
+                     *         "done": 0,
+                     *         "all": 1
+                     *       },
+                     *       "oldestSubmittedAt": "2026-12-10T05:30:00Z",
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f911",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "branch": "Chennai head office",
+                     *           "section": "c80",
+                     *           "declared": "125000.00",
+                     *           "claimed": "125000.00",
+                     *           "verified": null,
+                     *           "status": "submitted",
+                     *           "submittedAt": "2026-12-10T05:30:00Z",
+                     *           "reviewedAt": null,
+                     *           "files": 1
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProofQueue"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTaxProof: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The proof. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f911",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "section": "c80",
+                     *       "declared": "125000.00",
+                     *       "claimed": "125000.00",
+                     *       "verified": null,
+                     *       "status": "submitted",
+                     *       "reason": null,
+                     *       "round": 1,
+                     *       "version": 1,
+                     *       "submittedAt": "2026-12-10T05:30:00Z",
+                     *       "reviewedAt": null,
+                     *       "files": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f901",
+                     *           "purpose": "tax_proof",
+                     *           "originalName": "ELSS statement.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 48211,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ],
+                     *       "branch": "Chennai head office",
+                     *       "eligibleLimit": "150000.00",
+                     *       "reviewedBy": null,
+                     *       "history": [
+                     *         {
+                     *           "action": "submitted",
+                     *           "status": "submitted",
+                     *           "claimed": "125000.00",
+                     *           "verified": null,
+                     *           "reason": null,
+                     *           "round": 1,
+                     *           "at": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ],
+                     *       "earlierFiles": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProofDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly askTaxProofInfo: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Two of the twelve rent receipts are missing."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxProofReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Waiting for the employee. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f911",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "section": "c80",
+                     *       "declared": "125000.00",
+                     *       "claimed": "125000.00",
+                     *       "verified": null,
+                     *       "status": "needs_info",
+                     *       "reason": "Two of the twelve rent receipts are missing.",
+                     *       "round": 1,
+                     *       "version": 2,
+                     *       "submittedAt": "2026-12-10T05:30:00Z",
+                     *       "reviewedAt": "2026-12-11T05:30:00Z",
+                     *       "files": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f901",
+                     *           "purpose": "tax_proof",
+                     *           "originalName": "ELSS statement.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 48211,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectTaxProof: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "The statement is not self-attested."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxProofReason"];
+            };
+        };
+        readonly responses: {
+            /** @description Rejected. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f911",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "section": "c80",
+                     *       "declared": "125000.00",
+                     *       "claimed": "125000.00",
+                     *       "verified": null,
+                     *       "status": "rejected",
+                     *       "reason": "The statement is not self-attested.",
+                     *       "round": 1,
+                     *       "version": 2,
+                     *       "submittedAt": "2026-12-10T05:30:00Z",
+                     *       "reviewedAt": "2026-12-11T05:30:00Z",
+                     *       "files": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f901",
+                     *           "purpose": "tax_proof",
+                     *           "originalName": "ELSS statement.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 48211,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly undoTaxProofDecision: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Under review again. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f911",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "section": "c80",
+                     *       "declared": "125000.00",
+                     *       "claimed": "125000.00",
+                     *       "verified": null,
+                     *       "status": "submitted",
+                     *       "reason": null,
+                     *       "round": 1,
+                     *       "version": 3,
+                     *       "submittedAt": "2026-12-10T05:30:00Z",
+                     *       "reviewedAt": null,
+                     *       "files": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f901",
+                     *           "purpose": "tax_proof",
+                     *           "originalName": "ELSS statement.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 48211,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyTaxProof: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly proofId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "verified": "120000.00",
+                 *       "reason": "One ELSS receipt is for the next tax year."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TaxProofVerify"];
+            };
+        };
+        readonly responses: {
+            /** @description Verified. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f911",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "code": "ATS-000001",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "taxYear": 2026,
+                     *       "section": "c80",
+                     *       "declared": "125000.00",
+                     *       "claimed": "125000.00",
+                     *       "verified": "125000.00",
+                     *       "status": "verified",
+                     *       "reason": null,
+                     *       "round": 1,
+                     *       "version": 2,
+                     *       "submittedAt": "2026-12-10T05:30:00Z",
+                     *       "reviewedAt": "2026-12-11T05:30:00Z",
+                     *       "files": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f901",
+                     *           "purpose": "tax_proof",
+                     *           "originalName": "ELSS statement.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 48211,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-12-10T05:30:00Z"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TaxProof"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

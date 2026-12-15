@@ -13138,6 +13138,942 @@
     }
    }
   },
+  "/me/tax-proofs": {
+   "get": {
+    "operationId": "listMyTaxProofs",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "My tax proofs",
+    "description": "Every section with its declared amount (from the latest submitted declaration; nil unless old-regime) and its proof, if any, with the proofs' due date. Needs an employee record (409 no_employee_record).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own proofs."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The proofs.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyTaxProofs"
+        },
+        "example": {
+         "taxYear": 2026,
+         "regime": "old",
+         "proofsDue": "2027-02-15",
+         "deadlinePassed": false,
+         "yearClosed": false,
+         "items": [
+          {
+           "section": "c80",
+           "declared": "125000.00",
+           "proof": {
+            "id": "00000000-0000-7000-8000-00000000f911",
+            "employee": {
+             "id": "00000000-0000-7000-8000-0000000000a5",
+             "code": "ATS-000001",
+             "name": "Asha A"
+            },
+            "taxYear": 2026,
+            "section": "c80",
+            "declared": "125000.00",
+            "claimed": "125000.00",
+            "verified": null,
+            "status": "submitted",
+            "reason": null,
+            "round": 1,
+            "version": 1,
+            "submittedAt": "2026-12-10T05:30:00Z",
+            "reviewedAt": null,
+            "files": [
+             {
+              "id": "00000000-0000-7000-8000-00000000f901",
+              "purpose": "tax_proof",
+              "originalName": "ELSS statement.pdf",
+              "contentType": "application/pdf",
+              "sizeBytes": 48211,
+              "status": "ready",
+              "createdAt": "2026-12-10T05:30:00Z"
+             }
+            ]
+           }
+          },
+          {
+           "section": "hra",
+           "declared": "216000.00",
+           "proof": null
+          },
+          {
+           "section": "home_loan",
+           "declared": "0.00",
+           "proof": null
+          },
+          {
+           "section": "d80dd",
+           "declared": "0.00",
+           "proof": null
+          },
+          {
+           "section": "d80ddb",
+           "declared": "0.00",
+           "proof": null
+          },
+          {
+           "section": "d80e",
+           "declared": "0.00",
+           "proof": null
+          },
+          {
+           "section": "d80g",
+           "declared": "0.00",
+           "proof": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "submitMyTaxProof",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Submit a tax proof",
+    "description": "Submits a proof for a declared section with one to five ready files of purpose tax_proof that the caller uploaded and has not attached elsewhere (422 /fileIds), claiming an amount above nil (422 /claimed). Submitting again replaces the proof's files with a new round: before review, after \"needs info\" or after a rejection; a verified proof is undone by payroll first (409 verified). 409 not_declared when the latest submitted declaration is not old-regime or does not declare the section; 409 year_closed once the tax year's March run is approved.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own proofs."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.submitted",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     },
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaxProofSubmit"
+       },
+       "example": {
+        "section": "c80",
+        "claimed": "125000.00",
+        "fileIds": [
+         "00000000-0000-7000-8000-00000000f901"
+        ]
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Submitted, under review.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProof"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f911",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "section": "c80",
+         "declared": "125000.00",
+         "claimed": "125000.00",
+         "verified": null,
+         "status": "submitted",
+         "reason": null,
+         "round": 1,
+         "version": 1,
+         "submittedAt": "2026-12-10T05:30:00Z",
+         "reviewedAt": null,
+         "files": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f901",
+           "purpose": "tax_proof",
+           "originalName": "ELSS statement.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 48211,
+           "status": "ready",
+           "createdAt": "2026-12-10T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proofs": {
+   "get": {
+    "operationId": "listTaxProofs",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Tax proofs to verify",
+    "description": "Every proof of the tax year, one per employee and section, oldest first, filtered by status and section, with counts over the whole year and when the longest-waiting proof was submitted. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage also reads; payroll.runs.manage does not (runs read the verified amounts only)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.viewed",
+    "parameters": [
+     {
+      "name": "taxYear",
+      "in": "query",
+      "required": false,
+      "description": "The year the tax year starts (2026 for 2026-27). The company's current tax year when absent.",
+      "schema": {
+       "type": "integer",
+       "minimum": 2000,
+       "maximum": 2100
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/TaxProofStatus"
+      }
+     },
+     {
+      "name": "section",
+      "in": "query",
+      "required": false,
+      "schema": {
+       "$ref": "#/components/schemas/TaxProofSection"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The queue.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProofQueue"
+        },
+        "example": {
+         "taxYear": 2026,
+         "proofsDue": "2027-02-15",
+         "counts": {
+          "submitted": 1,
+          "needsInfo": 0,
+          "verified": 0,
+          "rejected": 0,
+          "toReview": 1,
+          "done": 0,
+          "all": 1
+         },
+         "oldestSubmittedAt": "2026-12-10T05:30:00Z",
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f911",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "code": "ATS-000001",
+            "name": "Asha A"
+           },
+           "branch": "Chennai head office",
+           "section": "c80",
+           "declared": "125000.00",
+           "claimed": "125000.00",
+           "verified": null,
+           "status": "submitted",
+           "submittedAt": "2026-12-10T05:30:00Z",
+           "reviewedAt": null,
+           "files": 1
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proofs/{proofId}": {
+   "parameters": [
+    {
+     "name": "proofId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getTaxProof",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "One tax proof",
+    "description": "The proof with its files, earlier files, history, the employee's branch and the section's provisional limit. Reading it is audited.",
+    "x-acube-authorization": {
+     "permission": "payroll.salary.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage also reads; payroll.runs.manage does not (runs read the verified amounts only)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.viewed",
+    "responses": {
+     "200": {
+      "description": "The proof.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProofDetail"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f911",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "section": "c80",
+         "declared": "125000.00",
+         "claimed": "125000.00",
+         "verified": null,
+         "status": "submitted",
+         "reason": null,
+         "round": 1,
+         "version": 1,
+         "submittedAt": "2026-12-10T05:30:00Z",
+         "reviewedAt": null,
+         "files": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f901",
+           "purpose": "tax_proof",
+           "originalName": "ELSS statement.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 48211,
+           "status": "ready",
+           "createdAt": "2026-12-10T05:30:00Z"
+          }
+         ],
+         "branch": "Chennai head office",
+         "eligibleLimit": "150000.00",
+         "reviewedBy": null,
+         "history": [
+          {
+           "action": "submitted",
+           "status": "submitted",
+           "claimed": "125000.00",
+           "verified": null,
+           "reason": null,
+           "round": 1,
+           "at": "2026-12-10T05:30:00Z"
+          }
+         ],
+         "earlierFiles": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proofs/{proofId}/verify": {
+   "parameters": [
+    {
+     "name": "proofId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "verifyTaxProof",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Verify a tax proof",
+    "description": "Verifies a proof under review or waiting for information, at the amount given or, when absent, the lower of the proof and the declared amount. Never above that (422 /verified); a lower amount needs a reason (422 /reason). Never the caller's own proof (403). 409 state from any other status, year_closed once the tax year's March run is approved.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own proof."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.verified",
+    "requestBody": {
+     "required": false,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaxProofVerify"
+       },
+       "example": {
+        "verified": "120000.00",
+        "reason": "One ELSS receipt is for the next tax year."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Verified.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProof"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f911",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "section": "c80",
+         "declared": "125000.00",
+         "claimed": "125000.00",
+         "verified": "125000.00",
+         "status": "verified",
+         "reason": null,
+         "round": 1,
+         "version": 2,
+         "submittedAt": "2026-12-10T05:30:00Z",
+         "reviewedAt": "2026-12-11T05:30:00Z",
+         "files": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f901",
+           "purpose": "tax_proof",
+           "originalName": "ELSS statement.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 48211,
+           "status": "ready",
+           "createdAt": "2026-12-10T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proofs/{proofId}/ask": {
+   "parameters": [
+    {
+     "name": "proofId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "askTaxProofInfo",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Ask for more information",
+    "description": "Sends a proof under review back to the employee with what is missing (422 /reason). Never the caller's own proof (403); 409 state from any other status.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own proof."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.info_requested",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaxProofReason"
+       },
+       "example": {
+        "reason": "Two of the twelve rent receipts are missing."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Waiting for the employee.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProof"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f911",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "section": "c80",
+         "declared": "125000.00",
+         "claimed": "125000.00",
+         "verified": null,
+         "status": "needs_info",
+         "reason": "Two of the twelve rent receipts are missing.",
+         "round": 1,
+         "version": 2,
+         "submittedAt": "2026-12-10T05:30:00Z",
+         "reviewedAt": "2026-12-11T05:30:00Z",
+         "files": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f901",
+           "purpose": "tax_proof",
+           "originalName": "ELSS statement.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 48211,
+           "status": "ready",
+           "createdAt": "2026-12-10T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proofs/{proofId}/reject": {
+   "parameters": [
+    {
+     "name": "proofId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "rejectTaxProof",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Reject a tax proof",
+    "description": "Rejects a proof under review or waiting for information, with the reason (422 /reason); it then counts as nil. Never the caller's own proof (403); 409 state from any other status.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own proof."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.rejected",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TaxProofReason"
+       },
+       "example": {
+        "reason": "The statement is not self-attested."
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Rejected.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProof"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f911",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "section": "c80",
+         "declared": "125000.00",
+         "claimed": "125000.00",
+         "verified": null,
+         "status": "rejected",
+         "reason": "The statement is not self-attested.",
+         "round": 1,
+         "version": 2,
+         "submittedAt": "2026-12-10T05:30:00Z",
+         "reviewedAt": "2026-12-11T05:30:00Z",
+         "files": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f901",
+           "purpose": "tax_proof",
+           "originalName": "ELSS statement.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 48211,
+           "status": "ready",
+           "createdAt": "2026-12-10T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/tax-proofs/{proofId}/undo": {
+   "parameters": [
+    {
+     "name": "proofId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "undoTaxProofDecision",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Undo a decision",
+    "description": "Puts a verified or rejected proof back under review. Never the caller's own proof (403); 409 state from any other status.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.salary.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own proof."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "tax_proof.undone",
+    "responses": {
+     "200": {
+      "description": "Under review again.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TaxProof"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f911",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "code": "ATS-000001",
+          "name": "Asha A"
+         },
+         "taxYear": 2026,
+         "section": "c80",
+         "declared": "125000.00",
+         "claimed": "125000.00",
+         "verified": null,
+         "status": "submitted",
+         "reason": null,
+         "round": 1,
+         "version": 3,
+         "submittedAt": "2026-12-10T05:30:00Z",
+         "reviewedAt": null,
+         "files": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f901",
+           "purpose": "tax_proof",
+           "originalName": "ELSS statement.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 48211,
+           "status": "ready",
+           "createdAt": "2026-12-10T05:30:00Z"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/loans": {
    "get": {
     "operationId": "getMyLoans",
@@ -32652,9 +33588,10 @@
    "FilePurpose": {
     "type": "string",
     "enum": [
-     "employee_document"
+     "employee_document",
+     "tax_proof"
     ],
-    "description": "What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`)."
+    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each). Later units add their own purposes (`ticket_attachment`, `claim_bill`)."
    },
    "FileInfo": {
     "type": "object",
@@ -36505,6 +37442,519 @@
       "type": "string",
       "minLength": 3,
       "maxLength": 300
+     }
+    }
+   },
+   "TaxProofSection": {
+    "type": "string",
+    "enum": [
+     "c80",
+     "hra",
+     "home_loan",
+     "d80dd",
+     "d80ddb",
+     "d80e",
+     "d80g"
+    ],
+    "description": "c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored and verified but not yet used for TDS (KL-104)."
+   },
+   "TaxProofStatus": {
+    "type": "string",
+    "enum": [
+     "submitted",
+     "needs_info",
+     "verified",
+     "rejected"
+    ],
+    "description": "submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected."
+   },
+   "TaxProof": {
+    "type": "object",
+    "required": [
+     "id",
+     "employee",
+     "taxYear",
+     "section",
+     "declared",
+     "claimed",
+     "verified",
+     "status",
+     "reason",
+     "round",
+     "version",
+     "submittedAt",
+     "reviewedAt",
+     "files"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "taxYear": {
+      "type": "integer",
+      "description": "The year the tax year starts (2026 is 2026-27)."
+     },
+     "section": {
+      "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "declared": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "claimed": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "verified": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+      "description": "The amount payroll verified; null unless verified."
+     },
+     "status": {
+      "$ref": "#/components/schemas/TaxProofStatus"
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Payroll's reason for asking for information, rejecting, or verifying a lower amount."
+     },
+     "round": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Each submission is a round."
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "reviewedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "files": {
+      "type": "array",
+      "description": "The files of the current round.",
+      "items": {
+       "$ref": "#/components/schemas/FileInfo"
+      }
+     }
+    }
+   },
+   "MyTaxProofItem": {
+    "type": "object",
+    "required": [
+     "section",
+     "declared",
+     "proof"
+    ],
+    "properties": {
+     "section": {
+      "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "declared": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "proof": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TaxProof"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    }
+   },
+   "MyTaxProofs": {
+    "type": "object",
+    "required": [
+     "taxYear",
+     "regime",
+     "proofsDue",
+     "deadlinePassed",
+     "yearClosed",
+     "items"
+    ],
+    "properties": {
+     "taxYear": {
+      "type": "integer"
+     },
+     "regime": {
+      "description": "The regime of the latest submitted declaration; null when none is submitted. Proofs apply to the old regime only.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/TaxRegime"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "proofsDue": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The window's proofs_due date, if a window is set."
+     },
+     "deadlinePassed": {
+      "type": "boolean",
+      "description": "The company's today is after proofsDue. Proofs may still be submitted and verified; runs whose month ends after proofsDue count verified amounts only."
+     },
+     "yearClosed": {
+      "type": "boolean",
+      "description": "The tax year's March run is approved; proofs no longer change."
+     },
+     "items": {
+      "type": "array",
+      "description": "Every section, declared or not.",
+      "items": {
+       "$ref": "#/components/schemas/MyTaxProofItem"
+      }
+     }
+    }
+   },
+   "TaxProofSubmit": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "section",
+     "claimed",
+     "fileIds"
+    ],
+    "properties": {
+     "section": {
+      "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "claimed": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "fileIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5,
+      "uniqueItems": true,
+      "description": "Ready files of purpose tax_proof the caller uploaded and has not attached elsewhere.",
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      }
+     }
+    }
+   },
+   "TaxProofCounts": {
+    "type": "object",
+    "required": [
+     "submitted",
+     "needsInfo",
+     "verified",
+     "rejected",
+     "toReview",
+     "done",
+     "all"
+    ],
+    "description": "Over the whole tax year, whatever the filters.",
+    "properties": {
+     "submitted": {
+      "type": "integer"
+     },
+     "needsInfo": {
+      "type": "integer"
+     },
+     "verified": {
+      "type": "integer"
+     },
+     "rejected": {
+      "type": "integer"
+     },
+     "toReview": {
+      "type": "integer",
+      "description": "submitted and needs_info."
+     },
+     "done": {
+      "type": "integer",
+      "description": "verified and rejected."
+     },
+     "all": {
+      "type": "integer"
+     }
+    }
+   },
+   "TaxProofQueueItem": {
+    "type": "object",
+    "required": [
+     "id",
+     "employee",
+     "branch",
+     "section",
+     "declared",
+     "claimed",
+     "verified",
+     "status",
+     "submittedAt",
+     "reviewedAt",
+     "files"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/RunPeople"
+     },
+     "branch": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "section": {
+      "$ref": "#/components/schemas/TaxProofSection"
+     },
+     "declared": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "claimed": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "verified": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+     },
+     "status": {
+      "$ref": "#/components/schemas/TaxProofStatus"
+     },
+     "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "reviewedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "files": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Files in the current round."
+     }
+    }
+   },
+   "TaxProofQueue": {
+    "type": "object",
+    "required": [
+     "taxYear",
+     "proofsDue",
+     "counts",
+     "oldestSubmittedAt",
+     "data"
+    ],
+    "properties": {
+     "taxYear": {
+      "type": "integer"
+     },
+     "proofsDue": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "counts": {
+      "$ref": "#/components/schemas/TaxProofCounts"
+     },
+     "oldestSubmittedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time",
+      "description": "When the longest-waiting proof under review was submitted."
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/TaxProofQueueItem"
+      }
+     }
+    }
+   },
+   "TaxProofReviewer": {
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "The reviewer's user ID."
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "TaxProofEvent": {
+    "type": "object",
+    "required": [
+     "action",
+     "status",
+     "claimed",
+     "verified",
+     "reason",
+     "round",
+     "at"
+    ],
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "submitted",
+       "resubmitted",
+       "verified",
+       "needs_info",
+       "rejected",
+       "undone"
+      ]
+     },
+     "status": {
+      "$ref": "#/components/schemas/TaxProofStatus"
+     },
+     "claimed": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "verified": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "round": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     }
+    }
+   },
+   "TaxProofDetail": {
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/TaxProof"
+     },
+     {
+      "type": "object",
+      "required": [
+       "branch",
+       "eligibleLimit",
+       "reviewedBy",
+       "history",
+       "earlierFiles"
+      ],
+      "properties": {
+       "branch": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "description": "The employee's branch today."
+       },
+       "eligibleLimit": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+        "description": "The engine's provisional limit for the section in the tax year (80C, home-loan interest), shown as guidance and not applied to the verified amount; null where none is configured (BR-TAX-001)."
+       },
+       "reviewedBy": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/TaxProofReviewer"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "history": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/TaxProofEvent"
+        }
+       },
+       "earlierFiles": {
+        "type": "array",
+        "description": "Files of earlier rounds, kept for the record.",
+        "items": {
+         "$ref": "#/components/schemas/FileInfo"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "TaxProofVerify": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "verified": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500,
+      "description": "Required (3 or more characters) when verifying less than the lower of the proof and the declared amount."
+     }
+    }
+   },
+   "TaxProofReason": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "What is missing or wrong, for the employee (3 or more characters)."
      }
     }
    },

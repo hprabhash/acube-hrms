@@ -1563,8 +1563,8 @@ func loadInputs(ctx context.Context, tx db.Tx, run openapi_types.UUID, period ti
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// IMP-105: the latest submitted tax declaration of the tax year.
-	if err := addDeclarations(ctx, tx, taxYearStart(period).Year(), people, order); err != nil {
+	// IMP-105: the latest submitted tax declaration of the tax year; IMP-137: verified proofs once due.
+	if err := addDeclarations(ctx, tx, period, people, order); err != nil {
 		return nil, err
 	}
 	// IMP-099: the professional-tax exemption class, where one is recorded.

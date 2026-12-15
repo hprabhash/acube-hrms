@@ -362,6 +362,17 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatalf("Arjun's documents: %+v", arjunDocs)
 	}
 
+	// Demo tax proofs (IMP-137): five, in every state, each with its generated files; the computed
+	// December run is not stale (proofs are due after it).
+	if got := e.Count(`SELECT (string_agg(section || ':' || status || ':' || coalesce(verified_amount::text, '-'), ',' ORDER BY employee_id, section) = 'c80:verified:125000.00,hra:needs_info:-,c80:submitted:-,d80e:verified:25000.00,hra:rejected:-')::int
+		FROM tax_proofs WHERE tenant_id = $1`, apitest.TenantA); got != 1 {
+		t.Fatal("demo tax proofs are not in every state")
+	}
+	if got := e.Count(`SELECT count(*) FROM tax_proof_files x JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+		WHERE x.tenant_id = $1 AND f.purpose = 'tax_proof' AND f.status = 'ready'`, apitest.TenantA); got != 8 {
+		t.Fatalf("demo tax proof files: %d", got)
+	}
+
 	// The browser seed's journeys (IMP-117, IMP-122), in both companies: Tara raises a ticket that
 	// Irfan's IT queue shows; Hema manages onboarding and Jaya, joining today, reads her own.
 	for _, c := range []string{"tenant-a", "tenant-b"} {

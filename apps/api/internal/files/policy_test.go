@@ -18,8 +18,25 @@ func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
 	if len(p.Types) != 3 || p.Types[PDF] == nil || p.Types[PNG] == nil || p.Types[JPEG] == nil {
 		t.Fatalf("types %v, want PDF, PNG and JPEG only", p.Types)
 	}
-	if len(Policies) != 1 {
+	if p.PerRecord != 1 {
+		t.Fatalf("an employee document takes %d files, want 1", p.PerRecord)
+	}
+	if len(Policies) != 2 {
 		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
+	}
+}
+
+// IMP-137 (A20): tax proofs take the employee document's limits, up to five files a proof.
+func TestTheTaxProofPolicyIsA20(t *testing.T) {
+	p, ok := Policies["tax_proof"]
+	if !ok {
+		t.Fatal("no tax_proof policy")
+	}
+	if p.MaxBytes != 10*1024*1024 || p.UploadTTL.Minutes() != 15 || p.DownloadTTL.Minutes() != 5 || p.PerRecord != 5 {
+		t.Fatalf("limits %+v, want 10 MiB, 15 and 5 minutes, five files", p)
+	}
+	if len(p.Types) != 3 || p.Types[PDF] == nil || p.Types[PNG] == nil || p.Types[JPEG] == nil {
+		t.Fatalf("types %v, want PDF, PNG and JPEG only", p.Types)
 	}
 }
 

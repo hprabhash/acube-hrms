@@ -297,6 +297,20 @@ paths:
     $ref: paths/payroll.yaml#/tax-declaration
   /payroll/tax-declaration-windows/{taxYear}:
     $ref: paths/payroll.yaml#/tax-declaration-window
+  /me/tax-proofs:
+    $ref: paths/taxproofs.yaml#/me-tax-proofs
+  /payroll/tax-proofs:
+    $ref: paths/taxproofs.yaml#/tax-proofs
+  /payroll/tax-proofs/{proofId}:
+    $ref: paths/taxproofs.yaml#/tax-proof
+  /payroll/tax-proofs/{proofId}/verify:
+    $ref: paths/taxproofs.yaml#/tax-proof-verify
+  /payroll/tax-proofs/{proofId}/ask:
+    $ref: paths/taxproofs.yaml#/tax-proof-ask
+  /payroll/tax-proofs/{proofId}/reject:
+    $ref: paths/taxproofs.yaml#/tax-proof-reject
+  /payroll/tax-proofs/{proofId}/undo:
+    $ref: paths/taxproofs.yaml#/tax-proof-undo
   /me/loans:
     $ref: paths/loans.yaml#/me-loans
   /me/loans/quote:

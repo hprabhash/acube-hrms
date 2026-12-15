@@ -28,13 +28,15 @@ type Policy struct {
 	UploadTTL, DownloadTTL time.Duration
 	// Hint is the limit as people read it, for 422 messages.
 	Hint string
+	// PerRecord is how many files one record takes (a tax proof up to five, IMP-137).
+	PerRecord int
 }
 
 // MiB is 2^20 bytes.
 const MiB = 1 << 20
 
-// Policies, by purpose. Only employee_document exists today; tax_proof (IMP-137: up to 5 files
-// per item, 10 MB each), ticket_attachment (KL-109) and claim_bill are added by their units.
+// Policies, by purpose: employee_document (IMP-119) and tax_proof (IMP-137: up to five files per
+// proof, 10 MB each, the A20 types). ticket_attachment (KL-109) and claim_bill are added by their units.
 var Policies = map[string]Policy{
 	"employee_document": {
 		MaxBytes:    10 * MiB,
@@ -42,6 +44,15 @@ var Policies = map[string]Policy{
 		UploadTTL:   15 * time.Minute,
 		DownloadTTL: 5 * time.Minute,
 		Hint:        "PDF, PNG or JPG, up to 10 MB",
+		PerRecord:   1,
+	},
+	"tax_proof": {
+		MaxBytes:    10 * MiB,
+		Types:       map[string][]string{PDF: {".pdf"}, PNG: {".png"}, JPEG: {".jpg", ".jpeg"}},
+		UploadTTL:   15 * time.Minute,
+		DownloadTTL: 5 * time.Minute,
+		Hint:        "PDF, PNG or JPG, up to 10 MB",
+		PerRecord:   5,
 	},
 }
 

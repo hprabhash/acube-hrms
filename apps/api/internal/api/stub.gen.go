@@ -660,6 +660,14 @@ func (Unserved) SubmitMyTaxDeclaration(context.Context, SubmitMyTaxDeclarationRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyTaxProofs(context.Context, ListMyTaxProofsRequestObject) (ListMyTaxProofsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SubmitMyTaxProof(context.Context, SubmitMyTaxProofRequestObject) (SubmitMyTaxProofResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyTickets(context.Context, ListMyTicketsRequestObject) (ListMyTicketsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -973,6 +981,30 @@ func (Unserved) GetTaxDeclaration(context.Context, GetTaxDeclarationRequestObjec
 }
 
 func (Unserved) ChangeTaxDeclaration(context.Context, ChangeTaxDeclarationRequestObject) (ChangeTaxDeclarationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListTaxProofs(context.Context, ListTaxProofsRequestObject) (ListTaxProofsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTaxProof(context.Context, GetTaxProofRequestObject) (GetTaxProofResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AskTaxProofInfo(context.Context, AskTaxProofInfoRequestObject) (AskTaxProofInfoResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RejectTaxProof(context.Context, RejectTaxProofRequestObject) (RejectTaxProofResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UndoTaxProofDecision(context.Context, UndoTaxProofDecisionRequestObject) (UndoTaxProofDecisionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyTaxProof(context.Context, VerifyTaxProofRequestObject) (VerifyTaxProofResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

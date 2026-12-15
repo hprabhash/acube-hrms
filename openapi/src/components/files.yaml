@@ -2,10 +2,10 @@
 # Object keys and bucket details are never exposed.
 FilePurpose:
   type: string
-  enum: [employee_document]
+  enum: [employee_document, tax_proof]
   description: >-
-    What the file is for; decides the permission needed and the limits (A20). Later units add their own
-    purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
+    What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax
+    proof's files: up to five per proof, 10 MB each). Later units add their own purposes (`ticket_attachment`, `claim_bill`).
 FileInfo:
   type: object
   required:

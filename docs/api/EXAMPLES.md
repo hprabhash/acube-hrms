@@ -82,5 +82,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000f303` | Its one step, for Kavya's manager | approved, proposing LWD 2027-01-29 |
 | `00000000-0000-7000-8000-00000000f350` | Kavya Iyer's settlement run (IMP-125) | kind settlement, January 2027, pay date 2027-02-02 |
 | `00000000-0000-7000-8000-00000000d0c2` | Tenant A's HR reviewer Hema H (IMP-119) | a user with employees.documents.view and .manage |
+| `00000000-0000-7000-8000-00000000f901` | Asha A's tax proof file PPF passbook.pdf (IMP-137) | purpose tax_proof, ready |
+| `00000000-0000-7000-8000-00000000f911` | Asha A's 80C tax proof for 2026-27 (IMP-137) | claimed ₹1,25,000, verified |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

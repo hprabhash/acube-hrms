@@ -1,0 +1,194 @@
+# Tax proofs (TAX-002; IMP-137). An employee proves each section of their latest old-regime
+# declaration with one to five files; payroll verifies (at most the lower of the proof and the
+# declared amount), asks for information or rejects, with a reason. After the tax year's proofs_due
+# date, runs whose month ends later use verified amounts only. Limits and rules are provisional
+# defaults (BR-TAX-001, BR-TAX-002); no compliance is claimed.
+TaxProofSection:
+  type: string
+  enum: [c80, hra, home_loan, d80dd, d80ddb, d80e, d80g]
+  description: >-
+    c80 is the 80C items as one (Provident Fund comes from payroll and needs no proof); hra is the
+    rent for the year (monthly × 12); home_loan the interest. 80DD, 80DDB, 80E and 80G are stored
+    and verified but not yet used for TDS (KL-104).
+TaxProofStatus:
+  type: string
+  enum: [submitted, needs_info, verified, rejected]
+  description: submitted (under review), needs_info (payroll asked for more), verified (with the verified amount), rejected.
+TaxProofReviewer:
+  type: object
+  required: [id, name]
+  properties:
+    id: { type: string, format: uuid, description: "The reviewer's user ID." }
+    name: { type: string }
+TaxProof:
+  type: object
+  required: [id, employee, taxYear, section, declared, claimed, verified, status, reason, round, version, submittedAt, reviewedAt, files]
+  properties:
+    id: { type: string, format: uuid }
+    employee: { $ref: "./payroll.yaml#/RunPeople" }
+    taxYear: { type: integer, description: "The year the tax year starts (2026 is 2026-27)." }
+    section: { $ref: "#/TaxProofSection" }
+    declared: { $ref: "./payroll.yaml#/Rupees" }
+    claimed: { $ref: "./payroll.yaml#/Rupees" }
+    verified:
+      type: [string, "null"]
+      pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+      description: The amount payroll verified; null unless verified.
+    status: { $ref: "#/TaxProofStatus" }
+    reason:
+      type: [string, "null"]
+      description: Payroll's reason for asking for information, rejecting, or verifying a lower amount.
+    round: { type: integer, minimum: 1, description: "Each submission is a round." }
+    version: { type: integer, minimum: 1 }
+    submittedAt: { type: string, format: date-time }
+    reviewedAt: { type: [string, "null"], format: date-time }
+    files:
+      type: array
+      description: The files of the current round.
+      items: { $ref: "./files.yaml#/FileInfo" }
+TaxProofEvent:
+  type: object
+  required: [action, status, claimed, verified, reason, round, at]
+  properties:
+    action:
+      type: string
+      enum: [submitted, resubmitted, verified, needs_info, rejected, undone]
+    status: { $ref: "#/TaxProofStatus" }
+    claimed: { $ref: "./payroll.yaml#/Rupees" }
+    verified:
+      type: [string, "null"]
+      pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+    reason: { type: [string, "null"] }
+    round: { type: integer, minimum: 1 }
+    at: { type: string, format: date-time }
+TaxProofDetail:
+  allOf:
+    - $ref: "#/TaxProof"
+    - type: object
+      required: [branch, eligibleLimit, reviewedBy, history, earlierFiles]
+      properties:
+        branch: { type: [string, "null"], description: "The employee's branch today." }
+        eligibleLimit:
+          type: [string, "null"]
+          pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+          description: >-
+            The engine's provisional limit for the section in the tax year (80C, home-loan
+            interest), shown as guidance and not applied to the verified amount; null where none is
+            configured (BR-TAX-001).
+        reviewedBy:
+          oneOf:
+            - $ref: "#/TaxProofReviewer"
+            - type: "null"
+        history:
+          type: array
+          items: { $ref: "#/TaxProofEvent" }
+        earlierFiles:
+          type: array
+          description: Files of earlier rounds, kept for the record.
+          items: { $ref: "./files.yaml#/FileInfo" }
+MyTaxProofItem:
+  type: object
+  required: [section, declared, proof]
+  properties:
+    section: { $ref: "#/TaxProofSection" }
+    declared: { $ref: "./payroll.yaml#/Rupees" }
+    proof:
+      oneOf:
+        - $ref: "#/TaxProof"
+        - type: "null"
+MyTaxProofs:
+  type: object
+  required: [taxYear, regime, proofsDue, deadlinePassed, yearClosed, items]
+  properties:
+    taxYear: { type: integer }
+    regime:
+      description: The regime of the latest submitted declaration; null when none is submitted. Proofs apply to the old regime only.
+      oneOf:
+        - $ref: "./payroll.yaml#/TaxRegime"
+        - type: "null"
+    proofsDue: { type: [string, "null"], format: date, description: "The window's proofs_due date, if a window is set." }
+    deadlinePassed:
+      type: boolean
+      description: The company's today is after proofsDue. Proofs may still be submitted and verified; runs whose month ends after proofsDue count verified amounts only.
+    yearClosed:
+      type: boolean
+      description: The tax year's March run is approved; proofs no longer change.
+    items:
+      type: array
+      description: Every section, declared or not.
+      items: { $ref: "#/MyTaxProofItem" }
+TaxProofSubmit:
+  type: object
+  additionalProperties: false
+  required: [section, claimed, fileIds]
+  properties:
+    section: { $ref: "#/TaxProofSection" }
+    claimed: { $ref: "./payroll.yaml#/Rupees" }
+    fileIds:
+      type: array
+      minItems: 1
+      maxItems: 5
+      uniqueItems: true
+      description: Ready files of purpose tax_proof the caller uploaded and has not attached elsewhere.
+      items: { type: string, format: uuid }
+TaxProofVerify:
+  type: object
+  additionalProperties: false
+  properties:
+    verified: { $ref: "./payroll.yaml#/Rupees" }
+    reason:
+      type: [string, "null"]
+      maxLength: 500
+      description: Required (3 or more characters) when verifying less than the lower of the proof and the declared amount.
+TaxProofReason:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      maxLength: 500
+      description: What is missing or wrong, for the employee (3 or more characters).
+TaxProofQueueItem:
+  type: object
+  required: [id, employee, branch, section, declared, claimed, verified, status, submittedAt, reviewedAt, files]
+  properties:
+    id: { type: string, format: uuid }
+    employee: { $ref: "./payroll.yaml#/RunPeople" }
+    branch: { type: [string, "null"] }
+    section: { $ref: "#/TaxProofSection" }
+    declared: { $ref: "./payroll.yaml#/Rupees" }
+    claimed: { $ref: "./payroll.yaml#/Rupees" }
+    verified:
+      type: [string, "null"]
+      pattern: "^\\d{1,10}(\\.\\d{1,2})?$"
+    status: { $ref: "#/TaxProofStatus" }
+    submittedAt: { type: string, format: date-time }
+    reviewedAt: { type: [string, "null"], format: date-time }
+    files: { type: integer, minimum: 0, description: "Files in the current round." }
+TaxProofCounts:
+  type: object
+  required: [submitted, needsInfo, verified, rejected, toReview, done, all]
+  description: Over the whole tax year, whatever the filters.
+  properties:
+    submitted: { type: integer }
+    needsInfo: { type: integer }
+    verified: { type: integer }
+    rejected: { type: integer }
+    toReview: { type: integer, description: "submitted and needs_info." }
+    done: { type: integer, description: "verified and rejected." }
+    all: { type: integer }
+TaxProofQueue:
+  type: object
+  required: [taxYear, proofsDue, counts, oldestSubmittedAt, data]
+  properties:
+    taxYear: { type: integer }
+    proofsDue: { type: [string, "null"], format: date }
+    counts: { $ref: "#/TaxProofCounts" }
+    oldestSubmittedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the longest-waiting proof under review was submitted.
+    data:
+      type: array
+      items: { $ref: "#/TaxProofQueueItem" }

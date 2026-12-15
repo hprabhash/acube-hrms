@@ -83,13 +83,16 @@ func (h *Handlers) log() *slog.Logger {
 }
 
 // mayUpload is the purpose's permission. employee_document: employees.documents.manage, or an
-// employee record of the caller's own (an employee uploads their own documents).
+// employee record of the caller's own (an employee uploads their own documents). tax_proof: an
+// employee record of the caller's own (only the employee proves their declaration, IMP-137).
 func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) error {
 	switch purpose {
-	case "employee_document":
-		ok, err := db.HasPermission(ctx, tx, documentsManage)
-		if err != nil || ok {
-			return err
+	case "employee_document", "tax_proof":
+		if purpose == "employee_document" {
+			ok, err := db.HasPermission(ctx, tx, documentsManage)
+			if err != nil || ok {
+				return err
+			}
 		}
 		var own bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM employees WHERE user_id = $1)`, b.UserID).Scan(&own); err != nil {
@@ -114,6 +117,17 @@ type row struct {
 }
 
 const fileSelect = `SELECT f.id, f.purpose, f.original_name, f.content_type, f.status, f.size_bytes, f.checksum_sha256, f.rejection_reason, f.uploaded_by_user_id, f.created_at FROM files f`
+
+// InfoColumns are the columns ScanInfo reads, for a query over files aliased f (other modules show
+// the files attached to their records, IMP-137).
+const InfoColumns = `f.id, f.purpose, f.original_name, f.content_type, f.status, f.size_bytes, f.checksum_sha256, f.rejection_reason, f.uploaded_by_user_id, f.created_at`
+
+// ScanInfo reads InfoColumns into the contract's FileInfo, preceded by any extra targets.
+func ScanInfo(r interface{ Scan(...any) error }, extra ...any) (api.FileInfo, error) {
+	var f row
+	err := r.Scan(append(extra, &f.id, &f.purpose, &f.name, &f.contentType, &f.status, &f.size, &f.checksum, &f.reason, &f.uploader, &f.createdAt)...)
+	return f.info(), err
+}
 
 func scanRow(r interface{ Scan(...any) error }) (row, error) {
 	var f row

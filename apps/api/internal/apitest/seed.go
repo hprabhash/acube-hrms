@@ -64,6 +64,7 @@ func SeedDemo(e *Env) {
 	// After payroll, whose seed gives Lakshmi her sign-in (IMP-117).
 	seedDemoHelpdesk(e)
 	seedDemoDocuments(e)
+	seedDemoTaxProofs(e)
 }
 
 // seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),
