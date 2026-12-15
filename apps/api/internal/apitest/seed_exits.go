@@ -4,6 +4,7 @@ package apitest
 
 import (
 	"context"
+	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
@@ -120,6 +121,47 @@ func seedBrowserExits(e *Env, tenant, adminEmail, fixture, hrUser, deviUser, dev
 	  VALUES ($1, $2, $3, 'Leela', 'L', $4, '2024-01-08', 'active') RETURNING id)
 	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id, reporting_manager_id)
 	  SELECT $1, x.id, '2024-01-08', $5::uuid, $6::uuid, $7::uuid, $8::uuid FROM x`, tenant, leela, code, at("leaver"), fixture+"2", fixture+"3", fixture+"4", deviEmp)
+}
+
+// seedBrowserLeaver gives the settlement journey (IMP-126b) a leaver ready to settle: Sana S, with
+// no sign-in, at the head office since 2 June 2025, with a primary bank account, a PAN and a salary
+// of ₹4,80,000 a year that Pooja Payroll records through the API on a structure of its own ("Base
+// pay" half the CTC, a "Fixed allowance" the balance), so the payroll journey's Basic and Special
+// allowance stay its own to add. Her resignation, confirmed by Hema HR and cleared by every team,
+// is recorded as history. Her last working day is three days before the company's today, or the
+// previous month's last day if that is earlier, so this month's run, which the payroll journey
+// checks to the rupee, leaves her out. No payroll settings are saved: the payroll journey checks
+// that none are, then saves them, and runs first (name order, one worker). Fictional data.
+func seedBrowserLeaver(e *Env, tenant, adminEmail, fixture, hrUser, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	sana := uuid.Must(uuid.NewV7()).String()
+	account, sealed := e.sealAccount(tenant, "50100055556789")
+	e.Exec(`WITH x AS (INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, joining_date, status)
+	  VALUES ($1::uuid, $2, $3, 'Sana', 'S', '2025-06-02', 'active') RETURNING id),
+	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $2, x.id, '2025-06-02', $4::uuid, $5::uuid, $6::uuid FROM x)
+	  INSERT INTO employee_bank_accounts (id, tenant_id, employee_id, account_holder_name, account_number_ciphertext, account_number_last4, ifsc, is_primary)
+	  SELECT $7::uuid, $2, x.id, 'Sana S', $8, '6789', 'HDFC0001234', true FROM x`,
+		sana, tenant, code, fixture+"2", fixture+"3", fixture+"4", account, sealed)
+	e.Exec(`INSERT INTO employee_tax_ids (tenant_id, employee_id, pan_ciphertext, pan_last5) VALUES ($1, $2, $3, '6789S')`,
+		tenant, sana, e.sealPAN(tenant, sana, "AAAPS6789S"))
+	pay := e.SignIn(at("pay"))
+	structure := payStructure(e, pay, "Consolidated", "Base pay half of the CTC, a fixed allowance the balance", []payPart{
+		{"BASE", "Base pay", "wages", "percent_ctc", "50.00"},
+		{"FIXED", "Fixed allowance", "excluded", "balance", nil},
+	})
+	Status(e.T, e.Do(http.MethodPost, "/api/v1/employees/"+sana+"/salaries", pay, map[string]any{"effectiveFrom": "2025-06-02", "annualCtc": "480000.00",
+		"structureId": structure, "reason": "Joining salary"}), 201, "browser seed: Sana's salary")
+	// The resignation: 60 days' notice (the confirmed tier's default), served in full.
+	e.Exec(`WITH d AS (SELECT (now() AT TIME ZONE timezone)::date AS today FROM tenants WHERE id = $1),
+	  l AS (SELECT least(today - 3, date_trunc('month', today)::date - 1) AS lwd FROM d),
+	  c AS (INSERT INTO exit_cases (tenant_id, employee_id, separation_type, reason, submitted_on, requested_lwd, notice_days, policy_lwd,
+	    final_lwd, shortfall_days, status, created_by, updated_by, confirmed_by, confirmed_at, created_at)
+	    SELECT $1, $2, 'resignation', 'Relocation', lwd - 60, lwd, 60, lwd, lwd, 0, 'clearing', $3, $3, $3, lwd - 59 + time '10:00', lwd - 60 + time '09:00'
+	      FROM l RETURNING id, final_lwd)
+	  INSERT INTO exit_clearance_items (tenant_id, case_id, team, state, updated_by, updated_at)
+	  SELECT $1, c.id, t, 'cleared', $3, c.final_lwd + time '17:00' FROM c, unnest(ARRAY['it', 'finance', 'manager', 'hr']) t`, tenant, sana, hrUser)
 }
 
 // seedDemoSettlements (IMP-125) gives the three leavers their full-and-final settlement runs, as

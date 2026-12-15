@@ -95,21 +95,11 @@ func seedDemoPayroll(e *Env) {
 	}
 	ok(http.MethodPut, "/payroll/settings", map[string]any{"payDay": 30, "payableDaysBasis": "calendar", "pfEnabled": true, "esiEnabled": true,
 		"ptCode": "TN-CHENNAI", "lwfState": "TN", "defaultRegime": "new"}, 200)
-	ids := map[string]string{}
-	for _, c := range []map[string]any{
-		{"code": "BASIC", "name": "Basic", "kind": "earning", "wageClass": "wages", "taxable": true},
-		{"code": "HRA", "name": "House rent allowance", "kind": "earning", "wageClass": "excluded", "taxable": true},
-		{"code": "SPECIAL", "name": "Special allowance", "kind": "earning", "wageClass": "excluded", "taxable": true},
-	} {
-		x := JSON[struct{ ID, Code string }](e.T, e.Do(http.MethodPost, "/api/v1/payroll/components", asha, c), 201)
-		ids[x.Code] = x.ID
-	}
-	st := JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/payroll/salary-structures", asha, map[string]any{
-		"name": "Standard", "description": "Basic 40% of CTC, HRA half of Basic, Special the balance", "active": true, "lines": []map[string]any{
-			{"componentId": ids["BASIC"], "calc": "percent_ctc", "value": "40.00"},
-			{"componentId": ids["HRA"], "calc": "percent_basic", "value": "50.00"},
-			{"componentId": ids["SPECIAL"], "calc": "balance", "value": nil},
-		}}), 201)
+	structure := payStructure(e, asha, "Standard", "Basic 40% of CTC, HRA half of Basic, Special the balance", []payPart{
+		{"BASIC", "Basic", "wages", "percent_ctc", "40.00"},
+		{"HRA", "House rent allowance", "excluded", "percent_basic", "50.00"},
+		{"SPECIAL", "Special allowance", "excluded", "balance", nil},
+	})
 	// Nobody records their own salary: Priya, the HR manager, records Asha's.
 	var priyaUser string
 	if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `SELECT user_id FROM employees WHERE id = '00000000-0000-7000-8000-0000000d0107'`).Scan(&priyaUser); err != nil {
@@ -119,10 +109,10 @@ func seedDemoPayroll(e *Env) {
 	priya := e.SignIn("priya.venkatesh@acubetech.example")
 	for _, s := range people {
 		if s.employee == "00000000-0000-7000-8000-0000000000a5" {
-			Status(e.T, e.Do(http.MethodPost, "/api/v1/employees/"+s.employee+"/salaries", priya, map[string]any{"effectiveFrom": s.from, "annualCtc": s.ctc, "structureId": st.ID, "reason": "Annual revision"}), 201, "demo payroll: Asha's salary")
+			Status(e.T, e.Do(http.MethodPost, "/api/v1/employees/"+s.employee+"/salaries", priya, map[string]any{"effectiveFrom": s.from, "annualCtc": s.ctc, "structureId": structure, "reason": "Annual revision"}), 201, "demo payroll: Asha's salary")
 			continue
 		}
-		ok(http.MethodPost, "/employees/"+s.employee+"/salaries", map[string]any{"effectiveFrom": s.from, "annualCtc": s.ctc, "structureId": st.ID, "reason": "Annual revision"}, 201)
+		ok(http.MethodPost, "/employees/"+s.employee+"/salaries", map[string]any{"effectiveFrom": s.from, "annualCtc": s.ctc, "structureId": structure, "reason": "Annual revision"}, 201)
 	}
 
 	approver := e.SignIn(demoApproverEmail)
@@ -143,6 +133,27 @@ func seedDemoPayroll(e *Env) {
 		Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+r.ID+"/approve", approver, nil), 200, "demo payroll: approve "+m.period)
 		ok(http.MethodPost, "/payroll/runs/"+r.ID+"/disburse", nil, 200)
 	}
+}
+
+// payPart is a taxable earning component and its line in a salary structure: the rule (calc)
+// and its value (nil for the balance).
+type payPart struct {
+	code, name, wageClass, calc string
+	value                       any
+}
+
+// payStructure adds the components and a salary structure of them through the API, as payroll
+// does, and returns the structure's id.
+func payStructure(e *Env, s Session, name, description string, parts []payPart) string {
+	e.T.Helper()
+	lines := make([]map[string]any, 0, len(parts))
+	for _, p := range parts {
+		c := JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/payroll/components", s, map[string]any{
+			"code": p.code, "name": p.name, "kind": "earning", "wageClass": p.wageClass, "taxable": true}), 201)
+		lines = append(lines, map[string]any{"componentId": c.ID, "calc": p.calc, "value": p.value})
+	}
+	return JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/payroll/salary-structures", s, map[string]any{
+		"name": name, "description": description, "active": true, "lines": lines}), 201).ID
 }
 
 // sealAccount seals a fictional bank account number as the API seals one, bound to a new

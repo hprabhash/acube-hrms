@@ -1556,6 +1556,7 @@ RED first:
 | Mock e2e (touched specs) | same, `e2e/exits-pages.spec.ts e2e/payroll-pages.spec.ts` (before the fixes) | 90 passed |
 | Mock e2e (final) | same, `e2e/settlements-pages.spec.ts e2e/exits-pages.spec.ts e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts` (after the fixes and the mock-data correction) | 120 passed |
 | Real API | `e2e/real-api/settlements.spec.ts` | not run, held: the seed has no leaver ready to settle (IMP-126b as built), and migration 00059 of the other unit was uncommitted |
+| Seed for it | `go test -tags integration -p 1 -count=1 ./internal/apitest/ ./internal/serve/ ./internal/payroll/ ./internal/exits/`, `./internal/archtest/`, gofmt, vet | pass: `TestSeedBrowserLeaverSettles` (RED first: no Sana) settles the seeded leaver Sana S in both browser companies through the API; `TestSeedDemo` counts her |
 | Review | `codex exec -s read-only` | 3 Medium: 2 fixed RED first, 1 assessed as a false positive (encoding); no Critical, High or Low |
 
 ## IMP-137: tax proof submission and verification, API and database (2026-12-15)

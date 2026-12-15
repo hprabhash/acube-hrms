@@ -96,9 +96,10 @@ func TestSeedDemo(t *testing.T) {
 	// The browser seed adds the help desk requester Tara (IMP-117) and the joiner Jaya, who joins
 	// today, so she has her position (IMP-122's real-API journey).
 	// The demo exits (IMP-124) add three former employees, each with the position they held, and the
-	// browser seed adds the leaver Leela, who resigns in the exits journey.
+	// browser seed adds the leaver Leela, who resigns in the exits journey, and Sana, whose
+	// settlement the settlement journey runs (IMP-126b).
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 29 || strings.Count(dir, `"position":null`) != 6 ||
+	if strings.Count(dir, `"firstName"`) != 30 || strings.Count(dir, `"position":null`) != 6 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
 		t.Fatal(dir)
@@ -250,7 +251,9 @@ func TestSeedDemo(t *testing.T) {
 	}
 	// Demo exits (IMP-124): Priya, who manages exits, sees seven (Arjun's withdrawn one is off the
 	// board): four in progress, Swathi settling, and two who left in the last 12 months. Suresh, who
-	// clears IT's items, sees only the five past acceptance; Karan and Nithya are on notice.
+	// clears IT's items, sees only the five past acceptance; Karan and Nithya are on notice. The
+	// browser seed's Sana (IMP-126b), cleared and ready to settle, adds one to each list, to those in
+	// progress and clearing, to those who left in the last 12 months and to those on notice.
 	type exitBoard struct {
 		Kpis  struct{ InProgress, Settling, ExitedLast12Months int }
 		Data  []struct{ Status string }
@@ -264,14 +267,14 @@ func TestSeedDemo(t *testing.T) {
 	for _, c := range xb.Board {
 		xc[c.Status] = c.Count
 	}
-	if len(xb.Data) != 7 || xb.Kpis.InProgress != 4 || xb.Kpis.Settling != 1 || xb.Kpis.ExitedLast12Months != 2 ||
-		xc["submitted"] != 1 || xc["accepted"] != 1 || xc["confirmed"] != 1 || xc["clearing"] != 1 || xc["settling"] != 1 || xc["settled"] != 1 {
+	if len(xb.Data) != 8 || xb.Kpis.InProgress != 5 || xb.Kpis.Settling != 1 || xb.Kpis.ExitedLast12Months != 3 ||
+		xc["submitted"] != 1 || xc["accepted"] != 1 || xc["confirmed"] != 1 || xc["clearing"] != 2 || xc["settling"] != 1 || xc["settled"] != 1 {
 		t.Fatalf("demo exits: %+v", xb)
 	}
-	if x := apitest.JSON[exitBoard](t, e.Do(http.MethodGet, "/api/v1/hr/exits", suresh, nil), 200); len(x.Data) != 5 {
+	if x := apitest.JSON[exitBoard](t, e.Do(http.MethodGet, "/api/v1/hr/exits", suresh, nil), 200); len(x.Data) != 6 {
 		t.Fatalf("IT's exits: %+v", x)
 	}
-	if n := e.Count(`SELECT count(*) FROM employees WHERE tenant_id = $1 AND status = 'on_notice' AND exit_date IS NOT NULL`, apitest.TenantA); n != 2 {
+	if n := e.Count(`SELECT count(*) FROM employees WHERE tenant_id = $1 AND status = 'on_notice' AND exit_date IS NOT NULL`, apitest.TenantA); n != 3 {
 		t.Fatalf("%d on notice with an exit date", n)
 	}
 	// Their settlements (IMP-125): Kavya's, paid, as the contract's example; Priya reads it.
