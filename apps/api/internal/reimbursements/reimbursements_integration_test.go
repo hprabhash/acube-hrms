@@ -3,6 +3,7 @@
 package reimbursements_test
 
 import (
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -98,6 +99,11 @@ func TestReimbursements(t *testing.T) {
 	g := apitest.JSON[claimType](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types", p, gift, "Idempotency-Key", "t1"), 201)
 	if w := e.Do(http.MethodPost, "/api/v1/payroll/claim-types", p, gift, "Idempotency-Key", "t2"); apitest.Status(t, w, 409, "one code") != "" && !has(w.Body.String(), "code_taken") {
 		t.Fatalf("code: %s", w.Body.String())
+	}
+	long := maps.Clone(gift)
+	long["code"] = "FESTIVAL_GIFT_2026"
+	if w := e.Do(http.MethodPost, "/api/v1/payroll/claim-types", p, long, "Idempotency-Key", "t2b"); apitest.Status(t, w, 422, "a code over 17 characters") != "" && !has(w.Body.String(), "/code") {
+		t.Fatalf("long code: %s", w.Body.String())
 	}
 	bad := map[string]any{}
 	for k, v := range gift {

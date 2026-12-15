@@ -1127,11 +1127,14 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	if err := addLoans(ctx, tx, run, period, people); err != nil {
 		return err
 	}
+	if err := addClaims(ctx, tx, run, period, people); err != nil {
+		return err
+	}
 
 	// What approved runs in the tax year paid before this month, and approved off-cycle runs of
 	// this month (IMP-092).
 	rows, err = tx.Query(ctx, `SELECT l.employee_id, sum(l.taxable)::text, sum(l.tds)::text,
-		coalesce(sum(l.gross) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
+		coalesce(sum(l.gross - l.reimbursed) FILTER (WHERE p.period >= $3), 0.00)::text, sum(l.pf_employee)::text,
 		count(DISTINCT p.period) FILTER (WHERE p.kind = 'regular' AND p.period < $2)
 		FROM payroll_run_lines l JOIN payroll_runs p ON p.tenant_id = l.tenant_id AND p.id = l.run_id
 		WHERE p.status IN ('approved', 'disbursed') AND p.period >= $1
@@ -1223,17 +1226,17 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_lines (id, tenant_id, run_id, employee_id, salary_id, period_days, paid_days,
 			lop_days, gross, taxable, deductions, net, pf_wages, pf_employee, pf_employer_epf, pf_eps, pf_edli, pf_admin, esi_employee,
 			esi_employer, pt, lwf_employee, lwf_employer, tds, projected_taxable, held, flags, error, monthly_earnings, variable_earnings, arrears_earnings,
-			lop_leave_days, pan_last5)
+			lop_leave_days, pan_last5, reimbursed)
 			SELECT u.id, $1, $2, u.emp, u.sal, u.pd, u.paid, u.lop, u.gross, u.taxable, u.ded, u.net, u.pfw, u.pfe, u.epf, u.eps,
-			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan
+			  u.edli, u.adm, u.esie, u.esir, u.pt, u.lwfe, u.lwfr, u.tds, u.proj, u.held, string_to_array(u.flags, ','), u.err, u.mon, u.var, u.arr, u.lv, u.pan, u.rb
 			FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::int[], $7::numeric[], $8::numeric[], $9::numeric[], $10::numeric[],
 			  $11::numeric[], $12::numeric[], $13::numeric[], $14::numeric[], $15::numeric[], $16::numeric[], $17::numeric[],
 			  $18::numeric[], $19::numeric[], $20::numeric[], $21::numeric[], $22::numeric[], $23::numeric[], $24::numeric[],
-			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[])
+			  $25::numeric[], $26::bool[], $27::text[], $28::text[], $29::numeric[], $30::numeric[], $31::numeric[], $32::numeric[], $33::text[], $34::numeric[])
 			  AS u(id, emp, sal, pd, paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli, adm, esie, esir, pt, lwfe, lwfr,
-			       tds, proj, held, flags, err, mon, var, arr, lv, pan)`,
+			       tds, proj, held, flags, err, mon, var, arr, lv, pan, rb)`,
 			b.TenantID, run, l.id, l.emp, l.sal, l.pd, l.paid, l.lop, l.gross, l.taxable, l.ded, l.net, l.pfw, l.pfe, l.epf, l.eps,
-			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan); err != nil {
+			l.edli, l.adm, l.esie, l.esir, l.pt, l.lwfe, l.lwfr, l.tds, l.proj, l.held, l.flags, l.err, l.mon, l.vari, l.arr, l.lopLeave, l.pan, l.rb); err != nil {
 			return err
 		}
 	}
@@ -1252,6 +1255,13 @@ func storeLines(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.U
 			return err
 		}
 	}
+	if len(l.payLine) > 0 {
+		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_claim_payments (tenant_id, run_id, line_id, claim_id, employee_id, amount, taxed)
+			SELECT $1, $2, u.l, u.c, u.e, u.a, u.t FROM unnest($3::uuid[], $4::uuid[], $5::uuid[], $6::numeric[], $7::bool[]) AS u(l, c, e, a, t)`,
+			b.TenantID, run, l.payLine, l.payClaim, l.payEmp, l.payAmt, l.payTaxed); err != nil {
+			return err
+		}
+	}
 	if err := storeParts(ctx, tx, b, pa); err != nil {
 		return err
 	}
@@ -1266,10 +1276,13 @@ type lineArrays struct {
 	pd                                                            []int32
 	paid, lop, gross, taxable, ded, net, pfw, pfe, epf, eps, edli []string
 	adm, esie, esir, pt, lwfe, lwfr, tds, proj, flags, mon, vari  []string
-	arr, lopLeave                                                 []string
+	arr, lopLeave, rb                                             []string
 	held                                                          []bool
 	// Loan recoveries (IMP-108): line, loan, employee and amount, one per recovery.
 	recLine, recLoan, recEmp, recAmt []string
+	// Claim payments (IMP-112): line, claim, employee, amount and whether taxed, one per claim.
+	payLine, payClaim, payEmp, payAmt []string
+	payTaxed                          []bool
 }
 
 func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
@@ -1302,13 +1315,17 @@ func (a *lineArrays) add(id, salary string, l payrun.Line, pan string) {
 		{&a.pfw, l.PF.Wages}, {&a.pfe, l.PF.Employee}, {&a.epf, l.PF.EmployerEPF}, {&a.eps, l.PF.EPS},
 		{&a.edli, l.PF.EDLI}, {&a.adm, l.PF.Admin}, {&a.esie, l.ESIEmployee}, {&a.esir, l.ESIEmployer},
 		{&a.pt, l.PT}, {&a.lwfe, l.LWFEmployee}, {&a.lwfr, l.LWFEmployer}, {&a.tds, l.TDS}, {&a.proj, l.ProjectedTaxable},
-		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings}, {&a.arr, l.ArrearsEarnings},
+		{&a.mon, l.MonthlyEarnings}, {&a.vari, l.VariableEarnings}, {&a.arr, l.ArrearsEarnings}, {&a.rb, l.Reimbursed},
 	} {
 		*x.to = append(*x.to, x.v.String())
 	}
 	a.held = append(a.held, l.Error != payrun.ErrNoSalary && contains(l.Flags, payrun.FlagHeld))
 	for _, r := range l.Loans {
 		a.recLine, a.recLoan, a.recEmp, a.recAmt = append(a.recLine, id), append(a.recLoan, r.ID), append(a.recEmp, l.EmployeeID), append(a.recAmt, r.Amount.String())
+	}
+	for _, c := range l.Claims {
+		a.payLine, a.payClaim, a.payEmp = append(a.payLine, id), append(a.payClaim, c.ID), append(a.payEmp, l.EmployeeID)
+		a.payAmt, a.payTaxed = append(a.payAmt, c.Amount.String()), append(a.payTaxed, c.Taxed)
 	}
 	a.flags = append(a.flags, strings.Join(l.Flags, ","))
 }

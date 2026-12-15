@@ -1312,3 +1312,19 @@ The recovery-guard assertions in `db/tests/73` were written with the review fix,
 | Data dictionary | `generate-data-dictionary.sh`; `--check`; `python -m unittest discover -s db/scripts` | current; generator tests ok |
 | Web, e2e | not affected | no screen in this unit (IMP-113) |
 | Review | read-only `codex exec` | five findings: four fixed, one assessed and recorded; see "IMP-111 Codex review" in IMPLEMENTATION_DECISIONS |
+
+## IMP-112: paying verified claims with salary (2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, engine | `go test ./internal/payroll/payrun/` | failed to build as intended (no `ClaimDue`) |
+| RED, database | `ACUBE_MIGRATE_TO=49 bash db/scripts/test.sh` | 75 failed as intended: 42P01, no table |
+| RED, API | `go test -tags integration -run TestClaimsPaidWithSalary ./internal/payroll/` | failed as intended: no `claims` input changed |
+| GREEN | the same three | passed |
+| Database | `bash db/scripts/test.sh` | all database tests passed (catalogue 297, after the review fix) |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks passed, 230 operations, no breaking change |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 47 packages ok, before and after the review fix |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 61 files, 624 tests passed; tsc clean; lint clean |
+| Data dictionary | `generate-data-dictionary.sh`; `--check`; generator tests | current; ok |
+| Mock and real-API e2e | not run | no screen changed beyond one label; screens are IMP-113 |
+| Review | read-only `codex exec` | one finding, fixed; see "IMP-112 Codex review" in IMPLEMENTATION_DECISIONS |

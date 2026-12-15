@@ -957,6 +957,7 @@ func (e PayrollEmployeeStatus) Valid() bool {
 // Defines values for PayrollInputCategory.
 const (
 	InputBank         PayrollInputCategory = "bank"
+	InputClaims       PayrollInputCategory = "claims"
 	InputDeclarations PayrollInputCategory = "declarations"
 	InputEarlierPay   PayrollInputCategory = "earlier_pay"
 	InputLeave        PayrollInputCategory = "leave"
@@ -971,6 +972,8 @@ const (
 func (e PayrollInputCategory) Valid() bool {
 	switch e {
 	case InputBank:
+		return true
+	case InputClaims:
 		return true
 	case InputDeclarations:
 		return true
@@ -2456,7 +2459,10 @@ type Claim struct {
 	Id               openapi_types.UUID `json:"id"`
 	ManagerDecidedAt *time.Time         `json:"managerDecidedAt"`
 	Number           string             `json:"number"`
-	Project          *struct {
+
+	// PaidPeriod The month of the paid payroll run that paid a verified claim (IMP-112); null until then.
+	PaidPeriod *string `json:"paidPeriod"`
+	Project    *struct {
 		Id   openapi_types.UUID `json:"id"`
 		Name string             `json:"name"`
 	} `json:"project"`
@@ -2533,9 +2539,11 @@ type ClaimType struct {
 
 // ClaimTypeCreate defines model for ClaimTypeCreate.
 type ClaimTypeCreate struct {
-	Active       bool   `json:"active"`
-	BillRequired bool   `json:"billRequired"`
-	Code         string `json:"code"`
+	Active       bool `json:"active"`
+	BillRequired bool `json:"billRequired"`
+
+	// Code Up to 17 characters: a payslip item is RB_ and the code (IMP-112).
+	Code string `json:"code"`
 
 	// Group A tax-free benefit (part of CTC, against bills) or a business expense (at actuals).
 	Group       ClaimGroup      `json:"group"`
@@ -3902,7 +3910,7 @@ type PayrollEmployeeList struct {
 	Data []PayrollEmployee `json:"data"`
 }
 
-// PayrollInputCategory An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), and the payroll settings.
+// PayrollInputCategory An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), verified reimbursement claims and their payments (IMP-112), and the payroll settings.
 type PayrollInputCategory string
 
 // PayrollLoan defines model for PayrollLoan.

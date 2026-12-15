@@ -136,6 +136,7 @@ type Employee struct {
 	PTClass     statutory.PTClass // the PT exemption class recorded, if any (IMP-099)
 	Declaration *Declaration      // the latest submitted tax declaration, if any (IMP-105)
 	Loans       []LoanDue         // approved loans and advances due this month, in loan-number order (IMP-108)
+	Claims      []ClaimDue        // verified reimbursement claims paid this month (IMP-112)
 	YTD         YTD
 }
 
@@ -191,6 +192,8 @@ type Line struct {
 	LWFEmployer      Paise
 	TDS              Paise
 	Loans            []LoanRecovery // loan and advance recoveries, after TDS (IMP-108)
+	Claims           []ClaimPayment // reimbursement claims paid, in gross (IMP-112)
+	Reimbursed       Paise          // their total
 	Deductions       Paise
 	Net              Paise
 	Flags            []string
@@ -380,6 +383,13 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 		statutoryItem("LWF", "Labour welfare fund", lwf.Employee)
 	}
 
+	// Claims, after the wages-based deductions and before tax (IMP-112).
+	claimsTaxable, err := payClaims(&l, s, e)
+	if err != nil {
+		return Line{}, err
+	}
+	l.Taxable += claimsTaxable
+
 	future, left := projection(period, e.Exited)
 	l.ProjectedTaxable = e.YTD.Taxable + l.Taxable + regularTaxable*Paise(future)
 	tax, err := yearTax(rules, s, e, period, l.ProjectedTaxable, l.PF.Employee, future)
@@ -427,7 +437,7 @@ func Compute(rules *statutory.Rules, period time.Time, s Settings, e Employee) (
 // regime and adds other and earlier employers' income and, under the old regime, 80C (with
 // Provident Fund), home-loan interest and the HRA exemption (IMP-105).
 func yearTax(rules *statutory.Rules, s Settings, e Employee, period time.Time, gross, pfMonth Paise, future int64) (Paise, error) {
-	in := statutory.TaxInput{Regime: s.Regime, GrossSalary: gross, Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)}
+	in := statutory.TaxInput{Regime: regime(s, e), GrossSalary: gross, Age: age(e.Born, taxYearEnd(period)), TaxYearStart: taxYearStart(period)}
 	if d := e.Declaration; d != nil {
 		in.Regime = d.Regime
 		in.GrossSalary += d.PreviousIncome

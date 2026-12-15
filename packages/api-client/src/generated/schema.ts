@@ -4534,6 +4534,8 @@ export type components = {
             /** Format: date-time */
             readonly managerDecidedAt: string | null;
             readonly number: string;
+            /** @description The month of the paid payroll run that paid a verified claim (IMP-112); null until then. */
+            readonly paidPeriod: string | null;
             readonly project: {
                 /** Format: uuid */
                 readonly id: string;
@@ -4596,6 +4598,7 @@ export type components = {
         readonly ClaimTypeCreate: {
             readonly active: boolean;
             readonly billRequired: boolean;
+            /** @description Up to 17 characters: a payslip item is RB_ and the code (IMP-112). */
             readonly code: string;
             readonly group: components["schemas"]["ClaimGroup"];
             readonly limit: components["schemas"]["NullableRupees"];
@@ -5639,10 +5642,10 @@ export type components = {
             readonly data: readonly components["schemas"]["PayrollEmployee"][];
         };
         /**
-         * @description An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), and the payroll settings.
+         * @description An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), verified reimbursement claims and their payments (IMP-112), and the payroll settings.
          * @enum {string}
          */
-        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "declarations" | "loans" | "settings";
+        readonly PayrollInputCategory: "people" | "salaries" | "leave" | "bank" | "tax_ids" | "earlier_pay" | "declarations" | "loans" | "claims" | "settings";
         readonly PayrollLoan: {
             readonly employee: components["schemas"]["RunPeople"];
             readonly loan: components["schemas"]["Loan"];
@@ -13029,7 +13032,8 @@ export interface operations {
                      *           "verifiedAt": null,
                      *           "rejectedAt": null,
                      *           "rejectReason": null,
-                     *           "withdrawnAt": null
+                     *           "withdrawnAt": null,
+                     *           "paidPeriod": null
                      *         }
                      *       ],
                      *       "totals": {
@@ -13107,7 +13111,8 @@ export interface operations {
                      *       "verifiedAt": null,
                      *       "rejectedAt": null,
                      *       "rejectReason": null,
-                     *       "withdrawnAt": null
+                     *       "withdrawnAt": null,
+                     *       "paidPeriod": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Claim"];
@@ -13160,7 +13165,8 @@ export interface operations {
                      *       "verifiedAt": null,
                      *       "rejectedAt": null,
                      *       "rejectReason": null,
-                     *       "withdrawnAt": "2026-11-23T10:00:00Z"
+                     *       "withdrawnAt": "2026-11-23T10:00:00Z",
+                     *       "paidPeriod": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["Claim"];
@@ -15236,7 +15242,8 @@ export interface operations {
                      *             "verifiedAt": null,
                      *             "rejectedAt": null,
                      *             "rejectReason": null,
-                     *             "withdrawnAt": null
+                     *             "withdrawnAt": null,
+                     *             "paidPeriod": null
                      *           }
                      *         }
                      *       ]
@@ -15306,7 +15313,8 @@ export interface operations {
                      *         "verifiedAt": null,
                      *         "rejectedAt": null,
                      *         "rejectReason": null,
-                     *         "withdrawnAt": null
+                     *         "withdrawnAt": null,
+                     *         "paidPeriod": null
                      *       }
                      *     }
                      */
@@ -15368,7 +15376,8 @@ export interface operations {
                      *         "verifiedAt": null,
                      *         "rejectedAt": null,
                      *         "rejectReason": null,
-                     *         "withdrawnAt": null
+                     *         "withdrawnAt": null,
+                     *         "paidPeriod": null
                      *       }
                      *     }
                      */
@@ -19987,7 +19996,8 @@ export interface operations {
                      *             "verifiedAt": null,
                      *             "rejectedAt": null,
                      *             "rejectReason": null,
-                     *             "withdrawnAt": null
+                     *             "withdrawnAt": null,
+                     *             "paidPeriod": null
                      *           },
                      *           "approval": {
                      *             "requestId": "00000000-0000-7000-8000-00000000d201",

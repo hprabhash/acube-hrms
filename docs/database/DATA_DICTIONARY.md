@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00049
+- **Schema version:** migration 00050
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 89 tables in 13 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 294 functions of schema `app`.
+- **Contents:** 90 tables in 13 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 297 functions of schema `app`.
 
 ## Conventions
 
@@ -2568,6 +2568,7 @@ Row-level security policies:
 Triggers:
 
 - `payroll_runs_arrears_unchanged`: `BEFORE UPDATE ON public.payroll_runs FOR EACH ROW EXECUTE FUNCTION app.payroll_arrears_unchanged()`
+- `payroll_runs_claims_agree`: `BEFORE UPDATE OF status ON public.payroll_runs FOR EACH ROW EXECUTE FUNCTION app.payroll_run_claims_agree()`
 - `payroll_runs_lifecycle_lock`: `BEFORE UPDATE ON public.payroll_runs FOR EACH STATEMENT EXECUTE FUNCTION app.payroll_lifecycle_statement_lock()`
 - `payroll_runs_transition`: `BEFORE UPDATE ON public.payroll_runs FOR EACH ROW EXECUTE FUNCTION app.payroll_run_transition()`
 
@@ -2577,7 +2578,7 @@ One employee's computed pay in one run (IMP-079); the payslip once disbursed.
 
 - **Row-level security:** yes
 - **Data class:** Sensitive
-- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (arrears_earnings, deductions, employee_id, error, esi_employee, esi_employer, flags, gross, held, id, lop_days, lop_leave_days, lwf_employee, lwf_employer, monthly_earnings, net, paid_days, pan_last5, period_days, pf_admin, pf_edli, pf_employee, pf_employer_epf, pf_eps, pf_wages, projected_taxable, pt, run_id, salary_id, taxable, tds, tenant_id, variable_earnings); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (arrears_earnings, deductions, employee_id, error, esi_employee, esi_employer, flags, gross, held, id, lop_days, lop_leave_days, lwf_employee, lwf_employer, monthly_earnings, net, paid_days, pan_last5, period_days, pf_admin, pf_edli, pf_employee, pf_employer_epf, pf_eps, pf_wages, projected_taxable, pt, reimbursed, run_id, salary_id, taxable, tds, tenant_id, variable_earnings); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
 | Column              | Type                       | Null | Default        | Description                                                                  |
 | ------------------- | -------------------------- | ---- | -------------- | ---------------------------------------------------------------------------- |
@@ -2615,6 +2616,7 @@ One employee's computed pay in one run (IMP-079); the payslip once disbursed.
 | `arrears_earnings`  | `numeric(12,2)`            | no   | `0`            | Arrears for earlier months, included in gross (IMP-093).                     |
 | `lop_leave_days`    | `numeric(3,1)`             | no   | `0`            | Loss-of-pay days from approved unpaid leave, included in lop_days (IMP-095). |
 | `pan_last5`         | `text`                     | yes  |                |                                                                              |
+| `reimbursed`        | `numeric(12,2)`            | no   | `0`            | Reimbursement claims paid, included in gross (IMP-112).                      |
 
 Constraints and indexes:
 
@@ -2638,6 +2640,7 @@ Constraints and indexes:
 - Check `payroll_run_lines_no_salary_check`: `CHECK (((error IS DISTINCT FROM 'no_salary'::text) OR (salary_id IS NULL)))`
 - Check `payroll_run_lines_pan_last5_check`: `CHECK ((pan_last5 ~ '^[0-9]{4}[A-Z]$'::text))`
 - Check `payroll_run_lines_period_days_check`: `CHECK (((period_days >= 1) AND (period_days <= 31)))`
+- Check `payroll_run_lines_reimbursed_check`: `CHECK (((reimbursed >= (0)::numeric) AND (reimbursed <= ((gross - variable_earnings) - arrears_earnings))))`
 - Check `payroll_run_lines_taxable_check`: `CHECK ((taxable >= (0)::numeric))`
 - Check `payroll_run_lines_variable_earnings_check`: `CHECK (((variable_earnings >= (0)::numeric) AND (variable_earnings <= gross)))`
 
@@ -3489,7 +3492,7 @@ Constraints and indexes:
 - Foreign key `claim_types_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `claim_types_check`: `CHECK (((limit_period = 'none'::text) = (limit_amount IS NULL)))`
 - Check `claim_types_claim_group_check`: `CHECK ((claim_group = ANY (ARRAY['benefit'::text, 'business'::text])))`
-- Check `claim_types_code_check`: `CHECK ((code ~ '^[A-Z][A-Z0-9_]{1,19}$'::text))`
+- Check `claim_types_code_check`: `CHECK ((code ~ '^[A-Z][A-Z0-9_]{1,16}$'::text))`
 - Check `claim_types_limit_amount_check`: `CHECK ((limit_amount > (0)::numeric))`
 - Check `claim_types_limit_note_check`: `CHECK ((length(limit_note) <= 120))`
 - Check `claim_types_limit_period_check`: `CHECK ((limit_period = ANY (ARRAY['month'::text, 'year'::text, 'none'::text])))`
@@ -3589,6 +3592,51 @@ Triggers:
 - `reimbursement_claims_no_delete`: `BEFORE DELETE ON public.reimbursement_claims FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `reimbursement_claims_no_truncate`: `BEFORE TRUNCATE ON public.reimbursement_claims FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `reimbursement_claims_write`: `BEFORE INSERT OR UPDATE ON public.reimbursement_claims FOR EACH ROW EXECUTE FUNCTION app.reimbursement_claim_write()`
+
+### `payroll_run_claim_payments`
+
+What a payroll run line pays for a verified reimbursement claim (IMP-112, CLM-001); replaced with the line.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (amount, claim_id, employee_id, line_id, run_id, taxed, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type            | Null | Default    |
+| ------------- | --------------- | ---- | ---------- |
+| `id`          | `uuid`          | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`          | no   |            |
+| `run_id`      | `uuid`          | no   |            |
+| `line_id`     | `uuid`          | no   |            |
+| `claim_id`    | `uuid`          | no   |            |
+| `employee_id` | `uuid`          | no   |            |
+| `amount`      | `numeric(12,2)` | no   |            |
+| `taxed`       | `boolean`       | no   |            |
+
+Constraints and indexes:
+
+- Primary key `payroll_run_claim_payments_pkey`: `PRIMARY KEY (id)`
+- Unique `payroll_run_claim_payments_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `payroll_run_claim_payments_tenant_id_line_id_claim_id_key`: `UNIQUE (tenant_id, line_id, claim_id)`
+- Foreign key `payroll_run_claim_payments_tenant_id_claim_id_fkey`: `FOREIGN KEY (tenant_id, claim_id) REFERENCES reimbursement_claims(tenant_id, id)`
+- Foreign key `payroll_run_claim_payments_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `payroll_run_claim_payments_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `payroll_run_claim_payments_tenant_id_line_id_fkey`: `FOREIGN KEY (tenant_id, line_id) REFERENCES payroll_run_lines(tenant_id, id) ON DELETE CASCADE`
+- Foreign key `payroll_run_claim_payments_tenant_id_run_id_fkey`: `FOREIGN KEY (tenant_id, run_id) REFERENCES payroll_runs(tenant_id, id)`
+- Check `payroll_run_claim_payments_amount_check`: `CHECK ((amount > (0)::numeric))`
+- Index `payroll_run_claim_payments_by_claim`: `btree (tenant_id, claim_id)`
+
+Row-level security policies:
+
+- `payroll_run_claim_payments_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('payroll.runs.manage'::text)`
+- `payroll_run_claim_payments_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.runs.view'::text) OR app.bound_user_all_scope('payroll.runs.approve'::text) OR app.bound_user_reads_declarations() OR (app.bound_user_is_employee(employee_id) AND (EXISTS ( SELECT 1 FROM payroll_runs p WHERE ((p.tenant_id = payroll_run_claim_payments.tenant_id) AND (p.id = payroll_run_claim_payments.run_id) AND (p.status = 'disbursed'::text))))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `payroll_run_claim_payments_guard`: `BEFORE INSERT ON public.payroll_run_claim_payments FOR EACH ROW EXECUTE FUNCTION app.payroll_run_guard()`
+- `payroll_run_claim_payments_no_truncate`: `BEFORE TRUNCATE ON public.payroll_run_claim_payments FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `payroll_run_claim_payments_no_update`: `BEFORE UPDATE ON public.payroll_run_claim_payments FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `payroll_run_claim_payments_verify`: `BEFORE INSERT ON public.payroll_run_claim_payments FOR EACH ROW EXECUTE FUNCTION app.claim_payment_check()`
 
 ## Approvals and projects
 
@@ -4081,6 +4129,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bump_permission_version_ins()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `bump_permission_version_upd()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `check_reauth(p_reauth app.assertion, b record)`                                                                                                                                                                                                                                                 | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `claim_payment_check()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `claim_type_write()`                                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `clearance_close_tokens()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `clearance_email_ok(a clearance_attempts, p_email text)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
@@ -4199,6 +4248,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `payroll_line_salary_row()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_off_cycle_inputs()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_release_has_bank(p_employee uuid)`                                                                                                                                                                                                                                                      | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `payroll_run_claims_agree()`                                                                                                                                                                                                                                                                     | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_run_guard()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_run_transition()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `payroll_unlock_allowed(p_tenant uuid, p_run uuid)`                                                                                                                                                                                                                                              | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
@@ -4244,6 +4294,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `record_totp_failure(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                                | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `records_manage_covers(p_branch_id uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `reimbursement_claim_write()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `reimbursement_paid_period(p_claim uuid)`                                                                                                                                                                                                                                                        | `date`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `reject_change()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `require_active_branch(p_tenant uuid, p_branch_id uuid)`                                                                                                                                                                                                                                         | `void`                                                                                                                                                                                                                              | invoker  | acube_owner                 |             |
 | `require_parameter(p_key text)`                                                                                                                                                                                                                                                                  | `integer`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |

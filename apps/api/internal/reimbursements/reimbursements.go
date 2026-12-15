@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -35,6 +36,10 @@ const (
 	codeSalaryManage = "payroll.salary.manage"
 	codeRunsManage   = "payroll.runs.manage"
 )
+
+// codeFormat is a claim type's code: at most 17 characters, so a payslip item (RB_ and the code)
+// fits (IMP-112).
+var codeFormat = regexp.MustCompile(`^[A-Z][A-Z0-9_]{1,16}$`)
 
 // Handlers serves the reimbursement operations.
 type Handlers struct{ module.Base }
@@ -224,6 +229,9 @@ func (h *Handlers) CreateClaimType(ctx context.Context, req api.CreateClaimTypeR
 		if err := needAll(ctx, tx, codeSettings); err != nil {
 			return err
 		}
+		if !codeFormat.MatchString(in.Code) {
+			return module.Invalid("/code", "format", "Use 2 to 17 capital letters, digits or underscores, starting with a letter.")
+		}
 		name, limit, err := typeFields(in.Name, in.Period, in.Limit, in.LimitNote, in.Proof)
 		if err != nil {
 			return err
@@ -357,7 +365,8 @@ func (h *Handlers) AddSuggestedClaimTypes(ctx context.Context, _ api.AddSuggeste
 
 const claimSelect = `SELECT c.id, c.number, t.id, t.code, t.name, c.claim_group, c.expense_date, c.amount::text, c.purpose,
 	p.id, p.name, c.bill_kept, c.status, u.display_name, c.submitted_at, c.manager_decided_at, c.verified_at, c.rejected_at,
-	c.reject_reason, c.withdrawn_at, e.id, e.employee_code, ` + personName + `, c.approval_request_id
+	c.reject_reason, c.withdrawn_at, e.id, e.employee_code, ` + personName + `, c.approval_request_id,
+	to_char(app.reimbursement_paid_period(c.id), 'YYYY-MM')
 	FROM reimbursement_claims c
 	JOIN claim_types t ON t.tenant_id = c.tenant_id AND t.id = c.claim_type_id
 	JOIN employees e ON e.tenant_id = c.tenant_id AND e.id = c.employee_id
@@ -383,7 +392,7 @@ func scanClaims(rows pgx.Rows) ([]claimRow, error) {
 		var projectName *string
 		if err := rows.Scan(&c.Id, &c.Number, &c.Type.Id, &c.Type.Code, &c.Type.Name, &group, &c.ExpenseDate.Time, &c.Value, &c.Purpose,
 			&projectID, &projectName, &c.BillKept, &status, &c.Approver, &c.SubmittedAt, &c.ManagerDecidedAt, &c.VerifiedAt, &c.RejectedAt,
-			&c.RejectReason, &c.WithdrawnAt, &r.employee.Id, &r.employee.Code, &r.employee.Name, &r.request); err != nil {
+			&c.RejectReason, &c.WithdrawnAt, &r.employee.Id, &r.employee.Code, &r.employee.Name, &r.request, &c.PaidPeriod); err != nil {
 			return nil, err
 		}
 		c.Type.Group, c.Status = api.ClaimGroup(group), api.ClaimStatus(status)

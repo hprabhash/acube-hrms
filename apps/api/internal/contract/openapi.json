@@ -13344,7 +13344,8 @@
            "verifiedAt": null,
            "rejectedAt": null,
            "rejectReason": null,
-           "withdrawnAt": null
+           "withdrawnAt": null,
+           "paidPeriod": null
           }
          ],
          "totals": {
@@ -13458,7 +13459,8 @@
          "verifiedAt": null,
          "rejectedAt": null,
          "rejectReason": null,
-         "withdrawnAt": null
+         "withdrawnAt": null,
+         "paidPeriod": null
         }
        }
       }
@@ -13550,7 +13552,8 @@
          "verifiedAt": null,
          "rejectedAt": null,
          "rejectReason": null,
-         "withdrawnAt": "2026-11-23T10:00:00Z"
+         "withdrawnAt": "2026-11-23T10:00:00Z",
+         "paidPeriod": null
         }
        }
       }
@@ -13635,7 +13638,8 @@
             "verifiedAt": null,
             "rejectedAt": null,
             "rejectReason": null,
-            "withdrawnAt": null
+            "withdrawnAt": null,
+            "paidPeriod": null
            },
            "approval": {
             "requestId": "00000000-0000-7000-8000-00000000d201",
@@ -13735,7 +13739,8 @@
             "verifiedAt": null,
             "rejectedAt": null,
             "rejectReason": null,
-            "withdrawnAt": null
+            "withdrawnAt": null,
+            "paidPeriod": null
            }
           }
          ]
@@ -13833,7 +13838,8 @@
           "verifiedAt": null,
           "rejectedAt": null,
           "rejectReason": null,
-          "withdrawnAt": null
+          "withdrawnAt": null,
+          "paidPeriod": null
          }
         }
        }
@@ -13948,7 +13954,8 @@
           "verifiedAt": null,
           "rejectedAt": null,
           "rejectReason": null,
-          "withdrawnAt": null
+          "withdrawnAt": null,
+          "paidPeriod": null
          }
         }
        }
@@ -28951,7 +28958,8 @@
      "verifiedAt",
      "rejectedAt",
      "rejectReason",
-     "withdrawnAt"
+     "withdrawnAt",
+     "paidPeriod"
     ],
     "properties": {
      "id": {
@@ -29064,6 +29072,14 @@
        "null"
       ],
       "format": "date-time"
+     },
+     "paidPeriod": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "The month of the paid payroll run that paid a verified claim (IMP-112); null until then."
      }
     }
    },
@@ -29420,7 +29436,8 @@
      },
      "code": {
       "type": "string",
-      "pattern": "^[A-Z][A-Z0-9_]{1,19}$"
+      "pattern": "^[A-Z][A-Z0-9_]{1,16}$",
+      "description": "Up to 17 characters: a payslip item is RB_ and the code (IMP-112)."
      }
     }
    },
@@ -29933,7 +29950,7 @@
    },
    "PayrollInputCategory": {
     "type": "string",
-    "description": "An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), and the payroll settings.",
+    "description": "An input a computation reads (IMP-101): the people in the run and their dates and gender, salary revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay already approved this tax year, submitted tax declarations (IMP-105), approved loans and their recoveries (IMP-108), verified reimbursement claims and their payments (IMP-112), and the payroll settings.",
     "enum": [
      "people",
      "salaries",
@@ -29943,6 +29960,7 @@
      "earlier_pay",
      "declarations",
      "loans",
+     "claims",
      "settings"
     ],
     "x-enum-varnames": [
@@ -29954,6 +29972,7 @@
      "InputEarlierPay",
      "InputDeclarations",
      "InputLoans",
+     "InputClaims",
      "InputSettings"
     ]
    },

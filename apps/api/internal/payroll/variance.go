@@ -4,7 +4,7 @@ package payroll
 // Every line keeps its salary's full-month earnings and its one-time earnings (migration
 // 00034), so each employee's change in gross splits exactly:
 //
-//	gross = monthly earnings + one-time earnings + arrears + paid-days effect (zero or negative)
+//	gross = monthly earnings + one-time earnings (with reimbursements, IMP-112) + arrears + paid-days effect (zero or negative)
 //
 // People paid in this run only are joiners; in the month before only, leavers. A line left
 // out for want of a salary (no_salary, gross 0) counts as absent, so someone whose salary
@@ -30,16 +30,16 @@ const varianceQuery = `SELECT
 	count(*) FILTER (WHERE p.employee_id IS NULL AND c.gross <> 0)::int,
 	coalesce(sum(c.monthly_earnings - p.monthly_earnings) FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
 	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.monthly_earnings <> p.monthly_earnings)::int,
-	coalesce(sum(c.variable_earnings - p.variable_earnings) FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
-	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.variable_earnings <> p.variable_earnings)::int,
+	coalesce(sum((c.variable_earnings + c.reimbursed) - (p.variable_earnings + p.reimbursed)) FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
+	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.variable_earnings + c.reimbursed <> p.variable_earnings + p.reimbursed)::int,
 	coalesce(sum(c.arrears_earnings - p.arrears_earnings) FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
 	count(*) FILTER (WHERE c.employee_id = p.employee_id AND c.arrears_earnings <> p.arrears_earnings)::int,
-	coalesce(sum((c.gross - c.monthly_earnings - c.variable_earnings - c.arrears_earnings)
-	    - (p.gross - p.monthly_earnings - p.variable_earnings - p.arrears_earnings))
+	coalesce(sum((c.gross - c.monthly_earnings - c.variable_earnings - c.arrears_earnings - c.reimbursed)
+	    - (p.gross - p.monthly_earnings - p.variable_earnings - p.arrears_earnings - p.reimbursed))
 	  FILTER (WHERE c.employee_id = p.employee_id), 0)::text,
 	count(*) FILTER (WHERE c.employee_id = p.employee_id
-	  AND c.gross - c.monthly_earnings - c.variable_earnings - c.arrears_earnings
-	      <> p.gross - p.monthly_earnings - p.variable_earnings - p.arrears_earnings)::int,
+	  AND c.gross - c.monthly_earnings - c.variable_earnings - c.arrears_earnings - c.reimbursed
+	      <> p.gross - p.monthly_earnings - p.variable_earnings - p.arrears_earnings - p.reimbursed)::int,
 	coalesce(-sum(p.gross) FILTER (WHERE c.employee_id IS NULL), 0)::text,
 	count(*) FILTER (WHERE c.employee_id IS NULL AND p.gross <> 0)::int
 	FROM (SELECT * FROM payroll_run_lines WHERE run_id = $1 AND error IS DISTINCT FROM 'no_salary') c

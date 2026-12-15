@@ -123,6 +123,7 @@ _claim: &claim
   rejectedAt: null
   rejectReason: null
   withdrawnAt: null
+  paidPeriod: null
 _payrollClaim: &payrollClaim
   employee: { id: 00000000-0000-7000-8000-0000000000a5, code: ATS-000001, name: Asha A }
   claim: *claim

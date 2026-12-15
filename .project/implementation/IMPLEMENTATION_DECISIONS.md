@@ -2808,3 +2808,76 @@ This was an independent read-only `codex exec`, with five findings. Each was ass
    - The amount must now be at least ₹1.
    - The rejection reason stays at 1 to 2000 characters in the database. A manager's rejection comes through the shared approvals inbox under its own rules. Payroll's 3 to 300 characters is the API's rule for its own rejections.
 5. **Low: an unknown `status` filter returned an empty list.** Fixed. There is no request validator, so the handler answers 422 `/status`. The integration test covers it.
+
+## IMP-112: Paying verified claims with salary (spec, 2026-12-15)
+
+CLM-001, second part. The rules are provisional defaults under BR-CLM-001; see the "Reimbursements (IMP-111)" row of BUSINESS_RULE_DECISIONS. Nothing here claims tax compliance.
+
+1. **Which claims a run pays.** A regular run pays a person's verified claims with an expense date up to the month's last day, when no other approved or paid run has paid them. Off-cycle runs pay none.
+   - A person whose line has no salary (`no_salary`) is not paid, and their claims wait.
+   - A held line keeps its claims and pays them on release, with the line.
+   - Claims after a leaver's last run wait for final settlement (exits, blocked on HR-011; KL-106).
+2. **On the payslip.** Claims are earnings in full, never prorated. There is one item per claim type, "Reimbursement: <type name>" (code `RB_<type code>`, no component). They count in gross and net pay.
+   - They are not wages for PF and ESI, and not gross for professional tax or LWF. The engine adds them after those are worked out. The PT half-year income (`YTD.HalfGross`) leaves them out.
+   - The line keeps its total in a new `reimbursed` column, within gross less one-time pay and arrears.
+3. **Tax.** Taxability follows the treatment kept on the claim (IMP-111):
+   - `exempt` is never taxable;
+   - `old_regime` is exempt under the old regime and taxable under the new one, the regime being the employee's submitted declaration's, else the company's default;
+   - `taxable` is always taxable.
+
+   Taxable claims count in this month's taxable income once, and are not projected into later months. TDS follows from that.
+4. **Stored.** `payroll_run_claim_payments` has one row per claim a line pays: the run, the line, the claim, the employee, the amount and whether it was taxed. It is written while computing, under the run's guard, removed only with the line, and never changed.
+   - A check trigger allows only:
+     - the line's run, the claim being a verified claim of the line's employee;
+     - a regular run of a month on or after the expense date;
+     - the claim's own amount;
+     - no other approved or paid run, and no other row in this run, that pays it.
+   - Readers: payroll run readers, and declaration readers. The employee reads their own once the run is paid.
+5. **Changed inputs.** `app.payroll_input_marks` gains a `claims` fingerprint: the people's verified claims, plus their payments in other approved or paid runs. A claim verified after computing, or paid by another run approved since, makes the run stale, as loans do (IMP-108).
+6. **Paid.** A claim is paid once a disbursed run pays it. `app.reimbursement_paid_period(claim)` gives that month to anyone who reads the claim (the claimant, their approver, payroll). The API adds `paidPeriod` (YYYY-MM or null) to every claim.
+7. **Variance.** In the comparison with last month, reimbursements count with one-time pay. The categories still add up to the change in gross.
+
+Tests, written first:
+- `payrun` unit tests: exempt, taxable, old-regime-only under each regime, not prorated, not in PF, ESI or PT wages, and none for a line without salary.
+- `db/tests/75`: the payment guard, the readers, the line column and the fingerprint.
+- An integration test: a verified claim paid in a December run, taxed by treatment, the stale-run refusal, `paidPeriod` once disbursed, and an off-cycle run paying none.
+
+## IMP-112 as built (2026-12-15)
+
+- **Engine.**
+  - `payrun.Employee.Claims` (`ClaimDue`) feed `payClaims` after PF, ESI, PT and LWF, and before tax. It adds one "Reimbursement: <type>" item per type (`RB_<code>`), `Line.Reimbursed` and `Line.Claims` (`ClaimPayment`, with whether each was taxed).
+  - The regime is chosen in one place (`regime`), which `yearTax` now uses too.
+  - Bad input (an amount of zero or less, an unknown treatment, a code that does not fit) is `ErrInput`.
+- **Database.** Migration 00050:
+  - `payroll_run_lines.reimbursed`, with its check.
+  - `payroll_run_claim_payments`. Its check trigger is named `_verify` so that the run's guard fires first: permission before state, as the guard's comment asks.
+  - `app.reimbursement_paid_period`, and the `claims` fingerprint.
+  - Claim-type codes are narrowed to 17 characters, so `RB_` and the code fit the item code's 20. This is a fix forward of 00049. The API now refuses a malformed code with 422 `/code`; before, it reached the database as a 500.
+- **API.**
+  - `addClaims` loads the claims for regular runs only, since off-cycle runs compute elsewhere.
+  - Payments are stored with the lines. The PT half-year income is gross less `reimbursed`. The variance counts `reimbursed` with one-time pay.
+  - Every claim carries `paidPeriod`. The run screen names the new `claims` input in its stale-run warning.
+- **Contract.** `Claim.paidPeriod`; `claims` added to `PayrollInputCategory`; the claim-type code pattern narrowed. Still 230 operations; no breaking change reported.
+- **Tests.**
+  - `payrun` (8 new):
+    - exempt, several per type, taxable once, old-regime by declaration and by default;
+    - outside ESI wages, not prorated, none without salary, input checked.
+  - `db/tests/75`: the guard, the readers, never changed, gone with the line, the line column and the fingerprint.
+  - `TestClaimsPaidWithSalary`:
+    - stale until recomputed;
+    - gross, taxable and statutory amounts;
+    - paid only once disbursed;
+    - December pays only December's claim;
+    - four payment rows.
+
+    In that test, TDS is unchanged because Asha's November projection stays under the new regime's rebate. The engine test shows tax rising above it.
+
+## IMP-112 Codex review (2026-12-15)
+
+This was an independent read-only `codex exec`, with one finding, which was fixed:
+
+- **High: a claim could be recorded as paid without being in the pay.** The payment check tested each row against the claim, but not against the line. A writer with run rights could insert a valid payment row for a line whose gross left the claim out. Once that run was paid, the claim would count as paid.
+- **Fix.** `app.payroll_run_claims_agree()`, a BEFORE UPDATE OF status trigger on `payroll_runs` named to fire before the transition, refuses approval (23514) unless every line agrees: its payment rows, its `reimbursed` total and its `RB_` earning items must all sum to the same amount.
+- **Coverage.** db/tests/75 asserts the trigger's own message, because the approved-by check raises the same SQLSTATE. The catalogue count rose to 297. The full Go suite passed with every approval going through the trigger.
+
+Codex reported no other findings.

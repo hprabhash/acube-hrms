@@ -44,7 +44,7 @@ ClaimTypeCreate:
   required: [code, name, group, limit, period, limitNote, proof, billRequired, managerStep, taxTreatment, active, sortOrder]
   properties:
     <<: *typeFields
-    code: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,19}$" }
+    code: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,16}$", description: "Up to 17 characters: a payslip item is RB_ and the code (IMP-112)." }
 ClaimType:
   allOf:
     - $ref: "#/ClaimTypeFields"
@@ -83,7 +83,7 @@ ClaimInput:
     billKept: { type: boolean, description: "The employee keeps the bill (uploads are not built, KL-106)." }
 Claim:
   type: object
-  required: [id, number, type, expenseDate, value, purpose, project, billKept, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt]
+  required: [id, number, type, expenseDate, value, purpose, project, billKept, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt, paidPeriod]
   properties:
     id: { type: string, format: uuid }
     number: { type: string }
@@ -115,6 +115,10 @@ Claim:
     rejectedAt: { type: [string, "null"], format: date-time }
     rejectReason: { type: [string, "null"] }
     withdrawnAt: { type: [string, "null"], format: date-time }
+    paidPeriod:
+      type: [string, "null"]
+      pattern: '^[0-9]{4}-(0[1-9]|1[0-2])$'
+      description: The month of the paid payroll run that paid a verified claim (IMP-112); null until then.
 MyReimbursements:
   type: object
   required: [taxYear, approver, types, claims, totals]

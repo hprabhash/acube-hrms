@@ -1144,9 +1144,9 @@ PayrollInputCategory:
     An input a computation reads (IMP-101): the people in the run and their dates and gender, salary
     revisions and components, unpaid leave, bank accounts, PAN and professional-tax exemption, pay
     already approved this tax year, submitted tax declarations (IMP-105), approved loans and their
-    recoveries (IMP-108), and the payroll settings.
-  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, declarations, loans, settings]
-  x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputDeclarations, InputLoans, InputSettings]
+    recoveries (IMP-108), verified reimbursement claims and their payments (IMP-112), and the payroll settings.
+  enum: [people, salaries, leave, bank, tax_ids, earlier_pay, declarations, loans, claims, settings]
+  x-enum-varnames: [InputPeople, InputSalaries, InputLeave, InputBank, InputTaxIds, InputEarlierPay, InputDeclarations, InputLoans, InputClaims, InputSettings]
 # ---- Payroll reports (IMP-102) ----
 ReportItem:
   type: object
