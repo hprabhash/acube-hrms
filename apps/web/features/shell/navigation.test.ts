@@ -121,6 +121,13 @@ describe("buildMenu", () => {
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "hr-onboarding")?.href).toBe("/hr/onboarding");
   });
 
+  it("shows Exits & settlement under People after Onboarding to exit managers and the IT and finance clearers (IMP-126)", () => {
+    expect(shape(["employees.directory.view", "onboarding.manage", "exits.manage"])).toContainEqual(["people", ["employees", "hr-onboarding", "hr-exits"]]);
+    for (const code of ["exits.clear.it", "exits.clear.finance"]) expect(shape([code])).toContainEqual(["people", ["hr-exits"]]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "hr-exits")).toMatchObject({ label: "Exits & settlement", href: "/hr/exits", icon: "LogOut" });
+    expect(buildMenu(["exits.manage"].map(grant)).flatMap((s) => s.items.map((i) => i.href))).toContain("/hr/exits");
+  });
+
   it("shows the joiner's own Onboarding in My records only while they are joining (IMP-122)", () => {
     const records = (joining?: boolean) =>
       buildMenu([], ALL_ROUTES, joining === undefined ? undefined : { joining })

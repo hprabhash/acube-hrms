@@ -6,6 +6,7 @@ import { createApiClient } from "@acube/api-client";
 import { EmployeeAttendance } from "@/features/attendance/employee-attendance";
 import { EmployeeLeave } from "@/features/leave/employee-leave";
 import { DocumentsPanel } from "@/features/files/documents";
+import { EmployeeSeparation } from "@/features/exits/employee-separation";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
 import { MyBankAccounts, MyOverview } from "./my-profile";
 
@@ -24,6 +25,7 @@ export function ProfileScreen({
   canViewAttendance = false,
   canViewDocuments = false,
   canManageDocuments = false,
+  canManageExits = false,
   year,
   today,
   timeZone,
@@ -40,6 +42,8 @@ export function ProfileScreen({
   canViewAttendance?: boolean;
   canViewDocuments?: boolean;
   canManageDocuments?: boolean;
+  /** exits.manage: the Separation tab with HR's "Initiate separation" (IMP-126). */
+  canManageExits?: boolean;
   year: number;
   today: string;
   timeZone: string;
@@ -60,6 +64,7 @@ export function ProfileScreen({
           ? (p) => <DocumentsPanel api={api} scope={{ kind: "employee", employeeId: p.id }} canUpload={canManageDocuments} timeZone={timeZone} />
           : undefined
       }
+      separation={canManageExits ? (p) => <EmployeeSeparation api={api} employeeId={p.id} name={p.name} manages /> : undefined}
     />
   );
 }

@@ -195,6 +195,56 @@ describe("ApprovalsInbox", () => {
     expect(calls.find((c) => c.url === "/approvals/requests/a2/steps/s-a2/decision")?.body).toEqual({ decision: "reject", comment: "Release week" });
     expect(await screen.findByText("Nothing waiting for you")).toBeTruthy();
   });
+
+  it("accepts a resignation, optionally with another last working day, and never rejects it (IMP-124, IMP-126)", async () => {
+    let decided = false;
+    const resignation = { ...approval("a9", "x2"), requestType: "exit.resignation", requestedBy: { id: "u9", displayName: "Rohan Das" } };
+    const exit = {
+      id: "x2",
+      employee: { id: "e-rohan", employeeCode: "ATS-000131", displayName: "Rohan Das" },
+      separationType: "resignation",
+      status: "submitted",
+      submittedOn: "2026-12-10",
+      requestedLastWorkingDay: "2027-02-08",
+      noticeDays: 60,
+      policyLastWorkingDay: "2027-02-08",
+    };
+    const { api, calls } = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page(decided ? [] : [resignation])];
+      if (c.url === "/hr/exits/x2") return [200, exit];
+      if (c.url.endsWith("/decision")) return (decided = true), [200, { ...resignation, status: "approved" }];
+      return [500];
+    });
+    const user = userEvent.setup();
+    const { container } = render(<ApprovalsInbox api={api} timeZone="Asia/Kolkata" />);
+    await user.click(await screen.findByRole("button", { name: /^Resignations/ }));
+    const list = await screen.findByRole("list", { name: "Waiting for your decision" });
+    const row = within(list).getByRole("listitem");
+    expect(within(row).getByText("Resignation · last working day asked 8 Feb 2027")).toBeTruthy();
+    expect(within(row).getByText("60 days' notice, to 8 Feb 2027 by notice")).toBeTruthy();
+    expect(within(row).queryByRole("button", { name: /^Reject/ })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+    await user.click(within(row).getByRole("button", { name: "Accept Rohan Das's resignation" }));
+    const dialog = await screen.findByRole("dialog", { name: "Accept resignation" });
+    await user.type(within(dialog).getByLabelText("Propose another last working day (optional)"), "2027-01-29");
+    await user.click(within(dialog).getByRole("button", { name: "Accept" }));
+    expect((await screen.findByRole("status")).textContent).toContain("Accepted Rohan Das's resignation.");
+    expect(calls.find((c) => c.url === "/approvals/requests/a9/steps/s-a9/decision")?.body).toEqual({ decision: "approve", lastWorkingDay: "2027-01-29" });
+  });
+
+  it("does not offer Accept when the resignation's details could not be loaded (Codex, IMP-126)", async () => {
+    const resignation = { ...approval("a9", "x2"), requestType: "exit.resignation", requestedBy: { id: "u9", displayName: "Rohan Das" } };
+    const { api } = routedApi((c) => {
+      if (c.url === "/approvals/inbox") return [200, page([resignation])];
+      return [500];
+    });
+    const user = userEvent.setup();
+    render(<ApprovalsInbox api={api} timeZone="Asia/Kolkata" />);
+    await user.click(await screen.findByRole("button", { name: /^Resignations/ }));
+    const row = within(await screen.findByRole("list", { name: "Waiting for your decision" })).getByRole("listitem");
+    expect(within(row).getByText("The resignation's details could not be loaded. Refresh the page to accept it.")).toBeTruthy();
+    expect((within(row).getByRole("button", { name: "Accept Rohan Das's resignation" }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });
 
 describe("LeavePolicy", () => {

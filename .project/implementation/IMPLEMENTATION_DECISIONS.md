@@ -3836,3 +3836,41 @@ Built by a subagent in a worktree and cherry-picked (`56dee6e`); the Codex High 
 - **Status pills** use the kit's `StatusPill` (rounded) rather than the design's 4px badge, for consistency with every other module.
 - **Mock e2e** (`employees-pages.spec.ts`): HR's tab and the employee's list with worst-case names and notes, and the upload dialog's errors, at six sizes and themes with axe. **Real-API journey** (`e2e/real-api/documents.spec.ts`): Devi uploads, Hema HR verifies, Devi downloads. It needs Hema to hold `employees.records.view` in `SeedBrowser` to open the record; that grant is added with the journey's run, after IMP-125 lands, because both units edit the seed.
 - **Codex review (read-only).** Medium: after a pending scan, Upload again started a new upload and left another pending file; now the dialog keeps the pending file for the same chosen file and only completes it again (`resume`). Low: the download link was followed without checking it; now only an http(s) link is opened. Both fixed RED first.
+
+## IMP-126 as built: exit screens and the employee's separation tab (2026-12-15)
+
+- **Exits & settlement** (`/hr/exits`, `apps/web/features/exits/`): the design's header card, with a KPI strip built from the API's KPIs. It has a table and card view (remembered as `acube.view.x`), "Search people", Filter with chips (Type, Status; is or is not), the In progress / Completed / All segment and "Showing n of N". Each exit has a record sheet with previous/next and Alt+↑/↓ (Exits.dc.html L1114-1649). The nav item "Exits & settlement" sits under People after Onboarding, for `exits.manage`, `exits.clear.it` and `exits.clear.finance`. The page also admits `approvals.decide`, so a leaver's manager reaches it through the "Open in Exits & settlement" link on the inbox's Resignations tab. The menu item stays with the exit codes, because otherwise it would show to every manager. `?exit=` opens an exit's sheet.
+- **Deviations from the design (IMP-074 rule; recorded):**
+  - KPIs: "Leaving this month" and the attrition rate give way to the API's counts. Attrition becomes "Exited (12 months)" ("Last working day in the past 12 months"), because there is no agreed headcount base (IMP-124). "F&F pending approval" becomes "Settling".
+  - Table: the API's list has neither fit-to-rehire nor settlement status, so the Rehire and F&F columns and filters give way to a Status column and filter. The rehire choice lives in the sheet's Exit interview tab.
+  - Toolbar: no Sort, Group or paging, as in the help desk tables, and the API's `board` is unused.
+  - Names are plain text, because clearers and managers may not open employee records.
+- **Record sheet:**
+  - Tabs: Clearance and Exit interview (the interview only for exit managers; the API returns it to them only), plus a project addition, Details, holding the terms: reason, message, notice owed, asked/proposed/final days, shortfall, waiver, consent, buyout, who accepted and confirmed.
+  - Actions follow the API's `canConfirm`/`canCancel`/`canChange` (IMP-124): "Confirm terms" (or "Change terms" once confirmed) with type, final LWD, days waived and the waiver reason (required when days are waived), showing "Notice owed: n days, to … by notice."; "Cancel exit" with a required reason.
+  - Clearance: each team clears, flags (a required note) or undoes its own item, in parallel. The design's fixed order and "Mark next team cleared" are relaxed, because the teams work in parallel (IMP-124). The context line reads "Still with them: n devices, n loans or advances, n claims".
+  - The interview has a date (from the resignation to today), HR notes and Fit to rehire (Yes / No / Review / Not decided).
+  - The design's settlement actions ("Send for approval", "Approve F&F", "Relieving letter") wait for IMP-125's screens (below).
+- **HR's start form** ("Initiate separation", the kit's right-hand drawer, "Recorded in the audit log"):
+  - It opens from "Record separation" on the page; the design only showed a toast pointing to the profile (L2346).
+  - It also opens from the HR employee record's new Separation tab (shown with `exits.manage`), with the person fixed. That tab shows the person's exit in progress (found in `GET /hr/exits`, which has no read by employee), with a link to its sheet.
+  - Fields: Employee (active or on probation only), a separation type segment (all seven types, preset Resignation), Last working day (final; −90 to +365 days), a free-text Reason and Notes. There is no buyout or waiver here; the waiver is set through Confirm.
+- **My profile › Separation** (`/me/profile/separation`, a new section tab):
+  - The status card ("No separation in progress" with the design's words, or the case's state), "How separation works" / "Separation progress" with the design's six step labels, the terms and the clearance.
+  - "Submit resignation" is the design's centred dialog: Proposed last working day, the design's reasons (preset Career growth), a message to the manager, and "Request notice period buyout". It adds a "Recover any notice shortfall from my final settlement" consent switch when the settings recover it.
+  - "Withdraw resignation" shows only while the case is submitted (IMP-124). After that, HR cancels.
+  - Deviations: the terms come from the company's exit settings (BR-EXT-001, provisional, with their source shown) instead of the design's fixed 60 days, buyout and leave rules; the handbook link, "Assets to return" and "Leave during notice" are dropped. No notifications are sent yet (KL-108), so the words say who acts next instead of "have been notified".
+- **Approvals inbox:**
+  - A Resignations tab (`exit.resignation`): "Resignation · last working day asked …", the notice owed and the reason, from `GET /hr/exits/{id}`.
+  - Accept opens "Accept resignation", where the manager may "Propose another last working day (optional)". There is no Reject (a resignation can't be rejected, 422). `decide` takes the optional `lastWorkingDay`.
+  - If the exit can't be read, Accept is disabled with a note (Codex Medium).
+  - The design has no acceptance step anywhere (recorded).
+- **Exit settings** (`/hr/exits/settings`, linked from the page header; no menu item; a project addition, since the design has no settings page): notice days on probation and confirmed (0-365), and the types a shortfall is recovered on. Saved with If-Match. Only exit managers whose grant covers every branch get the form (`lib/grant-scope.ts`; Codex Medium); others see the values read-only.
+- **My profile header:** it gained `min-w-0`. With five tabs, its tab row's min-content widened the page's grid track on a phone; now the row scrolls sideways (found by the mobile e2e).
+- **Full & final tab: not built.** At the end, `git log --oneline -15` showed only `cb555cb feat(settlement): full-and-final settlement calculation` (IMP-125a, the calculation package). The settlement run's contract (`openapi/src/paths/settlements.yaml`, migration 00058) and the regenerated client were still uncommitted work of IMP-125, so the sheet has no Full & final tab, and payroll's runs list has no "Settlement" kind yet. Both follow IMP-125's commit.
+- **Mock e2e** (`e2e/exits-pages.spec.ts`; mock data: every status, each clearance state, the longest name, a row without branch or designation, a manager, an IT clearer and an employee on notice): HR's page, cards, sheet and start form; a linked sheet; the IT clearer's narrower view; the employee's tab and the resignation form's checks; the settings; and no access for an employee. Six sizes and themes, with axe. Axe found the clearance buttons' visible text missing from their names; the team now shows in the visible text ("Mark HR cleared").
+- **Real-API journey** (`e2e/real-api/exits.spec.ts`, from `apitest.seedBrowserExits`): Leela L resigns, Devi accepts in the inbox, Hema HR confirms, Ravi IT clears, Pooja Payroll flags then clears, and Leela sees her clearance. Written, not run and not committed yet; it runs with the held real-API journeys.
+- **Codex review (read-only):** two Mediums, both fixed RED first:
+  - The settings form was offered to branch-scoped exit managers, whose save the API refuses.
+  - The inbox offered Accept on a resignation whose details failed to load.
+  - No Critical, High or Low findings.

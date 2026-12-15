@@ -50,7 +50,8 @@ export type IconName =
   | "ListTodo"
   | "LifeBuoy"
   | "Inbox"
-  | "SlidersHorizontal";
+  | "SlidersHorizontal"
+  | "LogOut";
 
 export interface MenuItem {
   id: string;
@@ -258,6 +259,17 @@ export const MENU: MenuSection[] = [
         href: "/hr/onboarding",
         icon: "UserPlus",
         anyOf: ["onboarding.manage", "onboarding.it", "onboarding.view"],
+      },
+      {
+        // Exits and settlement (Exits.dc.html, hr nav L1816, "logout"; IMP-126). IT and finance
+        // clearers work their team's item on the same page (IMP-124). A leaver's manager clears
+        // the manager item there too, through the link on the inbox's Resignations tab; the menu
+        // item would show to every manager, so it stays with the exit codes (recorded).
+        id: "hr-exits",
+        label: "Exits & settlement",
+        href: "/hr/exits",
+        icon: "LogOut",
+        anyOf: ["exits.manage", "exits.clear.it", "exits.clear.finance"],
       },
       {
         id: "leave-policy",
@@ -476,6 +488,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/announcements",
   "/hr/announcements",
   "/hr/onboarding",
+  "/hr/exits",
   "/onboarding",
   "/helpdesk",
   "/helpdesk/queue",

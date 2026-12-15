@@ -583,7 +583,7 @@ function AddEmployeeDialog({ api, choices, onClose, onDone }: { api: ApiClient; 
 
 // ---- 01-02 A person's profile ----
 
-type Tab = "overview" | "employment" | "bank" | "leave" | "attendance" | "documents";
+type Tab = "overview" | "employment" | "bank" | "leave" | "attendance" | "documents" | "separation";
 
 export function EmployeeProfile({
   api,
@@ -595,6 +595,7 @@ export function EmployeeProfile({
   leave,
   attendance,
   documents,
+  separation,
 }: {
   api: ApiClient;
   employeeId: string;
@@ -608,6 +609,8 @@ export function EmployeeProfile({
   attendance?: (person: { id: string; name: string }) => ReactNode;
   /** The Documents tab's content (IMP-120), for those who may see the person's documents. */
   documents?: (person: { id: string; name: string }) => ReactNode;
+  /** The Separation tab's content (IMP-126), for exit managers. */
+  separation?: (person: { id: string; name: string }) => ReactNode;
 }) {
   const [state, reloadRecord] = useLoad(() => getEmployee(api, employeeId), [api, employeeId]);
   const [tab, setTab] = useState<Tab>("overview");
@@ -623,6 +626,7 @@ export function EmployeeProfile({
     ...(leave ? [{ id: "leave" as const, label: "Leave" }] : []),
     ...(attendance ? [{ id: "attendance" as const, label: "Attendance" }] : []),
     ...(documents ? [{ id: "documents" as const, label: "Documents" }] : []),
+    ...(separation ? [{ id: "separation" as const, label: "Separation" }] : []),
   ];
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
   // Reading the record again drops the copy an edit answered with, so the server's current
@@ -767,6 +771,8 @@ export function EmployeeProfile({
           attendance({ id: x.id, name: x.displayName })
         ) : tab === "documents" && documents ? (
           documents({ id: x.id, name: x.displayName })
+        ) : tab === "separation" && separation ? (
+          separation({ id: x.id, name: x.displayName })
         ) : tab === "bank" ? (
           <div className="grid min-w-0 gap-4">
             <BankAccounts

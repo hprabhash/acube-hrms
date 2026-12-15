@@ -49,6 +49,7 @@ import {
   LifeBuoy,
   Inbox,
   SlidersHorizontal,
+  LogOut,
   Compass,
   type LucideIcon,
 } from "lucide-react";
@@ -97,6 +98,7 @@ const ICONS: Record<IconName, LucideIcon> = {
   LifeBuoy,
   Inbox,
   SlidersHorizontal,
+  LogOut,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {

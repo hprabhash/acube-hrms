@@ -1481,3 +1481,24 @@ RED first: `upload.test.ts` and `documents.test.tsx` failed with no module; the 
 | Build | `pnpm build` | compiled; `/me/profile/documents` listed |
 | Mock e2e + axe | `E2E_SKIP_BUILD=1 E2E_PORT=3157 MOCK_API_PORT=3257 npx playwright test e2e/employees-pages.spec.ts -g documents --workers=1` | 6 passed (desktop, tablet, mobile; light and dark); evidence in `evidence/documents/` |
 | Real API | `e2e/real-api/documents.spec.ts` | not run yet: waits for the seed grant (see IMP-120 as built) |
+
+## IMP-126: exit screens and the employee's separation tab (2026-12-15)
+
+RED first:
+- `exits-logic.test.ts` was written first and turned GREEN with `exits-logic.ts`.
+- `hr-exits.test.tsx`, `my-separation.test.tsx`, `exit-settings.test.tsx` and `employee-separation.test.tsx` failed with no module.
+- The navigation test (hr-exits) and the inbox's resignation test failed before their changes.
+- The two Codex tests (`lib/grant-scope.test.ts` with no module, and the inbox's unloaded-resignation test) failed before their fixes.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit | `npx vitest run features/exits features/shell/navigation.test.ts features/leave/leave.test.tsx` (apps/web) | 7 files, 71 passed |
+| Unit | `npx vitest run` (apps/web, before the Codex fixes) | 90 files, 931 passed |
+| Unit | `npx vitest run lib/grant-scope.test.ts features/leave/leave.test.tsx features/exits` (after) | 7 files, 59 passed |
+| Types | `npx tsc --noEmit -p .` | clean (before and after the Codex fixes) |
+| Lint | `npm run lint` | clean (before and after) |
+| Build | `pnpm build` | compiled (after the Codex fixes too) |
+| Mock e2e + axe | `E2E_SKIP_BUILD=1 E2E_PORT=3157 MOCK_API_PORT=3257 npx playwright test e2e/exits-pages.spec.ts --workers=1` | 42 passed (7 tests at desktop, tablet and mobile, light and dark), after the Codex fixes; evidence in `evidence/exits/` |
+| Mock e2e (shared parts) | same, `e2e/employees-pages.spec.ts e2e/leave-pages.spec.ts` | 66 passed |
+| Real API | `e2e/real-api/exits.spec.ts` | not run: held with the real-API journeys |
+| Review | `codex exec -s read-only` | 2 Medium, fixed RED first; no Critical, High or Low |

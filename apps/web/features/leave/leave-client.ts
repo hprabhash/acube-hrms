@@ -74,11 +74,12 @@ export const adjust = (api: ApiClient, employeeId: string, body: Schemas["LeaveA
 // ---- Approvals ----
 export const inbox = async (api: ApiClient, cursor?: string) =>
   page<ApprovalRequest>(await call(() => api.GET("/approvals/inbox", { params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } } })));
-export const decide = (api: ApiClient, requestId: string, stepId: string, decision: "approve" | "reject", comment?: string) =>
+/** `lastWorkingDay` is for a resignation's manager step only (exit.resignation; IMP-124). */
+export const decide = (api: ApiClient, requestId: string, stepId: string, decision: "approve" | "reject", comment?: string, lastWorkingDay?: string) =>
   call<ApprovalRequest>(() =>
     api.POST("/approvals/requests/{requestId}/steps/{stepId}/decision", {
       params: { path: { requestId, stepId } },
-      body: { decision, ...(comment ? { comment } : {}) },
+      body: { decision, ...(comment ? { comment } : {}), ...(lastWorkingDay ? { lastWorkingDay } : {}) },
     }),
   );
 

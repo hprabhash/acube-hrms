@@ -1,15 +1,17 @@
 // The My profile frame (01-11-c1): title, the person and company, and the section tabs
-// shared by Overview, Bank & IDs, Documents and Security.
+// shared by Overview, Bank & IDs, Documents, Separation (IMP-126) and Security. `min-w-0` keeps the
+// tab row from widening the page on a phone: it scrolls sideways instead.
 const SECTIONS = [
   { id: "overview", label: "Overview", href: "/me/profile" },
   { id: "bank", label: "Bank & IDs", href: "/me/profile/bank" },
   { id: "documents", label: "Documents", href: "/me/profile/documents" },
+  { id: "separation", label: "Separation", href: "/me/profile/separation" },
   { id: "security", label: "Security", href: "/me/profile/security" },
 ] as const;
 
 export function MyProfileHeader({ current, name, company }: { current: (typeof SECTIONS)[number]["id"]; name: string; company: string }) {
   return (
-    <header className="rounded-xl border border-ac-border bg-ac-card">
+    <header className="min-w-0 rounded-xl border border-ac-border bg-ac-card">
       <div className="grid gap-1 px-5 pt-5 pb-4">
         <h1 className="text-[22px] leading-7 font-bold break-words text-ac-fg">My profile</h1>
         <p className="text-[13px] break-words text-ac-muted">

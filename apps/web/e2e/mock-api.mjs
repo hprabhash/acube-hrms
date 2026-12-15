@@ -67,6 +67,18 @@ export const SESSIONS = {
     employee: { id: "01937000-0000-7000-8000-0000000d0120", employeeCode: "ATS-000120", displayName: "Irfan Qureshi" },
     permissions: ["helpdesk.it.handle", "helpdesk.facilities.handle", "organization.settings.manage"].map(grant),
   },
+  // HR who runs exits (IMP-126), with an employee record of their own.
+  "e2e-exits": {
+    ...base("Priya Venkatesh", "priya@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
+    permissions: ["exits.manage", "employees.directory.view", "employees.records.view"].map(grant),
+  },
+  // The IT clearer (IMP-126): confirmed exits only, their own item to change.
+  "e2e-clearer": {
+    ...base("Ravi Shankar", "ravi@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0121", employeeCode: "ATS-000121", displayName: "Ravi Shankar" },
+    permissions: ["exits.clear.it"].map(grant),
+  },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
     twoStepEnabled: true,
@@ -2391,6 +2403,100 @@ const HD_LISTS = {
   ...Object.fromEntries(HD_QUEUE.map((t) => [`/api/v1/tickets/${t.id}`, hdDetail(t, "handler")])),
 };
 
+// ---- Exits & settlement (IMP-126): every status, each clearance state, the longest name, a row
+// without branch or designation; the exit manager sees everything, the IT clearer only confirmed
+// exits with their own item to change. The employee (Divya) is clearing; the joiner has none.
+const exPerson = (n, displayName) => ({ id: `01937000-0000-7000-8000-0000000f0${n}`, employeeCode: `ATS-000${n}`, displayName });
+const EX_LONG = "Venkatanarasimharajuvaripeta Subramaniam Ramachandran Iyengar";
+const exRow = (n, name, over) => ({
+  id: `01937000-0000-7000-8000-0000000f1${n}`,
+  employee: exPerson(n, name),
+  branch: { id: "01937000-0000-7000-8000-0000000b0001", name: "Chennai HQ" },
+  designation: { id: "01937000-0000-7000-8000-0000000c0001", name: "QA Engineer" },
+  separationType: "resignation",
+  status: "clearing",
+  submittedOn: "2026-12-01",
+  requestedLastWorkingDay: "2027-01-15",
+  finalLastWorkingDay: "2027-01-29",
+  daysToLastWorkingDay: 45,
+  clearanceDone: 1,
+  clearanceTotal: 4,
+  ...over,
+});
+const EX_ROWS = [
+  exRow(201, "Kavya Iyer"),
+  exRow(202, "Rohan Das", { branch: { id: "01937000-0000-7000-8000-0000000b0002", name: "Bengaluru" }, designation: { id: "01937000-0000-7000-8000-0000000c0002", name: "Software Engineer" }, status: "submitted", submittedOn: "2026-12-10", requestedLastWorkingDay: "2027-02-08", finalLastWorkingDay: null, daysToLastWorkingDay: 55, clearanceDone: 0, clearanceTotal: 0 }),
+  exRow(203, "Manoj Kumar", { separationType: "end_of_contract", status: "confirmed", finalLastWorkingDay: "2026-12-31", daysToLastWorkingDay: 16, clearanceDone: 0 }),
+  exRow(204, EX_LONG, { branch: null, designation: null, separationType: "absconding", status: "accepted", finalLastWorkingDay: null, requestedLastWorkingDay: "2027-01-04", daysToLastWorkingDay: 20, clearanceDone: 0, clearanceTotal: 0 }),
+  exRow(205, "Aarav Sharma", { separationType: "termination", status: "clearing", submittedOn: "2026-11-20", finalLastWorkingDay: "2026-12-15", daysToLastWorkingDay: 0, clearanceDone: 3 }),
+  exRow(206, "Zoë D'Souza-Fernandes", { separationType: "medical", status: "settling", submittedOn: "2026-10-01", finalLastWorkingDay: "2026-12-05", daysToLastWorkingDay: -10, clearanceDone: 4 }),
+  exRow(207, "Lalitha S", { separationType: "retirement", status: "settled", submittedOn: "2026-09-01", requestedLastWorkingDay: "2026-10-31", finalLastWorkingDay: "2026-10-31", daysToLastWorkingDay: -45, clearanceDone: 4 }),
+  exRow(208, "Om", { separationType: "end_of_contract", status: "closed", submittedOn: "2026-06-01", requestedLastWorkingDay: "2026-06-30", finalLastWorkingDay: "2026-06-30", daysToLastWorkingDay: -168, clearanceDone: 4 }),
+];
+const exItem = (team, state, over = {}) => ({ team, state, note: null, updatedBy: state === "pending" ? null : "Ravi Shankar", updatedAt: state === "pending" ? null : "2026-12-14T05:00:00Z", canChange: false, ...over });
+const exClearance = (r, clearer) => {
+  if (!r.clearanceTotal) return [];
+  const states = r.clearanceDone >= 4 ? ["cleared", "cleared", "cleared", "cleared"] : r.clearanceDone === 3 ? ["cleared", "cleared", "cleared", "pending"] : r.clearanceDone === 1 ? ["cleared", "flagged", "pending", "pending"] : ["pending", "pending", "pending", "pending"];
+  return ["it", "finance", "manager", "hr"].map((team, i) =>
+    exItem(team, states[i], {
+      ...(states[i] === "flagged" ? { note: "Salary advance of ₹30,000 still open; recover it in the settlement before the relieving letter goes out", updatedBy: "Pooja Ramesh" } : {}),
+      canChange: clearer ? team === "it" : team === "hr" && ["confirmed", "clearing"].includes(r.status),
+    }),
+  );
+};
+const exDetail = (r, clearer) => ({
+  ...r,
+  department: { id: "01937000-0000-7000-8000-0000000a0001", name: "Engineering" },
+  manager: exPerson(101, "Karthik Raman"),
+  reason: clearer ? null : r.separationType === "resignation" ? "Career growth" : "Contract term ended",
+  note: clearer ? null : "Thank you for the last three years. I would be glad to help with the handover of the regression suite.",
+  noticeDays: 60,
+  policyLastWorkingDay: "2027-01-30",
+  managerLastWorkingDay: r.status === "submitted" ? null : r.finalLastWorkingDay,
+  shortfallDays: clearer ? null : 1,
+  waivedDays: clearer ? null : 0,
+  waiverReason: null,
+  recoveryConsent: clearer ? null : true,
+  buyoutRequested: clearer ? null : false,
+  approvalRequestId: null,
+  acceptedBy: r.status === "submitted" ? null : { id: "u-karthik", displayName: "Karthik Raman" },
+  acceptedAt: r.status === "submitted" ? null : "2026-12-02T05:00:00Z",
+  confirmedBy: ["submitted", "accepted"].includes(r.status) ? null : { id: "u-priya", displayName: "Priya Venkatesh" },
+  confirmedAt: ["submitted", "accepted"].includes(r.status) ? null : "2026-12-03T05:00:00Z",
+  withdrawnAt: null,
+  cancelledBy: null,
+  cancelledAt: null,
+  cancelReason: null,
+  clearance: exClearance(r, clearer),
+  interview: clearer ? null : r.status === "settled" ? { interviewOn: "2026-10-28", notes: "Leaving to care for family; would return.", rehire: "yes", updatedBy: "Priya Venkatesh", updatedAt: "2026-10-28T09:00:00Z" } : null,
+  context: { assetsHeld: 1, loansOpen: 1, claimsOpen: 0 },
+  canConfirm: !clearer && ["submitted", "accepted", "confirmed", "clearing"].includes(r.status) && r.status !== "submitted",
+  canCancel: !clearer && ["submitted", "accepted", "confirmed", "clearing"].includes(r.status),
+  createdAt: "2026-12-01T05:00:00Z",
+  updatedAt: "2026-12-14T05:00:00Z",
+  version: '"4"',
+});
+const EX_CLEARER_ROWS = EX_ROWS.filter((r) => ["confirmed", "clearing", "settling", "settled", "closed"].includes(r.status));
+const exOverview = (rows) => ({ today: "2026-12-15", kpis: { inProgress: 5, leavingThisMonth: 2, settling: 1, exitedLast12Months: 3 }, data: rows, board: [] });
+const EX_TERMS = { tier: "confirmed", noticeDays: 60, policyLastWorkingDay: "2027-02-13", shortfallRecovered: true, source: "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)" };
+const EX_MINE = {
+  exit: exDetail(exRow(102, "Divya Natarajan", { id: "01937000-0000-7000-8000-0000000f1102" }), false),
+  terms: EX_TERMS,
+};
+const EX_SETTINGS = { noticeDaysProbation: 30, noticeDaysConfirmed: 60, noticeRecoveryTypes: ["resignation"], isDefault: true, source: EX_TERMS.source, version: '"0"' };
+/** The exits answer for a path and a session, or undefined when the path is not an exits one. */
+function exitsAnswer(path, token) {
+  const clearer = token === "e2e-clearer";
+  const sees = token === "e2e-exits" || clearer;
+  if (path === "/api/v1/me/exit") return [200, token === "e2e-employee" ? EX_MINE : { exit: null, terms: EX_TERMS }];
+  if (path === "/api/v1/hr/exits/settings") return token === "e2e-exits" ? [200, EX_SETTINGS] : [403, "forbidden"];
+  if (path === "/api/v1/hr/exits") return sees ? [200, exOverview(clearer ? EX_CLEARER_ROWS : EX_ROWS)] : [403, "forbidden"];
+  const m = /^\/api\/v1\/hr\/exits\/([^/]+)$/.exec(path);
+  if (!m) return undefined;
+  const r = (clearer ? EX_CLEARER_ROWS : sees ? EX_ROWS : []).find((x) => x.id === m[1]);
+  return r ? [200, exDetail(r, clearer)] : [404, "not_found"];
+}
+
 const problem = (res, status, code) => {
   res.writeHead(status, { "content-type": "application/problem+json" });
   res.end(JSON.stringify({ type: "about:blank", title: code, status, code }));
@@ -2429,6 +2535,7 @@ createServer((req, res) => {
     Object.hasOwn(ONB_LISTS, path) ||
     Object.hasOwn(HD_LISTS, path) ||
     mine ||
+    exitsAnswer(path, "") !== undefined ||
     !!tsm;
   if (req.method !== "GET" || !known) return problem(res, 404, "not_found");
   const token = /(?:^|;\s*)__Host-acube_session=([^;]+)/.exec(
@@ -2437,6 +2544,12 @@ createServer((req, res) => {
   const session = token && SESSIONS[token];
   if (!session) return problem(res, 401, "unauthenticated");
   if (mine && token !== "e2e-joiner") return problem(res, 404, "not_found");
+  const ex = exitsAnswer(path, token);
+  if (ex) {
+    if (ex[0] !== 200) return problem(res, ex[0], ex[1]);
+    res.writeHead(200, { "content-type": "application/json", etag: ex[1].version ?? '"1"' });
+    return res.end(JSON.stringify(ex[1]));
+  }
   res.writeHead(200, { "content-type": "application/json", etag: '"1"' });
   // A dated report answers for the day asked (the screen shows only the chosen day's report).
   const asOf = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("asOf");

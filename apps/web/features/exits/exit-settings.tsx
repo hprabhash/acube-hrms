@@ -1,0 +1,324 @@
+"use client";
+// Exit settings (BR-EXT-001; IMP-124 point 6, IMP-126 point 3): the notice owed by tier and the
+// separation types a notice shortfall is recovered on. The design draws no settings page; this is
+// a project addition, in the help desk settings' pattern, so a company can change the provisional
+// defaults, shown with their source until it does. Exit managers with every branch save them with
+// the version as If-Match; exits already submitted keep their notice (the API's rule).
+import { useId, useRef, useState, type FormEvent } from "react";
+import type { ApiClient } from "@acube/api-client";
+import { useFirstErrorFocus } from "@/components/app/first-error-focus";
+import {
+  cardClass,
+  ErrorState,
+  inputClass,
+  LoadingRows,
+  PageHeader,
+  primaryClass,
+} from "@/components/app/kit";
+import { goToSignIn, useLoad } from "@/components/app/use-load";
+import { failMessage, type Fail } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import {
+  FlashMessage,
+  Problem,
+  type Flash,
+} from "@/features/announcements/announcement-parts";
+import {
+  getExitSettings,
+  saveExitSettings,
+  type ExitSettings,
+  type SeparationType,
+} from "./exits-client";
+import {
+  settingsErrors,
+  TYPE_WORDS,
+  TYPES,
+  type SettingsDraft,
+} from "./exits-logic";
+
+const DESCRIPTION =
+  "The notice an employee owes when they resign, by tier, and the separation types a notice shortfall is recovered on. Exits already submitted keep their notice.";
+
+function refusal(f: Fail): string {
+  if (f.kind === "stale")
+    return "Someone else changed these settings. Refresh the page and try again.";
+  if (f.kind === "forbidden")
+    return "Only an exit manager with access to every branch can change these settings.";
+  return failMessage(f);
+}
+
+export function ExitSettingsView({
+  api,
+  manages,
+}: {
+  api: ApiClient;
+  manages: boolean;
+}) {
+  const [state, reload] = useLoad(() => getExitSettings(api), [api]);
+  const [saved, setSaved] = useState<{
+    of: unknown;
+    data: ExitSettings;
+  } | null>(null);
+  const s =
+    saved && saved.of === state
+      ? saved.data
+      : state.kind === "ok"
+        ? state.data
+        : null;
+
+  let body;
+  if (!s) {
+    body =
+      state.kind === "loading" ? (
+        <LoadingRows rows={3} label="Loading the settings" />
+      ) : (
+        <ErrorState
+          message={`The settings could not be loaded. ${failMessage(state as Fail)}`}
+          onRetry={reload}
+        />
+      );
+  } else {
+    body = (
+      <>
+        <p
+          role="note"
+          className="rounded-[10px] bg-ac-info-soft px-3.5 py-3 text-[13px] text-ac-fg-2"
+        >
+          <b className="font-semibold text-ac-fg">Source: </b>
+          <span>{s.source}</span>
+          {s.isDefault && (
+            <span>
+              {
+                ". These are provisional defaults until the owner approves them."
+              }
+            </span>
+          )}
+        </p>
+        {manages ? (
+          <SettingsForm
+            api={api}
+            settings={s}
+            onSaved={(d) => setSaved({ of: state, data: d })}
+          />
+        ) : (
+          <ReadOnly settings={s} />
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-5">
+      <PageHeader title="Exit settings" description={DESCRIPTION} />
+      {body}
+    </div>
+  );
+}
+
+function ReadOnly({ settings: s }: { settings: ExitSettings }) {
+  const id = useId();
+  const rows: [string, string][] = [
+    ["On probation", `${s.noticeDaysProbation} days`],
+    ["Confirmed", `${s.noticeDaysConfirmed} days`],
+    [
+      "Shortfall recovered on",
+      s.noticeRecoveryTypes.map((t) => TYPE_WORDS[t]).join(", ") || "No type",
+    ],
+  ];
+  return (
+    <section
+      aria-labelledby={id}
+      className={cn(cardClass, "grid gap-2 px-5 py-4 shadow-xs")}
+    >
+      <h2 id={id} className="text-[15px] font-semibold text-ac-fg">
+        Notice
+      </h2>
+      <dl className="grid text-[13px]">
+        {rows.map(([k, v]) => (
+          <div
+            key={k}
+            className="grid grid-cols-[180px_minmax(0,1fr)] gap-3 border-t border-ac-border py-2 first:border-t-0"
+          >
+            <dt className="text-ac-muted">{k}</dt>
+            <dd className="text-ac-fg">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-[12px] text-ac-muted">
+        Only exit managers with access to every branch can change them.
+      </p>
+    </section>
+  );
+}
+
+function SettingsForm({
+  api,
+  settings,
+  onSaved,
+}: {
+  api: ApiClient;
+  settings: ExitSettings;
+  onSaved: (d: ExitSettings) => void;
+}) {
+  const [v, setV] = useState<SettingsDraft>({
+    probation: String(settings.noticeDaysProbation),
+    confirmed: String(settings.noticeDaysConfirmed),
+  });
+  const [types, setTypes] = useState<SeparationType[]>(
+    [...settings.noticeRecoveryTypes],
+  );
+  const [tried, setTried] = useState(false);
+  const [server, setServer] = useState<
+    Partial<Record<keyof SettingsDraft, string>>
+  >({});
+  const [busy, setBusy] = useState(false);
+  const [flash, setFlash] = useState<Flash>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const focusFirstError = useFirstErrorFocus(formRef);
+  const base = useId();
+  const errors = settingsErrors(v);
+  const shown = { ...(tried ? errors : {}), ...server };
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setTried(true);
+    setServer({});
+    setFlash(null);
+    setProblem(null);
+    if (Object.keys(errors).length) return focusFirstError();
+    setBusy(true);
+    const r = await saveExitSettings(api, settings.version, {
+      noticeDaysProbation: Number(v.probation.trim()),
+      noticeDaysConfirmed: Number(v.confirmed.trim()),
+      noticeRecoveryTypes: TYPES.filter((t) => types.includes(t)),
+    });
+    setBusy(false);
+    if (r.kind === "ok") {
+      setFlash({
+        title: "Exit settings saved",
+        detail: "They apply to resignations from now on.",
+      });
+      return onSaved(r.data);
+    }
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "invalid") {
+      const placed: Partial<Record<keyof SettingsDraft, string>> = {};
+      if (r.fields.noticeDaysProbation)
+        placed.probation = "Enter whole days from 0 to 365.";
+      if (r.fields.noticeDaysConfirmed)
+        placed.confirmed = "Enter whole days from 0 to 365.";
+      if (Object.keys(placed).length) {
+        setServer(placed);
+        return focusFirstError();
+      }
+    }
+    setProblem(refusal(r));
+  }
+
+  const input = (k: keyof SettingsDraft, label: string) => {
+    const id = `${base}-${k}`;
+    return (
+      <div className="grid content-start gap-1.5">
+        <label htmlFor={id} className="text-[13px] font-semibold text-ac-fg">
+          {label}
+        </label>
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={365}
+          step={1}
+          value={v[k]}
+          onChange={(e) => {
+            setV((x) => ({ ...x, [k]: e.target.value }));
+            setServer({});
+          }}
+          aria-invalid={shown[k] ? true : undefined}
+          aria-describedby={[`${id}-h`, shown[k] ? `${id}-e` : ""]
+            .filter(Boolean)
+            .join(" ")}
+          className={cn(inputClass, "h-[38px] bg-ac-surface-2 tabular-nums")}
+        />
+        <p id={`${id}-h`} className="text-[12px] text-ac-muted">
+          days of notice
+        </p>
+        {shown[k] && (
+          <p id={`${id}-e`} role="alert" className="text-[12px] text-ac-error">
+            {shown[k]}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <form ref={formRef} noValidate onSubmit={submit} className="grid gap-5">
+      {flash && <FlashMessage flash={flash} />}
+      {problem && <Problem>{problem}</Problem>}
+      <section
+        aria-labelledby={`${base}-n`}
+        className={cn(cardClass, "grid gap-4 px-5 py-4 shadow-xs")}
+      >
+        <div>
+          <h2 id={`${base}-n`} className="text-[15px] font-semibold text-ac-fg">
+            Notice owed on resigning
+          </h2>
+          <p className="mt-0.5 text-[12.5px] text-ac-muted">
+            Calendar days from the day the resignation is submitted, by the
+            employee&apos;s tier.
+          </p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {input("probation", "On probation")}
+          {input("confirmed", "Confirmed")}
+        </div>
+      </section>
+      <section
+        aria-labelledby={`${base}-r`}
+        className={cn(cardClass, "grid gap-3 px-5 py-4 shadow-xs")}
+      >
+        <h2 id={`${base}-r`} className="text-[15px] font-semibold text-ac-fg">
+          Notice shortfall
+        </h2>
+        <fieldset className="grid gap-2">
+          <legend className="mb-1 text-[12.5px] text-ac-muted">
+            Recover a notice shortfall on
+          </legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {TYPES.map((t) => (
+              <label
+                key={t}
+                className="flex items-center gap-2 text-[13px] text-ac-fg"
+              >
+                <input
+                  type="checkbox"
+                  value={t}
+                  checked={types.includes(t)}
+                  onChange={(e) =>
+                    setTypes((xs) =>
+                      e.target.checked ? [...xs, t] : xs.filter((y) => y !== t),
+                    )
+                  }
+                  className="size-4 accent-ac-primary"
+                />
+                {TYPE_WORDS[t]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <p className="text-[12px] text-ac-muted">
+          Recovered from the final settlement only with the employee&apos;s
+          consent; otherwise shown as owed.
+        </p>
+      </section>
+      <div className="flex justify-end">
+        <button type="submit" className={primaryClass} disabled={busy}>
+          {busy ? "Saving…" : "Save settings"}
+        </button>
+      </div>
+    </form>
+  );
+}

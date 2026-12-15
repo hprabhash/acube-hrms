@@ -2,7 +2,9 @@
 // Approvals inbox (05-01; APR-001, APR-002, APR-006): requests with a step waiting for the
 // signed-in person: timesheet weeks (S12), leave requests (S10) and attendance corrections
 // (S9), one tab each; work from home arrives with its module. Approve inline; rejecting needs a reason. Nobody sees their
-// own requests here: the API never makes the requester an approver.
+// own requests here: the API never makes the requester an approver. Resignations (exit.resignation;
+// IMP-124, IMP-126) are accepted, never rejected, optionally with another last working day; the
+// employee withdraws instead. The design has no acceptance step anywhere (recorded).
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, CircleAlert, X } from "lucide-react";
@@ -26,6 +28,8 @@ import {
   shortDay,
   type Correction,
 } from "@/features/attendance/attendance-client";
+import { getExit, type Exit } from "@/features/exits/exits-client";
+import { dayWords } from "@/features/exits/exits-logic";
 import {
   dayLabel,
   hrs,
@@ -50,8 +54,9 @@ type Item = {
   leave: LeaveRequest | null;
   correction?: Correction | null;
   week?: TimesheetWeek | null;
+  exit?: Exit | null;
 };
-type Kind = "timesheet.week" | "leave.request" | "attendance.correction";
+type Kind = "timesheet.week" | "leave.request" | "attendance.correction" | "exit.resignation";
 const KINDS: { id: Kind; label: string; empty: string }[] = [
   {
     id: "leave.request",
@@ -70,6 +75,12 @@ const KINDS: { id: Kind; label: string; empty: string }[] = [
     label: "Attendance corrections",
     empty:
       "When someone you approve for asks to correct a day, it appears here.",
+  },
+  {
+    id: "exit.resignation",
+    label: "Resignations",
+    empty:
+      "When someone who reports to you resigns, it appears here for you to accept.",
   },
 ];
 
@@ -94,6 +105,10 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
           correction: c.kind === "ok" ? c.data : null,
         };
       }
+      if (a.requestType === "exit.resignation") {
+        const x = await getExit(api, a.subjectId);
+        return { approval: a, leave: null, exit: x.kind === "ok" ? x.data : null };
+      }
       if (a.requestType !== "leave.request")
         return { approval: a, leave: null };
       const l = await getRequest(api, a.subjectId);
@@ -115,6 +130,7 @@ export function ApprovalsInbox({
   const [message, setMessage] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Item | null>(null);
+  const [accepting, setAccepting] = useState<Item | null>(null);
   const [kind, setKind] = useState<Kind>("leave.request");
 
   async function approve(item: Item) {
@@ -213,6 +229,24 @@ export function ApprovalsInbox({
                   </p>
                   {item.week ? (
                     <WeekDetail week={item.week} />
+                  ) : item.exit ? (
+                    <>
+                      <p className="text-[13px] text-ac-fg">
+                        {`Resignation · last working day asked ${dayWords(item.exit.requestedLastWorkingDay)}`}
+                      </p>
+                      <p className="text-[12px] text-ac-muted">
+                        {`${item.exit.noticeDays} days' notice, to ${dayWords(item.exit.policyLastWorkingDay)} by notice`}
+                      </p>
+                      {item.exit.reason && (
+                        <p className="text-[12px] break-words text-ac-muted">
+                          {item.exit.reason}
+                        </p>
+                      )}
+                    </>
+                  ) : item.approval.requestType === "exit.resignation" ? (
+                    <p className="text-[13px] text-ac-muted">
+                      The resignation&apos;s details could not be loaded. Refresh the page to accept it.
+                    </p>
                   ) : item.correction ? (
                     <>
                       <p className="text-[13px] text-ac-fg">
@@ -245,6 +279,31 @@ export function ApprovalsInbox({
                   </p>
                 </div>
               </div>
+              {item.approval.requestType === "exit.resignation" ? (
+                <div className="flex flex-wrap gap-2 sm:justify-end">
+                  <a
+                    href={`/hr/exits?exit=${encodeURIComponent(item.approval.subjectId)}`}
+                    className={buttonClass}
+                  >
+                    Open in Exits &amp; settlement
+                  </a>
+                  <button
+                    type="button"
+                    className={primaryClass}
+                    // Never accepted unseen: the day asked for and the notice come from the exit.
+                    disabled={!item.exit}
+                    aria-label={`Accept ${who(item)}'s resignation`}
+                    onClick={() => {
+                      setMessage(null);
+                      setProblem(null);
+                      setAccepting(item);
+                    }}
+                  >
+                    <Check aria-hidden="true" className="size-4" />
+                    Accept
+                  </button>
+                </div>
+              ) : (
               <div className="flex flex-wrap gap-2 sm:justify-end">
                 <button
                   type="button"
@@ -273,9 +332,23 @@ export function ApprovalsInbox({
                   </Busy>
                 </button>
               </div>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {accepting && (
+        <AcceptDialog
+          api={api}
+          item={accepting}
+          onClose={() => setAccepting(null)}
+          onDone={(text, ok) => {
+            setAccepting(null);
+            if (ok) setMessage(text);
+            else setProblem(text);
+            reload();
+          }}
+        />
       )}
       {rejecting && (
         <RejectDialog
@@ -296,6 +369,7 @@ export function ApprovalsInbox({
 
 function who(item: Item): string {
   return (
+    item.exit?.employee.displayName ??
     item.leave?.employee.displayName ??
     item.correction?.employee.displayName ??
     item.week?.employee.displayName ??
@@ -321,6 +395,63 @@ function submitted(at: string, timeZone: string): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(at));
+}
+
+/**
+ * Accepting a resignation (exit.resignation; IMP-124): the manager may propose another last working
+ * day, from today to a year ahead; HR confirms the final one. The API answers 422 on the day.
+ */
+function AcceptDialog({
+  api,
+  item,
+  onClose,
+  onDone,
+}: {
+  api: ApiClient;
+  item: Item;
+  onClose: () => void;
+  onDone: (text: string, ok: boolean) => void;
+}) {
+  const [day, setDay] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  async function submit() {
+    const step = item.approval.steps.find((s) => s.status === "pending");
+    if (!step) return onClose();
+    setError(undefined);
+    setBusy(true);
+    const r = await decide(api, item.approval.id, step.id, "approve", undefined, day || undefined);
+    setBusy(false);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") return onDone(`Accepted ${who(item)}'s resignation.`, true);
+    if (r.kind === "invalid")
+      return setError("Pick a day from today to a year ahead.");
+    onDone(
+      r.kind === "conflict"
+        ? "This resignation was already accepted or withdrawn."
+        : failMessage(r),
+      false,
+    );
+  }
+  return (
+    <FormDialog
+      open
+      onOpenChange={(o) => !o && onClose()}
+      title="Accept resignation"
+      description={`Accept ${who(item)}'s resignation. HR then confirms the type and the final last working day.`}
+      submitLabel="Accept"
+      busy={busy}
+      onSubmit={() => void submit()}
+    >
+      <TextField
+        label="Propose another last working day (optional)"
+        type="date"
+        value={day}
+        error={error}
+        onChange={(e) => setDay(e.target.value)}
+      />
+    </FormDialog>
+  );
 }
 
 function RejectDialog({

@@ -33,6 +33,7 @@ export default async function EmployeePage({ params }: { params: Promise<{ emplo
             canViewAttendance={can("attendance.view", "attendance.manage")}
             canViewDocuments={can("employees.documents.view", "employees.documents.manage")}
             canManageDocuments={can("employees.documents.manage")}
+            canManageExits={can("exits.manage")}
             year={Number(businessDate(session.organization.timezone).slice(0, 4))}
             today={businessDate(session.organization.timezone)}
             timeZone={session.organization.timezone}
