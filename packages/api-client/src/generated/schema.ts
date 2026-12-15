@@ -2,6 +2,48 @@
 // Do not edit by hand: run `pnpm --filter @acube/api-client generate`.
 
 export type paths = {
+    readonly "/announcements": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My announcements
+         * @description The published posts addressed to the caller (everyone, their employee's branch or department), pinned first, then newest, each saying whether the caller has read it, and how many are unread. A user with no employee record sees the posts for everyone.
+         */
+        readonly get: operations["listAnnouncementFeed"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/announcements/{announcementId}/read": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Mark an announcement read
+         * @description Records that the caller has read a post in their feed (404 otherwise). Idempotent; the first read is kept.
+         */
+        readonly post: operations["markAnnouncementRead"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/approvals/inbox": {
         readonly parameters: {
             readonly query?: never;
@@ -1135,6 +1177,162 @@ export type paths = {
          * @description Makes the calendar visible to employees and notifies them. Publishing twice returns 409.
          */
         readonly post: operations["publishHolidayCalendar"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Announcements
+         * @description Every post but the archived ones, or those of one status (422 /status), pinned first, then newest, with read counts and audience sizes, and the key figures over all posts.
+         */
+        readonly get: operations["listAnnouncements"];
+        readonly put?: never;
+        /**
+         * Write an announcement
+         * @description A title of 1 to 120 characters (422 /title) and a plain-text body of 1 to 5000 (422 /body); an audience of everyone or an active branch or department of the company (422 /audience/kind, /audience/id); published now, scheduled for a time in the future and at most a year ahead (422 /when, /publishAt), or saved as a draft.
+         */
+        readonly post: operations["createAnnouncement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements/{announcementId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        /**
+         * Edit an announcement
+         * @description A draft or a post not yet out; a published or archived post cannot change (409 not_editable). The same rules as writing one. If-Match is the post's version.
+         */
+        readonly put: operations["updateAnnouncement"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements/{announcementId}/archive": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Archive an announcement
+         * @description Hides the post from everyone (409 archived if it already is); restore brings it back.
+         */
+        readonly post: operations["archiveAnnouncement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements/{announcementId}/pin": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Pin an announcement
+         * @description Pinned posts come first in everyone's feed. Not an archived post (409 archived).
+         */
+        readonly post: operations["pinAnnouncement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements/{announcementId}/publish": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Publish now
+         * @description A draft or a post not yet out goes out now (409 not_publishable otherwise).
+         */
+        readonly post: operations["publishAnnouncement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements/{announcementId}/restore": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Restore an archived announcement
+         * @description Returns an archived post to the state it was archived from (the design's Undo); 409 not_archived otherwise.
+         */
+        readonly post: operations["restoreAnnouncement"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/announcements/{announcementId}/unpin": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Unpin an announcement
+         * @description Not an archived post (409 archived).
+         */
+        readonly post: operations["unpinAnnouncement"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4122,6 +4320,92 @@ export type components = {
         };
         /** @enum {string} */
         readonly ActiveStatus: "active" | "inactive";
+        /** @description A post as HR manages it. */
+        readonly Announcement: {
+            /** Format: date-time */
+            readonly archivedAt: string | null;
+            readonly audience: components["schemas"]["AnnouncementAudience"];
+            /** @description The active users it is addressed to now. */
+            readonly audienceSize: number | null;
+            readonly body: string;
+            readonly emailRequested: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            readonly pinned: boolean;
+            /**
+             * Format: date-time
+             * @description When a scheduled post goes out.
+             */
+            readonly publishAt: string | null;
+            /** Format: date-time */
+            readonly publishedAt: string | null;
+            /** @description How many people have read it. */
+            readonly reads: number;
+            readonly status: components["schemas"]["AnnouncementStatus"];
+            readonly title: string;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly AnnouncementAudience: {
+            /**
+             * Format: uuid
+             * @description The branch or department; null for everyone.
+             */
+            readonly id: string | null;
+            readonly kind: components["schemas"]["AudienceKind"];
+            /** @description The branch's or department's name; null for everyone. */
+            readonly name: string | null;
+        };
+        readonly AnnouncementAudienceInput: {
+            /**
+             * Format: uuid
+             * @description An active branch or department of the company; required unless kind is all.
+             */
+            readonly id?: string;
+            readonly kind: components["schemas"]["AudienceKind"];
+        };
+        readonly AnnouncementFeed: {
+            readonly data: readonly components["schemas"]["FeedAnnouncement"][];
+            readonly unread: number;
+        };
+        readonly AnnouncementInput: {
+            readonly audience: components["schemas"]["AnnouncementAudienceInput"];
+            /** @description Plain text. */
+            readonly body: string;
+            /** @description Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108). */
+            readonly emailRequested: boolean;
+            readonly pinned: boolean;
+            /**
+             * Format: date-time
+             * @description For when = schedule; in the future and at most a year ahead. Ignored otherwise.
+             */
+            readonly publishAt?: string | null;
+            readonly title: string;
+            readonly when: components["schemas"]["AnnouncementWhen"];
+        };
+        readonly Announcements: {
+            readonly data: readonly components["schemas"]["Announcement"][];
+            readonly kpis: {
+                readonly drafts: number;
+                /** @description Posts published in the last 30 days and not archived. */
+                readonly publishedLast30Days: number;
+                /** @description Reads as a percentage of the audience, over the posts published at least 48 hours ago and not archived; null when there are none. */
+                readonly readRate: number | null;
+                /** @description Posts waiting to go out. */
+                readonly scheduled: number;
+            };
+        };
+        /**
+         * @description draft is not visible; scheduled goes out by itself at publishAt (a scheduled post whose time has passed is published); archived is hidden from everyone and can be restored.
+         * @enum {string}
+         */
+        readonly AnnouncementStatus: "draft" | "scheduled" | "published" | "archived";
+        /**
+         * @description Publish now, schedule for publishAt, or save as a draft.
+         * @enum {string}
+         */
+        readonly AnnouncementWhen: "now" | "schedule" | "draft";
         readonly ApprovalDecision: {
             readonly comment?: string;
             /** @enum {string} */
@@ -4406,6 +4690,11 @@ export type components = {
             /** @description People who checked in at least once. */
             readonly people: number;
         };
+        /**
+         * @description Everyone in the company, one branch, or one department (the employee's current position).
+         * @enum {string}
+         */
+        readonly AudienceKind: "all" | "branch" | "department";
         readonly AuditEvent: {
             readonly action: string;
             readonly actor: {
@@ -4962,6 +5251,20 @@ export type components = {
          * @enum {string}
          */
         readonly EndHalf: "full" | "first_half";
+        /** @description A published post addressed to the caller. */
+        readonly FeedAnnouncement: {
+            readonly audience: components["schemas"]["AnnouncementAudience"];
+            readonly body: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly pinned: boolean;
+            /** Format: date-time */
+            readonly publishedAt: string;
+            readonly read: boolean;
+            /** Format: date-time */
+            readonly readAt: string | null;
+            readonly title: string;
+        };
         readonly FieldError: {
             readonly code: string;
             readonly message: string;
@@ -7206,6 +7509,94 @@ export type components = {
 };
 export type $defs = Record<string, never>;
 export interface operations {
+    readonly listAnnouncementFeed: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's feed. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "unread": 1,
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e101",
+                     *           "title": "2027 holiday calendar is out",
+                     *           "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *           "audience": {
+                     *             "kind": "all",
+                     *             "id": null,
+                     *             "name": null
+                     *           },
+                     *           "pinned": true,
+                     *           "publishedAt": "2026-12-15T04:30:00Z",
+                     *           "read": false,
+                     *           "readAt": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AnnouncementFeed"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly markAnnouncementRead: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Read. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "read": true,
+                     *       "readAt": "2026-12-15T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["FeedAnnouncement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listApprovalInbox: {
         readonly parameters: {
             readonly query?: {
@@ -10805,6 +11196,464 @@ export interface operations {
                      *     }
                      */
                     readonly "application/json": components["schemas"]["HolidayCalendar"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAnnouncements: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: components["schemas"]["AnnouncementStatus"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The posts. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kpis": {
+                     *         "publishedLast30Days": 1,
+                     *         "scheduled": 0,
+                     *         "drafts": 0,
+                     *         "readRate": null
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e101",
+                     *           "title": "2027 holiday calendar is out",
+                     *           "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *           "audience": {
+                     *             "kind": "all",
+                     *             "id": null,
+                     *             "name": null
+                     *           },
+                     *           "pinned": true,
+                     *           "emailRequested": false,
+                     *           "status": "published",
+                     *           "publishAt": null,
+                     *           "publishedAt": "2026-12-15T04:30:00Z",
+                     *           "archivedAt": null,
+                     *           "reads": 1,
+                     *           "audienceSize": 16,
+                     *           "updatedAt": "2026-12-15T04:30:00Z",
+                     *           "version": "\"1\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcements"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "2027 holiday calendar is out",
+                 *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                 *       "audience": {
+                 *         "kind": "all"
+                 *       },
+                 *       "pinned": true,
+                 *       "emailRequested": false,
+                 *       "when": "now"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Written. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "emailRequested": false,
+                     *       "status": "published",
+                     *       "publishAt": null,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "archivedAt": null,
+                     *       "reads": 0,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "title": "2027 holiday calendar is out",
+                 *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                 *       "audience": {
+                 *         "kind": "all"
+                 *       },
+                 *       "pinned": true,
+                 *       "emailRequested": false,
+                 *       "when": "draft"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AnnouncementInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The post after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "emailRequested": false,
+                     *       "status": "draft",
+                     *       "publishAt": null,
+                     *       "publishedAt": null,
+                     *       "archivedAt": null,
+                     *       "reads": 0,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly archiveAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Archived. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "emailRequested": false,
+                     *       "status": "archived",
+                     *       "publishAt": null,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "archivedAt": "2026-12-15T06:00:00Z",
+                     *       "reads": 1,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly pinAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Pinned. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "emailRequested": false,
+                     *       "status": "published",
+                     *       "publishAt": null,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "archivedAt": null,
+                     *       "reads": 1,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly publishAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Published. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "emailRequested": false,
+                     *       "status": "published",
+                     *       "publishAt": null,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "archivedAt": null,
+                     *       "reads": 1,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly restoreAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Restored. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": true,
+                     *       "emailRequested": false,
+                     *       "status": "published",
+                     *       "publishAt": null,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "archivedAt": null,
+                     *       "reads": 1,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly unpinAnnouncement: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly announcementId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Unpinned. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e101",
+                     *       "title": "2027 holiday calendar is out",
+                     *       "body": "Each branch has its own list. Add every holiday to your calendar from Holidays.",
+                     *       "audience": {
+                     *         "kind": "all",
+                     *         "id": null,
+                     *         "name": null
+                     *       },
+                     *       "pinned": false,
+                     *       "emailRequested": false,
+                     *       "status": "published",
+                     *       "publishAt": null,
+                     *       "publishedAt": "2026-12-15T04:30:00Z",
+                     *       "archivedAt": null,
+                     *       "reads": 1,
+                     *       "audienceSize": 16,
+                     *       "updatedAt": "2026-12-15T04:30:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Announcement"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];

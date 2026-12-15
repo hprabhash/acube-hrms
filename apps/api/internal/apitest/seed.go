@@ -53,6 +53,7 @@ func SeedDemo(e *Env) {
 	seedDemoTimesheets(e)
 	seedDemoAssets(e)
 	seedDemoPayroll(e)
+	seedDemoAnnouncements(e)
 }
 
 // seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),

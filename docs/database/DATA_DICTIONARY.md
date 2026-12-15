@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00050
+- **Schema version:** migration 00051
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 90 tables in 13 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 297 functions of schema `app`.
+- **Contents:** 92 tables in 14 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 302 functions of schema `app`.
 
 ## Conventions
 
@@ -3890,6 +3890,111 @@ Row-level security policies:
 - `rate_scope_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('projects.billing.manage'::text)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
+## Announcements
+
+### `announcements`
+
+A company announcement to everyone, a branch or a department: draft, scheduled, published or archived, pinned or not (IMP-115, HR-013).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (audience_kind, body, branch_id, department_id, email_requested, id, pinned, publish_at, status, tenant_id, title), UPDATE (audience_kind, body, branch_id, department_id, email_requested, pinned, publish_at, status, title); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default    |
+| ----------------- | -------------------------- | ---- | ---------- |
+| `id`              | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`       | `uuid`                     | no   |            |
+| `title`           | `text`                     | no   |            |
+| `body`            | `text`                     | no   |            |
+| `audience_kind`   | `text`                     | no   |            |
+| `branch_id`       | `uuid`                     | yes  |            |
+| `department_id`   | `uuid`                     | yes  |            |
+| `pinned`          | `boolean`                  | no   | `false`    |
+| `email_requested` | `boolean`                  | no   | `false`    |
+| `status`          | `text`                     | no   |            |
+| `publish_at`      | `timestamp with time zone` | yes  |            |
+| `published_at`    | `timestamp with time zone` | yes  |            |
+| `archived_at`     | `timestamp with time zone` | yes  |            |
+| `archived_from`   | `text`                     | yes  |            |
+| `created_by`      | `uuid`                     | no   |            |
+| `updated_by`      | `uuid`                     | no   |            |
+| `version`         | `integer`                  | no   | `1`        |
+| `created_at`      | `timestamp with time zone` | no   | `now()`    |
+| `updated_at`      | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `announcements_pkey`: `PRIMARY KEY (id)`
+- Unique `announcements_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `announcements_tenant_id_branch_id_fkey`: `FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id)`
+- Foreign key `announcements_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `announcements_tenant_id_department_id_fkey`: `FOREIGN KEY (tenant_id, department_id) REFERENCES departments(tenant_id, id)`
+- Foreign key `announcements_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `announcements_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `announcements_archived_from_check`: `CHECK ((archived_from = ANY (ARRAY['draft'::text, 'scheduled'::text, 'published'::text])))`
+- Check `announcements_audience_kind_check`: `CHECK ((audience_kind = ANY (ARRAY['all'::text, 'branch'::text, 'department'::text])))`
+- Check `announcements_body_check`: `CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 5000)))`
+- Check `announcements_check`: `CHECK (((audience_kind = 'branch'::text) = (branch_id IS NOT NULL)))`
+- Check `announcements_check1`: `CHECK (((audience_kind = 'department'::text) = (department_id IS NOT NULL)))`
+- Check `announcements_check2`: `CHECK (((status <> 'scheduled'::text) OR (publish_at IS NOT NULL)))`
+- Check `announcements_check3`: `CHECK (((status <> 'published'::text) OR (published_at IS NOT NULL)))`
+- Check `announcements_check4`: `CHECK (((status = 'archived'::text) = ((archived_at IS NOT NULL) AND (archived_from IS NOT NULL))))`
+- Check `announcements_check5`: `CHECK (((archived_from IS DISTINCT FROM 'published'::text) OR (published_at IS NOT NULL) OR (publish_at IS NOT NULL)))`
+- Check `announcements_status_check`: `CHECK ((status = ANY (ARRAY['draft'::text, 'scheduled'::text, 'published'::text, 'archived'::text])))`
+- Check `announcements_title_check`: `CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))`
+- Check `announcements_version_check`: `CHECK ((version >= 1))`
+- Index `announcements_by_status`: `btree (tenant_id, status, publish_at)`
+
+Row-level security policies:
+
+- `announcements_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('announcements.manage'::text)`
+- `announcements_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('announcements.manage'::text) OR ((app.announcement_state(status, publish_at) = 'published'::text) AND app.bound_user_in_audience(audience_kind, branch_id, department_id)))`
+- `announcements_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('announcements.manage'::text)`; with check `app.bound_user_all_scope('announcements.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `announcements_guard`: `BEFORE INSERT OR UPDATE ON public.announcements FOR EACH ROW EXECUTE FUNCTION app.announcement_guard()`
+- `announcements_no_delete`: `BEFORE DELETE ON public.announcements FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `announcements_no_truncate`: `BEFORE TRUNCATE ON public.announcements FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `announcements_verify`: `BEFORE INSERT OR UPDATE ON public.announcements FOR EACH ROW EXECUTE FUNCTION app.announcement_check()`
+
+### `announcement_reads`
+
+Who has read an announcement, and when (IMP-115, HR-013); once per user and post.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (announcement_id, tenant_id, user_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default    |
+| ----------------- | -------------------------- | ---- | ---------- |
+| `id`              | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`       | `uuid`                     | no   |            |
+| `announcement_id` | `uuid`                     | no   |            |
+| `user_id`         | `uuid`                     | no   |            |
+| `read_at`         | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `announcement_reads_pkey`: `PRIMARY KEY (id)`
+- Unique `announcement_reads_tenant_id_announcement_id_user_id_key`: `UNIQUE (tenant_id, announcement_id, user_id)`
+- Unique `announcement_reads_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `announcement_reads_tenant_id_announcement_id_fkey`: `FOREIGN KEY (tenant_id, announcement_id) REFERENCES announcements(tenant_id, id)`
+- Foreign key `announcement_reads_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `announcement_reads_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id)`
+
+Row-level security policies:
+
+- `announcement_reads_insert` (restrictive, INSERT, to acube_app); with check `((user_id = app.current_user_id()) AND (EXISTS ( SELECT 1 FROM announcements a WHERE ((a.tenant_id = announcement_reads.tenant_id) AND (a.id = announcement_reads.announcement_id) AND (app.announcement_state(a.status, a.publish_at) = 'published'::text) AND app.bound_user_in_audience(a.audience_kind, a.branch_id, a.department_id)))))`
+- `announcement_reads_select` (restrictive, SELECT, to acube_app); using `((user_id = app.current_user_id()) OR app.bound_user_all_scope('announcements.manage'::text))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `announcement_reads_append_only`: `BEFORE DELETE OR UPDATE ON public.announcement_reads FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `announcement_reads_no_truncate`: `BEFORE TRUNCATE ON public.announcement_reads FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Notifications and audit
 
 ### `notifications`
@@ -4068,6 +4173,10 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `admin_revoke_user_role(p_user_role_id uuid)`                                                                                                                                                                                                                                                    | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_app, acube_owner      |             |
 | `admin_revoke_user_sessions(p_user_id uuid)`                                                                                                                                                                                                                                                     | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_app, acube_owner      |             |
 | `admin_set_user_status(p_user_id uuid, p_status text)`                                                                                                                                                                                                                                           | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_app, acube_owner      |             |
+| `announcement_audience_size(p_announcement uuid)`                                                                                                                                                                                                                                                | `integer`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `announcement_check()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `announcement_guard()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `announcement_state(p_status text, p_publish_at timestamp with time zone)`                                                                                                                                                                                                                       | `text`                                                                                                                                                                                                                              | invoker  | acube_app, acube_owner      |             |
 | `app_cancel_clearance_attempt()`                                                                                                                                                                                                                                                                 | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_app, acube_owner      |             |
 | `app_change_employee_position(p_employee_id uuid, p_effective_from date, p_branch_id uuid, p_department_id uuid, p_designation_id uuid, p_reporting_manager_id uuid)`                                                                                                                            | `SETOF employee_positions`                                                                                                                                                                                                          | definer  | acube_app, acube_owner      |             |
 | `app_change_password(p_new_hash text, p_reauth app.assertion)`                                                                                                                                                                                                                                   | `text`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
@@ -4120,6 +4229,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bound_user_covers_branch(p_code text, p_branch uuid)`                                                                                                                                                                                                                                           | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_employee(p_code text, p_employee uuid)`                                                                                                                                                                                                                                       | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_project(p_code text, p_manager uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `bound_user_in_audience(p_kind text, p_branch uuid, p_department uuid)`                                                                                                                                                                                                                          | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_is_employee(p_employee uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_manages_employee(p_employee uuid)`                                                                                                                                                                                                                                                   | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_paid_in(p_run uuid)`                                                                                                                                                                                                                                                                 | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |

@@ -163,6 +163,39 @@ func TestSeedDemo(t *testing.T) {
 	if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/asset-requests", s, nil), 200, "requests"); strings.Count(got, `"kind"`) != 4 {
 		t.Fatal(got)
 	}
+	// Demo announcements (IMP-115): Priya's list shows two pinned posts to everyone, one to
+	// Coimbatore, one scheduled and one draft (the archived one under its own filter), with a read
+	// rate; Asha's feed has the two pinned posts first, one of them read.
+	type ann struct {
+		Kpis struct {
+			PublishedLast30Days, Scheduled, Drafts int
+			ReadRate                               *int
+		}
+		Data []struct {
+			Title, Status string
+			Pinned        bool
+			Reads         int
+		}
+	}
+	priya := e.SignIn("priya.venkatesh@acubetech.example")
+	list := apitest.JSON[ann](t, e.Do(http.MethodGet, "/api/v1/hr/announcements", priya, nil), 200)
+	if len(list.Data) != 5 || !list.Data[0].Pinned || !list.Data[1].Pinned || list.Kpis.PublishedLast30Days != 3 || list.Kpis.Scheduled != 1 ||
+		list.Kpis.Drafts != 1 || list.Kpis.ReadRate == nil {
+		t.Fatalf("demo announcements: %+v", list)
+	}
+	if a := apitest.JSON[ann](t, e.Do(http.MethodGet, "/api/v1/hr/announcements?status=archived", priya, nil), 200); len(a.Data) != 1 {
+		t.Fatalf("archived: %+v", a)
+	}
+	feed := apitest.JSON[struct {
+		Unread int
+		Data   []struct {
+			Title        string
+			Pinned, Read bool
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/announcements", s, nil), 200)
+	if len(feed.Data) != 2 || feed.Unread != 1 || !feed.Data[0].Pinned || !feed.Data[1].Pinned {
+		t.Fatalf("Asha's feed: %+v", feed)
+	}
 }
 
 // IMP-104: the demo company's payroll, made through the API. October and November 2026 are

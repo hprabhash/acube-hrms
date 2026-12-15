@@ -1351,3 +1351,16 @@ Built by a subagent, RED first. The subagent reported each gate passing. I reran
 | Build | `pnpm build` | ok |
 | Reimbursement journey (clicks Submit) | `playwright test payroll-pages.spec -g reimburse` | 6 passed, axe clean in dark and light |
 | Full mock e2e | `playwright test --workers=1` | 438 passed, 12 skipped (19.3 min) |
+
+## IMP-115: announcements API and database (2026-12-15)
+
+Built by a subagent, RED first: `ACUBE_MIGRATE_TO=50 db/scripts/test.sh` failed in tests 10, 16, 25 and 76, and the Go test was written before the handlers. The subagent reported every gate green. I reran the following:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| DB | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED |
+| Go template | `go-test-template.sh` | ready (version 51) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 48 packages ok |
+| Contract | `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
+| Dictionary | `generate-data-dictionary.sh --check` | current |
+| Codex fix, RED then GREEN | `go test -run TestAnnouncements ./internal/announcements/` | failed (no `announcement.published` audit event for a PUT that publishes), then passed |

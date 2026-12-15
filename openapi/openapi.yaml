@@ -40,6 +40,8 @@ tags:
     description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Payroll
     description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
+  - name: Announcements
+    description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -9859,6 +9861,660 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /announcements:
+    get:
+      operationId: listAnnouncementFeed
+      tags:
+        - Announcements
+      summary: My announcements
+      description: The published posts addressed to the caller (everyone, their employee's branch or department), pinned first, then newest, each saying whether the caller has read it, and how many are unread. A user with no employee record sees the posts for everyone.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only published posts addressed to everyone, the caller's branch or the caller's department; a read is the caller's own.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's feed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnnouncementFeed"
+              example:
+                unread: 1
+                data:
+                  - id: 00000000-0000-7000-8000-00000000e101
+                    title: 2027 holiday calendar is out
+                    body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                    audience:
+                      kind: all
+                      id: null
+                      name: null
+                    pinned: true
+                    publishedAt: "2026-12-15T04:30:00Z"
+                    read: false
+                    readAt: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /announcements/{announcementId}/read:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: markAnnouncementRead
+      tags:
+        - Announcements
+      summary: Mark an announcement read
+      description: Records that the caller has read a post in their feed (404 otherwise). Idempotent; the first read is kept.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only published posts addressed to everyone, the caller's branch or the caller's department; a read is the caller's own.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.read
+      responses:
+        "200":
+          description: Read.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeedAnnouncement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                publishedAt: "2026-12-15T04:30:00Z"
+                read: true
+                readAt: "2026-12-15T05:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements:
+    get:
+      operationId: listAnnouncements
+      tags:
+        - Announcements
+      summary: Announcements
+      description: Every post but the archived ones, or those of one status (422 /status), pinned first, then newest, with read counts and audience sizes, and the key figures over all posts.
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AnnouncementStatus"
+      responses:
+        "200":
+          description: The posts.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcements"
+              example:
+                kpis:
+                  publishedLast30Days: 1
+                  scheduled: 0
+                  drafts: 0
+                  readRate: null
+                data:
+                  - id: 00000000-0000-7000-8000-00000000e101
+                    title: 2027 holiday calendar is out
+                    body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                    audience:
+                      kind: all
+                      id: null
+                      name: null
+                    pinned: true
+                    emailRequested: false
+                    status: published
+                    publishAt: null
+                    publishedAt: "2026-12-15T04:30:00Z"
+                    archivedAt: null
+                    reads: 1
+                    audienceSize: 16
+                    updatedAt: "2026-12-15T04:30:00Z"
+                    version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAnnouncement
+      tags:
+        - Announcements
+      summary: Write an announcement
+      description: A title of 1 to 120 characters (422 /title) and a plain-text body of 1 to 5000 (422 /body); an audience of everyone or an active branch or department of the company (422 /audience/kind, /audience/id); published now, scheduled for a time in the future and at most a year ahead (422 /when, /publishAt), or saved as a draft.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementInput"
+            example:
+              title: 2027 holiday calendar is out
+              body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+              audience:
+                kind: all
+              pinned: true
+              emailRequested: false
+              when: now
+      responses:
+        "201":
+          description: Written.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                emailRequested: false
+                status: published
+                publishAt: null
+                publishedAt: "2026-12-15T04:30:00Z"
+                archivedAt: null
+                reads: 0
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements/{announcementId}:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    put:
+      operationId: updateAnnouncement
+      tags:
+        - Announcements
+      summary: Edit an announcement
+      description: A draft or a post not yet out; a published or archived post cannot change (409 not_editable). The same rules as writing one. If-Match is the post's version.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnnouncementInput"
+            example:
+              title: 2027 holiday calendar is out
+              body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+              audience:
+                kind: all
+              pinned: true
+              emailRequested: false
+              when: draft
+      responses:
+        "200":
+          description: The post after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                emailRequested: false
+                status: draft
+                publishAt: null
+                publishedAt: null
+                archivedAt: null
+                reads: 0
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"2"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements/{announcementId}/publish:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: publishAnnouncement
+      tags:
+        - Announcements
+      summary: Publish now
+      description: A draft or a post not yet out goes out now (409 not_publishable otherwise).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.published
+      responses:
+        "200":
+          description: Published.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                emailRequested: false
+                status: published
+                publishAt: null
+                publishedAt: "2026-12-15T04:30:00Z"
+                archivedAt: null
+                reads: 1
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements/{announcementId}/pin:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: pinAnnouncement
+      tags:
+        - Announcements
+      summary: Pin an announcement
+      description: Pinned posts come first in everyone's feed. Not an archived post (409 archived).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.pinned
+      responses:
+        "200":
+          description: Pinned.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                emailRequested: false
+                status: published
+                publishAt: null
+                publishedAt: "2026-12-15T04:30:00Z"
+                archivedAt: null
+                reads: 1
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements/{announcementId}/unpin:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: unpinAnnouncement
+      tags:
+        - Announcements
+      summary: Unpin an announcement
+      description: Not an archived post (409 archived).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.unpinned
+      responses:
+        "200":
+          description: Unpinned.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: false
+                emailRequested: false
+                status: published
+                publishAt: null
+                publishedAt: "2026-12-15T04:30:00Z"
+                archivedAt: null
+                reads: 1
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements/{announcementId}/archive:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: archiveAnnouncement
+      tags:
+        - Announcements
+      summary: Archive an announcement
+      description: Hides the post from everyone (409 archived if it already is); restore brings it back.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.archived
+      responses:
+        "200":
+          description: Archived.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                emailRequested: false
+                status: archived
+                publishAt: null
+                publishedAt: "2026-12-15T04:30:00Z"
+                archivedAt: "2026-12-15T06:00:00Z"
+                reads: 1
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/announcements/{announcementId}/restore:
+    parameters:
+      - name: announcementId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: restoreAnnouncement
+      tags:
+        - Announcements
+      summary: Restore an archived announcement
+      description: Returns an archived post to the state it was archived from (the design's Undo); 409 not_archived otherwise.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: announcements.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: announcement.restored
+      responses:
+        "200":
+          description: Restored.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Announcement"
+              example:
+                id: 00000000-0000-7000-8000-00000000e101
+                title: 2027 holiday calendar is out
+                body: Each branch has its own list. Add every holiday to your calendar from Holidays.
+                audience:
+                  kind: all
+                  id: null
+                  name: null
+                pinned: true
+                emailRequested: false
+                status: published
+                publishAt: null
+                publishedAt: "2026-12-15T04:30:00Z"
+                archivedAt: null
+                reads: 1
+                audienceSize: 16
+                updatedAt: "2026-12-15T04:30:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -20509,6 +21165,237 @@ components:
           type: integer
           minimum: 0
           maximum: 999
+    AudienceKind:
+      type: string
+      enum:
+        - all
+        - branch
+        - department
+      description: Everyone in the company, one branch, or one department (the employee's current position).
+    AnnouncementAudience:
+      type: object
+      required:
+        - kind
+        - id
+        - name
+      properties:
+        kind:
+          $ref: "#/components/schemas/AudienceKind"
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The branch or department; null for everyone.
+        name:
+          type:
+            - string
+            - "null"
+          description: The branch's or department's name; null for everyone.
+    FeedAnnouncement:
+      type: object
+      description: A published post addressed to the caller.
+      required:
+        - id
+        - title
+        - body
+        - audience
+        - pinned
+        - publishedAt
+        - read
+        - readAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body:
+          type: string
+        audience:
+          $ref: "#/components/schemas/AnnouncementAudience"
+        pinned:
+          type: boolean
+        publishedAt:
+          type: string
+          format: date-time
+        read:
+          type: boolean
+        readAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    AnnouncementFeed:
+      type: object
+      required:
+        - unread
+        - data
+      properties:
+        unread:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/FeedAnnouncement"
+    AnnouncementStatus:
+      type: string
+      enum:
+        - draft
+        - scheduled
+        - published
+        - archived
+      description: draft is not visible; scheduled goes out by itself at publishAt (a scheduled post whose time has passed is published); archived is hidden from everyone and can be restored.
+    Announcement:
+      type: object
+      description: A post as HR manages it.
+      required:
+        - id
+        - title
+        - body
+        - audience
+        - pinned
+        - emailRequested
+        - status
+        - publishAt
+        - publishedAt
+        - archivedAt
+        - reads
+        - audienceSize
+        - updatedAt
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        body:
+          type: string
+        audience:
+          $ref: "#/components/schemas/AnnouncementAudience"
+        pinned:
+          type: boolean
+        emailRequested:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/AnnouncementStatus"
+        publishAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When a scheduled post goes out.
+        publishedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        archivedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        reads:
+          type: integer
+          description: How many people have read it.
+        audienceSize:
+          type:
+            - integer
+            - "null"
+          description: The active users it is addressed to now.
+        updatedAt:
+          type: string
+          format: date-time
+        version:
+          $ref: "#/components/schemas/Version"
+    Announcements:
+      type: object
+      required:
+        - kpis
+        - data
+      properties:
+        kpis:
+          type: object
+          required:
+            - publishedLast30Days
+            - scheduled
+            - drafts
+            - readRate
+          properties:
+            publishedLast30Days:
+              type: integer
+              description: Posts published in the last 30 days and not archived.
+            scheduled:
+              type: integer
+              description: Posts waiting to go out.
+            drafts:
+              type: integer
+            readRate:
+              type:
+                - integer
+                - "null"
+              minimum: 0
+              maximum: 100
+              description: Reads as a percentage of the audience, over the posts published at least 48 hours ago and not archived; null when there are none.
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Announcement"
+    AnnouncementAudienceInput:
+      type: object
+      additionalProperties: false
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: "#/components/schemas/AudienceKind"
+        id:
+          type: string
+          format: uuid
+          description: An active branch or department of the company; required unless kind is all.
+    AnnouncementWhen:
+      type: string
+      enum:
+        - now
+        - schedule
+        - draft
+      description: Publish now, schedule for publishAt, or save as a draft.
+    AnnouncementInput:
+      type: object
+      additionalProperties: false
+      required:
+        - title
+        - body
+        - audience
+        - pinned
+        - emailRequested
+        - when
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text.
+        audience:
+          $ref: "#/components/schemas/AnnouncementAudienceInput"
+        pinned:
+          type: boolean
+        emailRequested:
+          type: boolean
+          description: Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108).
+        when:
+          $ref: "#/components/schemas/AnnouncementWhen"
+        publishAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: For when = schedule; in the future and at most a year ahead. Ignored otherwise.
     PayrollLoan:
       type: object
       required:
@@ -22908,6 +23795,9 @@ x-acube-permission-catalogue:
   assets.manage:
     description: Keep the asset inventory, hand devices over, record returns and move requests to IT, all branches (IMP-069, provisional name).
     matrix: Asset inventory, custody, maintenance (V C E a)
+  announcements.manage:
+    description: Write, schedule, publish, pin, archive and restore announcements and see read counts, all branches (IMP-115, provisional name).
+    matrix: Announcements (V C E a for hr; V audience for everyone)
   payroll.settings.manage:
     description: Keep the company's payroll settings and salary components, all branches (IMP-078, provisional name). Sensitive.
     matrix: Payroll settings (V E a)

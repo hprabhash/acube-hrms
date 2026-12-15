@@ -1,0 +1,394 @@
+# Announcements (HR-013; IMP-115): HR writes posts to everyone, a branch or a department, as drafts,
+# scheduled or published now, pins, archives and restores them, and sees read counts; everyone reads
+# the published posts addressed to them and records their reads. Project defaults where the design
+# leaves gaps (IMPLEMENTATION_DECISIONS "IMP-115 and IMP-116"). Notification and email delivery wait
+# for the notification unit (KL-108).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  announcementId: &announcementId
+    name: announcementId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_reader: &reader
+  permission: self
+  scopes: [own]
+  resourceCheck: Only published posts addressed to everyone, the caller's branch or the caller's department; a read is the caller's own.
+_manage: &manage
+  permission: announcements.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+
+_audience: &audience
+  kind: all
+  id: null
+  name: null
+_post: &post
+  id: 00000000-0000-7000-8000-00000000e101
+  title: 2027 holiday calendar is out
+  body: "Each branch has its own list. Add every holiday to your calendar from Holidays."
+  audience: *audience
+  pinned: true
+  emailRequested: false
+  status: published
+  publishAt: null
+  publishedAt: "2026-12-15T04:30:00Z"
+  archivedAt: null
+  reads: 1
+  audienceSize: 16
+  updatedAt: "2026-12-15T04:30:00Z"
+  version: '"1"'
+_feedItem: &feedItem
+  id: 00000000-0000-7000-8000-00000000e101
+  title: 2027 holiday calendar is out
+  body: "Each branch has its own list. Add every holiday to your calendar from Holidays."
+  audience: *audience
+  pinned: true
+  publishedAt: "2026-12-15T04:30:00Z"
+  read: false
+  readAt: null
+_input: &input
+  title: 2027 holiday calendar is out
+  body: "Each branch has its own list. Add every holiday to your calendar from Holidays."
+  audience: { kind: all }
+  pinned: true
+  emailRequested: false
+  when: now
+
+feed:
+  get:
+    operationId: listAnnouncementFeed
+    tags: [Announcements]
+    summary: My announcements
+    description: >-
+      The published posts addressed to the caller (everyone, their employee's branch or department),
+      pinned first, then newest, each saying whether the caller has read it, and how many are unread.
+      A user with no employee record sees the posts for everyone.
+    x-acube-authorization: *reader
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's feed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/AnnouncementFeed"
+            example:
+              unread: 1
+              data: [*feedItem]
+
+feed-read:
+  parameters:
+    - *announcementId
+  post:
+    operationId: markAnnouncementRead
+    tags: [Announcements]
+    summary: Mark an announcement read
+    description: Records that the caller has read a post in their feed (404 otherwise). Idempotent; the first read is kept.
+    security: *unsafe
+    x-acube-authorization: *reader
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.read
+    responses:
+      <<: *self
+      "200":
+        description: Read.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/FeedAnnouncement"
+            example: { <<: *feedItem, read: true, readAt: "2026-12-15T05:00:00Z" }
+      "404": *r404
+
+hr-announcements:
+  get:
+    operationId: listAnnouncements
+    tags: [Announcements]
+    summary: Announcements
+    description: >-
+      Every post but the archived ones, or those of one status (422 /status), pinned first, then
+      newest, with read counts and audience sizes, and the key figures over all posts.
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "../components/announcements.yaml#/AnnouncementStatus"
+    responses:
+      <<: *guarded
+      "200":
+        description: The posts.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcements"
+            example:
+              kpis: { publishedLast30Days: 1, scheduled: 0, drafts: 0, readRate: null }
+              data: [*post]
+      "422": *r422
+  post:
+    operationId: createAnnouncement
+    tags: [Announcements]
+    summary: Write an announcement
+    description: >-
+      A title of 1 to 120 characters (422 /title) and a plain-text body of 1 to 5000 (422 /body); an
+      audience of everyone or an active branch or department of the company (422 /audience/kind,
+      /audience/id); published now, scheduled for a time in the future and at most a year ahead (422
+      /when, /publishAt), or saved as a draft.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/announcements.yaml#/AnnouncementInput"
+          example: *input
+    responses:
+      <<: *guarded
+      "201":
+        description: Written.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: { <<: *post, reads: 0 }
+      "422": *r422
+
+hr-announcement:
+  parameters:
+    - *announcementId
+  put:
+    operationId: updateAnnouncement
+    tags: [Announcements]
+    summary: Edit an announcement
+    description: >-
+      A draft or a post not yet out; a published or archived post cannot change (409 not_editable).
+      The same rules as writing one. If-Match is the post's version.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/announcements.yaml#/AnnouncementInput"
+          example: { <<: *input, when: draft }
+    responses:
+      <<: *guarded
+      "200":
+        description: The post after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: { <<: *post, status: draft, publishedAt: null, reads: 0, version: '"2"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-announcement-publish:
+  parameters:
+    - *announcementId
+  post:
+    operationId: publishAnnouncement
+    tags: [Announcements]
+    summary: Publish now
+    description: A draft or a post not yet out goes out now (409 not_publishable otherwise).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.published
+    responses:
+      <<: *guarded
+      "200":
+        description: Published.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: *post
+      "404": *r404
+      "409": *r409
+
+hr-announcement-pin:
+  parameters:
+    - *announcementId
+  post:
+    operationId: pinAnnouncement
+    tags: [Announcements]
+    summary: Pin an announcement
+    description: Pinned posts come first in everyone's feed. Not an archived post (409 archived).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.pinned
+    responses:
+      <<: *guarded
+      "200":
+        description: Pinned.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: *post
+      "404": *r404
+      "409": *r409
+
+hr-announcement-unpin:
+  parameters:
+    - *announcementId
+  post:
+    operationId: unpinAnnouncement
+    tags: [Announcements]
+    summary: Unpin an announcement
+    description: Not an archived post (409 archived).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.unpinned
+    responses:
+      <<: *guarded
+      "200":
+        description: Unpinned.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: { <<: *post, pinned: false }
+      "404": *r404
+      "409": *r409
+
+hr-announcement-archive:
+  parameters:
+    - *announcementId
+  post:
+    operationId: archiveAnnouncement
+    tags: [Announcements]
+    summary: Archive an announcement
+    description: Hides the post from everyone (409 archived if it already is); restore brings it back.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.archived
+    responses:
+      <<: *guarded
+      "200":
+        description: Archived.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: { <<: *post, status: archived, archivedAt: "2026-12-15T06:00:00Z" }
+      "404": *r404
+      "409": *r409
+
+hr-announcement-restore:
+  parameters:
+    - *announcementId
+  post:
+    operationId: restoreAnnouncement
+    tags: [Announcements]
+    summary: Restore an archived announcement
+    description: Returns an archived post to the state it was archived from (the design's Undo); 409 not_archived otherwise.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: announcement.restored
+    responses:
+      <<: *guarded
+      "200":
+        description: Restored.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/announcements.yaml#/Announcement"
+            example: *post
+      "404": *r404
+      "409": *r409

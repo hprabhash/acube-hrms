@@ -30,6 +30,7 @@ GROUPS = [
     ("Loans and advances", "employee_loans payroll_run_loan_recoveries"),
     ("Reimbursements", "claim_types reimbursement_claims payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps clients projects project_assignments project_assignment_rates"),
+    ("Announcements", "announcements announcement_reads"),
     ("Notifications and audit", "notifications notification_deliveries audit_events"),
 ]
 
@@ -48,12 +49,14 @@ _PERSONAL = (
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections timesheet_weeks timesheet_entries leave_requests leave_adjustments "
-    "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes"
+    "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
+    "announcement_reads"
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
-    "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows claim_types"
+    "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows claim_types "
+    "announcements"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

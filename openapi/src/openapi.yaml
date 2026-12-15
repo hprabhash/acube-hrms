@@ -46,6 +46,8 @@ tags:
     description: Own devices and acknowledgements, requests to IT, and IT's inventory, handovers, returns and request stages (AST; provisional rules, IMP-069).
   - name: Payroll
     description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
+  - name: Announcements
+    description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -311,6 +313,24 @@ paths:
     $ref: paths/reimbursements.yaml#/payroll-claim-type
   /payroll/claim-types/suggested:
     $ref: paths/reimbursements.yaml#/payroll-claim-types-suggested
+  /announcements:
+    $ref: paths/announcements.yaml#/feed
+  /announcements/{announcementId}/read:
+    $ref: paths/announcements.yaml#/feed-read
+  /hr/announcements:
+    $ref: paths/announcements.yaml#/hr-announcements
+  /hr/announcements/{announcementId}:
+    $ref: paths/announcements.yaml#/hr-announcement
+  /hr/announcements/{announcementId}/publish:
+    $ref: paths/announcements.yaml#/hr-announcement-publish
+  /hr/announcements/{announcementId}/pin:
+    $ref: paths/announcements.yaml#/hr-announcement-pin
+  /hr/announcements/{announcementId}/unpin:
+    $ref: paths/announcements.yaml#/hr-announcement-unpin
+  /hr/announcements/{announcementId}/archive:
+    $ref: paths/announcements.yaml#/hr-announcement-archive
+  /hr/announcements/{announcementId}/restore:
+    $ref: paths/announcements.yaml#/hr-announcement-restore
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:
@@ -605,6 +625,11 @@ x-acube-permission-catalogue:
     {
       description: "Keep the asset inventory, hand devices over, record returns and move requests to IT, all branches (IMP-069, provisional name).",
       matrix: "Asset inventory, custody, maintenance (V C E a)",
+    }
+  announcements.manage:
+    {
+      description: "Write, schedule, publish, pin, archive and restore announcements and see read counts, all branches (IMP-115, provisional name).",
+      matrix: "Announcements (V C E a for hr; V audience for everyone)",
     }
   payroll.settings.manage:
     {

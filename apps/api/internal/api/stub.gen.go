@@ -8,6 +8,14 @@ import "context"
 // server writes as 404 not_found: an operation no module serves yet does not exist.
 type Unserved struct{}
 
+func (Unserved) ListAnnouncementFeed(context.Context, ListAnnouncementFeedRequestObject) (ListAnnouncementFeedResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) MarkAnnouncementRead(context.Context, MarkAnnouncementReadRequestObject) (MarkAnnouncementReadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListApprovalInbox(context.Context, ListApprovalInboxRequestObject) (ListApprovalInboxResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -273,6 +281,38 @@ func (Unserved) AddHoliday(context.Context, AddHolidayRequestObject) (AddHoliday
 }
 
 func (Unserved) PublishHolidayCalendar(context.Context, PublishHolidayCalendarRequestObject) (PublishHolidayCalendarResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListAnnouncements(context.Context, ListAnnouncementsRequestObject) (ListAnnouncementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateAnnouncement(context.Context, CreateAnnouncementRequestObject) (CreateAnnouncementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateAnnouncement(context.Context, UpdateAnnouncementRequestObject) (UpdateAnnouncementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ArchiveAnnouncement(context.Context, ArchiveAnnouncementRequestObject) (ArchiveAnnouncementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) PinAnnouncement(context.Context, PinAnnouncementRequestObject) (PinAnnouncementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) PublishAnnouncement(context.Context, PublishAnnouncementRequestObject) (PublishAnnouncementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RestoreAnnouncement(context.Context, RestoreAnnouncementRequestObject) (RestoreAnnouncementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UnpinAnnouncement(context.Context, UnpinAnnouncementRequestObject) (UnpinAnnouncementResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

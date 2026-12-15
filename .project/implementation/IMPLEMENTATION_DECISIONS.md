@@ -3044,3 +3044,193 @@ HR-013: "HR publishes announcements to an audience (branch or department), with 
    - The employee dashboard shows the pinned posts in a card ("Pinned posts stay at the top of everyone's dashboard"), linking to the page.
    - The sidebar item shows the unread count.
 10. **Demo data and tests.** Fictional posts in every state: two pinned, published, scheduled, draft, archived, and one for a branch. Vitest RED first, mock e2e with axe, and a real-API journey (HR publishes; an employee reads; the read count rises).
+
+## IMP-117 and IMP-118: Help desk (HELP-001), spec (2026-12-15)
+
+The design is `Tickets.dc.html` (`DESIGN_SPEC_TICKETS.md`). HELP-001 (Could, post-MVP) has no business rule. Under the owner's directive of 2026-12-13 ("go with recommended defaults"), each rule below is a provisional default, recorded as BR-HELP-001 in `BUSINESS_RULE_DECISIONS.md`; the SLA targets are configurable data with their source.
+
+**IMP-117: API and database.**
+
+1. **Queues and permissions.** The categories are IT, HR, Payroll and Facilities. Each has a handling code: `helpdesk.it.handle`, `helpdesk.hr.handle`, `helpdesk.payroll.handle` and `helpdesk.facilities.handle` (tenant scope, admin-assignable; HR and Payroll are sensitive).
+   - Defaults: it_admin handles IT and Facilities (as the design draws for admin), hr handles HR and payroll handles Payroll. org_admin may assign them all.
+   - Any signed-in user may raise a ticket and sees their own (matrix: employee V C o).
+   - A ticket is visible only to its requester and to its queue's handlers, so HR and Payroll tickets stay confidential. A handler never handles their own ticket.
+2. **Tables.**
+   - `helpdesk_tickets` holds: tenant, id, number (`HD-{yyyy}-{nnnn}`, a per-tenant yearly sequence), category, priority (`low`, `normal`, `high`, `urgent`), subject (3–150 characters), details (1–5000), the requester (user, plus the employee and branch snapshot), assignee, status (`open`, `in_progress`, `waiting`, `resolved` or `closed`), first_response_at, resolved_at, closed_at, reopened_count, version and the timestamps.
+   - `helpdesk_messages` holds: ticket, author, kind (`reply`, `question` or `resolution`), body (1–5000) and created_at. The design keeps no messages; the candidate promises a conversation thread, so the thread is a project addition.
+   - `helpdesk_settings` holds the targets per priority in hours: urgent 4, high 8, normal 24, low 72, calendar hours, plus a reopen window of 7 days. Payroll-style versioned defaults carry their source "provisional default, owner directive 2026-12-13".
+3. **Lifecycle.** The guard trigger, named first, checks every transition and who may make it:
+   - **Raised.** A ticket starts open.
+   - **Assign to me.** A handler takes an open ticket and it moves to in_progress. Taking over from another handler is allowed and audited.
+   - **Ask requester.** A handler moves an open or in_progress ticket to waiting, with a question message.
+   - **Reply.** A requester's reply moves a waiting ticket to in_progress; a reply on an open ticket leaves it open. A handler's reply moves an open ticket to in_progress and assigns it to them if nobody had it.
+   - **Resolve.** A handler resolves an open, in_progress or waiting ticket, with an optional resolution note.
+   - **Close.** The requester closes any ticket that is not closed.
+   - **Reopen.** The requester or a handler reopens a resolved ticket within the window, or a closed ticket the requester closed while it was open. It returns to open (requester) or in_progress (handler).
+   - **Auto-close.** A resolved ticket past the window reads as closed. This is computed when the ticket is read, because there is no scheduler.
+   - first_response_at is the first handler message or question.
+4. **SLA.** Time used = (now, or resolved_at) − created_at, divided by the priority's target hours, in percent; "Due soon" at 85% or more (the design's threshold). The API returns `slaPercent` and `dueAt`; once a resolved or closed ticket's resolved_at ≤ dueAt it is "Met", otherwise "Missed" (a project addition: the design shows "Met" for every closed ticket). Waiting time is not paused (recorded).
+5. **Endpoints.**
+   - Requesters:
+     - `GET /me/tickets` returns their tickets with KPIs: open, waiting on them, resolved this year, and their average resolution time.
+     - `POST /me/tickets` uses an Idempotency-Key.
+     - `GET /tickets/{id}` returns the detail with its messages and activity, for the requester or a handler.
+     - `POST /tickets/{id}/messages`.
+     - `POST /tickets/{id}/close` and `.../reopen`.
+   - Handlers:
+     - `GET /helpdesk/queue?status=&category=` covers the caller's queues, with KPIs: open in queue, unassigned, close to SLA, resolved this week, and the average first reply.
+     - `POST /tickets/{id}/assign` (to me), `.../ask` {message} and `.../resolve` {note?}.
+     - `GET /helpdesk/settings` for any handler, and `PUT /helpdesk/settings` (If-Match) for `organization.settings.manage` holders, with all scope.
+   - Every write is audited.
+6. **Not built, recorded as KL-109:**
+   - attachments (they wait for document uploads);
+   - email and in-app notifications (they wait for the notification and email unit, like KL-108);
+   - on-call paging for urgent tickets;
+   - satisfaction rating;
+   - inbound email replies;
+   - internal notes.
+
+**IMP-118: screens.**
+
+7. **`/helpdesk`**, a requester view for everyone (Support & growth › Help desk):
+   - the KPIs;
+   - the topic card with the design's six topics as presets;
+   - the "My tickets" table with search, the status segment Open/Resolved/All and the filters;
+   - the "Raise a ticket" drawer. The attachment switch is left out until uploads exist. The footer note about paging is dropped (not built). The toast quotes the target time from settings.
+8. **Agent view** at `/helpdesk/queue` for handlers, with the queue KPIs and the "Ticket queue" table with the SLA meter.
+9. **Record sheet** with Details, Activity and a Conversation thread (a project addition), and actions per role as specified in point 3. "Add a reply" is a modal for both roles. "Ask requester" and "Resolve" open a message modal.
+10. **Demo data and tests.**
+    - Demo tickets: fictional, in every state and every category.
+    - Tests: Vitest RED first, mock e2e with axe, and a real-API journey (an employee raises a ticket, IT asks a question, the employee replies, IT resolves, the employee reopens).
+
+## IMP-119 and IMP-120: File uploads and employee documents, spec (2026-12-15)
+
+The design is in `DESIGN_SPEC_DOCUMENTS.md`: Profile's read-only Documents tab, with "Verified" and "Pending review" rows and a "Download" button. The storage contract (`OBJECT_STORAGE.md`) and the scanner, storage and local adapters already exist; the `files` and `employee_documents` tables exist (00005), and the four file and document operations are in the contract but not implemented. The D8 limits were approved by the owner as A20 on 2026-12-10 ("As proposed in SECURITY_CONTROLS §10"). `SECURITY_CONTROLS.md` §10, `OBJECT_STORAGE.md`, `BUSINESS_RULE_DECISIONS.md` and `files.yaml` still say "pending", so they are reconciled in this unit.
+
+**IMP-119: API and database.**
+
+1. **Policy (A20), in one Go table per purpose.** At most 10 MiB; PDF, PNG and JPEG only. The first bytes must match the declared type, or the file is rejected. Upload URLs last 15 minutes and download URLs 5 minutes. The object waits under the quarantine key until it is scanned and checked, and a rejected object is deleted.
+   - Purposes: `employee_document` now; `tax_proof`, `ticket_attachment` and `claim_bill` are added by their own units.
+2. **`POST /files/uploads`** (Idempotency-Key) validates the name, type and size against the purpose, takes a SHA-256 checksum (a contract field, added if missing), creates a pending row and returns a pre-signed PUT. Uploading needs the purpose's permission (point 4).
+3. **`POST /files/{id}/complete`.** The uploader only.
+   - **Checks.** Head the object, which must match the declared size and checksum. Open it and sniff its signature.
+   - **Scan.** The scan runs synchronously; there is no worker process. The development and test scanner is `scanfake`, which flags only EICAR. With no production scanner chosen (D8), the production configuration refuses to start without one (recorded, KL).
+   - **Verdict.** Clean: the object is copied to its final key and the file is `ready`. Infected or mismatched: `rejected`, and the object is deleted. Scanner unavailable: the file stays `pending` and the call returns 409 `scan_pending`, to be retried.
+   - **Audit.** Every outcome is audited.
+4. **Employee documents.**
+   - **Columns.** `employee_documents` gains `status` (`pending_review`, `verified` or `rejected`), `verified_by`, `verified_at`, `review_note` and `uploaded_by`, with checks that they are consistent.
+   - **Permission codes.** `employees.documents.view` and `.manage` are added to the catalogue if they are missing (branch or all scope; sensitive). HR has both and org_admin may assign them. The matrix has no documents row; this is the default, recorded.
+   - **The employee's own documents.** An employee reads their own documents, and uploads their own with status `pending_review`. This is a project addition, implied by the design's "Pending review".
+   - **HR.** HR uploads documents, which are `verified` at once, or verifies or rejects a pending one with a note. Nobody verifies their own document.
+   - **Document types.** `offer_letter`, `appointment_letter`, `pan_card`, `passport`, `degree_certificate`, `experience_letter`, `relieving_letter`, `address_proof`, `bank_proof` and `other`. Aadhaar is NOT accepted while BR-DATA-002 is open. That is the recommended default, the safest of options A to C, recorded.
+   - **Endpoints.** `GET /me/documents`, `POST /me/documents`, `GET/POST /employees/{id}/documents`, `POST /employees/{id}/documents/{docId}/verify` and `.../reject` {note}, and `GET /files/{id}/download-link`, audited, for whoever may see the record. Delete and replace are left out: a document is never deleted while BR-DATA-001 retention is open; a newer upload stands beside the old one.
+5. **Tests.** RED first:
+   - DB tests for the checks and RLS;
+   - Go integration tests through the local storage adapter over httptest: an upload, a PDF that is really a PNG, EICAR, a wrong size, an expired URL, another company's file, download audit, self-verify refused;
+   - the contract check.
+
+**IMP-120: screens.**
+
+6. **Profile › Documents.**
+   - A list with name, type, size, date and status ("Verified", "Pending review", "Rejected" with the note), and "Download".
+   - An "Upload document" drawer, with the document type and a file picker using the drop-zone pattern of `Payslips.dc.html`, showing "PDF, PNG or JPG, up to 10 MB", upload progress and the errors verbatim from the API.
+   - A shared `FileUpload` component that the later units reuse.
+7. **The HR employee record** has the same tab with Upload, Verify and Reject (with a note).
+8. **Demo data and tests.** Demo documents in each state; small fictional PDFs are generated, never real IDs. Tests: Vitest RED first, mock e2e with axe, and a real-API journey (the employee uploads, HR verifies, the employee downloads).
+
+## IMP-121 and IMP-122: Onboarding (HR-006), spec (2026-12-15)
+
+The design is `Onboarding.dc.html` (`DESIGN_SPEC_ONBOARDING.md`). HR-006 is proposed and HR-007 is blocked. Gaps are filled with recommended defaults under the owner's directives of 2026-12-13 and 2026-12-15, each recorded as BR-ONB-001 (provisional).
+
+**IMP-121: API and database.**
+
+1. **A joiner is an employee record.**
+   - The employee status enum gains `onboarding`, a person before their joining day. The record is created by "Add new joiner" with:
+     - full name;
+     - personal email;
+     - designation (the existing designations; the design's grades and CTC ranges have no source, so the range hint is left out, recorded);
+     - joining date;
+     - branch;
+     - reporting manager (an employee picker; the design's free text is replaced, because a manager must exist);
+     - annual CTC offered (stored on the onboarding record and sensitive, readable with the salary codes and by HR; it is not a salary revision, which stays in payroll);
+     - an optional buddy.
+   - The employee code comes from `app.next_employee_code`.
+   - The existing invitation still needs a work email. HR may add one and invite the joiner when ready, and the joiner then sees their own checklist.
+2. **Table `onboardings`.** One row per employee, holding:
+   - the stage: `offer_accepted`, `documents`, `it_setup`, `joined` or `withdrawn` ("did not join" is a project addition);
+   - the buddy;
+   - the CTC offered;
+   - `blocker_note`;
+   - `welcome_requested_at`;
+   - the people who created and updated it, and its version.
+   - Stages move forward one at a time, by HR. Withdraw is allowed from any stage before joined, with a reason, and sets the employee to `exited`.
+   - Moving to `joined` needs the joining date to have come and sets the employee to `probation`, which is the default (BR-ONB-001).
+3. **Checklist.**
+   - `onboarding_checklist_templates` holds the tenant's items: key, group, title, sub-text, owner (`joiner`, `hr` or `it`), whether HR must verify, and position. The suggested set is the design's 13 items, with their source. Payroll items that are blocked forms (Form 11, nominations, tax regime, previous employer's salary, UAN) stay checklist tasks the joiner ticks; their forms wait for HR-007 (recorded).
+   - `onboarding_items` holds a copy of the items for each joiner: state `pending`, `done` or `verified`, done_by and done_at, verified_by and verified_at.
+   - Joiner items are ticked by the joiner, or by HR on their behalf; IT items only by IT (it_admin, the matrix's "IT items"); HR verifies the items that need it.
+   - Progress is counted as done or verified out of the total, by group.
+4. **Permissions.**
+   - `onboarding.manage` (hr, branch scope; org_admin may assign).
+   - `onboarding.it` (it_admin, branch scope; IT items only).
+   - `onboarding.view` (payroll, branch scope; payroll items).
+   - The joiner sees their own checklist.
+5. **Readiness and attention.** These are computed from data with configurable defaults: "At risk" at 7 days and under 80% done; "Behind" at 14 days and under 50%.
+   - The attention list is derived from the data:
+     - a joiner starting within 7 days with joiner items pending;
+     - an IT item pending within 5 days of joining;
+     - a joiner without a buddy;
+     - any blocker note.
+6. **Endpoints.**
+   - `GET /hr/onboarding` returns the KPIs, the calendar (the next 6 weeks), the attention list and the board.
+   - `POST /hr/onboarding` (Idempotency-Key).
+   - `GET /hr/onboarding/{id}`.
+   - `PUT /hr/onboarding/{id}` (If-Match): buddy, blocker and joining date while not joined.
+   - `POST .../advance`, `.../withdraw` {reason}, `.../remind` (it records a reminder; delivery waits for the email unit, KL-108) and `.../items/{key}` {done or verify}.
+   - `GET /me/onboarding` returns the joiner's checklist, their people (manager, buddy and HR partner, who is the HR user who created the record) and the day-one agenda.
+   - `GET/PUT /hr/onboarding/settings` covers the template, the agenda and the thresholds.
+   - Every write is audited.
+7. **Documents.** Document items link to uploads when IMP-119 lands. Until then they are tick and verify only (recorded).
+
+**IMP-122: screens.**
+
+8. **`/hr/onboarding`** (People › Onboarding) follows the design:
+   - the KPIs from data;
+   - the joining calendar;
+   - "Needs your attention", whose actions really remind, assign a buddy or open the sheet;
+   - the four-stage board;
+   - the "Add a new joiner" drawer, with a designation picker, a manager picker and the CTC;
+   - the record sheet with Checklist (the items, as a project addition, plus the design's stage steps) and Details tabs, "Send reminder", "Move to next stage" and "Withdraw".
+   - The "New joiner's view" tab previews the selected joiner.
+9. **`/onboarding`** is the joiner's own checklist, as the design's joiner view: the ring, the groups, "Your people" and "Day one". It shows in My records only while the user's employee status is `onboarding`.
+10. **Demo data and tests.** Fictional joiners at every stage. Tests: Vitest RED first, mock e2e with axe, and a real-API journey (HR adds a joiner, the joiner ticks an item, HR verifies it and advances them to joined).
+
+## IMP-115 as built (2026-12-15)
+
+A subagent built this unit under the spec. I reviewed it and reran the checks.
+
+- **Database (`00051_announcements.sql`).**
+  - Tables `announcements` and `announcement_reads`; the audience is stored as two tenant-safe foreign keys, `branch_id` and `department_id`, and `archived_from` lets a restore return a post to its earlier state.
+  - Triggers: `announcements_guard` (the permission, and the actor and time stamps) runs before `announcements_verify` (states and frozen content).
+  - `app.announcement_state()` treats a scheduled post as published once its time has passed, and `app.announcement_audience_size()` counts the audience.
+  - Reads are append-only, one per user per post, and only of a post the user can see.
+  - RLS as specified. The code `announcements.manage` is granted to hr, assignable by org_admin, and backfilled into existing roles.
+  - Catalogue fingerprint: `302 1d409a4d63f82d0f0a1271611eecedae`.
+- **API.**
+  - `apps/api/internal/announcements` serves 9 operations (240 in the contract):
+    - the feed, and marking a post read;
+    - the HR list with KPIs;
+    - create, update (If-Match; a post that is already out returns 409 `not_editable` before the version is compared);
+    - publish, pin, unpin, archive and restore.
+  - Every write is audited; a read is audited on the first read only.
+  - The handlers validate the lengths, the audience (an active branch or department) and the schedule (future, at most a year ahead).
+- **Demo data.** Two pinned posts to everyone, one for the Coimbatore branch, one scheduled, an Engineering draft and an archived post, all fictional, with reads.
+- **Questions the build raised, decided by default:**
+  1. A department audience is that department only, not its sub-departments.
+  2. "Everyone" counts every active user, including those without an employee record, because they can see those posts.
+  3. Managers' feeds are audience-based like everyone's; the full list is the HR page.
+- **Codex review (read-only).**
+  1. *P1: the Idempotency-Key is not stored, so a retried create can post twice.* True, and true of every create operation in the API; already recorded as KL-70. A shared idempotency store is queued as its own unit (IMP-123), not patched here.
+  2. *P2: publishing through PUT was audited only as `announcement.updated`.* Fixed RED first: the edit now also records `announcement.published`.
+
+  It found no tenant-isolation, audience, read-ownership or trigger-order bypass.

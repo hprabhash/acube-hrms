@@ -8,8 +8,8 @@ Updated on 2026-12-15. Living record: rewritten at the end of each unit. **No pr
 | --- | --- |
 | Mode | Autonomous product completion under the owner's directives of 2026-12-11 and 2026-12-14. No phase gates; defaults are recorded, never silent |
 | Branch | `security/threat-model`, local commits only. Push, merge, deploy, real data and real payroll need separate explicit permission |
-| Last unit | IMP-113, the reimbursement screens and demo claims (reimbursements complete on provisional BR-CLM-001 defaults) |
-| Next unit | The remaining modules: onboarding, announcements, help desk and the rest of plan rows 17 to 20 (exits wait on HR-011) (see `implementation/SESSION_HANDOFF.md`, section 4) |
+| Last unit | IMP-115, the announcements API and database (HR-013) |
+| Next unit | IMP-121 onboarding API and database, then the announcement screens, help desk, exits (HR-011 on researched provisional defaults) and the rest (see `implementation/SESSION_HANDOFF.md`, section 4) |
 | Built modules | Identity, organisation, users and roles, employees (no documents), audit and notifications, clients and projects, leave, attendance (no shifts), timesheets, assets, reports, dashboards, payroll setup, salary revisions, monthly and off-cycle runs, holds and releases, variance, arrears, mid-month revisions, loss of pay from unpaid leave, PAN with TDS at the higher rate without one, professional tax for women, unlocking an approved run, salary register, journal, bank advice, payslips, payroll reports, gratuity liability and the employee gratuity estimate, tax declarations, loans and advances, reimbursement claims |
 | Not built | Exits and final settlement, onboarding, announcements, help desk, the PM dashboard, the client directory, platform admin, Google sign-in, email delivery, document uploads, shifts, tax proofs; see `implementation/PRODUCT_COMPLETION_PLAN.md` |
 | Business rules | HR, attendance, leave, payroll and statutory rules are **provisional defaults** under the owner's directive, each a row in `BUSINESS_RULE_DECISIONS.md`, awaiting confirmation by the owner or a CA |

@@ -1,0 +1,118 @@
+# Announcements (HR-013; IMP-115). Project defaults where the design leaves gaps (IMPLEMENTATION_DECISIONS
+# "IMP-115 and IMP-116"); no statutory or HR policy rule is involved.
+AudienceKind:
+  type: string
+  enum: [all, branch, department]
+  description: Everyone in the company, one branch, or one department (the employee's current position).
+AnnouncementStatus:
+  type: string
+  enum: [draft, scheduled, published, archived]
+  description: >-
+    draft is not visible; scheduled goes out by itself at publishAt (a scheduled post whose time has
+    passed is published); archived is hidden from everyone and can be restored.
+AnnouncementWhen:
+  type: string
+  enum: [now, schedule, draft]
+  description: Publish now, schedule for publishAt, or save as a draft.
+AnnouncementAudience:
+  type: object
+  required: [kind, id, name]
+  properties:
+    kind: { $ref: "#/AudienceKind" }
+    id:
+      type: [string, "null"]
+      format: uuid
+      description: The branch or department; null for everyone.
+    name:
+      type: [string, "null"]
+      description: The branch's or department's name; null for everyone.
+AnnouncementAudienceInput:
+  type: object
+  additionalProperties: false
+  required: [kind]
+  properties:
+    kind: { $ref: "#/AudienceKind" }
+    id:
+      type: string
+      format: uuid
+      description: An active branch or department of the company; required unless kind is all.
+AnnouncementInput:
+  type: object
+  additionalProperties: false
+  required: [title, body, audience, pinned, emailRequested, when]
+  properties:
+    title: { type: string, minLength: 1, maxLength: 120 }
+    body: { type: string, minLength: 1, maxLength: 5000, description: Plain text. }
+    audience: { $ref: "#/AnnouncementAudienceInput" }
+    pinned: { type: boolean }
+    emailRequested:
+      type: boolean
+      description: Stored and shown as "Email requested"; email delivery waits for the notification unit (KL-108).
+    when: { $ref: "#/AnnouncementWhen" }
+    publishAt:
+      type: [string, "null"]
+      format: date-time
+      description: For when = schedule; in the future and at most a year ahead. Ignored otherwise.
+Announcement:
+  type: object
+  description: A post as HR manages it.
+  required: [id, title, body, audience, pinned, emailRequested, status, publishAt, publishedAt, archivedAt, reads, audienceSize, updatedAt, version]
+  properties:
+    id: { type: string, format: uuid }
+    title: { type: string }
+    body: { type: string }
+    audience: { $ref: "#/AnnouncementAudience" }
+    pinned: { type: boolean }
+    emailRequested: { type: boolean }
+    status: { $ref: "#/AnnouncementStatus" }
+    publishAt: { type: [string, "null"], format: date-time, description: When a scheduled post goes out. }
+    publishedAt: { type: [string, "null"], format: date-time }
+    archivedAt: { type: [string, "null"], format: date-time }
+    reads: { type: integer, description: How many people have read it. }
+    audienceSize:
+      type: [integer, "null"]
+      description: The active users it is addressed to now.
+    updatedAt: { type: string, format: date-time }
+    version: { $ref: "./common.yaml#/schemas/Version" }
+Announcements:
+  type: object
+  required: [kpis, data]
+  properties:
+    kpis:
+      type: object
+      required: [publishedLast30Days, scheduled, drafts, readRate]
+      properties:
+        publishedLast30Days: { type: integer, description: Posts published in the last 30 days and not archived. }
+        scheduled: { type: integer, description: Posts waiting to go out. }
+        drafts: { type: integer }
+        readRate:
+          type: [integer, "null"]
+          minimum: 0
+          maximum: 100
+          description: >-
+            Reads as a percentage of the audience, over the posts published at least 48 hours ago and not
+            archived; null when there are none.
+    data:
+      type: array
+      items: { $ref: "#/Announcement" }
+FeedAnnouncement:
+  type: object
+  description: A published post addressed to the caller.
+  required: [id, title, body, audience, pinned, publishedAt, read, readAt]
+  properties:
+    id: { type: string, format: uuid }
+    title: { type: string }
+    body: { type: string }
+    audience: { $ref: "#/AnnouncementAudience" }
+    pinned: { type: boolean }
+    publishedAt: { type: string, format: date-time }
+    read: { type: boolean }
+    readAt: { type: [string, "null"], format: date-time }
+AnnouncementFeed:
+  type: object
+  required: [unread, data]
+  properties:
+    unread: { type: integer }
+    data:
+      type: array
+      items: { $ref: "#/FeedAnnouncement" }

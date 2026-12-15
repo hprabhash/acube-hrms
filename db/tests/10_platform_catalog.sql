@@ -87,7 +87,7 @@ SELECT pg_temp.assert_eq(
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND NOT p.prosecdef),
-  'apply_tenant_policy,bound_user_reads_declarations,claim_payment_check,claim_type_write,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,leave_payroll_lock,loan_recovery_check,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_lifecycle_lock,payroll_lifecycle_statement_lock,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_claims_agree,payroll_run_guard,payroll_run_transition,payroll_unlock_allowed,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all,tax_declaration_window_write,tax_declaration_write', 'invoker functions in app');
+  'announcement_check,announcement_guard,announcement_state,apply_tenant_policy,bound_user_reads_declarations,claim_payment_check,claim_type_write,company_today,guard_asset_custody,guard_asset_request,guard_correction_status,guard_leave_status,guard_timesheet_entry,guard_timesheet_week,leave_payroll_lock,loan_recovery_check,next_employee_code,payroll_arrears_row,payroll_arrears_unchanged,payroll_lifecycle_lock,payroll_lifecycle_statement_lock,payroll_line_salaries_whole,payroll_line_salary_row,payroll_off_cycle_inputs,payroll_run_claims_agree,payroll_run_guard,payroll_run_transition,payroll_unlock_allowed,records_manage_covers,reject_change,require_active_branch,set_updated_at,stamp_attendance_punch,structure_manage_all,tax_declaration_window_write,tax_declaration_write', 'invoker functions in app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ', ' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
     WHERE n.nspname = 'app' AND p.prokind = 'f' AND has_function_privilege('public', p.oid, 'EXECUTE')),
@@ -110,13 +110,14 @@ SELECT pg_temp.assert_eq(
   -- 00009 D7f: app_request_email_confirmation, app_confirm_email, app_request_email_change and
   -- app_confirm_email_change added.
   -- 00009 D8b: admin_request_company_suspension and admin_cancel_company_suspension_request added.
-  'admin_approve_account_action,admin_approve_role_change,admin_approve_role_grant,admin_cancel_account_action,admin_cancel_company_suspension_request,admin_cancel_role_change,admin_cancel_role_grant,admin_cancel_second_admin_request,admin_grant_user_role,admin_issue_invitation,admin_link_employee_user,admin_reject_account_action,admin_reject_role_change,admin_reject_role_grant,admin_request_account_action,admin_request_company_suspension,admin_request_role_change,admin_request_second_admin,admin_revoke_invitation,admin_revoke_user_role,admin_revoke_user_sessions,admin_set_user_status,app_cancel_clearance_attempt,app_change_employee_position,app_change_password,app_confirm_email,app_confirm_email_change,app_confirm_totp_enrolment,app_create_branch,app_create_employee,app_forget_trusted_device,app_link_google,app_regenerate_recovery_codes,app_remove_totp,app_request_email_change,app_request_email_confirmation,app_revoke_my_session,app_rotate_session,app_set_employee_gender,app_sign_out,app_start_totp_enrolment,app_touch_session,app_update_branch,app_update_employee,attendance_leave_days,bind_session,bound_user_all_scope,bound_user_approves,bound_user_covers_branch,bound_user_covers_employee,bound_user_covers_project,bound_user_is_employee,bound_user_manages_employee,bound_user_paid_in,bound_user_reads_declarations,current_binding,current_tenant_id,current_user_covers_employee,current_user_covers_user,current_user_has_permission,current_user_id,employee_loan_recovered,issue_job_token,leave_approver,payroll_employee_pans,payroll_employee_pt_classes,payroll_employees_with_bank,payroll_input_marks,payroll_release_has_bank,payroll_unpaid_leave,permission_catalogue,reimbursement_paid_period,users_with_two_step',
+  'admin_approve_account_action,admin_approve_role_change,admin_approve_role_grant,admin_cancel_account_action,admin_cancel_company_suspension_request,admin_cancel_role_change,admin_cancel_role_grant,admin_cancel_second_admin_request,admin_grant_user_role,admin_issue_invitation,admin_link_employee_user,admin_reject_account_action,admin_reject_role_change,admin_reject_role_grant,admin_request_account_action,admin_request_company_suspension,admin_request_role_change,admin_request_second_admin,admin_revoke_invitation,admin_revoke_user_role,admin_revoke_user_sessions,admin_set_user_status,announcement_audience_size,announcement_state,app_cancel_clearance_attempt,app_change_employee_position,app_change_password,app_confirm_email,app_confirm_email_change,app_confirm_totp_enrolment,app_create_branch,app_create_employee,app_forget_trusted_device,app_link_google,app_regenerate_recovery_codes,app_remove_totp,app_request_email_change,app_request_email_confirmation,app_revoke_my_session,app_rotate_session,app_set_employee_gender,app_sign_out,app_start_totp_enrolment,app_touch_session,app_update_branch,app_update_employee,attendance_leave_days,bind_session,bound_user_all_scope,bound_user_approves,bound_user_covers_branch,bound_user_covers_employee,bound_user_covers_project,bound_user_in_audience,bound_user_is_employee,bound_user_manages_employee,bound_user_paid_in,bound_user_reads_declarations,current_binding,current_tenant_id,current_user_covers_employee,current_user_covers_user,current_user_has_permission,current_user_id,employee_loan_recovered,issue_job_token,leave_approver,payroll_employee_pans,payroll_employee_pt_classes,payroll_employees_with_bank,payroll_input_marks,payroll_release_has_bank,payroll_unpaid_leave,permission_catalogue,reimbursement_paid_period,users_with_two_step',
   -- 00012 (P09, IMP-046): issue_job_token added.
   -- 00018 (S3, IMP-060): current_user_covers_user, permission_catalogue and users_with_two_step added.
   -- 00019 (S6a, IMP-061): current_user_covers_employee added.
   -- 00020 (S6b, IMP-062): admin_link_employee_user and bound_user_covers_employee added.
   -- 00030 (IMP-079): bound_user_paid_in and payroll_employees_with_bank added.
   -- 00048 (IMP-108): employee_loan_recovered added.
+  -- 00051 (IMP-115): announcement_state, bound_user_in_audience and announcement_audience_size added.
   'functions granted to acube_app');
 SELECT pg_temp.assert_eq(
   (SELECT string_agg(p.proname, ',' ORDER BY p.proname) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
@@ -295,7 +296,11 @@ SELECT pg_temp.assert_eq(
   -- (definer, EXECUTE for acube_app: the month a claim was paid, for its claimant, approver and payroll readers);
   -- payroll_input_marks(uuid) is replaced with the same signature, settings and grants. The count rose by exactly
   -- these three (294 to 297); reviewed 2026-12-15.
-  '297 1073c26f2a163bc9bb3ab25c28d66437', 'app function catalogue fingerprint');
+  -- 00051 (IMP-115) adds five: announcement_state (invoker SQL, EXECUTE for acube_app), bound_user_in_audience
+  -- and announcement_audience_size (definer, search_path pinned, EXECUTE for acube_app) and the invoker
+  -- triggers announcement_guard and announcement_check (no EXECUTE for PUBLIC). The count rose by exactly
+  -- these five (297 to 302); reviewed 2026-12-15.
+  '302 1d409a4d63f82d0f0a1271611eecedae', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(
@@ -372,9 +377,10 @@ SELECT pg_temp.assert_true(position('current_setting' IN pg_get_functiondef('app
 -- The permission catalogue (11.3, 11.7): 35 tenant and 3 platform codes, 8 sensitive (00024 added
 -- leave.view and leave.manage, 00025 attendance.view and attendance.manage, 00026 timesheets.view,
 -- 00027 assets.view and assets.manage, 00028 reports.view). 00029 (IMP-078) adds three sensitive
--- payroll codes and 00030 (IMP-079) three more: 41 tenant, 14 sensitive.
+-- payroll codes and 00030 (IMP-079) three more: 41 tenant, 14 sensitive. 00051 (IMP-115) adds
+-- announcements.manage, not sensitive: 42 tenant.
 SELECT pg_temp.assert_eq((SELECT count(*) FILTER (WHERE scope = 'tenant') || ' ' || count(*) FILTER (WHERE scope = 'platform') || ' ' || count(*) FILTER (WHERE sensitive)
-  FROM app.permission_codes), '41 3 14', 'permission catalogue counts');
+  FROM app.permission_codes), '42 3 14', 'permission catalogue counts');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes (code, scope, delegation_policy) VALUES ('x.y', 'tenant', 'admin_assignable')$$, '23502', 'a code without sensitive');
 SELECT pg_temp.assert_fails($$INSERT INTO app.permission_codes VALUES ('x.y', 'tenant', 'not_assignable', false)$$, '23514', 'not_assignable tenant code');
 SELECT pg_temp.assert_eq((SELECT string_agg(r, ',') FROM unnest(ARRAY['acube_app', 'acube_auth', 'acube_platform']) r
