@@ -93,6 +93,21 @@ describe("EmployeeDirectory", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("calls a joiner's status Joining, and filters by it (IMP-122)", async () => {
+    const user = userEvent.setup();
+    const jaya = summary("e-j", "Jaya", "Joseph", "ATS-000901", { status: "onboarding" });
+    const { api, calls } = directoryServer((c) => (c.method === "GET" && c.url === "/employees" ? [200, { data: [divya, jaya], page: { limit: 25, nextCursor: null } }] : undefined));
+    render(<EmployeeDirectory api={api} canViewRecords canManage={false} />);
+    const table = await screen.findByRole("table", { name: "Employees" });
+    const row = within(table).getByRole("row", { name: /Jaya Joseph/ });
+    expect(row.textContent).toMatch(/Joining/);
+    expect(row.textContent).not.toMatch(/Onboarding/);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(expect.arrayContaining(["All", "Joining", "Active", "Probation", "On notice", "Exited"]));
+    await user.click(screen.getByRole("button", { name: "Joining" }));
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(new URLSearchParams(calls.filter((c) => c.url === "/employees").at(-1)!.search).get("status")).toBe("onboarding");
+  });
+
   it("without records access, names are not links", async () => {
     const { api } = directoryServer();
     render(<EmployeeDirectory api={api} canViewRecords={false} canManage={false} />);

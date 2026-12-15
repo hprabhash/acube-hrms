@@ -56,8 +56,26 @@ import {
 
 // ---- Shared ----
 
+/**
+ * An employee status in words. "onboarding" (IMP-121: added by HR's onboarding, not yet joined)
+ * reads "Joining": the design has no pre-joining word (IMP-122).
+ */
+export const EMPLOYEE_STATUS_WORDS: Record<EmployeeStatus, string> = {
+  onboarding: "Joining",
+  probation: "Probation",
+  active: "Active",
+  on_notice: "On notice",
+  exited: "Exited",
+};
+
+/** An employee's status pill, in the words above. */
+export function EmployeeStatusPill({ status }: { status: EmployeeStatus }) {
+  return <StatusPill status={status} label={EMPLOYEE_STATUS_WORDS[status] ?? undefined} />;
+}
+
 const STATUSES: { id: "" | EmployeeStatus; label: string }[] = [
   { id: "", label: "All" },
+  { id: "onboarding", label: EMPLOYEE_STATUS_WORDS.onboarding },
   { id: "active", label: "Active" },
   { id: "probation", label: "Probation" },
   { id: "on_notice", label: "On notice" },
@@ -370,7 +388,7 @@ export function EmployeeDirectory({
                       </td>
                     )}
                     <td className={tdClass}>
-                      <StatusPill status={x.status} />
+                      <EmployeeStatusPill status={x.status} />
                     </td>
                   </tr>
                 ))}
@@ -657,7 +675,7 @@ export function EmployeeProfile({
               <h2 id="person-h" className="text-[20px] font-bold break-words text-ac-fg">
                 {x.displayName}
               </h2>
-              <StatusPill status={x.status} />
+              <EmployeeStatusPill status={x.status} />
             </div>
             {position ? (
               <>

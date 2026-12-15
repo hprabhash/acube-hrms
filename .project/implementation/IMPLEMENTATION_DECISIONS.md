@@ -3464,3 +3464,35 @@ A subagent built this unit under the spec; I reviewed it and reran the checks. T
   - A withdrawn joiner's sign-in is left to AUTH-013 (IMP-124).
   - HR with a branch-limited grant cannot invite or edit a future joiner, because of the existing employee coverage rule. Recorded.
   - There is no automatic "did not join".
+
+## IMP-122 as built (2026-12-15)
+
+A subagent built this unit under the spec; I reviewed it and reran the checks.
+
+- **`/hr/onboarding`** (People › Onboarding) has:
+  - the header, the tabs and "Add new joiner";
+  - the KPIs and the joining calendar, from the API;
+  - "Needs your attention", whose actions are real: Remind records a reminder, Assign opens the buddy picker, and Open opens the sheet;
+  - the four-stage board;
+  - the add drawer, with first and last name, a department, a designation and a manager picker, branch chips and the CTC;
+  - the record sheet:
+    - Checklist: the design's stage steps plus the items, with tick, undo and verify;
+    - Details: edited with If-Match;
+    - actions: Send reminder, Move to next stage and Withdraw (with a reason);
+    - Alt+↑/↓ moves between joiners;
+  - "New joiner's view", which previews a chosen joiner.
+- **`/onboarding`.** The joiner's own page has the ring, the groups, "Your people" and "Day one". My records › Onboarding shows only while `GET /me/onboarding` answers.
+- **Employee status.** `onboarding` reads "Joining" in the directory, with its own filter, and on the profile.
+- **Deviations from the design, recorded under IMP-074:**
+  - The API needs first and last names and a department.
+  - Pickers replace free text.
+  - There is no grade or CTC-range hint, because no data exists for them.
+  - Reminders and the welcome email say "recorded" until delivery exists (KL-108).
+  - "Ping IT" becomes Open.
+  - The board's third bar is "Day one".
+  - The tab switch has no fake loading delay.
+  - Calendar rows and board cards are list items with the person's name as the button (axe `label-content-name-mismatch`).
+- **Codex review (read-only).**
+  1. **High:** IT and payroll readers receive and see every checklist item. The API returns them all and the screen renders them all, although the spec gives IT only IT items and payroll only payroll items. **Open, fixed by IMP-128,** the next backend unit: the API and row-level security will filter items by role, with a fix-forward migration, and the screen will render what it gets.
+  2. The real-API journey is blocked by the seed. The users are being added to `SeedBrowser` with the help desk unit, and the journey (`e2e/real-api/onboarding.spec.ts`) is held uncommitted until it passes.
+  3. **Low:** focus is lost when an action removes its own button (the final advance, verify). Fixed in IMP-128.

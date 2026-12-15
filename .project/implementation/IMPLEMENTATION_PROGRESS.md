@@ -271,3 +271,4 @@
 - IMP-116: announcement screens, reader, dashboard card and unread badge; shared RadioGroup keyboard helper and first-error focus across modules (Codex findings). Real-API journey waits for the seed grant (after IMP-121).
 - IMP-127: 503 service-unavailable page with automatic recovery, offline banner, 401 signed-out page; remaining design states recorded as having no trigger.
 - IMP-121: onboarding API and database (migration 00052, joiners as employees, checklist, settings, readiness), the never-joined payroll and report rule, demo joiners. Screens: IMP-122 (in progress).
+- IMP-122: onboarding screens and the joiner page. Open: KL-110 (High, item scope), fixed next in IMP-128.

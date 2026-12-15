@@ -9,7 +9,7 @@ import { useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { getMyProfile, listMyBankAccounts } from "./employees-client";
-import { Avatar, Fact, ScrollRegion, tdClass, thClass } from "./employees";
+import { Avatar, EmployeeStatusPill, Fact, ScrollRegion, tdClass, thClass } from "./employees";
 
 const ASK_HR = "To change anything here, ask HR. Changing your own details in the app arrives once the approval rules are decided.";
 
@@ -34,7 +34,7 @@ export function MyOverview({ api }: { api: ApiClient }) {
             <h2 id="me-h" className="text-[20px] font-bold break-words text-ac-fg">
               {x.displayName}
             </h2>
-            <StatusPill status={x.status} />
+            <EmployeeStatusPill status={x.status} />
           </div>
           {position ? (
             <>

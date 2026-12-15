@@ -99,6 +99,24 @@ describe("buildMenu", () => {
     ]);
   });
 
+  it("shows HR's Onboarding under People to each onboarding code (IMP-122)", () => {
+    expect(shape(["employees.directory.view", "onboarding.manage"])).toContainEqual(["people", ["employees", "hr-onboarding"]]);
+    // IT ticks IT's items and payroll reads the payroll items on the same page (IMP-121).
+    for (const code of ["onboarding.it", "onboarding.view"]) expect(shape([code])).toContainEqual(["people", ["hr-onboarding"]]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "hr-onboarding")?.href).toBe("/hr/onboarding");
+  });
+
+  it("shows the joiner's own Onboarding in My records only while they are joining (IMP-122)", () => {
+    const records = (joining?: boolean) =>
+      buildMenu([], ALL_ROUTES, joining === undefined ? undefined : { joining })
+        .find((s) => s.id === "my-records")!
+        .items.map((i) => i.id);
+    expect(records()).not.toContain("my-onboarding");
+    expect(records(false)).not.toContain("my-onboarding");
+    expect(records(true)).toEqual(["my-onboarding", "my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements"]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "my-onboarding")?.href).toBe("/onboarding");
+  });
+
   it("counts unread announcements on the reader's item only (IMP-116)", () => {
     const items = MENU.flatMap((s) => s.items);
     expect(items.filter((i) => i.count).map((i) => [i.id, i.count])).toEqual([["my-announcements", "announcements"]]);
@@ -191,5 +209,7 @@ describe("buildMenu", () => {
     expect(built).toContain("/organisation/structure");
     expect(built).toContain("/announcements");
     expect(built).toContain("/hr/announcements");
+    expect(built).toContain("/hr/onboarding");
+    expect(buildMenu(every, undefined, { joining: true }).flatMap((s) => s.items.map((i) => i.href))).toContain("/onboarding");
   });
 });

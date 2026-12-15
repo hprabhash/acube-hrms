@@ -44,7 +44,9 @@ export type IconName =
   | "IndianRupee"
   | "Layers"
   | "ReceiptText"
-  | "Scale";
+  | "Scale"
+  | "UserPlus"
+  | "ListTodo";
 
 export interface MenuItem {
   id: string;
@@ -57,6 +59,12 @@ export interface MenuItem {
   allOf?: string[];
   /** A count the sidebar shows beside the label (IMP-116: unread announcements). */
   count?: "announcements";
+  /**
+   * Shown only while the signed-in person's own record is joining (IMP-122: the joiner's
+   * Onboarding). The session carries no employee status, so the sidebar asks the API
+   * (features/onboarding/joining.ts) and builds the menu with `joining`.
+   */
+  when?: "joining";
 }
 
 export interface MenuSection {
@@ -112,6 +120,15 @@ export const MENU: MenuSection[] = [
     id: "my-records",
     label: "My records",
     items: [
+      {
+        // The joiner's own checklist (Onboarding.dc.html "New joiner's view"; IMP-122), only
+        // while they are joining. One icon per item: HR's Onboarding keeps the design's user-plus.
+        id: "my-onboarding",
+        label: "Onboarding",
+        href: "/onboarding",
+        icon: "ListTodo",
+        when: "joining",
+      },
       {
         id: "my-profile",
         label: "My profile",
@@ -198,6 +215,15 @@ export const MENU: MenuSection[] = [
         href: "/hr/employees",
         icon: "Users",
         anyOf: ["employees.directory.view", "employees.records.view"],
+      },
+      {
+        // HR's pipeline (Onboarding.dc.html, hr nav L1580, "userplus"; IMP-122). IT ticks IT's
+        // items and payroll reads the payroll items on the same page (IMP-121).
+        id: "hr-onboarding",
+        label: "Onboarding",
+        href: "/hr/onboarding",
+        icon: "UserPlus",
+        anyOf: ["onboarding.manage", "onboarding.it", "onboarding.view"],
       },
       {
         id: "leave-policy",
@@ -415,6 +441,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/payroll/settings",
   "/announcements",
   "/hr/announcements",
+  "/hr/onboarding",
+  "/onboarding",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */
@@ -422,10 +450,14 @@ export const ALL_ROUTES: ReadonlySet<string> = new Set(
   MENU.flatMap((s) => s.items.map((i) => i.href)),
 );
 
-/** The menu for a user's effective grants: sections in order, empty ones dropped. */
+/**
+ * The menu for a user's effective grants: sections in order, empty ones dropped. Items for a
+ * joiner (`when: "joining"`) are in it only with `joining`.
+ */
 export function buildMenu(
   grants: readonly Schemas["PermissionGrant"][],
   built: ReadonlySet<string> = BUILT_ROUTES,
+  { joining = false }: { joining?: boolean } = {},
 ): MenuSection[] {
   const codes = new Set(grants.map((g) => g.code));
   const seen = new Set<string>();
@@ -433,6 +465,7 @@ export function buildMenu(
   for (const section of MENU) {
     const items = section.items.filter((i) => {
       if (seen.has(i.href) || !built.has(i.href)) return false;
+      if (i.when === "joining" && !joining) return false;
       const allowed =
         (!i.anyOf || i.anyOf.some((c) => codes.has(c))) &&
         (!i.allOf || i.allOf.every((c) => codes.has(c)));

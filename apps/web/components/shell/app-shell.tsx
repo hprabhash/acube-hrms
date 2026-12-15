@@ -35,7 +35,7 @@ export async function AppShell({
           hasEmployee: session.employee != null,
         }}
       >
-        <LiveSidebar menu={menu} organization={session.organization.name} />
+        <LiveSidebar menu={menu} joinerMenu={session.employee ? buildMenu(session.permissions, undefined, { joining: true }) : undefined} organization={session.organization.name} />
         <SidebarInset className="acube-panel">
           <ConnectionGate>{children}</ConnectionGate>
         </SidebarInset>

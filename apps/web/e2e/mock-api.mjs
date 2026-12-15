@@ -49,6 +49,18 @@ export const SESSIONS = {
     employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
     permissions: ["announcements.manage", "organization.structure.view"].map(grant),
   },
+  // HR who runs onboarding (IMP-122), with an employee record of their own.
+  "e2e-onb": {
+    ...base("Priya Venkatesh", "priya@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
+    permissions: ["onboarding.manage", "employees.directory.view", "organization.structure.view"].map(grant),
+  },
+  // A joiner before day one (IMP-122): their own Onboarding shows in My records.
+  "e2e-joiner": {
+    ...base("Rahul Menon", "rahul.menon@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0113", employeeCode: "ATS-000113", displayName: "Rahul Menon" },
+    permissions: [],
+  },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
     twoStepEnabled: true,
@@ -2105,6 +2117,117 @@ Object.assign(LISTS, {
   },
 });
 
+// ---- Onboarding (IMP-122): a joiner at every stage, one long name, a blocker, no buddy ----
+const onbPerson = (n, displayName) => ({ id: `01937000-0000-7000-8000-0000000d0${n}`, employeeCode: `ATS-000${n}`, displayName });
+const onbGroups = (d) => [
+  { group: "documents", done: d[0], total: 4 },
+  { group: "payroll", done: d[1], total: 7 },
+  { group: "day_one", done: d[2], total: 2 },
+];
+const ONB_MANAGER = onbPerson(101, "Karthik Raman");
+const onbCard = (n, name, over) => ({
+  id: `01937000-0000-7000-8000-00000000b${n}`,
+  employee: onbPerson(n, name),
+  designation: { id: "01937000-0000-7000-8000-0000000000g1", name: "Software Engineer" },
+  branch: { id: "01937000-0000-7000-8000-0000000000b1", name: "Chennai head office" },
+  department: { id: "01937000-0000-7000-8000-0000000000d1", name: "Engineering" },
+  manager: ONB_MANAGER,
+  buddy: null,
+  blockerNote: null,
+  lastRemindedAt: null,
+  ...over,
+});
+const ONB_CARDS = {
+  karan: onbCard(114, "Karan Shah", { joiningDate: "2026-12-29", daysToJoining: 14, stage: "offer_accepted", readiness: "behind", progress: { done: 1, total: 13, percent: 7, groups: onbGroups([1, 0, 0]) } }),
+  rahul: onbCard(113, "Rahul Menon", { joiningDate: "2026-12-21", daysToJoining: 6, stage: "documents", readiness: "at_risk", blockerNote: "Release letter and Form 11 pending", progress: { done: 5, total: 13, percent: 38, groups: onbGroups([2, 2, 1]) } }),
+  meenakshi: onbCard(119, "Meenakshi Sundaram Ramachandran Venkataraghavan", { joiningDate: "2027-01-04", daysToJoining: 20, stage: "documents", readiness: "on_track", buddy: onbPerson(120, "Arjun Mehta"), progress: { done: 3, total: 13, percent: 23, groups: onbGroups([3, 0, 0]) } }),
+  aditi: onbCard(117, "Aditi Kulkarni", { joiningDate: "2026-12-18", daysToJoining: 3, stage: "it_setup", readiness: "on_track", buddy: onbPerson(120, "Arjun Mehta"), blockerNote: "Laptop not imaged yet", progress: { done: 11, total: 13, percent: 84, groups: onbGroups([4, 6, 1]) } }),
+  deepa: onbCard(118, "Deepa Nair", { joiningDate: "2026-12-13", daysToJoining: -2, stage: "joined", readiness: "joined", buddy: onbPerson(120, "Arjun Mehta"), progress: { done: 13, total: 13, percent: 100, groups: onbGroups([4, 7, 2]) } }),
+};
+const onbItem = (key, group, title, over = {}) => ({
+  key, group, title, detail: "", owner: "joiner", needsVerification: false, state: "pending",
+  doneAt: null, doneBy: null, verifiedAt: null, verifiedBy: null, canMark: true, canVerify: false, ...over,
+});
+const ONB_ITEMS = [
+  onbItem("proof_of_age", "documents", "Proof of age", { needsVerification: true, state: "verified", doneBy: "Rahul Menon", verifiedBy: "Priya Venkatesh", canMark: false }),
+  onbItem("education", "documents", "Attested education certificates", { needsVerification: true, state: "done", doneBy: "Rahul Menon", canVerify: true }),
+  onbItem("release_letter", "documents", "Release letter from previous employer", { needsVerification: true }),
+  onbItem("bank", "payroll", "Bank account and PAN", { state: "done", doneBy: "Rahul Menon" }),
+  onbItem("emergency", "payroll", "Emergency contact", { state: "done", doneBy: "Rahul Menon" }),
+  onbItem("laptop", "day_one", "Laptop imaged and tagged", { owner: "it", canMark: false }),
+  onbItem("induction", "day_one", "Induction slot booked", { owner: "hr", canMark: true }),
+];
+const ONB_AGENDA = [
+  { time: "09:30", title: "Reception", detail: "Bring your original ID and the signed offer" },
+  { time: "10:00", title: "HR induction", detail: "Policies, handbook, payroll and benefits" },
+  { time: "12:30", title: "Lunch with your buddy", detail: "" },
+  { time: "14:00", title: "Team introduction", detail: "Meet your manager and team" },
+];
+const onbDetail = (c) => ({
+  ...c,
+  personalEmail: `${c.employee.displayName.split(" ")[0].toLowerCase()}@personal.example`,
+  workEmail: c.stage === "joined" ? `${c.employee.displayName.split(" ")[0].toLowerCase()}@ats.example` : null,
+  hasSignIn: c.stage === "joined",
+  ctcOffered: "900000.00",
+  welcomeRequestedAt: "2026-12-10T05:00:00Z",
+  reminderCount: 1,
+  joinedAt: c.stage === "joined" ? "2026-12-13T04:00:00Z" : null,
+  withdrawnAt: null,
+  withdrawnReason: null,
+  hrPartner: { id: "0190a0a0-0000-7000-8000-0000000000a1", displayName: "Priya Venkatesh" },
+  items: ONB_ITEMS,
+  createdAt: "2026-12-10T05:00:00Z",
+  updatedAt: "2026-12-14T05:00:00Z",
+  version: '"4"',
+});
+const ONB_LISTS = {
+  "/api/v1/hr/onboarding": {
+    today: "2026-12-15",
+    kpis: { joiningThisMonth: 3, nextJoiningDate: "2026-12-18", nextJoiningCount: 1, documentsPending: 7, documentsPendingJoiners: 3, itSetupsDue: 2, averageDaysToReady: 6 },
+    calendar: [ONB_CARDS.aditi, ONB_CARDS.rahul, ONB_CARDS.karan, ONB_CARDS.meenakshi],
+    attention: [
+      { kind: "joiner_items_pending", onboardingId: ONB_CARDS.rahul.id, employee: ONB_CARDS.rahul.employee, joiningDate: "2026-12-21", daysToJoining: 6, pending: 7, note: null },
+      { kind: "it_items_pending", onboardingId: ONB_CARDS.aditi.id, employee: ONB_CARDS.aditi.employee, joiningDate: "2026-12-18", daysToJoining: 3, pending: 2, note: null },
+      { kind: "no_buddy", onboardingId: ONB_CARDS.karan.id, employee: ONB_CARDS.karan.employee, joiningDate: "2026-12-29", daysToJoining: 14, pending: 0, note: null },
+      { kind: "blocker", onboardingId: ONB_CARDS.aditi.id, employee: ONB_CARDS.aditi.employee, joiningDate: "2026-12-18", daysToJoining: 3, pending: 0, note: "Laptop not imaged yet" },
+    ],
+    board: [
+      { stage: "offer_accepted", count: 1, data: [ONB_CARDS.karan] },
+      { stage: "documents", count: 2, data: [ONB_CARDS.rahul, ONB_CARDS.meenakshi] },
+      { stage: "it_setup", count: 1, data: [ONB_CARDS.aditi] },
+      { stage: "joined", count: 1, data: [ONB_CARDS.deepa] },
+    ],
+  },
+  "/api/v1/hr/onboarding/settings": {
+    template: [],
+    agenda: ONB_AGENDA,
+    thresholds: { atRiskDays: 7, atRiskPercent: 80, behindDays: 14, behindPercent: 50, attentionDays: 7, itDueDays: 5, calendarWeeks: 6 },
+    joinedStatus: "probation",
+    isDefault: true,
+    source: "Provisional default",
+    version: '"0"',
+  },
+  ...Object.fromEntries(Object.values(ONB_CARDS).map((c) => [`/api/v1/hr/onboarding/${c.id}`, onbDetail(c)])),
+};
+// The joiner's own checklist answers only for the joiner's session (404 for everyone else).
+const ONB_MINE = {
+  id: ONB_CARDS.rahul.id,
+  firstName: "Rahul",
+  joiningDate: "2026-12-21",
+  daysToJoining: 6,
+  stage: "documents",
+  branch: ONB_CARDS.rahul.branch,
+  designation: ONB_CARDS.rahul.designation,
+  progress: { done: 4, total: 7, percent: 57, groups: [] },
+  items: ONB_ITEMS.map((i) => ({ ...i, canVerify: false, canMark: i.owner === "joiner" && i.state !== "verified" })),
+  people: {
+    manager: { displayName: "Karthik Raman", designation: "Engineering Manager" },
+    buddy: null,
+    hrPartner: { displayName: "Priya Venkatesh", designation: "HR Manager" },
+  },
+  agenda: ONB_AGENDA,
+};
+
 const problem = (res, status, code) => {
   res.writeHead(status, { "content-type": "application/problem+json" });
   res.end(JSON.stringify({ type: "about:blank", title: code, status, code }));
@@ -2135,18 +2258,20 @@ createServer((req, res) => {
     ? tsm[2]
       ? tsProjects(tsm[1])
       : tsWeek(tsm[1])
-    : LISTS[path];
+    : (LISTS[path] ?? ONB_LISTS[path]);
+  const mine = path === "/api/v1/me/onboarding";
   const known =
-    path === "/api/v1/auth/session" || Object.hasOwn(LISTS, path) || !!tsm;
+    path === "/api/v1/auth/session" || Object.hasOwn(LISTS, path) || Object.hasOwn(ONB_LISTS, path) || mine || !!tsm;
   if (req.method !== "GET" || !known) return problem(res, 404, "not_found");
   const token = /(?:^|;\s*)__Host-acube_session=([^;]+)/.exec(
     req.headers.cookie ?? "",
   )?.[1];
   const session = token && SESSIONS[token];
   if (!session) return problem(res, 401, "unauthenticated");
+  if (mine && token !== "e2e-joiner") return problem(res, 404, "not_found");
   res.writeHead(200, { "content-type": "application/json", etag: '"1"' });
   // A dated report answers for the day asked (the screen shows only the chosen day's report).
   const asOf = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("asOf");
   const dated = asOf && body && typeof body === "object" && "asOf" in body ? { ...body, asOf } : body;
-  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : dated));
+  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : mine ? ONB_MINE : dated));
 }).listen(port, "127.0.0.1");

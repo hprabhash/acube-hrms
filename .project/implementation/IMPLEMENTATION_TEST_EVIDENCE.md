@@ -1395,3 +1395,11 @@ Built by a subagent, RED first. `ACUBE_MIGRATE_TO=51 db/scripts/test.sh` failed 
 | Go template | `go-test-template.sh` | ready (version 52) |
 | Go | `go test -tags integration -p 2 -count=1 ./...` | 49 packages ok |
 | After the review fixes (subagent) | full Go suite; `check.sh`; dictionary `--check` | 49 ok; ALL CONTRACT CHECKS PASSED; current |
+
+## IMP-122: onboarding screens (2026-12-15)
+
+Built by a subagent. The HR page, navigation, joining check and status tests ran RED first; the joiner page's tests were written first but not run red. The subagent ran the build and the mock e2e (`onboarding-pages.spec.ts`): 14 passed and 4 skipped (desktop-only checks). My own reruns:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 76 files, 794 tests passed; clean; clean |
