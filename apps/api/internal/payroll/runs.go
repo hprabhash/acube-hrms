@@ -1091,12 +1091,13 @@ func loadSettings(ctx context.Context, tx db.Tx) (payrun.Settings, error) {
 func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID, period time.Time, s payrun.Settings) error {
 	end := lastOfMonth(period)
 
-	// Everyone employed at some point in the month.
+	// Everyone employed at some point in the month whose joining HR has confirmed (IMP-121,
+	// BR-ONB-001: no one still onboarding, and no withdrawn joiner, who never worked).
 	people := map[string]*payrun.Employee{}
 	codes := map[string]string{}
 	var order []string
 	rows, err := tx.Query(ctx, `SELECT id, employee_code, joining_date, exit_date, birth_date, gender IS NOT DISTINCT FROM 'female' FROM employees
-		WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $2) ORDER BY employee_code`, end, period)
+		WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $2) AND NOT app.joiner_never_joined(id) ORDER BY employee_code`, end, period)
 	if err != nil {
 		return err
 	}

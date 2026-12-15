@@ -50,6 +50,7 @@ INSERT INTO expected_use VALUES
   ('finance_viewer', 'payroll.runs.view'), -- 00030 (IMP-079)
   ('hr', 'reports.view'), -- 00028 (S14, IMP-070)
   ('hr', 'announcements.manage'), -- 00051 (IMP-115)
+  ('hr', 'onboarding.manage'), ('it_admin', 'onboarding.it'), ('payroll', 'onboarding.view'), -- 00052 (IMP-121)
   ('payroll', 'approvals.decide'), ('payroll', 'holidays.view'), ('payroll', 'organization.settings.view'), ('payroll', 'organization.structure.view'),
   ('finance_viewer', 'holidays.view'), ('finance_viewer', 'projects.billing.view'),
   ('it_admin', 'approvals.decide'), ('it_admin', 'holidays.view'), ('it_admin', 'organization.structure.view'), ('it_admin', 'projects.assignments.manage'),

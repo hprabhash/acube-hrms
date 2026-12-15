@@ -5,7 +5,7 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** the IMP-116 commit (announcement screens); check with `git log --oneline -5`.
+- **HEAD:** the IMP-121 commit (onboarding API); check with `git log --oneline -5`.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume

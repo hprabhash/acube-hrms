@@ -52,6 +52,9 @@ func SeedDemo(e *Env) {
 	seedDemoAttendance(e)
 	seedDemoTimesheets(e)
 	seedDemoAssets(e)
+	// Onboarding before payroll (IMP-121): the joiner who joined this month is in the computed
+	// December run, so December is not stale.
+	seedDemoOnboarding(e)
 	seedDemoPayroll(e)
 	seedDemoAnnouncements(e)
 }
@@ -404,9 +407,10 @@ func SeedBrowser(e *Env) {
 		// sign-ins to the accounts the other journeys use.
 		// The report journey's reader (S14): a test role with the report codes and each module's
 		// read code. The HR system role would need two-step first (it is privileged, v16 11.5).
+		// announcements.manage for the announcements real-API journey.
 		hr := e.User(t.tenant, strings.Replace(t.email, "orgadmin@", "hr@", 1), "Hema HR")
 		e.Grant(hr, "reports.view", "employees.directory.view", "organization.structure.view", "leave.view",
-			"attendance.view", "timesheets.view", "projects.master.view")
+			"attendance.view", "timesheets.view", "projects.master.view", "announcements.manage")
 		devi := e.User(t.tenant, t.holder, "Devi D")
 		e.GrantRoleKey(devi, "employee")
 		f := "00000000-0000-7000-8000-0000000000" + t.ids

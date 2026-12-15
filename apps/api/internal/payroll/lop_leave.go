@@ -94,7 +94,7 @@ func addUnpaidLeave(ctx context.Context, tx db.Tx, period time.Time, people map[
 func addLeaveToInputs(ctx context.Context, tx db.Tx, period time.Time, out *api.PayrollRunInputs) error {
 	end := lastOfMonth(period)
 	rows, err := tx.Query(ctx, `SELECT e.id, e.employee_code, `+personName+` FROM employees e
-		WHERE e.joining_date <= $1 AND (e.exit_date IS NULL OR e.exit_date >= $2)`, end, period)
+		WHERE e.joining_date <= $1 AND (e.exit_date IS NULL OR e.exit_date >= $2) AND NOT app.joiner_never_joined(e.id)`, end, period) // IMP-121
 	if err != nil {
 		return err
 	}

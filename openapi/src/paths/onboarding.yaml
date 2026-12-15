@@ -1,0 +1,632 @@
+# Onboarding (HR-006; IMP-121): HR adds a new joiner (an employee record in status onboarding),
+# keeps their checklist, reminds them, moves them forward one stage at a time until they join, or
+# withdraws them; IT ticks IT's items and payroll reads the payroll items; the joiner ticks their
+# own. Provisional rules (BR-ONB-001; IMPLEMENTATION_DECISIONS "IMP-121 and IMP-122"). Emails are
+# only recorded: delivery waits for the notification unit (KL-108).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  onboardingId: &onboardingId
+    name: onboardingId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  itemKey: &itemKey
+    name: itemKey
+    in: path
+    required: true
+    schema:
+      type: string
+      pattern: "^[a-z][a-z0-9_]{0,39}$"
+
+_read: &read
+  permission: onboarding.manage
+  scopes: [branch, all]
+  resourceCheck: >-
+    Joiners whose branch (their position on the joining date) the grant covers. Holders of
+    onboarding.it and onboarding.view read the same joiners, with IT's items or the payroll items
+    only; the offered CTC only for onboarding managers and salary readers.
+_manage: &manage
+  permission: onboarding.manage
+  scopes: [branch, all]
+  resourceCheck: Joiners whose branch (their position on the joining date) the grant covers.
+_item: &item
+  permission: onboarding.manage
+  scopes: [branch, all]
+  resourceCheck: >-
+    The joiner's items and HR's by onboarding managers covering the joiner; IT's items only by
+    holders of onboarding.it covering the joiner; verifying by a manager who is not the joiner.
+_settings: &settings
+  permission: onboarding.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+_joiner: &joiner
+  permission: self
+  scopes: [own]
+  resourceCheck: The caller's own onboarding only (their employee record in onboarding or joined).
+
+_person: &person
+  id: 00000000-0000-7000-8000-00000000f101
+  employeeCode: ATS-000113
+  displayName: Rahul Menon
+_manager: &manager
+  id: 00000000-0000-7000-8000-0000000000a5
+  employeeCode: ATS-000001
+  displayName: Asha A
+_progress: &progress
+  done: 5
+  total: 13
+  percent: 38
+  groups:
+    - { group: documents, done: 2, total: 4 }
+    - { group: payroll, done: 2, total: 7 }
+    - { group: day_one, done: 1, total: 2 }
+_card: &card
+  id: 00000000-0000-7000-8000-00000000f201
+  employee: *person
+  designation: { id: 00000000-0000-7000-8000-0000000000a4, name: Engineer }
+  branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office A }
+  department: { id: 00000000-0000-7000-8000-0000000000a3, name: Engineering }
+  joiningDate: "2026-12-21"
+  daysToJoining: 6
+  stage: documents
+  readiness: at_risk
+  progress: *progress
+  manager: *manager
+  buddy: null
+  blockerNote: Release letter pending
+  lastRemindedAt: null
+_itemExample: &itemExample
+  key: age
+  group: documents
+  title: Proof of age
+  detail: Birth certificate, school leaving certificate or passport
+  owner: joiner
+  needsVerification: true
+  state: done
+  doneAt: "2026-12-14T05:00:00Z"
+  doneBy: Rahul Menon
+  verifiedAt: null
+  verifiedBy: null
+  canMark: true
+  canVerify: true
+_onboarding: &onboarding
+  <<: *card
+  personalEmail: rahul.menon@tenant-a.example
+  workEmail: null
+  hasSignIn: false
+  ctcOffered: "600000.00"
+  welcomeRequestedAt: "2026-12-10T05:00:00Z"
+  reminderCount: 0
+  joinedAt: null
+  withdrawnAt: null
+  withdrawnReason: null
+  hrPartner: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+  items: [*itemExample]
+  createdAt: "2026-12-10T05:00:00Z"
+  updatedAt: "2026-12-14T05:00:00Z"
+  version: '"2"'
+_agenda: &agenda
+  - { time: "09:30", title: Reception, detail: Bring your original ID }
+  - { time: "10:00", title: HR induction, detail: "Policies, handbook, payroll and benefits" }
+_template: &template
+  - key: age
+    group: documents
+    title: Proof of age
+    detail: Birth certificate, school leaving certificate or passport
+    owner: joiner
+    needsVerification: true
+_thresholds: &thresholds
+  atRiskDays: 7
+  atRiskPercent: 80
+  behindDays: 14
+  behindPercent: 50
+  attentionDays: 7
+  itDueDays: 5
+  calendarWeeks: 6
+
+hr-onboarding:
+  get:
+    operationId: getOnboardingOverview
+    tags: [Onboarding]
+    summary: Onboarding pipeline
+    description: >-
+      The key figures, the joining calendar (the next calendarWeeks weeks), what needs attention
+      (joiners starting within attentionDays with their own items pending, IT items pending within
+      itDueDays of joining, no buddy, a blocker note) and the four-stage board, for the joiners in
+      the caller's branches. Readiness uses the company's thresholds.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The pipeline.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/OnboardingOverview"
+            example:
+              today: "2026-12-15"
+              kpis:
+                {
+                  joiningThisMonth: 1,
+                  nextJoiningDate: "2026-12-21",
+                  nextJoiningCount: 1,
+                  documentsPending: 2,
+                  documentsPendingJoiners: 1,
+                  itSetupsDue: 1,
+                  averageDaysToReady: null,
+                }
+              calendar: [*card]
+              attention:
+                - {
+                    kind: joiner_items_pending,
+                    onboardingId: 00000000-0000-7000-8000-00000000f201,
+                    employee: *person,
+                    joiningDate: "2026-12-21",
+                    daysToJoining: 6,
+                    pending: 8,
+                    note: null,
+                  }
+              board:
+                - { stage: offer_accepted, count: 0, data: [] }
+                - { stage: documents, count: 1, data: [*card] }
+                - { stage: it_setup, count: 0, data: [] }
+                - { stage: joined, count: 0, data: [] }
+  post:
+    operationId: createOnboarding
+    tags: [Onboarding]
+    summary: Add a new joiner
+    description: >-
+      Creates the employee record (status onboarding, the next employee ID, the first position from
+      the joining date) and their onboarding with a copy of the company's checklist (or the suggested
+      one). Names of 1 to 100 characters (422 /firstName, /lastName), a personal email (422
+      /personalEmail), an active designation, department and branch the caller's grant covers (422
+      /designationId, /departmentId, /branchId), a reporting manager and an optional buddy who have
+      joined and not left (422 /reportingManagerId, /buddyEmployeeId), a joining date from 30 days ago
+      to a year ahead (422 /joiningDate) and a CTC above zero (422 /ctcOffered).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: onboarding.created / employee.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/onboarding.yaml#/OnboardingCreate"
+          example:
+            firstName: Rahul
+            lastName: Menon
+            personalEmail: rahul.menon@tenant-a.example
+            designationId: 00000000-0000-7000-8000-0000000000a4
+            departmentId: 00000000-0000-7000-8000-0000000000a3
+            branchId: 00000000-0000-7000-8000-0000000000a2
+            reportingManagerId: 00000000-0000-7000-8000-0000000000a5
+            buddyEmployeeId: null
+            joiningDate: "2026-12-21"
+            ctcOffered: "600000.00"
+            sendWelcomeEmail: true
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/Onboarding"
+            example: { <<: *onboarding, stage: offer_accepted, version: '"1"' }
+      "422": *r422
+
+hr-onboarding-settings:
+  get:
+    operationId: getOnboardingSettings
+    tags: [Onboarding]
+    summary: Onboarding settings
+    description: >-
+      The checklist template, the day-one agenda, the readiness thresholds, the windows and the
+      joining status; the provisional defaults (BR-ONB-001) with their source while the company has
+      saved none (version "0").
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/OnboardingSettings"
+            example:
+              template: *template
+              agenda: *agenda
+              thresholds: *thresholds
+              joinedStatus: probation
+              isDefault: true
+              source: Provisional default (BR-ONB-001; design Onboarding.dc.html, 2026-12-12)
+              version: '"0"'
+  put:
+    operationId: updateOnboardingSettings
+    tags: [Onboarding]
+    summary: Save onboarding settings
+    description: >-
+      Replaces the template (1 to 100 items with distinct keys; 422 /template), the agenda (up to 12
+      entries; 422 /agenda), the thresholds (at-risk days at most behind days; 422 /thresholds) and the
+      joining status. Joiners already added keep their copy. If-Match is the settings' version ("0"
+      for the defaults).
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: onboarding.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/onboarding.yaml#/OnboardingSettingsInput"
+          example:
+            template: *template
+            agenda: *agenda
+            thresholds: *thresholds
+            joinedStatus: probation
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/OnboardingSettings"
+            example:
+              template: *template
+              agenda: *agenda
+              thresholds: *thresholds
+              joinedStatus: probation
+              isDefault: false
+              source: Company setting
+              version: '"1"'
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-onboarding-one:
+  parameters:
+    - *onboardingId
+  get:
+    operationId: getOnboarding
+    tags: [Onboarding]
+    summary: A joiner's onboarding
+    description: >-
+      The joiner, their checklist (the items the caller may see), progress, people and history.
+      Reading the offered CTC is audited.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: onboarding.offer_viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The onboarding.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/Onboarding"
+            example: *onboarding
+      "404": *r404
+  put:
+    operationId: updateOnboarding
+    tags: [Onboarding]
+    summary: Change a joiner's buddy, blocker or joining date
+    description: >-
+      While not joined or withdrawn (409 not_editable). A buddy who has joined and not left (422
+      /buddyEmployeeId), a blocker note of at most 200 characters (422 /blockerNote), a joining date
+      from 30 days ago to a year ahead (422 /joiningDate; 409 position_changed if the joiner's position
+      has changed since). If-Match is the onboarding's version.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: onboarding.updated / employee.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/onboarding.yaml#/OnboardingUpdate"
+          example: { buddyEmployeeId: 00000000-0000-7000-8000-0000000000a5, blockerNote: null, joiningDate: "2026-12-28" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The onboarding after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/Onboarding"
+            example: { <<: *onboarding, buddy: *manager, blockerNote: null, joiningDate: "2026-12-28", daysToJoining: 13, version: '"3"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-onboarding-advance:
+  parameters:
+    - *onboardingId
+  post:
+    operationId: advanceOnboarding
+    tags: [Onboarding]
+    summary: Move a joiner to the next stage
+    description: >-
+      Offer accepted, documents, IT setup, joined, one step at a time. Joined needs the joining date
+      to have come (409 not_yet) and sets the employee to the company's joining status (probation by
+      default, BR-ONB-001); 409 not_advanceable once joined or withdrawn.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: onboarding.advanced
+    responses:
+      <<: *guarded
+      "200":
+        description: Moved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/Onboarding"
+            example: { <<: *onboarding, stage: it_setup, version: '"3"' }
+      "404": *r404
+      "409": *r409
+
+hr-onboarding-withdraw:
+  parameters:
+    - *onboardingId
+  post:
+    operationId: withdrawOnboarding
+    tags: [Onboarding]
+    summary: Withdraw a joiner who will not join
+    description: >-
+      From any stage before joined (409 not_withdrawable), with a reason of 1 to 500 characters (422
+      /reason). The employee record is closed as exited on its joining date. A sign-in the joiner
+      already has is not changed here.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: onboarding.withdrawn
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/onboarding.yaml#/OnboardingWithdraw"
+          example: { reason: Accepted another offer }
+    responses:
+      <<: *guarded
+      "200":
+        description: Withdrawn.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/Onboarding"
+            example:
+              {
+                <<: *onboarding,
+                stage: withdrawn,
+                readiness: withdrawn,
+                withdrawnAt: "2026-12-15T05:00:00Z",
+                withdrawnReason: Accepted another offer,
+                version: '"3"',
+              }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+hr-onboarding-remind:
+  parameters:
+    - *onboardingId
+  post:
+    operationId: remindOnboarding
+    tags: [Onboarding]
+    summary: Send the joiner a reminder
+    description: >-
+      Records a reminder of the pending items (count and time); delivery waits for the notification
+      unit (KL-108). 409 not_editable once joined or withdrawn.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: onboarding.reminded
+    responses:
+      <<: *guarded
+      "200":
+        description: Recorded.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/Onboarding"
+            example: { <<: *onboarding, reminderCount: 1, lastRemindedAt: "2026-12-15T05:00:00Z", version: '"3"' }
+      "404": *r404
+      "409": *r409
+
+hr-onboarding-item:
+  parameters:
+    - *onboardingId
+    - *itemKey
+  post:
+    operationId: changeOnboardingItem
+    tags: [Onboarding]
+    summary: Tick, untick or verify a joiner's item
+    description: >-
+      done ticks a pending item, undo unticks a done one, verify checks a done item that needs it
+      (409 not_allowed for any other move, or once withdrawn; 403 when the item is not the caller's
+      to change; 422 /action).
+    security: *unsafe
+    x-acube-authorization: *item
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: onboarding.item_done / onboarding.item_undone / onboarding.item_verified
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/onboarding.yaml#/OnboardingItemChange"
+          example: { action: verify }
+    responses:
+      <<: *guarded
+      "200":
+        description: The item after the change.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/OnboardingItem"
+            example: { <<: *itemExample, state: verified, verifiedAt: "2026-12-15T05:00:00Z", verifiedBy: Asha A, canMark: false, canVerify: false }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-onboarding:
+  get:
+    operationId: getMyOnboarding
+    tags: [Onboarding]
+    summary: My onboarding checklist
+    description: >-
+      The caller's own checklist as a new joiner, their manager, buddy and HR partner, and the day-one
+      agenda (404 when the caller has no onboarding, or it was withdrawn).
+    x-acube-authorization: *joiner
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's onboarding.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/MyOnboarding"
+            example:
+              id: 00000000-0000-7000-8000-00000000f201
+              firstName: Rahul
+              joiningDate: "2026-12-21"
+              daysToJoining: 6
+              stage: documents
+              branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office A }
+              designation: { id: 00000000-0000-7000-8000-0000000000a4, name: Engineer }
+              progress: *progress
+              items: [{ <<: *itemExample, canVerify: false }]
+              people:
+                manager: { displayName: Asha A, designation: Engineer }
+                buddy: null
+                hrPartner: { displayName: Asha A, designation: Engineer }
+              agenda: *agenda
+      "404": *r404
+
+me-onboarding-item:
+  parameters:
+    - *itemKey
+  post:
+    operationId: changeMyOnboardingItem
+    tags: [Onboarding]
+    summary: Tick or untick one of my items
+    description: >-
+      The joiner ticks (done) or unticks (undo) one of their own items; not IT's or HR's (403), not a
+      verified one and not once withdrawn (409 not_allowed); 422 /action for verify or anything else.
+    security: *unsafe
+    x-acube-authorization: *joiner
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: onboarding.item_done / onboarding.item_undone
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/onboarding.yaml#/OnboardingItemChange"
+          example: { action: done }
+    responses:
+      <<: *self
+      "200":
+        description: The item after the change.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/onboarding.yaml#/OnboardingItem"
+            example: { <<: *itemExample, canVerify: false }
+      "403": *r403
+      "404": *r404
+      "409": *r409
+      "422": *r422

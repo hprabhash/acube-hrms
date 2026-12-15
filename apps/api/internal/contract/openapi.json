@@ -82,6 +82,10 @@
    "description": "HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115)."
   },
   {
+   "name": "Onboarding",
+   "description": "New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001)."
+  },
+  {
    "name": "Projects",
    "description": "Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates."
   },
@@ -15315,6 +15319,1809 @@
     }
    }
   },
+  "/hr/onboarding": {
+   "get": {
+    "operationId": "getOnboardingOverview",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Onboarding pipeline",
+    "description": "The key figures, the joining calendar (the next calendarWeeks weeks), what needs attention (joiners starting within attentionDays with their own items pending, IT items pending within itDueDays of joining, no buddy, a blocker note) and the four-stage board, for the joiners in the caller's branches. Readiness uses the company's thresholds.",
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers. Holders of onboarding.it and onboarding.view read the same joiners, with IT's items or the payroll items only; the offered CTC only for onboarding managers and salary readers."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The pipeline.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnboardingOverview"
+        },
+        "example": {
+         "today": "2026-12-15",
+         "kpis": {
+          "joiningThisMonth": 1,
+          "nextJoiningDate": "2026-12-21",
+          "nextJoiningCount": 1,
+          "documentsPending": 2,
+          "documentsPendingJoiners": 1,
+          "itSetupsDue": 1,
+          "averageDaysToReady": null
+         },
+         "calendar": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f201",
+           "employee": {
+            "id": "00000000-0000-7000-8000-00000000f101",
+            "employeeCode": "ATS-000113",
+            "displayName": "Rahul Menon"
+           },
+           "designation": {
+            "id": "00000000-0000-7000-8000-0000000000a4",
+            "name": "Engineer"
+           },
+           "branch": {
+            "id": "00000000-0000-7000-8000-0000000000a2",
+            "name": "Head office A"
+           },
+           "department": {
+            "id": "00000000-0000-7000-8000-0000000000a3",
+            "name": "Engineering"
+           },
+           "joiningDate": "2026-12-21",
+           "daysToJoining": 6,
+           "stage": "documents",
+           "readiness": "at_risk",
+           "progress": {
+            "done": 5,
+            "total": 13,
+            "percent": 38,
+            "groups": [
+             {
+              "group": "documents",
+              "done": 2,
+              "total": 4
+             },
+             {
+              "group": "payroll",
+              "done": 2,
+              "total": 7
+             },
+             {
+              "group": "day_one",
+              "done": 1,
+              "total": 2
+             }
+            ]
+           },
+           "manager": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "buddy": null,
+           "blockerNote": "Release letter pending",
+           "lastRemindedAt": null
+          }
+         ],
+         "attention": [
+          {
+           "kind": "joiner_items_pending",
+           "onboardingId": "00000000-0000-7000-8000-00000000f201",
+           "employee": {
+            "id": "00000000-0000-7000-8000-00000000f101",
+            "employeeCode": "ATS-000113",
+            "displayName": "Rahul Menon"
+           },
+           "joiningDate": "2026-12-21",
+           "daysToJoining": 6,
+           "pending": 8,
+           "note": null
+          }
+         ],
+         "board": [
+          {
+           "stage": "offer_accepted",
+           "count": 0,
+           "data": []
+          },
+          {
+           "stage": "documents",
+           "count": 1,
+           "data": [
+            {
+             "id": "00000000-0000-7000-8000-00000000f201",
+             "employee": {
+              "id": "00000000-0000-7000-8000-00000000f101",
+              "employeeCode": "ATS-000113",
+              "displayName": "Rahul Menon"
+             },
+             "designation": {
+              "id": "00000000-0000-7000-8000-0000000000a4",
+              "name": "Engineer"
+             },
+             "branch": {
+              "id": "00000000-0000-7000-8000-0000000000a2",
+              "name": "Head office A"
+             },
+             "department": {
+              "id": "00000000-0000-7000-8000-0000000000a3",
+              "name": "Engineering"
+             },
+             "joiningDate": "2026-12-21",
+             "daysToJoining": 6,
+             "stage": "documents",
+             "readiness": "at_risk",
+             "progress": {
+              "done": 5,
+              "total": 13,
+              "percent": 38,
+              "groups": [
+               {
+                "group": "documents",
+                "done": 2,
+                "total": 4
+               },
+               {
+                "group": "payroll",
+                "done": 2,
+                "total": 7
+               },
+               {
+                "group": "day_one",
+                "done": 1,
+                "total": 2
+               }
+              ]
+             },
+             "manager": {
+              "id": "00000000-0000-7000-8000-0000000000a5",
+              "employeeCode": "ATS-000001",
+              "displayName": "Asha A"
+             },
+             "buddy": null,
+             "blockerNote": "Release letter pending",
+             "lastRemindedAt": null
+            }
+           ]
+          },
+          {
+           "stage": "it_setup",
+           "count": 0,
+           "data": []
+          },
+          {
+           "stage": "joined",
+           "count": 0,
+           "data": []
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Add a new joiner",
+    "description": "Creates the employee record (status onboarding, the next employee ID, the first position from the joining date) and their onboarding with a copy of the company's checklist (or the suggested one). Names of 1 to 100 characters (422 /firstName, /lastName), a personal email (422 /personalEmail), an active designation, department and branch the caller's grant covers (422 /designationId, /departmentId, /branchId), a reporting manager and an optional buddy who have joined and not left (422 /reportingManagerId, /buddyEmployeeId), a joining date from 30 days ago to a year ahead (422 /joiningDate) and a CTC above zero (422 /ctcOffered).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "onboarding.created / employee.created",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardingCreate"
+       },
+       "example": {
+        "firstName": "Rahul",
+        "lastName": "Menon",
+        "personalEmail": "rahul.menon@tenant-a.example",
+        "designationId": "00000000-0000-7000-8000-0000000000a4",
+        "departmentId": "00000000-0000-7000-8000-0000000000a3",
+        "branchId": "00000000-0000-7000-8000-0000000000a2",
+        "reportingManagerId": "00000000-0000-7000-8000-0000000000a5",
+        "buddyEmployeeId": null,
+        "joiningDate": "2026-12-21",
+        "ctcOffered": "600000.00",
+        "sendWelcomeEmail": true
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Added.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Onboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f101",
+          "employeeCode": "ATS-000113",
+          "displayName": "Rahul Menon"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "department": {
+          "id": "00000000-0000-7000-8000-0000000000a3",
+          "name": "Engineering"
+         },
+         "joiningDate": "2026-12-21",
+         "daysToJoining": 6,
+         "stage": "offer_accepted",
+         "readiness": "at_risk",
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "manager": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "buddy": null,
+         "blockerNote": "Release letter pending",
+         "lastRemindedAt": null,
+         "personalEmail": "rahul.menon@tenant-a.example",
+         "workEmail": null,
+         "hasSignIn": false,
+         "ctcOffered": "600000.00",
+         "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+         "reminderCount": 0,
+         "joinedAt": null,
+         "withdrawnAt": null,
+         "withdrawnReason": null,
+         "hrPartner": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "displayName": "Asha A"
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": true
+          }
+         ],
+         "createdAt": "2026-12-10T05:00:00Z",
+         "updatedAt": "2026-12-14T05:00:00Z",
+         "version": "\"1\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/onboarding/settings": {
+   "get": {
+    "operationId": "getOnboardingSettings",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Onboarding settings",
+    "description": "The checklist template, the day-one agenda, the readiness thresholds, the windows and the joining status; the provisional defaults (BR-ONB-001) with their source while the company has saved none (version \"0\").",
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnboardingSettings"
+        },
+        "example": {
+         "template": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true
+          }
+         ],
+         "agenda": [
+          {
+           "time": "09:30",
+           "title": "Reception",
+           "detail": "Bring your original ID"
+          },
+          {
+           "time": "10:00",
+           "title": "HR induction",
+           "detail": "Policies, handbook, payroll and benefits"
+          }
+         ],
+         "thresholds": {
+          "atRiskDays": 7,
+          "atRiskPercent": 80,
+          "behindDays": 14,
+          "behindPercent": 50,
+          "attentionDays": 7,
+          "itDueDays": 5,
+          "calendarWeeks": 6
+         },
+         "joinedStatus": "probation",
+         "isDefault": true,
+         "source": "Provisional default (BR-ONB-001; design Onboarding.dc.html, 2026-12-12)",
+         "version": "\"0\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateOnboardingSettings",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Save onboarding settings",
+    "description": "Replaces the template (1 to 100 items with distinct keys; 422 /template), the agenda (up to 12 entries; 422 /agenda), the thresholds (at-risk days at most behind days; 422 /thresholds) and the joining status. Joiners already added keep their copy. If-Match is the settings' version (\"0\" for the defaults).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "onboarding.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardingSettingsInput"
+       },
+       "example": {
+        "template": [
+         {
+          "key": "age",
+          "group": "documents",
+          "title": "Proof of age",
+          "detail": "Birth certificate, school leaving certificate or passport",
+          "owner": "joiner",
+          "needsVerification": true
+         }
+        ],
+        "agenda": [
+         {
+          "time": "09:30",
+          "title": "Reception",
+          "detail": "Bring your original ID"
+         },
+         {
+          "time": "10:00",
+          "title": "HR induction",
+          "detail": "Policies, handbook, payroll and benefits"
+         }
+        ],
+        "thresholds": {
+         "atRiskDays": 7,
+         "atRiskPercent": 80,
+         "behindDays": 14,
+         "behindPercent": 50,
+         "attentionDays": 7,
+         "itDueDays": 5,
+         "calendarWeeks": 6
+        },
+        "joinedStatus": "probation"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnboardingSettings"
+        },
+        "example": {
+         "template": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true
+          }
+         ],
+         "agenda": [
+          {
+           "time": "09:30",
+           "title": "Reception",
+           "detail": "Bring your original ID"
+          },
+          {
+           "time": "10:00",
+           "title": "HR induction",
+           "detail": "Policies, handbook, payroll and benefits"
+          }
+         ],
+         "thresholds": {
+          "atRiskDays": 7,
+          "atRiskPercent": 80,
+          "behindDays": 14,
+          "behindPercent": 50,
+          "attentionDays": 7,
+          "itDueDays": 5,
+          "calendarWeeks": 6
+         },
+         "joinedStatus": "probation",
+         "isDefault": false,
+         "source": "Company setting",
+         "version": "\"1\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/onboarding/{onboardingId}": {
+   "parameters": [
+    {
+     "name": "onboardingId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "A joiner's onboarding",
+    "description": "The joiner, their checklist (the items the caller may see), progress, people and history. Reading the offered CTC is audited.",
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers. Holders of onboarding.it and onboarding.view read the same joiners, with IT's items or the payroll items only; the offered CTC only for onboarding managers and salary readers."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "onboarding.offer_viewed",
+    "responses": {
+     "200": {
+      "description": "The onboarding.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Onboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f101",
+          "employeeCode": "ATS-000113",
+          "displayName": "Rahul Menon"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "department": {
+          "id": "00000000-0000-7000-8000-0000000000a3",
+          "name": "Engineering"
+         },
+         "joiningDate": "2026-12-21",
+         "daysToJoining": 6,
+         "stage": "documents",
+         "readiness": "at_risk",
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "manager": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "buddy": null,
+         "blockerNote": "Release letter pending",
+         "lastRemindedAt": null,
+         "personalEmail": "rahul.menon@tenant-a.example",
+         "workEmail": null,
+         "hasSignIn": false,
+         "ctcOffered": "600000.00",
+         "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+         "reminderCount": 0,
+         "joinedAt": null,
+         "withdrawnAt": null,
+         "withdrawnReason": null,
+         "hrPartner": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "displayName": "Asha A"
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": true
+          }
+         ],
+         "createdAt": "2026-12-10T05:00:00Z",
+         "updatedAt": "2026-12-14T05:00:00Z",
+         "version": "\"2\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Change a joiner's buddy, blocker or joining date",
+    "description": "While not joined or withdrawn (409 not_editable). A buddy who has joined and not left (422 /buddyEmployeeId), a blocker note of at most 200 characters (422 /blockerNote), a joining date from 30 days ago to a year ahead (422 /joiningDate; 409 position_changed if the joiner's position has changed since). If-Match is the onboarding's version.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "onboarding.updated / employee.updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardingUpdate"
+       },
+       "example": {
+        "buddyEmployeeId": "00000000-0000-7000-8000-0000000000a5",
+        "blockerNote": null,
+        "joiningDate": "2026-12-28"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The onboarding after the change.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Onboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f101",
+          "employeeCode": "ATS-000113",
+          "displayName": "Rahul Menon"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "department": {
+          "id": "00000000-0000-7000-8000-0000000000a3",
+          "name": "Engineering"
+         },
+         "joiningDate": "2026-12-28",
+         "daysToJoining": 13,
+         "stage": "documents",
+         "readiness": "at_risk",
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "manager": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "buddy": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "blockerNote": null,
+         "lastRemindedAt": null,
+         "personalEmail": "rahul.menon@tenant-a.example",
+         "workEmail": null,
+         "hasSignIn": false,
+         "ctcOffered": "600000.00",
+         "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+         "reminderCount": 0,
+         "joinedAt": null,
+         "withdrawnAt": null,
+         "withdrawnReason": null,
+         "hrPartner": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "displayName": "Asha A"
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": true
+          }
+         ],
+         "createdAt": "2026-12-10T05:00:00Z",
+         "updatedAt": "2026-12-14T05:00:00Z",
+         "version": "\"3\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/onboarding/{onboardingId}/advance": {
+   "parameters": [
+    {
+     "name": "onboardingId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "advanceOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Move a joiner to the next stage",
+    "description": "Offer accepted, documents, IT setup, joined, one step at a time. Joined needs the joining date to have come (409 not_yet) and sets the employee to the company's joining status (probation by default, BR-ONB-001); 409 not_advanceable once joined or withdrawn.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "onboarding.advanced",
+    "responses": {
+     "200": {
+      "description": "Moved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Onboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f101",
+          "employeeCode": "ATS-000113",
+          "displayName": "Rahul Menon"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "department": {
+          "id": "00000000-0000-7000-8000-0000000000a3",
+          "name": "Engineering"
+         },
+         "joiningDate": "2026-12-21",
+         "daysToJoining": 6,
+         "stage": "it_setup",
+         "readiness": "at_risk",
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "manager": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "buddy": null,
+         "blockerNote": "Release letter pending",
+         "lastRemindedAt": null,
+         "personalEmail": "rahul.menon@tenant-a.example",
+         "workEmail": null,
+         "hasSignIn": false,
+         "ctcOffered": "600000.00",
+         "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+         "reminderCount": 0,
+         "joinedAt": null,
+         "withdrawnAt": null,
+         "withdrawnReason": null,
+         "hrPartner": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "displayName": "Asha A"
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": true
+          }
+         ],
+         "createdAt": "2026-12-10T05:00:00Z",
+         "updatedAt": "2026-12-14T05:00:00Z",
+         "version": "\"3\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/onboarding/{onboardingId}/withdraw": {
+   "parameters": [
+    {
+     "name": "onboardingId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "withdrawOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Withdraw a joiner who will not join",
+    "description": "From any stage before joined (409 not_withdrawable), with a reason of 1 to 500 characters (422 /reason). The employee record is closed as exited on its joining date. A sign-in the joiner already has is not changed here.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "onboarding.withdrawn",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardingWithdraw"
+       },
+       "example": {
+        "reason": "Accepted another offer"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Withdrawn.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Onboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f101",
+          "employeeCode": "ATS-000113",
+          "displayName": "Rahul Menon"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "department": {
+          "id": "00000000-0000-7000-8000-0000000000a3",
+          "name": "Engineering"
+         },
+         "joiningDate": "2026-12-21",
+         "daysToJoining": 6,
+         "stage": "withdrawn",
+         "readiness": "withdrawn",
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "manager": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "buddy": null,
+         "blockerNote": "Release letter pending",
+         "lastRemindedAt": null,
+         "personalEmail": "rahul.menon@tenant-a.example",
+         "workEmail": null,
+         "hasSignIn": false,
+         "ctcOffered": "600000.00",
+         "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+         "reminderCount": 0,
+         "joinedAt": null,
+         "withdrawnAt": "2026-12-15T05:00:00Z",
+         "withdrawnReason": "Accepted another offer",
+         "hrPartner": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "displayName": "Asha A"
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": true
+          }
+         ],
+         "createdAt": "2026-12-10T05:00:00Z",
+         "updatedAt": "2026-12-14T05:00:00Z",
+         "version": "\"3\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/onboarding/{onboardingId}/remind": {
+   "parameters": [
+    {
+     "name": "onboardingId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "remindOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Send the joiner a reminder",
+    "description": "Records a reminder of the pending items (count and time); delivery waits for the notification unit (KL-108). 409 not_editable once joined or withdrawn.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Joiners whose branch (their position on the joining date) the grant covers."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "onboarding.reminded",
+    "responses": {
+     "200": {
+      "description": "Recorded.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Onboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f101",
+          "employeeCode": "ATS-000113",
+          "displayName": "Rahul Menon"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "department": {
+          "id": "00000000-0000-7000-8000-0000000000a3",
+          "name": "Engineering"
+         },
+         "joiningDate": "2026-12-21",
+         "daysToJoining": 6,
+         "stage": "documents",
+         "readiness": "at_risk",
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "manager": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "buddy": null,
+         "blockerNote": "Release letter pending",
+         "lastRemindedAt": "2026-12-15T05:00:00Z",
+         "personalEmail": "rahul.menon@tenant-a.example",
+         "workEmail": null,
+         "hasSignIn": false,
+         "ctcOffered": "600000.00",
+         "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+         "reminderCount": 1,
+         "joinedAt": null,
+         "withdrawnAt": null,
+         "withdrawnReason": null,
+         "hrPartner": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "displayName": "Asha A"
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": true
+          }
+         ],
+         "createdAt": "2026-12-10T05:00:00Z",
+         "updatedAt": "2026-12-14T05:00:00Z",
+         "version": "\"3\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/onboarding/{onboardingId}/items/{itemKey}": {
+   "parameters": [
+    {
+     "name": "onboardingId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "itemKey",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "changeOnboardingItem",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Tick, untick or verify a joiner's item",
+    "description": "done ticks a pending item, undo unticks a done one, verify checks a done item that needs it (409 not_allowed for any other move, or once withdrawn; 403 when the item is not the caller's to change; 422 /action).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "onboarding.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The joiner's items and HR's by onboarding managers covering the joiner; IT's items only by holders of onboarding.it covering the joiner; verifying by a manager who is not the joiner."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "onboarding.item_done / onboarding.item_undone / onboarding.item_verified",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardingItemChange"
+       },
+       "example": {
+        "action": "verify"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The item after the change.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnboardingItem"
+        },
+        "example": {
+         "key": "age",
+         "group": "documents",
+         "title": "Proof of age",
+         "detail": "Birth certificate, school leaving certificate or passport",
+         "owner": "joiner",
+         "needsVerification": true,
+         "state": "verified",
+         "doneAt": "2026-12-14T05:00:00Z",
+         "doneBy": "Rahul Menon",
+         "verifiedAt": "2026-12-15T05:00:00Z",
+         "verifiedBy": "Asha A",
+         "canMark": false,
+         "canVerify": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/onboarding": {
+   "get": {
+    "operationId": "getMyOnboarding",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "My onboarding checklist",
+    "description": "The caller's own checklist as a new joiner, their manager, buddy and HR partner, and the day-one agenda (404 when the caller has no onboarding, or it was withdrawn).",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own onboarding only (their employee record in onboarding or joined)."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The caller's onboarding.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyOnboarding"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000f201",
+         "firstName": "Rahul",
+         "joiningDate": "2026-12-21",
+         "daysToJoining": 6,
+         "stage": "documents",
+         "branch": {
+          "id": "00000000-0000-7000-8000-0000000000a2",
+          "name": "Head office A"
+         },
+         "designation": {
+          "id": "00000000-0000-7000-8000-0000000000a4",
+          "name": "Engineer"
+         },
+         "progress": {
+          "done": 5,
+          "total": 13,
+          "percent": 38,
+          "groups": [
+           {
+            "group": "documents",
+            "done": 2,
+            "total": 4
+           },
+           {
+            "group": "payroll",
+            "done": 2,
+            "total": 7
+           },
+           {
+            "group": "day_one",
+            "done": 1,
+            "total": 2
+           }
+          ]
+         },
+         "items": [
+          {
+           "key": "age",
+           "group": "documents",
+           "title": "Proof of age",
+           "detail": "Birth certificate, school leaving certificate or passport",
+           "owner": "joiner",
+           "needsVerification": true,
+           "state": "done",
+           "doneAt": "2026-12-14T05:00:00Z",
+           "doneBy": "Rahul Menon",
+           "verifiedAt": null,
+           "verifiedBy": null,
+           "canMark": true,
+           "canVerify": false
+          }
+         ],
+         "people": {
+          "manager": {
+           "displayName": "Asha A",
+           "designation": "Engineer"
+          },
+          "buddy": null,
+          "hrPartner": {
+           "displayName": "Asha A",
+           "designation": "Engineer"
+          }
+         },
+         "agenda": [
+          {
+           "time": "09:30",
+           "title": "Reception",
+           "detail": "Bring your original ID"
+          },
+          {
+           "time": "10:00",
+           "title": "HR induction",
+           "detail": "Policies, handbook, payroll and benefits"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/onboarding/items/{itemKey}": {
+   "parameters": [
+    {
+     "name": "itemKey",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "changeMyOnboardingItem",
+    "tags": [
+     "Onboarding"
+    ],
+    "summary": "Tick or untick one of my items",
+    "description": "The joiner ticks (done) or unticks (undo) one of their own items; not IT's or HR's (403), not a verified one and not once withdrawn (409 not_allowed); 422 /action for verify or anything else.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "The caller's own onboarding only (their employee record in onboarding or joined)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "onboarding.item_done / onboarding.item_undone",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnboardingItemChange"
+       },
+       "example": {
+        "action": "done"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The item after the change.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/OnboardingItem"
+        },
+        "example": {
+         "key": "age",
+         "group": "documents",
+         "title": "Proof of age",
+         "detail": "Birth certificate, school leaving certificate or passport",
+         "owner": "joiner",
+         "needsVerification": true,
+         "state": "done",
+         "doneAt": "2026-12-14T05:00:00Z",
+         "doneBy": "Rahul Menon",
+         "verifiedAt": null,
+         "verifiedBy": null,
+         "canMark": true,
+         "canVerify": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/payroll/loans": {
    "get": {
     "operationId": "listPayrollLoans",
@@ -23361,12 +25168,13 @@
    "EmployeeStatus": {
     "type": "string",
     "enum": [
+     "onboarding",
      "probation",
      "active",
      "on_notice",
      "exited"
     ],
-    "description": "Status changes are not exposed yet; they arrive with the onboarding and exit slices."
+    "description": "onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice."
    },
    "Ref": {
     "type": "object",
@@ -30749,6 +32557,979 @@
      }
     }
    },
+   "OnboardingStage": {
+    "type": "string",
+    "enum": [
+     "offer_accepted",
+     "documents",
+     "it_setup",
+     "joined",
+     "withdrawn"
+    ],
+    "description": "HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn (\"did not join\", a project addition) closes the employee record."
+   },
+   "OnboardingReadiness": {
+    "type": "string",
+    "enum": [
+     "on_track",
+     "behind",
+     "at_risk",
+     "joined",
+     "withdrawn"
+    ],
+    "description": "at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings)."
+   },
+   "OnboardingItemGroup": {
+    "type": "string",
+    "enum": [
+     "documents",
+     "payroll",
+     "day_one"
+    ]
+   },
+   "OnboardingGroupProgress": {
+    "type": "object",
+    "required": [
+     "group",
+     "done",
+     "total"
+    ],
+    "properties": {
+     "group": {
+      "$ref": "#/components/schemas/OnboardingItemGroup"
+     },
+     "done": {
+      "type": "integer"
+     },
+     "total": {
+      "type": "integer"
+     }
+    }
+   },
+   "OnboardingProgress": {
+    "type": "object",
+    "description": "Items done or verified out of every item, and by group.",
+    "required": [
+     "done",
+     "total",
+     "percent",
+     "groups"
+    ],
+    "properties": {
+     "done": {
+      "type": "integer"
+     },
+     "total": {
+      "type": "integer"
+     },
+     "percent": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingGroupProgress"
+      }
+     }
+    }
+   },
+   "OnboardingCard": {
+    "type": "object",
+    "description": "A joiner as the pipeline, the calendar and the board show them.",
+    "required": [
+     "id",
+     "employee",
+     "designation",
+     "branch",
+     "department",
+     "joiningDate",
+     "daysToJoining",
+     "stage",
+     "readiness",
+     "progress",
+     "manager",
+     "buddy",
+     "blockerNote",
+     "lastRemindedAt"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "designation": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "branch": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "department": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "daysToJoining": {
+      "type": "integer",
+      "description": "Days from the company's today to the joining date; negative once passed."
+     },
+     "stage": {
+      "$ref": "#/components/schemas/OnboardingStage"
+     },
+     "readiness": {
+      "$ref": "#/components/schemas/OnboardingReadiness"
+     },
+     "progress": {
+      "$ref": "#/components/schemas/OnboardingProgress"
+     },
+     "manager": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PersonRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "buddy": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/PersonRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "blockerNote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "lastRemindedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     }
+    }
+   },
+   "OnboardingAttentionKind": {
+    "type": "string",
+    "enum": [
+     "joiner_items_pending",
+     "it_items_pending",
+     "no_buddy",
+     "blocker"
+    ]
+   },
+   "OnboardingAttention": {
+    "type": "object",
+    "description": "Something that may stop a joiner starting on time, derived from the data.",
+    "required": [
+     "kind",
+     "onboardingId",
+     "employee",
+     "joiningDate",
+     "daysToJoining",
+     "pending",
+     "note"
+    ],
+    "properties": {
+     "kind": {
+      "$ref": "#/components/schemas/OnboardingAttentionKind"
+     },
+     "onboardingId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "daysToJoining": {
+      "type": "integer"
+     },
+     "pending": {
+      "type": "integer",
+      "description": "The items pending, for the two item kinds; 0 otherwise."
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The blocker note, for blocker."
+     }
+    }
+   },
+   "OnboardingColumn": {
+    "type": "object",
+    "required": [
+     "stage",
+     "count",
+     "data"
+    ],
+    "properties": {
+     "stage": {
+      "$ref": "#/components/schemas/OnboardingStage"
+     },
+     "count": {
+      "type": "integer"
+     },
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingCard"
+      }
+     }
+    }
+   },
+   "OnboardingOverview": {
+    "type": "object",
+    "required": [
+     "today",
+     "kpis",
+     "calendar",
+     "attention",
+     "board"
+    ],
+    "properties": {
+     "today": {
+      "type": "string",
+      "format": "date",
+      "description": "The company's business date the figures use."
+     },
+     "kpis": {
+      "type": "object",
+      "required": [
+       "joiningThisMonth",
+       "nextJoiningDate",
+       "nextJoiningCount",
+       "documentsPending",
+       "documentsPendingJoiners",
+       "itSetupsDue",
+       "averageDaysToReady"
+      ],
+      "properties": {
+       "joiningThisMonth": {
+        "type": "integer",
+        "description": "Joiners not withdrawn whose joining date falls in this month."
+       },
+       "nextJoiningDate": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date",
+        "description": "The next joining date from today, of joiners not yet joined."
+       },
+       "nextJoiningCount": {
+        "type": "integer"
+       },
+       "documentsPending": {
+        "type": "integer",
+        "description": "Document items pending, over joiners not yet joined."
+       },
+       "documentsPendingJoiners": {
+        "type": "integer"
+       },
+       "itSetupsDue": {
+        "type": "integer",
+        "description": "Joiners in the calendar window with IT items pending."
+       },
+       "averageDaysToReady": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "From adding a joiner to their last item done, over joiners with every item done; null when there are none."
+       }
+      }
+     },
+     "calendar": {
+      "type": "array",
+      "description": "Joiners not yet joined or withdrawn whose joining date is within the calendar window (or has passed), soonest first.",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingCard"
+      }
+     },
+     "attention": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingAttention"
+      }
+     },
+     "board": {
+      "type": "array",
+      "description": "The four stages in order; the joined column holds those who joined in the last 7 days.",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingColumn"
+      }
+     }
+    }
+   },
+   "OnboardingCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "firstName",
+     "lastName",
+     "personalEmail",
+     "designationId",
+     "departmentId",
+     "branchId",
+     "reportingManagerId",
+     "joiningDate",
+     "ctcOffered",
+     "sendWelcomeEmail"
+    ],
+    "properties": {
+     "firstName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "lastName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "personalEmail": {
+      "type": "string",
+      "format": "email",
+      "maxLength": 320
+     },
+     "designationId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "departmentId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "A position needs a department; the design's form has none (a project addition)."
+     },
+     "branchId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "An active branch the caller's grant covers."
+     },
+     "reportingManagerId": {
+      "type": "string",
+      "format": "uuid",
+      "description": "An employee who has joined and not left."
+     },
+     "buddyEmployeeId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date",
+      "description": "From 30 days ago to a year ahead."
+     },
+     "ctcOffered": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "sendWelcomeEmail": {
+      "type": "boolean",
+      "description": "Records the request; delivery waits for the notification unit (KL-108)."
+     }
+    }
+   },
+   "OnboardingItemOwner": {
+    "type": "string",
+    "enum": [
+     "joiner",
+     "hr",
+     "it"
+    ],
+    "description": "Who ticks the item. The joiner's items may be ticked by HR on their behalf; IT's only by IT."
+   },
+   "OnboardingItemState": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "done",
+     "verified"
+    ]
+   },
+   "OnboardingItem": {
+    "type": "object",
+    "required": [
+     "key",
+     "group",
+     "title",
+     "detail",
+     "owner",
+     "needsVerification",
+     "state",
+     "doneAt",
+     "doneBy",
+     "verifiedAt",
+     "verifiedBy",
+     "canMark",
+     "canVerify"
+    ],
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "group": {
+      "$ref": "#/components/schemas/OnboardingItemGroup"
+     },
+     "title": {
+      "type": "string"
+     },
+     "detail": {
+      "type": "string"
+     },
+     "owner": {
+      "$ref": "#/components/schemas/OnboardingItemOwner"
+     },
+     "needsVerification": {
+      "type": "boolean"
+     },
+     "state": {
+      "$ref": "#/components/schemas/OnboardingItemState"
+     },
+     "doneAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "doneBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Who ticked it (display name)."
+     },
+     "verifiedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "verifiedBy": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "canMark": {
+      "type": "boolean",
+      "description": "The caller may tick or untick it now."
+     },
+     "canVerify": {
+      "type": "boolean",
+      "description": "The caller may verify it now."
+     }
+    }
+   },
+   "Onboarding": {
+    "description": "A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items; the progress counts every item.",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/OnboardingCard"
+     },
+     {
+      "type": "object",
+      "required": [
+       "personalEmail",
+       "workEmail",
+       "hasSignIn",
+       "ctcOffered",
+       "welcomeRequestedAt",
+       "reminderCount",
+       "joinedAt",
+       "withdrawnAt",
+       "withdrawnReason",
+       "hrPartner",
+       "items",
+       "createdAt",
+       "updatedAt",
+       "version"
+      ],
+      "properties": {
+       "personalEmail": {
+        "type": "string"
+       },
+       "workEmail": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "hasSignIn": {
+        "type": "boolean"
+       },
+       "ctcOffered": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/Rupees"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "welcomeRequestedAt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time",
+        "description": "When HR asked for the welcome email; delivery waits for the notification unit (KL-108)."
+       },
+       "reminderCount": {
+        "type": "integer"
+       },
+       "joinedAt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time"
+       },
+       "withdrawnAt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time"
+       },
+       "withdrawnReason": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "hrPartner": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/UserRef"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "description": "The HR user who added the joiner."
+       },
+       "items": {
+        "type": "array",
+        "items": {
+         "$ref": "#/components/schemas/OnboardingItem"
+        }
+       },
+       "createdAt": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "updatedAt": {
+        "type": "string",
+        "format": "date-time"
+       },
+       "version": {
+        "$ref": "#/components/schemas/Version"
+       }
+      }
+     }
+    ]
+   },
+   "OnboardingTemplateItem": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "key",
+     "group",
+     "title",
+     "detail",
+     "owner",
+     "needsVerification"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
+     },
+     "group": {
+      "$ref": "#/components/schemas/OnboardingItemGroup"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+     },
+     "detail": {
+      "type": "string",
+      "maxLength": 300
+     },
+     "owner": {
+      "$ref": "#/components/schemas/OnboardingItemOwner"
+     },
+     "needsVerification": {
+      "type": "boolean"
+     }
+    }
+   },
+   "OnboardingAgendaEntry": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "time",
+     "title",
+     "detail"
+    ],
+    "properties": {
+     "time": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     },
+     "detail": {
+      "type": "string",
+      "maxLength": 160
+     }
+    }
+   },
+   "OnboardingThresholds": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "atRiskDays",
+     "atRiskPercent",
+     "behindDays",
+     "behindPercent",
+     "attentionDays",
+     "itDueDays",
+     "calendarWeeks"
+    ],
+    "properties": {
+     "atRiskDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90
+     },
+     "atRiskPercent": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "behindDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 180,
+      "description": "At least atRiskDays."
+     },
+     "behindPercent": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     },
+     "attentionDays": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 90,
+      "description": "Joiners starting this soon with their own items pending need attention."
+     },
+     "itDueDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 90,
+      "description": "IT items pending this close to joining need attention."
+     },
+     "calendarWeeks": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 26
+     }
+    }
+   },
+   "OnboardingJoinedStatus": {
+    "type": "string",
+    "enum": [
+     "probation",
+     "active"
+    ]
+   },
+   "OnboardingSettings": {
+    "type": "object",
+    "required": [
+     "template",
+     "agenda",
+     "thresholds",
+     "joinedStatus",
+     "isDefault",
+     "source",
+     "version"
+    ],
+    "properties": {
+     "template": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingTemplateItem"
+      }
+     },
+     "agenda": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingAgendaEntry"
+      }
+     },
+     "thresholds": {
+      "$ref": "#/components/schemas/OnboardingThresholds"
+     },
+     "joinedStatus": {
+      "$ref": "#/components/schemas/OnboardingJoinedStatus"
+     },
+     "isDefault": {
+      "type": "boolean",
+      "description": "True while the company has saved none and the provisional defaults apply."
+     },
+     "source": {
+      "type": "string",
+      "description": "Where the values come from."
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
+     }
+    }
+   },
+   "OnboardingSettingsInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "template",
+     "agenda",
+     "thresholds",
+     "joinedStatus"
+    ],
+    "properties": {
+     "template": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+       "$ref": "#/components/schemas/OnboardingTemplateItem"
+      }
+     },
+     "agenda": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+       "$ref": "#/components/schemas/OnboardingAgendaEntry"
+      }
+     },
+     "thresholds": {
+      "$ref": "#/components/schemas/OnboardingThresholds"
+     },
+     "joinedStatus": {
+      "$ref": "#/components/schemas/OnboardingJoinedStatus"
+     }
+    }
+   },
+   "OnboardingUpdate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "buddyEmployeeId",
+     "blockerNote",
+     "joiningDate"
+    ],
+    "properties": {
+     "buddyEmployeeId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "blockerNote": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 200
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   },
+   "OnboardingWithdraw": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+     }
+    }
+   },
+   "OnboardingItemAction": {
+    "type": "string",
+    "enum": [
+     "done",
+     "undo",
+     "verify"
+    ],
+    "description": "done ticks a pending item, undo unticks a done one, verify (HR) checks a done item that needs it."
+   },
+   "OnboardingItemChange": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "action"
+    ],
+    "properties": {
+     "action": {
+      "$ref": "#/components/schemas/OnboardingItemAction"
+     }
+    }
+   },
+   "OnboardingContact": {
+    "type": "object",
+    "required": [
+     "displayName",
+     "designation"
+    ],
+    "properties": {
+     "displayName": {
+      "type": "string"
+     },
+     "designation": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "MyOnboarding": {
+    "type": "object",
+    "description": "The joiner's own checklist, their people and the day-one agenda.",
+    "required": [
+     "id",
+     "firstName",
+     "joiningDate",
+     "daysToJoining",
+     "stage",
+     "branch",
+     "designation",
+     "progress",
+     "items",
+     "people",
+     "agenda"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "firstName": {
+      "type": "string"
+     },
+     "joiningDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "daysToJoining": {
+      "type": "integer"
+     },
+     "stage": {
+      "$ref": "#/components/schemas/OnboardingStage"
+     },
+     "branch": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "designation": {
+      "$ref": "#/components/schemas/Ref"
+     },
+     "progress": {
+      "$ref": "#/components/schemas/OnboardingProgress"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingItem"
+      }
+     },
+     "people": {
+      "type": "object",
+      "required": [
+       "manager",
+       "buddy",
+       "hrPartner"
+      ],
+      "properties": {
+       "manager": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/OnboardingContact"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "buddy": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/OnboardingContact"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "hrPartner": {
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/OnboardingContact"
+         },
+         {
+          "type": "null"
+         }
+        ]
+       }
+      }
+     },
+     "agenda": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/OnboardingAgendaEntry"
+      }
+     }
+    }
+   },
    "PayrollLoan": {
     "type": "object",
     "required": [
@@ -34125,6 +36906,18 @@
   "announcements.manage": {
    "description": "Write, schedule, publish, pin, archive and restore announcements and see read counts, all branches (IMP-115, provisional name).",
    "matrix": "Announcements (V C E a for hr; V audience for everyone)"
+  },
+  "onboarding.manage": {
+   "description": "Add new joiners (their employee record), keep their checklists, remind, verify, move them through the stages or withdraw them, and see the CTC offered, for the branches granted (IMP-121, provisional name). Sensitive.",
+   "matrix": "Onboarding pipeline (V C E b for hr)"
+  },
+  "onboarding.it": {
+   "description": "See the joiners and tick IT's checklist items, for the branches granted (IMP-121, provisional name).",
+   "matrix": "Onboarding pipeline (V E b, IT items, for it_admin)"
+  },
+  "onboarding.view": {
+   "description": "See the joiners and their payroll checklist items, for the branches granted (IMP-121, provisional name).",
+   "matrix": "Onboarding pipeline (V b, payroll items, for payroll)"
   },
   "payroll.settings.manage": {
    "description": "Keep the company's payroll settings and salary components, all branches (IMP-078, provisional name). Sensitive.",

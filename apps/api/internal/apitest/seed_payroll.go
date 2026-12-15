@@ -47,7 +47,32 @@ func seedDemoPayroll(e *Env) {
 	e.Grant(lakshmi, "payroll.runs.view", "payroll.runs.approve")
 	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = '00000000-0000-7000-8000-0000000d0108'`, lakshmi)
 
-	for i, s := range demoSalaries {
+	// The demo joiners HR has marked joined (IMP-121; seeded first) are paid like everyone else:
+	// a salary at their offered CTC from their joining date, a bank account and a PAN.
+	people := append([]struct {
+		employee, ctc, from string
+		pan                 bool
+	}{}, demoSalaries...)
+	rows, err := e.D.Owner(e.T).Query(e.T.Context(), `SELECT e.id::text, f.ctc_offered::text, e.joining_date::text
+		FROM onboardings o JOIN employees e ON e.tenant_id = o.tenant_id AND e.id = o.employee_id
+		JOIN onboarding_offers f ON f.tenant_id = o.tenant_id AND f.onboarding_id = o.id
+		WHERE o.tenant_id = $1 AND o.stage = 'joined' ORDER BY e.employee_code`, TenantA)
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	for rows.Next() {
+		var id, ctc, from string
+		if err := rows.Scan(&id, &ctc, &from); err != nil {
+			e.T.Fatal(err)
+		}
+		people = append(people, struct {
+			employee, ctc, from string
+			pan                 bool
+		}{id, ctc, from, true})
+	}
+	rows.Close()
+
+	for i, s := range people {
 		var name string
 		if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `SELECT first_name || ' ' || last_name FROM employees WHERE id = $1`, s.employee).Scan(&name); err != nil {
 			e.T.Fatal(err)
@@ -92,7 +117,7 @@ func seedDemoPayroll(e *Env) {
 	}
 	e.Grant(priyaUser, "payroll.salary.manage")
 	priya := e.SignIn("priya.venkatesh@acubetech.example")
-	for _, s := range demoSalaries {
+	for _, s := range people {
 		if s.employee == "00000000-0000-7000-8000-0000000000a5" {
 			Status(e.T, e.Do(http.MethodPost, "/api/v1/employees/"+s.employee+"/salaries", priya, map[string]any{"effectiveFrom": s.from, "annualCtc": s.ctc, "structureId": st.ID, "reason": "Annual revision"}), 201, "demo payroll: Asha's salary")
 			continue

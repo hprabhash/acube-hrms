@@ -72,8 +72,8 @@ func TestPermissionsAndRoles(t *testing.T) {
 	for _, p := range perms {
 		byCode[p.Code] = p
 	}
-	// 42 since announcements.manage (IMP-115), not sensitive.
-	if len(perms) != 42 || !byCode["employees.bank.view"].Sensitive || !byCode["payroll.salary.view"].Sensitive || !byCode["payroll.runs.approve"].Sensitive || byCode["users.view"].Sensitive || byCode["announcements.manage"].Sensitive {
+	// 42 since announcements.manage (IMP-115), not sensitive; 45 since onboarding (IMP-121), whose manage code is.
+	if len(perms) != 45 || !byCode["onboarding.manage"].Sensitive || byCode["onboarding.it"].Sensitive || !byCode["employees.bank.view"].Sensitive || !byCode["payroll.salary.view"].Sensitive || !byCode["payroll.runs.approve"].Sensitive || byCode["users.view"].Sensitive || byCode["announcements.manage"].Sensitive {
 		t.Fatalf("catalogue: %d codes, bank.view sensitive %v, users.view sensitive %v", len(perms),
 			byCode["employees.bank.view"].Sensitive, byCode["users.view"].Sensitive)
 	}
@@ -101,7 +101,7 @@ func TestPermissionsAndRoles(t *testing.T) {
 			emp = r
 		}
 	}
-	if len(roles) != 8 || !org.IsSystem || org.Version < 1 || len(org.MayAssign) != 42 || len(emp.MayAssign) != 0 {
+	if len(roles) != 8 || !org.IsSystem || org.Version < 1 || len(org.MayAssign) != 45 || len(emp.MayAssign) != 0 {
 		t.Fatalf("roles: %d, org_admin %+v", len(roles), org)
 	}
 	for _, p := range emp.Permissions {

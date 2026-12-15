@@ -1384,3 +1384,14 @@ The subagent ran vitest (72 files, 755 tests), tsc, lint and the build, all clea
 | --- | --- | --- |
 | Build | `pnpm build` | ok; `/unavailable` is a static route |
 | Full mock e2e | `playwright test --workers=1` | 474 passed, 12 skipped (35.6 min) |
+
+## IMP-121: onboarding API and database (2026-12-15)
+
+Built by a subagent, RED first. `ACUBE_MIGRATE_TO=51 db/scripts/test.sh` failed because the onboarding codes were missing. The joiner payroll tests failed until each filter was in place, and each fix was proven by removing it. The Codex fix was RED first. My own reruns:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| DB | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED |
+| Go template | `go-test-template.sh` | ready (version 52) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 49 packages ok |
+| After the review fixes (subagent) | full Go suite; `check.sh`; dictionary `--check` | 49 ok; ALL CONTRACT CHECKS PASSED; current |

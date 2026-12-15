@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00051
+- **Schema version:** migration 00052
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 92 tables in 14 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 302 functions of schema `app`.
+- **Contents:** 97 tables in 15 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 314 functions of schema `app`.
 
 ## Conventions
 
@@ -1508,7 +1508,7 @@ Constraints and indexes:
 - Check `employees_middle_name_check`: `CHECK ((length(middle_name) <= 100))`
 - Check `employees_mobile_phone_check`: `CHECK ((mobile_phone ~ '^\+?[0-9 ()-]{6,20}$'::text))`
 - Check `employees_preferred_name_check`: `CHECK ((length(preferred_name) <= 100))`
-- Check `employees_status_check`: `CHECK ((status = ANY (ARRAY['probation'::text, 'active'::text, 'on_notice'::text, 'exited'::text])))`
+- Check `employees_status_check`: `CHECK ((status = ANY (ARRAY['onboarding'::text, 'probation'::text, 'active'::text, 'on_notice'::text, 'exited'::text])))`
 - Check `employees_work_email_check`: `CHECK (((work_email ~~ '%_@_%'::text) AND (length(work_email) <= 320)))`
 - Index `employees_code_key`: `btree (employee_code)`
 - Index `employees_name_idx`: `btree (tenant_id, lower(last_name), lower(first_name))`
@@ -3995,6 +3995,266 @@ Triggers:
 - `announcement_reads_append_only`: `BEFORE DELETE OR UPDATE ON public.announcement_reads FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `announcement_reads_no_truncate`: `BEFORE TRUNCATE ON public.announcement_reads FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
+## Onboarding
+
+### `onboardings`
+
+A new joiner's onboarding: stage, personal email, buddy, blocker and reminders (IMP-121, HR-006; BR-ONB-001 provisional).
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (blocker_note, buddy_employee_id, employee_id, id, personal_email, stage, tenant_id, welcome_requested_at), UPDATE (blocker_note, buddy_employee_id, reminder_count, stage, withdrawn_reason); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                 | Type                       | Null | Default                  |
+| ---------------------- | -------------------------- | ---- | ------------------------ |
+| `id`                   | `uuid`                     | no   | `uuidv7()`               |
+| `tenant_id`            | `uuid`                     | no   |                          |
+| `employee_id`          | `uuid`                     | no   |                          |
+| `stage`                | `text`                     | no   | `'offer_accepted'::text` |
+| `personal_email`       | `text`                     | no   |                          |
+| `buddy_employee_id`    | `uuid`                     | yes  |                          |
+| `blocker_note`         | `text`                     | yes  |                          |
+| `welcome_requested_at` | `timestamp with time zone` | yes  |                          |
+| `reminder_count`       | `integer`                  | no   | `0`                      |
+| `last_reminded_at`     | `timestamp with time zone` | yes  |                          |
+| `joined_at`            | `timestamp with time zone` | yes  |                          |
+| `withdrawn_at`         | `timestamp with time zone` | yes  |                          |
+| `withdrawn_reason`     | `text`                     | yes  |                          |
+| `created_by`           | `uuid`                     | no   |                          |
+| `updated_by`           | `uuid`                     | no   |                          |
+| `version`              | `integer`                  | no   | `1`                      |
+| `created_at`           | `timestamp with time zone` | no   | `now()`                  |
+| `updated_at`           | `timestamp with time zone` | no   | `now()`                  |
+
+Constraints and indexes:
+
+- Primary key `onboardings_pkey`: `PRIMARY KEY (id)`
+- Unique `onboardings_tenant_id_employee_id_key`: `UNIQUE (tenant_id, employee_id)`
+- Unique `onboardings_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `onboardings_tenant_id_buddy_employee_id_fkey`: `FOREIGN KEY (tenant_id, buddy_employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `onboardings_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `onboardings_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `onboardings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `onboardings_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `onboardings_blocker_note_check`: `CHECK (((length(btrim(blocker_note)) >= 1) AND (length(btrim(blocker_note)) <= 200)))`
+- Check `onboardings_check`: `CHECK ((buddy_employee_id IS DISTINCT FROM employee_id))`
+- Check `onboardings_check1`: `CHECK (((stage = 'joined'::text) = (joined_at IS NOT NULL)))`
+- Check `onboardings_check2`: `CHECK (((stage = 'withdrawn'::text) = ((withdrawn_at IS NOT NULL) AND (withdrawn_reason IS NOT NULL))))`
+- Check `onboardings_check3`: `CHECK (((reminder_count = 0) = (last_reminded_at IS NULL)))`
+- Check `onboardings_personal_email_check`: `CHECK (((personal_email ~~ '%_@_%'::text) AND (length(personal_email) <= 320)))`
+- Check `onboardings_reminder_count_check`: `CHECK ((reminder_count >= 0))`
+- Check `onboardings_stage_check`: `CHECK ((stage = ANY (ARRAY['offer_accepted'::text, 'documents'::text, 'it_setup'::text, 'joined'::text, 'withdrawn'::text])))`
+- Check `onboardings_version_check`: `CHECK ((version >= 1))`
+- Check `onboardings_withdrawn_reason_check`: `CHECK (((length(btrim(withdrawn_reason)) >= 1) AND (length(btrim(withdrawn_reason)) <= 500)))`
+- Index `onboardings_by_stage`: `btree (tenant_id, stage)`
+
+Row-level security policies:
+
+- `onboardings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_covers_joiner('onboarding.manage'::text, employee_id)`
+- `onboardings_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_covers_joiner('onboarding.manage'::text, employee_id) OR app.bound_user_covers_joiner('onboarding.it'::text, employee_id) OR app.bound_user_covers_joiner('onboarding.view'::text, employee_id) OR app.bound_user_is_employee(employee_id))`
+- `onboardings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_covers_joiner('onboarding.manage'::text, employee_id)`; with check `app.bound_user_covers_joiner('onboarding.manage'::text, employee_id)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `onboardings_employee_status`: `AFTER UPDATE OF stage ON public.onboardings FOR EACH ROW EXECUTE FUNCTION app.onboarding_employee_status()`
+- `onboardings_guard`: `BEFORE INSERT OR UPDATE ON public.onboardings FOR EACH ROW EXECUTE FUNCTION app.onboarding_guard()`
+- `onboardings_no_delete`: `BEFORE DELETE ON public.onboardings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `onboardings_no_truncate`: `BEFORE TRUNCATE ON public.onboardings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `onboardings_verify`: `BEFORE INSERT OR UPDATE ON public.onboardings FOR EACH ROW EXECUTE FUNCTION app.onboarding_check()`
+
+### `onboarding_offers`
+
+The annual CTC offered to a joiner (IMP-121): sensitive pay data, read by onboarding managers and salary readers. Not a salary revision.
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (ctc_offered, onboarding_id, tenant_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column          | Type                       | Null | Default    |
+| --------------- | -------------------------- | ---- | ---------- |
+| `id`            | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`     | `uuid`                     | no   |            |
+| `onboarding_id` | `uuid`                     | no   |            |
+| `ctc_offered`   | `numeric(12,2)`            | no   |            |
+| `created_at`    | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `onboarding_offers_pkey`: `PRIMARY KEY (id)`
+- Unique `onboarding_offers_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `onboarding_offers_tenant_id_onboarding_id_key`: `UNIQUE (tenant_id, onboarding_id)`
+- Foreign key `onboarding_offers_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `onboarding_offers_tenant_id_onboarding_id_fkey`: `FOREIGN KEY (tenant_id, onboarding_id) REFERENCES onboardings(tenant_id, id)`
+- Check `onboarding_offers_ctc_offered_check`: `CHECK ((ctc_offered > (0)::numeric))`
+
+Row-level security policies:
+
+- `onboarding_offers_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_offers.tenant_id) AND (o.id = onboarding_offers.onboarding_id) AND app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id))))`
+- `onboarding_offers_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_all_scope('payroll.salary.manage'::text) OR app.bound_user_all_scope('payroll.salary.view'::text) OR (EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_offers.tenant_id) AND (o.id = onboarding_offers.onboarding_id) AND app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id)))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `onboarding_offers_append_only`: `BEFORE DELETE OR UPDATE ON public.onboarding_offers FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `onboarding_offers_no_truncate`: `BEFORE TRUNCATE ON public.onboarding_offers FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `onboarding_checklist_templates`
+
+The company's onboarding checklist, copied to each new joiner (IMP-121; BR-ONB-001: the design's 13 items are the suggested set).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (detail, item_group, key, needs_verification, owner, position, tenant_id, title); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type      | Null | Default    |
+| -------------------- | --------- | ---- | ---------- |
+| `id`                 | `uuid`    | no   | `uuidv7()` |
+| `tenant_id`          | `uuid`    | no   |            |
+| `key`                | `text`    | no   |            |
+| `item_group`         | `text`    | no   |            |
+| `title`              | `text`    | no   |            |
+| `detail`             | `text`    | no   | `''::text` |
+| `owner`              | `text`    | no   |            |
+| `needs_verification` | `boolean` | no   | `false`    |
+| `position`           | `integer` | no   |            |
+
+Constraints and indexes:
+
+- Primary key `onboarding_checklist_templates_pkey`: `PRIMARY KEY (id)`
+- Unique `onboarding_checklist_templates_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `onboarding_checklist_templates_tenant_id_key_key`: `UNIQUE (tenant_id, key)`
+- Foreign key `onboarding_checklist_templates_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `onboarding_checklist_templates_detail_check`: `CHECK ((length(detail) <= 300))`
+- Check `onboarding_checklist_templates_item_group_check`: `CHECK ((item_group = ANY (ARRAY['documents'::text, 'payroll'::text, 'day_one'::text])))`
+- Check `onboarding_checklist_templates_key_check`: `CHECK ((key ~ '^[a-z][a-z0-9_]{0,39}$'::text))`
+- Check `onboarding_checklist_templates_owner_check`: `CHECK ((owner = ANY (ARRAY['joiner'::text, 'hr'::text, 'it'::text])))`
+- Check `onboarding_checklist_templates_position_check`: `CHECK ((("position" >= 1) AND ("position" <= 100)))`
+- Check `onboarding_checklist_templates_title_check`: `CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))`
+
+Row-level security policies:
+
+- `onboarding_templates_delete` (restrictive, DELETE, to acube_app); using `app.bound_user_all_scope('onboarding.manage'::text)`
+- `onboarding_templates_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('onboarding.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+### `onboarding_items`
+
+A joiner's checklist item, copied from the template: pending, done or verified, and by whom (IMP-121).
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (detail, item_group, key, needs_verification, onboarding_id, owner, position, tenant_id, title), UPDATE (state); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default           |
+| -------------------- | -------------------------- | ---- | ----------------- |
+| `id`                 | `uuid`                     | no   | `uuidv7()`        |
+| `tenant_id`          | `uuid`                     | no   |                   |
+| `onboarding_id`      | `uuid`                     | no   |                   |
+| `key`                | `text`                     | no   |                   |
+| `item_group`         | `text`                     | no   |                   |
+| `title`              | `text`                     | no   |                   |
+| `detail`             | `text`                     | no   | `''::text`        |
+| `owner`              | `text`                     | no   |                   |
+| `needs_verification` | `boolean`                  | no   | `false`           |
+| `position`           | `integer`                  | no   |                   |
+| `state`              | `text`                     | no   | `'pending'::text` |
+| `done_by`            | `uuid`                     | yes  |                   |
+| `done_at`            | `timestamp with time zone` | yes  |                   |
+| `verified_by`        | `uuid`                     | yes  |                   |
+| `verified_at`        | `timestamp with time zone` | yes  |                   |
+| `updated_at`         | `timestamp with time zone` | no   | `now()`           |
+
+Constraints and indexes:
+
+- Primary key `onboarding_items_pkey`: `PRIMARY KEY (id)`
+- Unique `onboarding_items_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `onboarding_items_tenant_id_onboarding_id_key_key`: `UNIQUE (tenant_id, onboarding_id, key)`
+- Foreign key `onboarding_items_tenant_id_done_by_fkey`: `FOREIGN KEY (tenant_id, done_by) REFERENCES users(tenant_id, id)`
+- Foreign key `onboarding_items_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `onboarding_items_tenant_id_onboarding_id_fkey`: `FOREIGN KEY (tenant_id, onboarding_id) REFERENCES onboardings(tenant_id, id)`
+- Foreign key `onboarding_items_tenant_id_verified_by_fkey`: `FOREIGN KEY (tenant_id, verified_by) REFERENCES users(tenant_id, id)`
+- Check `onboarding_items_check`: `CHECK (((state = 'pending'::text) = (done_at IS NULL)))`
+- Check `onboarding_items_check1`: `CHECK (((state <> 'pending'::text) OR (done_by IS NULL)))`
+- Check `onboarding_items_check2`: `CHECK (((state = 'verified'::text) = (verified_at IS NOT NULL)))`
+- Check `onboarding_items_check3`: `CHECK (((state = 'verified'::text) OR (verified_by IS NULL)))`
+- Check `onboarding_items_check4`: `CHECK (((state <> 'verified'::text) OR needs_verification))`
+- Check `onboarding_items_detail_check`: `CHECK ((length(detail) <= 300))`
+- Check `onboarding_items_item_group_check`: `CHECK ((item_group = ANY (ARRAY['documents'::text, 'payroll'::text, 'day_one'::text])))`
+- Check `onboarding_items_key_check`: `CHECK ((key ~ '^[a-z][a-z0-9_]{0,39}$'::text))`
+- Check `onboarding_items_owner_check`: `CHECK ((owner = ANY (ARRAY['joiner'::text, 'hr'::text, 'it'::text])))`
+- Check `onboarding_items_position_check`: `CHECK ((("position" >= 1) AND ("position" <= 100)))`
+- Check `onboarding_items_state_check`: `CHECK ((state = ANY (ARRAY['pending'::text, 'done'::text, 'verified'::text])))`
+- Check `onboarding_items_title_check`: `CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))`
+- Index `onboarding_items_by_onboarding`: `btree (tenant_id, onboarding_id, "position")`
+
+Row-level security policies:
+
+- `onboarding_items_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_items.tenant_id) AND (o.id = onboarding_items.onboarding_id) AND app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id))))`
+- `onboarding_items_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_items.tenant_id) AND (o.id = onboarding_items.onboarding_id) AND (app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id) OR app.bound_user_is_employee(o.employee_id) OR ((onboarding_items.owner = 'it'::text) AND app.bound_user_covers_joiner('onboarding.it'::text, o.employee_id)) OR ((onboarding_items.item_group = 'payroll'::text) AND app.bound_user_covers_joiner('onboarding.view'::text, o.employee_id))))))`
+- `onboarding_items_update` (restrictive, UPDATE, to acube_app); using `(EXISTS ( SELECT 1 FROM onboardings o WHERE ((o.tenant_id = onboarding_items.tenant_id) AND (o.id = onboarding_items.onboarding_id) AND (app.bound_user_covers_joiner('onboarding.manage'::text, o.employee_id) OR app.bound_user_is_employee(o.employee_id) OR ((onboarding_items.owner = 'it'::text) AND app.bound_user_covers_joiner('onboarding.it'::text, o.employee_id))))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `onboarding_items_guard`: `BEFORE INSERT OR UPDATE ON public.onboarding_items FOR EACH ROW EXECUTE FUNCTION app.onboarding_item_guard()`
+- `onboarding_items_no_delete`: `BEFORE DELETE ON public.onboarding_items FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `onboarding_items_no_truncate`: `BEFORE TRUNCATE ON public.onboarding_items FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `onboarding_items_verify`: `BEFORE INSERT OR UPDATE ON public.onboarding_items FOR EACH ROW EXECUTE FUNCTION app.onboarding_item_check()`
+
+### `onboarding_settings`
+
+A company's onboarding settings: readiness thresholds, windows, the joining status and the day-one agenda (IMP-121; BR-ONB-001 provisional defaults when absent).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (agenda, at_risk_days, at_risk_percent, attention_days, behind_days, behind_percent, calendar_weeks, it_due_days, joined_status, tenant_id), UPDATE (agenda, at_risk_days, at_risk_percent, attention_days, behind_days, behind_percent, calendar_weeks, it_due_days, joined_status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column            | Type                       | Null | Default       |
+| ----------------- | -------------------------- | ---- | ------------- |
+| `tenant_id`       | `uuid`                     | no   |               |
+| `at_risk_days`    | `integer`                  | no   |               |
+| `at_risk_percent` | `integer`                  | no   |               |
+| `behind_days`     | `integer`                  | no   |               |
+| `behind_percent`  | `integer`                  | no   |               |
+| `attention_days`  | `integer`                  | no   |               |
+| `it_due_days`     | `integer`                  | no   |               |
+| `calendar_weeks`  | `integer`                  | no   |               |
+| `joined_status`   | `text`                     | no   |               |
+| `agenda`          | `jsonb`                    | no   | `'[]'::jsonb` |
+| `updated_by`      | `uuid`                     | no   |               |
+| `version`         | `integer`                  | no   | `1`           |
+| `updated_at`      | `timestamp with time zone` | no   | `now()`       |
+
+Constraints and indexes:
+
+- Primary key `onboarding_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `onboarding_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `onboarding_settings_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `onboarding_settings_agenda_check`: `CHECK (((jsonb_typeof(agenda) = 'array'::text) AND (jsonb_array_length(agenda) <= 12)))`
+- Check `onboarding_settings_at_risk_days_check`: `CHECK (((at_risk_days >= 1) AND (at_risk_days <= 90)))`
+- Check `onboarding_settings_at_risk_percent_check`: `CHECK (((at_risk_percent >= 1) AND (at_risk_percent <= 100)))`
+- Check `onboarding_settings_attention_days_check`: `CHECK (((attention_days >= 1) AND (attention_days <= 90)))`
+- Check `onboarding_settings_behind_days_check`: `CHECK (((behind_days >= 1) AND (behind_days <= 180)))`
+- Check `onboarding_settings_behind_percent_check`: `CHECK (((behind_percent >= 1) AND (behind_percent <= 100)))`
+- Check `onboarding_settings_calendar_weeks_check`: `CHECK (((calendar_weeks >= 1) AND (calendar_weeks <= 26)))`
+- Check `onboarding_settings_check`: `CHECK ((at_risk_days <= behind_days))`
+- Check `onboarding_settings_it_due_days_check`: `CHECK (((it_due_days >= 0) AND (it_due_days <= 90)))`
+- Check `onboarding_settings_joined_status_check`: `CHECK ((joined_status = ANY (ARRAY['probation'::text, 'active'::text])))`
+- Check `onboarding_settings_version_check`: `CHECK ((version >= 1))`
+
+Row-level security policies:
+
+- `onboarding_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('onboarding.manage'::text)`
+- `onboarding_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('onboarding.manage'::text)`; with check `app.bound_user_all_scope('onboarding.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `onboarding_settings_guard`: `BEFORE INSERT OR UPDATE ON public.onboarding_settings FOR EACH ROW EXECUTE FUNCTION app.onboarding_settings_guard()`
+- `onboarding_settings_no_delete`: `BEFORE DELETE ON public.onboarding_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `onboarding_settings_no_truncate`: `BEFORE TRUNCATE ON public.onboarding_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Notifications and audit
 
 ### `notifications`
@@ -4185,6 +4445,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `app_confirm_totp_enrolment(p_assertion app.assertion)`                                                                                                                                                                                                                                          | `text[]`                                                                                                                                                                                                                            | definer  | acube_app, acube_owner      |             |
 | `app_create_branch(p_code text, p_name text, p_city text, p_state text)`                                                                                                                                                                                                                         | `SETOF branches`                                                                                                                                                                                                                    | definer  | acube_app, acube_owner      |             |
 | `app_create_employee(p_first_name text, p_middle_name text, p_last_name text, p_preferred_name text, p_work_email text, p_mobile_phone text, p_birth_date date, p_joining_date date, p_status text, p_branch_id uuid, p_department_id uuid, p_designation_id uuid, p_reporting_manager_id uuid)` | `TABLE(employee_id uuid, employee_code text)`                                                                                                                                                                                       | definer  | acube_app, acube_owner      |             |
+| `app_create_joiner(p_first_name text, p_last_name text, p_joining_date date, p_branch_id uuid, p_department_id uuid, p_designation_id uuid, p_reporting_manager_id uuid)`                                                                                                                        | `TABLE(employee_id uuid, employee_code text)`                                                                                                                                                                                       | definer  | acube_app, acube_owner      |             |
 | `app_forget_trusted_device(p_device_id uuid)`                                                                                                                                                                                                                                                    | `void`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `app_link_google(p_issuer text, p_subject text, p_assertion app.assertion)`                                                                                                                                                                                                                      | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `app_regenerate_recovery_codes()`                                                                                                                                                                                                                                                                | `text[]`                                                                                                                                                                                                                            | definer  | acube_app, acube_owner      |             |
@@ -4194,6 +4455,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `app_revoke_my_session(p_session_id uuid)`                                                                                                                                                                                                                                                       | `void`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `app_rotate_session()`                                                                                                                                                                                                                                                                           | `text`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `app_set_employee_gender(p_employee_id uuid, p_expected_updated_at timestamp with time zone, p_gender text)`                                                                                                                                                                                     | `timestamp with time zone`                                                                                                                                                                                                          | definer  | acube_app, acube_owner      |             |
+| `app_set_joining_date(p_onboarding uuid, p_joining_date date)`                                                                                                                                                                                                                                   | `void`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `app_sign_out()`                                                                                                                                                                                                                                                                                 | `void`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `app_start_totp_enrolment(p_secret_ciphertext bytea)`                                                                                                                                                                                                                                            | `void`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `app_touch_session()`                                                                                                                                                                                                                                                                            | `void`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
@@ -4228,6 +4490,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bound_user_approves(p_request uuid)`                                                                                                                                                                                                                                                            | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_branch(p_code text, p_branch uuid)`                                                                                                                                                                                                                                           | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_employee(p_code text, p_employee uuid)`                                                                                                                                                                                                                                       | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `bound_user_covers_joiner(p_code text, p_employee uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_project(p_code text, p_manager uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_in_audience(p_kind text, p_branch uuid, p_department uuid)`                                                                                                                                                                                                                          | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_is_employee(p_employee uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
@@ -4324,6 +4587,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `issue_clearance_token(a clearance_attempts, p_kind text, p_email text)`                                                                                                                                                                                                                         | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `issue_job_token(p_kind text, p_purpose text)`                                                                                                                                                                                                                                                   | `text`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `job_token_purge(p_limit integer)`                                                                                                                                                                                                                                                               | `integer`                                                                                                                                                                                                                           | definer  | acube_owner, acube_worker   |             |
+| `joiner_branch(p_tenant uuid, p_employee uuid)`                                                                                                                                                                                                                                                  | `uuid`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
+| `joiner_never_joined(p_employee uuid)`                                                                                                                                                                                                                                                           | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `leave_approver(p_employee uuid)`                                                                                                                                                                                                                                                                | `uuid`                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      |             |
 | `leave_payroll_lock()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `loan_recovery_check()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
@@ -4342,6 +4607,13 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `normalize_role_set(p_set jsonb)`                                                                                                                                                                                                                                                                | `jsonb`                                                                                                                                                                                                                             | definer  | acube_owner                 |             |
 | `notify_admins(p_tenant uuid, p_type text, p_exclude uuid[])`                                                                                                                                                                                                                                    | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `notify_users(p_tenant uuid, p_type text, p_users uuid[])`                                                                                                                                                                                                                                       | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
+| `onboarding_check()`                                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `onboarding_counts(p_onboarding uuid)`                                                                                                                                                                                                                                                           | `TABLE(item_group text, owner text, done integer, total integer, last_done_at timestamp with time zone)`                                                                                                                            | definer  | acube_app, acube_owner      |             |
+| `onboarding_employee_status()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `onboarding_guard()`                                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `onboarding_item_check()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `onboarding_item_guard()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `onboarding_settings_guard()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `outbox_source()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `pairs_minus(a jsonb, b jsonb)`                                                                                                                                                                                                                                                                  | `jsonb`                                                                                                                                                                                                                             | definer  | acube_owner                 |             |
 | `payroll_arrears_row()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |

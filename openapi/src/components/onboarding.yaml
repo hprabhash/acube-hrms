@@ -1,0 +1,329 @@
+# Onboarding (HR-006; IMP-121). A joiner is an employee record in status onboarding. Stages, the
+# checklist, the readiness thresholds and the joining status are provisional defaults (BR-ONB-001,
+# IMPLEMENTATION_DECISIONS "IMP-121 and IMP-122"); HR-007 forms (Form 11, nominations, tax regime,
+# previous employer's salary) stay checklist tasks until decided.
+OnboardingStage:
+  type: string
+  enum: [offer_accepted, documents, it_setup, joined, withdrawn]
+  description: >-
+    HR moves a joiner forward one stage at a time; joined needs the joining date to have come and
+    sets the employee to the company's joining status; withdrawn ("did not join", a project
+    addition) closes the employee record.
+OnboardingReadiness:
+  type: string
+  enum: [on_track, behind, at_risk, joined, withdrawn]
+  description: >-
+    at_risk within the at-risk window below its percentage done, behind within the behind window
+    below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
+OnboardingItemGroup:
+  type: string
+  enum: [documents, payroll, day_one]
+OnboardingItemOwner:
+  type: string
+  enum: [joiner, hr, it]
+  description: Who ticks the item. The joiner's items may be ticked by HR on their behalf; IT's only by IT.
+OnboardingItemState:
+  type: string
+  enum: [pending, done, verified]
+OnboardingItemAction:
+  type: string
+  enum: [done, undo, verify]
+  description: done ticks a pending item, undo unticks a done one, verify (HR) checks a done item that needs it.
+OnboardingJoinedStatus:
+  type: string
+  enum: [probation, active]
+OnboardingGroupProgress:
+  type: object
+  required: [group, done, total]
+  properties:
+    group: { $ref: "#/OnboardingItemGroup" }
+    done: { type: integer }
+    total: { type: integer }
+OnboardingProgress:
+  type: object
+  description: Items done or verified out of every item, and by group.
+  required: [done, total, percent, groups]
+  properties:
+    done: { type: integer }
+    total: { type: integer }
+    percent: { type: integer, minimum: 0, maximum: 100 }
+    groups:
+      type: array
+      items: { $ref: "#/OnboardingGroupProgress" }
+OnboardingCard:
+  type: object
+  description: A joiner as the pipeline, the calendar and the board show them.
+  required:
+    [id, employee, designation, branch, department, joiningDate, daysToJoining, stage, readiness, progress, manager, buddy, blockerNote, lastRemindedAt]
+  properties:
+    id: { type: string, format: uuid }
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    designation: { $ref: "./common.yaml#/schemas/Ref" }
+    branch: { $ref: "./common.yaml#/schemas/Ref" }
+    department: { $ref: "./common.yaml#/schemas/Ref" }
+    joiningDate: { type: string, format: date }
+    daysToJoining: { type: integer, description: Days from the company's today to the joining date; negative once passed. }
+    stage: { $ref: "#/OnboardingStage" }
+    readiness: { $ref: "#/OnboardingReadiness" }
+    progress: { $ref: "#/OnboardingProgress" }
+    manager:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    buddy:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/PersonRef"
+        - type: "null"
+    blockerNote: { type: [string, "null"] }
+    lastRemindedAt: { type: [string, "null"], format: date-time }
+OnboardingItem:
+  type: object
+  required: [key, group, title, detail, owner, needsVerification, state, doneAt, doneBy, verifiedAt, verifiedBy, canMark, canVerify]
+  properties:
+    key: { type: string }
+    group: { $ref: "#/OnboardingItemGroup" }
+    title: { type: string }
+    detail: { type: string }
+    owner: { $ref: "#/OnboardingItemOwner" }
+    needsVerification: { type: boolean }
+    state: { $ref: "#/OnboardingItemState" }
+    doneAt: { type: [string, "null"], format: date-time }
+    doneBy: { type: [string, "null"], description: Who ticked it (display name). }
+    verifiedAt: { type: [string, "null"], format: date-time }
+    verifiedBy: { type: [string, "null"] }
+    canMark: { type: boolean, description: The caller may tick or untick it now. }
+    canVerify: { type: boolean, description: The caller may verify it now. }
+Onboarding:
+  description: >-
+    A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary
+    readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees
+    IT's items, payroll the payroll items; the progress counts every item.
+  allOf:
+    - $ref: "#/OnboardingCard"
+    - type: object
+      required:
+        [personalEmail, workEmail, hasSignIn, ctcOffered, welcomeRequestedAt, reminderCount, joinedAt, withdrawnAt, withdrawnReason, hrPartner, items, createdAt, updatedAt, version]
+      properties:
+        personalEmail: { type: string }
+        workEmail: { type: [string, "null"] }
+        hasSignIn: { type: boolean }
+        ctcOffered:
+          oneOf:
+            - $ref: "./payroll.yaml#/Rupees"
+            - type: "null"
+        welcomeRequestedAt:
+          type: [string, "null"]
+          format: date-time
+          description: When HR asked for the welcome email; delivery waits for the notification unit (KL-108).
+        reminderCount: { type: integer }
+        joinedAt: { type: [string, "null"], format: date-time }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        withdrawnReason: { type: [string, "null"] }
+        hrPartner:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/UserRef"
+            - type: "null"
+          description: The HR user who added the joiner.
+        items:
+          type: array
+          items: { $ref: "#/OnboardingItem" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { $ref: "./common.yaml#/schemas/Version" }
+OnboardingAttentionKind:
+  type: string
+  enum: [joiner_items_pending, it_items_pending, no_buddy, blocker]
+OnboardingAttention:
+  type: object
+  description: Something that may stop a joiner starting on time, derived from the data.
+  required: [kind, onboardingId, employee, joiningDate, daysToJoining, pending, note]
+  properties:
+    kind: { $ref: "#/OnboardingAttentionKind" }
+    onboardingId: { type: string, format: uuid }
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    joiningDate: { type: string, format: date }
+    daysToJoining: { type: integer }
+    pending: { type: integer, description: "The items pending, for the two item kinds; 0 otherwise." }
+    note: { type: [string, "null"], description: "The blocker note, for blocker." }
+OnboardingColumn:
+  type: object
+  required: [stage, count, data]
+  properties:
+    stage: { $ref: "#/OnboardingStage" }
+    count: { type: integer }
+    data:
+      type: array
+      items: { $ref: "#/OnboardingCard" }
+OnboardingOverview:
+  type: object
+  required: [today, kpis, calendar, attention, board]
+  properties:
+    today: { type: string, format: date, description: The company's business date the figures use. }
+    kpis:
+      type: object
+      required: [joiningThisMonth, nextJoiningDate, nextJoiningCount, documentsPending, documentsPendingJoiners, itSetupsDue, averageDaysToReady]
+      properties:
+        joiningThisMonth: { type: integer, description: Joiners not withdrawn whose joining date falls in this month. }
+        nextJoiningDate: { type: [string, "null"], format: date, description: "The next joining date from today, of joiners not yet joined." }
+        nextJoiningCount: { type: integer }
+        documentsPending: { type: integer, description: "Document items pending, over joiners not yet joined." }
+        documentsPendingJoiners: { type: integer }
+        itSetupsDue: { type: integer, description: Joiners in the calendar window with IT items pending. }
+        averageDaysToReady:
+          type: [integer, "null"]
+          description: From adding a joiner to their last item done, over joiners with every item done; null when there are none.
+    calendar:
+      type: array
+      description: Joiners not yet joined or withdrawn whose joining date is within the calendar window (or has passed), soonest first.
+      items: { $ref: "#/OnboardingCard" }
+    attention:
+      type: array
+      items: { $ref: "#/OnboardingAttention" }
+    board:
+      type: array
+      description: The four stages in order; the joined column holds those who joined in the last 7 days.
+      items: { $ref: "#/OnboardingColumn" }
+OnboardingCreate:
+  type: object
+  additionalProperties: false
+  required: [firstName, lastName, personalEmail, designationId, departmentId, branchId, reportingManagerId, joiningDate, ctcOffered, sendWelcomeEmail]
+  properties:
+    firstName: { type: string, minLength: 1, maxLength: 100 }
+    lastName: { type: string, minLength: 1, maxLength: 100 }
+    personalEmail: { type: string, format: email, maxLength: 320 }
+    designationId: { type: string, format: uuid }
+    departmentId:
+      type: string
+      format: uuid
+      description: A position needs a department; the design's form has none (a project addition).
+    branchId: { type: string, format: uuid, description: An active branch the caller's grant covers. }
+    reportingManagerId: { type: string, format: uuid, description: An employee who has joined and not left. }
+    buddyEmployeeId: { type: [string, "null"], format: uuid }
+    joiningDate: { type: string, format: date, description: From 30 days ago to a year ahead. }
+    ctcOffered: { $ref: "./payroll.yaml#/Rupees" }
+    sendWelcomeEmail:
+      type: boolean
+      description: Records the request; delivery waits for the notification unit (KL-108).
+OnboardingUpdate:
+  type: object
+  additionalProperties: false
+  required: [buddyEmployeeId, blockerNote, joiningDate]
+  properties:
+    buddyEmployeeId: { type: [string, "null"], format: uuid }
+    blockerNote: { type: [string, "null"], maxLength: 200 }
+    joiningDate: { type: string, format: date }
+OnboardingWithdraw:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason: { type: string, minLength: 1, maxLength: 500 }
+OnboardingItemChange:
+  type: object
+  additionalProperties: false
+  required: [action]
+  properties:
+    action: { $ref: "#/OnboardingItemAction" }
+OnboardingContact:
+  type: object
+  required: [displayName, designation]
+  properties:
+    displayName: { type: string }
+    designation: { type: [string, "null"] }
+OnboardingAgendaEntry:
+  type: object
+  additionalProperties: false
+  required: [time, title, detail]
+  properties:
+    time: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+    title: { type: string, minLength: 1, maxLength: 80 }
+    detail: { type: string, maxLength: 160 }
+MyOnboarding:
+  type: object
+  description: The joiner's own checklist, their people and the day-one agenda.
+  required: [id, firstName, joiningDate, daysToJoining, stage, branch, designation, progress, items, people, agenda]
+  properties:
+    id: { type: string, format: uuid }
+    firstName: { type: string }
+    joiningDate: { type: string, format: date }
+    daysToJoining: { type: integer }
+    stage: { $ref: "#/OnboardingStage" }
+    branch: { $ref: "./common.yaml#/schemas/Ref" }
+    designation: { $ref: "./common.yaml#/schemas/Ref" }
+    progress: { $ref: "#/OnboardingProgress" }
+    items:
+      type: array
+      items: { $ref: "#/OnboardingItem" }
+    people:
+      type: object
+      required: [manager, buddy, hrPartner]
+      properties:
+        manager:
+          oneOf:
+            - $ref: "#/OnboardingContact"
+            - type: "null"
+        buddy:
+          oneOf:
+            - $ref: "#/OnboardingContact"
+            - type: "null"
+        hrPartner:
+          oneOf:
+            - $ref: "#/OnboardingContact"
+            - type: "null"
+    agenda:
+      type: array
+      items: { $ref: "#/OnboardingAgendaEntry" }
+OnboardingTemplateItem:
+  type: object
+  additionalProperties: false
+  required: [key, group, title, detail, owner, needsVerification]
+  properties:
+    key: { type: string, pattern: "^[a-z][a-z0-9_]{0,39}$" }
+    group: { $ref: "#/OnboardingItemGroup" }
+    title: { type: string, minLength: 1, maxLength: 120 }
+    detail: { type: string, maxLength: 300 }
+    owner: { $ref: "#/OnboardingItemOwner" }
+    needsVerification: { type: boolean }
+OnboardingThresholds:
+  type: object
+  additionalProperties: false
+  required: [atRiskDays, atRiskPercent, behindDays, behindPercent, attentionDays, itDueDays, calendarWeeks]
+  properties:
+    atRiskDays: { type: integer, minimum: 1, maximum: 90 }
+    atRiskPercent: { type: integer, minimum: 1, maximum: 100 }
+    behindDays: { type: integer, minimum: 1, maximum: 180, description: At least atRiskDays. }
+    behindPercent: { type: integer, minimum: 1, maximum: 100 }
+    attentionDays: { type: integer, minimum: 1, maximum: 90, description: Joiners starting this soon with their own items pending need attention. }
+    itDueDays: { type: integer, minimum: 0, maximum: 90, description: IT items pending this close to joining need attention. }
+    calendarWeeks: { type: integer, minimum: 1, maximum: 26 }
+OnboardingSettingsInput:
+  type: object
+  additionalProperties: false
+  required: [template, agenda, thresholds, joinedStatus]
+  properties:
+    template:
+      type: array
+      minItems: 1
+      maxItems: 100
+      items: { $ref: "#/OnboardingTemplateItem" }
+    agenda:
+      type: array
+      maxItems: 12
+      items: { $ref: "#/OnboardingAgendaEntry" }
+    thresholds: { $ref: "#/OnboardingThresholds" }
+    joinedStatus: { $ref: "#/OnboardingJoinedStatus" }
+OnboardingSettings:
+  type: object
+  required: [template, agenda, thresholds, joinedStatus, isDefault, source, version]
+  properties:
+    template:
+      type: array
+      items: { $ref: "#/OnboardingTemplateItem" }
+    agenda:
+      type: array
+      items: { $ref: "#/OnboardingAgendaEntry" }
+    thresholds: { $ref: "#/OnboardingThresholds" }
+    joinedStatus: { $ref: "#/OnboardingJoinedStatus" }
+    isDefault: { type: boolean, description: True while the company has saved none and the provisional defaults apply. }
+    source: { type: string, description: Where the values come from. }
+    version: { $ref: "./common.yaml#/schemas/Version" }

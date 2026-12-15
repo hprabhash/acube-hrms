@@ -3425,3 +3425,42 @@ A subagent built this unit under the spec above; I reviewed it.
 **Problem found while building.** A loop between a 500 answer and a network failure kept rerunning each other's loads. The fix was made RED first.
 
 **Tests written after their code:** two, `session.test.ts` and one focus test. Recorded honestly.
+
+## IMP-121 as built (2026-12-15)
+
+A subagent built this unit under the spec; I reviewed it and reran the checks. The catalogue fingerprint is `314 23bdecf9e6be796ecf625fb1c6b1ee0b` before the review fixes.
+
+- **Joiners.**
+  - A joiner is an employee with status `onboarding`, created by `app.app_create_joiner` with `next_employee_code` and a first position from the joining date. A department is required because a position needs one, and names are taken as first and last.
+  - The CTC offer is kept in the append-only `onboarding_offers` table. It is readable by onboarding managers and salary readers, and each read is audited as `onboarding.offer_viewed`.
+- **The onboarding record.**
+  - `onboardings` holds the stage, which moves forward one step at a time; withdrawing needs a reason.
+  - Joined needs the joining date to have come, and sets the company's joining status (probation by default). Withdrawn sets the employee to exited.
+  - The stage and details are frozen once the joiner has joined or withdrawn, and the record is versioned.
+  - **Checklist items stay editable after joining:** documents and verification often complete after day one. This is a decision; Codex's finding 4 is recorded here.
+- **Checklist.** Templates are copied to each joiner. The owners are the joiner, HR or IT. Verification is by a manager who is not the joiner, and an undo action exists. The joiner ticks their own items through `POST /me/onboarding/items/{key}`.
+- **Permissions.** `onboarding.manage` (hr; sensitive), `onboarding.it` (it_admin) and `onboarding.view` (payroll), all branch-scoped; org_admin may assign each.
+- **Readiness and settings.** Readiness and the attention list come from the configurable thresholds in `/hr/onboarding/settings`; with no settings saved, the defaults apply with their source.
+- **Contract.** The welcome email and reminders are only recorded (KL-108). `EmployeeStatus` gains `onboarding`: five breaking-change entries are approved as an owner-level default and listed in `openapi/approved-breaking-changes.txt`.
+- **Payroll rule (BR-ONB-001).** A person is paid only once HR has confirmed their joining. `app.joiner_never_joined()` leaves people in onboarding, and withdrawn joiners, out of:
+  - monthly and off-cycle runs, and the input fingerprint (`app.payroll_input_marks`, redefined in 00052);
+  - the payroll people list;
+  - gratuity liability;
+  - tax declarations (list and report);
+  - loss of pay;
+  - the salary structure report;
+  - HR's headcount and movement reports.
+
+  `TestJoinersArePaidOnceJoined` and `TestJoinersOutsidePayrollReports` were written RED first, and each fix was proven by removing it.
+- **Demo data.** The onboarding demo is seeded before payroll. The joined December joiner gets a salary, a bank account and a PAN, and is in the December run, so December is not stale. `TestSeedDemoPayroll` counts the added person, with comments explaining why; no assertion was removed. `SeedBrowser` grants `announcements.manage` to the HR user.
+- **Codex review (read-only).**
+  1. *The Idempotency-Key is not stored.* KL-70, to be fixed by IMP-123.
+  2. *The CTC in the create response was not audited.* Fixed RED first: `auditOffer` records `onboarding.offer_viewed` on the detail read, on create and on PUT, which are the only responses that carry the offer.
+  3. *A branch-scoped HR user could pick a reporting manager outside their scope.* Not changed. The employees module deliberately allows a reporting manager from any branch of the same company (`checkPosition`, `app_change_employee_position`), because approvals go to managers in other branches. Onboarding mirrors that rule and is stricter: the manager must have joined and not left. A test pins the rule (a manager from another company: 422 `/reportingManagerId`). Limiting managers to the HR user's branch would start in the employees module.
+  4. *Items change after joining.* Kept, as decided above.
+
+  It found no cross-tenant CTC read, unsafe definer, trigger-order fault, or missed payroll filter.
+- **Left open.**
+  - A withdrawn joiner's sign-in is left to AUTH-013 (IMP-124).
+  - HR with a branch-limited grant cannot invite or edit a future joiner, because of the existing employee coverage rule. Recorded.
+  - There is no automatic "did not join".

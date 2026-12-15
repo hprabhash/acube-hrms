@@ -308,8 +308,10 @@ func needDeclarationRead(ctx context.Context, tx db.Tx) error {
 	return needAll(ctx, tx, codeSalaryView, codeSalaryManage, codeRunsManage)
 }
 
-// employedIn: joined by the tax year's end and not left before its start.
-const employedIn = `e.joining_date <= make_date($1 + 1, 3, 31) AND (e.exit_date IS NULL OR e.exit_date >= make_date($1, 4, 1))`
+// employedIn: joined by the tax year's end and not left before its start, and HR has confirmed the
+// joining (IMP-121, BR-ONB-001: no one still onboarding and no withdrawn joiner).
+const employedIn = `e.joining_date <= make_date($1 + 1, 3, 31) AND (e.exit_date IS NULL OR e.exit_date >= make_date($1, 4, 1))` +
+	` AND NOT app.joiner_never_joined(e.id)`
 
 func (h *Handlers) ListTaxDeclarations(ctx context.Context, req api.ListTaxDeclarationsRequestObject) (api.ListTaxDeclarationsResponseObject, error) {
 	out := api.TaxDeclarationList{Data: []api.TaxDeclarationListItem{}}

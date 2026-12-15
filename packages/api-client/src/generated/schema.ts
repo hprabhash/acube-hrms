@@ -1339,6 +1339,169 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/onboarding": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Onboarding pipeline
+         * @description The key figures, the joining calendar (the next calendarWeeks weeks), what needs attention (joiners starting within attentionDays with their own items pending, IT items pending within itDueDays of joining, no buddy, a blocker note) and the four-stage board, for the joiners in the caller's branches. Readiness uses the company's thresholds.
+         */
+        readonly get: operations["getOnboardingOverview"];
+        readonly put?: never;
+        /**
+         * Add a new joiner
+         * @description Creates the employee record (status onboarding, the next employee ID, the first position from the joining date) and their onboarding with a copy of the company's checklist (or the suggested one). Names of 1 to 100 characters (422 /firstName, /lastName), a personal email (422 /personalEmail), an active designation, department and branch the caller's grant covers (422 /designationId, /departmentId, /branchId), a reporting manager and an optional buddy who have joined and not left (422 /reportingManagerId, /buddyEmployeeId), a joining date from 30 days ago to a year ahead (422 /joiningDate) and a CTC above zero (422 /ctcOffered).
+         */
+        readonly post: operations["createOnboarding"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/onboarding/{onboardingId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A joiner's onboarding
+         * @description The joiner, their checklist (the items the caller may see), progress, people and history. Reading the offered CTC is audited.
+         */
+        readonly get: operations["getOnboarding"];
+        /**
+         * Change a joiner's buddy, blocker or joining date
+         * @description While not joined or withdrawn (409 not_editable). A buddy who has joined and not left (422 /buddyEmployeeId), a blocker note of at most 200 characters (422 /blockerNote), a joining date from 30 days ago to a year ahead (422 /joiningDate; 409 position_changed if the joiner's position has changed since). If-Match is the onboarding's version.
+         */
+        readonly put: operations["updateOnboarding"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/onboarding/{onboardingId}/advance": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Move a joiner to the next stage
+         * @description Offer accepted, documents, IT setup, joined, one step at a time. Joined needs the joining date to have come (409 not_yet) and sets the employee to the company's joining status (probation by default, BR-ONB-001); 409 not_advanceable once joined or withdrawn.
+         */
+        readonly post: operations["advanceOnboarding"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/onboarding/{onboardingId}/items/{itemKey}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemKey: string;
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Tick, untick or verify a joiner's item
+         * @description done ticks a pending item, undo unticks a done one, verify checks a done item that needs it (409 not_allowed for any other move, or once withdrawn; 403 when the item is not the caller's to change; 422 /action).
+         */
+        readonly post: operations["changeOnboardingItem"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/onboarding/{onboardingId}/remind": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send the joiner a reminder
+         * @description Records a reminder of the pending items (count and time); delivery waits for the notification unit (KL-108). 409 not_editable once joined or withdrawn.
+         */
+        readonly post: operations["remindOnboarding"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/onboarding/{onboardingId}/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw a joiner who will not join
+         * @description From any stage before joined (409 not_withdrawable), with a reason of 1 to 500 characters (422 /reason). The employee record is closed as exited on its joining date. A sign-in the joiner already has is not changed here.
+         */
+        readonly post: operations["withdrawOnboarding"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/onboarding/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Onboarding settings
+         * @description The checklist template, the day-one agenda, the readiness thresholds, the windows and the joining status; the provisional defaults (BR-ONB-001) with their source while the company has saved none (version "0").
+         */
+        readonly get: operations["getOnboardingSettings"];
+        /**
+         * Save onboarding settings
+         * @description Replaces the template (1 to 100 items with distinct keys; 422 /template), the agenda (up to 12 entries; 422 /agenda), the thresholds (at-risk days at most behind days; 422 /thresholds) and the joining status. Joiners already added keep their copy. If-Match is the settings' version ("0" for the defaults).
+         */
+        readonly put: operations["updateOnboardingSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/leave-types": {
         readonly parameters: {
             readonly query?: never;
@@ -1977,6 +2140,48 @@ export type paths = {
         readonly get: operations["countMyUnreadNotifications"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/onboarding": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My onboarding checklist
+         * @description The caller's own checklist as a new joiner, their manager, buddy and HR partner, and the day-one agenda (404 when the caller has no onboarding, or it was withdrawn).
+         */
+        readonly get: operations["getMyOnboarding"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/onboarding/items/{itemKey}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemKey: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Tick or untick one of my items
+         * @description The joiner ticks (done) or unticks (undo) one of their own items; not IT's or HR's (403), not a verified one and not once withdrawn (409 not_allowed); 422 /action for verify or anything else.
+         */
+        readonly post: operations["changeMyOnboardingItem"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5227,10 +5432,10 @@ export type components = {
             readonly data: readonly components["schemas"]["EmployeeSalary"][];
         };
         /**
-         * @description Status changes are not exposed yet; they arrive with the onboarding and exit slices.
+         * @description onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
          * @enum {string}
          */
-        readonly EmployeeStatus: "probation" | "active" | "on_notice" | "exited";
+        readonly EmployeeStatus: "onboarding" | "probation" | "active" | "on_notice" | "exited";
         /** @description Directory fields. No personal data. */
         readonly EmployeeSummary: {
             readonly displayName: string;
@@ -5779,6 +5984,26 @@ export type components = {
             /** @description Whole months since joining, to the company's today. */
             readonly serviceMonths: number;
         };
+        /** @description The joiner's own checklist, their people and the day-one agenda. */
+        readonly MyOnboarding: {
+            readonly agenda: readonly components["schemas"]["OnboardingAgendaEntry"][];
+            readonly branch: components["schemas"]["Ref"];
+            readonly daysToJoining: number;
+            readonly designation: components["schemas"]["Ref"];
+            readonly firstName: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly items: readonly components["schemas"]["OnboardingItem"][];
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly people: {
+                readonly buddy: components["schemas"]["OnboardingContact"] | null;
+                readonly hrPartner: components["schemas"]["OnboardingContact"] | null;
+                readonly manager: components["schemas"]["OnboardingContact"] | null;
+            };
+            readonly progress: components["schemas"]["OnboardingProgress"];
+            readonly stage: components["schemas"]["OnboardingStage"];
+        };
         readonly MyProfile: {
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
             readonly user: components["schemas"]["AccountUser"];
@@ -5834,6 +6059,253 @@ export type components = {
             readonly page: components["schemas"]["PageInfo"];
         };
         readonly NullableRupees: string | null;
+        /** @description A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items; the progress counts every item. */
+        readonly Onboarding: components["schemas"]["OnboardingCard"] & {
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly ctcOffered: components["schemas"]["Rupees"] | null;
+            readonly hasSignIn: boolean;
+            /** @description The HR user who added the joiner. */
+            readonly hrPartner: components["schemas"]["UserRef"] | null;
+            readonly items: readonly components["schemas"]["OnboardingItem"][];
+            /** Format: date-time */
+            readonly joinedAt: string | null;
+            readonly personalEmail: string;
+            readonly reminderCount: number;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly version: components["schemas"]["Version"];
+            /**
+             * Format: date-time
+             * @description When HR asked for the welcome email; delivery waits for the notification unit (KL-108).
+             */
+            readonly welcomeRequestedAt: string | null;
+            /** Format: date-time */
+            readonly withdrawnAt: string | null;
+            readonly withdrawnReason: string | null;
+            readonly workEmail: string | null;
+        };
+        readonly OnboardingAgendaEntry: {
+            readonly detail: string;
+            readonly time: string;
+            readonly title: string;
+        };
+        /** @description Something that may stop a joiner starting on time, derived from the data. */
+        readonly OnboardingAttention: {
+            readonly daysToJoining: number;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly kind: components["schemas"]["OnboardingAttentionKind"];
+            /** @description The blocker note, for blocker. */
+            readonly note: string | null;
+            /** Format: uuid */
+            readonly onboardingId: string;
+            /** @description The items pending, for the two item kinds; 0 otherwise. */
+            readonly pending: number;
+        };
+        /** @enum {string} */
+        readonly OnboardingAttentionKind: "joiner_items_pending" | "it_items_pending" | "no_buddy" | "blocker";
+        /** @description A joiner as the pipeline, the calendar and the board show them. */
+        readonly OnboardingCard: {
+            readonly blockerNote: string | null;
+            readonly branch: components["schemas"]["Ref"];
+            readonly buddy: components["schemas"]["PersonRef"] | null;
+            /** @description Days from the company's today to the joining date; negative once passed. */
+            readonly daysToJoining: number;
+            readonly department: components["schemas"]["Ref"];
+            readonly designation: components["schemas"]["Ref"];
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly joiningDate: string;
+            /** Format: date-time */
+            readonly lastRemindedAt: string | null;
+            readonly manager: components["schemas"]["PersonRef"] | null;
+            readonly progress: components["schemas"]["OnboardingProgress"];
+            readonly readiness: components["schemas"]["OnboardingReadiness"];
+            readonly stage: components["schemas"]["OnboardingStage"];
+        };
+        readonly OnboardingColumn: {
+            readonly count: number;
+            readonly data: readonly components["schemas"]["OnboardingCard"][];
+            readonly stage: components["schemas"]["OnboardingStage"];
+        };
+        readonly OnboardingContact: {
+            readonly designation: string | null;
+            readonly displayName: string;
+        };
+        readonly OnboardingCreate: {
+            /**
+             * Format: uuid
+             * @description An active branch the caller's grant covers.
+             */
+            readonly branchId: string;
+            /** Format: uuid */
+            readonly buddyEmployeeId?: string | null;
+            readonly ctcOffered: components["schemas"]["Rupees"];
+            /**
+             * Format: uuid
+             * @description A position needs a department; the design's form has none (a project addition).
+             */
+            readonly departmentId: string;
+            /** Format: uuid */
+            readonly designationId: string;
+            readonly firstName: string;
+            /**
+             * Format: date
+             * @description From 30 days ago to a year ahead.
+             */
+            readonly joiningDate: string;
+            readonly lastName: string;
+            /** Format: email */
+            readonly personalEmail: string;
+            /**
+             * Format: uuid
+             * @description An employee who has joined and not left.
+             */
+            readonly reportingManagerId: string;
+            /** @description Records the request; delivery waits for the notification unit (KL-108). */
+            readonly sendWelcomeEmail: boolean;
+        };
+        readonly OnboardingGroupProgress: {
+            readonly done: number;
+            readonly group: components["schemas"]["OnboardingItemGroup"];
+            readonly total: number;
+        };
+        readonly OnboardingItem: {
+            /** @description The caller may tick or untick it now. */
+            readonly canMark: boolean;
+            /** @description The caller may verify it now. */
+            readonly canVerify: boolean;
+            readonly detail: string;
+            /** Format: date-time */
+            readonly doneAt: string | null;
+            /** @description Who ticked it (display name). */
+            readonly doneBy: string | null;
+            readonly group: components["schemas"]["OnboardingItemGroup"];
+            readonly key: string;
+            readonly needsVerification: boolean;
+            readonly owner: components["schemas"]["OnboardingItemOwner"];
+            readonly state: components["schemas"]["OnboardingItemState"];
+            readonly title: string;
+            /** Format: date-time */
+            readonly verifiedAt: string | null;
+            readonly verifiedBy: string | null;
+        };
+        /**
+         * @description done ticks a pending item, undo unticks a done one, verify (HR) checks a done item that needs it.
+         * @enum {string}
+         */
+        readonly OnboardingItemAction: "done" | "undo" | "verify";
+        readonly OnboardingItemChange: {
+            readonly action: components["schemas"]["OnboardingItemAction"];
+        };
+        /** @enum {string} */
+        readonly OnboardingItemGroup: "documents" | "payroll" | "day_one";
+        /**
+         * @description Who ticks the item. The joiner's items may be ticked by HR on their behalf; IT's only by IT.
+         * @enum {string}
+         */
+        readonly OnboardingItemOwner: "joiner" | "hr" | "it";
+        /** @enum {string} */
+        readonly OnboardingItemState: "pending" | "done" | "verified";
+        /** @enum {string} */
+        readonly OnboardingJoinedStatus: "probation" | "active";
+        readonly OnboardingOverview: {
+            readonly attention: readonly components["schemas"]["OnboardingAttention"][];
+            /** @description The four stages in order; the joined column holds those who joined in the last 7 days. */
+            readonly board: readonly components["schemas"]["OnboardingColumn"][];
+            /** @description Joiners not yet joined or withdrawn whose joining date is within the calendar window (or has passed), soonest first. */
+            readonly calendar: readonly components["schemas"]["OnboardingCard"][];
+            readonly kpis: {
+                /** @description From adding a joiner to their last item done, over joiners with every item done; null when there are none. */
+                readonly averageDaysToReady: number | null;
+                /** @description Document items pending, over joiners not yet joined. */
+                readonly documentsPending: number;
+                readonly documentsPendingJoiners: number;
+                /** @description Joiners in the calendar window with IT items pending. */
+                readonly itSetupsDue: number;
+                /** @description Joiners not withdrawn whose joining date falls in this month. */
+                readonly joiningThisMonth: number;
+                readonly nextJoiningCount: number;
+                /**
+                 * Format: date
+                 * @description The next joining date from today, of joiners not yet joined.
+                 */
+                readonly nextJoiningDate: string | null;
+            };
+            /**
+             * Format: date
+             * @description The company's business date the figures use.
+             */
+            readonly today: string;
+        };
+        /** @description Items done or verified out of every item, and by group. */
+        readonly OnboardingProgress: {
+            readonly done: number;
+            readonly groups: readonly components["schemas"]["OnboardingGroupProgress"][];
+            readonly percent: number;
+            readonly total: number;
+        };
+        /**
+         * @description at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
+         * @enum {string}
+         */
+        readonly OnboardingReadiness: "on_track" | "behind" | "at_risk" | "joined" | "withdrawn";
+        readonly OnboardingSettings: {
+            readonly agenda: readonly components["schemas"]["OnboardingAgendaEntry"][];
+            /** @description True while the company has saved none and the provisional defaults apply. */
+            readonly isDefault: boolean;
+            readonly joinedStatus: components["schemas"]["OnboardingJoinedStatus"];
+            /** @description Where the values come from. */
+            readonly source: string;
+            readonly template: readonly components["schemas"]["OnboardingTemplateItem"][];
+            readonly thresholds: components["schemas"]["OnboardingThresholds"];
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly OnboardingSettingsInput: {
+            readonly agenda: readonly components["schemas"]["OnboardingAgendaEntry"][];
+            readonly joinedStatus: components["schemas"]["OnboardingJoinedStatus"];
+            readonly template: readonly components["schemas"]["OnboardingTemplateItem"][];
+            readonly thresholds: components["schemas"]["OnboardingThresholds"];
+        };
+        /**
+         * @description HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
+         * @enum {string}
+         */
+        readonly OnboardingStage: "offer_accepted" | "documents" | "it_setup" | "joined" | "withdrawn";
+        readonly OnboardingTemplateItem: {
+            readonly detail: string;
+            readonly group: components["schemas"]["OnboardingItemGroup"];
+            readonly key: string;
+            readonly needsVerification: boolean;
+            readonly owner: components["schemas"]["OnboardingItemOwner"];
+            readonly title: string;
+        };
+        readonly OnboardingThresholds: {
+            readonly atRiskDays: number;
+            readonly atRiskPercent: number;
+            /** @description Joiners starting this soon with their own items pending need attention. */
+            readonly attentionDays: number;
+            /** @description At least atRiskDays. */
+            readonly behindDays: number;
+            readonly behindPercent: number;
+            readonly calendarWeeks: number;
+            /** @description IT items pending this close to joining need attention. */
+            readonly itDueDays: number;
+        };
+        readonly OnboardingUpdate: {
+            readonly blockerNote: string | null;
+            /** Format: uuid */
+            readonly buddyEmployeeId: string | null;
+            /** Format: date */
+            readonly joiningDate: string;
+        };
+        readonly OnboardingWithdraw: {
+            readonly reason: string;
+        };
         /** @description A background job started by an API call (ADR-009), visible only to the user who started it. */
         readonly Operation: {
             /** Format: date-time */
@@ -11664,6 +12136,1187 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getOnboardingOverview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The pipeline. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "today": "2026-12-15",
+                     *       "kpis": {
+                     *         "joiningThisMonth": 1,
+                     *         "nextJoiningDate": "2026-12-21",
+                     *         "nextJoiningCount": 1,
+                     *         "documentsPending": 2,
+                     *         "documentsPendingJoiners": 1,
+                     *         "itSetupsDue": 1,
+                     *         "averageDaysToReady": null
+                     *       },
+                     *       "calendar": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f201",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-00000000f101",
+                     *             "employeeCode": "ATS-000113",
+                     *             "displayName": "Rahul Menon"
+                     *           },
+                     *           "designation": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a4",
+                     *             "name": "Engineer"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "department": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a3",
+                     *             "name": "Engineering"
+                     *           },
+                     *           "joiningDate": "2026-12-21",
+                     *           "daysToJoining": 6,
+                     *           "stage": "documents",
+                     *           "readiness": "at_risk",
+                     *           "progress": {
+                     *             "done": 5,
+                     *             "total": 13,
+                     *             "percent": 38,
+                     *             "groups": [
+                     *               {
+                     *                 "group": "documents",
+                     *                 "done": 2,
+                     *                 "total": 4
+                     *               },
+                     *               {
+                     *                 "group": "payroll",
+                     *                 "done": 2,
+                     *                 "total": 7
+                     *               },
+                     *               {
+                     *                 "group": "day_one",
+                     *                 "done": 1,
+                     *                 "total": 2
+                     *               }
+                     *             ]
+                     *           },
+                     *           "manager": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "buddy": null,
+                     *           "blockerNote": "Release letter pending",
+                     *           "lastRemindedAt": null
+                     *         }
+                     *       ],
+                     *       "attention": [
+                     *         {
+                     *           "kind": "joiner_items_pending",
+                     *           "onboardingId": "00000000-0000-7000-8000-00000000f201",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-00000000f101",
+                     *             "employeeCode": "ATS-000113",
+                     *             "displayName": "Rahul Menon"
+                     *           },
+                     *           "joiningDate": "2026-12-21",
+                     *           "daysToJoining": 6,
+                     *           "pending": 8,
+                     *           "note": null
+                     *         }
+                     *       ],
+                     *       "board": [
+                     *         {
+                     *           "stage": "offer_accepted",
+                     *           "count": 0,
+                     *           "data": []
+                     *         },
+                     *         {
+                     *           "stage": "documents",
+                     *           "count": 1,
+                     *           "data": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000f201",
+                     *               "employee": {
+                     *                 "id": "00000000-0000-7000-8000-00000000f101",
+                     *                 "employeeCode": "ATS-000113",
+                     *                 "displayName": "Rahul Menon"
+                     *               },
+                     *               "designation": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a4",
+                     *                 "name": "Engineer"
+                     *               },
+                     *               "branch": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a2",
+                     *                 "name": "Head office A"
+                     *               },
+                     *               "department": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a3",
+                     *                 "name": "Engineering"
+                     *               },
+                     *               "joiningDate": "2026-12-21",
+                     *               "daysToJoining": 6,
+                     *               "stage": "documents",
+                     *               "readiness": "at_risk",
+                     *               "progress": {
+                     *                 "done": 5,
+                     *                 "total": 13,
+                     *                 "percent": 38,
+                     *                 "groups": [
+                     *                   {
+                     *                     "group": "documents",
+                     *                     "done": 2,
+                     *                     "total": 4
+                     *                   },
+                     *                   {
+                     *                     "group": "payroll",
+                     *                     "done": 2,
+                     *                     "total": 7
+                     *                   },
+                     *                   {
+                     *                     "group": "day_one",
+                     *                     "done": 1,
+                     *                     "total": 2
+                     *                   }
+                     *                 ]
+                     *               },
+                     *               "manager": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a5",
+                     *                 "employeeCode": "ATS-000001",
+                     *                 "displayName": "Asha A"
+                     *               },
+                     *               "buddy": null,
+                     *               "blockerNote": "Release letter pending",
+                     *               "lastRemindedAt": null
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "stage": "it_setup",
+                     *           "count": 0,
+                     *           "data": []
+                     *         },
+                     *         {
+                     *           "stage": "joined",
+                     *           "count": 0,
+                     *           "data": []
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnboardingOverview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "firstName": "Rahul",
+                 *       "lastName": "Menon",
+                 *       "personalEmail": "rahul.menon@tenant-a.example",
+                 *       "designationId": "00000000-0000-7000-8000-0000000000a4",
+                 *       "departmentId": "00000000-0000-7000-8000-0000000000a3",
+                 *       "branchId": "00000000-0000-7000-8000-0000000000a2",
+                 *       "reportingManagerId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "buddyEmployeeId": null,
+                 *       "joiningDate": "2026-12-21",
+                 *       "ctcOffered": "600000.00",
+                 *       "sendWelcomeEmail": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnboardingCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f101",
+                     *         "employeeCode": "ATS-000113",
+                     *         "displayName": "Rahul Menon"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "joiningDate": "2026-12-21",
+                     *       "daysToJoining": 6,
+                     *       "stage": "offer_accepted",
+                     *       "readiness": "at_risk",
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "buddy": null,
+                     *       "blockerNote": "Release letter pending",
+                     *       "lastRemindedAt": null,
+                     *       "personalEmail": "rahul.menon@tenant-a.example",
+                     *       "workEmail": null,
+                     *       "hasSignIn": false,
+                     *       "ctcOffered": "600000.00",
+                     *       "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+                     *       "reminderCount": 0,
+                     *       "joinedAt": null,
+                     *       "withdrawnAt": null,
+                     *       "withdrawnReason": null,
+                     *       "hrPartner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": true
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-12-10T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The onboarding. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f101",
+                     *         "employeeCode": "ATS-000113",
+                     *         "displayName": "Rahul Menon"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "joiningDate": "2026-12-21",
+                     *       "daysToJoining": 6,
+                     *       "stage": "documents",
+                     *       "readiness": "at_risk",
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "buddy": null,
+                     *       "blockerNote": "Release letter pending",
+                     *       "lastRemindedAt": null,
+                     *       "personalEmail": "rahul.menon@tenant-a.example",
+                     *       "workEmail": null,
+                     *       "hasSignIn": false,
+                     *       "ctcOffered": "600000.00",
+                     *       "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+                     *       "reminderCount": 0,
+                     *       "joinedAt": null,
+                     *       "withdrawnAt": null,
+                     *       "withdrawnReason": null,
+                     *       "hrPartner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": true
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-12-10T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "buddyEmployeeId": "00000000-0000-7000-8000-0000000000a5",
+                 *       "blockerNote": null,
+                 *       "joiningDate": "2026-12-28"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnboardingUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description The onboarding after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f101",
+                     *         "employeeCode": "ATS-000113",
+                     *         "displayName": "Rahul Menon"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "joiningDate": "2026-12-28",
+                     *       "daysToJoining": 13,
+                     *       "stage": "documents",
+                     *       "readiness": "at_risk",
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "buddy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "blockerNote": null,
+                     *       "lastRemindedAt": null,
+                     *       "personalEmail": "rahul.menon@tenant-a.example",
+                     *       "workEmail": null,
+                     *       "hasSignIn": false,
+                     *       "ctcOffered": "600000.00",
+                     *       "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+                     *       "reminderCount": 0,
+                     *       "joinedAt": null,
+                     *       "withdrawnAt": null,
+                     *       "withdrawnReason": null,
+                     *       "hrPartner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": true
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-12-10T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly advanceOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Moved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f101",
+                     *         "employeeCode": "ATS-000113",
+                     *         "displayName": "Rahul Menon"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "joiningDate": "2026-12-21",
+                     *       "daysToJoining": 6,
+                     *       "stage": "it_setup",
+                     *       "readiness": "at_risk",
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "buddy": null,
+                     *       "blockerNote": "Release letter pending",
+                     *       "lastRemindedAt": null,
+                     *       "personalEmail": "rahul.menon@tenant-a.example",
+                     *       "workEmail": null,
+                     *       "hasSignIn": false,
+                     *       "ctcOffered": "600000.00",
+                     *       "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+                     *       "reminderCount": 0,
+                     *       "joinedAt": null,
+                     *       "withdrawnAt": null,
+                     *       "withdrawnReason": null,
+                     *       "hrPartner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": true
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-12-10T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly changeOnboardingItem: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemKey: string;
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "action": "verify"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnboardingItemChange"];
+            };
+        };
+        readonly responses: {
+            /** @description The item after the change. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "key": "age",
+                     *       "group": "documents",
+                     *       "title": "Proof of age",
+                     *       "detail": "Birth certificate, school leaving certificate or passport",
+                     *       "owner": "joiner",
+                     *       "needsVerification": true,
+                     *       "state": "verified",
+                     *       "doneAt": "2026-12-14T05:00:00Z",
+                     *       "doneBy": "Rahul Menon",
+                     *       "verifiedAt": "2026-12-15T05:00:00Z",
+                     *       "verifiedBy": "Asha A",
+                     *       "canMark": false,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnboardingItem"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly remindOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Recorded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f101",
+                     *         "employeeCode": "ATS-000113",
+                     *         "displayName": "Rahul Menon"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "joiningDate": "2026-12-21",
+                     *       "daysToJoining": 6,
+                     *       "stage": "documents",
+                     *       "readiness": "at_risk",
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "buddy": null,
+                     *       "blockerNote": "Release letter pending",
+                     *       "lastRemindedAt": "2026-12-15T05:00:00Z",
+                     *       "personalEmail": "rahul.menon@tenant-a.example",
+                     *       "workEmail": null,
+                     *       "hasSignIn": false,
+                     *       "ctcOffered": "600000.00",
+                     *       "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+                     *       "reminderCount": 1,
+                     *       "joinedAt": null,
+                     *       "withdrawnAt": null,
+                     *       "withdrawnReason": null,
+                     *       "hrPartner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": true
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-12-10T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly onboardingId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Accepted another offer"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnboardingWithdraw"];
+            };
+        };
+        readonly responses: {
+            /** @description Withdrawn. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f101",
+                     *         "employeeCode": "ATS-000113",
+                     *         "displayName": "Rahul Menon"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "joiningDate": "2026-12-21",
+                     *       "daysToJoining": 6,
+                     *       "stage": "withdrawn",
+                     *       "readiness": "withdrawn",
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "buddy": null,
+                     *       "blockerNote": "Release letter pending",
+                     *       "lastRemindedAt": null,
+                     *       "personalEmail": "rahul.menon@tenant-a.example",
+                     *       "workEmail": null,
+                     *       "hasSignIn": false,
+                     *       "ctcOffered": "600000.00",
+                     *       "welcomeRequestedAt": "2026-12-10T05:00:00Z",
+                     *       "reminderCount": 0,
+                     *       "joinedAt": null,
+                     *       "withdrawnAt": "2026-12-15T05:00:00Z",
+                     *       "withdrawnReason": "Accepted another offer",
+                     *       "hrPartner": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": true
+                     *         }
+                     *       ],
+                     *       "createdAt": "2026-12-10T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Onboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getOnboardingSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "template": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true
+                     *         }
+                     *       ],
+                     *       "agenda": [
+                     *         {
+                     *           "time": "09:30",
+                     *           "title": "Reception",
+                     *           "detail": "Bring your original ID"
+                     *         },
+                     *         {
+                     *           "time": "10:00",
+                     *           "title": "HR induction",
+                     *           "detail": "Policies, handbook, payroll and benefits"
+                     *         }
+                     *       ],
+                     *       "thresholds": {
+                     *         "atRiskDays": 7,
+                     *         "atRiskPercent": 80,
+                     *         "behindDays": 14,
+                     *         "behindPercent": 50,
+                     *         "attentionDays": 7,
+                     *         "itDueDays": 5,
+                     *         "calendarWeeks": 6
+                     *       },
+                     *       "joinedStatus": "probation",
+                     *       "isDefault": true,
+                     *       "source": "Provisional default (BR-ONB-001; design Onboarding.dc.html, 2026-12-12)",
+                     *       "version": "\"0\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnboardingSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateOnboardingSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "template": [
+                 *         {
+                 *           "key": "age",
+                 *           "group": "documents",
+                 *           "title": "Proof of age",
+                 *           "detail": "Birth certificate, school leaving certificate or passport",
+                 *           "owner": "joiner",
+                 *           "needsVerification": true
+                 *         }
+                 *       ],
+                 *       "agenda": [
+                 *         {
+                 *           "time": "09:30",
+                 *           "title": "Reception",
+                 *           "detail": "Bring your original ID"
+                 *         },
+                 *         {
+                 *           "time": "10:00",
+                 *           "title": "HR induction",
+                 *           "detail": "Policies, handbook, payroll and benefits"
+                 *         }
+                 *       ],
+                 *       "thresholds": {
+                 *         "atRiskDays": 7,
+                 *         "atRiskPercent": 80,
+                 *         "behindDays": 14,
+                 *         "behindPercent": 50,
+                 *         "attentionDays": 7,
+                 *         "itDueDays": 5,
+                 *         "calendarWeeks": 6
+                 *       },
+                 *       "joinedStatus": "probation"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnboardingSettingsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "template": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true
+                     *         }
+                     *       ],
+                     *       "agenda": [
+                     *         {
+                     *           "time": "09:30",
+                     *           "title": "Reception",
+                     *           "detail": "Bring your original ID"
+                     *         },
+                     *         {
+                     *           "time": "10:00",
+                     *           "title": "HR induction",
+                     *           "detail": "Policies, handbook, payroll and benefits"
+                     *         }
+                     *       ],
+                     *       "thresholds": {
+                     *         "atRiskDays": 7,
+                     *         "atRiskPercent": 80,
+                     *         "behindDays": 14,
+                     *         "behindPercent": 50,
+                     *         "attentionDays": 7,
+                     *         "itDueDays": 5,
+                     *         "calendarWeeks": 6
+                     *       },
+                     *       "joinedStatus": "probation",
+                     *       "isDefault": false,
+                     *       "source": "Company setting",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnboardingSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listLeaveTypes: {
         readonly parameters: {
             readonly query?: never;
@@ -13572,6 +15225,166 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyOnboarding: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's onboarding. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f201",
+                     *       "firstName": "Rahul",
+                     *       "joiningDate": "2026-12-21",
+                     *       "daysToJoining": 6,
+                     *       "stage": "documents",
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "progress": {
+                     *         "done": 5,
+                     *         "total": 13,
+                     *         "percent": 38,
+                     *         "groups": [
+                     *           {
+                     *             "group": "documents",
+                     *             "done": 2,
+                     *             "total": 4
+                     *           },
+                     *           {
+                     *             "group": "payroll",
+                     *             "done": 2,
+                     *             "total": 7
+                     *           },
+                     *           {
+                     *             "group": "day_one",
+                     *             "done": 1,
+                     *             "total": 2
+                     *           }
+                     *         ]
+                     *       },
+                     *       "items": [
+                     *         {
+                     *           "key": "age",
+                     *           "group": "documents",
+                     *           "title": "Proof of age",
+                     *           "detail": "Birth certificate, school leaving certificate or passport",
+                     *           "owner": "joiner",
+                     *           "needsVerification": true,
+                     *           "state": "done",
+                     *           "doneAt": "2026-12-14T05:00:00Z",
+                     *           "doneBy": "Rahul Menon",
+                     *           "verifiedAt": null,
+                     *           "verifiedBy": null,
+                     *           "canMark": true,
+                     *           "canVerify": false
+                     *         }
+                     *       ],
+                     *       "people": {
+                     *         "manager": {
+                     *           "displayName": "Asha A",
+                     *           "designation": "Engineer"
+                     *         },
+                     *         "buddy": null,
+                     *         "hrPartner": {
+                     *           "displayName": "Asha A",
+                     *           "designation": "Engineer"
+                     *         }
+                     *       },
+                     *       "agenda": [
+                     *         {
+                     *           "time": "09:30",
+                     *           "title": "Reception",
+                     *           "detail": "Bring your original ID"
+                     *         },
+                     *         {
+                     *           "time": "10:00",
+                     *           "title": "HR induction",
+                     *           "detail": "Policies, handbook, payroll and benefits"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyOnboarding"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly changeMyOnboardingItem: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly itemKey: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "action": "done"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["OnboardingItemChange"];
+            };
+        };
+        readonly responses: {
+            /** @description The item after the change. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "key": "age",
+                     *       "group": "documents",
+                     *       "title": "Proof of age",
+                     *       "detail": "Birth certificate, school leaving certificate or passport",
+                     *       "owner": "joiner",
+                     *       "needsVerification": true,
+                     *       "state": "done",
+                     *       "doneAt": "2026-12-14T05:00:00Z",
+                     *       "doneBy": "Rahul Menon",
+                     *       "verifiedAt": null,
+                     *       "verifiedBy": null,
+                     *       "canMark": true,
+                     *       "canVerify": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["OnboardingItem"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

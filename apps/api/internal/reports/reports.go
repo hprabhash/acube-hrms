@@ -65,6 +65,7 @@ func people(branch, department *openapi_types.UUID, args *[]any) string {
 	                        WHERE p.employee_id = e.id AND p.effective_from <= $1
 	                        ORDER BY p.effective_from DESC LIMIT 1) pos ON true
 	   WHERE app.bound_user_covers_employee('reports.view', e.id)
+	     AND NOT app.joiner_never_joined(e.id) -- IMP-121: a joiner counts once HR confirms the joining
 	     AND app.bound_user_covers_branch('reports.view', pos.branch_id)`
 	if branch != nil {
 		*args = append(*args, uuid.UUID(*branch))

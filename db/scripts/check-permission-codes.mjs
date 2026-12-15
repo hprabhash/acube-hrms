@@ -45,6 +45,9 @@ const designSensitive = new Set([
   // admin's approval.
   "payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage",
   "payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve",
+  // Onboarding (IMP-121, BR-ONB-001 provisional): onboarding.manage creates employee records and
+  // reads the offered CTC, so granting HR it needs a second admin's approval, as salary codes do.
+  "onboarding.manage",
 ]);
 
 const failures = [];

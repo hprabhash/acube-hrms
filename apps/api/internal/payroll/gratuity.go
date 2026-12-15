@@ -53,6 +53,7 @@ func (h *Handlers) GetPayrollGratuityLiability(ctx context.Context, req api.GetP
 			LEFT JOIN employee_salary_lines l ON l.tenant_id = e.tenant_id AND l.salary_id = s.id
 			LEFT JOIN salary_components c ON c.tenant_id = l.tenant_id AND c.id = l.component_id AND c.kind = 'earning'
 			WHERE e.joining_date <= $1 AND (e.exit_date IS NULL OR e.exit_date >= $1)
+			  AND NOT app.joiner_never_joined(e.id) -- IMP-121, BR-ONB-001: only people who joined
 			GROUP BY e.id, e.employee_code, e.preferred_name, e.first_name, e.last_name, e.joining_date
 			ORDER BY e.employee_code`, on)
 		if err != nil {

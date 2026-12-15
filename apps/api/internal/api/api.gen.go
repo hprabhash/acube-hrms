@@ -632,10 +632,11 @@ func (e EmployeePanStatus) Valid() bool {
 
 // Defines values for EmployeeStatus.
 const (
-	EmployeeStatusActive    EmployeeStatus = "active"
-	EmployeeStatusExited    EmployeeStatus = "exited"
-	EmployeeStatusOnNotice  EmployeeStatus = "on_notice"
-	EmployeeStatusProbation EmployeeStatus = "probation"
+	EmployeeStatusActive     EmployeeStatus = "active"
+	EmployeeStatusExited     EmployeeStatus = "exited"
+	EmployeeStatusOnNotice   EmployeeStatus = "on_notice"
+	EmployeeStatusOnboarding EmployeeStatus = "onboarding"
+	EmployeeStatusProbation  EmployeeStatus = "probation"
 )
 
 // Valid indicates whether the value is a known member of the EmployeeStatus enum.
@@ -646,6 +647,8 @@ func (e EmployeeStatus) Valid() bool {
 	case EmployeeStatusExited:
 		return true
 	case EmployeeStatusOnNotice:
+		return true
+	case EmployeeStatusOnboarding:
 		return true
 	case EmployeeStatusProbation:
 		return true
@@ -930,6 +933,186 @@ func (e LwfState) Valid() bool {
 	case LwfStateTN:
 		return true
 	case LwfStateTS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingAttentionKind.
+const (
+	Blocker            OnboardingAttentionKind = "blocker"
+	ItItemsPending     OnboardingAttentionKind = "it_items_pending"
+	JoinerItemsPending OnboardingAttentionKind = "joiner_items_pending"
+	NoBuddy            OnboardingAttentionKind = "no_buddy"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingAttentionKind enum.
+func (e OnboardingAttentionKind) Valid() bool {
+	switch e {
+	case Blocker:
+		return true
+	case ItItemsPending:
+		return true
+	case JoinerItemsPending:
+		return true
+	case NoBuddy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingItemAction.
+const (
+	OnboardingItemActionDone   OnboardingItemAction = "done"
+	OnboardingItemActionUndo   OnboardingItemAction = "undo"
+	OnboardingItemActionVerify OnboardingItemAction = "verify"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingItemAction enum.
+func (e OnboardingItemAction) Valid() bool {
+	switch e {
+	case OnboardingItemActionDone:
+		return true
+	case OnboardingItemActionUndo:
+		return true
+	case OnboardingItemActionVerify:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingItemGroup.
+const (
+	OnboardingItemGroupDayOne    OnboardingItemGroup = "day_one"
+	OnboardingItemGroupDocuments OnboardingItemGroup = "documents"
+	OnboardingItemGroupPayroll   OnboardingItemGroup = "payroll"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingItemGroup enum.
+func (e OnboardingItemGroup) Valid() bool {
+	switch e {
+	case OnboardingItemGroupDayOne:
+		return true
+	case OnboardingItemGroupDocuments:
+		return true
+	case OnboardingItemGroupPayroll:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingItemOwner.
+const (
+	OnboardingItemOwnerHr     OnboardingItemOwner = "hr"
+	OnboardingItemOwnerIt     OnboardingItemOwner = "it"
+	OnboardingItemOwnerJoiner OnboardingItemOwner = "joiner"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingItemOwner enum.
+func (e OnboardingItemOwner) Valid() bool {
+	switch e {
+	case OnboardingItemOwnerHr:
+		return true
+	case OnboardingItemOwnerIt:
+		return true
+	case OnboardingItemOwnerJoiner:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingItemState.
+const (
+	OnboardingItemStateDone     OnboardingItemState = "done"
+	OnboardingItemStatePending  OnboardingItemState = "pending"
+	OnboardingItemStateVerified OnboardingItemState = "verified"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingItemState enum.
+func (e OnboardingItemState) Valid() bool {
+	switch e {
+	case OnboardingItemStateDone:
+		return true
+	case OnboardingItemStatePending:
+		return true
+	case OnboardingItemStateVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingJoinedStatus.
+const (
+	OnboardingJoinedStatusActive    OnboardingJoinedStatus = "active"
+	OnboardingJoinedStatusProbation OnboardingJoinedStatus = "probation"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingJoinedStatus enum.
+func (e OnboardingJoinedStatus) Valid() bool {
+	switch e {
+	case OnboardingJoinedStatusActive:
+		return true
+	case OnboardingJoinedStatusProbation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingReadiness.
+const (
+	OnboardingReadinessAtRisk    OnboardingReadiness = "at_risk"
+	OnboardingReadinessBehind    OnboardingReadiness = "behind"
+	OnboardingReadinessJoined    OnboardingReadiness = "joined"
+	OnboardingReadinessOnTrack   OnboardingReadiness = "on_track"
+	OnboardingReadinessWithdrawn OnboardingReadiness = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingReadiness enum.
+func (e OnboardingReadiness) Valid() bool {
+	switch e {
+	case OnboardingReadinessAtRisk:
+		return true
+	case OnboardingReadinessBehind:
+		return true
+	case OnboardingReadinessJoined:
+		return true
+	case OnboardingReadinessOnTrack:
+		return true
+	case OnboardingReadinessWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OnboardingStage.
+const (
+	OnboardingStageDocuments     OnboardingStage = "documents"
+	OnboardingStageItSetup       OnboardingStage = "it_setup"
+	OnboardingStageJoined        OnboardingStage = "joined"
+	OnboardingStageOfferAccepted OnboardingStage = "offer_accepted"
+	OnboardingStageWithdrawn     OnboardingStage = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the OnboardingStage enum.
+func (e OnboardingStage) Valid() bool {
+	switch e {
+	case OnboardingStageDocuments:
+		return true
+	case OnboardingStageItSetup:
+		return true
+	case OnboardingStageJoined:
+		return true
+	case OnboardingStageOfferAccepted:
+		return true
+	case OnboardingStageWithdrawn:
 		return true
 	default:
 		return false
@@ -3036,7 +3219,7 @@ type Employee struct {
 	Position      *PositionSummary   `json:"position"`
 	PreferredName *string            `json:"preferredName"`
 
-	// Status Status changes are not exposed yet; they arrive with the onboarding and exit slices.
+	// Status onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 	Status    EmployeeStatus       `json:"status"`
 	WorkEmail *openapi_types.Email `json:"workEmail"`
 }
@@ -3173,7 +3356,7 @@ type EmployeeSalaryList struct {
 	Data []EmployeeSalary `json:"data"`
 }
 
-// EmployeeStatus Status changes are not exposed yet; they arrive with the onboarding and exit slices.
+// EmployeeStatus onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 type EmployeeStatus string
 
 // EmployeeSummary Directory fields. No personal data.
@@ -3190,7 +3373,7 @@ type EmployeeSummary struct {
 	Position      *PositionSummary `json:"position"`
 	PreferredName *string          `json:"preferredName"`
 
-	// Status Status changes are not exposed yet; they arrive with the onboarding and exit slices.
+	// Status onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the company's joining status (probation by default) or, if withdrawn, to exited. Other status changes arrive with the exit slice.
 	Status    EmployeeStatus       `json:"status"`
 	WorkEmail *openapi_types.Email `json:"workEmail"`
 }
@@ -3887,6 +4070,33 @@ type MyLoans struct {
 	ServiceMonths int `json:"serviceMonths"`
 }
 
+// MyOnboarding The joiner's own checklist, their people and the day-one agenda.
+type MyOnboarding struct {
+	Agenda []OnboardingAgendaEntry `json:"agenda"`
+
+	// Branch A reference to another record, with a display label.
+	Branch        Ref `json:"branch"`
+	DaysToJoining int `json:"daysToJoining"`
+
+	// Designation A reference to another record, with a display label.
+	Designation Ref                `json:"designation"`
+	FirstName   string             `json:"firstName"`
+	Id          openapi_types.UUID `json:"id"`
+	Items       []OnboardingItem   `json:"items"`
+	JoiningDate openapi_types.Date `json:"joiningDate"`
+	People      struct {
+		Buddy     *OnboardingContact `json:"buddy"`
+		HrPartner *OnboardingContact `json:"hrPartner"`
+		Manager   *OnboardingContact `json:"manager"`
+	} `json:"people"`
+
+	// Progress Items done or verified out of every item, and by group.
+	Progress OnboardingProgress `json:"progress"`
+
+	// Stage HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
+	Stage OnboardingStage `json:"stage"`
+}
+
 // MyProfile defines model for MyProfile.
 type MyProfile struct {
 	Employee *EmployeeSummary `json:"employee"`
@@ -3956,6 +4166,326 @@ type NotificationPage struct {
 
 // NullableRupees defines model for NullableRupees.
 type NullableRupees = string
+
+// Onboarding A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items; the progress counts every item.
+type Onboarding struct {
+	BlockerNote *string `json:"blockerNote"`
+
+	// Branch A reference to another record, with a display label.
+	Branch     Ref        `json:"branch"`
+	Buddy      *PersonRef `json:"buddy"`
+	CreatedAt  time.Time  `json:"createdAt"`
+	CtcOffered *Rupees    `json:"ctcOffered"`
+
+	// DaysToJoining Days from the company's today to the joining date; negative once passed.
+	DaysToJoining int `json:"daysToJoining"`
+
+	// Department A reference to another record, with a display label.
+	Department Ref `json:"department"`
+
+	// Designation A reference to another record, with a display label.
+	Designation Ref `json:"designation"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee  PersonRef `json:"employee"`
+	HasSignIn bool      `json:"hasSignIn"`
+
+	// HrPartner The HR user who added the joiner.
+	HrPartner      *UserRef           `json:"hrPartner"`
+	Id             openapi_types.UUID `json:"id"`
+	Items          []OnboardingItem   `json:"items"`
+	JoinedAt       *time.Time         `json:"joinedAt"`
+	JoiningDate    openapi_types.Date `json:"joiningDate"`
+	LastRemindedAt *time.Time         `json:"lastRemindedAt"`
+	Manager        *PersonRef         `json:"manager"`
+	PersonalEmail  string             `json:"personalEmail"`
+
+	// Progress Items done or verified out of every item, and by group.
+	Progress OnboardingProgress `json:"progress"`
+
+	// Readiness at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
+	Readiness     OnboardingReadiness `json:"readiness"`
+	ReminderCount int                 `json:"reminderCount"`
+
+	// Stage HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
+	Stage     OnboardingStage `json:"stage"`
+	UpdatedAt time.Time       `json:"updatedAt"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
+
+	// WelcomeRequestedAt When HR asked for the welcome email; delivery waits for the notification unit (KL-108).
+	WelcomeRequestedAt *time.Time `json:"welcomeRequestedAt"`
+	WithdrawnAt        *time.Time `json:"withdrawnAt"`
+	WithdrawnReason    *string    `json:"withdrawnReason"`
+	WorkEmail          *string    `json:"workEmail"`
+}
+
+// OnboardingAgendaEntry defines model for OnboardingAgendaEntry.
+type OnboardingAgendaEntry struct {
+	Detail string `json:"detail"`
+	Time   string `json:"time"`
+	Title  string `json:"title"`
+}
+
+// OnboardingAttention Something that may stop a joiner starting on time, derived from the data.
+type OnboardingAttention struct {
+	DaysToJoining int `json:"daysToJoining"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee    PersonRef               `json:"employee"`
+	JoiningDate openapi_types.Date      `json:"joiningDate"`
+	Kind        OnboardingAttentionKind `json:"kind"`
+
+	// Note The blocker note, for blocker.
+	Note         *string            `json:"note"`
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+
+	// Pending The items pending, for the two item kinds; 0 otherwise.
+	Pending int `json:"pending"`
+}
+
+// OnboardingAttentionKind defines model for OnboardingAttentionKind.
+type OnboardingAttentionKind string
+
+// OnboardingCard A joiner as the pipeline, the calendar and the board show them.
+type OnboardingCard struct {
+	BlockerNote *string `json:"blockerNote"`
+
+	// Branch A reference to another record, with a display label.
+	Branch Ref        `json:"branch"`
+	Buddy  *PersonRef `json:"buddy"`
+
+	// DaysToJoining Days from the company's today to the joining date; negative once passed.
+	DaysToJoining int `json:"daysToJoining"`
+
+	// Department A reference to another record, with a display label.
+	Department Ref `json:"department"`
+
+	// Designation A reference to another record, with a display label.
+	Designation Ref `json:"designation"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee       PersonRef          `json:"employee"`
+	Id             openapi_types.UUID `json:"id"`
+	JoiningDate    openapi_types.Date `json:"joiningDate"`
+	LastRemindedAt *time.Time         `json:"lastRemindedAt"`
+	Manager        *PersonRef         `json:"manager"`
+
+	// Progress Items done or verified out of every item, and by group.
+	Progress OnboardingProgress `json:"progress"`
+
+	// Readiness at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
+	Readiness OnboardingReadiness `json:"readiness"`
+
+	// Stage HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
+	Stage OnboardingStage `json:"stage"`
+}
+
+// OnboardingColumn defines model for OnboardingColumn.
+type OnboardingColumn struct {
+	Count int              `json:"count"`
+	Data  []OnboardingCard `json:"data"`
+
+	// Stage HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
+	Stage OnboardingStage `json:"stage"`
+}
+
+// OnboardingContact defines model for OnboardingContact.
+type OnboardingContact struct {
+	Designation *string `json:"designation"`
+	DisplayName string  `json:"displayName"`
+}
+
+// OnboardingCreate defines model for OnboardingCreate.
+type OnboardingCreate struct {
+	// BranchId An active branch the caller's grant covers.
+	BranchId        openapi_types.UUID  `json:"branchId"`
+	BuddyEmployeeId *openapi_types.UUID `json:"buddyEmployeeId"`
+
+	// CtcOffered Indian rupees as a decimal string, like "40000.00".
+	CtcOffered Rupees `json:"ctcOffered"`
+
+	// DepartmentId A position needs a department; the design's form has none (a project addition).
+	DepartmentId  openapi_types.UUID `json:"departmentId"`
+	DesignationId openapi_types.UUID `json:"designationId"`
+	FirstName     string             `json:"firstName"`
+
+	// JoiningDate From 30 days ago to a year ahead.
+	JoiningDate   openapi_types.Date  `json:"joiningDate"`
+	LastName      string              `json:"lastName"`
+	PersonalEmail openapi_types.Email `json:"personalEmail"`
+
+	// ReportingManagerId An employee who has joined and not left.
+	ReportingManagerId openapi_types.UUID `json:"reportingManagerId"`
+
+	// SendWelcomeEmail Records the request; delivery waits for the notification unit (KL-108).
+	SendWelcomeEmail bool `json:"sendWelcomeEmail"`
+}
+
+// OnboardingGroupProgress defines model for OnboardingGroupProgress.
+type OnboardingGroupProgress struct {
+	Done  int                 `json:"done"`
+	Group OnboardingItemGroup `json:"group"`
+	Total int                 `json:"total"`
+}
+
+// OnboardingItem defines model for OnboardingItem.
+type OnboardingItem struct {
+	// CanMark The caller may tick or untick it now.
+	CanMark bool `json:"canMark"`
+
+	// CanVerify The caller may verify it now.
+	CanVerify bool       `json:"canVerify"`
+	Detail    string     `json:"detail"`
+	DoneAt    *time.Time `json:"doneAt"`
+
+	// DoneBy Who ticked it (display name).
+	DoneBy            *string             `json:"doneBy"`
+	Group             OnboardingItemGroup `json:"group"`
+	Key               string              `json:"key"`
+	NeedsVerification bool                `json:"needsVerification"`
+
+	// Owner Who ticks the item. The joiner's items may be ticked by HR on their behalf; IT's only by IT.
+	Owner      OnboardingItemOwner `json:"owner"`
+	State      OnboardingItemState `json:"state"`
+	Title      string              `json:"title"`
+	VerifiedAt *time.Time          `json:"verifiedAt"`
+	VerifiedBy *string             `json:"verifiedBy"`
+}
+
+// OnboardingItemAction done ticks a pending item, undo unticks a done one, verify (HR) checks a done item that needs it.
+type OnboardingItemAction string
+
+// OnboardingItemChange defines model for OnboardingItemChange.
+type OnboardingItemChange struct {
+	// Action done ticks a pending item, undo unticks a done one, verify (HR) checks a done item that needs it.
+	Action OnboardingItemAction `json:"action"`
+}
+
+// OnboardingItemGroup defines model for OnboardingItemGroup.
+type OnboardingItemGroup string
+
+// OnboardingItemOwner Who ticks the item. The joiner's items may be ticked by HR on their behalf; IT's only by IT.
+type OnboardingItemOwner string
+
+// OnboardingItemState defines model for OnboardingItemState.
+type OnboardingItemState string
+
+// OnboardingJoinedStatus defines model for OnboardingJoinedStatus.
+type OnboardingJoinedStatus string
+
+// OnboardingOverview defines model for OnboardingOverview.
+type OnboardingOverview struct {
+	Attention []OnboardingAttention `json:"attention"`
+
+	// Board The four stages in order; the joined column holds those who joined in the last 7 days.
+	Board []OnboardingColumn `json:"board"`
+
+	// Calendar Joiners not yet joined or withdrawn whose joining date is within the calendar window (or has passed), soonest first.
+	Calendar []OnboardingCard `json:"calendar"`
+	Kpis     struct {
+		// AverageDaysToReady From adding a joiner to their last item done, over joiners with every item done; null when there are none.
+		AverageDaysToReady *int `json:"averageDaysToReady"`
+
+		// DocumentsPending Document items pending, over joiners not yet joined.
+		DocumentsPending        int `json:"documentsPending"`
+		DocumentsPendingJoiners int `json:"documentsPendingJoiners"`
+
+		// ItSetupsDue Joiners in the calendar window with IT items pending.
+		ItSetupsDue int `json:"itSetupsDue"`
+
+		// JoiningThisMonth Joiners not withdrawn whose joining date falls in this month.
+		JoiningThisMonth int `json:"joiningThisMonth"`
+		NextJoiningCount int `json:"nextJoiningCount"`
+
+		// NextJoiningDate The next joining date from today, of joiners not yet joined.
+		NextJoiningDate *openapi_types.Date `json:"nextJoiningDate"`
+	} `json:"kpis"`
+
+	// Today The company's business date the figures use.
+	Today openapi_types.Date `json:"today"`
+}
+
+// OnboardingProgress Items done or verified out of every item, and by group.
+type OnboardingProgress struct {
+	Done    int                       `json:"done"`
+	Groups  []OnboardingGroupProgress `json:"groups"`
+	Percent int                       `json:"percent"`
+	Total   int                       `json:"total"`
+}
+
+// OnboardingReadiness at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
+type OnboardingReadiness string
+
+// OnboardingSettings defines model for OnboardingSettings.
+type OnboardingSettings struct {
+	Agenda []OnboardingAgendaEntry `json:"agenda"`
+
+	// IsDefault True while the company has saved none and the provisional defaults apply.
+	IsDefault    bool                   `json:"isDefault"`
+	JoinedStatus OnboardingJoinedStatus `json:"joinedStatus"`
+
+	// Source Where the values come from.
+	Source     string                   `json:"source"`
+	Template   []OnboardingTemplateItem `json:"template"`
+	Thresholds OnboardingThresholds     `json:"thresholds"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
+}
+
+// OnboardingSettingsInput defines model for OnboardingSettingsInput.
+type OnboardingSettingsInput struct {
+	Agenda       []OnboardingAgendaEntry  `json:"agenda"`
+	JoinedStatus OnboardingJoinedStatus   `json:"joinedStatus"`
+	Template     []OnboardingTemplateItem `json:"template"`
+	Thresholds   OnboardingThresholds     `json:"thresholds"`
+}
+
+// OnboardingStage HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
+type OnboardingStage string
+
+// OnboardingTemplateItem defines model for OnboardingTemplateItem.
+type OnboardingTemplateItem struct {
+	Detail            string              `json:"detail"`
+	Group             OnboardingItemGroup `json:"group"`
+	Key               string              `json:"key"`
+	NeedsVerification bool                `json:"needsVerification"`
+
+	// Owner Who ticks the item. The joiner's items may be ticked by HR on their behalf; IT's only by IT.
+	Owner OnboardingItemOwner `json:"owner"`
+	Title string              `json:"title"`
+}
+
+// OnboardingThresholds defines model for OnboardingThresholds.
+type OnboardingThresholds struct {
+	AtRiskDays    int `json:"atRiskDays"`
+	AtRiskPercent int `json:"atRiskPercent"`
+
+	// AttentionDays Joiners starting this soon with their own items pending need attention.
+	AttentionDays int `json:"attentionDays"`
+
+	// BehindDays At least atRiskDays.
+	BehindDays    int `json:"behindDays"`
+	BehindPercent int `json:"behindPercent"`
+	CalendarWeeks int `json:"calendarWeeks"`
+
+	// ItDueDays IT items pending this close to joining need attention.
+	ItDueDays int `json:"itDueDays"`
+}
+
+// OnboardingUpdate defines model for OnboardingUpdate.
+type OnboardingUpdate struct {
+	BlockerNote     *string             `json:"blockerNote"`
+	BuddyEmployeeId *openapi_types.UUID `json:"buddyEmployeeId"`
+	JoiningDate     openapi_types.Date  `json:"joiningDate"`
+}
+
+// OnboardingWithdraw defines model for OnboardingWithdraw.
+type OnboardingWithdraw struct {
+	Reason string `json:"reason"`
+}
 
 // Operation A background job started by an API call (ADR-009), visible only to the user who started it.
 type Operation struct {
@@ -6303,6 +6833,24 @@ type UpdateAnnouncementParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// CreateOnboardingParams defines parameters for CreateOnboarding.
+type CreateOnboardingParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// UpdateOnboardingSettingsParams defines parameters for UpdateOnboardingSettings.
+type UpdateOnboardingSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
+// UpdateOnboardingParams defines parameters for UpdateOnboarding.
+type UpdateOnboardingParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // CreateLeaveTypeParams defines parameters for CreateLeaveType.
 type CreateLeaveTypeParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
@@ -6905,6 +7453,21 @@ type CreateAnnouncementJSONRequestBody = AnnouncementInput
 // UpdateAnnouncementJSONRequestBody defines body for UpdateAnnouncement for application/json ContentType.
 type UpdateAnnouncementJSONRequestBody = AnnouncementInput
 
+// CreateOnboardingJSONRequestBody defines body for CreateOnboarding for application/json ContentType.
+type CreateOnboardingJSONRequestBody = OnboardingCreate
+
+// UpdateOnboardingSettingsJSONRequestBody defines body for UpdateOnboardingSettings for application/json ContentType.
+type UpdateOnboardingSettingsJSONRequestBody = OnboardingSettingsInput
+
+// UpdateOnboardingJSONRequestBody defines body for UpdateOnboarding for application/json ContentType.
+type UpdateOnboardingJSONRequestBody = OnboardingUpdate
+
+// ChangeOnboardingItemJSONRequestBody defines body for ChangeOnboardingItem for application/json ContentType.
+type ChangeOnboardingItemJSONRequestBody = OnboardingItemChange
+
+// WithdrawOnboardingJSONRequestBody defines body for WithdrawOnboarding for application/json ContentType.
+type WithdrawOnboardingJSONRequestBody = OnboardingWithdraw
+
 // CreateLeaveTypeJSONRequestBody defines body for CreateLeaveType for application/json ContentType.
 type CreateLeaveTypeJSONRequestBody = LeaveTypeCreate
 
@@ -6931,6 +7494,9 @@ type RequestMyLoanJSONRequestBody = LoanRequest
 
 // UpdateMyNotificationPreferencesJSONRequestBody defines body for UpdateMyNotificationPreferences for application/json ContentType.
 type UpdateMyNotificationPreferencesJSONRequestBody = PreferenceUpdate
+
+// ChangeMyOnboardingItemJSONRequestBody defines body for ChangeMyOnboardingItem for application/json ContentType.
+type ChangeMyOnboardingItemJSONRequestBody = OnboardingItemChange
 
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = ChangePasswordRequest
@@ -7389,6 +7955,36 @@ type ServerInterface interface {
 	// UnpinAnnouncement Unpin an announcement
 	// (POST /hr/announcements/{announcementId}/unpin)
 	UnpinAnnouncement(w http.ResponseWriter, r *http.Request, announcementId openapi_types.UUID)
+	// GetOnboardingOverview Onboarding pipeline
+	// (GET /hr/onboarding)
+	GetOnboardingOverview(w http.ResponseWriter, r *http.Request)
+	// CreateOnboarding Add a new joiner
+	// (POST /hr/onboarding)
+	CreateOnboarding(w http.ResponseWriter, r *http.Request, params CreateOnboardingParams)
+	// GetOnboardingSettings Onboarding settings
+	// (GET /hr/onboarding/settings)
+	GetOnboardingSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateOnboardingSettings Save onboarding settings
+	// (PUT /hr/onboarding/settings)
+	UpdateOnboardingSettings(w http.ResponseWriter, r *http.Request, params UpdateOnboardingSettingsParams)
+	// GetOnboarding A joiner's onboarding
+	// (GET /hr/onboarding/{onboardingId})
+	GetOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID)
+	// UpdateOnboarding Change a joiner's buddy, blocker or joining date
+	// (PUT /hr/onboarding/{onboardingId})
+	UpdateOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID, params UpdateOnboardingParams)
+	// AdvanceOnboarding Move a joiner to the next stage
+	// (POST /hr/onboarding/{onboardingId}/advance)
+	AdvanceOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID)
+	// ChangeOnboardingItem Tick, untick or verify a joiner's item
+	// (POST /hr/onboarding/{onboardingId}/items/{itemKey})
+	ChangeOnboardingItem(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID, itemKey string)
+	// RemindOnboarding Send the joiner a reminder
+	// (POST /hr/onboarding/{onboardingId}/remind)
+	RemindOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID)
+	// WithdrawOnboarding Withdraw a joiner who will not join
+	// (POST /hr/onboarding/{onboardingId}/withdraw)
+	WithdrawOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID)
 	// ListLeaveTypes Leave types
 	// (GET /leave-types)
 	ListLeaveTypes(w http.ResponseWriter, r *http.Request)
@@ -7500,6 +8096,12 @@ type ServerInterface interface {
 	// MarkMyNotificationRead Mark a notification read
 	// (POST /me/notifications/{notificationId}/read)
 	MarkMyNotificationRead(w http.ResponseWriter, r *http.Request, notificationId openapi_types.UUID)
+	// GetMyOnboarding My onboarding checklist
+	// (GET /me/onboarding)
+	GetMyOnboarding(w http.ResponseWriter, r *http.Request)
+	// ChangeMyOnboardingItem Tick or untick one of my items
+	// (POST /me/onboarding/items/{itemKey})
+	ChangeMyOnboardingItem(w http.ResponseWriter, r *http.Request, itemKey string)
 	// ChangeMyPassword Change my password
 	// (PUT /me/password)
 	ChangeMyPassword(w http.ResponseWriter, r *http.Request)
@@ -8345,6 +8947,66 @@ func (_ Unimplemented) UnpinAnnouncement(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetOnboardingOverview Onboarding pipeline
+// (GET /hr/onboarding)
+func (_ Unimplemented) GetOnboardingOverview(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOnboarding Add a new joiner
+// (POST /hr/onboarding)
+func (_ Unimplemented) CreateOnboarding(w http.ResponseWriter, r *http.Request, params CreateOnboardingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOnboardingSettings Onboarding settings
+// (GET /hr/onboarding/settings)
+func (_ Unimplemented) GetOnboardingSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOnboardingSettings Save onboarding settings
+// (PUT /hr/onboarding/settings)
+func (_ Unimplemented) UpdateOnboardingSettings(w http.ResponseWriter, r *http.Request, params UpdateOnboardingSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOnboarding A joiner's onboarding
+// (GET /hr/onboarding/{onboardingId})
+func (_ Unimplemented) GetOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOnboarding Change a joiner's buddy, blocker or joining date
+// (PUT /hr/onboarding/{onboardingId})
+func (_ Unimplemented) UpdateOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID, params UpdateOnboardingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AdvanceOnboarding Move a joiner to the next stage
+// (POST /hr/onboarding/{onboardingId}/advance)
+func (_ Unimplemented) AdvanceOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangeOnboardingItem Tick, untick or verify a joiner's item
+// (POST /hr/onboarding/{onboardingId}/items/{itemKey})
+func (_ Unimplemented) ChangeOnboardingItem(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID, itemKey string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RemindOnboarding Send the joiner a reminder
+// (POST /hr/onboarding/{onboardingId}/remind)
+func (_ Unimplemented) RemindOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// WithdrawOnboarding Withdraw a joiner who will not join
+// (POST /hr/onboarding/{onboardingId}/withdraw)
+func (_ Unimplemented) WithdrawOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListLeaveTypes Leave types
 // (GET /leave-types)
 func (_ Unimplemented) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
@@ -8564,6 +9226,18 @@ func (_ Unimplemented) CountMyUnreadNotifications(w http.ResponseWriter, r *http
 // MarkMyNotificationRead Mark a notification read
 // (POST /me/notifications/{notificationId}/read)
 func (_ Unimplemented) MarkMyNotificationRead(w http.ResponseWriter, r *http.Request, notificationId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetMyOnboarding My onboarding checklist
+// (GET /me/onboarding)
+func (_ Unimplemented) GetMyOnboarding(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ChangeMyOnboardingItem Tick or untick one of my items
+// (POST /me/onboarding/items/{itemKey})
+func (_ Unimplemented) ChangeMyOnboardingItem(w http.ResponseWriter, r *http.Request, itemKey string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12176,6 +12850,313 @@ func (siw *ServerInterfaceWrapper) UnpinAnnouncement(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// GetOnboardingOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetOnboardingOverview(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOnboardingOverview(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) CreateOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateOnboardingParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOnboarding(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOnboardingSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetOnboardingSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOnboardingSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOnboardingSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOnboardingSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateOnboardingSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOnboardingSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) GetOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onboardingId" -------------
+	var onboardingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onboardingId", chi.URLParam(r, "onboardingId"), &onboardingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onboardingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOnboarding(w, r, onboardingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onboardingId" -------------
+	var onboardingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onboardingId", chi.URLParam(r, "onboardingId"), &onboardingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onboardingId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateOnboardingParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOnboarding(w, r, onboardingId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AdvanceOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) AdvanceOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onboardingId" -------------
+	var onboardingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onboardingId", chi.URLParam(r, "onboardingId"), &onboardingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onboardingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AdvanceOnboarding(w, r, onboardingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeOnboardingItem operation middleware
+func (siw *ServerInterfaceWrapper) ChangeOnboardingItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onboardingId" -------------
+	var onboardingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onboardingId", chi.URLParam(r, "onboardingId"), &onboardingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onboardingId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "itemKey" -------------
+	var itemKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemKey", chi.URLParam(r, "itemKey"), &itemKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeOnboardingItem(w, r, onboardingId, itemKey)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemindOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) RemindOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onboardingId" -------------
+	var onboardingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onboardingId", chi.URLParam(r, "onboardingId"), &onboardingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onboardingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemindOnboarding(w, r, onboardingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "onboardingId" -------------
+	var onboardingId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "onboardingId", chi.URLParam(r, "onboardingId"), &onboardingId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "onboardingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawOnboarding(w, r, onboardingId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLeaveTypes operation middleware
 func (siw *ServerInterfaceWrapper) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
 
@@ -13477,6 +14458,46 @@ func (siw *ServerInterfaceWrapper) MarkMyNotificationRead(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MarkMyNotificationRead(w, r, notificationId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetMyOnboarding operation middleware
+func (siw *ServerInterfaceWrapper) GetMyOnboarding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyOnboarding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeMyOnboardingItem operation middleware
+func (siw *ServerInterfaceWrapper) ChangeMyOnboardingItem(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "itemKey" -------------
+	var itemKey string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "itemKey", chi.URLParam(r, "itemKey"), &itemKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "itemKey", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeMyOnboardingItem(w, r, itemKey)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18044,6 +19065,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/hr/announcements/{announcementId}/restore", wrapper.RestoreAnnouncement)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/onboarding", wrapper.GetOnboardingOverview)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/onboarding", wrapper.CreateOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/onboarding/settings", wrapper.GetOnboardingSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/hr/onboarding/settings", wrapper.UpdateOnboardingSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/hr/onboarding/{onboardingId}", wrapper.GetOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/hr/onboarding/{onboardingId}", wrapper.UpdateOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/onboarding/{onboardingId}/advance", wrapper.AdvanceOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/onboarding/{onboardingId}/withdraw", wrapper.WithdrawOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/onboarding/{onboardingId}/remind", wrapper.RemindOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/hr/onboarding/{onboardingId}/items/{itemKey}", wrapper.ChangeOnboardingItem)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/onboarding", wrapper.GetMyOnboarding)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/onboarding/items/{itemKey}", wrapper.ChangeMyOnboardingItem)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/loans", wrapper.ListPayrollLoans)
@@ -34519,6 +35576,2241 @@ func (response UnpinAnnouncementdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type GetOnboardingOverviewRequestObject struct {
+}
+
+type GetOnboardingOverviewResponseObject interface {
+	VisitGetOnboardingOverviewResponse(w http.ResponseWriter) error
+}
+
+type GetOnboardingOverview200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetOnboardingOverview200JSONResponse struct {
+	Body    OnboardingOverview
+	Headers GetOnboardingOverview200ResponseHeaders
+}
+
+func (response GetOnboardingOverview200JSONResponse) VisitGetOnboardingOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingOverview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboardingOverview401ApplicationProblemPlusJSONResponse) VisitGetOnboardingOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingOverview403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboardingOverview403ApplicationProblemPlusJSONResponse) VisitGetOnboardingOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingOverview429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboardingOverview429ApplicationProblemPlusJSONResponse) VisitGetOnboardingOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingOverviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetOnboardingOverviewdefaultApplicationProblemPlusJSONResponse) VisitGetOnboardingOverviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOnboardingRequestObject struct {
+	Params CreateOnboardingParams
+	Body   *CreateOnboardingJSONRequestBody
+}
+
+type CreateOnboardingResponseObject interface {
+	VisitCreateOnboardingResponse(w http.ResponseWriter) error
+}
+
+type CreateOnboarding201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type CreateOnboarding201JSONResponse struct {
+	Body    Onboarding
+	Headers CreateOnboarding201ResponseHeaders
+}
+
+func (response CreateOnboarding201JSONResponse) VisitCreateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOnboarding401ApplicationProblemPlusJSONResponse) VisitCreateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOnboarding403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOnboarding403ApplicationProblemPlusJSONResponse) VisitCreateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOnboarding422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOnboarding422ApplicationProblemPlusJSONResponse) VisitCreateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOnboarding429ApplicationProblemPlusJSONResponse) VisitCreateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CreateOnboardingdefaultApplicationProblemPlusJSONResponse) VisitCreateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingSettingsRequestObject struct {
+}
+
+type GetOnboardingSettingsResponseObject interface {
+	VisitGetOnboardingSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetOnboardingSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetOnboardingSettings200JSONResponse struct {
+	Body    OnboardingSettings
+	Headers GetOnboardingSettings200ResponseHeaders
+}
+
+func (response GetOnboardingSettings200JSONResponse) VisitGetOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboardingSettings401ApplicationProblemPlusJSONResponse) VisitGetOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboardingSettings403ApplicationProblemPlusJSONResponse) VisitGetOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboardingSettings429ApplicationProblemPlusJSONResponse) VisitGetOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetOnboardingSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettingsRequestObject struct {
+	Params UpdateOnboardingSettingsParams
+	Body   *UpdateOnboardingSettingsJSONRequestBody
+}
+
+type UpdateOnboardingSettingsResponseObject interface {
+	VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateOnboardingSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateOnboardingSettings200JSONResponse struct {
+	Body    OnboardingSettings
+	Headers UpdateOnboardingSettings200ResponseHeaders
+}
+
+func (response UpdateOnboardingSettings200JSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboardingSettings401ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboardingSettings403ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboardingSettings412ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboardingSettings422ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboardingSettings428ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboardingSettings429ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateOnboardingSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateOnboardingSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingRequestObject struct {
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+}
+
+type GetOnboardingResponseObject interface {
+	VisitGetOnboardingResponse(w http.ResponseWriter) error
+}
+
+type GetOnboarding200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetOnboarding200JSONResponse struct {
+	Body    Onboarding
+	Headers GetOnboarding200ResponseHeaders
+}
+
+func (response GetOnboarding200JSONResponse) VisitGetOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboarding401ApplicationProblemPlusJSONResponse) VisitGetOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboarding403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboarding403ApplicationProblemPlusJSONResponse) VisitGetOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboarding404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboarding404ApplicationProblemPlusJSONResponse) VisitGetOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetOnboarding429ApplicationProblemPlusJSONResponse) VisitGetOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetOnboardingdefaultApplicationProblemPlusJSONResponse) VisitGetOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingRequestObject struct {
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+	Params       UpdateOnboardingParams
+	Body         *UpdateOnboardingJSONRequestBody
+}
+
+type UpdateOnboardingResponseObject interface {
+	VisitUpdateOnboardingResponse(w http.ResponseWriter) error
+}
+
+type UpdateOnboarding200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateOnboarding200JSONResponse struct {
+	Body    Onboarding
+	Headers UpdateOnboarding200ResponseHeaders
+}
+
+func (response UpdateOnboarding200JSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding401ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding403ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding404ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding409ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding412ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding422ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding428ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOnboarding429ApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateOnboardingdefaultApplicationProblemPlusJSONResponse) VisitUpdateOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboardingRequestObject struct {
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+}
+
+type AdvanceOnboardingResponseObject interface {
+	VisitAdvanceOnboardingResponse(w http.ResponseWriter) error
+}
+
+type AdvanceOnboarding200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type AdvanceOnboarding200JSONResponse struct {
+	Body    Onboarding
+	Headers AdvanceOnboarding200ResponseHeaders
+}
+
+func (response AdvanceOnboarding200JSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceOnboarding401ApplicationProblemPlusJSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboarding403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceOnboarding403ApplicationProblemPlusJSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboarding404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceOnboarding404ApplicationProblemPlusJSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboarding409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceOnboarding409ApplicationProblemPlusJSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AdvanceOnboarding429ApplicationProblemPlusJSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AdvanceOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AdvanceOnboardingdefaultApplicationProblemPlusJSONResponse) VisitAdvanceOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItemRequestObject struct {
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+	ItemKey      string             `json:"itemKey"`
+	Body         *ChangeOnboardingItemJSONRequestBody
+}
+
+type ChangeOnboardingItemResponseObject interface {
+	VisitChangeOnboardingItemResponse(w http.ResponseWriter) error
+}
+
+type ChangeOnboardingItem200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ChangeOnboardingItem200JSONResponse struct {
+	Body    OnboardingItem
+	Headers ChangeOnboardingItem200ResponseHeaders
+}
+
+func (response ChangeOnboardingItem200JSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeOnboardingItem401ApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeOnboardingItem403ApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeOnboardingItem404ApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeOnboardingItem409ApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItem422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeOnboardingItem422ApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItem429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeOnboardingItem429ApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeOnboardingItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ChangeOnboardingItemdefaultApplicationProblemPlusJSONResponse) VisitChangeOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboardingRequestObject struct {
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+}
+
+type RemindOnboardingResponseObject interface {
+	VisitRemindOnboardingResponse(w http.ResponseWriter) error
+}
+
+type RemindOnboarding200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RemindOnboarding200JSONResponse struct {
+	Body    Onboarding
+	Headers RemindOnboarding200ResponseHeaders
+}
+
+func (response RemindOnboarding200JSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RemindOnboarding401ApplicationProblemPlusJSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboarding403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RemindOnboarding403ApplicationProblemPlusJSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboarding404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RemindOnboarding404ApplicationProblemPlusJSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboarding409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RemindOnboarding409ApplicationProblemPlusJSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RemindOnboarding429ApplicationProblemPlusJSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemindOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RemindOnboardingdefaultApplicationProblemPlusJSONResponse) VisitRemindOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboardingRequestObject struct {
+	OnboardingId openapi_types.UUID `json:"onboardingId"`
+	Body         *WithdrawOnboardingJSONRequestBody
+}
+
+type WithdrawOnboardingResponseObject interface {
+	VisitWithdrawOnboardingResponse(w http.ResponseWriter) error
+}
+
+type WithdrawOnboarding200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type WithdrawOnboarding200JSONResponse struct {
+	Body    Onboarding
+	Headers WithdrawOnboarding200ResponseHeaders
+}
+
+func (response WithdrawOnboarding200JSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawOnboarding401ApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboarding403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawOnboarding403ApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboarding404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawOnboarding404ApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboarding409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawOnboarding409ApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboarding422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawOnboarding422ApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response WithdrawOnboarding429ApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response WithdrawOnboardingdefaultApplicationProblemPlusJSONResponse) VisitWithdrawOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListLeaveTypesRequestObject struct {
 }
 
@@ -41314,6 +44606,415 @@ type MarkMyNotificationReaddefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response MarkMyNotificationReaddefaultApplicationProblemPlusJSONResponse) VisitMarkMyNotificationReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOnboardingRequestObject struct {
+}
+
+type GetMyOnboardingResponseObject interface {
+	VisitGetMyOnboardingResponse(w http.ResponseWriter) error
+}
+
+type GetMyOnboarding200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetMyOnboarding200JSONResponse struct {
+	Body    MyOnboarding
+	Headers GetMyOnboarding200ResponseHeaders
+}
+
+func (response GetMyOnboarding200JSONResponse) VisitGetMyOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOnboarding401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyOnboarding401ApplicationProblemPlusJSONResponse) VisitGetMyOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOnboarding404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyOnboarding404ApplicationProblemPlusJSONResponse) VisitGetMyOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOnboarding429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMyOnboarding429ApplicationProblemPlusJSONResponse) VisitGetMyOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyOnboardingdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetMyOnboardingdefaultApplicationProblemPlusJSONResponse) VisitGetMyOnboardingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItemRequestObject struct {
+	ItemKey string `json:"itemKey"`
+	Body    *ChangeMyOnboardingItemJSONRequestBody
+}
+
+type ChangeMyOnboardingItemResponseObject interface {
+	VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error
+}
+
+type ChangeMyOnboardingItem200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ChangeMyOnboardingItem200JSONResponse struct {
+	Body    OnboardingItem
+	Headers ChangeMyOnboardingItem200ResponseHeaders
+}
+
+func (response ChangeMyOnboardingItem200JSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItem401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeMyOnboardingItem401ApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItem403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeMyOnboardingItem403ApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItem404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeMyOnboardingItem404ApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItem409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeMyOnboardingItem409ApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItem422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeMyOnboardingItem422ApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItem429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ChangeMyOnboardingItem429ApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeMyOnboardingItemdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ChangeMyOnboardingItemdefaultApplicationProblemPlusJSONResponse) VisitChangeMyOnboardingItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -66827,6 +70528,36 @@ type StrictServerInterface interface {
 	// UnpinAnnouncement Unpin an announcement
 	// (POST /hr/announcements/{announcementId}/unpin)
 	UnpinAnnouncement(ctx context.Context, request UnpinAnnouncementRequestObject) (UnpinAnnouncementResponseObject, error)
+	// GetOnboardingOverview Onboarding pipeline
+	// (GET /hr/onboarding)
+	GetOnboardingOverview(ctx context.Context, request GetOnboardingOverviewRequestObject) (GetOnboardingOverviewResponseObject, error)
+	// CreateOnboarding Add a new joiner
+	// (POST /hr/onboarding)
+	CreateOnboarding(ctx context.Context, request CreateOnboardingRequestObject) (CreateOnboardingResponseObject, error)
+	// GetOnboardingSettings Onboarding settings
+	// (GET /hr/onboarding/settings)
+	GetOnboardingSettings(ctx context.Context, request GetOnboardingSettingsRequestObject) (GetOnboardingSettingsResponseObject, error)
+	// UpdateOnboardingSettings Save onboarding settings
+	// (PUT /hr/onboarding/settings)
+	UpdateOnboardingSettings(ctx context.Context, request UpdateOnboardingSettingsRequestObject) (UpdateOnboardingSettingsResponseObject, error)
+	// GetOnboarding A joiner's onboarding
+	// (GET /hr/onboarding/{onboardingId})
+	GetOnboarding(ctx context.Context, request GetOnboardingRequestObject) (GetOnboardingResponseObject, error)
+	// UpdateOnboarding Change a joiner's buddy, blocker or joining date
+	// (PUT /hr/onboarding/{onboardingId})
+	UpdateOnboarding(ctx context.Context, request UpdateOnboardingRequestObject) (UpdateOnboardingResponseObject, error)
+	// AdvanceOnboarding Move a joiner to the next stage
+	// (POST /hr/onboarding/{onboardingId}/advance)
+	AdvanceOnboarding(ctx context.Context, request AdvanceOnboardingRequestObject) (AdvanceOnboardingResponseObject, error)
+	// ChangeOnboardingItem Tick, untick or verify a joiner's item
+	// (POST /hr/onboarding/{onboardingId}/items/{itemKey})
+	ChangeOnboardingItem(ctx context.Context, request ChangeOnboardingItemRequestObject) (ChangeOnboardingItemResponseObject, error)
+	// RemindOnboarding Send the joiner a reminder
+	// (POST /hr/onboarding/{onboardingId}/remind)
+	RemindOnboarding(ctx context.Context, request RemindOnboardingRequestObject) (RemindOnboardingResponseObject, error)
+	// WithdrawOnboarding Withdraw a joiner who will not join
+	// (POST /hr/onboarding/{onboardingId}/withdraw)
+	WithdrawOnboarding(ctx context.Context, request WithdrawOnboardingRequestObject) (WithdrawOnboardingResponseObject, error)
 	// ListLeaveTypes Leave types
 	// (GET /leave-types)
 	ListLeaveTypes(ctx context.Context, request ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error)
@@ -66938,6 +70669,12 @@ type StrictServerInterface interface {
 	// MarkMyNotificationRead Mark a notification read
 	// (POST /me/notifications/{notificationId}/read)
 	MarkMyNotificationRead(ctx context.Context, request MarkMyNotificationReadRequestObject) (MarkMyNotificationReadResponseObject, error)
+	// GetMyOnboarding My onboarding checklist
+	// (GET /me/onboarding)
+	GetMyOnboarding(ctx context.Context, request GetMyOnboardingRequestObject) (GetMyOnboardingResponseObject, error)
+	// ChangeMyOnboardingItem Tick or untick one of my items
+	// (POST /me/onboarding/items/{itemKey})
+	ChangeMyOnboardingItem(ctx context.Context, request ChangeMyOnboardingItemRequestObject) (ChangeMyOnboardingItemResponseObject, error)
 	// ChangeMyPassword Change my password
 	// (PUT /me/password)
 	ChangeMyPassword(ctx context.Context, request ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error)
@@ -69608,6 +73345,299 @@ func (sh *strictHandler) UnpinAnnouncement(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// GetOnboardingOverview operation middleware
+func (sh *strictHandler) GetOnboardingOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetOnboardingOverviewRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOnboardingOverview(ctx, request.(GetOnboardingOverviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOnboardingOverview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOnboardingOverviewResponseObject); ok {
+		if err := validResponse.VisitGetOnboardingOverviewResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOnboarding operation middleware
+func (sh *strictHandler) CreateOnboarding(w http.ResponseWriter, r *http.Request, params CreateOnboardingParams) {
+	var request CreateOnboardingRequestObject
+
+	request.Params = params
+
+	var body CreateOnboardingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateOnboarding(ctx, request.(CreateOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOnboardingResponseObject); ok {
+		if err := validResponse.VisitCreateOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOnboardingSettings operation middleware
+func (sh *strictHandler) GetOnboardingSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetOnboardingSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOnboardingSettings(ctx, request.(GetOnboardingSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOnboardingSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOnboardingSettingsResponseObject); ok {
+		if err := validResponse.VisitGetOnboardingSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateOnboardingSettings operation middleware
+func (sh *strictHandler) UpdateOnboardingSettings(w http.ResponseWriter, r *http.Request, params UpdateOnboardingSettingsParams) {
+	var request UpdateOnboardingSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateOnboardingSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateOnboardingSettings(ctx, request.(UpdateOnboardingSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateOnboardingSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateOnboardingSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateOnboardingSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOnboarding operation middleware
+func (sh *strictHandler) GetOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	var request GetOnboardingRequestObject
+
+	request.OnboardingId = onboardingId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOnboarding(ctx, request.(GetOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOnboardingResponseObject); ok {
+		if err := validResponse.VisitGetOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateOnboarding operation middleware
+func (sh *strictHandler) UpdateOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID, params UpdateOnboardingParams) {
+	var request UpdateOnboardingRequestObject
+
+	request.OnboardingId = onboardingId
+	request.Params = params
+
+	var body UpdateOnboardingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateOnboarding(ctx, request.(UpdateOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateOnboardingResponseObject); ok {
+		if err := validResponse.VisitUpdateOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AdvanceOnboarding operation middleware
+func (sh *strictHandler) AdvanceOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	var request AdvanceOnboardingRequestObject
+
+	request.OnboardingId = onboardingId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AdvanceOnboarding(ctx, request.(AdvanceOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AdvanceOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AdvanceOnboardingResponseObject); ok {
+		if err := validResponse.VisitAdvanceOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeOnboardingItem operation middleware
+func (sh *strictHandler) ChangeOnboardingItem(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID, itemKey string) {
+	var request ChangeOnboardingItemRequestObject
+
+	request.OnboardingId = onboardingId
+	request.ItemKey = itemKey
+
+	var body ChangeOnboardingItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeOnboardingItem(ctx, request.(ChangeOnboardingItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeOnboardingItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeOnboardingItemResponseObject); ok {
+		if err := validResponse.VisitChangeOnboardingItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemindOnboarding operation middleware
+func (sh *strictHandler) RemindOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	var request RemindOnboardingRequestObject
+
+	request.OnboardingId = onboardingId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemindOnboarding(ctx, request.(RemindOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemindOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemindOnboardingResponseObject); ok {
+		if err := validResponse.VisitRemindOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawOnboarding operation middleware
+func (sh *strictHandler) WithdrawOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID) {
+	var request WithdrawOnboardingRequestObject
+
+	request.OnboardingId = onboardingId
+
+	var body WithdrawOnboardingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.WithdrawOnboarding(ctx, request.(WithdrawOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawOnboardingResponseObject); ok {
+		if err := validResponse.VisitWithdrawOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListLeaveTypes operation middleware
 func (sh *strictHandler) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
 	var request ListLeaveTypesRequestObject
@@ -70607,6 +74637,63 @@ func (sh *strictHandler) MarkMyNotificationRead(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MarkMyNotificationReadResponseObject); ok {
 		if err := validResponse.VisitMarkMyNotificationReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetMyOnboarding operation middleware
+func (sh *strictHandler) GetMyOnboarding(w http.ResponseWriter, r *http.Request) {
+	var request GetMyOnboardingRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetMyOnboarding(ctx, request.(GetMyOnboardingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyOnboarding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyOnboardingResponseObject); ok {
+		if err := validResponse.VisitGetMyOnboardingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeMyOnboardingItem operation middleware
+func (sh *strictHandler) ChangeMyOnboardingItem(w http.ResponseWriter, r *http.Request, itemKey string) {
+	var request ChangeMyOnboardingItemRequestObject
+
+	request.ItemKey = itemKey
+
+	var body ChangeMyOnboardingItemJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangeMyOnboardingItem(ctx, request.(ChangeMyOnboardingItemRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeMyOnboardingItem")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeMyOnboardingItemResponseObject); ok {
+		if err := validResponse.VisitChangeMyOnboardingItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

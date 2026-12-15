@@ -316,6 +316,46 @@ func (Unserved) UnpinAnnouncement(context.Context, UnpinAnnouncementRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetOnboardingOverview(context.Context, GetOnboardingOverviewRequestObject) (GetOnboardingOverviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateOnboarding(context.Context, CreateOnboardingRequestObject) (CreateOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetOnboardingSettings(context.Context, GetOnboardingSettingsRequestObject) (GetOnboardingSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateOnboardingSettings(context.Context, UpdateOnboardingSettingsRequestObject) (UpdateOnboardingSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetOnboarding(context.Context, GetOnboardingRequestObject) (GetOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateOnboarding(context.Context, UpdateOnboardingRequestObject) (UpdateOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AdvanceOnboarding(context.Context, AdvanceOnboardingRequestObject) (AdvanceOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeOnboardingItem(context.Context, ChangeOnboardingItemRequestObject) (ChangeOnboardingItemResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RemindOnboarding(context.Context, RemindOnboardingRequestObject) (RemindOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) WithdrawOnboarding(context.Context, WithdrawOnboardingRequestObject) (WithdrawOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListLeaveTypes(context.Context, ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -461,6 +501,14 @@ func (Unserved) CountMyUnreadNotifications(context.Context, CountMyUnreadNotific
 }
 
 func (Unserved) MarkMyNotificationRead(context.Context, MarkMyNotificationReadRequestObject) (MarkMyNotificationReadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyOnboarding(context.Context, GetMyOnboardingRequestObject) (GetMyOnboardingResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeMyOnboardingItem(context.Context, ChangeMyOnboardingItemRequestObject) (ChangeMyOnboardingItemResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

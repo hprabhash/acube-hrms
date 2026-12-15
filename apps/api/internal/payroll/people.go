@@ -35,6 +35,8 @@ func (h *Handlers) ListPayrollEmployees(ctx context.Context, _ api.ListPayrollEm
 			             x.effective_from
 			    LIMIT 1) s ON true
 			LEFT JOIN salary_structures st ON st.tenant_id = s.tenant_id AND st.id = s.structure_id
+			-- Only people whose joining HR has confirmed (IMP-121, BR-ONB-001), as in the runs.
+			WHERE NOT app.joiner_never_joined(e.id)
 			ORDER BY lower(`+personName+`), e.employee_code`)
 		if err != nil {
 			return err

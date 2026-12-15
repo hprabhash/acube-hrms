@@ -3,8 +3,11 @@
 # are not here: they wait for BR-EXT-001 and BR-APR-001.
 EmployeeStatus:
   type: string
-  enum: [probation, active, on_notice, exited]
-  description: Status changes are not exposed yet; they arrive with the onboarding and exit slices.
+  enum: [onboarding, probation, active, on_notice, exited]
+  description: >-
+    onboarding is a new joiner before their joining day (IMP-121); onboarding moves them to the
+    company's joining status (probation by default) or, if withdrawn, to exited. Other status
+    changes arrive with the exit slice.
 EmployeeSummary:
   type: object
   description: Directory fields. No personal data.

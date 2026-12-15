@@ -5,3 +5,10 @@
 #
 # KL-52, IMP-052 item 2: removeTotp requires re-authentication. Approved by the owner 2026-12-11.
 DELETE /me/two-step/totp added required request body
+
+# IMP-121: EmployeeStatus gains `onboarding` (joiners before their joining day). Approved as an owner-level default under the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level decisions included) and the /goal of 2026-12-15; no external clients exist.
+GET /employees added the new `onboarding` enum value to the `data/items/status` response property for the response status `200`
+POST /employees added the new `onboarding` enum value to the `status` response property for the response status `201`
+GET /employees/{employeeId} added the new `onboarding` enum value to the `status` response property for the response status `200`
+PATCH /employees/{employeeId} added the new `onboarding` enum value to the `status` response property for the response status `200`
+GET /me/profile added the new `onboarding` enum value to the `employee/oneOf[#/components/schemas/EmployeeSummary]/status` response property for the response status `200`

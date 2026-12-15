@@ -71,5 +71,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000d201` | The approval request of that claim | type reimbursement.claim |
 | `00000000-0000-7000-8000-00000000d301` | Its one step, for Asha's manager | pending |
 | `00000000-0000-7000-8000-00000000e101` | Tenant A's announcement "2027 holiday calendar is out" (IMP-115) | to everyone, pinned, published |
+| `00000000-0000-7000-8000-00000000f101` | Tenant A's new joiner Rahul Menon, ATS-000113 (IMP-121) | employee in status onboarding, Engineer at Head office A |
+| `00000000-0000-7000-8000-00000000f201` | Rahul Menon's onboarding (IMP-121) | documents stage, joining in 6 days, 5 of 13 items done |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

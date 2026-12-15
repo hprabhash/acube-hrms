@@ -106,7 +106,7 @@ func (h *Handlers) GetPayrollSalaryStructure(ctx context.Context, _ api.GetPayro
 			              AND p.effective_from <= $1 AND (p.effective_to IS NULL OR p.effective_to > $1) ORDER BY p.effective_from DESC LIMIT 1) p ON true
 			LEFT JOIN departments dep ON dep.tenant_id = e.tenant_id AND dep.id = p.department_id
 			LEFT JOIN branches br ON br.tenant_id = e.tenant_id AND br.id = p.branch_id
-			WHERE e.exit_date IS NULL OR e.exit_date >= $1
+			WHERE (e.exit_date IS NULL OR e.exit_date >= $1) AND NOT app.joiner_never_joined(e.id) -- IMP-121, BR-ONB-001
 			ORDER BY e.employee_code`, today)
 		if err != nil {
 			return err

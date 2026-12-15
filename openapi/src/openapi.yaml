@@ -48,6 +48,8 @@ tags:
     description: Payroll settings, salary components and structures, salary revisions (IMP-078) and monthly payroll runs (IMP-079). Provisional; no compliance is claimed.
   - name: Announcements
     description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
+  - name: Onboarding
+    description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -331,6 +333,24 @@ paths:
     $ref: paths/announcements.yaml#/hr-announcement-archive
   /hr/announcements/{announcementId}/restore:
     $ref: paths/announcements.yaml#/hr-announcement-restore
+  /hr/onboarding:
+    $ref: paths/onboarding.yaml#/hr-onboarding
+  /hr/onboarding/settings:
+    $ref: paths/onboarding.yaml#/hr-onboarding-settings
+  /hr/onboarding/{onboardingId}:
+    $ref: paths/onboarding.yaml#/hr-onboarding-one
+  /hr/onboarding/{onboardingId}/advance:
+    $ref: paths/onboarding.yaml#/hr-onboarding-advance
+  /hr/onboarding/{onboardingId}/withdraw:
+    $ref: paths/onboarding.yaml#/hr-onboarding-withdraw
+  /hr/onboarding/{onboardingId}/remind:
+    $ref: paths/onboarding.yaml#/hr-onboarding-remind
+  /hr/onboarding/{onboardingId}/items/{itemKey}:
+    $ref: paths/onboarding.yaml#/hr-onboarding-item
+  /me/onboarding:
+    $ref: paths/onboarding.yaml#/me-onboarding
+  /me/onboarding/items/{itemKey}:
+    $ref: paths/onboarding.yaml#/me-onboarding-item
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:
@@ -630,6 +650,21 @@ x-acube-permission-catalogue:
     {
       description: "Write, schedule, publish, pin, archive and restore announcements and see read counts, all branches (IMP-115, provisional name).",
       matrix: "Announcements (V C E a for hr; V audience for everyone)",
+    }
+  onboarding.manage:
+    {
+      description: "Add new joiners (their employee record), keep their checklists, remind, verify, move them through the stages or withdraw them, and see the CTC offered, for the branches granted (IMP-121, provisional name). Sensitive.",
+      matrix: "Onboarding pipeline (V C E b for hr)",
+    }
+  onboarding.it:
+    {
+      description: "See the joiners and tick IT's checklist items, for the branches granted (IMP-121, provisional name).",
+      matrix: "Onboarding pipeline (V E b, IT items, for it_admin)",
+    }
+  onboarding.view:
+    {
+      description: "See the joiners and their payroll checklist items, for the branches granted (IMP-121, provisional name).",
+      matrix: "Onboarding pipeline (V b, payroll items, for payroll)",
     }
   payroll.settings.manage:
     {

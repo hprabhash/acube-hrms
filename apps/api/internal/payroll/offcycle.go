@@ -26,7 +26,7 @@ func computeOffCycle(ctx context.Context, tx db.Tx, b db.Binding, run openapi_ty
 	var order []string
 	rows, err := tx.Query(ctx, `SELECT DISTINCT e.id, e.employee_code, e.joining_date, e.exit_date, e.birth_date
 		FROM payroll_run_variable v JOIN employees e ON e.tenant_id = v.tenant_id AND e.id = v.employee_id
-		WHERE v.run_id = $1 ORDER BY e.employee_code`, run)
+		WHERE v.run_id = $1 AND NOT app.joiner_never_joined(e.id) ORDER BY e.employee_code`, run) // IMP-121: paid once joined
 	if err != nil {
 		return err
 	}

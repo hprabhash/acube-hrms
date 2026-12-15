@@ -91,15 +91,20 @@ func TestSeedDemo(t *testing.T) {
 	// The demo people: Asha and twelve more, and the browser seed's device holder Devi (S13),
 	// payslip reader Kavin (IMP-086) and held-salary Nila (IMP-090), each with a position today,
 	// in the directory.
+	// The demo joiners (IMP-121) are employee records too: seven more, of whom the five not yet
+	// joined and the withdrawn Vikram have no position today; Deepa, joined, has hers.
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 16 || strings.Contains(dir, `"position":null`) {
+	if strings.Count(dir, `"firstName"`) != 23 || strings.Count(dir, `"position":null`) != 6 ||
+		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
+		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
 		t.Fatal(dir)
 	}
-	// Asha can add a person: the next ID follows the demo people.
+	// Asha can add a person: the next ID follows the demo people and the demo joiners (ATS-000113
+	// to ATS-000119, IMP-121).
 	created := apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees", s, map[string]any{"firstName": "New", "lastName": "Joiner",
 		"joiningDate": "2026-12-14", "status": "probation", "position": map[string]any{
 			"branchId": "00000000-0000-7000-8000-0000000000a2", "departmentId": "00000000-0000-7000-8000-0000000000a3", "designationId": "00000000-0000-7000-8000-0000000000a4"}}), 201, "create")
-	if !strings.Contains(created, "ATS-000113") {
+	if !strings.Contains(created, "ATS-000120") {
 		t.Fatal(created)
 	}
 	// Demo leave: Asha's approvals inbox holds two colleagues' requests; Priya, her manager,
@@ -196,6 +201,47 @@ func TestSeedDemo(t *testing.T) {
 	if len(feed.Data) != 2 || feed.Unread != 1 || !feed.Data[0].Pinned || !feed.Data[1].Pinned {
 		t.Fatalf("Asha's feed: %+v", feed)
 	}
+	// Demo onboarding (IMP-121): Priya's pipeline has joiners at every stage (two with an accepted
+	// offer, two at documents, one at IT setup, Deepa joined this week; Vikram, withdrawn, is off the
+	// board); Rahul is at risk with a blocker; IT's view of Aditi shows IT's two items only.
+	type board struct {
+		Kpis struct {
+			JoiningThisMonth, DocumentsPendingJoiners, ItSetupsDue int
+			NextJoiningDate                                        *string
+		}
+		Calendar []struct {
+			ID, Readiness string
+			Employee      struct{ DisplayName string }
+			BlockerNote   *string
+		}
+		Attention []struct{ Kind string }
+		Board     []struct {
+			Stage string
+			Count int
+		}
+	}
+	ob := apitest.JSON[board](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", priya, nil), 200)
+	counts := map[string]int{}
+	for _, c := range ob.Board {
+		counts[c.Stage] = c.Count
+	}
+	if counts["offer_accepted"] != 2 || counts["documents"] != 2 || counts["it_setup"] != 1 || counts["joined"] != 1 ||
+		len(ob.Calendar) != 5 || ob.Kpis.NextJoiningDate == nil || len(ob.Attention) == 0 {
+		t.Fatalf("demo onboarding: %+v", ob)
+	}
+	var rahulAtRisk bool
+	for _, c := range ob.Calendar {
+		if c.Employee.DisplayName == "Rahul Menon" && c.Readiness == "at_risk" && c.BlockerNote != nil {
+			rahulAtRisk = true
+		}
+	}
+	if !rahulAtRisk {
+		t.Fatalf("Rahul is at risk with a blocker: %+v", ob.Calendar)
+	}
+	suresh := e.SignIn("suresh.babu@acubetech.example")
+	if c := apitest.JSON[board](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", suresh, nil), 200); counts["it_setup"] != c.Board[2].Count {
+		t.Fatalf("IT sees the same pipeline: %+v", c)
+	}
 }
 
 // IMP-104: the demo company's payroll, made through the API. October and November 2026 are
@@ -237,15 +283,26 @@ func TestSeedDemoPayroll(t *testing.T) {
 		Flags    []string
 	}
 	lines := apitest.JSON[struct{ Data []line }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines", asha, nil), 200).Data
-	if len(lines) != 13 {
-		t.Fatalf("December lines: %d", len(lines))
+	// IMP-121: plus the demo joiner HR marked joined (Deepa Nair, two days before the day the
+	// demo is seeded), paid from her joining date with a salary, bank account and PAN, when that
+	// date is in December 2026; the joiners not yet joined and the withdrawn one are in no run
+	// (BR-ONB-001). Her dates follow the clock, so the expected count comes from the data.
+	const joinedDemo = `SELECT count(*) FROM onboardings o JOIN employees e ON e.tenant_id = o.tenant_id AND e.id = o.employee_id
+		WHERE o.tenant_id = $1 AND o.stage = 'joined' AND e.joining_date BETWEEN $2::date AND $3::date`
+	decJoiners := e.Count(joinedDemo, apitest.TenantA, "2026-12-01", "2026-12-31")
+	if len(lines) != 13+decJoiners {
+		t.Fatalf("December lines: %d, want %d", len(lines), 13+decJoiners)
+	}
+	if e.Count(`SELECT count(*) FROM onboardings WHERE tenant_id = $1 AND stage = 'joined'`, apitest.TenantA) != 1 {
+		t.Fatal("the demo has one joiner marked joined")
 	}
 	for _, l := range lines {
 		if flagged := slices.Contains(l.Flags, "no_pan"); flagged != (l.Employee.Code == "ATS-000111") {
 			t.Errorf("%s: flags %v", l.Employee.Code, l.Flags)
 		}
 	}
-	if g := apitest.JSON[struct{ Rows []struct{ Payable string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/reports/gratuity?asOf=2026-12-14", asha, nil), 200); len(g.Rows) != 13 {
+	// Gratuity counts everyone employed on 14 December: plus Deepa if she had joined by then.
+	if g := apitest.JSON[struct{ Rows []struct{ Payable string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/reports/gratuity?asOf=2026-12-14", asha, nil), 200); len(g.Rows) != 13+e.Count(joinedDemo, apitest.TenantA, "2000-01-01", "2026-12-14") {
 		t.Fatalf("gratuity rows: %d", len(g.Rows))
 	}
 	// IMP-107: fictional tax declarations, submitted before the runs were computed, so December
@@ -289,7 +346,9 @@ func TestSeedDemoPayroll(t *testing.T) {
 	}
 	// Recovered in December when the demo is made in December 2026, the month it is approved.
 	if loans.Active[0].Loan.StartPeriod == "2026-12" {
-		var priya struct{ Items []struct{ Code, Value string } }
+		var priya struct {
+			Items []struct{ Code, Value string }
+		}
 		for _, l := range apitest.JSON[struct {
 			Data []struct {
 				ID       string
@@ -297,7 +356,9 @@ func TestSeedDemoPayroll(t *testing.T) {
 			}
 		}](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines", asha, nil), 200).Data {
 			if l.Employee.Code == "ATS-000107" {
-				priya = apitest.JSON[struct{ Items []struct{ Code, Value string } }](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines/"+l.ID, asha, nil), 200)
+				priya = apitest.JSON[struct {
+					Items []struct{ Code, Value string }
+				}](t, e.Do(http.MethodGet, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/lines/"+l.ID, asha, nil), 200)
 			}
 		}
 		if !slices.ContainsFunc(priya.Items, func(i struct{ Code, Value string }) bool { return i.Code == "ADV" && i.Value == "8334.00" }) {
