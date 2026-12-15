@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { ClientsProjects, type DirectoryCan, type DirectoryTab } from "./directory";
 import { MyProjects } from "./my-projects";
+import { PmDashboard } from "./pm-dashboard";
 import { ProjectDetail } from "./project-detail";
 
 function useApi(csrfToken: string) {
@@ -32,4 +33,8 @@ export function ProjectDetailScreen({
 
 export function MyProjectsScreen({ csrfToken, today }: { csrfToken: string; today: string }) {
   return <MyProjects api={useApi(csrfToken)} today={today} />;
+}
+
+export function PmDashboardScreen({ csrfToken, today, week }: { csrfToken: string; today: string; week?: string }) {
+  return <PmDashboard api={useApi(csrfToken)} today={today} initialWeek={week} />;
 }

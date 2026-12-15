@@ -1758,3 +1758,20 @@ Test-first: `ACUBE_MIGRATE_TO=63 bash db/scripts/test.sh` failed only `88_pm_das
 | Codex | `codex exec -s read-only` | one High (racing first saves), fixed; no Critical, Medium or Low |
 
 Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-132).
+
+### IMP-132: project manager dashboard screen (2026-12-16)
+
+Test-first: `pm-logic.test.ts` and `pm-dashboard.test.tsx` failed first ("Failed to resolve import ./pm-logic", "./pm-dashboard"); `navigation.test.ts` failed on the missing item and route. The Codex fix was RED first: three tests failed for the expected reasons (no region "Figures for 23 – 29 Nov", no "No one was assigned to your projects in 23 – 29 Nov.", the subtitle's "this week").
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Vitest (targeted) | `npx vitest run features/projects features/shell components/shell` | 9 files, 105 tests passed (before the Codex fix); the two dashboard files, 11 tests, after it |
+| Vitest (full) | `npx vitest run` | 114 files, 1132 tests passed, after the Codex fix |
+| Web types and lint | `npx tsc --noEmit -p .`; `npm run lint` | clean; clean (max warnings 0) |
+| Build | `pnpm build` | compiled; `/pm` built |
+| Mock e2e | `npx playwright test e2e/pm-dashboard-pages.spec.ts --workers=1` (six projects, axe) | 6 passed, after fixing a dark-mode contrast failure on "Open approvals" (now the link colour) and an unfocusable scroll region on phones (now `ScrollRegion`); screenshots in `evidence/pm-dashboard/` checked against `PMDashboard.dc.html` (on phones the not-submitted rows drop "h available" so the names fit) |
+| Mock e2e (menu changed) | `npx playwright test e2e/shell.spec.ts --workers=1` | 36 passed |
+| Real-API journey | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/pm-dashboard.spec.ts --workers=1` | 2 passed: Hema HR opens `/pm`, reads the figures and the settings' source, goes a week back and forward to this week (Next then disabled), reads the trend's label and opens Approvals |
+| Codex | `codex exec -s read-only` | one Medium (week labels), fixed test-first; no Critical, High or Low |
+
+Not run for this unit: the database and Go gates (no API or migration changed since IMP-131).

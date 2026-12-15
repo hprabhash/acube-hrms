@@ -1262,6 +1262,48 @@ Object.assign(LISTS, {
     exitDate: null,
     hasSignIn: true,
   },
+  // The project manager dashboard (IMP-132; PMDashboard.dc.html): the design's week with fictional
+  // people, one worst-case name, every flag kind and a queue.
+  "/api/v1/pm/dashboard": (() => {
+    const p = (n, code, name) => ({ id: id(n), employeeCode: code, displayName: name });
+    const row = (person, status, logged, available, leaveDays, pct) => ({ employee: person, timesheetStatus: status, loggedHours: logged, availableHours: available, leaveDays, utilisationPercent: pct });
+    const flag = (kind, name, extra) => ({ kind, name, employeeId: null, projectId: null, requestId: null, percent: null, days: null, ...extra });
+    const wk = (weekStart, s, a, pend) => ({ weekStart, submittedHours: s, approvedHours: a, pendingHours: pend });
+    return {
+      week: { isoWeek: "2026-W48", start: "2026-11-23", end: "2026-11-29", ended: true },
+      settings: { weeklyHours: 40, leaveDayHours: 8, underUtilisationPercent: 60, overUtilisationPercent: 110, approvalWaitDays: 2, isDefault: true, source: "Provisional default (IMP-131, owner directive 2026-12-13)", version: '"0"' },
+      kpis: { teamSize: 8, projectCount: 2, submittedCount: 6, notSubmittedCount: 2, teamUtilisationPercent: 102, loggedHours: "228.50", availableHours: "224.00", pendingApprovals: 4, projectsAtWarn: 1 },
+      people: [
+        row(p(961, "ATS-000102", "Divya Natarajan"), "submitted", "41.50", "40.00", 0, 104),
+        row(p(962, "ATS-000103", "Arjun Subramanian"), "submitted", "40.00", "40.00", 0, 100),
+        row(p(963, "ATS-000104", "Meena Krishnan"), "submitted", "38.50", "40.00", 0, 96),
+        row(p(964, "ATS-000105", "Vignesh Murugan"), "approved", "44.50", "40.00", 0, 111),
+        row(p(965, "ATS-000106", "Sneha Pillai"), "submitted", "24.00", "24.00", 2, 100),
+        row(p(966, "ATS-000109", "Venkatanarasimharajuvaripeta Subrahmanyam Farhan"), "approved", "40.00", "40.00", 0, 100),
+        row(p(967, "ATS-000113", "Ravi Shankar"), "draft", null, "40.00", 0, null),
+        row(p(968, "ATS-000110", "Karan Mehta"), "none", null, "40.00", 0, null),
+      ],
+      flags: [
+        flag("missing_timesheet", "Karan Mehta", { employeeId: id(968) }),
+        flag("missing_timesheet", "Ravi Shankar", { employeeId: id(967) }),
+        flag("over_utilised", "Vignesh Murugan", { employeeId: id(964), percent: 111 }),
+        flag("budget", "Claims Portal", { projectId: id(972), percent: 88 }),
+        flag("approval_waiting", "Sneha Pillai", { requestId: id(981), days: 4 }),
+      ],
+      trend: [wk("2026-10-19", "216.00", "212.00", "4.00"), wk("2026-10-26", "234.00", "230.00", "4.00"), wk("2026-11-02", "230.00", "224.00", "6.00"), wk("2026-11-09", "240.00", "238.00", "2.00"), wk("2026-11-16", "228.00", "226.00", "2.00"), wk("2026-11-23", "228.50", "84.50", "144.00")],
+      projects: [
+        { id: id(971), code: "KRT-POS", name: "POS Modernisation", client: { id: id(975), code: "KAVERI", name: "Kaveri Retail" }, status: "active", approvedHours: "3120.00", estimatedHours: "4800.00", usedPercent: 65, warnAtPercent: 80, atWarn: false, endDate: "2027-03-31", monthApprovedHours: "812.00" },
+        { id: id(972), code: "MH-CLAIMS", name: "Claims Portal", client: { id: id(976), code: "MERIDIAN", name: "Meridian Health" }, status: "active", approvedHours: "1410.00", estimatedHours: "1600.00", usedPercent: 88, warnAtPercent: 85, atWarn: true, endDate: "2027-01-15", monthApprovedHours: "286.00" },
+      ],
+      month: { start: "2026-11-01", approvedHours: "1098.00", billableHours: "1098.00" },
+      queue: [
+        { requestId: id(981), requestedBy: "Sneha Pillai", weekStart: "2026-11-23", hours: "24.00", submittedAt: "2026-11-30T09:00:00Z", waitingDays: 4 },
+        { requestId: id(982), requestedBy: "Arjun Subramanian", weekStart: "2026-11-23", hours: "40.00", submittedAt: "2026-11-30T10:00:00Z", waitingDays: 2 },
+        { requestId: id(983), requestedBy: "Meena Krishnan", weekStart: "2026-11-23", hours: "38.50", submittedAt: "2026-12-01T09:00:00Z", waitingDays: 1 },
+        { requestId: id(984), requestedBy: "Divya Natarajan", weekStart: "2026-11-23", hours: "41.50", submittedAt: "2026-12-01T11:00:00Z", waitingDays: 1 },
+      ],
+    };
+  })(),
   "/api/v1/projects": {
     data: [
       PROJECT,

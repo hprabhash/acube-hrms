@@ -4219,6 +4219,28 @@ Built to the IMP-131 and IMP-132 spec (2026-12-15), test-first. `ACUBE_MIGRATE_T
   - **High:** two first saves from the defaults could both pass the version check (no row to lock) and the later one overwrite the first. Fixed: the write itself checks the version (insert only when no row exists, otherwise update only the version read) and answers 412 when nothing was written. `TestProjectSettingsRace` guards it.
   - No Critical, Medium or Low.
 - **Not built:** KL-87 (updated).
+## IMP-132 as built: the project manager dashboard screen (2026-12-16)
+
+Built to the IMP-131 and IMP-132 spec (2026-12-15) on `GET /pm/dashboard`, test-first: `pm-logic.test.ts` and `pm-dashboard.test.tsx` failed first because their modules did not exist, and `navigation.test.ts` failed on the missing "Project dashboard" item and `/pm` route.
+
+- **`/pm`** (`app/(app)/pm/page.tsx`, `features/projects/pm-dashboard.tsx`), "Team › Project dashboard" in the menu for `projects.master.view` (icon `ChartNoAxesCombined`); without the code the page says so. `?week=2026-W48` opens a week.
+  - **Header** as the design: the company's date, "Team timesheets", who is on which projects (named up to three), Previous and Next week (this week back 52 weeks, as the API allows) and "Review n timesheets" (or "Open approvals") to `/team/approvals`.
+  - **KPIs** (labelled "Figures for 23 – 29 Nov"): assigned employees and projects, timesheets waiting for the caller, submitted hours, approved in the month with its billable hours, and projects at their budget warning.
+  - **Weekly team utilisation**: each person's bar (full at 120%, the marker at 100%, warning above the over band), the percentage and hours, or "not submitted" with the hours available; the team figure; the settings' source and bands.
+  - **Needs your attention**: the API's flags in words, with a budget flag's end date and hours left or over.
+  - **Approval trend**: six weeks of submitted and approved bars scaled to the busiest week, pending hours above them, a chart label and a visually hidden table "Hours by week".
+  - **Hours against budget**: each project's share with a meter (warning at its warn level), hours of the estimate or "No budget set", the end date, and the month's approved hours split by project with the billable total.
+  - **Waiting for your approval**: a table (employee, type, period, hours, days waiting, warning past the setting) in a focusable scroll region; "Open approvals".
+  - Loading, error with Try again, and an empty state for each card.
+- **Deviations (IMP-074):**
+  - KPIs: "Approved · Nov / Billable to clients" shows the month's approved hours with the billable hours beneath (the design counted internal hours as billable); "Rejected · Nov" is replaced by "At budget warning" (rejected weeks return to draft and are not counted).
+  - The week can be changed (Previous, Next, `?week=`); the design has no period picker.
+  - Avatars use one colour, not the design's hashed palette.
+  - The design's leave-adjustment info flag, "Second week in a row", "Median turnaround" and the work from home row in the queue are not built (IMP-131).
+  - Project settings have no screen yet: `PUT /project-settings` exists, and the page shows the values and their source.
+  - The menu item sits under Team beside Projects; the design makes it a manager's "Dashboard".
+- **Codex review (read-only):** one Medium: the KPIs were labelled "This week" and the flags "this week's" while the dashboard shows the last complete week or the one chosen. Fixed RED first: they name the week shown, as do the empty states. No Critical, High or Low.
+- **Not built:** KL-87 (updated).
 # Next units: implementation specs (draft for IMPLEMENTATION_DECISIONS.md, 2026-12-16)
 
 Written read-only against the working tree of 2026-12-16 (branch `security/threat-model`, HEAD `9dd6872`). Nothing in the repository was changed. IMP-140 to IMP-151 were unused (checked with grep over `.project/`, `docs/` and `apps/`). Every unit's defaults follow the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level included). Each default is recorded under its IMP number, and each design conflict is recorded under IMP-074. Migration numbers are left open. `00062_platform.sql` is already in the working tree, so each unit takes the next free number at build time.

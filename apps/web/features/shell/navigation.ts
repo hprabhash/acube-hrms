@@ -52,7 +52,8 @@ export type IconName =
   | "Inbox"
   | "SlidersHorizontal"
   | "LogOut"
-  | "SquareCheck";
+  | "SquareCheck"
+  | "ChartNoAxesCombined";
 
 export interface MenuItem {
   id: string;
@@ -223,6 +224,15 @@ export const MENU: MenuSection[] = [
         href: "/team/leave",
         icon: "CalendarRange",
         anyOf: ["approvals.decide", "leave.manage"],
+      },
+      {
+        // The project manager dashboard (PMDashboard.dc.html; IMP-132): a week of the projects the
+        // caller covers. The design puts it as a manager's "Dashboard"; here it sits with Projects.
+        id: "pm-dashboard",
+        label: "Project dashboard",
+        href: "/pm",
+        icon: "ChartNoAxesCombined",
+        anyOf: ["projects.master.view"],
       },
       {
         id: "projects",
@@ -471,6 +481,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/hr/employees",
   "/projects",
   "/me/projects",
+  "/pm",
   "/audit",
   "/leave",
   "/team/approvals",

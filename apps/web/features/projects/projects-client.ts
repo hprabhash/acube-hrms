@@ -118,3 +118,7 @@ export function formatMoney(m: { amount: string; currency: string }): string {
     return `${m.amount} ${m.currency}`;
   }
 }
+
+// The project manager dashboard (IMP-131, IMP-132): a week as 2026-W48, or the last complete week.
+export const getPmDashboard = (api: ApiClient, week?: string) =>
+  call<Schemas["PmDashboard"]>(() => api.GET("/pm/dashboard", { params: { query: week ? { week } : {} } }));

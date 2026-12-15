@@ -105,10 +105,12 @@ describe("buildMenu", () => {
     // salary readers only; run managers read verified amounts in runs, never the proofs (IMP-137).
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "proof-verification")).toMatchObject({ label: "Proof verification", href: "/payroll/proofs", icon: "SquareCheck" });
     expect(shape(["payroll.settings.manage"])).toContainEqual(["payroll", ["payroll-settings"]]);
+    // The project manager dashboard (IMP-132; PMDashboard.dc.html) first, then Projects.
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
-      ["projects"],
+      ["pm-dashboard", "projects"],
     ]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "pm-dashboard")).toMatchObject({ label: "Project dashboard", href: "/pm", icon: "ChartNoAxesCombined" });
     // Announcements (IMP-116): HR writes them under Organisation with announcements.manage.
     expect(shape(["announcements.manage"])).toContainEqual(["organisation", ["hr-announcements"]]);
     expect(shape(["organization.structure.view", "holidays.calendar.manage", "announcements.manage"])).toContainEqual([
@@ -231,6 +233,7 @@ describe("buildMenu", () => {
     expect(built).toContain("/leave");
     expect(built).toContain("/hr/leave");
     expect(built).toContain("/me/projects");
+    expect(built).toContain("/pm");
     expect(built).toContain("/organisation/structure");
     expect(built).toContain("/announcements");
     expect(built).toContain("/hr/announcements");
