@@ -1,27 +1,18 @@
 "use client";
-// Client entry points for notifications and the audit log. The bell only reads, so it needs
-// no CSRF token; the screens get the session's.
+// Client entry points for the header bell and the audit log. The bell only reads, so it needs
+// no CSRF token; the audit log gets the session's. The bell and the notification screens live in
+// features/notifications (IMP-136).
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
+import { BellScreen } from "@/features/notifications/screens";
 import { AuditLog } from "./audit-log";
-import { NotificationBell, NotificationsPanel, Preferences } from "./notifications";
 
 function useApi(csrfToken?: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
 export function HeaderBell() {
-  return <NotificationBell api={useApi()} />;
-}
-
-export function NotificationsScreen({ csrfToken }: { csrfToken: string }) {
-  const api = useApi(csrfToken);
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <NotificationsPanel api={api} />
-      <Preferences api={api} />
-    </div>
-  );
+  return <BellScreen />;
 }
 
 export function AuditScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {

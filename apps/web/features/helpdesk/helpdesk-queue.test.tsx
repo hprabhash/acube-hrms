@@ -136,7 +136,7 @@ describe("HelpdeskQueue", () => {
     await userEvent.type(within(ask).getByRole("textbox", { name: /^Question/ }), "Which model do they need?");
     await userEvent.click(within(ask).getByRole("button", { name: "Ask" }));
     const said = await within(sheet).findByRole("status", { name: "Asked Tara for details" });
-    expect(said.textContent).toContain("It is recorded on the ticket; notifications are not sent yet.");
+    expect(said.textContent).toContain("Tara gets a notification.");
     expect(calls.find((c) => c.url === "/tickets/q1/ask")?.body).toEqual({ message: "Which model do they need?" });
     expect(within(sheet).getByText("Waiting on requester")).toBeTruthy();
   });

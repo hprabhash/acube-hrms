@@ -7,7 +7,8 @@
 // and "Resolve" open a message dialog (IMP-118 point 9). Project additions: the ticket number in
 // the meta line, a Conversation tab with the thread, the question to answer instead of the
 // design's fixed sentence, the reopen window, and the history under the design's three steps.
-// Notifications are not sent (KL-108, KL-109), so the confirmations say what is recorded.
+// The confirmations say who gets a notification (IMP-135: a handler's reply or question goes to the
+// requester; the requester's reply to the assignee, else the team).
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronUp, LifeBuoy, Mail, MessageSquare, Pause, RotateCcw, User, X } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -39,7 +40,8 @@ import {
 } from "./helpdesk-logic";
 import { StatusPill } from "./helpdesk-parts";
 
-const NOT_SENT = "It is recorded on the ticket; notifications are not sent yet.";
+/** Who is told of a reply or a question (IMP-135; helpdesk.go AddTicketMessage, AskRequester). */
+const toldOf = (viewer: Viewer, requester: string) => (viewer === "requester" ? "The help desk gets a notification." : `${firstName(requester)} gets a notification.`);
 
 // ---- Steps (stepsSec L2254-2255, L2330; marks as the kit: done tick, now pause, todo dashed) ----
 
@@ -403,9 +405,9 @@ export function TicketSheet({
               kind,
               next,
               kind === "reply"
-                ? { title: "Reply sent", detail: NOT_SENT }
+                ? { title: "Reply sent", detail: toldOf(viewer, t.requester.name) }
                 : kind === "ask"
-                  ? { title: `Asked ${firstName(t.requester.name)} for details`, detail: NOT_SENT }
+                  ? { title: `Asked ${firstName(t.requester.name)} for details`, detail: toldOf("handler", t.requester.name) }
                   : { title: "Resolved", detail: next.ticket.reopenUntil ? `${t.requester.name} can reopen it until ${whenWords(next.ticket.reopenUntil, timeZone)}.` : undefined },
             );
           }}

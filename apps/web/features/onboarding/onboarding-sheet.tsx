@@ -6,7 +6,8 @@
 // under the design's stage steps, with tick, untick and verify as the API allows (canMark,
 // canVerify); "Withdraw" with a reason ("did not join"); "Edit details" for the buddy, a blocker
 // note and the joining date (If-Match); the offered CTC for those allowed to read it; and the
-// actions only for onboarding managers. Reminders are recorded until email delivery exists (KL-108).
+// actions only for onboarding managers. A reminder notifies a joiner who can sign in (IMP-135); nothing
+// goes to the personal address yet (KL-108).
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Mail, Pause, Pencil, UserX } from "lucide-react";
@@ -22,7 +23,7 @@ import { money } from "@/features/payroll/payroll-logic";
 import { drawerClass } from "@/features/payroll/reimbursement-parts";
 import { fieldInput, fieldLabel, personOption, Req, usePeople } from "./joiner-form";
 import { advanceJoiner, changeItem, getOnboarding, remindJoiner, updateJoiner, withdrawJoiner, type Item, type ItemAction, type Onboarding } from "./onboarding-client";
-import { countdown, dayMonth, fullDay, GROUP_WORDS, OWNER_FOR_HR, roleWords, STAGE, updateErrors, updateServerErrors, type UpdateDraft, type UpdateErrors } from "./onboarding-logic";
+import { countdown, dayMonth, fullDay, GROUP_WORDS, OWNER_FOR_HR, REMINDED, roleWords, STAGE, updateErrors, updateServerErrors, type UpdateDraft, type UpdateErrors } from "./onboarding-logic";
 import { PersonAvatar, TonePill } from "./onboarding-parts";
 
 const open = (s: Onboarding["stage"]) => s !== "joined" && s !== "withdrawn";
@@ -378,7 +379,7 @@ export function OnboardingSheet({
                     className={cn(buttonClass, "h-8")}
                     disabled={busy !== null}
                     onClick={() =>
-                      void run("remind", () => remindJoiner(api, x.id), () => ({ title: `Reminder recorded for ${first(name)}`, detail: "The email with their pending items goes out once email delivery is set up." }))
+                      void run("remind", () => remindJoiner(api, x.id), () => ({ title: `Reminder recorded for ${first(name)}`, detail: REMINDED }))
                     }
                   >
                     <Mail aria-hidden="true" className="size-4" />

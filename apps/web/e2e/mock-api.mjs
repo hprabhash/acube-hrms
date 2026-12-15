@@ -191,6 +191,53 @@ const LISTS = {
 
 // Organisation (02-02, 02-03, 03-08, 15-01-c1, 01-06), with long names for layout checks.
 const id = (n) => `0190a0a0-0000-7000-8000-${String(n).padStart(12, "0")}`;
+// ---- Notifications (IMP-136) ----
+const LONGEST = "Meenakshi Sundaram Ramachandran Venkataraghavan";
+const ago = (minutes) => new Date(Date.now() - minutes * 60000).toISOString();
+const note = (n, category, type, title, linkPath, minutes, read, body = null) => ({
+  id: id(3100 + n), type, category, title, body, linkPath, createdAt: ago(minutes), readAt: read ? ago(minutes - 1) : null, deliveries: [{ channel: "email", status: "queued" }],
+});
+const NOTES = [
+  note(1, "approvals", "leave.requested", "A leave request is waiting for your decision", "/team/approvals", 5, false),
+  note(2, "payroll", "payroll.payslip_ready", "Your payslip for November 2026 is ready", "/me/payroll", 40, false),
+  note(3, "helpdesk", "helpdesk.ticket_replied", "There is a new reply on your ticket HD-2026-0001", "/helpdesk", 70, false),
+  note(4, "system", "security.approval_requested", `A security change needs approval: grant Payroll administrator to ${LONGEST} for the Chennai head office and Coimbatore branches`, "/admin/users", 95, false, `Requested by ${LONGEST} for the Chennai head office, Coimbatore and Madurai branches.`),
+  note(5, "announcements", "announcement.published", "A new announcement is published", "/announcements", 120, true),
+  note(6, "approvals", "timesheet.approved", "Your timesheet for the week of 30 Nov 2026 was approved", "/timesheets", 26 * 60, true),
+  note(7, "system", "exit.resignation_submitted", "A resignation was submitted", "/hr/exits", 27 * 60, false),
+  note(8, "helpdesk", "helpdesk.ticket_resolved", "Your ticket HD-2026-0042 was resolved", "/helpdesk", 30 * 60, true),
+  note(9, "system", "security.action_refused", "A restricted security action was refused", "//evil.example/steal", 3 * 24 * 60, false),
+  note(10, "payroll", "tax.declarations_open", "Tax declarations for the tax year starting 2026 are open", "/me/payroll", 5 * 24 * 60, true),
+  note(11, "system", "holiday_calendar.published", "The 2027 holiday calendar is published", "/holidays", 9 * 24 * 60, true),
+  note(12, "approvals", "claim.manager_approved", "Your reimbursement claim was approved by your manager", "/reimbursements", 20 * 24 * 60, true),
+];
+const tpl = (notificationType, category, group, name, trigger, subject, intro, over = {}) => ({
+  notificationType, category, group, name, trigger, subject, intro, defaultSubject: subject, defaultIntro: intro, enabled: true, mandatory: false, edited: false, ...over,
+});
+const NOTE_SETTINGS = {
+  categories: ["approvals", "payroll", "system", "announcements", "helpdesk"].map((category) => ({ category, enabled: category !== "helpdesk" })),
+  templates: [
+    tpl("leave.requested", "approvals", "Leave & attendance", "Leave request", "To the approver when someone applies for leave or work from home", "A leave request is waiting for you", "Hi {first_name}, a leave request at {company} is waiting for your decision."),
+    tpl("leave.approved", "approvals", "Leave & attendance", "Leave approved", "When an approver approves leave", "Your leave request was approved", "Hi {first_name}, your leave request was approved."),
+    tpl("timesheet.rejected", "approvals", "Timesheets", "Timesheet sent back", "When an approver sends a week back", "Your timesheet needs changes", "Hi {first_name}, your timesheet was sent back for changes. Sign in to see the details."),
+    tpl("payroll.payslip_ready", "payroll", "Payroll", "Payslip ready", "When a payroll run is marked paid", "Your payslip is ready", "Hi {first_name}, your new payslip is ready.", { subject: "Your payslip from {company} is ready, {first_name}", intro: `Hi {first_name}, your new payslip from {company} is ready. Open it from My payroll; for questions, raise a help desk ticket and ${LONGEST} in payroll will answer. {link}`, edited: true }),
+    tpl("loan.approved", "payroll", "Payroll", "Loan approved", "When payroll approves a loan or advance", "Your loan request was approved", "Hi {first_name}, your loan request was approved.", { enabled: false, edited: true }),
+    tpl("exit.confirmed", "system", "Onboarding & exit", "Exit confirmed", "When HR confirms an exit case", "Your exit was confirmed", "Hi {first_name}, your exit at {company} was confirmed.", { mandatory: true }),
+    tpl("onboarding.welcome", "system", "Onboarding & exit", "Joiner welcome", "When HR sends the welcome to a joiner with an account", "Welcome to {company}, {first_name}!", "Hi {first_name}, welcome to {company}. Your joining checklist is ready."),
+    tpl("helpdesk.ticket_resolved", "helpdesk", "Assets & help desk", "Ticket resolved", "When the help desk resolves a ticket", "Your help desk ticket was resolved", "Hi {first_name}, your help desk ticket was resolved."),
+    tpl("announcement.published", "announcements", "Company", "Announcement", "When HR publishes an announcement (email only when HR asks for it)", "A new announcement from {company}", "Hi {first_name}, {company} published a new announcement."),
+  ],
+  placeholders: ["{first_name}", "{company}", "{link}"],
+  outgoingEmail: { delivery: "console" },
+};
+
+/** The inbox for a query: one category, or the unread ones only. */
+function notificationsFor(url, body) {
+  const q = new URL(url, "http://mock").searchParams;
+  const category = q.get("category");
+  const unread = q.get("unreadOnly") === "true";
+  return { ...body, data: body.data.filter((n) => (!category || n.category === category) && (!unread || !n.readAt)) };
+}
 const LOAN_RULE = {
   effectiveFrom: "2026-04-01", source: "Provisional default (BR-LOAN-001 open)", advanceMonths: { min: 2, max: 6 }, loanMonths: { min: 2, max: 24 },
   loanLimit: "300000.00", loanMinServiceYears: 1, interestFreeUpTo: "20000.00", annualRateBp: 600, shareGuidelinePct: 40, perquisiteThreshold: "20000.00",
@@ -1294,59 +1341,15 @@ Object.assign(LISTS, {
       },
     ],
   },
-  // Notifications and the audit log (S4): worst-case titles, actors and actions.
-  "/api/v1/me/notifications/unread-count": { unread: 12 },
-  "/api/v1/me/notifications": {
-    data: [
-      {
-        id: id(971),
-        type: "security.approval_requested",
-        title:
-          "A security change needs approval: grant Payroll administrator to Meenakshi Sundaram Ramachandran Venkataraghavan",
-        body: "Requested by Divya Natarajan for the Chennai head office and Coimbatore branches.",
-        linkPath: "/admin/users",
-        createdAt: new Date(Date.now() - 12 * 60000).toISOString(),
-        readAt: null,
-        deliveries: [{ channel: "email", status: "delivered" }],
-      },
-      {
-        id: id(972),
-        type: "security.access_removed",
-        title: "Access was removed from an account",
-        body: null,
-        linkPath: null,
-        createdAt: new Date(Date.now() - 5 * 3600000).toISOString(),
-        readAt: null,
-        deliveries: [],
-      },
-      {
-        id: id(973),
-        type: "security.action_refused",
-        title: "A restricted security action was refused",
-        body: "An attempt on a recovery-protected account.",
-        linkPath: "/me/profile/security",
-        createdAt: "2026-12-06T05:00:00Z",
-        readAt: "2026-12-06T06:00:00Z",
-        deliveries: [],
-      },
-    ],
-    page: { limit: 25, nextCursor: null },
-  },
+  // Notifications (IMP-136): every category, many unread, the longest titles and bodies, a link
+  // that would leave the site, and Today, Yesterday and Earlier in the company's time zone.
+  "/api/v1/me/notifications/unread-count": { unread: 128 },
+  "/api/v1/me/notifications": { data: NOTES, page: { limit: 25, nextCursor: null } },
   "/api/v1/me/notification-preferences": {
-    data: [
-      "security.access_removed",
-      "security.action_refused",
-      "security.approval_decided",
-      "security.approval_requested",
-      "security.grant_removed_at_acceptance",
-    ].map((t) => ({
-      notificationType: t,
-      channel: "in_app",
-      enabled: true,
-      mandatory: true,
-    })),
+    data: ["leave.approved", "payroll.payslip_ready", "security.access_removed"].map((t) => ({ notificationType: t, channel: "in_app", enabled: true, mandatory: true })),
+    email: ["approvals", "payroll", "system", "announcements", "helpdesk"].map((category) => ({ category, enabled: category !== "announcements" })),
   },
-  "/api/v1/audit-events": {
+  "/api/v1/notification-settings": NOTE_SETTINGS,  "/api/v1/audit-events": {
     data: [
       {
         id: id(981),
@@ -2746,5 +2749,6 @@ createServer((req, res) => {
   // A dated report answers for the day asked (the screen shows only the chosen day's report).
   const asOf = new URLSearchParams((req.url ?? "").split("?")[1] ?? "").get("asOf");
   const dated = asOf && body && typeof body === "object" && "asOf" in body ? { ...body, asOf } : body;
-  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : mine ? ONB_MINE : dated));
+  const answer = path === "/api/v1/me/notifications" ? notificationsFor(req.url ?? "", dated) : dated;
+  res.end(JSON.stringify(path === "/api/v1/auth/session" ? session : mine ? ONB_MINE : answer));
 }).listen(port, "127.0.0.1");

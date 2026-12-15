@@ -284,7 +284,7 @@ describe("HrOnboarding", () => {
     const { api, calls } = fake((c) => (c.url === "/hr/onboarding/o-rahul/remind" ? [200, full(RAHUL, { reminderCount: 2 })] : undefined));
     show(api);
     await userEvent.click(await screen.findByRole("button", { name: "Remind Rahul Menon" }));
-    expect(await screen.findByRole("status", { name: "Reminder recorded for Rahul" })).toBeTruthy();
+    expect((await screen.findByRole("status", { name: "Reminder recorded for Rahul" })).textContent).toContain("A joiner who can sign in gets a notification; nothing is emailed to their personal address yet.");
     expect(calls.some((c) => c.method === "POST" && c.url === "/hr/onboarding/o-rahul/remind")).toBe(true);
     expect(calls.filter((c) => c.url === "/hr/onboarding").length).toBeGreaterThan(1);
   });
@@ -439,7 +439,7 @@ describe("HrOnboarding", () => {
 
     // Send reminder stays where it was.
     await userEvent.click(within(sheet).getByRole("button", { name: "Send reminder" }));
-    expect(await within(sheet).findByRole("status", { name: "Reminder recorded for Rahul" })).toBeTruthy();
+    expect((await within(sheet).findByRole("status", { name: "Reminder recorded for Rahul" })).textContent).toContain("nothing is emailed to their personal address yet");
     expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Send reminder" }));
 
     // A move that is not the last keeps focus on "Move to next stage".
@@ -522,7 +522,7 @@ describe("HrOnboarding", () => {
       ["Chennai HQ", "true"],
       ["Bengaluru", "false"],
     ]);
-    await userEvent.click(within(form).getByRole("button", { name: "Add and send welcome email" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Add and request welcome email" }));
     expect(within(form).getByText("First name is required.")).toBeTruthy();
     expect(within(form).getByText("Reporting manager is required.")).toBeTruthy();
     expect(document.activeElement).toBe(within(form).getByLabelText(/^First name/));
@@ -538,11 +538,13 @@ describe("HrOnboarding", () => {
     const manager = within(form).getByLabelText(/^Reporting manager/);
     expect(within(manager).getAllByRole("option").map((o) => o.textContent)).toEqual(["Choose a manager", "Karthik Raman · ATS-e-karthik", "Arjun Mehta · ATS-e-arjun"]);
     await userEvent.selectOptions(manager, "e-karthik");
-    await userEvent.click(within(form).getByRole("button", { name: "Add and send welcome email" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Add and request welcome email" }));
     expect(await within(form).findByText("Choose a date from 30 days ago to a year ahead.")).toBeTruthy();
     expect(document.activeElement).toBe(within(form).getByLabelText(/^Joining date/));
+    // IMP-136: the welcome to the personal address is recorded, not sent; the hint says so.
+    expect(within(form).getByText(/the email to their personal address isn.t sent yet/)).toBeTruthy();
     refuse = false;
-    await userEvent.click(within(form).getByRole("switch", { name: "Send the welcome email" }));
+    await userEvent.click(within(form).getByRole("switch", { name: "Request the welcome email" }));
     await userEvent.click(within(form).getByRole("button", { name: "Add joiner" }));
     expect(await screen.findByRole("status", { name: "Karan Shah added" })).toBeTruthy();
     const posts = calls.filter((c) => c.method === "POST" && c.url === "/hr/onboarding");

@@ -47,7 +47,7 @@ test("HR adds a joiner; a joiner ticks an item; HR verifies it and moves them to
   await form.getByLabel(/^Annual CTC offered/).fill("900000");
   await form.getByLabel(/^Joining date/).fill(new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10));
   await form.getByLabel(/^Reporting manager/).selectOption({ index: 1 });
-  await form.getByRole("switch", { name: "Send the welcome email" }).click();
+  await form.getByRole("switch", { name: "Request the welcome email" }).click();
   await form.getByRole("button", { name: "Add joiner" }).click();
   await expect(hr.getByRole("status", { name: `Nila Run ${run} added` })).toBeVisible({ timeout: 15_000 });
   await expect(hm.getByRole("region", { name: "Offer accepted" }).getByRole("button", { name: `Nila Run ${run}` })).toBeVisible();

@@ -255,3 +255,6 @@ export function updateServerErrors(fields: Record<string, string>): UpdateErrors
   if (fields.buddyEmployeeId) e.buddyEmployeeId = fields.buddyEmployeeId === "self" ? "A joiner is not their own buddy." : "Choose a buddy who has joined and not left.";
   return e;
 }
+
+/** What a reminder does (IMP-135, IMP-136): a notification to a joiner who can sign in; nothing to the personal address. */
+export const REMINDED = "A joiner who can sign in gets a notification; nothing is emailed to their personal address yet.";

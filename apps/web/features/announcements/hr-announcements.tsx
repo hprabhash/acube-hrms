@@ -52,7 +52,9 @@ import {
 } from "./announcement-logic";
 import { FlashMessage, ghostSmall, PinnedChip, PostIcon, postCardClass, Problem, Segment, StatusBadge, type Flash } from "./announcement-parts";
 
-const SUBTITLE = "Notices for everyone or specific branches. They appear on the dashboard and in notifications.";
+// IMP-136: a post published now notifies its readers (IMP-135); one that comes out on its own at
+// its scheduled time does not yet, so the words promise the notification only for publishing now.
+const SUBTITLE = "Notices for everyone or specific branches. They appear on the dashboard, and publishing one now also notifies its readers.";
 
 type Shown = "all" | PostStatus;
 const SEGMENTS: [Shown, string][] = [
@@ -353,7 +355,7 @@ function AnnouncementForm({
       <DialogContent className={cn(drawerClass, "sm:max-w-[520px]")}>
         <div className="grid gap-0.5 border-b border-ac-border px-5 pt-5 pr-12 pb-3.5">
           <DialogTitle>{post ? "Edit announcement" : "New announcement"}</DialogTitle>
-          <DialogDescription>Shows on the dashboard and as a notification</DialogDescription>
+          <DialogDescription>Shows on the dashboard. Publishing now also sends a notification.</DialogDescription>
         </div>
         <form ref={formRef} noValidate onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="grid min-h-0 flex-1 content-start gap-x-3 gap-y-4 overflow-y-auto px-5 pt-[18px] pb-5">
@@ -476,8 +478,11 @@ function AnnouncementForm({
             </label>
             <label htmlFor={ids.email} className="flex cursor-pointer items-center gap-3 rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2.5">
               <span className="flex-1 text-[13px] text-ac-fg">Also send by email</span>
-              <Switch id={ids.email} checked={draft.email} onCheckedChange={(v) => set({ email: v })} />
+              <Switch id={ids.email} checked={draft.email} onCheckedChange={(v) => set({ email: v })} aria-describedby={`${ids.email}-h`} />
             </label>
+            <p id={`${ids.email}-h`} className="-mt-1 px-1 text-[12px] text-ac-muted">
+              With the notification, where email delivery is set up.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 border-t border-ac-border bg-ac-card/90 py-3 pr-4 pl-5">
             <p className="min-w-0 flex-1 text-[12px] text-ac-muted max-sm:basis-full sm:truncate">Pinned posts stay at the top of everyone&apos;s dashboard.</p>

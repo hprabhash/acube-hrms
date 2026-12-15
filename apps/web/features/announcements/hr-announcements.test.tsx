@@ -68,7 +68,7 @@ describe("HrAnnouncements", () => {
   it("draws the header, the KPIs and a card per post (L1028-1050)", async () => {
     const { container } = show(fake().api);
     expect(screen.getByRole("heading", { level: 1, name: "Announcements" })).toBeTruthy();
-    expect(screen.getByText("Notices for everyone or specific branches. They appear on the dashboard and in notifications.")).toBeTruthy();
+    expect(screen.getByText("Notices for everyone or specific branches. They appear on the dashboard, and publishing one now also notifies its readers.")).toBeTruthy();
     expect(await screen.findByRole("article", { name: "2027 holiday calendar is out" })).toBeTruthy();
     const kpis = screen.getByRole("region", { name: "Announcements at a glance" });
     for (const [label, value, sub] of [
@@ -202,7 +202,7 @@ describe("the New announcement drawer", () => {
     await screen.findByRole("article", { name: "2027 holiday calendar is out" });
     await userEvent.click(screen.getByRole("button", { name: "New announcement" }));
     const form = screen.getByRole("dialog", { name: "New announcement" });
-    expect(within(form).getByText("Shows on the dashboard and as a notification")).toBeTruthy();
+    expect(within(form).getByText("Shows on the dashboard. Publishing now also sends a notification.")).toBeTruthy();
     expect(within(form).getByText("Pinned posts stay at the top of everyone's dashboard.")).toBeTruthy();
     const who = within(form).getByRole("radiogroup", { name: "Who should see it" });
     // Active branches only, from the organisation's list, then a department (HR-013).
@@ -214,6 +214,8 @@ describe("the New announcement drawer", () => {
     expect(within(when).getByRole("radio", { name: "Publish now" }).getAttribute("aria-checked")).toBe("true");
     expect(within(form).getByRole("switch", { name: "Pin to the top" }).getAttribute("aria-checked")).toBe("false");
     expect(within(form).getByRole("switch", { name: "Also send by email" }).getAttribute("aria-checked")).toBe("false");
+    expect(within(form).getByRole("switch", { name: "Also send by email" }).getAttribute("aria-describedby")).toBeTruthy();
+    expect(within(form).getByText("With the notification, where email delivery is set up.")).toBeTruthy();
     await userEvent.click(within(form).getByRole("button", { name: "Publish" }));
     expect(within(form).getByText("Title is required.")).toBeTruthy();
     expect(within(form).getByText("Message is required.")).toBeTruthy();

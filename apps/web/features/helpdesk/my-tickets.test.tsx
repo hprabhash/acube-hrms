@@ -225,7 +225,7 @@ describe("MyTickets", () => {
     expect(within(reply).getByText("Message is required.")).toBeTruthy();
     await userEvent.type(within(reply).getByRole("textbox", { name: /^Message/ }), "Attached to my email.");
     await userEvent.click(within(reply).getByRole("button", { name: "Send reply" }));
-    expect(await within(sheet).findByRole("status", { name: "Reply sent" })).toBeTruthy();
+    expect((await within(sheet).findByRole("status", { name: "Reply sent" })).textContent).toContain("The help desk gets a notification.");
     expect(screen.queryByRole("dialog", { name: "Add a reply" })).toBeNull();
     expect(calls.find((c) => c.url === "/tickets/t2/messages")?.body).toEqual({ body: "Attached to my email." });
     expect(within(sheet).getByText("In progress")).toBeTruthy();

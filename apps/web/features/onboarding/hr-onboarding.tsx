@@ -22,7 +22,7 @@ import { FlashMessage, ghostSmall, Problem, type Flash } from "@/features/announ
 import { Kpi, Kpis } from "@/features/payroll/payroll-reports";
 import { JoinerForm } from "./joiner-form";
 import { getOnboarding, getOverview, getSettings, remindJoiner, type Attention, type Card, type Overview } from "./onboarding-client";
-import { attentionRow, BAR_WORDS, COLUMNS, countdown, dateTile, longDay, monthName, nextWords, OWNER_FOR_JOINER, plural, READINESS, roleWords, shortDay } from "./onboarding-logic";
+import { attentionRow, BAR_WORDS, COLUMNS, countdown, dateTile, longDay, monthName, nextWords, OWNER_FOR_JOINER, plural, READINESS, REMINDED, roleWords, shortDay } from "./onboarding-logic";
 import { Bar, ChecklistCard, DayOneCard, FILL, JoinerLayout, Panel, PeopleCard, PersonAvatar, SOFT, TonePill } from "./onboarding-parts";
 import { OnboardingSheet, sheetRefusal } from "./onboarding-sheet";
 
@@ -59,7 +59,7 @@ export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
     if (r.kind !== "ok") return setProblem(sheetRefusal(r));
-    say({ title: `Reminder recorded for ${first(a.employee.displayName)}`, detail: "The email with their pending items goes out once email delivery is set up." });
+    say({ title: `Reminder recorded for ${first(a.employee.displayName)}`, detail: REMINDED });
     reload();
   }
 
@@ -156,7 +156,9 @@ export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /
             setAdding(false);
             say({
               title: `${d.firstName.trim()} ${d.lastName.trim()} added`,
-              detail: d.sendWelcomeEmail ? `Welcome email requested for ${saved.personalEmail}; it goes out once email delivery is set up.` : "Their checklist is ready.",
+              detail: d.sendWelcomeEmail
+                ? `Welcome requested for ${saved.personalEmail}. The email to their personal address isn't sent yet; a joiner who can sign in gets a notification.`
+                : "Their checklist is ready.",
             });
             reload();
           }}

@@ -256,6 +256,16 @@ function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typ
               readAt: "2026-12-11T21:00:00Z",
               deliveries: [],
             },
+            {
+              id: "n3",
+              type: "holiday_calendar.published",
+              title: "Older than a week",
+              body: null,
+              linkPath: "/holidays",
+              createdAt: "2026-11-20T05:00:00Z",
+              readAt: null,
+              deliveries: [],
+            },
           ],
           page: { nextCursor: null },
         },
@@ -318,7 +328,11 @@ describe("Dashboard", () => {
     // 12th in Kolkata). #4: a path that leaves the site is shown as text, not a link.
     const sneaky = within(notes).getByText("Sneaky link");
     expect(sneaky.closest("a")).toBeNull();
-    expect(within(notes).getByText("12 Dec")).toBeTruthy();
+    expect(within(notes).getByText("Today, 01:30")).toBeTruthy();
+    // IMP-136: the design's "Last 7 days" and its times (Main.dc.html L1205, L1681-1683).
+    expect(within(notes).getByText("Last 7 days")).toBeTruthy();
+    expect(within(notes).getByText(/Yesterday/)).toBeTruthy();
+    expect(within(notes).queryByText("Older than a week")).toBeNull();
     expect(await axeViolations(container)).toEqual([]);
   });
 

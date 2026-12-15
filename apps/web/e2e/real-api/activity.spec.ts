@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 // The audit log and notifications against the real API (15-03, 01-05; AUD-001, NOTIF-001,
 // NOTIF-003): an administrator with audit.view for all branches adds a client, finds the
 // client.created event in the audit log and opens it, then sees the bell, the inbox and the
-// mandatory preferences. Each browser project works in its own company. Synthetic data only.
+// mandatory preferences in My profile. Each browser project works in its own company. Synthetic data only.
 const PASSWORD = "Correct-Horse-Battery-9";
 const admin = (project: string) => (project.startsWith("desktop") ? "orgadmin@tenant-a.example" : "orgadmin@tenant-b.example");
 
@@ -50,11 +50,12 @@ test("an administrator finds a change in the audit log and reads their notificat
   await main.getByRole("button", { name: "Clear filters" }).click();
   await expect(events).toBeVisible();
 
-  // The bell leads to the inbox; security preferences are required.
+  // The bell leads to the inbox; its Preferences lead to My profile, where the mandatory emails
+  // are locked on (IMP-136).
   await page.getByRole("link", { name: /^Notifications/ }).click();
   await expect(page).toHaveURL(/\/notifications$/);
-  await expect(main.getByRole("list", { name: "Notifications" }).or(main.getByText("No notifications yet"))).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("tabpanel").getByRole("list").first().or(main.getByText("You're all caught up"))).toBeVisible({ timeout: 15_000 });
+  await main.getByRole("link", { name: "Preferences" }).click();
   const prefs = main.getByRole("table", { name: "Notification preferences" });
-  await expect(prefs).toContainText("A security change needs approval");
-  await expect(prefs.getByRole("checkbox", { name: "A security change needs approval, in app" })).toBeDisabled();
+  await expect(prefs.getByRole("switch", { name: "Security and sign-in, email" })).toBeDisabled({ timeout: 15_000 });
 });

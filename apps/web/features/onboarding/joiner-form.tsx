@@ -6,7 +6,8 @@
 // segmented choice, and people who have joined and not left as the reporting manager and an
 // optional buddy. The design's grade, salary template and CTC range hint have no source, so they
 // are left out (recorded). The name is asked as first and last name, as the record keeps them.
-// The welcome email is only recorded until email delivery exists (KL-108), and the switch says so.
+// The welcome to the personal address is only recorded (KL-108; IMP-135 notifies a joiner who can
+// already sign in), and the switch says so (IMP-136).
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Check } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
@@ -212,11 +213,11 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
             {select("buddyEmployeeId", "Buddy", "No buddy yet", peopleOptions, false, "Optional. You can assign one later.")}
             <div className="grid gap-1.5 sm:col-span-2">
               <label htmlFor={id("welcome")} className="flex cursor-pointer items-center gap-3 rounded-lg border border-ac-border bg-ac-surface-2 px-3 py-2.5">
-                <span className="flex-1 text-[13px] text-ac-fg">Send the welcome email</span>
+                <span className="flex-1 text-[13px] text-ac-fg">Request the welcome email</span>
                 <Switch id={id("welcome")} checked={draft.sendWelcomeEmail} onCheckedChange={(v) => set({ sendWelcomeEmail: v })} aria-describedby={id("welcome-h")} />
               </label>
               <p id={id("welcome-h")} className="text-[12px] text-ac-muted">
-                To their personal email, with their checklist. It is recorded now and goes out once email delivery is set up.
+                Recorded for now: the email to their personal address isn&apos;t sent yet. A joiner who can already sign in gets a notification.
               </p>
             </div>
           </div>
@@ -226,7 +227,7 @@ export function JoinerForm({ api, onClose, onDone }: { api: ApiClient; onClose: 
             </button>
             <button type="submit" className={cn(primaryClass, "h-8 px-3.5")} disabled={busy}>
               <Check aria-hidden="true" className="size-3.5" strokeWidth={2.25} />
-              {busy ? "Adding…" : draft.sendWelcomeEmail ? "Add and send welcome email" : "Add joiner"}
+              {busy ? "Adding…" : draft.sendWelcomeEmail ? "Add and request welcome email" : "Add joiner"}
             </button>
           </div>
         </form>

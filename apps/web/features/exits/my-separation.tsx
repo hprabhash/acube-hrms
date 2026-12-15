@@ -4,8 +4,8 @@
 // resignation in the design's centred dialog and withdraws it while it is submitted (IMP-124: once
 // the manager has accepted, HR cancels instead). Deviations (recorded in IMP-126 as built): the
 // terms come from the company's exit settings (BR-EXT-001, provisional) instead of the design's
-// fixed 60 days, buyout and leave rules; notifications are not sent yet (KL-108), so the words say
-// who acts next rather than "have been notified"; the clearance shows each team's real state;
+// fixed 60 days, buyout and leave rules; the words say who acts next (a submitted resignation
+// notifies the manager and HR, IMP-135); the clearance shows each team's real state;
 // "Withdraw resignation" shows only to the employee while it can be withdrawn.
 import { useId, useRef, useState, type FormEvent } from "react";
 import { Check, CircleCheck, Clock, Send, Undo2 } from "lucide-react";

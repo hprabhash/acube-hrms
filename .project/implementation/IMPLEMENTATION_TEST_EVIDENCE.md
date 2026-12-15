@@ -1620,3 +1620,21 @@ Test-first: with `db/tests/84_notifications.sql` written first, `ACUBE_MIGRATE_T
 | Codex | `codex exec -s read-only` | three Mediums: the mandatory email depending on the caller, fixed RED first; links and unknown categories not reproduced (see IMPLEMENTATION_DECISIONS) |
 
 Not run: Playwright (no screens in this unit; the screens are IMP-136).
+
+## IMP-136: notification screens (2026-12-15)
+
+Test-first: `notifications-logic.test.ts`, `notification-bell.test.tsx`, `notifications-page.test.tsx`, `notification-preferences.test.tsx`, `notification-settings.test.tsx` and `email-templates.test.tsx` each failed first (module missing); the dashboard card's new expectations failed first (1 test), and the corrected texts' expectations failed first in the help desk, announcements and onboarding tests (7 tests). Three test expectations were adjusted after the first green attempt to match the drawn hint text and test timing (not weakened). The Codex fixes were RED first (4 tests failed before the code).
+
+| Check | Command (apps/web) | Result |
+| --- | --- | --- |
+| Targeted | `npx vitest run features/notifications features/activity features/dashboard components/shell`; help desk, announcements and onboarding tests | 94 and 78 passed; after the Codex fixes `features/notifications` 37 passed |
+| Full | `npx vitest run` | 105 files, 1040 tests passed (after the Codex fixes) |
+| Types | `npx tsc --noEmit -p .` | clean (before and after the Codex fixes) |
+| Lint | `npm run lint` | clean (before and after the Codex fixes) |
+| Build | `pnpm build` | built (three times; the last after the Codex fixes) |
+| Mock e2e | `E2E_SKIP_BUILD=1 E2E_PORT=3157 MOCK_API_PORT=3257 npx playwright test e2e/notifications-pages.spec.ts --workers=1` | 24 passed (six projects, axe clean); screenshots in `evidence/notifications/` |
+| Mock e2e | same, `activity-pages`, `dashboard-pages` (with notifications) | 42 passed |
+| Mock e2e | same, `announcements-pages`, `onboarding-pages`, `helpdesk-pages` (changed texts) | 50 passed |
+| Mock e2e | same, `organisation-pages`, `employees-pages` (Settings tabs, profile tab) | 96 passed |
+| Real API | `e2e/real-api/notifications.spec.ts`, `activity.spec.ts`, `onboarding.spec.ts` (selectors changed) | not run here (another unit's migration in progress); the caller runs them |
+| Review | `codex exec -s read-only` | 2 Medium and 1 Low, fixed RED first; no Critical or High |

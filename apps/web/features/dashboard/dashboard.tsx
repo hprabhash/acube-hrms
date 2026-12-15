@@ -21,7 +21,8 @@ import {
 import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
-import { listNotifications } from "@/features/activity/activity-client";
+import { announceChange, listNotifications, markRead } from "@/features/notifications/notifications-client";
+import { cardWhen, withinDays } from "@/features/notifications/notifications-logic";
 import { myFeed } from "@/features/announcements/announcements-client";
 import { PostIcon } from "@/features/announcements/announcement-parts";
 import {
@@ -199,7 +200,7 @@ export function Dashboard(p: DashboardProps) {
           and project cards are not shown. HR can link one.
         </Muted>
       </Hero>
-      <Notifications api={p.api} timeZone={p.timeZone} />
+      <Notifications api={p.api} timeZone={p.timeZone} today={p.today} />
     </div>
   );
 }
@@ -259,7 +260,7 @@ function EmployeeDashboard(p: DashboardProps) {
       <div className="grid gap-5 lg:grid-cols-3">
         <Projects api={api} today={today} />
         <UpcomingHolidays state={holidays} retry={retryHolidays} />
-        <Notifications api={api} timeZone={timeZone} />
+        <Notifications api={api} timeZone={timeZone} today={today} />
       </div>
     </div>
   );
@@ -972,60 +973,70 @@ function PinnedAnnouncements({ api, timeZone }: { api: ApiClient; timeZone: stri
   );
 }
 
+// "Recent notifications" (Main.dc.html L1204-1214, L1680-1684; IMP-136): the last 7 days in the
+// company's time zone, each with a dot (primary while unread), its title (a link that also marks
+// it read) and "Today, 10:05", "Yesterday" or "27 Nov".
 function Notifications({
   api,
   timeZone,
+  today,
 }: {
   api: ApiClient;
   timeZone: string;
+  today: string;
 }) {
-  const [state, retry] = useLoad(() => listNotifications(api), [api]);
+  const [state, retry] = useLoad(() => listNotifications(api, { limit: 10 }), [api]);
   return (
     <Card
       title="Recent notifications"
+      note="Last 7 days"
       action={<MoreLink href="/notifications">View all</MoreLink>}
     >
       <Body state={state} retry={retry} what="notifications">
-        {(page) =>
-          page.data.length === 0 ? (
+        {(page) => {
+          const recent = page.data.filter((n) => withinDays(n.createdAt, today, timeZone, 7)).slice(0, 4);
+          return recent.length === 0 ? (
             <Muted>You are all caught up.</Muted>
           ) : (
             <ul className="divide-y divide-ac-border">
-              {page.data.slice(0, 4).map((n) => {
+              {recent.map((n) => {
                 const href = safePath(n.linkPath);
                 return (
-                  <li key={n.id} className="flex gap-2 py-2.5">
+                  <li key={n.id} className="flex gap-2.5 py-3">
                     <span
                       aria-hidden="true"
                       className={cn(
                         "mt-1.5 size-1.5 shrink-0 rounded-full",
-                        n.readAt ? "bg-ac-border" : "bg-ac-primary",
+                        n.readAt ? "bg-ac-border-strong" : "bg-ac-primary",
                       )}
                     />
                     <span className="min-w-0">
                       {href ? (
                         <Link
                           href={href}
-                          className="text-[14px] text-ac-fg hover:underline"
+                          onClick={() => {
+                            if (!n.readAt) void markRead(api, n.id).then(announceChange);
+                          }}
+                          className="text-[13px] break-words text-ac-fg hover:underline"
                         >
                           {n.title}
                         </Link>
                       ) : (
-                        <span className="text-[14px] text-ac-fg">
+                        <span className="text-[13px] break-words text-ac-fg">
                           {n.title}
                         </span>
                       )}
-                      <span className="block text-[12px] text-ac-muted">
+                      <span className="block text-[12px] text-ac-muted tabular-nums">
                         {n.readAt ? "" : "Unread · "}
-                        {dayMonth(companyDate(n.createdAt, timeZone))}
+                        {cardWhen(n.createdAt, today, timeZone)}
                       </span>
                     </span>
                   </li>
                 );
               })}
             </ul>
-          )
-        }
+          );
+        }}
       </Body>
     </Card>
   );
