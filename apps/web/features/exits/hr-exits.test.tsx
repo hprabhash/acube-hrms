@@ -18,6 +18,7 @@ import {
   ROWS,
 } from "./exits-test-data";
 import { HrExits } from "./hr-exits";
+import { settlementOf } from "@/features/payroll/settlement-test-data";
 
 const TZ = "Asia/Kolkata";
 const EMP = (id: string, displayName: string, status: string) => ({
@@ -266,7 +267,7 @@ describe("HrExits", () => {
       within(sheet)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Clearance", "Exit interview", "Details"]);
+    ).toEqual(["Clearance", "Exit interview", "Full & final", "Details"]);
     const teams = await within(sheet).findByRole("list", { name: "Clearance" });
     const [it_, fin, mgr, hr] = within(teams).getAllByRole("listitem");
     expect(within(it_!).getByText("IT")).toBeTruthy();
@@ -525,6 +526,25 @@ describe("HrExits", () => {
       "Karthik Raman, 2 Dec 2026",
     ])
       expect(within(kv).getAllByText(t).length, t).toBeGreaterThan(0);
+  });
+
+  // IMP-126b: the Full & final tab (L2367) reads the exit's settlement only when opened.
+  it("shows the exit's settlement under Full & final for exit managers", async () => {
+    const { api, calls } = fake((c) =>
+      c.url === "/hr/exits/x4/settlement"
+        ? [200, settlementOf({ exitId: "x4", status: "settled" })]
+        : undefined,
+    );
+    show(api);
+    await userEvent.click(
+      await screen.findByRole("radio", { name: /^All/ }),
+    );
+    const sheet = await open("Lalitha S");
+    expect(calls.some((c) => c.url.endsWith("/settlement"))).toBe(false);
+    await userEvent.click(within(sheet).getByRole("tab", { name: "Full & final" }));
+    const box = await within(sheet).findByRole("region", { name: "Settlement" });
+    expect(within(box).getByText("Net payable")).toBeTruthy();
+    expect(within(box).getByText("Approved, to be paid")).toBeTruthy();
   });
 
   it("shows a clearer only the sheet's clearance and details, without HR's actions", async () => {

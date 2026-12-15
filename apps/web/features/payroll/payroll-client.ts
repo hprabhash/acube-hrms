@@ -211,6 +211,11 @@ export function runRefusal(code: string | undefined): string {
       return "This employee has no primary bank account. Add one, then release the salary.";
     case "no_employee_record":
       return "Payslips need an employee record, and your account has none.";
+    // A monthly run still paying a leaver whose settlement pays the month (IMP-125).
+    case "settled_leaver":
+      return "Someone in this run has a full-and-final settlement that already pays this month. Compute the run again to leave them out, then approve.";
+    case "settlement_run":
+      return "This is a full-and-final settlement: work on it under Payroll runs › Settlements.";
     default:
       return "";
   }
@@ -275,6 +280,28 @@ export const claimTypes = (api: ApiClient) => call<Schemas["ClaimTypes"]>(() => 
 export const updateClaimType = (api: ApiClient, claimTypeId: string, version: string, body: Schemas["ClaimTypeUpdate"]) =>
   call<ClaimType>(() => api.PUT("/payroll/claim-types/{claimTypeId}", { params: { path: { claimTypeId }, header: { "If-Match": version } }, body }));
 export const addSuggestedClaimTypes = (api: ApiClient) => call<Schemas["ClaimTypes"]>(() => api.POST("/payroll/claim-types/suggested"));
+
+// ---- Full-and-final settlements (HR-011; IMP-125, IMP-126b) ----
+export type Settlement = Schemas["Settlement"];
+export type SettlementDetail = Schemas["SettlementDetail"];
+export type SettlementLine = Schemas["SettlementLine"];
+export type SettlementSummary = Schemas["SettlementSummary"];
+export type SettlementCandidate = Schemas["SettlementCandidate"];
+export type SettlementList = Schemas["SettlementList"];
+export type SettlementCreate = Schemas["SettlementCreate"];
+export type SettlementInputs = Schemas["SettlementInputs"];
+export const listSettlements = (api: ApiClient) => call<SettlementList>(() => api.GET("/payroll/settlements"));
+/** Opens and computes a settlement for an exit ready to settle; carries an Idempotency-Key. */
+export const createSettlement = (api: ApiClient, body: SettlementCreate) =>
+  call<SettlementDetail>(() => api.POST("/payroll/settlements", { params: { header: key() }, body }));
+export const getSettlement = (api: ApiClient, runId: string) => call<SettlementDetail>(() => api.GET("/payroll/settlements/{runId}", run(runId)));
+export const computeSettlement = (api: ApiClient, runId: string, body: SettlementInputs) =>
+  call<SettlementDetail>(() => api.POST("/payroll/settlements/{runId}/compute", { ...run(runId), body }));
+export const approveSettlement = (api: ApiClient, runId: string) =>
+  call<SettlementDetail>(() => api.POST("/payroll/settlements/{runId}/approve", run(runId)));
+/** The statement PDF, once approved (409 not_approved before). */
+export const settlementStatementPdf = (api: ApiClient, runId: string) =>
+  call<Blob>(() => api.GET("/payroll/settlements/{runId}/statement", { ...run(runId), parseAs: "blob" }));
 
 export const myGratuity = (api: ApiClient) => call<Schemas["MyGratuity"]>(() => api.GET("/me/gratuity"));
 export const estimateGratuity = (api: ApiClient, exitDate: string, wages: string | undefined, fixedTerm: boolean) =>

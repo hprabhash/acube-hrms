@@ -3895,3 +3895,41 @@ A subagent built this unit, test-first (DB test 82 and the Go settlement tests R
 - **Additions and deviations (recorded):** a third-level member with their own reports shows the count; zoom goes down to 20% (the design's minimum is not stated) so Fit can show a wide chart whole; the chart opens fitted when wider than the screen, never below 50%; it moves smoothly only after the reader moves it.
 - **Who sees it.** The tab needs `employees.directory.view` on top of the page's `organization.structure.view`; names link to profiles only with `employees.records.view`. Codex (Medium) noted that directory access alone does not reach the chart: kept, because the chart belongs to the Organisation page (recorded, not changed).
 - **Codex review (read-only).** High: the directory was cut off after 100 pages without saying so; fixed. Medium: a very deep chain could overflow the stack; fixed. Medium: Fit stopped at 50%; fixed. All RED first.
+## IMP-126b as built: the Full & final tab and payroll's settlements (2026-12-15)
+
+- **Exit sheet › Full & final** (`apps/web/features/exits/exit-settlement.tsx`; Exits.dc.html L2349-2351, L2367): a tab for exit managers, after Exit interview. It reads `GET /hr/exits/{id}/settlement` only when opened (the read is audited). It shows:
+  - the design's "Settlement" key-values with the API's lines and labels, in its order; Indian-grouped ₹; "−₹" (U+2212) for deductions and recoveries; then "Net payable", and "Still owed by {name}" when the receivable is not zero;
+  - the info lines under "Notes", each with its basis, not counted;
+  - "Due dates": the settlement (LWD + 2 working days), gratuity (LWD + 30, only when gratuity is paid) and the letters, with Overdue badges from the API's flags (none once paid);
+  - the design's F&F status chip (FFT: Not started, Calculating, Awaiting approval, "Approved, to be paid", Paid);
+  - the gratuity review and the "monthly run already paid the final month" notes;
+  - "Statement (PDF)", disabled with its reason until approved;
+  - "Letters": the service certificate and relieving letter from the final LWD of a confirmed exit, as the API allows.
+  With no settlement (404) the tab says who acts next: the manager, HR, or payroll after the LWD (or now, under Payroll runs › Settlements); withdrawn and cancelled exits have none.
+- **Payroll runs › Settlements** (`/payroll/settlements`, `features/payroll/settlements.tsx`): Runs and Settlements tabs on the payroll runs page (`runs-tabs.tsx`; the sidebar item stays "Payroll runs"). The list shows "Ready to settle" (the API's `toSettle`) with "Start settlement" for run managers, and the settlements with status, LWD, net, receivable and settlement due with an Overdue badge ("—" before computing). The start form has the pay date (preset to today; on or after the first of the LWD's month), notice pay in lieu (termination, end of contract and retirement only) and earned leave to encash (optional). It posts `createSettlement` with an Idempotency-Key and opens the settlement.
+- **One settlement** (`/payroll/settlements/{runId}`): the header ("Settlement · {name}", the run's status, code, type, LWD and pay date); the statement with each line's basis; "Worked out from" (exit status, fixed gross, leave days and whether payroll entered them, shortfall, notice paid and in lieu, set-off base and limit, the dates). The actions:
+  - Compute again (manage; draft or computed), with the last-entered inputs prefilled;
+  - Approve (approve; computed), held back with the reason for the maker and while `no_bank`;
+  - Statement (PDF) once approved;
+  - Bank advice (manage with `employees.bank.view` or `.manage`; Codex Medium);
+  - Mark paid (manage; approved), through the runs' own endpoints, which close the exit.
+- **Refusals:** every 409 and 403 code of settlements.go and the shared run codes has a sentence (`settlementRefusal`). The monthly run's `runRefusal` gained `settled_leaver` and `settlement_run`. 422 pointers land on their fields, and the focus goes to the first invalid field.
+- **Deviations and additions (IMP-074 rule; recorded):**
+  - The letters open from the LWD (the API's statutory rule), not after "Paid" as the design has it.
+  - The API's lines replace the design's six fixed lines. Paise show when not zero.
+  - The design's "Leave encashment not applicable" alert (handbook 7.11) is not drawn, because the provisional rule encashes leave (BR-EXT-001).
+  - The design's "Send for approval", "Approve F&F" and "Relieving letter" sheet actions are not drawn: approval belongs to payroll (maker-checker), and the letters are in the tab.
+  - Settlements are a tab beside the runs instead of a "Settlement" kind in the runs list, because the API lists them apart (IMP-125).
+  - Notes, receivable, due dates, "Worked out from" and the basis per line are additions.
+  - File names are the app's own (`Settlement_statement_{code}.pdf`, `Service_certificate_{code}.pdf`, `Relieving_letter_{code}.pdf`, `settlement-bank-advice-{code}.csv`), because the client cannot read Content-Disposition through the shared call.
+- **Mock data** (`e2e/mock-api.mjs`): Zoë's settlement computed, with a gratuity review, a recovery and a receivable; Lalitha's approved, with crore amounts and both due dates overdue; Om's paid; two exits ready to settle, one with the longest name. The mock payroll user gained `employees.bank.view`.
+- **Real-API journey held** (`e2e/real-api/settlements.spec.ts`, uncommitted): Pooja Payroll starts and computes; Charan Checker approves and downloads the statement; Pooja exports the bank advice and marks it paid; Hema HR reads the Full & final tab and downloads the statement and both letters. `SeedBrowser` lacks a leaver ready to settle. In each browser company it needs "Sana S" (no sign-in) with:
+  - saved payroll settings, a structure and a salary in force on her LWD;
+  - a primary bank account;
+  - an exit confirmed by Hema whose final LWD is the company's today minus 3 days.
+  The grants are already there (pay@ manage and bank view, chk@ approve, hr@ exits.manage). It was not run: the other unit's migration 00059 was uncommitted.
+- **Codex review (read-only):** three Mediums.
+  1. Bank advice was offered without bank-detail access. It is now gated on the bank codes; fixed RED first.
+  2. A 403 `bank_scope` got a generic sentence. It now falls back to the run words; fixed RED first.
+  3. "Mojibake in ₹ and −". Assessed as a false positive: the bytes are UTF-8 U+20B9 and U+2212 (checked), and the screenshots render them correctly. Codex's console decoded them with another code page.
+  No Critical, High or Low findings.

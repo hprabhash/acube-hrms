@@ -90,6 +90,29 @@ export const saveInterview = (
     }),
   );
 
+// ---- The exit's settlement and letters (IMP-125, IMP-126b), for exit managers ----
+export type ExitLetter = Schemas["ExitLetter"];
+export const getExitSettlement = (api: ApiClient, exitId: string) =>
+  call<Schemas["Settlement"]>(() => api.GET("/hr/exits/{exitId}/settlement", one(exitId)));
+export const exitStatementPdf = (api: ApiClient, exitId: string) =>
+  call<Blob>(() =>
+    api.GET("/hr/exits/{exitId}/settlement/statement", {
+      ...one(exitId),
+      parseAs: "blob",
+    }),
+  );
+export const exitLetterPdf = (
+  api: ApiClient,
+  exitId: string,
+  letter: ExitLetter,
+) =>
+  call<Blob>(() =>
+    api.GET("/hr/exits/{exitId}/letters/{letter}", {
+      params: { path: { exitId, letter } },
+      parseAs: "blob",
+    }),
+  );
+
 // ---- Settings ----
 export const getExitSettings = (api: ApiClient) =>
   call<ExitSettings>(() => api.GET("/hr/exits/settings"));

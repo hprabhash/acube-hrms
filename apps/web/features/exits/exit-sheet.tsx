@@ -4,8 +4,9 @@
 // Alt+↑/↓. From GET /hr/exits/{id}. The actions are the ones the API says the caller may do now
 // (IMP-124): HR confirms or changes the terms and cancels; each team clears or flags its own item,
 // in parallel (the design's fixed order and "Mark next team cleared" are relaxed, recorded); HR
-// records the interview. The design's settlement actions ("Send for approval", "Approve F&F",
-// "Relieving letter") belong to the settlement run (IMP-125). Project additions: the Details tab
+// records the interview. The Full & final tab (IMP-126b, exit managers) shows the settlement and
+// issues the letters; approving and paying it are payroll's (IMP-125), so the design's "Send for
+// approval" and "Approve F&F" are not drawn. Project additions: the Details tab
 // with the terms, each item's note, who changed it and when, and what is left to clear.
 import {
   useEffect,
@@ -75,8 +76,9 @@ import {
   TYPE_WORDS,
 } from "./exits-logic";
 import { StatusChip } from "./exits-parts";
+import { FullFinalTab } from "./exit-settlement";
 
-type Tab = "clearance" | "interview" | "details";
+type Tab = "clearance" | "interview" | "settlement" | "details";
 type Modal =
   | { kind: "confirm" }
   | { kind: "cancel" }
@@ -214,7 +216,12 @@ export function ExitSheet({
 
   const tabs: [Tab, string][] = [
     ["clearance", "Clearance"],
-    ...(manages ? [["interview", "Exit interview"] as [Tab, string]] : []),
+    ...(manages
+      ? [
+          ["interview", "Exit interview"] as [Tab, string],
+          ["settlement", "Full & final"] as [Tab, string],
+        ]
+      : []),
     ["details", "Details"],
   ];
   function tabKeys(e: KeyboardEvent) {
@@ -356,6 +363,8 @@ export function ExitSheet({
         </p>
       </>
     );
+  } else if (tab === "settlement") {
+    body = <FullFinalTab api={api} exit={x} today={today} />;
   } else if (tab === "interview") {
     const iv = x.interview;
     const [rehire] = rehireWords(iv?.rehire);

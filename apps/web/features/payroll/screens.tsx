@@ -12,6 +12,7 @@ import { MyPayroll, MyPayslip } from "./payslips";
 import { PayrollReports } from "./payroll-reports";
 import { PayrollRunPage } from "./run";
 import { PayrollRuns } from "./runs";
+import { PayrollSettlements, SettlementPage } from "./settlements";
 import { SalaryStructures } from "./salary";
 import { PayrollSettings } from "./settings";
 
@@ -35,6 +36,27 @@ export function PayrollRunScreen({
   canApprove: boolean;
 }) {
   return <PayrollRunPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} />;
+}
+
+/** Full-and-final settlements beside the runs (IMP-126b). */
+export function PayrollSettlementsScreen({ csrfToken, canManage, today }: { csrfToken: string; canManage: boolean; today: string }) {
+  return <PayrollSettlements api={useApi(csrfToken)} canManage={canManage} today={today} />;
+}
+
+export function SettlementScreen({
+  csrfToken,
+  runId,
+  canManage,
+  canApprove,
+  canBank,
+}: {
+  csrfToken: string;
+  runId: string;
+  canManage: boolean;
+  canApprove: boolean;
+  canBank: boolean;
+}) {
+  return <SettlementPage api={useApi(csrfToken)} runId={runId} canManage={canManage} canApprove={canApprove} canBank={canBank} />;
 }
 
 export function MyPayrollScreen({ csrfToken }: { csrfToken: string }) {

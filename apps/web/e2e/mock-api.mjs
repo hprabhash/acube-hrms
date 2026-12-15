@@ -41,7 +41,7 @@ export const SESSIONS = {
   "e2e-payroll": {
     ...base("Lakshmi Sundaram", "lakshmi@ats.example"),
     employee: { id: "01937000-0000-7000-8000-0000000d0163", employeeCode: "ATS-000063", displayName: "Lakshmi Sundaram" },
-    permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.manage", "payroll.settings.manage"].map(grant),
+    permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.manage", "payroll.settings.manage", "employees.bank.view"].map(grant),
   },
   // HR who writes announcements (IMP-116), with an employee record of their own.
   "e2e-hr": {
@@ -2484,8 +2484,124 @@ const EX_MINE = {
   terms: EX_TERMS,
 };
 const EX_SETTINGS = { noticeDaysProbation: 30, noticeDaysConfirmed: 60, noticeRecoveryTypes: ["resignation"], isDefault: true, source: EX_TERMS.source, version: '"0"' };
+// ---- Full-and-final settlements (IMP-125, IMP-126b): Zoë's computed and awaiting approval, with a
+// gratuity review and a receivable; Lalitha's approved, with crore-scale gratuity and both due dates
+// overdue; Om's paid. Two exits are ready to settle, one with the longest name. Amounts are fictional.
+const stRun = (n) => `01937000-0000-7000-8000-0000000f3${n}`;
+const stLine = (position, code, label, kind, value, basis, wage = false) => ({ position, code, label, kind, value, wage, basis });
+const stDue = (settlement, gratuity, letters, settlementOverdue = false, gratuityOverdue = false) => ({ settlement, gratuity, letters, settlementOverdue, gratuityOverdue });
+const stOf = (n, name, over) => ({
+  runId: stRun(n),
+  exitId: `01937000-0000-7000-8000-0000000f1${n}`,
+  employee: exPerson(n, name),
+  separationType: "resignation",
+  status: "settling",
+  lastWorkingDay: "2026-12-05",
+  fixedGross: "60000.00",
+  gross: "0.00",
+  deductions: "0.00",
+  net: "0.00",
+  receivable: "0.00",
+  shortfallDays: 0,
+  shortfallValue: "0.00",
+  noticePayDays: 0,
+  noticePayInLieuDays: null,
+  earnedLeaveDays: "0",
+  earnedLeaveEntered: null,
+  capBase: "28065.00",
+  cap: "14032.50",
+  due: stDue("2026-12-09", "2027-01-04", "2026-12-15"),
+  gratuityReview: false,
+  gratuityReviewReason: null,
+  monthPaidByRun: null,
+  lines: [],
+  lettersAvailable: true,
+  ...over,
+});
+const ST = {
+  206: stOf(206, "Zoë D'Souza-Fernandes", {
+    separationType: "medical",
+    gross: "52404.00", deductions: "1800.00", net: "36604.00", receivable: "11532.50", shortfallDays: 12, shortfallValue: "24000.00",
+    earnedLeaveDays: "4.5", earnedLeaveEntered: "4.5",
+    gratuityReview: true,
+    gratuityReviewReason: "Service of 4 years and 241 days: the fifth-year rule turns on days worked, which attendance cannot show for 2022. Check the attendance register before approving.",
+    lines: [
+      stLine(1, "BASIC", "Basic", "earning", "9677.00", "Salary for days worked to the LWD: 5 of 31 days paid (payroll engine proration)", true),
+      stLine(2, "HRA", "House rent allowance", "earning", "4839.00", "Salary for days worked to the LWD: 5 of 31 days paid (payroll engine proration)", true),
+      stLine(3, "SPECIAL", "Special allowance", "earning", "27504.00", "Salary for days worked to the LWD: 5 of 31 days paid (payroll engine proration)", true),
+      stLine(4, "LEAVE_ENCASHMENT", "Leave encashment", "earning", "10384.00", "Fixed gross 60000.00 ÷ 26 × 4.5 days of earned leave (entered by payroll)"),
+      stLine(5, "EPF", "Employee provident fund", "deduction", "1800.00", "Payroll engine on the final month's wage lines, statutory rules for December 2026"),
+      stLine(6, "LOAN_RECOVERY", "Salary advance recovery (advance of 1 Aug 2026, balance in full)", "recovery", "14000.00", "Within what is left of 50% of 28065.00 (code_wages): 14032.50"),
+      stLine(7, "NOTICE_SHORTFALL", "Notice shortfall", "info", "24000.00", "Fixed gross 60000.00 ÷ 30 × 12 days (60 required − 48 served − 0 waived − 0 paid in lieu)"),
+      stLine(8, "RECEIVABLE", "Receivable", "info", "11532.50", "What the set-off limit left unrecovered: owed by the employee"),
+    ],
+  }),
+  207: stOf(207, "Lalitha S", {
+    separationType: "retirement", status: "settled", lastWorkingDay: "2026-10-31", fixedGross: "985000.00", earnedLeaveDays: "30",
+    gross: "12345678.90", deductions: "2345678.90", net: "10000000.00",
+    due: stDue("2026-11-04", "2026-11-30", "2026-11-10", true, true),
+    lines: [
+      stLine(1, "BASIC", "Basic", "earning", "492500.00", "Salary for days worked to the LWD: 31 of 31 days paid", true),
+      stLine(2, "SPECIAL", "Special allowance", "earning", "492500.00", "Salary for days worked to the LWD: 31 of 31 days paid", true),
+      stLine(3, "LEAVE_ENCASHMENT", "Leave encashment", "earning", "1136538.46", "Fixed gross 985000.00 ÷ 26 × 30 days of earned leave (whole_balance)"),
+      stLine(4, "GRATUITY", "Gratuity", "earning", "10224140.44", "Basic 492500.00 × 15 ÷ 26 × 36 years (35 years 8 months, rounded up past six months)"),
+      stLine(5, "TDS", "Income tax (TDS)", "deduction", "2345678.90", "Tax at the margin of the year's approved pay (the off-cycle method)"),
+      stLine(6, "PT", "Professional tax", "deduction", "0.00", "Tamil Nadu: nothing due in this half-year"),
+    ],
+  }),
+  208: stOf(208, "Om", {
+    separationType: "end_of_contract", status: "closed", lastWorkingDay: "2026-06-30",
+    gross: "5600.00", deductions: "448.00", net: "5152.00",
+    due: stDue("2026-07-02", "2026-07-30", "2026-07-10"),
+    lines: [
+      stLine(1, "BASIC", "Basic", "earning", "5600.00", "Salary for days worked to the LWD: 3 of 30 days paid", true),
+      stLine(2, "TDS", "Income tax (TDS)", "deduction", "448.00", "Tax at the margin of the year's approved pay"),
+      stLine(3, "GRATUITY", "Gratuity", "info", "0.00", "Not due: 1 year 2 months of service, under five years"),
+    ],
+  }),
+};
+const stRunOf = { 206: "computed", 207: "approved", 208: "disbursed" };
+const stDetail = (n) => ({
+  ...ST[n],
+  runStatus: stRunOf[n],
+  payDate: n === 206 ? "2026-12-09" : n === 207 ? "2026-11-04" : "2026-07-02",
+  youComputed: false,
+  computedAt: "2026-12-08T05:30:00Z",
+  approvedAt: n === 206 ? null : "2026-12-09T05:30:00Z",
+  disbursedAt: n === 208 ? "2026-07-02T05:30:00Z" : null,
+  problems: [],
+});
+const ST_LIST = {
+  data: [206, 207, 208].map((n) => ({
+    runId: ST[n].runId, exitId: ST[n].exitId, employee: ST[n].employee, status: ST[n].status, runStatus: stRunOf[n],
+    lastWorkingDay: ST[n].lastWorkingDay, net: ST[n].net, receivable: ST[n].receivable, due: ST[n].due,
+  })),
+  toSettle: [
+    { exitId: "01937000-0000-7000-8000-0000000f1209", employee: exPerson(209, EX_LONG), separationType: "termination", status: "clearing", lastWorkingDay: "2026-12-10" },
+    { exitId: "01937000-0000-7000-8000-0000000f1210", employee: exPerson(210, "Aarav Sharma"), separationType: "resignation", status: "confirmed", lastWorkingDay: "2026-11-28" },
+  ],
+};
+/** The settlements answer for a path and a session, or undefined when the path is not one. */
+function settlementsAnswer(path, token) {
+  const payroll = token === "e2e-payroll";
+  if (path === "/api/v1/payroll/settlements") return payroll ? [200, ST_LIST] : [403, "forbidden"];
+  const run = /^\/api\/v1\/payroll\/settlements\/([^/]+)$/.exec(path);
+  if (run) {
+    const n = Object.keys(ST).find((k) => ST[k].runId === run[1]);
+    return payroll && n ? [200, stDetail(Number(n))] : [404, "not_found"];
+  }
+  const ex = /^\/api\/v1\/hr\/exits\/([^/]+)\/settlement$/.exec(path);
+  if (ex) {
+    const n = Object.keys(ST).find((k) => ST[k].exitId === ex[1]);
+    return token === "e2e-exits" && n ? [200, ST[n]] : token === "e2e-exits" ? [404, "not_found"] : [403, "forbidden"];
+  }
+  return undefined;
+}
+
 /** The exits answer for a path and a session, or undefined when the path is not an exits one. */
 function exitsAnswer(path, token) {
+  const st = settlementsAnswer(path, token);
+  if (st) return st;
   const clearer = token === "e2e-clearer";
   const sees = token === "e2e-exits" || clearer;
   if (path === "/api/v1/me/exit") return [200, token === "e2e-employee" ? EX_MINE : { exit: null, terms: EX_TERMS }];

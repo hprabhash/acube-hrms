@@ -1536,3 +1536,24 @@ Test-first: `db/tests/82_settlements.sql` failed at migration 57 and passes at 5
 ### Held real-API journeys, run after IMP-125 (2026-12-15)
 
 `SeedBrowser` now gives Hema HR `employees.records.view` beside the documents codes, so she can open a record (`go test -tags integration -p 1 -count=1 ./internal/serve/ ./internal/apitest/`: ok). `pnpm build`, then `npx playwright test -c playwright.real-api.config.ts e2e/real-api/documents.spec.ts e2e/real-api/exits.spec.ts --workers=1`: 4 passed (desktop-light, mobile-dark): the documents journey (Devi uploads through the web origin to local storage, the type check and the fake scan; Hema verifies; Devi downloads) and the exits journey (IMP-126: Leela resigns, Devi accepts, Hema confirms, Ravi IT and Pooja Payroll clear).
+## IMP-126b: the Full & final tab and payroll's settlements (2026-12-15)
+
+RED first:
+- `settlement-logic.test.ts`, `exit-settlement.test.tsx` and `settlements.test.tsx` failed with no module.
+- `hr-exits.test.tsx` failed on its two changed tests: the tab list, and the new Full & final test.
+- The two Codex fixes failed before their changes: the bank-advice gate in `settlements.test.tsx`, and the `bank_scope` sentence in `settlement-logic.test.ts`.
+- `runs-tabs.test.tsx` was written after its three-line component and was not run RED (recorded).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit | `npx vitest run features/payroll/settlement-logic.test.ts features/payroll/settlements.test.tsx features/payroll/runs-tabs.test.tsx features/exits/exit-settlement.test.tsx features/exits/hr-exits.test.tsx` (apps/web) | all passed |
+| Unit | `npx vitest run` (apps/web, before the Codex fixes) | 95 files, 968 passed |
+| Unit | `npx vitest run` (after the Codex fixes) | 95 files, 969 passed |
+| Types | `npx tsc --noEmit -p .` | clean, before and after the fixes; it ran against the other unit's regenerated `schema.ts` |
+| Lint | `npm run lint` | clean, before and after |
+| Build | `pnpm build` | compiled, before and after |
+| Mock e2e + axe | `E2E_SKIP_BUILD=1 E2E_PORT=3157 MOCK_API_PORT=3257 npx playwright test e2e/settlements-pages.spec.ts --workers=1` | 18 passed (3 tests at the six projects); evidence in `evidence/settlements/` |
+| Mock e2e (touched specs) | same, `e2e/exits-pages.spec.ts e2e/payroll-pages.spec.ts` (before the fixes) | 90 passed |
+| Mock e2e (final) | same, `e2e/settlements-pages.spec.ts e2e/exits-pages.spec.ts e2e/payroll-pages.spec.ts e2e/payroll-setup-pages.spec.ts` (after the fixes and the mock-data correction) | 120 passed |
+| Real API | `e2e/real-api/settlements.spec.ts` | not run, held: the seed has no leaver ready to settle (IMP-126b as built), and migration 00059 of the other unit was uncommitted |
+| Review | `codex exec -s read-only` | 3 Medium: 2 fixed RED first, 1 assessed as a false positive (encoding); no Critical, High or Low |

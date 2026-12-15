@@ -42,7 +42,7 @@ const shift = (period: string, months: number) => {
 /** "2026-11" → "2026-10": the month a run is compared with (IMP-091). */
 export const previousPeriod = (period: string) => shift(period, -1);
 
-const isZero = (v: string) => /^-?0*(\.0*)?$/.test(v);
+export const isZero = (v: string) => /^-?0*(\.0*)?$/.test(v);
 
 /** A change in rupees with its sign: "+ ₹25,000", "− ₹3,333.50", or "₹0". */
 export function signedMoney(value: string): string {
