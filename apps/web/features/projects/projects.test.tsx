@@ -1,6 +1,6 @@
-// Clients & projects (12-01 to 12-03; PRJ-001 to PRJ-004, BR-PRJ-001): the projects table and
-// its filter, the New project dialog (not billable unless chosen), assignments (billing must
-// be chosen), rates only for billing holders, and My projects.
+// A project's page and My projects (12-02, 12-03; PRJ-003, PRJ-004, BR-PRJ-001): assignments
+// (billing must be chosen), rates only for billing holders, and My projects. The projects and
+// clients lists moved to the directory (IMP-134, directory.test.tsx).
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -8,9 +8,7 @@ import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { MyProjects, when } from "./my-projects";
 import { ProjectDetail } from "./project-detail";
-import { ClientsPanel, ProjectsPanel } from "./projects";
 
-const client = { id: "c1", code: "NORTHWIND", name: "Northwind Retail", status: "active", version: '"1"' };
 const project = {
   id: "p1",
   code: "NW-PORTAL",
@@ -39,74 +37,6 @@ const assignment = (id: string, over: Record<string, unknown> = {}) => ({
 });
 const page = (data: unknown[]) => ({ data, page: { limit: 50, nextCursor: null } });
 const people = page([{ id: "e2", employeeCode: "ATS-000102", displayName: "Divya Natarajan" }]);
-
-describe("ProjectsPanel", () => {
-  it("lists projects and filters by status", async () => {
-    const { api, calls } = routedApi((c) => (c.url === "/projects" ? [200, page(c.search.includes("on_hold") ? [] : [project])] : [500]));
-    const { container } = render(<ProjectsPanel api={api} canManage={false} />);
-    const table = await screen.findByRole("table", { name: "Projects" });
-    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Customer portal rebuild.*Northwind Retail.*Karthik Raman.*1 Apr 2026 – present.*Billable.*Active/);
-    expect(screen.queryByRole("button", { name: "New project" })).toBeNull();
-    expect(await axeViolations(container)).toEqual([]);
-    await userEvent.setup().click(screen.getByRole("button", { name: "On hold" }));
-    expect(await screen.findByText("No projects with this status")).toBeTruthy();
-    expect(calls.at(-1)!.search).toMatch(/status=on_hold/);
-  });
-
-  it("creates a project, not billable unless chosen", async () => {
-    let sent: Call | undefined;
-    const { api } = routedApi((c) => {
-      if (c.url === "/projects" && c.method === "GET") return [200, page([])];
-      if (c.url === "/clients") return [200, page([client])];
-      if (c.url === "/employees") return [200, people];
-      if (c.url === "/projects" && c.method === "POST") {
-        sent = c;
-        return [409, { code: "duplicate_code" }];
-      }
-      return [500];
-    });
-    const user = userEvent.setup();
-    render(<ProjectsPanel api={api} canManage />);
-    await user.click(await screen.findByRole("button", { name: "New project" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Create project" }));
-    expect(within(dialog).getByText("Choose a client.")).toBeTruthy();
-    await within(dialog).findByRole("option", { name: "Northwind Retail · NORTHWIND" });
-    await user.selectOptions(within(dialog).getByLabelText("Client"), "c1");
-    await user.type(within(dialog).getByLabelText("Code"), "nw-app");
-    await user.type(within(dialog).getByLabelText("Name"), "App");
-    await user.type(within(dialog).getByLabelText("Start date"), "2026-05-01");
-    await user.click(within(dialog).getByRole("button", { name: "Create project" }));
-    expect(await within(dialog).findByText("Another project already uses this code.")).toBeTruthy();
-    expect(sent!.body).toEqual({ clientId: "c1", code: "NW-APP", name: "App", startDate: "2026-05-01", billable: false });
-  });
-});
-
-describe("ClientsPanel", () => {
-  it("lists clients and edits one with its version", async () => {
-    let patch: Call | undefined;
-    const { api } = routedApi((c) => {
-      if (c.method === "PATCH") {
-        patch = c;
-        return [200, { ...client, name: "Northwind" }];
-      }
-      return [200, page([client])];
-    });
-    const user = userEvent.setup();
-    render(<ClientsPanel api={api} canManage />);
-    const table = await screen.findByRole("table", { name: "Clients" });
-    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/Northwind Retail.*NORTHWIND.*Active/);
-    await user.click(within(table).getByRole("button", { name: /Edit/ }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).queryByLabelText("Code")).toBeNull();
-    await user.clear(within(dialog).getByLabelText("Name"));
-    await user.type(within(dialog).getByLabelText("Name"), "Northwind");
-    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
-    await screen.findByRole("table", { name: "Clients" });
-    expect(patch!.headers.get("if-match")).toBe('"1"');
-    expect(patch!.body).toEqual({ name: "Northwind", status: "active" });
-  });
-});
 
 function detailApi(over: (c: Call) => [number, unknown?] | undefined = () => undefined) {
   return routedApi((c) => {

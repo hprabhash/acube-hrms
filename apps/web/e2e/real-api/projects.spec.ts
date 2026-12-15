@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Clients & projects against the real API (12-01, 12-02; PRJ-001 to PRJ-003, BR-PRJ-001): an
+// Clients & projects against the real API (12-01, 12-02; PRJ-001 to PRJ-003, BR-PRJ-001; IMP-134): an
 // administrator with all-branch project and billing access adds a client and a billable
 // project, assigns a colleague (billing must be chosen), sees that the assignment has no rate
 // yet, sets one, and reads it back. Each browser project works in its own company (seeded by
@@ -26,28 +26,42 @@ test("an administrator adds a client and a project, assigns someone and sets a r
   await signIn(page, c.admin);
   await expect(page).toHaveURL(/\/$/);
 
-  // A client.
+  // A client from the directory (IMP-134): the code is made from the name; the contact is checked.
   await page.goto("/projects?tab=clients");
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Add client" }).click({ timeout: 15_000 });
   const addClient = page.getByRole("dialog", { name: "Add client" });
-  await addClient.getByLabel("Code").fill(`CL${run}`);
-  await addClient.getByLabel("Name").fill(`Client ${run}`);
+  await addClient.getByLabel("Client name").fill(`Client ${run}`);
+  await expect(addClient.getByLabel("Client code")).toHaveValue(`CLIENT-${run}`);
+  await addClient.getByLabel("Email").fill("not-an-email");
   await addClient.getByRole("button", { name: "Add client" }).click();
-  await expect(main.getByRole("table", { name: "Clients" })).toContainText(`Client ${run}`);
+  await expect(addClient.getByText("Enter a valid email.")).toBeVisible();
+  await addClient.getByLabel("Email").fill("client-contact@tenant-a.example");
+  await addClient.getByLabel("Name", { exact: true }).fill("Sunita Rao");
+  await addClient.getByRole("button", { name: "Add client" }).click();
+  await expect(main.getByRole("table", { name: "Clients" })).toContainText(`Client ${run}`, { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Clients" })).toContainText("Sunita Rao");
 
-  // A billable project for it; the new project's page opens.
+  // A billable project in three steps, with a budget.
   await page.goto("/projects");
   await main.getByRole("button", { name: "New project" }).click({ timeout: 15_000 });
   const add = page.getByRole("dialog", { name: "New project" });
-  await add.getByLabel("Client").selectOption({ label: `Client ${run} · CL${run}` });
-  await add.getByLabel("Code").fill(`P${run}`);
-  await add.getByLabel("Name").fill(`Portal ${run}`);
-  await add.getByLabel("Billing").selectOption("true");
+  await add.getByLabel("Project name").fill(`Portal ${run}`);
+  await add.getByLabel("Client", { exact: true }).selectOption({ label: `Client ${run}` });
+  await add.getByLabel("Project code").fill(`P${run}`);
+  await add.getByRole("radio", { name: "Billable", exact: true }).click();
+  await add.getByRole("tab", { name: /Schedule & budget/ }).click();
   await add.getByLabel("Start date").fill("2026-01-01");
+  await add.getByLabel("Budgeted hours").fill("400");
   await add.getByRole("button", { name: "Create project" }).click();
-  await expect(main.getByRole("heading", { level: 2, name: `Portal ${run}` })).toBeVisible({ timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Projects" })).toContainText(`Portal ${run}`, { timeout: 15_000 });
 
+  // Its sheet, then its page for assignments and rates.
+  await main.getByRole("button", { name: `Open Portal ${run}` }).click();
+  const sheet = page.getByRole("dialog", { name: `Portal ${run}` });
+  await expect(sheet).toContainText("400 h");
+  await sheet.getByRole("link", { name: "Billing and rates" }).click();
+  await expect(main.getByRole("heading", { level: 2, name: `Portal ${run}` })).toBeVisible({ timeout: 15_000 });
   // An assignment: billing has no default.
   await main.getByRole("button", { name: "Assign someone" }).click();
   const assign = page.getByRole("dialog");
@@ -71,4 +85,9 @@ test("an administrator adds a client and a project, assigns someone and sets a r
   await expect(rates).toContainText("₹1,500.00 / hour");
   await rates.getByRole("button", { name: /History/ }).click();
   await expect(rates.getByRole("list", { name: "Rate history" })).toContainText("1 Jan 2026 – present");
+
+  // The assignment shows on the directory's Assignments tab.
+  await page.goto("/projects?tab=assignments");
+  await main.getByRole("searchbox", { name: "Search people or projects" }).fill(`Portal ${run}`, { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Assignments" })).toContainText(c.name);
 });

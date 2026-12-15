@@ -1721,3 +1721,21 @@ Test-first: `ACUBE_MIGRATE_TO=62 bash db/scripts/test.sh` failed only `87_client
 | Codex | `codex exec -s read-only` | one High (team scope across branches) and one Medium (data class), both fixed test-first; no Critical or Low |
 
 Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-134).
+
+### IMP-134: client directory screens (2026-12-16)
+
+Test-first: `directory-logic.test.ts` and `directory.test.tsx` failed first because their modules did not exist ("Failed to resolve import"). **Lapse:** part of the code existed before that first run (recorded under IMP-134 as built). The Codex fixes were RED first: six tests failed for the expected reasons (a project 31 days from its end still showed "31 days left" in the warning colour, `directoryCan is not a function`, no table "Hours by week", no Try again when pages never end, no "The monthly trend could not be loaded.", and a non-overlap 409 shown as an overlap).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Vitest (targeted) | `npx vitest run features/projects` | 3 files, 38 tests passed |
+| Vitest (full) | `npx vitest run` | 112 files, 1121 tests passed |
+| Web types and lint | `npx tsc --noEmit -p .`; `npm run lint` | clean; clean (max warnings 0) |
+| Build | `pnpm build` | compiled; `/projects`, `/projects/[projectId]` and `/me/projects` built |
+| Mock e2e | `npx playwright test e2e/projects-pages.spec.ts --workers=1` (six projects, axe) | 36 passed; screenshots in `evidence/projects-directory/` and `evidence/s11/` checked against `Clients.dc.html` (an axe `label-content-name-mismatch` on the open buttons and a wrapped hours label were fixed on the way) |
+| Mock e2e (touched mock) | `npx playwright test e2e/timesheets-pages.spec.ts --workers=1` | 24 passed |
+| Real-API journey | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/projects.spec.ts --workers=1` | 2 passed: adds a client (generated code, email checked, contact), a billable project in three steps with a 400 h budget, opens its sheet, goes to Billing and rates, assigns, sets a rate and finds the assignment on the Assignments tab |
+| Real-API journeys (moved to the directory's forms) | `e2e/real-api/timesheets.spec.ts`, then `e2e/real-api/activity.spec.ts`, each alone | 2 passed; 2 passed |
+| Codex | `codex exec -s read-only` | one High and five Medium: four Medium and the High fixed test-first, one Medium (request queue) assessed and kept; two Low fixed |
+
+Not run for this unit: the database and Go gates (no API or migration changed).

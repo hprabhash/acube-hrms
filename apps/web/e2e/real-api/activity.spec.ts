@@ -25,8 +25,8 @@ test("an administrator finds a change in the audit log and reads their notificat
   const main = page.getByRole("main");
   await main.getByRole("button", { name: "Add client" }).click({ timeout: 15_000 });
   const add = page.getByRole("dialog", { name: "Add client" });
-  await add.getByLabel("Code").fill(run);
-  await add.getByLabel("Name").fill(`Audited ${run}`);
+  await add.getByLabel("Client name").fill(`Audited ${run}`);
+  await add.getByLabel("Client code").fill(run);
   await add.getByRole("button", { name: "Add client" }).click();
   await expect(main.getByRole("table", { name: "Clients" })).toContainText(`Audited ${run}`);
 

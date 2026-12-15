@@ -381,11 +381,15 @@ const PROJECT = {
   startDate: "2026-04-01",
   endDate: null,
   status: "active",
+  // IMP-133: the budget warning from 80% (2,112.5 of 2,400 h is 88%) and a Jira key.
+  warnAtPercent: 80,
+  externalKey: "NWP",
+  approvedHours: "2112.50",
   version: '"7"',
 };
 const ASSIGNMENT = {
   id: id(961),
-  project: { id: id(951), code: "NW-PORTAL-REBUILD", name: PROJECT.name },
+  project: { id: id(951), code: "NW-PORTAL-REBUILD", name: PROJECT.name, client: PROJECT.client },
   employee: {
     id: id(802),
     employeeCode: "ATS-000291",
@@ -1270,6 +1274,8 @@ Object.assign(LISTS, {
         manager: null,
         status: "on_hold",
         estimatedHours: null,
+        externalKey: null,
+        approvedHours: "0.00",
         client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" },
       },
       {
@@ -1277,8 +1283,12 @@ Object.assign(LISTS, {
         id: id(953),
         code: "BP-TRACK",
         name: "Fleet tracking app",
-        endDate: "2027-03-31",
+        startDate: "2025-06-01",
+        endDate: "2026-11-27",
         status: "closed",
+        externalKey: null,
+        estimatedHours: "1600.00",
+        approvedHours: "1712.00",
       },
     ],
     page: { limit: 50, nextCursor: null },
@@ -1290,6 +1300,14 @@ Object.assign(LISTS, {
         code: "NORTHWIND-GLOBAL-01",
         name: "Northwind Retail and Wholesale Distribution Private Limited",
         status: "active",
+        industry: "Retail",
+        city: "Thiruvananthapuram",
+        contactName: "Sunita Raghavendra Ramaswamy Iyengar",
+        contactRole: "Director of Information Technology and Digital Transformation",
+        contactEmail: "sunita.ramaswamy.iyengar@northwind-retail-and-wholesale.example",
+        contactPhone: "+91 44 2811 4500",
+        billingAddress: "14 Cathedral Road, Gopalapuram, Chennai 600086",
+        approvedHours: "3824.50",
         version: '"1"',
       },
       {
@@ -1297,6 +1315,14 @@ Object.assign(LISTS, {
         code: "INTERNAL",
         name: "Acubetech internal",
         status: "inactive",
+        industry: null,
+        city: null,
+        contactName: null,
+        contactRole: null,
+        contactEmail: null,
+        contactPhone: null,
+        billingAddress: null,
+        approvedHours: "0.00",
         version: '"1"',
       },
     ],
@@ -1318,6 +1344,52 @@ Object.assign(LISTS, {
         billable: false,
         roleOnProject: null,
         endDate: "2027-01-31",
+      },
+    ],
+    page: { limit: 100, nextCursor: null },
+  },
+  // IMP-133/134: every assignment the caller may read, in each state.
+  "/api/v1/assignments": {
+    data: [
+      ASSIGNMENT,
+      {
+        ...ASSIGNMENT,
+        id: id(962),
+        employee: { id: id(803), employeeCode: "ATS-000103", displayName: "Arjun Subramanian" },
+        allocationPercent: "100.00",
+        billable: false,
+        roleOnProject: null,
+        endDate: "2027-01-31",
+      },
+      {
+        ...ASSIGNMENT,
+        id: id(966),
+        employee: { id: id(805), employeeCode: "ATS-000105", displayName: "Vignesh Murugan" },
+        allocationPercent: "50.00",
+        roleOnProject: "QA lead",
+        startDate: "2026-06-01",
+        endDate: "2026-12-31",
+      },
+      {
+        ...ASSIGNMENT,
+        id: id(967),
+        project: { id: id(952), code: "INT-HRMS", name: "Internal HR system", client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" } },
+        employee: { id: id(806), employeeCode: "ATS-000106", displayName: "Divya Natarajan" },
+        allocationPercent: "25.00",
+        billable: false,
+        roleOnProject: "Designer",
+        startDate: "2027-01-04",
+        endDate: null,
+      },
+      {
+        ...ASSIGNMENT,
+        id: id(968),
+        project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app", client: PROJECT.client },
+        employee: { id: id(804), employeeCode: "ATS-000104", displayName: "Meena Krishnan" },
+        allocationPercent: "75.00",
+        roleOnProject: "Developer",
+        startDate: "2025-06-01",
+        endDate: "2026-11-27",
       },
     ],
     page: { limit: 100, nextCursor: null },
@@ -1401,14 +1473,14 @@ Object.assign(LISTS, {
       {
         ...ASSIGNMENT,
         id: id(964),
-        project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app" },
+        project: { id: id(953), code: "BP-TRACK", name: "Fleet tracking app", client: PROJECT.client },
         allocationPercent: "50.00",
         roleOnProject: null,
       },
       {
         ...ASSIGNMENT,
         id: id(965),
-        project: { id: id(952), code: "INT-HRMS", name: "Internal HR system" },
+        project: { id: id(952), code: "INT-HRMS", name: "Internal HR system", client: { id: id(942), code: "INTERNAL", name: "Acubetech internal" } },
         startDate: "2025-01-06",
         endDate: "2025-12-31",
         billable: false,
@@ -2690,6 +2762,24 @@ const problem = (res, status, code) => {
   res.end(JSON.stringify({ type: "about:blank", title: code, status, code }));
 };
 
+/** IMP-133: approved and submitted hours by week or month for the asked range, fictional. */
+function projectHours(url) {
+  const q = new URL(url, "http://mock").searchParams;
+  const grain = q.get("grain") === "month" ? "month" : "week";
+  const from = q.get("from") ?? "2026-09-21";
+  const to = q.get("to") ?? "2026-12-16";
+  const data = [];
+  let d = new Date(`${from}T00:00:00Z`);
+  for (let i = 0; d.toISOString().slice(0, 10) <= to && i < 60; i++) {
+    const start = d.toISOString().slice(0, 10);
+    const base = grain === "week" ? 96 + ((i * 37) % 48) : 640 + ((i * 53) % 180);
+    data.push({ projectId: id(951), periodStart: start, approvedHours: `${base}.00`, pendingHours: grain === "week" && i % 4 === 3 ? "16.00" : "0.00" });
+    if (grain === "month") data.push({ projectId: id(953), periodStart: start, approvedHours: `${120 + i * 10}.50`, pendingHours: "0.00" });
+    d = grain === "week" ? new Date(d.getTime() + 7 * 86_400_000) : new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1));
+  }
+  return { grain, from, to, data };
+}
+
 /** A request that sends a cursor gets the list as its last page, so a client that reads every
  *  page (the org chart, IMP-139) stops after the second. */
 function lastPage(url, body) {
@@ -2799,13 +2889,17 @@ createServer((req, res) => {
   const path = (req.url ?? "").split("?")[0];
   const tsm =
     /^\/api\/v1\/me\/timesheets\/(\d{4}-\d{2}-\d{2})(\/projects)?$/.exec(path);
+  const hours = path === "/api/v1/project-hours";
   const body = tsm
     ? tsm[2]
       ? tsProjects(tsm[1])
       : tsWeek(tsm[1])
-    : lastPage(req.url ?? "", LISTS[path] ?? ONB_LISTS[path] ?? HD_LISTS[path]);
+    : hours
+      ? projectHours(req.url ?? "")
+      : lastPage(req.url ?? "", LISTS[path] ?? ONB_LISTS[path] ?? HD_LISTS[path]);
   const mine = path === "/api/v1/me/onboarding";
   const known =
+    hours ||
     path === "/api/v1/auth/session" ||
     Object.hasOwn(LISTS, path) ||
     Object.hasOwn(ONB_LISTS, path) ||

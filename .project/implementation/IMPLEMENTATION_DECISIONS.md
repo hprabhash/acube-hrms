@@ -4141,6 +4141,55 @@ Built to the spec above (IMP-133 and IMP-134), test-first. `ACUBE_MIGRATE_TO=62 
   - **Medium:** the data dictionary classified `clients` as Internal. Fixed RED first: a new unittest failed on "Internal (…)", and `clients` is now Personal.
   - No Critical or Low findings.
 - **Not built:** KL-87 (updated).
+
+## IMP-134 as built: the client directory screens (2026-12-16)
+
+Built to the IMP-133 and IMP-134 spec (2026-12-15), test-first. `features/projects/directory-logic.test.ts` and `directory.test.tsx` failed first: their modules did not exist ("Failed to resolve import ./directory-logic", "./directory").
+
+- **`/projects`** (`app/(app)/projects/page.tsx`) shows the directory (`features/projects/directory.tsx`, Clients.dc.html):
+  - **Header and tabs.** "Clients & projects" with the design's description. The tabs are Projects, Clients and Assignments, each with its count; Assignments shows only with `projects.assignments.view`. The actions are New project (`projects.master.manage`, Projects tab), Add client (Clients tab) and either Assign people (`projects.assignments.manage`) or **Request assignment change** for everyone else.
+  - **Projects.** Search, a status segment (All, Active, On hold, Closed, with counts) and a table or card view. Each row shows:
+    - the project and its client;
+    - the manager, or "No manager";
+    - the timeline: a bar plus the design's sub-line ("About a month left", "24 days left", "Starts in 2 months", "Ended 27 Nov 2026", "Ongoing");
+    - hours against the budget: the percentage, approved / budgeted hours and a meter, warning from the project's warn-at and red over 100%; without a budget, "… h logged · No budget set";
+    - the team, as up to three initials and a count, or "Not staffed";
+    - the status.
+    `?q=` presets the search; the clients' "View projects" link uses it.
+  - **The project sheet.** A drawer with:
+    - **Overview:** "Budget nearly used" or "Over budget", the details (client, code, Jira key, manager, dates, billing, description) and the budget (budgeted, approved, remaining or over by, warn at, meter).
+    - **Hours:** last week (approved plus submitted), 12 weeks approved, awaiting approval, and a 12-week bar chart of approved and submitted hours, labelled for screen readers. The data comes from `GET /project-hours`.
+    - **Team:** each person's role, share, state and what is left.
+    - **Actions:** Assign people and Edit project (by permission), and "Billing and rates" to the project's page, which keeps assignments' rates.
+  - **The project form, in three steps.** Details (name, client, code made from the name until edited, Jira key, description, billing type); Schedule & budget (dates, budgeted hours, warn at); People (project manager). A step with errors is marked "has errors", and the first field in error opens and takes focus. API refusals land on their fields: 409 `duplicate_code` and `duplicate_external_key` become sentences. Editing fixes the client, the code and the start date, and adds the status.
+  - **Clients.** Search; a table of the client (industry · city), the primary contact (role · phone), the active projects, the approved hours with a six-month line and the trend against the month before ("▼ 4% vs Oct"), the status, "View projects" and Edit. The client form has Company (name, code made from the name, industry, city), Primary contact (name, role, email, phone, each checked) and Address; editing adds the status. An empty field clears the value.
+  - **Assignments.** Search, a segment (All, Current, Ending in 30 days, Upcoming, Ended, with counts) and a table of the person and role, the project and client, the share ("Full time" at 100%, else "Part time"), the dates with a bar and what is left ("Ended · time can't be logged"), and the state. Change (with the record's version) for those who may; Reassign on ended rows.
+  - **Assign people:** person, project, role, share (25, 50, 75 or 100%), billing (from the project, editable), from and to. **Request an assignment change:** the same choices, sent as a help desk ticket in the HR queue (priority normal) naming the person, project, share and dates.
+  - Every create sends an Idempotency-Key; every change sends If-Match. Successes show a message on the page and reload the lists.
+- **Retired:** `ProjectsPanel` and `ClientsPanel` (`projects.tsx`) and their two Vitest blocks. The directory and `directory.test.tsx` replace them; `ProjectDialog` stays for a project's page.
+- **Deviations (IMP-074):**
+  - A new project is not billable unless chosen. The design defaults to "Billable"; the owner's decision of 2026-12-05 wins.
+  - The design's "Planned" status, its "Timesheet approver" and the "Email the project manager" and "Assign people right after" switches are not built. A new project starts active.
+  - A project manager is optional (the design requires one; the API allows none).
+  - "h / week" under a share needs a working week, which is not decided, so the screen shows Full time or Part time.
+  - The design's 0% "Not allocated" rows are not shown (IMP-133).
+  - The design's per-row menus (call, archive) are not built: archive is Edit, status Closed or Inactive.
+  - The clients table shows all approved hours with the six-month line, where the design labels its column "Jun–Nov".
+  - The request goes to the HR queue, the spec's stated default. The spec's "IT queue when the person has one" is not built: no endpoint tells the screen whether the company staffs an IT queue (Codex raised this as Medium; assessed and kept, recorded here).
+  - The card view is offered for projects only.
+- **Lapses and RED.** The component tests were written first, but the first run was after part of the code existed, so RED is shown by the module-resolution failures above, not by assertion failures. The Codex fixes were RED first (six tests failed for the expected reasons; see the evidence). The real-API timesheets and activity journeys, which created clients and projects through the retired panels, were moved to the directory's forms.
+- **Defaults** (BUSINESS_RULE_DECISIONS, "Client directory screens"): requests go to the HR queue at normal priority; a project ending within 30 days shows its days left in the warning colour, as assignments do; the clients' trend compares the last complete month with the one before over six months; the hours chart covers 12 weeks.
+- **Codex review (read-only):**
+  - **High:** Add client and Edit were offered to anyone holding `projects.master.manage`, though the API refuses a branch-limited grant. Fixed RED first: `directoryCan` (from the session's grants) gives client changes only to all-branch holders, and the page uses it.
+  - **Medium:** an assignment change's every 409 was described as an overlap. Fixed RED first: only `overlapping_assignment` is; others get the general sentence (412 already had its own).
+  - **Medium:** "every page" stopped after 20 pages and returned what it had. Fixed RED first: it reads up to 100 pages and fails beyond that rather than show part of a list.
+  - **Medium:** a failed hours load showed no trend without saying so. Fixed RED first: the clients' footer says "The monthly trend could not be loaded." (Codex also said client and assignment failures were hidden; they already showed an error with Try again.)
+  - **Medium:** the chart's text gave only the total and the peak week. Fixed RED first: a visually hidden table "Hours by week" gives both series week by week.
+  - **Medium:** the request queue: kept, see the deviations.
+  - **Low:** "ending soon" on the timeline was 31 days, not 30. Fixed with a boundary test.
+  - **Low:** no test of a branch-scoped project manager on the clients tab. Added.
+- **Not built:** KL-87 (updated).
+
 # Next units: implementation specs (draft for IMPLEMENTATION_DECISIONS.md, 2026-12-16)
 
 Written read-only against the working tree of 2026-12-16 (branch `security/threat-model`, HEAD `9dd6872`). Nothing in the repository was changed. IMP-140 to IMP-151 were unused (checked with grep over `.project/`, `docs/` and `apps/`). Every unit's defaults follow the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level included). Each default is recorded under its IMP number, and each design conflict is recorded under IMP-074. Migration numbers are left open. `00062_platform.sql` is already in the working tree, so each unit takes the next free number at build time.

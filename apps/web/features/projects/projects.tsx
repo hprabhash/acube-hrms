@@ -1,31 +1,15 @@
 "use client";
-// Clients & projects (12-01; PRJ-001, PRJ-002): the projects table with status filters and a
-// New project dialog, and the clients list. People with projects.master.manage add and edit;
-// with project scope (a branch-limited grant) they see and change only the projects they
-// manage, and clients need all scope (IMP-064). Each edit sends the row's version as If-Match.
+// Projects (12-02; PRJ-001): the status and billing pills and the project dialog used on a
+// project's page. People with projects.master.manage edit; with project scope (a branch-limited
+// grant) only the projects they manage. Each edit sends the row's version as If-Match. The
+// projects and clients lists are in directory.tsx (IMP-134).
 import { useEffect, useState } from "react";
-import Link from "next/link";
-import { Pencil, Plus } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
-import { EmptyState, ErrorState, FormDialog, LoadingRows, SelectField, StatusPill, TextField, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
-import { fieldMessage, goToSignIn, useLoad } from "@/components/app/use-load";
+import { FormDialog, SelectField, StatusPill, TextField } from "@/components/app/kit";
+import { fieldMessage, goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
-import { cn } from "@/lib/utils";
 import { listEmployees } from "@/features/employees/employees-client";
-import { RecordEditor, type FieldSpec, type Values } from "@/features/organization/record-editor";
-import { ScrollRegion, tdClass, thClass } from "@/features/employees/employees";
-import {
-  createClient,
-  createProject,
-  listClients,
-  listProjects,
-  period,
-  updateClient,
-  updateProject,
-  type Client,
-  type Project,
-  type ProjectStatus,
-} from "./projects-client";
+import { createProject, listClients, updateProject, type Project, type ProjectStatus } from "./projects-client";
 
 export const PROJECT_STATUS: { value: ProjectStatus; label: string }[] = [
   { value: "active", label: "Active" },
@@ -39,107 +23,6 @@ export function ProjectStatusPill({ status }: { status: ProjectStatus }) {
 
 export function BillablePill({ billable }: { billable: boolean }) {
   return <StatusPill status={billable ? "approved" : "past"} label={billable ? "Billable" : "Not billable"} />;
-}
-
-// ---- Projects ----
-
-export function ProjectsPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
-  const [status, setStatus] = useState<ProjectStatus | "all">("all");
-  const [state, reload] = useLoad(() => listProjects(api, status === "all" ? {} : { status }), [api, status]);
-  const [adding, setAdding] = useState(false);
-  return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Show projects" className="inline-flex flex-wrap gap-1 rounded-lg border border-ac-border bg-ac-card p-1">
-          {[{ value: "all" as const, label: "All" }, ...PROJECT_STATUS].map((s) => (
-            <button
-              key={s.value}
-              type="button"
-              aria-pressed={status === s.value}
-              onClick={() => setStatus(s.value)}
-              className={cn(
-                "h-8 rounded-md px-3 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50",
-                status === s.value ? "bg-ac-primary-soft font-semibold text-ac-primary-soft-fg" : "text-ac-muted hover:text-ac-fg",
-              )}
-            >
-              {s.label}
-            </button>
-          ))}
-        </div>
-        {canManage && (
-          <button type="button" className={primaryClass} onClick={() => setAdding(true)}>
-            <Plus aria-hidden="true" className="size-4" />
-            New project
-          </button>
-        )}
-      </div>
-      {state.kind === "loading" ? (
-        <LoadingRows label="Loading projects" />
-      ) : state.kind !== "ok" ? (
-        <ErrorState message={failMessage(state)} onRetry={reload} />
-      ) : state.data.data.length === 0 ? (
-        <EmptyState title={status === "all" ? "No projects yet" : "No projects with this status"}>
-          Projects organise who works for which client, and later their timesheets.
-        </EmptyState>
-      ) : (
-        <section className={cn(cardClass, "min-w-0")}>
-          <ScrollRegion label="Projects, scrollable">
-            <table aria-label="Projects" className="w-full min-w-[820px] border-collapse text-[13px]">
-              <thead className="bg-ac-surface-2">
-                <tr>
-                  {["Project", "Manager", "Timeline", "Billing", "Status", ""].map((h, i) => (
-                    <th key={i} scope="col" className={thClass}>
-                      {h || <span className="sr-only">Actions</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ac-border">
-                {state.data.data.map((p) => (
-                  <tr key={p.id}>
-                    <td className={tdClass}>
-                      <div className="flex items-center gap-3">
-                        <span aria-hidden="true" className="grid h-8 min-w-10 shrink-0 place-items-center rounded-md bg-ac-primary-soft px-1.5 font-mono text-[11px] font-bold text-ac-primary-soft-fg">
-                          {p.code.slice(0, 4)}
-                        </span>
-                        <div className="grid min-w-0">
-                          <span className="font-semibold break-words text-ac-fg">{p.name}</span>
-                          <span className="text-[12px] break-words text-ac-muted">
-                            {p.client.name} · <span className="font-mono">{p.code}</span>
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className={cn(tdClass, "text-ac-fg")}>{p.manager?.displayName ?? <span className="text-ac-muted">No manager</span>}</td>
-                    <td className={cn(tdClass, "whitespace-nowrap text-ac-fg")}>
-                      {period(p.startDate, p.endDate)}
-                      {p.estimatedHours && <span className="block text-[12px] text-ac-muted">Budget {Number(p.estimatedHours).toLocaleString("en-IN")} h</span>}
-                    </td>
-                    <td className={tdClass}>
-                      <BillablePill billable={p.billable} />
-                    </td>
-                    <td className={tdClass}>
-                      <ProjectStatusPill status={p.status} />
-                    </td>
-                    <td className={cn(tdClass, "text-right")}>
-                      <Link href={`/projects/${p.id}`} className={buttonClass}>
-                        Open <span className="sr-only">{p.name}</span>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-          <p className="border-t border-ac-border px-4 py-3 text-[13px] text-ac-muted">
-            Showing {state.data.data.length} {state.data.data.length === 1 ? "project" : "projects"}
-            {state.data.nextCursor ? " (the first 50)" : ""}
-          </p>
-        </section>
-      )}
-      {adding && <ProjectDialog api={api} onClose={() => setAdding(false)} onSaved={(p) => window.location.assign(`/projects/${p.id}`)} />}
-    </div>
-  );
 }
 
 type Choice = { value: string; label: string };
@@ -308,99 +191,5 @@ export function ProjectDialog({ api, project, onClose, onSaved }: { api: ApiClie
       </div>
       {project && <SelectField label="Status" value={f.status} onChange={set("status")} options={PROJECT_STATUS} />}
     </FormDialog>
-  );
-}
-
-// ---- Clients ----
-
-export function ClientsPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
-  const [state, reload] = useLoad(() => listClients(api), [api]);
-  const [edit, setEdit] = useState<{ row?: Client } | null>(null);
-  const fields: FieldSpec[] = [
-    { name: "code", label: "Code", required: true, maxLength: 20, upper: true, createOnly: true, hint: "Up to 20 capital letters, digits, - or _. Cannot change later." },
-    { name: "name", label: "Name", required: true, maxLength: 200 },
-    {
-      name: "status",
-      label: "Status",
-      kind: "select",
-      options: [
-        { value: "active", label: "Active" },
-        { value: "inactive", label: "Inactive" },
-      ],
-      hint: "Inactive clients stay on their projects but cannot be chosen for new ones.",
-    },
-  ];
-  if (state.kind === "loading") return <LoadingRows label="Loading clients" />;
-  if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
-  const row = edit?.row;
-  return (
-    <div className="grid gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-ac-muted">
-          {state.data.data.length} {state.data.data.length === 1 ? "client" : "clients"}
-        </p>
-        {canManage && (
-          <button type="button" className={primaryClass} onClick={() => setEdit({})}>
-            <Plus aria-hidden="true" className="size-4" />
-            Add client
-          </button>
-        )}
-      </div>
-      {state.data.data.length === 0 ? (
-        <EmptyState title="No clients yet">Add the companies you deliver projects for, and an internal client for your own work.</EmptyState>
-      ) : (
-        <section className={cn(cardClass, "min-w-0")}>
-          <ScrollRegion label="Clients, scrollable">
-            <table aria-label="Clients" className="w-full min-w-[520px] border-collapse text-[13px]">
-              <thead className="bg-ac-surface-2">
-                <tr>
-                  {["Client", "Code", "Status", ""].map((h, i) => (
-                    <th key={i} scope="col" className={thClass}>
-                      {h || <span className="sr-only">Actions</span>}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-ac-border">
-                {state.data.data.map((c) => (
-                  <tr key={c.id}>
-                    <td className={cn(tdClass, "font-semibold break-words text-ac-fg")}>{c.name}</td>
-                    <td className={cn(tdClass, "font-mono text-ac-fg")}>{c.code}</td>
-                    <td className={tdClass}>
-                      <StatusPill status={c.status} />
-                    </td>
-                    <td className={cn(tdClass, "text-right")}>
-                      {canManage && (
-                        <button type="button" className={buttonClass} onClick={() => setEdit({ row: c })}>
-                          <Pencil aria-hidden="true" className="size-4" />
-                          Edit <span className="sr-only">{c.name}</span>
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </ScrollRegion>
-        </section>
-      )}
-      <RecordEditor<Client>
-        open={edit !== null}
-        onOpenChange={(o) => !o && setEdit(null)}
-        title={row ? `Edit ${row.name}` : "Add client"}
-        submitLabel={row ? "Save changes" : "Add client"}
-        fields={row ? fields : fields.filter((x) => x.name !== "status")}
-        editing={!!row}
-        conflictField="code"
-        codeTaken="Another client already uses this code."
-        initial={row ? { code: row.code, name: row.name, status: row.status } : { code: "", name: "" }}
-        save={(v: Values) =>
-          row
-            ? updateClient(api, row.id, row.version, { name: v.name!.trim(), status: v.status as Client["status"] })
-            : createClient(api, { code: v.code!.trim(), name: v.name!.trim() })
-        }
-        onSaved={reload}
-      />
-    </div>
   );
 }

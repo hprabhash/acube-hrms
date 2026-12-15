@@ -74,8 +74,8 @@ test("an employee logs and submits a week, and the administrator approves it", a
     .getByRole("button", { name: "Add client" })
     .click({ timeout: 15_000 });
   const addClient = admin.getByRole("dialog", { name: "Add client" });
-  await addClient.getByLabel("Code").fill(`TS${run}`);
-  await addClient.getByLabel("Name").fill(`Timesheet client ${run}`);
+  await addClient.getByLabel("Client name").fill(`Timesheet client ${run}`);
+  await addClient.getByLabel("Client code").fill(`TS${run}`);
   await addClient.getByRole("button", { name: "Add client" }).click();
   await expect(am.getByRole("table", { name: "Clients" })).toContainText(
     `Timesheet client ${run}`,
@@ -85,14 +85,20 @@ test("an employee logs and submits a week, and the administrator approves it", a
     .getByRole("button", { name: "New project" })
     .click({ timeout: 15_000 });
   const add = admin.getByRole("dialog", { name: "New project" });
+  // The directory's project form (IMP-134): not billable unless chosen.
+  await add.getByLabel("Project name").fill(`Ledger ${run}`);
   await add
-    .getByLabel("Client")
-    .selectOption({ label: `Timesheet client ${run} · TS${run}` });
-  await add.getByLabel("Code").fill(`TP${run}`);
-  await add.getByLabel("Name").fill(`Ledger ${run}`);
-  await add.getByLabel("Billing").selectOption("false");
+    .getByLabel("Client", { exact: true })
+    .selectOption({ label: `Timesheet client ${run}` });
+  await add.getByLabel("Project code").fill(`TP${run}`);
+  await add.getByRole("tab", { name: /Schedule & budget/ }).click();
   await add.getByLabel("Start date").fill("2026-01-01");
   await add.getByRole("button", { name: "Create project" }).click();
+  await am.getByRole("button", { name: `Open Ledger ${run}` }).click({ timeout: 15_000 });
+  await admin
+    .getByRole("dialog", { name: `Ledger ${run}` })
+    .getByRole("link", { name: "Billing and rates" })
+    .click();
   await expect(
     am.getByRole("heading", { level: 2, name: `Ledger ${run}` }),
   ).toBeVisible({ timeout: 15_000 });

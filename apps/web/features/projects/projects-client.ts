@@ -43,6 +43,41 @@ export const updateAssignment = (api: ApiClient, projectId: string, id: string, 
     }),
   );
 
+// IMP-133/134: every page of a list, for the directory's tables (filters and search run in
+// the browser over what the caller may read). Beyond 100 pages it fails rather than show part
+// of a list as if it were all of it.
+const MAX_PAGES = 100;
+async function allPages<T>(load: (cursor?: string) => Promise<Result<Page<T>>>): Promise<Result<T[]>> {
+  const out: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < MAX_PAGES; i++) {
+    const r = await load(cursor);
+    if (r.kind !== "ok") return r;
+    out.push(...r.data.data);
+    if (!r.data.nextCursor) return { kind: "ok", data: out };
+    cursor = r.data.nextCursor;
+  }
+  return { kind: "error" };
+}
+
+export const listAllClients = (api: ApiClient) => allPages<Client>((cursor) => listClients(api, cursor));
+export const listAllProjects = (api: ApiClient) =>
+  allPages<Project>(async (cursor) => page<Project>(await call(() => api.GET("/projects", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } }))));
+
+export type AssignmentQuery = { projectId?: string; clientId?: string; employeeId?: string; status?: Schemas["AssignmentStatus"]; from?: string; to?: string };
+export const listAllAssignments = (api: ApiClient, q: AssignmentQuery = {}) =>
+  allPages<Assignment>(async (cursor) => page<Assignment>(await call(() => api.GET("/assignments", { params: { query: { limit: 100, ...q, ...(cursor ? { cursor } : {}) } } }))));
+
+export type ProjectHours = Schemas["ProjectHours"];
+export const getProjectHours = (api: ApiClient, q: { grain: "week" | "month"; from: string; to: string; projectId?: string }) =>
+  call<ProjectHours>(() => api.GET("/project-hours", { params: { query: q } }));
+
+const key = () => ({ "Idempotency-Key": crypto.randomUUID() });
+export const createClientKeyed = (api: ApiClient, body: Schemas["ClientCreate"]) => call<Client>(() => api.POST("/clients", { params: { header: key() }, body }));
+export const createProjectKeyed = (api: ApiClient, body: Schemas["ProjectCreate"]) => call<Project>(() => api.POST("/projects", { params: { header: key() }, body }));
+export const createAssignmentKeyed = (api: ApiClient, projectId: string, body: Schemas["AssignmentCreate"]) =>
+  call<Assignment>(() => api.POST("/projects/{projectId}/assignments", { params: { path: { projectId }, header: key() }, body }));
+
 export const listMyAssignments = async (api: ApiClient, cursor?: string) =>
   page<Assignment>(await call(() => api.GET("/me/assignments", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } })));
 
