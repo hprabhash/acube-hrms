@@ -1686,3 +1686,19 @@ Test-first: `db/tests/86_platform.sql` was written before migration 00062 and fa
 | Go platform | `go test -tags integration -count=1 ./internal/platformadmin/` | 7 tests pass |
 | Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed (before the Codex fix; `internal/platformadmin` rerun after it) |
 | Codex | `codex exec -s read-only` | two Medium: the lock race (reproduced RED in `86_platform.sql`, fixed; database tests rerun: all pass) and free-text reasons in the platform audit (assessed, UI hint added in IMP-130) |
+
+### IMP-130: platform admin zone (2026-12-16)
+
+Test-first: `features/platform/platform-logic.test.ts`, `platform-client.test.ts`, `platform-sign-in.test.tsx`, `platform-screens.test.tsx` and `read-platform-session.test.ts` failed to resolve their modules, and the four `zoneCookies` cases failed with `zoneCookies is not a function`, before the code existed. Later RED-first fixes: the new company's first-admin state (Vitest), a failed sign-out (Vitest), a page of 100 and an exact full page (`TestPlatformCompanies`), and the phone layout width (mock e2e, 722 instead of 390).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Vitest (targeted) | `npx vitest run features/platform features/session` | 69 tests pass |
+| Vitest (full) | `npx vitest run` | 110 files, 1,093 tests pass (before the Codex sign-out fix; the targeted run after it passes) |
+| Types | `npx tsc --noEmit -p .` | clean |
+| Lint | `npm run lint` | clean |
+| Build | `pnpm build` | builds; `/platform`, `/platform/companies`, `/platform/audit`, `/platform/sign-in` and the 404 route listed |
+| Mock e2e | `npx playwright test e2e/platform-pages.spec.ts --workers=1` (six projects, axe) | 30 passed; screenshots in `evidence/platform/` checked against the design |
+| Real-API journey | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/platform.spec.ts --workers=1` | 2 passed: desktop-light sets up the authenticator with the enrolment code, mobile-dark verifies with an existing one; each creates a company, suspends and reactivates it, finds the three audit rows and signs out |
+| Go | `go test -tags integration -count=1 ./internal/platformadmin/ ./internal/serve/`; gofmt; vet | pass; clean |
+| Codex | `codex exec -s read-only` | two Medium, both fixed test-first |

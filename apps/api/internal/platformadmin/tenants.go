@@ -32,6 +32,28 @@ func utcPtr(t *time.Time) *time.Time {
 	return &u
 }
 
+// The database functions return at most dbMaxPage rows. Below that, one row more is fetched to
+// know whether another page exists; after a full page of dbMaxPage a one-row probe past its last
+// row decides, so a cursor never leads to an empty page.
+const dbMaxPage = 100
+
+func lookahead(size int) int {
+	if size < dbMaxPage {
+		return size + 1
+	}
+	return dbMaxPage
+}
+
+func hasMore(n, size int, probe func() (bool, error)) (bool, error) {
+	if n > size {
+		return true, nil
+	}
+	if size == dbMaxPage && n == size {
+		return probe()
+	}
+	return false, nil
+}
+
 func pageSize(l *int) int {
 	if l == nil {
 		return 25
@@ -75,17 +97,26 @@ func (h *Handlers) ListTenants(ctx context.Context, req api.ListTenantsRequestOb
 		if req.Params.Status != nil {
 			status = ptr(string(*req.Params.Status))
 		}
-		rows, err := h.DB.ListTenants(ctx, c.tok, status, after, size+1)
+		rows, err := h.DB.ListTenants(ctx, c.tok, status, after, lookahead(size))
 		if err != nil {
 			return err
 		}
 		out = api.TenantPage{Data: make([]api.Tenant, 0, len(rows)), Page: api.PageInfo{Limit: size}}
 		for i, t := range rows {
 			if i == size {
-				out.Page.NextCursor = encodeCursor(rows[i-1].ID)
 				break
 			}
 			out.Data = append(out.Data, tenantBody(t))
+		}
+		more, err := hasMore(len(rows), size, func() (bool, error) {
+			next, err := h.DB.ListTenants(ctx, c.tok, status, &rows[size-1].ID, 1)
+			return len(next) > 0, err
+		})
+		if err != nil {
+			return err
+		}
+		if more {
+			out.Page.NextCursor = encodeCursor(rows[size-1].ID)
 		}
 		return nil
 	}()
@@ -312,17 +343,26 @@ func (h *Handlers) ListPlatformAuditEvents(ctx context.Context, req api.ListPlat
 			return err
 		}
 		size := pageSize(req.Params.Limit)
-		rows, err := h.DB.AuditEvents(ctx, c.tok, before, size+1)
+		rows, err := h.DB.AuditEvents(ctx, c.tok, before, lookahead(size))
 		if err != nil {
 			return err
 		}
 		out = api.PlatformAuditEventPage{Data: make([]api.PlatformAuditEvent, 0, len(rows)), Page: api.PageInfo{Limit: size}}
 		for i, e := range rows {
 			if i == size {
-				out.Page.NextCursor = encodeCursor(rows[i-1].ID)
 				break
 			}
 			out.Data = append(out.Data, eventBody(e))
+		}
+		more, err := hasMore(len(rows), size, func() (bool, error) {
+			next, err := h.DB.AuditEvents(ctx, c.tok, &rows[size-1].ID, 1)
+			return len(next) > 0, err
+		})
+		if err != nil {
+			return err
+		}
+		if more {
+			out.Page.NextCursor = encodeCursor(rows[size-1].ID)
 		}
 		return nil
 	}()

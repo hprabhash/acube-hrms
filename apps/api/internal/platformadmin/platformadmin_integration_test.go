@@ -282,7 +282,6 @@ func TestPlatformCompanies(t *testing.T) {
 		t.Fatalf("page 2 %+v", p2)
 	}
 	apitest.Status(t, e.P(http.MethodGet, base+"/tenants?cursor=bm90LWEtdXVpZA", v, nil), http.StatusUnprocessableEntity, "a bad cursor")
-
 	// Suspend, again (409 no_change), reactivate.
 	sus := apitest.JSON[struct {
 		Status      string
@@ -333,6 +332,35 @@ func TestPlatformCompanies(t *testing.T) {
 	}
 	if strings.Contains(e.Logs(), "owner@kestrel.example") {
 		t.Fatal("the first admin's address reached the logs")
+	}
+	// The largest page (100, as the web zone asks) lists every company and every event too.
+	all := apitest.JSON[struct{ Data []struct{ Id string } }](t, e.P(http.MethodGet, base+"/tenants?limit=100", v, nil), http.StatusOK)
+	if n := e.Count(`SELECT count(*) FROM tenants`); len(all.Data) != int(n) || n < 3 {
+		t.Fatalf("limit 100: %d of %d", len(all.Data), n)
+	}
+	evAll := apitest.JSON[struct{ Data []struct{ Id string } }](t, e.P(http.MethodGet, base+"/audit-events?limit=100", v, nil), http.StatusOK)
+	if len(evAll.Data) == 0 {
+		t.Fatal("audit events with limit 100: none")
+	}
+	// Exactly 100 events: one full page and no cursor to an empty page (Codex IMP-130, Medium).
+	e.Exec(`SELECT app.write_platform_audit(platform_user_id, 'platform.sign_in_failed', NULL, '{"locked": false}')
+	          FROM (SELECT platform_user_id FROM platform_audit_events WHERE platform_user_id IS NOT NULL LIMIT 1) a,
+	               generate_series(1, 100 - (SELECT count(*) FROM platform_audit_events))`)
+	full := apitest.JSON[struct {
+		Data []struct{ Id string }
+		Page struct{ NextCursor *string }
+	}](t, e.P(http.MethodGet, base+"/audit-events?limit=100", v, nil), http.StatusOK)
+	if len(full.Data) != 100 || full.Page.NextCursor != nil {
+		t.Fatalf("exactly 100 events: %d, cursor %v", len(full.Data), full.Page.NextCursor)
+	}
+	e.Exec(`SELECT app.write_platform_audit(platform_user_id, 'platform.sign_in_failed', NULL, '{"locked": false}')
+	          FROM (SELECT platform_user_id FROM platform_audit_events WHERE platform_user_id IS NOT NULL LIMIT 1) a`)
+	more := apitest.JSON[struct {
+		Data []struct{ Id string }
+		Page struct{ NextCursor *string }
+	}](t, e.P(http.MethodGet, base+"/audit-events?limit=100", v, nil), http.StatusOK)
+	if len(more.Data) != 100 || more.Page.NextCursor == nil {
+		t.Fatalf("101 events: %d, cursor %v", len(more.Data), more.Page.NextCursor)
 	}
 }
 

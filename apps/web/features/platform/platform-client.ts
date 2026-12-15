@@ -1,0 +1,201 @@
+// Browser calls of the platform zone (IMP-130; the /platform/* operations of IMP-129). Each answer
+// becomes one outcome for the screens. A refused sign-in is one generic outcome (it never says
+// whether an account exists); limits and locks say only how long to wait.
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { attempt, waitMinutes } from "@/features/auth/auth-client";
+import type { CompanyForm } from "./platform-logic";
+
+export type PlatformSession = Schemas["PlatformSession"];
+export type Tenant = Schemas["Tenant"];
+export type PlatformOverview = Schemas["PlatformOverview"];
+export type CompanyHealth = Schemas["PlatformCompanyHealth"];
+export type PlatformAuditEvent = Schemas["PlatformAuditEvent"];
+
+export type Load<T> = { kind: "ok"; data: T } | { kind: "signed_out" } | { kind: "error" };
+
+type Answer = { response: Response; data?: unknown; error?: unknown };
+
+const code = (r: Answer) => (r.error as { code?: string } | undefined)?.code;
+const pointers = (r: Answer) => ((r.error as { errors?: { pointer?: string }[] } | undefined)?.errors ?? []).map((e) => e.pointer);
+
+export type SignInResult = { kind: "ok"; session: PlatformSession } | { kind: "invalid" } | { kind: "limited"; minutes: number } | { kind: "error" };
+
+export async function signIn(api: ApiClient, input: { email: string; password: string }): Promise<SignInResult> {
+  const r: Answer | undefined = await attempt(() =>
+    api.POST("/platform/auth/sign-in", { body: { email: input.email.trim(), password: input.password } }),
+  );
+  if (!r) return { kind: "error" };
+  if (r.response.status === 200 && r.data) return { kind: "ok", session: r.data as PlatformSession };
+  if (r.response.status === 401) return { kind: "invalid" };
+  if (r.response.status === 429) return { kind: "limited", minutes: waitMinutes(r.response) };
+  return { kind: "error" };
+}
+
+export type CodeResult<T> =
+  | ({ kind: "ok" } & T)
+  | { kind: "wrong" }
+  | { kind: "locked"; minutes: number }
+  | { kind: "limited"; minutes: number }
+  | { kind: "signed_out" }
+  | { kind: "error" };
+
+function codeOutcome<T>(r: Answer | undefined, ok: (data: unknown) => T): CodeResult<T> {
+  if (!r) return { kind: "error" };
+  const s = r.response.status;
+  if (s === 200 && r.data) return { kind: "ok", ...ok(r.data) };
+  if (s === 422) return { kind: "wrong" };
+  if (s === 429) return code(r) === "two_step_locked" ? { kind: "locked", minutes: waitMinutes(r.response) } : { kind: "limited", minutes: waitMinutes(r.response) };
+  if (s === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export type TwoStepMethod = "totp" | "recovery_code";
+
+export async function verifyTwoStep(api: ApiClient, input: { method: TwoStepMethod; code: string }) {
+  const c = input.code.trim();
+  const body = input.method === "totp" ? { method: "totp" as const, otp: c } : { method: "recovery_code" as const, recoveryCode: c };
+  return codeOutcome(await attempt(() => api.POST("/platform/auth/two-step", { body })), (d) => ({ session: d as PlatformSession }));
+}
+
+export type EnrolmentResult =
+  | { kind: "ok"; secret: string; uri: string }
+  | { kind: "invalid_code" }
+  | { kind: "locked"; minutes: number }
+  | { kind: "limited"; minutes: number }
+  | { kind: "already" }
+  | { kind: "signed_out" }
+  | { kind: "error" };
+
+/** E10: the operator's one-time enrolment code starts the first authenticator set-up. */
+export async function startEnrolment(api: ApiClient, enrolmentCode: string): Promise<EnrolmentResult> {
+  const r: Answer | undefined = await attempt(() =>
+    api.POST("/platform/auth/two-step/totp", { body: { enrolmentCode: enrolmentCode.trim() } }),
+  );
+  if (!r) return { kind: "error" };
+  const s = r.response.status;
+  if (s === 200 && r.data) {
+    const d = r.data as { secret: string; otpauthUri: string };
+    return { kind: "ok", secret: d.secret, uri: d.otpauthUri };
+  }
+  if (s === 422) return { kind: "invalid_code" };
+  if (s === 429) return code(r) === "two_step_locked" ? { kind: "locked", minutes: waitMinutes(r.response) } : { kind: "limited", minutes: waitMinutes(r.response) };
+  if (s === 409) return { kind: "already" };
+  if (s === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export async function confirmEnrolment(api: ApiClient, otp: string) {
+  return codeOutcome(
+    await attempt(() => api.POST("/platform/auth/two-step/totp/confirm", { body: { otp: otp.trim() } })),
+    (d) => ({ codes: [...((d as { codes: string[] }).codes ?? [])] }),
+  );
+}
+
+export async function regenerateCodes(api: ApiClient): Promise<{ kind: "ok"; codes: string[] } | { kind: "signed_out" } | { kind: "error" }> {
+  const r: Answer | undefined = await attempt(() => api.POST("/platform/auth/two-step/recovery-codes"));
+  if (r?.response.status === 200 && r.data) return { kind: "ok", codes: [...(r.data as { codes: string[] }).codes] };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+/** True when the platform session is gone: signed out now, or already. */
+export async function platformSignOut(api: ApiClient): Promise<boolean> {
+  const r = await attempt(() => api.POST("/platform/auth/sign-out"));
+  return r?.response.status === 204 || r?.response.status === 401;
+}
+
+function load<T>(r: Answer | undefined, map: (d: unknown) => T): Load<T> {
+  if (r?.response.status === 200 && r.data) return { kind: "ok", data: map(r.data) };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export async function getOverview(api: ApiClient): Promise<Load<PlatformOverview>> {
+  return load(await attempt(() => api.GET("/platform/overview")), (d) => d as PlatformOverview);
+}
+
+/** Every company (pages of 100): the platform has few, and the screens filter them in the browser. */
+export async function listAllCompanies(api: ApiClient): Promise<Load<Tenant[]>> {
+  const all: Tenant[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 50; i++) {
+    const r: Answer | undefined = await attempt(() => api.GET("/platform/tenants", { params: { query: { limit: 100, ...(cursor ? { cursor } : {}) } } }));
+    const page = load(r, (d) => d as { data: Tenant[]; page: { nextCursor: string | null } });
+    if (page.kind !== "ok") return page;
+    all.push(...page.data.data);
+    if (!page.data.page.nextCursor) return { kind: "ok", data: all };
+    cursor = page.data.page.nextCursor;
+  }
+  return { kind: "error" };
+}
+
+export async function listAudit(api: ApiClient, cursor?: string): Promise<Load<{ events: PlatformAuditEvent[]; next: string | null }>> {
+  return load(
+    await attempt(() => api.GET("/platform/audit-events", { params: { query: { limit: 50, ...(cursor ? { cursor } : {}) } } })),
+    (d) => {
+      const p = d as { data: PlatformAuditEvent[]; page: { nextCursor: string | null } };
+      return { events: p.data, next: p.page.nextCursor };
+    },
+  );
+}
+
+export type CreateResult =
+  | { kind: "ok"; tenant: Tenant }
+  | { kind: "taken"; field: "slug" | "employeeIdPrefix" }
+  | { kind: "invalid" }
+  | { kind: "refused" }
+  | { kind: "signed_out" }
+  | { kind: "error" };
+
+export async function createCompany(api: ApiClient, f: CompanyForm): Promise<CreateResult> {
+  const legal = f.legalName.trim();
+  const r: Answer | undefined = await attempt(() =>
+    api.POST("/platform/tenants", {
+      body: {
+        name: f.name.trim(),
+        ...(legal ? { legalName: legal } : {}),
+        slug: f.slug.trim(),
+        employeeIdPrefix: f.employeeIdPrefix.trim(),
+        timezone: f.timezone,
+        firstAdmin: { email: f.adminEmail.trim(), displayName: f.adminName.trim() },
+      },
+    }),
+  );
+  if (!r) return { kind: "error" };
+  const s = r.response.status;
+  if (s === 201 && r.data) return { kind: "ok", tenant: r.data as Tenant };
+  if (s === 409 && code(r) === "tenant_identifier_taken")
+    return { kind: "taken", field: pointers(r).includes("/employeeIdPrefix") ? "employeeIdPrefix" : "slug" };
+  if (s === 409) return { kind: "refused" };
+  if (s === 422) return { kind: "invalid" };
+  if (s === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export type StatusResult = { kind: "ok"; tenant: Tenant } | { kind: "no_change" } | { kind: "not_found" } | { kind: "signed_out" } | { kind: "error" };
+
+export async function changeStatus(api: ApiClient, id: string, to: "suspend" | "reactivate", reason: string): Promise<StatusResult> {
+  const params = { path: { tenantId: id } };
+  const body = { reason: reason.trim() };
+  const r: Answer | undefined = await attempt(() =>
+    to === "suspend"
+      ? api.POST("/platform/tenants/{tenantId}/suspend", { params, body })
+      : api.POST("/platform/tenants/{tenantId}/reactivate", { params, body }),
+  );
+  if (r?.response.status === 200 && r.data) return { kind: "ok", tenant: r.data as Tenant };
+  if (r?.response.status === 409) return { kind: "no_change" };
+  if (r?.response.status === 404) return { kind: "not_found" };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}
+
+export type ReissueResult = { kind: "ok" } | { kind: "not_available" } | { kind: "not_found" } | { kind: "signed_out" } | { kind: "error" };
+
+export async function reissueInvitation(api: ApiClient, id: string): Promise<ReissueResult> {
+  const r = await attempt(() => api.POST("/platform/tenants/{tenantId}/first-admin-invitation/reissue", { params: { path: { tenantId: id } } }));
+  if (r?.response.status === 204) return { kind: "ok" };
+  if (r?.response.status === 409) return { kind: "not_available" };
+  if (r?.response.status === 404) return { kind: "not_found" };
+  if (r?.response.status === 401) return { kind: "signed_out" };
+  return { kind: "error" };
+}

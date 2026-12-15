@@ -18,3 +18,21 @@ export function apiTarget(
   target.search = search;
   return target.host === base.host ? target : null;
 }
+
+// IMP-130: the browser may hold a company session and a platform session at once (both __Host-,
+// path /). Each zone's API calls carry only that zone's session cookie (X-14, ADR-008): the
+// platform's never reach a company operation, nor the reverse. The API also reads only its own.
+const PLATFORM_PREFIX = "/api/v1/platform/";
+const TENANT_SESSION = "__Host-acube_session";
+const PLATFORM_SESSION = "__Host-acube_platform_session";
+
+/** The Cookie header to forward for a request path: the other zone's session cookie removed. */
+export function zoneCookies(pathname: string, cookie: string | null | undefined): string {
+  if (!cookie) return "";
+  const drop = pathname.startsWith(PLATFORM_PREFIX) ? TENANT_SESSION : PLATFORM_SESSION;
+  return cookie
+    .split(";")
+    .map((c) => c.trim())
+    .filter((c) => c && c.split("=", 1)[0]!.trim() !== drop)
+    .join("; ");
+}

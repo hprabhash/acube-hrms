@@ -2697,8 +2697,89 @@ function lastPage(url, body) {
   return { ...body, page: { ...body.page, nextCursor: null } };
 }
 
+// ---- The platform zone (IMP-130): its own cookie; a company session is never valid here. ----
+const P_SESSIONS = {
+  "e2e-platform": {
+    admin: { id: "0190a0a0-0000-7000-8000-0000000000f1", email: "ravi@platform.example", displayName: "Ravi Menon" },
+    twoStepEnrolled: true,
+    twoStepVerified: true,
+    idleExpiresAt: "2026-12-16T10:30:00Z",
+    absoluteExpiresAt: "2026-12-16T22:00:00Z",
+    csrfToken: "e2e-platform-csrf",
+  },
+};
+const P_TENANTS = [
+  ["0190a0a0-0000-7000-8000-0000000001a1", "Acubetech Solutions Pvt Ltd", "acubetech", "ATS", "active", 31, 18, "2026-12-15", false],
+  ["0190a0a0-0000-7000-8000-0000000001a2", "Banyan Retail", "banyan-retail", "BNY", "suspended", 40, 0, "2026-11-30", false],
+  ["0190a0a0-0000-7000-8000-0000000001a3", "Kestrel Labs", "kestrel-labs", "KST", "active", 0, 0, null, true],
+  ["0190a0a0-0000-7000-8000-0000000001a4", "Sri Venkateswara Agro Processing and Cold Storage Industries Private Limited", "sri-venkateswara-agro-processing-cold-storage", "SVAPCS", "active", 1240, 960, "2026-12-16", false],
+  ["0190a0a0-0000-7000-8000-0000000001a5", "Tidewater Logistics", "tidewater", "TDW", "active", 12, 9, "2026-12-14", false],
+];
+const P_TENANT_LIST = P_TENANTS.map(([id, name, slug, prefix, status]) => ({
+  id,
+  name,
+  legalName: name === "Kestrel Labs" ? "Kestrel Labs Private Limited" : null,
+  slug,
+  employeeIdPrefix: prefix,
+  status,
+  timezone: slug === "tidewater" ? "Asia/Dubai" : "Asia/Kolkata",
+  suspendedAt: status === "suspended" ? "2026-12-02T05:00:00Z" : null,
+  createdAt: "2026-11-01T05:00:00Z",
+}));
+const P_EVENTS = [
+  ["platform.tenant_suspended", "Banyan Retail"],
+  ["platform.tenant_created", "Kestrel Labs"],
+  ["platform.first_admin_invitation_reissued", "Kestrel Labs"],
+  ["platform.sign_in_failed", null],
+  ["platform.two_step_succeeded", null],
+  ["platform.tenant_created", "Sri Venkateswara Agro Processing and Cold Storage Industries Private Limited"],
+].map(([action, tenant], i) => ({
+  id: `0190a0a0-0000-7000-8000-0000000002${String(10 + i)}`,
+  occurredAt: `2026-12-15T0${9 - i}:30:00Z`,
+  admin: { id: "0190a0a0-0000-7000-8000-0000000000f1", displayName: "Ravi Menon" },
+  action,
+  targetTenantId: tenant ? P_TENANT_LIST.find((t) => t.name === tenant)?.id ?? null : null,
+  targetTenantName: tenant,
+  details: {},
+  requestId: null,
+}));
+const P_ANSWERS = {
+  "/api/v1/platform/overview": {
+    totals: { companies: 5, active: 4, suspended: 1, employees: 1323, activeUsers: 987, openRequests: 2 },
+    companies: P_TENANTS.map(([id, name, , , status, employees, activeUsers, lastSignInOn, pending], i) => ({
+      id,
+      name,
+      status,
+      createdAt: "2026-11-01T05:00:00Z",
+      suspendedAt: status === "suspended" ? "2026-12-02T05:00:00Z" : null,
+      employees,
+      activeUsers,
+      lastSignInOn,
+      openRequests: i === 0 ? 2 : 0,
+      firstAdminPending: pending,
+      reissueAvailableAt: pending ? "2026-12-15T10:00:00Z" : null,
+    })),
+    security: { admins: 2, adminsWithTwoStep: 1, lockedAdmins: 0, failedSignIns24h: 3 },
+    recentEvents: P_EVENTS,
+  },
+  "/api/v1/platform/tenants": { data: P_TENANT_LIST, page: { limit: 100, nextCursor: null } },
+  "/api/v1/platform/audit-events": { data: P_EVENTS, page: { limit: 50, nextCursor: null } },
+};
+
+function platformAnswer(req, res, path) {
+  const token = /(?:^|;\s*)__Host-acube_platform_session=([^;]+)/.exec(req.headers.cookie ?? "")?.[1];
+  const session = token && P_SESSIONS[token];
+  if (!session) return problem(res, 401, "unauthenticated");
+  const body = path === "/api/v1/platform/auth/session" ? session : P_ANSWERS[path];
+  if (req.method !== "GET" || !body) return problem(res, 404, "not_found");
+  res.writeHead(200, { "content-type": "application/json" });
+  return res.end(JSON.stringify(body));
+}
+
 createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") return res.end("ok");
+  const ppath = (req.url ?? "").split("?")[0];
+  if (ppath.startsWith("/api/v1/platform/")) return platformAnswer(req, res, ppath);
   // Any token is a live invitation here (16-03-c1 layout checks only).
   if (req.method === "POST" && req.url === "/api/v1/auth/invitations/inspect") {
     res.writeHead(200, { "content-type": "application/json" });
