@@ -4111,3 +4111,498 @@ A subagent built this unit to the spec above, test-first: the five new Vitest fi
   3. A company created on the Companies page showed its first administrator as active until reload; it is now recorded as invited (Vitest RED, then the real-API journey).
 - **Layout fix:** on phones the companies table's visually hidden "Actions" header (absolutely positioned) escaped its scroller and widened the layout to 722 px; the table scrollers are now positioned, focusable regions. The mock e2e now checks the layout width (RED: "Expected 390, Received 722").
 - **Codex review (read-only).** No Critical, High or Low findings; two Medium, both fixed test-first: sign-out ignored a failed API call and showed the password step over a session still open (Vitest RED, then fixed), and the empty page after exactly 100 rows (above).
+
+# Next units: implementation specs (draft for IMPLEMENTATION_DECISIONS.md, 2026-12-16)
+
+Written read-only against the working tree of 2026-12-16 (branch `security/threat-model`, HEAD `9dd6872`). Nothing in the repository was changed. IMP-140 to IMP-151 were unused (checked with grep over `.project/`, `docs/` and `apps/`). Every unit's defaults follow the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level included). Each default is recorded under its IMP number, and each design conflict is recorded under IMP-074. Migration numbers are left open. `00062_platform.sql` is already in the working tree, so each unit takes the next free number at build time.
+
+---
+
+## IMP-140 and IMP-141: Resource planner (PRJ-006), spec (2026-12-16)
+
+**Sources.**
+- Design: `Resources.dc.html` (`DESIGN_SPEC_RESOURCES.md`). The header is at L1032-1044, the allocation card at L1045-1057, the row grid at L845-848, the KPIs at L1970-1972 and the "Adjust" drawer at L1977-1979.
+- PRD: PRJ-006 (Could, post-MVP, L269). BR-SCOPE-001 approves it post-MVP, "limited to assignment and timesheet data" (decisions L46, L104).
+- Permission matrix L94: project_manager "V E p", hr "V a", nobody else.
+- API: `openapi/src/paths/projects.yaml`: `createAssignment` at L406 and `updateAssignment` at L459. Table `project_assignments` is in 00006 L63-111.
+
+**Overrides (IMP-074).**
+- **Permissions win over the design.** The design's single shared "manager" persona and its superadmin view are dropped. people_manager gets nothing here, and platform users get nothing (BR-PLAT-002).
+- **No staffing demand.** "Request a person" and the "Open demand" KPI are not built: no PRD row exists and the scope guard rules them out (base notes L3).
+- **Rates never appear** (PRJ-007).
+- **Accessibility (candidate rules win):**
+  - real column headers;
+  - the total carries text ("120% · Over-allocated"), not colour alone;
+  - the bar's label includes the total;
+  - "Adjust {name}".
+
+**IMP-140: API.**
+1. **No new allocation table.** Allocations stay `project_assignments` rows. Thresholds go in a company project settings store:
+   - target 85%, over-allocated above 100%, bench below 50%;
+   - each value versioned, with the source "Provisional default (design Resources.dc.html, illustrative)";
+   - if IMP-131 lands first, extend its utilisation-band settings rather than adding a second store.
+
+   Edited by all-branch `projects.master.manage` holders, with If-Match, audited `project.planner_settings_updated`.
+2. **`GET /resource-planner?month=YYYY-MM`.** Defaults to the current month in the company's time zone; at most 12 months either way.
+   - **Permission:** `projects.assignments.view` with scopes [project, all]. A team-only holder gets 403. This is a recorded default: no new permission code.
+   - **Project scope (PM):** rows are the people with an assignment overlapping the month on a project the caller manages (`app.bound_user_covers_project`).
+     - Their allocation on other projects is returned as one unnamed segment, "Other projects n%". The total and the over-allocation flag are therefore right without exposing other managers' assignments.
+     - This needs a definer aggregate function, because the API narrows reads today (00022).
+   - **All scope (HR):** every employee active in the month, every project named. Filters: branch and department.
+3. **Utilisation is allocation-based (planned), not timesheets.** The KPI is labelled "Planned utilisation", to tell it apart from IMP-131's timesheet utilisation.
+   - **Monthly weight.** Each assignment's percent × (company working days it covers in the month ÷ the month's working days). Working days leave out `leave_settings.weekly_off_days`. Holidays are ignored, because they differ by branch.
+   - **Weighting is mechanics, not an HR rule.** It is recorded as a default.
+   - **People.** A person joining or leaving mid-month shows the date on their sub-line ("Joins 7 Dec"). People not active in the month are left out.
+4. **Response:**
+   - KPIs: planned utilisation (the mean of min(100, total)), over-allocated count, bench count, people;
+   - rows: employee, designation, joining and exit dates, segments (project ID or null, name, client, weighted percent, billable), total, flags;
+   - the thresholds with their source.
+
+   Flags are computed on the server.
+5. **Editing uses the existing assignment API only. There is no per-month edit.**
+   - Change allocation: `updateAssignment`, for the assignment's whole range.
+   - End assignment: `updateAssignment` with `endDate`.
+   - Add to project: `createAssignment`, with billable defaulting from the project and editable, and `Idempotency-Key`.
+   - A change from a date is two explicit steps, end then add. There is no hidden split.
+   - Allocation stays 0 < x ≤ 100 per assignment (00006 L98). A total over 100 is allowed and flagged.
+6. **Demo data.** The seed's projects gain one person at 120% and one under 50%. All of it is fictional.
+7. **Tests, RED first (Go integration):**
+   - a PM sees only people on their projects, and never another company's;
+   - other projects come back as one unnamed segment;
+   - month weighting at the edges (an assignment starting mid-month, weekly offs);
+   - the flags against the settings;
+   - a team-only holder and an employee get 403;
+   - HR's all-scope rows;
+   - settings If-Match and audit.
+
+   Plus a DB test for the definer function's scope and grants.
+
+**IMP-141: screens.**
+1. **Route and navigation.** `/team/resources`, under Team › Resource planner (`sliders` icon), shown to holders of project or all scope. It follows the composition at L1030-1057: the header with KPIs, then the allocation card with a legend built from the projects actually present.
+2. **Month picker.** A previous/next month picker is added, because the PRD says "per month" while the design shows a fixed month (IMP-074).
+3. **Row action.** "Adjust {name}" (PM only) opens a 520px drawer with:
+   - the person's assignments in the month: editable rows for the caller's projects and a read-only "Other projects" row;
+   - "End assignment";
+   - "Add to project" (project, allocation 1-100, from, until, billable).
+
+   HR sees "View" and gets a read-only drawer. A 409 overlap and a 412 stale version each get a sentence.
+4. **Responsive.** Below 720px a row becomes a stacked card, with the bar full width and the total and action on one line. This fixes the design's clipping (spec L83).
+5. **Tests:**
+   - Vitest RED first;
+   - mock e2e with axe in light and dark, at desktop, tablet and mobile sizes;
+   - a real-API journey: the seed PM sees the over-allocated person, ends one assignment, and the total and flag update; an HR user's view is read-only.
+
+**Depends on:** IMP-133 (`GET /assignments` and the extended project fields) and, if built, IMP-131's settings store. One migration: the settings and the definer aggregate.
+**Size:** M.
+
+---
+
+## IMP-142 and IMP-143: Profile change requests (HR-008), spec (2026-12-16)
+
+**Sources.**
+- Design: `Profile.dc.html` (`DESIGN_SPEC_PROFILE_CHANGES.md`): the section rules in `SECT` at L2613-2633, the contact drawer at L2704-2706, the bank drawer at L2707-2710, and the audit sample in `Audit.dc.html` at L2251-2255.
+- PRD: HR-008 (Must, MVP, L193). Matrix L72: own non-HR fields "V E o". Matrix L73: bank and identity "V R C o (change request)".
+- API: `addEmployeeBankAccount` (`people.yaml` L374) and `setEmployeePan` (L721), both under `employees.bank.manage`. Generic approvals: 00006 L6-41 and `decideApprovalStep`.
+
+**BR-APR-001 is Open** (decisions L66). Its provisional default (L187: one step, never the requester, 409 `no_approver` when nobody can approve) is reused for routing.
+
+**What can be built regardless of BR-APR-001:**
+- the self-edit of non-HR fields (no approval needed);
+- "Ask HR to change";
+- the request store, history and screens.
+
+Only the approver choice uses the provisional default.
+
+**Overrides (IMP-074):**
+- Contact edits save directly, because the matrix's "V E o" wins over the design's "Send to HR".
+- The About "Request a change" button is gated by role. Manager, payroll and admin get nothing (matrix L74).
+- No Aadhaar row or field anywhere (BR-DATA-002 open; decisions L168).
+- "Payment mode" is removed from the employee's bank form: salary is paid by bank transfer, and cheque or cash is a full and final settlement matter (Profile L2623).
+- A confirm-account-number field is added.
+
+**Recorded default: field ownership (HR-008 has no BR row).**
+- **Self-edit, saved at once and audited:** preferred name, mobile, personal email, current address (lines, city, PIN) and emergency contact (name, relation, phone).
+- **Change request with approval:** a new bank account (optionally primary), and PAN.
+- **HR-owned, shown with "Ask HR to change":**
+  - legal name and birth date;
+  - gender and joining date;
+  - employee ID and work email;
+  - position, department, designation, branch, manager and status;
+  - permanent address;
+  - education and previous employment, once stored.
+
+  "Ask HR to change" opens a help desk ticket in the HR queue naming the field, with no values. This is the IMP-134 pattern.
+- **Not in this unit:** passport, visas, family, nominees, skills and certifications. None has a table. The nominee 100% rule and the guardian rule are undecided, and a passport is an identity change. Each tab keeps its current read-only text.
+
+**IMP-142: API and database.**
+1. **Columns.**
+   - `employees` gains personal email, current address, permanent address and emergency contact. These are Personal data, validated, readable through the existing own and branch-scope policies.
+   - `employee_bank_accounts` gains bank name, branch name and account type (savings, current or salary, as a fixed CHECK).
+   - `EmployeePatch` gains the new fields for HR (`employees.records.manage`, branch scope).
+2. **`PATCH /me/profile/contact`** (If-Match) edits only the self-edit list; any other property is 422. Audited `employee.contact_updated`. `GET /me/profile` returns the values plus server-side `editable` and `hrOwned` field lists, so the screen never decides ownership itself.
+3. **Table `employee_change_requests`.**
+   - Columns: type (`bank_account` or `pan`), employee, proposed values (the account number and PAN sealed with the field cipher, D4; last 4 or 5 kept in clear), optional proof `file_id` (document type `bank_proof`, from the IMP-119 uploads), and status (pending, approved, rejected or cancelled).
+   - Reason, decided by and decided at. A rejection needs a reason.
+   - One pending request per type per employee, by a partial unique index.
+   - Each request is registered as an `approval_requests` row of type `employee.bank_change` or `employee.pan_change`.
+4. **Routing.**
+   - The approver is an active holder of `employees.bank.manage` covering the employee, the first by user ID, never the requester (matrix principle 6). With nobody, the answer is 409 `no_approver`.
+   - An HR user's own request therefore goes to another holder.
+   - No default role holds the permission (decisions L158), so the demo seed grants it to one HR user.
+5. **Approval** (`decideApprovalStep`) applies the change in the same transaction:
+   - Bank: insert the account through the `addEmployeeBankAccount` database path, with `verified_at` set and, if asked, `is_primary` moved (00020 allows only that update). Old accounts are never deleted.
+   - PAN: through the `setEmployeePan` path.
+   - Payroll impact:
+     - a computed run that is not yet approved must be computed again (the IMP-101 input-change rule);
+     - a bank advice already exported is never changed (decisions L158);
+     - the new primary applies from the next advice exported.
+6. **Endpoints.**
+   - `POST /me/change-requests` (with Idempotency-Key);
+   - `GET /me/change-requests`;
+   - `POST /me/change-requests/{id}/cancel`;
+   - `GET /change-requests` and `GET /change-requests/{id}`, for the approver, branch scope, masked.
+
+   Seeing the full new number uses an audited reveal with a reason (the HR-009 pattern).
+7. **Notifications and audit.**
+   - Notifications through `app.notify`: submitted (to the approver) and decided (to the requester). Titles carry no bank or PAN data (the IMP-135 scanner test covers them).
+   - Audit: `employee.bank_change_requested`, `_approved`, `_rejected` and `_cancelled`, and the same for PAN.
+8. **Tests, RED first:**
+   - own-only access and tenant isolation;
+   - an Aadhaar property is 422;
+   - ciphertext at rest (DB test);
+   - masked answers;
+   - never approving one's own request, and 409 `no_approver`;
+   - one pending per type, cancel, and a rejection's reason;
+   - atomic apply with the primary moved;
+   - notification recipients and titles;
+   - a stale If-Match on contact.
+
+**IMP-143: screens.**
+1. **`/me/profile` › Personal.** Contact "Edit" opens the 480px modal: mobile, personal email, current address and city, and emergency contact. It saves "Saved and recorded in the audit log". HR-owned sections show a lock note and "Ask HR to change".
+2. **Bank & IDs.**
+   - "Change bank account" opens a 520px drawer: bank name, branch, account number with confirmation, IFSC (with the design's check at L2709), name as per bank, account type, "Make this my primary account", and an optional proof upload. The button is "Submit for approval".
+   - A pending banner on the section, with "Cancel request".
+   - A "Requests" history list.
+   - PAN: "Request a correction".
+   - Toasts never promise a payroll month.
+3. **Approvals and HR.**
+   - The approvals inbox gains both types, with a detail sheet: masked old → new, the proof link, "Reveal" with a reason, and Approve or Reject (reason required).
+   - The HR employee record edits the new contact fields.
+   - The HR dashboard's "Bank detail changes" tile shows the real count.
+4. **Tests:**
+   - Vitest RED first;
+   - mock e2e with axe;
+   - a real-API journey: an employee submits a bank change; the approver (the seeded HR holder) approves it in the inbox; the employee sees the new primary, masked, and a notification.
+
+**Depends on:** IMP-119 and IMP-120 (uploads, built), IMP-135 (notify, built), the approvals inbox (IMP-066) and IMP-117 (help desk, for "Ask HR to change"). One migration: the columns, the request table, the notification types and the audit actions.
+**Size:** L.
+
+---
+
+## IMP-144 and IMP-145: Master data and grades (ORG-005, ORG-006), spec (2026-12-16)
+
+**Sources.**
+- Design: `Organisation.dc.html` (`DESIGN_SPEC_MASTER_DATA.md`):
+  - the master data tab: L1402-1520, data at L2437-2467;
+  - the grades tab: L2525-2531, drawer at L2547-2548.
+- PRD: ORG-005 (L162; the grades G0-G6 are examples) and ORG-006 (L163; values hidden, never deleted).
+- Built already: IMP-059 departments and designations, with DELETE revoked (00017). KL-72 records that the lists are not in the contract. Matrix L79: hr "V C E a"; payroll, it_admin and org_admin "V"; employee "V (directory data)".
+
+**Overrides (IMP-074):**
+- No "Delete" button: PRD ORG-006 and IMP-059 win over the design's delete of unused values.
+- it_admin and platform users do not edit (the matrix wins over the design's admin and superadmin edit).
+- "Existing records update too" becomes a rename with history.
+- The drag grip and the "Default" tag are not built: they have no behaviour.
+
+**IMP-144: API and database.**
+1. **Editable lists (new store).**
+   - Tables `master_lists` (fixed keys) and `master_values` (company, list key, stable ID, label, active, sort, created and updated by).
+   - The editable lists are Banks, Visa types, Countries and Family relations.
+   - Labels are unique per list, ignoring case, hidden values included; this is checked on add and on rename. At most 80 characters.
+   - No DELETE grant. "Hide" sets the value inactive: it stays on existing records and is refused for new ones by the consumers' checks.
+2. **Renames keep history.**
+   - Records reference the value ID, never the label.
+   - `master_value_labels` (value, label, valid_from, valid_to, changed_by) is written by a trigger on rename.
+   - Screens show the current label. A closed record (an exit, a report) can show the label as at its date.
+   - Audit: `organization.list_value_added`, `_renamed` (before and after) and `_hidden`/`_shown`.
+3. **Lists that clash with fixed database value sets stay fixed.** They are read-only, with the note "Set by the system", and have no add, rename or hide:
+   - Employee statuses: probation, active, on_notice, exited (00005 L20). The design's seven mix worker type with lifecycle.
+   - Separation types: the seven in 00055 L147.
+   - Document categories, shown as the ten document types of 00056 L53-54.
+   - Help desk categories: it, hr, payroll, facilities (00053 L178).
+   - Bank account types: savings, current, salary (the IMP-142 CHECK).
+   - Payment modes: not shown, because nothing consumes them. Salary is paid by bank transfer, and a cash or cheque settlement is undecided.
+
+   Turning a fixed set into labels over codes would need its CHECK and branching code migrated. That is a follow-up, not this unit.
+4. **New companies.** A new company starts with empty editable lists and "Add suggested values": the design's samples, labelled as suggestions, as with IMP-111's claim types. "Used by" is a count only where a consumer exists (Banks, once IMP-142's bank name takes suggestions); otherwise "Not used yet".
+5. **Help desk routing** is read-only. Each of the four fixed queues shows its handlers: the active holders of `helpdesk.{q}.handle` by name, with "Manage in Roles". Team emails and round-robin are not built: BR-HELP-001 does not cover them and no email provider exists (KL-28).
+6. **Grades (ORG-005).**
+   - Table `grades`: company, code (unique, ignoring case), name, level (an integer used for order), active. No DELETE.
+   - `designations.grade_id`: optional, one grade per designation (a recorded default).
+   - People per grade: active employees whose current position's designation is in the grade.
+   - **The CTC band is not built.** BR-PAY-002 is Open and the decisions file proposes no default (decisions L56), so the column reads "Not set · waits for BR-PAY-002". Nothing blocks or warns on a salary.
+   - A new company starts with no grades. The demo seed adds the design's G1-G8 codes and names as labelled samples, without bands.
+7. **Endpoints.**
+   - `GET /master-lists`;
+   - `GET /master-lists/{key}/values`;
+   - `POST /master-lists/{key}/values` (with Idempotency-Key);
+   - `PATCH /master-values/{id}` (label or active, If-Match);
+   - `GET /grades`, `POST /grades` and `PATCH /grades/{id}`;
+   - `PATCH /designations/{id}` gains `gradeId`.
+
+   Reads need `organization.structure.view`; writes need all-scope `organization.structure.manage`.
+8. **Tests, RED first:**
+   - tenant isolation;
+   - no DELETE privilege (DB test);
+   - a duplicate label on add or rename gives 422;
+   - a hidden value is refused for new use but kept on existing records;
+   - the label history row;
+   - the fixed lists are read-only (405 or 422);
+   - grade code uniqueness, and a designation-grade link to another company's grade is refused;
+   - permissions per role.
+
+**IMP-145: screens.**
+1. **`/organisation/structure` gains the "Designations & grades" and "Master data" tabs**, following L1017-1019 and L1402-1520.
+2. **Master data tab:**
+   - the side list (groups, search, collapse) and the list card (pills, add row, values table with the "Active"/"Hidden" switch and "Rename" modal);
+   - the foot note reworded to "Values are never deleted; hide a value to stop new use.";
+   - the fixed lists' cards have no controls and carry a note naming why;
+   - the routing table is read-only.
+3. **Grades tab:**
+   - the kit table: grade, designations, "CTC band" ("Not set"), people, Edit;
+   - the "Grade" modal with code, name and level (the CTC fields are left out);
+   - the designation drawer gains "Grade".
+4. **Responsive.** Below 720px a value row stacks: the switch and actions on a second line. This is a fix, because the design has no breakpoint.
+5. **Tests:** Vitest RED first, mock e2e with axe, and a real-API journey: HR adds, renames and hides a bank, then creates a grade and links a designation; a payroll user sees read-only.
+
+**Depends on:** IMP-059 (built) and IMP-117 (help desk, built). IMP-142 for the bank account type set and the Banks consumer: build IMP-142 first, or keep account types out until it lands. One migration.
+**Size:** M.
+
+---
+
+## IMP-146 and IMP-147: Shifts and attendance policy (ATT-004, ATT-003 marks; BR-ATT-001), spec (2026-12-16)
+
+**Sources.**
+- PRD: ATT-004 "Attendance status rules" (Must, MVP, **Blocked**, L237), ATT-003 heatmap with "late" (L236), and the module acceptance "day statuses follow the approved rules" (L230). Requirements matrix rows 66-71: ATT-002, -004, -006 and -007 Blocked.
+- Design:
+  - `AttendanceAdmin.dc.html`, tab "Shifts & rules" (L2266-2267, panes L1347-1349, data L2279-2280: General 09:00-18:00 · 60 min lunch, Flexi core 11:00-16:00 · 8 h, US support 18:30-03:30), plus the rules card (late mark after 15 minutes of grace, early leave, geofence, WFH);
+  - `Settings.dc.html` L2138-2139: shift start and end, grace, half day, geofence, WFH;
+  - the branch card "Shift": `Organisation.dc.html` L2516;
+  - Profile, Work location, "Shift" (L2619);
+  - the Employees sheet (L2257);
+  - Attendance day detail and rules (L2339, L2343);
+  - the dashboard ring and timeline (`Main.dc.html` L1085-1099; KL-97).
+
+**What BR-ATT-001 allows now.** BR-ATT-001 is still Open (decisions L52). The decisions file holds provisional defaults (L196, from `.project/research/ATTENDANCE_SHIFTS_RESEARCH_2026-12-15.md`), each a setting per branch state with its source:
+
+| Area | Default |
+|---|---|
+| Week and shift | Mon-Fri; General shift 09:00-18:00 with a 60-minute break |
+| Hours | At most 48 a week; a 12-hour spread-over; daily cap TN 8, KA 9, MH 10, TG 10 |
+| Overtime | Paid at twice the rate, with consent, within the quarterly cap |
+| Women at night | Written consent plus transport and security safeguards, or the roster is blocked |
+| Late arrival | 15 minutes of grace; the late mark is only recorded, never turned into loss of pay |
+| Loss of pay | Stays on calendar days |
+| Sandwich rule | Off |
+
+**Not in the decisions file, so they stay behind BR-ATT-001 or other open items:**
+- the half-day threshold (the design's 4 h 30 m), early-leave and very-late half days, absent marking, missed-punch status, regularisation windows and limits, and the payroll attendance cut-off (research items 26-32, not adopted);
+- geofence (BR-DATA-001), WFH limits (ATT-007) and devices (ATT-006);
+- rotating rosters and the 21-day change notice;
+- overtime computation and pay (a later payroll unit).
+
+**IMP-146: API and database.**
+1. **Table `shifts`.**
+   - Columns: company, name, kind (fixed or flexi), start, end (may cross midnight), break minutes, working weekdays, and for flexi the core start, core end and net hours. Active flag; no DELETE.
+   - On save, each shift is checked against the hours defaults. A net length above the strictest daily cap among the branches using it, or a spread-over above 12 h, gives 422 with the setting's source.
+   - A new company gets "General" 09:00-18:00, 60-minute break, Mon-Fri, labelled "Provisional default (BR-ATT-001)".
+2. **Branch state.** `branches.state_code` (IN-TN, IN-KA, IN-MH, IN-TG, or another ISO code). It selects the state settings: the daily cap and the women's night window (research item 17: TN 20:00-06:00, KA 19:00-06:00, MH 21:30-07:00, TG 20:30-06:00, company 19:00-07:00). An unknown state uses the company values and shows "State not set".
+3. **Assignment.**
+   - `branches.default_shift_id`.
+   - `employee_shift_assignments`: employee, shift, effective_from, optional effective_to, with no overlap.
+   - Resolution: the employee's assignment, else the branch default, else none.
+4. **Women at night.** Assigning a shift that overlaps the state's night window to an employee whose recorded gender is female is refused with 409 `night_safeguards_missing`, unless both hold:
+   - the company's safeguards checklist is confirmed (transport, security, and the items of research item 18; who and when are recorded);
+   - the employee's written consent is recorded (date, revocable; revoking ends the assignment's eligibility).
+
+   Consent and safeguards are recorded, not judged: the rule's text and source are shown.
+5. **Day facts gain:**
+   - the scheduled shift;
+   - "Late" when the day's first check-in falls after start + grace on a working day of the shift (flexi: after the core start + grace);
+   - "Over daily limit" (HR view only) when worked hours exceed the state cap.
+
+   Late marks are recorded and counted per month. They never touch leave or pay (decisions L196). A night shift's punches belong to the shift's start date (research item 23, statute-based; recorded as mechanics). This replaces KL-93's midnight split for people on such a shift.
+6. **Settings** (`attendance.manage`; payroll reads with `attendance.view`; matrix L88). Grace minutes (default 15). The state caps and night windows are shown read-only with their sources; changing them is an owner action through a new version.
+7. **Endpoints.**
+   - `GET/POST /shifts`, `PATCH /shifts/{id}`;
+   - `PUT /branches/{id}/default-shift`;
+   - `GET/POST /employees/{id}/shift-assignments`;
+   - `GET/PUT /attendance-settings`;
+   - `PUT /attendance-settings/night-safeguards`;
+   - `GET/POST /employees/{id}/night-consent`.
+
+   The day and month answers gain the `shift` and `marks` fields (additive). Everything is audited.
+8. **Tests, RED first:**
+   - tenant isolation;
+   - the cap and spread-over refusals per state;
+   - the night-shift refusal and the paths that allow it;
+   - late at exactly start + grace (not late) and one minute after (late);
+   - flexi core hours;
+   - cross-midnight attribution;
+   - resolution from the assignment, then the branch default;
+   - no loss-of-pay change: a payroll run's loss of pay is unchanged by late marks (an integration test on payroll inputs).
+
+**IMP-147: screens.**
+1. **`/hr/attendance` gains the "Shifts & rules" tab** (L1347-1349):
+   - Shifts card: name, sub-line and time, plus Add and Edit drawers.
+   - "Attendance rules" card:
+     - "Late mark · after 15-minute grace · recorded only";
+     - "Half day · not applied (BR-ATT-001 open)";
+     - "Geofence · not used (BR-DATA-001)";
+     - "Work from home · not built (ATT-007)".
+   - Night safeguards checklist.
+2. **Elsewhere:**
+   - the branch drawer gains state and default shift;
+   - the employee record gains "Shift" with history and "Change shift";
+   - My profile, Work location: "Shift" (L2619);
+   - the attendance calendar shows "Late", and the day detail shows the shift (L2339);
+   - the dashboard Today card may now draw the shift ring and timeline (KL-97), with no geofence chip.
+3. **Tests:** Vitest RED first, mock e2e with axe, and a real-API journey: HR creates a shift and assigns it; the employee checks in late (seeded clock); the calendar shows "Late" and payroll's loss of pay is unchanged.
+
+**Depends on:** IMP-067 (attendance, built), IMP-059 (branches) and IMP-097 (gender, built). One migration: shifts, assignments, branch columns, settings, consent and safeguards. It closes part of KL-93 and KL-97.
+**Size:** L.
+
+---
+
+## IMP-148 and IMP-149: Google sign-in (AUTH-002, AUTH-003), spec (2026-12-16)
+
+**Sources.**
+- PRD AUTH-002 and AUTH-003 (Approved, L136-137); BR-AUTH-001 (approved, decisions L32, L97); X-12 (resolved: Google and password; Microsoft deferred).
+- `docs/architecture/AUTHENTICATION_AND_GOOGLE_LOGIN.md`; ADR-007; KL-28 and KL-67.
+
+**What exists already:**
+- **Contract:** `startGoogleSignIn` and `completeGoogleSignIn` (`openapi/src/paths/auth.yaml` L255-339; intents `sign_in`, `accept_invitation` and `link_account`). They are generated but served by `Unimplemented`.
+- **Provider contract and test suite:**
+  - the `identity.Provider` contract (`apps/api/internal/providers/identity/identity.go`: PKCE, state and nonce helpers, an exact redirect allowlist);
+  - the `identityfake` provider;
+  - the `identitytest` contract suite (with tampering: nonce, audience, issuer, expiry, signature).
+- **Database:**
+  - migration 00004: `external_identities` (issuer plus subject, unique globally, so one Google account maps to one user in one company) and `oidc_sign_in_flows` (state hash, nonce hash, encrypted verifier, purpose);
+  - 00008: `linked_epoch`, invitation token ciphertext, `app.google_ctx`, `app.app_link_google`, `app.find_external_identity` and `app.auth_accept_invitation_google`;
+  - the `google` AMR in sessions and assertions (00008 L214, L329; 00013; 00055).
+- **Platform and web:**
+  - the rate limit `GoogleSignInPerAddress` (30 per 15 minutes);
+  - audit actions `auth.oidc_sign_in_*`;
+  - the invitation `methods` enum includes `google`;
+  - the web invitation client accepts it, but no button is shown;
+  - `.env.example`: `ACUBE_OIDC_GOOGLE_CLIENT_ID`, `_CLIENT_SECRET` and `_REDIRECT_URL` (placeholders only).
+
+**IMP-148: API.**
+1. **Adapter `providers/identity/google`:**
+   - OIDC discovery and a JWKS cache, refreshed on an unknown key ID;
+   - code exchange with the PKCE verifier and the client secret;
+   - ID token checks: signature, issuer (normalised to `https://accounts.google.com`, because of the 00004 CHECK), audience equal to the client ID, expiry, nonce, and `email_verified` true;
+   - scopes `openid email` and `prompt=select_account`;
+   - the `hd` claim is never used for access (AUTH-003);
+   - vendor types stay inside the adapter.
+2. **Fake OIDC provider for tests.**
+   - A local deterministic OIDC server (`httptest`: discovery, JWKS, token and an auto-consent authorize page) runs the `identitytest` suite against the real adapter in CI.
+   - The browser-test server can start with an issuer override only when `ACUBE_ENV` is `test` or `dev`; startup refuses it otherwise.
+   - No real Google credentials are needed in CI.
+3. **Handlers.**
+   - **Start.**
+     - Stores a flow row: hashes, the sealed verifier and a 10-minute expiry.
+     - Sets a `__Host-` HttpOnly, Secure, SameSite=Lax cookie holding the state, compared at the callback (login-CSRF defence).
+     - `returnTo` must be relative.
+     - `accept_invitation` needs the invitation cookie, which `inspectInvitation` now sets (closes KL-67).
+     - `link_account` needs a live session and the recent-authentication rule used for other security changes.
+   - **Callback.**
+     - Consumes the flow once, compares the cookie, then calls `Complete`.
+     - `sign_in`: `find_external_identity`, then an active user and company, then the company's switch (point 5), then the same two-step policy as a password sign-in, then session rotation.
+     - `accept_invitation`: the verified Google email must equal the invitation's email, ignoring case (a recorded security default), before `auth_accept_invitation_google`.
+     - `link_account`: `app_link_google`, plus a mandatory security notification.
+   - **Failures.** An unknown identity, an unverified email, a disabled user or a mismatch all redirect to `/sign-in?error=google` with one generic message. Nothing is ever provisioned, and a matching domain or email alone never links. The failure is audited without the email.
+4. **New contract operations:**
+   - `GET /auth/sign-in-methods` (public): `{google: bool}`, true only when the server is configured;
+   - `DELETE /me/google-identity`: needs recent authentication and an existing password, else 409 `last_sign_in_method`; audited; the epoch trigger ends Google-based sessions.
+5. **Company switch `googleSignInAllowed`.** Added to organization settings, default on (a recorded default; `organization.settings.manage`). When off, Google sign-in and invitation acceptance are refused for that company's users and `methods` leaves out `google`.
+6. **Configuration is an owner action.** The owner (or operator) creates the Google Cloud OAuth web client and consent screen, registers each environment's exact redirect URI, and puts the client ID and secret in the deployment's secret store. Nothing is committed: no secrets in the repository, and logs never carry the secret, code, token or verifier. Without configuration, the API answers `methods` without Google, and the start endpoint redirects with the generic error. KL-28 is partly resolved and records the remaining owner action.
+7. **Tests, RED first:**
+   - the contract suite against the adapter and the local provider;
+   - integration tests for each intent;
+   - an unknown identity never provisions; an email domain never grants (AUTH-003);
+   - an identity linked in company A cannot reach B;
+   - state, cookie and flow replay;
+   - an open `returnTo`;
+   - a suspended company, a disabled user, the company switch off;
+   - two-step continuation;
+   - the rate limit;
+   - unlinking the last method.
+
+**IMP-149: screens.**
+1. **Sign-in page.** "Continue with Google" appears, only when `sign-in-methods` says so. There is no Microsoft "Single sign-on" tab (X-12; the design's `Login.dc.html` L1227-1245 draws Microsoft, overruled under IMP-074). Generic error text.
+2. **Invitation page.** "Accept with Google" (KL-67).
+3. **Profile › Security.** "Google account": Linked (the email at link) with "Unlink", or "Link Google account".
+4. **Tests:** Vitest RED first, mock e2e with axe, and a real-API journey against the fake OIDC provider: invite, accept with Google, sign out, sign in with Google; and an unlinked Google account gets the generic error.
+
+**Depends on:** migrations 00004, 00008, 00009 and 00013 (built). One small migration: the organization settings column and any new audit actions. Blocker for production use: real client credentials are an owner action (not a code blocker).
+**Size:** L.
+
+---
+
+## IMP-150 and IMP-151: Integrations page (ADM-001), spec (2026-12-16)
+
+**Sources.**
+- Design: `Integrations.dc.html` (`DESIGN_SPEC_INTEGRATIONS.md`): the cards at L1179-1184 and L2247-2254, the templates at L1185-1337.
+- PRD: ADM-001 (Should, MVP, L387) and ADM-002 (Blocked, L388).
+- Decisions:
+  - BR-INT-001 is open: "Recommended for MVP: none beyond Google sign-in and email" (decisions L40).
+  - BR-AUTH-001 approves Google.
+- Matrix L85: org_admin "V E a" only.
+- IMP-135 and IMP-136 built the email templates, at `/admin/settings/email-templates`.
+
+**Overrides (IMP-074):**
+- Matrix L85 wins over the design's superadmin-only "Platform" page. The page is for all-branch `organization.settings.manage` holders, inside the company.
+- No sample "Connected" states.
+- No "Connect", "Configure", "Upload" or "API keys" actions: none is designed or required, and no vendor is chosen.
+- Template rules stay as IMP-135 point 4: subject and opening line only, three placeholders, one design.
+
+**IMP-150: API.**
+1. **`GET /integrations`.** The registry is a fixed catalogue in code; no table is needed. Each entry has a key, name, category, status (`available`, `not_configured`, `not_available`), a reason code and a source, plus a detail object.
+   - **Google sign-in** (Sign-in):
+     - status: `available` when the server is configured and the company switch is on; `not_configured` with "Set up by the operator" otherwise;
+     - detail: the switch, plus the number of the company's users with a linked Google account (a count only).
+   - **Email delivery** (Notifications): status from `outgoingEmail.delivery` ("Console (demo)" or "Not configured"; never "Connected"). Detail: the last 7 days' deliveries by state (queued, accepted, failed, suppressed by reason) from a definer summary over `notification_deliveries`, with no recipients, subjects or bodies.
+   - **Bank advice file** (Payroll): `available`, "Generic bank advice, exported from a paid payroll run". The link to payroll runs is shown only to `payroll.runs.view` holders. A bank-specific (HDFC) format is "Not available".
+   - **Not available, each with its reason:**
+     - Microsoft 365 sign-in (Deferred, AUTH-015);
+     - Microsoft Teams and Slack (Deferred, NOTIF-004);
+     - eSSL biometric devices (ATT-006 Blocked, BR-INT-001);
+     - HDFC salary file (PAY-011 Blocked, BR-INT-001);
+     - TRACES (BR-INT-001; no statutory file purpose);
+     - Jira Cloud ("Not planned": TIME-002 approved manual references).
+2. **`PUT /organization-settings` (existing) carries `googleSignInAllowed`** (IMP-148 point 5), so this page edits it with If-Match. No new write endpoint.
+3. **`POST /notification-settings/templates/{type}/test`** (ADM-001's "Send test"):
+   - sends the template with fictional sample values to the caller's own sign-in email only, through the encrypted outbox;
+   - in the demo it goes to the console sink, and the answer says so;
+   - at most 5 an hour per user;
+   - audited `notification.template_tested`, with the type only;
+   - a mandatory type may be tested.
+4. **Tests, RED first:**
+   - permission (an all-branch settings manager only; hr, payroll and platform get 403);
+   - no "Connected" state anywhere without configuration;
+   - the delivery summary is company-scoped and holds no personal data (DB test);
+   - the test email goes only to the caller and is rate-limited;
+   - the bank-advice link is hidden without `payroll.runs.view`.
+
+**IMP-151: screens.**
+1. **`/admin/integrations`** under Admin › Integrations, with the header tabs "Integrations" and "Email templates" (L1176-1177; real counts).
+2. **Integrations tab:**
+   - a card grid (`auto-fill` with a 330px minimum; L845): tile, name, category, a status pill with text, a description that states only what is true, and a footer with the detail and at most one link;
+   - "Not available" cards carry the reason and the decision or requirement ID, in a neutral tone;
+   - the Google card has the "Allow Google sign-in" switch.
+3. **Email templates tab.** The IMP-136 component moves here unchanged, plus "Send test". `/admin/settings/email-templates` redirects, and the Settings tab link points here.
+4. **Tests:** Vitest RED first, mock e2e with axe, and a real-API journey: an administrator opens Integrations, sees Email "Console (demo)" with this week's counts and Google "Not configured" (CI), sends a test email (console), and turns Google sign-in off and on.
+
+**Depends on:** IMP-135 and IMP-136 (built) and IMP-148 (the switch and the configured state; without it the Google card shows `not_configured` and the switch is left out). The payroll bank advice (built). One small migration: the delivery-summary definer function and the audit action.
+**Size:** M.
