@@ -1595,3 +1595,7 @@ Test-first: `file-parts.test.tsx`, `tax-proofs-logic.test.ts`, `my-tax-proofs.te
 | Mock e2e | same, `e2e/employees-pages.spec.ts -g "ocument"` | 6 passed (the documents dialog on the shared pieces) |
 | Real API | `e2e/real-api/tax-proofs.spec.ts` | not run here: the seed was being changed by another agent; the caller runs it |
 | Review | `codex exec -s read-only` | 1 Medium, fixed RED first; no Critical, High or Low |
+
+### Settlement and tax proof real-API journeys (2026-12-15)
+
+After `b4768e5` (Sana S seeded) and `00b4440` (IMP-138): `pnpm build`, then `npx playwright test -c playwright.real-api.config.ts e2e/real-api/payroll.spec.ts e2e/real-api/settlements.spec.ts e2e/real-api/tax-proofs.spec.ts --workers=1`: 6 passed (desktop-light, mobile-dark). The settlement journey depends on the payroll journey running first (KL-113).
