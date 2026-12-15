@@ -2983,3 +2983,64 @@ A subagent built this unit under the spec. I reviewed its work and reran every g
 - **Policy tab.** It is hidden from a holder of `payroll.runs.manage` alone, because reading claim types needs the settings or salary codes.
 - **Found, not fixed (KL-107).** In dark mode a hovered primary button fails axe colour contrast. The cause is the shared kit token `hover:bg-ac-primary-hover`, which is outside this unit. The mock journey submits the claim form with Enter, and says why in its comment.
 - **Codex review (read-only, 2026-12-15).** It reported no actionable findings. It found that the actions offered match the API's guards; the status, payment and form validation logic match the contract; mutations reload the lists they affect; and the demo claims are fictional. It did not run the tests; I ran them, as recorded in the test evidence.
+
+## IMP-114: dark-mode hover contrast of primary buttons (KL-107, 2026-12-15)
+
+- **The problem.** In dark mode, `--ac-primary-hover` (`#4C81C7`) gives white text 3.98:1, below the 4.5:1 that WCAG AA requires. The resting `--ac-primary` (`#3A6EB1`) gives 5.2:1. The 2026-12-12 design uses the same value (for example `Activate.dc.html` L38).
+- **The conflict (IMP-074).** `tokens.css` must stay a byte-for-byte copy of the approved candidate tokens, so the token itself is unchanged. On accessibility the candidate's approved decisions win over the design.
+- **The fix.** Primary buttons take their hover from one place, `primaryHover` in the kit: the hover token in light mode; in dark mode the resting primary plus a `shadow-md` lift.
+  - The kit's `primaryClass`, the sign-in submit, the password-reset link and the security settings button use it.
+  - A token test (written RED first) requires that the light-only hover class is used nowhere else.
+- **Proof.** The reimbursement journey clicks "Submit claim" again instead of pressing Enter, and passes axe at three sizes in both themes. KL-107 is closed.
+
+## IMP-115 and IMP-116: Announcements (HR-013), spec (2026-12-15)
+
+HR-013: "HR publishes announcements to an audience (branch or department), with pinning, scheduling and read counts." The permission matrix row reads: HR V C E a; every other role V (audience). The design is `Announcements.dc.html` (`DESIGN_SPEC_ANNOUNCEMENTS.md`). It draws only HR's authoring list and leaves gaps. Each gap below is filled with a recommended default, marked as a project addition. No statutory or HR policy rule is involved.
+
+**IMP-115: API and database.**
+
+1. **Permission.** A new code `announcements.manage` (tenant scope, admin-assignable, not sensitive). The hr role uses it and org_admin may assign it.
+2. **Table `announcements`.**
+   - Columns: tenant, id, title (1–120 characters), body (1–5000, plain text), audience_kind (`all`, `branch` or `department`) with audience_id (the branch or department, same tenant, required unless `all`), pinned, email_requested, status (`draft`, `scheduled`, `published` or `archived`), publish_at, published_at, archived_at, created_by, updated_by, version, and the timestamps.
+   - A scheduled post becomes published once `publish_at` has passed. This is computed when the post is read, by `app.announcement_state()`, so no job is needed (the API has no scheduler).
+   - The checks:
+     - a scheduled post needs `publish_at` in the future when it is set;
+     - a published post has `published_at`;
+     - only a holder of `announcements.manage` with all scope writes;
+     - the guard trigger is named before the checks.
+3. **Table `announcement_reads`** (tenant, announcement, user, read_at), unique per user and post.
+   - A user records only their own read, and only of a post they can see that is published.
+   - The read count is the number of reads; the audience size is the number of active users whose employee is in the audience at read time.
+4. **Visibility (RLS).**
+   - Managers read every post.
+   - Others read published posts whose audience is everyone, their employee's branch or their department.
+   - A user with no employee record sees only posts for everyone.
+5. **Endpoints.**
+   - `GET /announcements` returns the caller's feed: published and visible, pinned first, then newest; each post says whether the caller has read it; plus an unread count.
+   - `POST /announcements/{id}/read` is idempotent.
+   - `GET /hr/announcements?status=` returns the full list with read and audience counts, and KPIs: published in the last 30 days, scheduled, drafts, and the read rate. The read rate is reads ÷ audience over posts published at least 48 hours ago (the design's "Within 48 hours"); it is null when there are none.
+   - `POST /hr/announcements` takes title, body, audience, pinned, email and `when` (`now`, `schedule` with `publishAt`, or `draft`).
+   - `PUT /hr/announcements/{id}` takes If-Match and edits a draft or a scheduled post; a published post's title and body are frozen, so this returns 409.
+   - `POST .../publish` publishes a draft or scheduled post now.
+   - `POST .../pin` and `.../unpin`.
+   - `POST .../archive` and `.../restore`; restore covers the design's Undo and returns the post to its earlier state.
+   - Every write is audited (`announcement.*`).
+6. **Delivery.** In-app notifications and email for announcements wait for the notification and email unit (NOTIF-005 is partly built; the outbox serves only sign-in emails). The email request is stored and shown as "Email requested". Recorded as KL-108.
+7. **Validation** happens in the handlers, as for every module (there is no request validator): lengths, audience, a schedule time in the future and at most a year ahead.
+
+**IMP-116: screens.**
+
+8. **`/hr/announcements`** (Organisation › Announcements, `announcements.manage`) follows the design:
+   - the header and KPIs (the read rate shows "—" without data);
+   - a card per post with Pin/Unpin and Archive (toast "Archived" with Undo, which calls restore);
+   - the drawer "New announcement", with title, message, "Who should see it", "When" and the two switches. Project additions:
+     - "Who should see it" offers everyone, a branch or a department (HR-013), from the org API;
+     - "When" adds "Save as draft", and a date and time field for "Schedule";
+     - the submit label follows the choice ("Publish", "Schedule" or "Save draft");
+     - drafts and scheduled posts can be edited, and published from the card.
+   - A status segment "All / Published / Scheduled / Drafts / Archived" is a project addition: without it an archived post could not be found.
+9. **`/announcements`** (My records › Announcements, everyone) is a project addition; the design has no reader.
+   - It lists the feed with pinned posts first, marks posts unread, and opening a post records the read.
+   - The employee dashboard shows the pinned posts in a card ("Pinned posts stay at the top of everyone's dashboard"), linking to the page.
+   - The sidebar item shows the unread count.
+10. **Demo data and tests.** Fictional posts in every state: two pinned, published, scheduled, draft, archived, and one for a branch. Vitest RED first, mock e2e with axe, and a real-API journey (HR publishes; an employee reads; the read count rises).

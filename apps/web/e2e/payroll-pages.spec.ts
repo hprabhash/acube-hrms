@@ -218,9 +218,9 @@ test("reimbursements", async ({ page }, info) => {
   await page.keyboard.press("Escape");
   await main.getByRole("button", { name: "New claim" }).click();
   const form = page.getByRole("dialog", { name: "New reimbursement claim" });
-  // Submitted from the keyboard; a pointer left over the button shows the kit's dark hover
-  // colour, whose contrast is a shared-token matter reported separately (IMP-113 report).
-  await form.getByLabel(/^What was it for\?/).press("Enter");
+  // Clicked, so the pointer rests on the primary button while axe runs: its dark hover keeps
+  // AA contrast (KL-107, IMP-114).
+  await form.getByRole("button", { name: "Submit claim" }).click();
   await expect(form.getByText("Claim type is required.")).toBeVisible();
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reimbursements-form.png` });

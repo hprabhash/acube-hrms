@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import type { PasswordRuleCode, ResetConfirmOutcome, ResetRequestOutcome } from "./auth-client";
 import { KeyRound, Lock, Mail } from "lucide-react";
+import { primaryHover } from "@/components/app/kit";
 import { Field, FormTile, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 
 const TOKEN = /^#token=([A-Za-z0-9._~-]{16,512})$/;
@@ -170,7 +171,7 @@ export function ResetPasswordForm({
         </Notice>
         <Link
           href="/sign-in"
-          className="inline-flex h-11 items-center justify-center rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg outline-none hover:bg-ac-primary-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+          className={`inline-flex h-11 items-center justify-center rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg outline-none ${primaryHover} focus-visible:ring-[3px] focus-visible:ring-ac-ring/50`}
         >
           Sign in
         </Link>

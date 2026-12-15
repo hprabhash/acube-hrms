@@ -6,6 +6,7 @@
 // the leading icon and the Caps Lock note are opt-in, so in-app use is unchanged.
 import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ChevronRight, CircleAlert, CircleCheck, Eye, EyeOff, Loader2, Mail, TriangleAlert } from "lucide-react";
+import { primaryHover } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -195,7 +196,7 @@ export function SubmitButton({ busy, busyLabel, children }: { busy: boolean; bus
       type="submit"
       disabled={busy}
       data-submit=""
-      className="h-11 w-full rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg hover:bg-ac-primary-hover"
+      className={`h-11 w-full rounded-lg bg-ac-primary text-[14px] font-semibold text-ac-primary-fg ${primaryHover}`}
     >
       {busy && <Loader2 aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
       {busy ? busyLabel : children}

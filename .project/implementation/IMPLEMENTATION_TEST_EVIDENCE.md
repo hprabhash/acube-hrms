@@ -1341,3 +1341,13 @@ Built by a subagent, RED first. The subagent reported each gate passing. I reran
 | Mock e2e | `playwright test payroll-pages.spec --workers=1` | 48 passed (three sizes, both themes, axe) |
 | Go | `go test -tags integration -p 2 -count=1 ./...` | 47 packages ok |
 | Real API | `playwright test -c playwright.real-api.config.ts payroll.spec --workers=1` | 2 passed |
+
+## IMP-114: dark-mode hover contrast (KL-107, 2026-12-15)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED | `vitest run features/theme/tokens.test.ts` | failed as intended (`primaryHover` undefined); then passed |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 63 files, 655 tests passed; clean; clean |
+| Build | `pnpm build` | ok |
+| Reimbursement journey (clicks Submit) | `playwright test payroll-pages.spec -g reimburse` | 6 passed, axe clean in dark and light |
+| Full mock e2e | `playwright test --workers=1` | 438 passed, 12 skipped (19.3 min) |

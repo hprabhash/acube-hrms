@@ -5,6 +5,7 @@
 // and no key or recovery code is kept after it has been shown (rule 0.7).
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { Copy, KeyRound, Loader2, Monitor, ShieldCheck, Smartphone } from "lucide-react";
+import { primaryHover } from "@/components/app/kit";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Field, linkClass, Notice, PasswordField, useFocusAfter } from "@/features/auth/form-parts";
@@ -60,7 +61,7 @@ const cardClass = "rounded-xl border border-ac-border bg-ac-card";
 const buttonClass =
   "h-9 rounded-lg border border-ac-border bg-ac-card px-3 text-[13px] font-medium text-ac-fg shadow-none hover:bg-ac-hover";
 const primaryClass =
-  "h-9 rounded-lg bg-ac-primary px-3 text-[13px] font-semibold text-ac-primary-fg hover:bg-ac-primary-hover";
+  `h-9 rounded-lg bg-ac-primary px-3 text-[13px] font-semibold text-ac-primary-fg ${primaryHover}`;
 // The design system has no filled danger button that keeps contrast in dark
 // mode (white on the dark theme's light red fails), so danger uses the soft pair.
 const dangerClass =

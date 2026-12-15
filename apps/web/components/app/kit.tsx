@@ -14,8 +14,12 @@ import { cn } from "@/lib/utils";
 export const cardClass = "rounded-xl border border-ac-border bg-ac-card";
 export const buttonClass =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-ac-border bg-ac-card px-3 text-[13px] font-medium whitespace-nowrap text-ac-fg outline-none hover:bg-ac-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:pointer-events-none disabled:opacity-60";
+// Hover for primary buttons (KL-107): the dark hover token gives white text under 4.5:1, so in dark
+// mode the button keeps its resting colour and lifts with a shadow instead.
+export const primaryHover = "hover:bg-ac-primary-hover dark:hover:bg-ac-primary dark:hover:shadow-md";
+
 export const primaryClass =
-  "inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-ac-primary px-3 text-[13px] font-semibold whitespace-nowrap text-ac-primary-fg outline-none hover:bg-ac-primary-hover focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:pointer-events-none disabled:opacity-60";
+  `inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-ac-primary px-3 text-[13px] font-semibold whitespace-nowrap text-ac-primary-fg outline-none ${primaryHover} focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:pointer-events-none disabled:opacity-60`;
 export const dangerClass =
   "inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-ac-error/40 bg-ac-error-soft px-3 text-[13px] font-semibold whitespace-nowrap text-ac-error outline-none hover:bg-ac-error-soft/80 focus-visible:ring-[3px] focus-visible:ring-ac-ring/50 disabled:pointer-events-none disabled:opacity-60";
 export const inputClass =
