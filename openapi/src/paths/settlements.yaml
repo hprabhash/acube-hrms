@@ -1,0 +1,399 @@
+# Full-and-final settlements (HR-011; IMP-125). Payroll opens a settlement, a payroll run of kind
+# settlement, for a confirmed exit once its final last working day (LWD) has passed: the exit moves
+# to settling and the employee to exited. Someone other than who computed it, and never the leaver,
+# approves it (the exit is settled); marking the run paid (disbursePayrollRun) closes the exit. HR
+# covering the employee reads the statement and issues the service certificate and relieving
+# letter. Provisional rules (BR-EXT-001); no compliance is claimed.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  pdfHeaders: &pdfHeaders
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    Content-Disposition:
+      description: attachment; filename="<name>.pdf".
+      schema:
+        type: string
+    Cache-Control:
+      description: no-store.
+      schema:
+        type: string
+  pdf: &pdf
+    application/pdf:
+      schema:
+        type: string
+        format: binary
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  runId: &runId
+    name: runId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  exitId: &exitId
+    name: exitId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  letter: &letter
+    name: letter
+    in: path
+    required: true
+    schema:
+      $ref: "../components/settlements.yaml#/ExitLetter"
+
+_runsView: &runsView
+  permission: payroll.runs.view
+  scopes: [all]
+  resourceCheck: All-branch grants only. payroll.runs.manage and payroll.runs.approve also read. Never the caller's own settlement.
+_runsManage: &runsManage
+  permission: payroll.runs.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only. Never the caller's own exit.
+_runsApprove: &runsApprove
+  permission: payroll.runs.approve
+  scopes: [all]
+  resourceCheck: All-branch grants only. Never a settlement the caller last computed, and never the caller's own (X-35).
+_hrRead: &hrRead
+  permission: exits.manage
+  scopes: [branch, all]
+  resourceCheck: Exits of employees in the branches the grant covers, never the caller's own.
+
+_person: &person
+  id: 00000000-0000-7000-8000-00000000f102
+  employeeCode: ATS-000120
+  displayName: Kavya Iyer
+_due: &due
+  settlement: "2027-02-02"
+  gratuity: "2027-02-28"
+  letters: "2027-02-08"
+  settlementOverdue: false
+  gratuityOverdue: false
+_settlement: &settlement
+  runId: 00000000-0000-7000-8000-00000000f350
+  exitId: 00000000-0000-7000-8000-00000000f301
+  employee: *person
+  separationType: resignation
+  status: settling
+  lastWorkingDay: "2027-01-29"
+  fixedGross: "60000.00"
+  gross: "80838.00"
+  deductions: "1800.00"
+  net: "79038.00"
+  receivable: "0.00"
+  shortfallDays: 1
+  shortfallValue: "2000.00"
+  noticePayDays: 0
+  noticePayInLieuDays: null
+  earnedLeaveDays: "10"
+  earnedLeaveEntered: null
+  capBase: "28065.00"
+  cap: "14032.50"
+  due: *due
+  gratuityReview: false
+  gratuityReviewReason: null
+  monthPaidByRun: null
+  lines:
+    - { position: 1, code: BASIC, label: Basic, kind: earning, value: "28065.00", wage: true, basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)" }
+    - { position: 2, code: HRA, label: House rent allowance, kind: earning, value: "14032.00", wage: true, basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)" }
+    - { position: 3, code: SPECIAL, label: Special allowance, kind: earning, value: "14032.00", wage: true, basis: "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)" }
+    - { position: 4, code: LEAVE_ENCASHMENT, label: Leave encashment, kind: earning, value: "23077.00", wage: false, basis: "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)" }
+    - { position: 5, code: EPF, label: Employee provident fund, kind: deduction, value: "1800.00", wage: false, basis: "Payroll engine on the final month's wage lines, statutory rules for January 2027" }
+    - { position: 6, code: NOTICE_RECOVERY, label: Notice shortfall recovery, kind: recovery, value: "2000.00", wage: false, basis: "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50" }
+    - { position: 7, code: NOTICE_SHORTFALL, label: Notice shortfall, kind: info, value: "2000.00", wage: false, basis: "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)" }
+  lettersAvailable: true
+_detail: &detail
+  <<: *settlement
+  runStatus: computed
+  payDate: "2027-02-02"
+  youComputed: false
+  computedAt: "2027-02-01T05:30:00Z"
+  approvedAt: null
+  disbursedAt: null
+  problems: []
+
+settlements:
+  get:
+    operationId: listSettlements
+    tags: [Payroll]
+    summary: Settlements
+    description: >-
+      Every settlement with its status, net, receivable and due dates, newest first, and the
+      confirmed exits whose LWD has passed that still need one (toSettle).
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Settlements.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/SettlementList"
+            example:
+              data:
+                - runId: 00000000-0000-7000-8000-00000000f350
+                  exitId: 00000000-0000-7000-8000-00000000f301
+                  employee: *person
+                  status: settling
+                  runStatus: computed
+                  lastWorkingDay: "2027-01-29"
+                  net: "79038.00"
+                  receivable: "0.00"
+                  due: *due
+              toSettle: []
+  post:
+    operationId: createSettlement
+    tags: [Payroll]
+    summary: Open and compute a settlement
+    description: >-
+      Opens a settlement run for a confirmed exit whose final LWD has passed (409 not_due before
+      it, 409 not_confirmed for an exit not confirmed or clearing, 409 settlement_exists), and
+      computes it: the exit moves to settling and the employee to exited. The run's month is the
+      LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a
+      termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave
+      records' balance. Never the caller's own exit (403). Payroll settings must be saved (409
+      no_settings), and a salary must be in force on the LWD (409 no_salary).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.created / settlement.computed / exit.settling
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/settlements.yaml#/SettlementCreate"
+          example: { exitId: 00000000-0000-7000-8000-00000000f301, payDate: "2027-02-02", noticePayInLieuDays: null, earnedLeaveDays: null }
+    responses:
+      <<: *guarded
+      "201":
+        description: Opened and computed.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/SettlementDetail"
+            example: *detail
+      "409": *r409
+      "422": *r422
+
+settlement:
+  parameters:
+    - *runId
+  get:
+    operationId: getSettlement
+    tags: [Payroll]
+    summary: A settlement
+    description: The settlement statement with its run. Reading it is audited (settlement.viewed).
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The settlement.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/SettlementDetail"
+            example: *detail
+      "404": *r404
+
+settlement-compute:
+  parameters:
+    - *runId
+  post:
+    operationId: computeSettlement
+    tags: [Payroll]
+    summary: Compute a settlement again
+    description: >-
+      Computes the settlement again from today's records, with the given inputs, or those last
+      entered when none are given. Not once approved (409 run_locked).
+    security: *unsafe
+    x-acube-authorization: *runsManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.computed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/settlements.yaml#/SettlementInputs"
+          example: { noticePayInLieuDays: null, earnedLeaveDays: "12" }
+    responses:
+      <<: *guarded
+      "200":
+        description: Computed.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/SettlementDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+settlement-approve:
+  parameters:
+    - *runId
+  post:
+    operationId: approveSettlement
+    tags: [Payroll]
+    summary: Approve a settlement
+    description: >-
+      Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403);
+      409 not_computed, run_problems (no bank account) or inputs_changed (the records give a
+      different settlement now: compute it again).
+    security: *unsafe
+    x-acube-authorization: *runsApprove
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: payroll_run.approved / exit.settled
+    responses:
+      <<: *guarded
+      "200":
+        description: Approved.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/SettlementDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+
+settlement-statement:
+  parameters:
+    - *runId
+  get:
+    operationId: getSettlementStatementPdf
+    tags: [Payroll]
+    summary: The settlement statement as a PDF
+    description: Once approved (409 not_approved before). Audited (settlement.statement_downloaded). Not cached.
+    x-acube-authorization: *runsView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.statement_downloaded
+    responses:
+      <<: *guarded
+      "200":
+        description: The statement PDF.
+        headers: *pdfHeaders
+        content: *pdf
+      "404": *r404
+      "409": *r409
+
+hr-exit-settlement:
+  parameters:
+    - *exitId
+  get:
+    operationId: getExitSettlement
+    tags: [Exits]
+    summary: An exit's settlement
+    description: The settlement statement of the exit, for HR covering the employee; 404 when none is open. Audited (settlement.viewed).
+    x-acube-authorization: *hrRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The settlement.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/settlements.yaml#/Settlement"
+            example: *settlement
+      "404": *r404
+
+hr-exit-settlement-statement:
+  parameters:
+    - *exitId
+  get:
+    operationId: getExitSettlementStatementPdf
+    tags: [Exits]
+    summary: An exit's settlement statement as a PDF
+    description: Once approved (409 not_approved before), for HR to hand to the leaver, whose sign-in has ended. Audited. Not cached.
+    x-acube-authorization: *hrRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: settlement.statement_downloaded
+    responses:
+      <<: *guarded
+      "200":
+        description: The statement PDF.
+        headers: *pdfHeaders
+        content: *pdf
+      "404": *r404
+      "409": *r409
+
+hr-exit-letter:
+  parameters:
+    - *exitId
+    - *letter
+  get:
+    operationId: getExitLetterPdf
+    tags: [Exits]
+    summary: A service certificate or relieving letter
+    description: >-
+      From the final LWD (409 not_due before; the design unlocks them after payment, IMP-074
+      conflict recorded), for a confirmed exit, for HR covering the employee to issue. Audited
+      (exit.letter_downloaded). Not cached.
+    x-acube-authorization: *hrRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.letter_downloaded
+    responses:
+      <<: *guarded
+      "200":
+        description: The letter PDF.
+        headers: *pdfHeaders
+        content: *pdf
+      "404": *r404
+      "409": *r409

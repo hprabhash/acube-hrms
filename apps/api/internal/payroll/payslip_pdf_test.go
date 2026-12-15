@@ -13,7 +13,7 @@ import (
 
 func slip() api.Payslip {
 	var p api.Payslip
-	p.Kind, p.Period, p.PayDate = api.Regular, "2026-11", openapi_types.Date{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
+	p.Kind, p.Period, p.PayDate = api.PayrollRunKindRegular, "2026-11", openapi_types.Date{Time: time.Date(2026, 11, 30, 0, 0, 0, 0, time.UTC)}
 	p.Employee = api.RunPeople{Code: "ATS-000001", Name: "Asha Rao"}
 	branch, pan := "Head office", "•••••3412K"
 	p.Branch, p.Pan = &branch, &pan
@@ -70,7 +70,7 @@ func TestPayslipPDF(t *testing.T) {
 func TestPayslipPDFOffCycleHeldNoPAN(t *testing.T) {
 	p := slip()
 	label := "Festival bonus"
-	p.Kind, p.Label, p.Held, p.Pan, p.Branch, p.LopDays = api.OffCycle, &label, true, nil, nil, 0
+	p.Kind, p.Label, p.Held, p.Pan, p.Branch, p.LopDays = api.PayrollRunKindOffCycle, &label, true, nil, nil, 0
 	b, name := payslipPDF("Acube", p, generated)
 	if name != "Payslip_2026-11-off-cycle-festival-bonus.pdf" {
 		t.Fatalf("file name %q", name)

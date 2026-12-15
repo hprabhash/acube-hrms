@@ -1,0 +1,166 @@
+# Full-and-final settlements (HR-011; IMP-125). A settlement is a payroll run of kind settlement
+# for one exit, opened by payroll once the final last working day (LWD) has passed. Its lines,
+# each with how it was worked out, follow research table 8.5. Every rule is a provisional default
+# (BR-EXT-001; research EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8) and no compliance is
+# claimed.
+SettlementLineKind:
+  type: string
+  enum: [earning, deduction, recovery, info]
+  description: >-
+    earning (paid), deduction (PF, ESI, PT, LWF, TDS), recovery (loans, advances, the notice
+    shortfall set off), info (shown, not counted: the shortfall worked out, what is receivable,
+    what the monthly run already paid, a gratuity review).
+SettlementLine:
+  type: object
+  required: [position, code, label, kind, value, wage, basis]
+  properties:
+    position: { type: integer, minimum: 1 }
+    code: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,29}$" }
+    label: { type: string }
+    kind: { $ref: "#/SettlementLineKind" }
+    value: { $ref: "./payroll.yaml#/Rupees" }
+    wage: { type: boolean, description: "A wage line, never set off against." }
+    basis: { type: string, description: "How the value was worked out." }
+SettlementDue:
+  type: object
+  required: [settlement, gratuity, letters, settlementOverdue, gratuityOverdue]
+  properties:
+    settlement:
+      type: string
+      format: date
+      description: The LWD plus the working days the settings give (2 by default) on the company's calendar.
+    gratuity:
+      type: string
+      format: date
+      description: The LWD plus 30 calendar days by default.
+    letters:
+      type: string
+      format: date
+      description: The service certificate and relieving letter, the LWD plus 10 calendar days by default.
+    settlementOverdue: { type: boolean, description: "Past the settlement's due date and not yet paid." }
+    gratuityOverdue: { type: boolean, description: "Gratuity is payable, past its due date and not yet paid." }
+Settlement:
+  type: object
+  description: >-
+    The settlement statement. status is the exit's: settling (computed or awaiting approval),
+    settled (approved) or closed (paid).
+  required: [runId, exitId, employee, separationType, status, lastWorkingDay, fixedGross, gross, deductions, net, receivable,
+    shortfallDays, shortfallValue, noticePayDays, noticePayInLieuDays, earnedLeaveDays, earnedLeaveEntered, capBase, cap, due,
+    gratuityReview, gratuityReviewReason, monthPaidByRun, lines, lettersAvailable]
+  properties:
+    runId: { type: string, format: uuid }
+    exitId: { type: string, format: uuid }
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    separationType: { $ref: "./exits.yaml#/ExitSeparationType" }
+    status: { $ref: "./exits.yaml#/ExitStatus" }
+    lastWorkingDay: { type: string, format: date }
+    fixedGross: { $ref: "./payroll.yaml#/Rupees" }
+    gross: { $ref: "./payroll.yaml#/Rupees" }
+    deductions: { $ref: "./payroll.yaml#/Rupees" }
+    net: { $ref: "./payroll.yaml#/Rupees", description: "Never below zero." }
+    receivable: { $ref: "./payroll.yaml#/Rupees", description: "Still owed by the employee." }
+    shortfallDays: { type: integer }
+    shortfallValue: { $ref: "./payroll.yaml#/Rupees" }
+    noticePayDays: { type: integer }
+    noticePayInLieuDays: { type: [integer, "null"], description: "The days of notice pay in lieu payroll entered, on an employer-initiated exit." }
+    earnedLeaveDays: { type: string, pattern: "^\\d{1,4}(\\.\\d{1,2})?$", description: "The earned-leave days encashed." }
+    earnedLeaveEntered:
+      type: [string, "null"]
+      pattern: "^\\d{1,4}(\\.\\d{1,2})?$"
+      description: The balance payroll entered in place of the leave records', or null.
+    capBase: { $ref: "./payroll.yaml#/Rupees" }
+    cap: { $ref: "./payroll.yaml#/Rupees" }
+    due: { $ref: "#/SettlementDue" }
+    gratuityReview: { type: boolean, description: "Gratuity turns on the fifth-year rule and attendance cannot show the days." }
+    gratuityReviewReason: { type: [string, "null"] }
+    monthPaidByRun:
+      type: [string, "null"]
+      format: uuid
+      description: The approved monthly run that already paid the final month; the settlement pays only what it did not.
+    lines:
+      type: array
+      items: { $ref: "#/SettlementLine" }
+    lettersAvailable: { type: boolean, description: "The LWD has passed, so the service certificate and relieving letter may be issued." }
+SettlementDetail:
+  description: A settlement as payroll sees it, with its run.
+  allOf:
+    - $ref: "#/Settlement"
+    - type: object
+      required: [runStatus, payDate, youComputed, computedAt, approvedAt, disbursedAt, problems]
+      properties:
+        runStatus: { $ref: "./payroll.yaml#/PayrollRunStatus" }
+        payDate: { type: string, format: date }
+        youComputed: { type: boolean }
+        computedAt: { type: [string, "null"], format: date-time }
+        approvedAt: { type: [string, "null"], format: date-time }
+        disbursedAt: { type: [string, "null"], format: date-time }
+        problems:
+          type: array
+          items: { type: string, enum: [no_bank] }
+          description: no_bank blocks approval until the employee's bank account is recorded.
+SettlementSummary:
+  type: object
+  required: [runId, exitId, employee, status, runStatus, lastWorkingDay, net, receivable, due]
+  properties:
+    runId: { type: string, format: uuid }
+    exitId: { type: string, format: uuid }
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    status: { $ref: "./exits.yaml#/ExitStatus" }
+    runStatus: { $ref: "./payroll.yaml#/PayrollRunStatus" }
+    lastWorkingDay: { type: string, format: date }
+    net: { type: [string, "null"], pattern: "^\\d{1,10}(\\.\\d{1,2})?$", description: "Null until computed." }
+    receivable: { type: [string, "null"], pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }
+    due:
+      oneOf:
+        - type: "null"
+        - $ref: "#/SettlementDue"
+SettlementCandidate:
+  type: object
+  required: [exitId, employee, separationType, status, lastWorkingDay]
+  properties:
+    exitId: { type: string, format: uuid }
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    separationType: { $ref: "./exits.yaml#/ExitSeparationType" }
+    status: { $ref: "./exits.yaml#/ExitStatus" }
+    lastWorkingDay: { type: string, format: date }
+SettlementList:
+  type: object
+  required: [data, toSettle]
+  properties:
+    data:
+      type: array
+      items: { $ref: "#/SettlementSummary" }
+    toSettle:
+      type: array
+      description: Confirmed exits whose LWD has passed and that have no settlement yet.
+      items: { $ref: "#/SettlementCandidate" }
+SettlementInputs:
+  type: object
+  additionalProperties: false
+  properties:
+    noticePayInLieuDays:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 365
+      description: Notice pay in lieu, on a termination, end of contract or retirement only; null for none.
+    earnedLeaveDays:
+      type: [string, "null"]
+      pattern: "^\\d{1,4}(\\.\\d{1,2})?$"
+      description: The earned-leave balance to encash in place of the leave records'; null uses the records.
+SettlementCreate:
+  type: object
+  additionalProperties: false
+  required: [exitId, payDate]
+  properties:
+    exitId: { type: string, format: uuid }
+    payDate: { type: string, format: date, description: "On or after the first of the LWD's month." }
+    noticePayInLieuDays:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 365
+    earnedLeaveDays:
+      type: [string, "null"]
+      pattern: "^\\d{1,4}(\\.\\d{1,2})?$"
+ExitLetter:
+  type: string
+  enum: [service_certificate, relieving_letter]

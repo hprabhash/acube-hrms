@@ -85,6 +85,7 @@ const (
 	CodeReceivableLoan    = "RECEIVABLE_LOAN"
 	CodeReceivableNotice  = "RECEIVABLE_NOTICE"
 	CodeReceivableDeficit = "RECEIVABLE_DEFICIT"
+	CodeFinalMonthPaid    = "FINAL_MONTH_PAID"
 )
 
 const noticePayID = "settlement:notice_pay"
@@ -123,6 +124,9 @@ type Settings struct {
 	DueTrigger               Value[string]       // DueFromLWD or DueFromAcceptance
 	GratuityDueDays          Value[int]          // gratuity is due this many calendar days after the LWD
 	LettersDueDays           Value[int]          // service certificate and relieving letter, calendar days after the LWD
+	EarnedLeaveCode          Value[string]       // the leave type whose balance is encashed (IMP-125)
+	TaxExemptLeaveEncashment Value[Paise]        // leave encashment taxed only above this, for TDS (IMP-125)
+	TaxExemptGratuity        Value[Paise]        // gratuity taxed only above this, for TDS (IMP-125)
 }
 
 const (
@@ -166,6 +170,13 @@ func DefaultSettings() Settings {
 		DueTrigger:               Value[string]{DueFromLWD, brExt + research + "8.6: the LWD (practice); the literal s.17(2) reading is the acceptance date (point 9.1)"},
 		GratuityDueDays:          Value[int]{30, brExt + "SS Code s.56(3); " + research + "section 4 and 8.6"},
 		LettersDueDays:           Value[int]{10, brExt + "Model Standing Orders 2026 para 14(1)(ii); " + research + "section 6 and 8.6; point 9.15"},
+		EarnedLeaveCode: Value[string]{"EL", "Provisional implementation default IMP-125: the leave type coded EL is earned leave (" + research +
+			"8.4: earned or privilege leave only); leave types carry no such marker yet"},
+		TaxExemptLeaveEncashment: Value[Paise]{statutory.Rupees(2500000), brExt + research + "8.4 tax: exempt up to the least of four limits, " +
+			"Income-tax Act 2025 s.19 Table Sl. 14; only the Rs 25 lakh limit is applied for TDS, for this employer only; " +
+			"the other three limits and earlier employers' exemptions are not (point 9.13, CA to confirm)"},
+		TaxExemptGratuity: Value[Paise]{statutory.Rupees(2000000), brExt + research + "section 4 and point 9.13: gratuity under the SS Code " +
+			"formula is exempt up to Rs 20 lakh; CA to confirm the section and its availability under the new regime"},
 	}
 }
 
@@ -188,6 +199,8 @@ func (s Settings) validate() error {
 		return bad("fifth-year days")
 	case s.SettlementDueWorkingDays.Value < 0 || s.GratuityDueDays.Value < 0 || s.LettersDueDays.Value < 0:
 		return bad("due days")
+	case s.EarnedLeaveCode.Value == "" || s.TaxExemptLeaveEncashment.Value < 0 || s.TaxExemptGratuity.Value < 0:
+		return bad("earned leave code or tax exemption")
 	}
 	seen := map[string]bool{}
 	for _, t := range s.NoticeRecoveryTypes.Value {
@@ -257,6 +270,11 @@ type Input struct {
 	TDS    Paise  // the settlement's TDS by the off-cycle method (IMP-092), from the caller
 
 	WorkingDay func(time.Time) bool // the company's working calendar: weekly offs and published holidays
+
+	// MonthPaid is the approved monthly run's line for the LWD's month, when that run already paid
+	// the person (it prorates someone on notice to their exit date). The settlement then pays only
+	// what that line did not (IMP-125, the double-payment rule).
+	MonthPaid *payrun.Line
 }
 
 // Line is one line of the settlement statement.
@@ -297,6 +315,16 @@ type Result struct {
 	// so strict five years was applied; GratuityReviewReason says why.
 	GratuityManualReview bool
 	GratuityReviewReason string
+
+	// The payroll engine's figures for the final month, as the settlement pays them (net of a
+	// monthly run that already paid the month): for the run line the settlement is stored as.
+	PeriodDays                            int
+	PaidTenths, LOPTenths, LOPLeaveTenths int64
+	PF                                    statutory.PFResult
+	ESIEmployee, ESIEmployer, PT          Paise
+	LWFEmployee, LWFEmployer              Paise
+	ArrearsEarnings                       Paise
+	MonthPaidGross                        Paise // the salary earnings the monthly run already paid
 }
 
 // perDay is monthly × num ÷ den, rounded half up to the rupee, in one division (mirrors
@@ -386,11 +414,51 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	}
 	class[noticePayID] = s.NoticeInLieuClass.Value
 	paidDays := fmt.Sprintf("%s of %d days paid", days(Hundredths(month.PaidTenths*10)), month.PeriodDays)
+	if in.MonthPaid != nil {
+		paidDays += ", less what the approved monthly run paid"
+	}
+
+	// The double-payment rule (IMP-125): what an approved monthly run already paid for this month,
+	// by kind and code, is taken off the same items here, never below zero. Arrears are left out:
+	// the arrears engine already counts what every approved run paid.
+	res.PeriodDays, res.PaidTenths, res.LOPTenths, res.LOPLeaveTenths = month.PeriodDays, month.PaidTenths, month.LOPTenths, month.LOPLeaveTenths
+	res.PF, res.ESIEmployee, res.ESIEmployer, res.PT = month.PF, month.ESIEmployee, month.ESIEmployer, month.PT
+	res.LWFEmployee, res.LWFEmployer, res.ArrearsEarnings = month.LWFEmployee, month.LWFEmployer, month.ArrearsEarnings
+	paid := map[string]Paise{}
+	if mp := in.MonthPaid; mp != nil {
+		for _, it := range mp.Items {
+			if it.Code != CodeTDS && !(it.Code == CodeArrears && it.ComponentID == "") {
+				paid[it.Kind+"/"+it.Code] += it.Amount
+			}
+		}
+		less := func(a, b Paise) Paise { return max(0, a-b) }
+		res.PaidTenths = 0
+		res.PF = statutory.PFResult{Wages: less(month.PF.Wages, mp.PF.Wages), Employee: less(month.PF.Employee, mp.PF.Employee),
+			EmployerEPF: less(month.PF.EmployerEPF, mp.PF.EmployerEPF), EPS: less(month.PF.EPS, mp.PF.EPS),
+			EDLI: less(month.PF.EDLI, mp.PF.EDLI), Admin: less(month.PF.Admin, mp.PF.Admin)}
+		res.ESIEmployee, res.ESIEmployer = less(month.ESIEmployee, mp.ESIEmployee), less(month.ESIEmployer, mp.ESIEmployer)
+		res.PT, res.LWFEmployee, res.LWFEmployer = less(month.PT, mp.PT), less(month.LWFEmployee, mp.LWFEmployee), less(month.LWFEmployer, mp.LWFEmployer)
+	}
+	unpaid := func(it payrun.Item) Paise {
+		if it.Code == CodeArrears && it.ComponentID == "" {
+			return it.Amount
+		}
+		k := it.Kind + "/" + it.Code
+		a := min(it.Amount, paid[k])
+		paid[k] -= a
+		if it.Kind == payrun.Earning {
+			res.MonthPaidGross += a
+		}
+		return it.Amount - a
+	}
 	var salaryLines, statutoryLines []Line
 	var noticeLine *Line
 	var wages, excluded, wageLines, statutoryTotal Paise
 	for _, it := range month.Items {
 		if it.Amount <= 0 || it.Code == CodeTDS {
+			continue
+		}
+		if it.Amount = unpaid(it); it.Amount <= 0 {
 			continue
 		}
 		if it.Kind == payrun.Deduction {
@@ -458,6 +526,11 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 		res.Lines = append(res.Lines, Line{Code: CodeGratuity, Label: "Gratuity", Kind: Earning, Amount: grat.amount, Basis: grat.basis})
 	}
 	var info []Line
+	if res.MonthPaidGross > 0 {
+		info = append(info, Line{Code: CodeFinalMonthPaid, Label: "Final month's salary paid by the monthly payroll run", Kind: Info,
+			Amount: res.MonthPaidGross, Basis: "The approved monthly run for " + period.Format("January 2006") +
+				" already paid this; the settlement pays only what it did not (IMP-125)"})
+	}
 	if grat.review != nil {
 		res.GratuityManualReview, res.GratuityReviewReason = true, grat.review.Basis
 		info = append(info, *grat.review)
@@ -569,6 +642,35 @@ func bpText(b statutory.BP) string {
 		return fmt.Sprintf("%d", b/100)
 	}
 	return fmt.Sprintf("%d.%02d", b/100, b%100)
+}
+
+// TaxableIncome is the settlement's income for TDS by the off-cycle method (IMP-092): each salary
+// line by its component's taxable flag (componentTaxable, by code), arrears and notice pay in
+// full, leave encashment and gratuity above their exemption settings, and claimsTaxed, the part of
+// the claims the caller taxes by their treatment. Deductions, recoveries and info lines are not
+// income.
+func TaxableIncome(r Result, s Settings, componentTaxable map[string]bool, claimsTaxed Paise) Paise {
+	var t Paise
+	for _, l := range r.Lines {
+		if l.Kind != Earning {
+			continue
+		}
+		switch l.Code {
+		case CodeArrears, CodeNoticePay:
+			t += l.Amount
+		case CodeLeaveEncashment:
+			t += max(0, l.Amount-s.TaxExemptLeaveEncashment.Value)
+		case CodeGratuity:
+			t += max(0, l.Amount-s.TaxExemptGratuity.Value)
+		case CodeClaims:
+			t += min(l.Amount, claimsTaxed)
+		default:
+			if componentTaxable[l.Code] {
+				t += l.Amount
+			}
+		}
+	}
+	return t
 }
 
 // gratuity is the gratuity worked out for the settlement: the amount payable and its basis, or,

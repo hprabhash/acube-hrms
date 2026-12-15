@@ -2,7 +2,14 @@
 
 package apitest
 
-import "strings"
+import (
+	"context"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+)
 
 // seedDemoExits (IMP-124) gives the demo company fictional exits in every state, recorded as
 // history by the owner (no sign-ins, so the demo's accounts stay under the sign-in limit):
@@ -10,8 +17,9 @@ import "strings"
 // accepted by Asha; Karan Mehta's was confirmed by Priya Venkatesh, the HR manager, who holds
 // exits.manage; Nithya Raman's internship ends (end of contract) and Suresh Babu, who holds
 // exits.clear.it, has cleared IT's item (clearing); Arjun Subramanian withdrew his. Three former
-// employees show the later states (IMP-125 settles them): Swathi Ramesh (settling), Lalitha
-// Srinivasan (retired, settled) and Kavya Iyer (closed, with her exit interview). The last working
+// employees show the later states through their full-and-final settlement runs (IMP-125): Swathi
+// Ramesh's is computed (settling), Lalitha Srinivasan's (retired) approved (settled) and Kavya
+// Iyer's paid (closed, with her exit interview). The last working
 // days of those still serving notice fall after December 2026, so the demo's payroll runs (seeded
 // next) pay them in full and the leavers already gone are in no run. Names and dates are synthetic.
 func seedDemoExits(e *Env) {
@@ -51,9 +59,9 @@ func seedDemoExits(e *Env) {
 	    UNION ALL SELECT 4, 111, 'end_of_contract', 'Internship ends', NULL, d - 1, greatest(date '2027-01-31', d + 30), 30,
 	                     greatest(date '2027-01-31', d + 30), 'clearing', false, false, true, false FROM d
 	    UNION ALL SELECT 5, 103, 'resignation', 'Personal', NULL, d - 10, d + 50, 60, NULL, 'withdrawn', false, false, false, true FROM d
-	    UNION ALL SELECT 6, 95, 'resignation', 'Career growth', NULL, date '2026-08-01', date '2026-09-30', 60, date '2026-09-30', 'settling', true, false, true, false
-	    UNION ALL SELECT 7, 96, 'retirement', 'Retirement', NULL, date '2026-03-02', date '2026-06-30', 60, date '2026-06-30', 'settled', false, false, true, false
-	    UNION ALL SELECT 8, 97, 'resignation', 'Career growth', NULL, date '2023-01-02', date '2023-03-03', 60, date '2023-03-03', 'closed', true, false, true, false)
+	    UNION ALL SELECT 6, 95, 'resignation', 'Career growth', NULL, date '2026-08-01', date '2026-09-30', 60, date '2026-09-30', 'clearing', true, false, true, false
+	    UNION ALL SELECT 7, 96, 'retirement', 'Retirement', NULL, date '2026-03-02', date '2026-06-30', 60, date '2026-06-30', 'clearing', false, false, true, false
+	    UNION ALL SELECT 8, 97, 'resignation', 'Career growth', NULL, date '2023-01-02', date '2023-03-03', 60, date '2023-03-03', 'clearing', true, false, true, false)
 	  INSERT INTO exit_cases (id, tenant_id, employee_id, separation_type, reason, note, submitted_on, requested_lwd, notice_days, policy_lwd,
 	    final_lwd, shortfall_days, recovery_consent, status, created_by, updated_by, accepted_by, accepted_at, confirmed_by, confirmed_at, withdrawn_at, created_at)
 	  SELECT ('00000000-0000-7000-8000-0000000ec' || lpad(n::text, 3, '0'))::uuid, $1, ('00000000-0000-7000-8000-0000000d' || lpad(emp::text, 4, '0'))::uuid,
@@ -78,15 +86,16 @@ func seedDemoExits(e *Env) {
 			TenantA, s.n, s.status, UserA1)
 	}
 	// Clearance for the confirmed and later exits: Nithya's IT item cleared by Suresh; everything
-	// cleared for those who have left.
+	// cleared for those who have left (their last working day has passed; settled below).
 	e.Exec(`INSERT INTO exit_clearance_items (tenant_id, case_id, team, state, updated_by, updated_at)
-	  SELECT $1, c.id, t, CASE WHEN c.status IN ('settling', 'settled', 'closed') OR (c.status = 'clearing' AND t = 'it') THEN 'cleared' ELSE 'pending' END,
-	         CASE WHEN c.status IN ('settling', 'settled', 'closed') THEN $2::uuid WHEN c.status = 'clearing' AND t = 'it' THEN $3::uuid END,
-	         CASE WHEN c.status IN ('settling', 'settled', 'closed') THEN c.final_lwd + time '17:00' ELSE now() END
-	    FROM exit_cases c, unnest(ARRAY['it', 'finance', 'manager', 'hr']) t
-	   WHERE c.tenant_id = $1 AND c.status IN ('confirmed', 'clearing', 'settling', 'settled', 'closed')`, TenantA, priya, suresh)
+	  SELECT $1, c.id, t, CASE WHEN c.gone OR (c.status = 'clearing' AND t = 'it') THEN 'cleared' ELSE 'pending' END,
+	         CASE WHEN c.gone THEN $2::uuid WHEN c.status = 'clearing' AND t = 'it' THEN $3::uuid END,
+	         CASE WHEN c.gone THEN c.final_lwd + time '17:00' ELSE now() END
+	    FROM (SELECT x.*, x.final_lwd < date '2026-12-01' AS gone FROM exit_cases x) c, unnest(ARRAY['it', 'finance', 'manager', 'hr']) t
+	   WHERE c.tenant_id = $1 AND c.status IN ('confirmed', 'clearing')`, TenantA, priya, suresh)
 	e.Exec(`INSERT INTO exit_interviews (tenant_id, case_id, interview_on, notes, rehire, updated_by)
 	  VALUES ($1, '00000000-0000-7000-8000-0000000ec008', '2023-03-01', 'Leaving for a product role abroad; would return.', 'yes', $2)`, TenantA, priya)
+	seedDemoSettlements(e, priya)
 }
 
 // seedBrowserExits gives the exits journey (IMP-126) its people: Hema HR (hr@...) manages exits
@@ -111,4 +120,105 @@ func seedBrowserExits(e *Env, tenant, adminEmail, fixture, hrUser, deviUser, dev
 	  VALUES ($1, $2, $3, 'Leela', 'L', $4, '2024-01-08', 'active') RETURNING id)
 	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id, reporting_manager_id)
 	  SELECT $1, x.id, '2024-01-08', $5::uuid, $6::uuid, $7::uuid, $8::uuid FROM x`, tenant, leela, code, at("leaver"), fixture+"2", fixture+"3", fixture+"4", deviEmp)
+}
+
+// seedDemoSettlements (IMP-125) gives the three leavers their full-and-final settlement runs, as
+// history recorded by the owner: opening each moves its exit to settling, approving to settled
+// and paying to closed (migration 00058). Swathi's is computed, Lalitha's approved and Kavya's
+// (run ...f350, the contract's example) paid. The amounts are fictional, worked out by the
+// provisional rules (BR-EXT-001): pay to the LWD, leave encashment on fixed gross ÷ 26, gratuity on
+// Basic × 15 ÷ 26 per year of service from five years.
+func seedDemoSettlements(e *Env, priya string) {
+	e.T.Helper()
+	type line struct {
+		code, label, kind, value string
+		wage                     bool
+		basis                    string
+	}
+	type run struct {
+		id, exit, period, pay, status                   string
+		fixed, gross, deductions, net, el, capBase, cap string
+		due, gratuityDue, lettersDue                    string
+		lines                                           []line
+	}
+	runs := []run{
+		{"00000000-0000-7000-8000-00000000f348", "00000000-0000-7000-8000-0000000ec006", "2026-09-01", "2026-10-05", "computed",
+			"45000.00", "121154.00", "7360.00", "113794.00", "8", "18000.00", "9000.00", "2026-10-02", "2026-10-30", "2026-10-10", []line{
+				{"BASIC", "Basic", "earning", "18000.00", true, "30 of 30 days of 18,000.00"},
+				{"HRA", "House rent allowance", "earning", "9000.00", false, "30 of 30 days of 9,000.00"},
+				{"SPECIAL", "Special allowance", "earning", "18000.00", false, "30 of 30 days of 18,000.00"},
+				{"LEAVE_ENCASHMENT", "Leave encashment", "earning", "13846.00", false, "Fixed gross 45,000.00 ÷ 26 × 8 days of earned leave"},
+				{"GRATUITY", "Gratuity", "earning", "62308.00", false, "Basic 18,000.00 × 15 ÷ 26 × 6 years (5 years 8 months, rounded up past six months)"},
+				{"EPF", "Provident Fund (employee)", "deduction", "2160.00", false, "12% of PF wages 18,000.00"},
+				{"PT", "Professional tax", "deduction", "200.00", false, "Karnataka slab for the month"},
+				{"TDS", "Income tax (TDS)", "deduction", "5000.00", false, "Tax at the margin of the year's approved pay"},
+			}},
+		{"00000000-0000-7000-8000-00000000f349", "00000000-0000-7000-8000-0000000ec007", "2026-06-01", "2026-07-06", "approved",
+			"60000.00", "244616.00", "14000.00", "230616.00", "20", "24000.00", "12000.00", "2026-07-02", "2026-07-30", "2026-07-10", []line{
+				{"BASIC", "Basic", "earning", "24000.00", true, "30 of 30 days of 24,000.00"},
+				{"HRA", "House rent allowance", "earning", "12000.00", false, "30 of 30 days of 12,000.00"},
+				{"SPECIAL", "Special allowance", "earning", "24000.00", false, "30 of 30 days of 24,000.00"},
+				{"LEAVE_ENCASHMENT", "Leave encashment", "earning", "46154.00", false, "Fixed gross 60,000.00 ÷ 26 × 20 days of earned leave"},
+				{"GRATUITY", "Gratuity", "earning", "138462.00", false, "Basic 24,000.00 × 15 ÷ 26 × 10 years (9 years 11 months, rounded up past six months)"},
+				{"EPF", "Provident Fund (employee)", "deduction", "1800.00", false, "12% of PF wages 15,000.00 (the wage ceiling)"},
+				{"PT", "Professional tax", "deduction", "200.00", false, "Tamil Nadu half-yearly slab, the month's share"},
+				{"TDS", "Income tax (TDS)", "deduction", "12000.00", false, "Tax at the margin of the year's approved pay"},
+			}},
+		{"00000000-0000-7000-8000-00000000f350", "00000000-0000-7000-8000-0000000ec008", "2023-03-01", "2023-03-07", "disbursed",
+			"80000.00", "44665.00", "3372.00", "41293.00", "12", "3097.00", "1548.00", "2023-03-07", "2023-04-02", "2023-03-13", []line{
+				{"BASIC", "Basic", "earning", "3097.00", true, "3 of 31 days of 32,000.00"},
+				{"HRA", "House rent allowance", "earning", "1548.00", false, "3 of 31 days of 16,000.00"},
+				{"SPECIAL", "Special allowance", "earning", "3097.00", false, "3 of 31 days of 32,000.00"},
+				{"LEAVE_ENCASHMENT", "Leave encashment", "earning", "36923.00", false, "Fixed gross 80,000.00 ÷ 26 × 12 days of earned leave"},
+				{"GRATUITY", "Gratuity", "info", "0.00", false, "Not due: 4 years 1 month of service, under five years"},
+				{"EPF", "Provident Fund (employee)", "deduction", "372.00", false, "12% of PF wages 3,097.00"},
+				{"TDS", "Income tax (TDS)", "deduction", "3000.00", false, "Tax at the margin of the year's approved pay"},
+			}},
+	}
+	for _, r := range runs {
+		e.Exec(`INSERT INTO payroll_runs (id, tenant_id, period, pay_date, kind, label, exit_case_id)
+		  SELECT $2, $1, $3, $4, 'settlement', 'Settlement ' || x.employee_code, $5
+		    FROM exit_cases c JOIN employees x ON x.id = c.employee_id WHERE c.id = $5`, TenantA, r.id, r.period, r.pay, r.exit)
+		e.Exec(`INSERT INTO settlements (tenant_id, run_id, exit_case_id, last_working_day, fixed_gross, gross, deductions, net, receivable,
+		    shortfall_days, shortfall_value, notice_pay_days, earned_leave_days, cap_base, cap, settlement_due, gratuity_due, letters_due, gratuity_review)
+		  SELECT $1, $2, $3, c.final_lwd, $4, $5, $6, $7, 0, 0, 0, 0, $8, $9, $10, $11, $12, $13, false FROM exit_cases c WHERE c.id = $3`,
+			TenantA, r.id, r.exit, r.fixed, r.gross, r.deductions, r.net, r.el, r.capBase, r.cap, r.due, r.gratuityDue, r.lettersDue)
+		for i, l := range r.lines {
+			e.Exec(`INSERT INTO settlement_lines (tenant_id, run_id, position, code, label, kind, value, wage, basis) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+				TenantA, r.id, i+1, l.code, l.label, l.kind, l.value, l.wage, l.basis)
+		}
+		e.Exec(`INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, period_days, paid_days, gross, taxable, deductions, net, flags)
+		  SELECT $1, $2, c.employee_id, 30, 30, $3, $3, $4, $5, '{leaver}' FROM exit_cases c WHERE c.id = $6`,
+			TenantA, r.id, r.gross, r.deductions, r.net, r.exit)
+		// Asha computes and marks paid; Priya, the HR manager, approves (the maker-checker rule).
+		// The run's transition stamps who acted from the bound user.
+		for _, s := range []struct{ status, by string }{{"computed", UserA1}, {"approved", priya}, {"disbursed", UserA1}} {
+			ownerAs(e, s.by, `UPDATE payroll_runs SET status = $2 WHERE id = $1`, r.id, s.status)
+			if s.status == r.status {
+				break
+			}
+		}
+	}
+}
+
+// ownerAs runs one statement on the owner's pool with a user's session bound, as history that records who acted,
+// through a session made for it and ended at once (no sign-in, so no sign-in limit is used).
+func ownerAs(e *Env, user, sql string, args ...any) {
+	e.T.Helper()
+	ctx, pool := e.T.Context(), e.D.Owner(e.T)
+	token := strings.ReplaceAll(uuid.NewString()+uuid.NewString(), "-", "")
+	var session string
+	if err := pool.QueryRow(ctx, `INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at)
+	  SELECT tenant_id, id, app.token_hash($2), now() + interval '5 minutes', now() + interval '5 minutes' FROM users WHERE id = $1 RETURNING id::text`,
+		user, token).Scan(&session); err != nil {
+		e.T.Fatal(err)
+	}
+	// The data layer binds the session (on the owner's pool, so history skips row security).
+	if err := db.NewTenant(pool).Do(ctx, token, db.Write, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
+		_, err := tx.Exec(ctx, sql, args...)
+		return err
+	}); err != nil {
+		e.T.Fatalf("%s: %v", sql, err)
+	}
+	e.Exec(`UPDATE sessions SET revoked_at = now() WHERE id = $1`, session)
 }

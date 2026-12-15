@@ -455,10 +455,12 @@ PayrollRunList:
       description: Newest month first.
 PayrollRunKind:
   type: string
-  enum: [regular, off_cycle]
+  enum: [regular, off_cycle, settlement]
   description: >-
     regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction)
     outside it (IMP-092), any number a month; its inputs are one-time pay and holds only.
+    settlement: one exit's full-and-final settlement (IMP-125), opened, computed and approved under
+    /payroll/settlements; never created here (422 /kind).
 PayrollRunCreate:
   type: object
   additionalProperties: false

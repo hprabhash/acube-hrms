@@ -605,7 +605,7 @@ runs:
     operationId: listPayrollRuns
     tags: [Payroll]
     summary: Payroll runs
-    description: Every month's run with its status and totals, newest first.
+    description: Every month's run and off-cycle run with its status and totals, newest first. Full-and-final settlement runs are listed under /payroll/settlements.
     x-acube-authorization: *runsView
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: sensitive
@@ -1151,12 +1151,12 @@ run-disburse:
     summary: Mark a payroll run paid
     description: >-
       Records that the approved run was paid (409 not_approved); employees then see their payslips.
-      No payment is made by this service.
+      No payment is made by this service. Marking a settlement run paid closes its exit (IMP-125).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
     x-acube-sensitivity: sensitive
-    x-acube-audit: payroll_run.disbursed
+    x-acube-audit: payroll_run.disbursed / exit.closed
     responses:
       <<: *guarded
       "200":

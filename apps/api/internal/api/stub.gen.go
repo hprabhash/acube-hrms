@@ -372,6 +372,18 @@ func (Unserved) SaveExitInterview(context.Context, SaveExitInterviewRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetExitLetterPdf(context.Context, GetExitLetterPdfRequestObject) (GetExitLetterPdfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetExitSettlement(context.Context, GetExitSettlementRequestObject) (GetExitSettlementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetExitSettlementStatementPdf(context.Context, GetExitSettlementStatementPdfRequestObject) (GetExitSettlementStatementPdfResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetOnboardingOverview(context.Context, GetOnboardingOverviewRequestObject) (GetOnboardingOverviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -921,6 +933,30 @@ func (Unserved) GetPayrollSettings(context.Context, GetPayrollSettingsRequestObj
 }
 
 func (Unserved) ReplacePayrollSettings(context.Context, ReplacePayrollSettingsRequestObject) (ReplacePayrollSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListSettlements(context.Context, ListSettlementsRequestObject) (ListSettlementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateSettlement(context.Context, CreateSettlementRequestObject) (CreateSettlementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetSettlement(context.Context, GetSettlementRequestObject) (GetSettlementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ApproveSettlement(context.Context, ApproveSettlementRequestObject) (ApproveSettlementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ComputeSettlement(context.Context, ComputeSettlementRequestObject) (ComputeSettlementResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetSettlementStatementPdf(context.Context, GetSettlementStatementPdfRequestObject) (GetSettlementStatementPdfResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

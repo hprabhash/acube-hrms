@@ -19453,6 +19453,339 @@
     }
    }
   },
+  "/hr/exits/{exitId}/settlement": {
+   "parameters": [
+    {
+     "name": "exitId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getExitSettlement",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "An exit's settlement",
+    "description": "The settlement statement of the exit, for HR covering the employee; 404 when none is open. Audited (settlement.viewed).",
+    "x-acube-authorization": {
+     "permission": "exits.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Exits of employees in the branches the grant covers, never the caller's own."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "settlement.viewed",
+    "responses": {
+     "200": {
+      "description": "The settlement.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Settlement"
+        },
+        "example": {
+         "runId": "00000000-0000-7000-8000-00000000f350",
+         "exitId": "00000000-0000-7000-8000-00000000f301",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f102",
+          "employeeCode": "ATS-000120",
+          "displayName": "Kavya Iyer"
+         },
+         "separationType": "resignation",
+         "status": "settling",
+         "lastWorkingDay": "2027-01-29",
+         "fixedGross": "60000.00",
+         "gross": "80838.00",
+         "deductions": "1800.00",
+         "net": "79038.00",
+         "receivable": "0.00",
+         "shortfallDays": 1,
+         "shortfallValue": "2000.00",
+         "noticePayDays": 0,
+         "noticePayInLieuDays": null,
+         "earnedLeaveDays": "10",
+         "earnedLeaveEntered": null,
+         "capBase": "28065.00",
+         "cap": "14032.50",
+         "due": {
+          "settlement": "2027-02-02",
+          "gratuity": "2027-02-28",
+          "letters": "2027-02-08",
+          "settlementOverdue": false,
+          "gratuityOverdue": false
+         },
+         "gratuityReview": false,
+         "gratuityReviewReason": null,
+         "monthPaidByRun": null,
+         "lines": [
+          {
+           "position": 1,
+           "code": "BASIC",
+           "label": "Basic",
+           "kind": "earning",
+           "value": "28065.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 2,
+           "code": "HRA",
+           "label": "House rent allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 3,
+           "code": "SPECIAL",
+           "label": "Special allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 4,
+           "code": "LEAVE_ENCASHMENT",
+           "label": "Leave encashment",
+           "kind": "earning",
+           "value": "23077.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)"
+          },
+          {
+           "position": 5,
+           "code": "EPF",
+           "label": "Employee provident fund",
+           "kind": "deduction",
+           "value": "1800.00",
+           "wage": false,
+           "basis": "Payroll engine on the final month's wage lines, statutory rules for January 2027"
+          },
+          {
+           "position": 6,
+           "code": "NOTICE_RECOVERY",
+           "label": "Notice shortfall recovery",
+           "kind": "recovery",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+          },
+          {
+           "position": 7,
+           "code": "NOTICE_SHORTFALL",
+           "label": "Notice shortfall",
+           "kind": "info",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
+          }
+         ],
+         "lettersAvailable": true
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/exits/{exitId}/settlement/statement": {
+   "parameters": [
+    {
+     "name": "exitId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getExitSettlementStatementPdf",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "An exit's settlement statement as a PDF",
+    "description": "Once approved (409 not_approved before), for HR to hand to the leaver, whose sign-in has ended. Audited. Not cached.",
+    "x-acube-authorization": {
+     "permission": "exits.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Exits of employees in the branches the grant covers, never the caller's own."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "settlement.statement_downloaded",
+    "responses": {
+     "200": {
+      "description": "The statement PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"<name>.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/hr/exits/{exitId}/letters/{letter}": {
+   "parameters": [
+    {
+     "name": "exitId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    },
+    {
+     "name": "letter",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "$ref": "#/components/schemas/ExitLetter"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getExitLetterPdf",
+    "tags": [
+     "Exits"
+    ],
+    "summary": "A service certificate or relieving letter",
+    "description": "From the final LWD (409 not_due before; the design unlocks them after payment, IMP-074 conflict recorded), for a confirmed exit, for HR covering the employee to issue. Audited (exit.letter_downloaded). Not cached.",
+    "x-acube-authorization": {
+     "permission": "exits.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Exits of employees in the branches the grant covers, never the caller's own."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "exit.letter_downloaded",
+    "responses": {
+     "200": {
+      "description": "The letter PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"<name>.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/me/tickets": {
    "get": {
     "operationId": "listMyTickets",
@@ -21738,7 +22071,7 @@
      "Payroll"
     ],
     "summary": "Payroll runs",
-    "description": "Every month's run with its status and totals, newest first.",
+    "description": "Every month's run and off-cycle run with its status and totals, newest first. Full-and-final settlement runs are listed under /payroll/settlements.",
     "x-acube-authorization": {
      "permission": "payroll.runs.view",
      "scopes": [
@@ -23997,7 +24330,7 @@
      "Payroll"
     ],
     "summary": "Mark a payroll run paid",
-    "description": "Records that the approved run was paid (409 not_approved); employees then see their payslips. No payment is made by this service.",
+    "description": "Records that the approved run was paid (409 not_approved); employees then see their payslips. No payment is made by this service. Marking a settlement run paid closes its exit (IMP-125).",
     "security": [
      {
       "session": [],
@@ -24013,7 +24346,7 @@
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "sensitive",
-    "x-acube-audit": "payroll_run.disbursed",
+    "x-acube-audit": "payroll_run.disbursed / exit.closed",
     "responses": {
      "200": {
       "description": "Marked paid.",
@@ -24463,6 +24796,902 @@
            "netPay": "96800.00"
           }
          ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/settlements": {
+   "get": {
+    "operationId": "listSettlements",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Settlements",
+    "description": "Every settlement with its status, net, receivable and due dates, newest first, and the confirmed exits whose LWD has passed that still need one (toSettle).",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.runs.manage and payroll.runs.approve also read. Never the caller's own settlement."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Settlements.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettlementList"
+        },
+        "example": {
+         "data": [
+          {
+           "runId": "00000000-0000-7000-8000-00000000f350",
+           "exitId": "00000000-0000-7000-8000-00000000f301",
+           "employee": {
+            "id": "00000000-0000-7000-8000-00000000f102",
+            "employeeCode": "ATS-000120",
+            "displayName": "Kavya Iyer"
+           },
+           "status": "settling",
+           "runStatus": "computed",
+           "lastWorkingDay": "2027-01-29",
+           "net": "79038.00",
+           "receivable": "0.00",
+           "due": {
+            "settlement": "2027-02-02",
+            "gratuity": "2027-02-28",
+            "letters": "2027-02-08",
+            "settlementOverdue": false,
+            "gratuityOverdue": false
+           }
+          }
+         ],
+         "toSettle": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createSettlement",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Open and compute a settlement",
+    "description": "Opens a settlement run for a confirmed exit whose final LWD has passed (409 not_due before it, 409 not_confirmed for an exit not confirmed or clearing, 409 settlement_exists), and computes it: the exit moves to settling and the employee to exited. The run's month is the LWD's; the pay date is on or after its first day (422 /payDate). noticePayInLieuDays is for a termination, end of contract or retirement only (422); earnedLeaveDays replaces the leave records' balance. Never the caller's own exit (403). Payroll settings must be saved (409 no_settings), and a salary must be in force on the LWD (409 no_salary).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.runs.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own exit."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_run.created / settlement.computed / exit.settling",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettlementCreate"
+       },
+       "example": {
+        "exitId": "00000000-0000-7000-8000-00000000f301",
+        "payDate": "2027-02-02",
+        "noticePayInLieuDays": null,
+        "earnedLeaveDays": null
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Opened and computed.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettlementDetail"
+        },
+        "example": {
+         "runId": "00000000-0000-7000-8000-00000000f350",
+         "exitId": "00000000-0000-7000-8000-00000000f301",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f102",
+          "employeeCode": "ATS-000120",
+          "displayName": "Kavya Iyer"
+         },
+         "separationType": "resignation",
+         "status": "settling",
+         "lastWorkingDay": "2027-01-29",
+         "fixedGross": "60000.00",
+         "gross": "80838.00",
+         "deductions": "1800.00",
+         "net": "79038.00",
+         "receivable": "0.00",
+         "shortfallDays": 1,
+         "shortfallValue": "2000.00",
+         "noticePayDays": 0,
+         "noticePayInLieuDays": null,
+         "earnedLeaveDays": "10",
+         "earnedLeaveEntered": null,
+         "capBase": "28065.00",
+         "cap": "14032.50",
+         "due": {
+          "settlement": "2027-02-02",
+          "gratuity": "2027-02-28",
+          "letters": "2027-02-08",
+          "settlementOverdue": false,
+          "gratuityOverdue": false
+         },
+         "gratuityReview": false,
+         "gratuityReviewReason": null,
+         "monthPaidByRun": null,
+         "lines": [
+          {
+           "position": 1,
+           "code": "BASIC",
+           "label": "Basic",
+           "kind": "earning",
+           "value": "28065.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 2,
+           "code": "HRA",
+           "label": "House rent allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 3,
+           "code": "SPECIAL",
+           "label": "Special allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 4,
+           "code": "LEAVE_ENCASHMENT",
+           "label": "Leave encashment",
+           "kind": "earning",
+           "value": "23077.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)"
+          },
+          {
+           "position": 5,
+           "code": "EPF",
+           "label": "Employee provident fund",
+           "kind": "deduction",
+           "value": "1800.00",
+           "wage": false,
+           "basis": "Payroll engine on the final month's wage lines, statutory rules for January 2027"
+          },
+          {
+           "position": 6,
+           "code": "NOTICE_RECOVERY",
+           "label": "Notice shortfall recovery",
+           "kind": "recovery",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+          },
+          {
+           "position": 7,
+           "code": "NOTICE_SHORTFALL",
+           "label": "Notice shortfall",
+           "kind": "info",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
+          }
+         ],
+         "lettersAvailable": true,
+         "runStatus": "computed",
+         "payDate": "2027-02-02",
+         "youComputed": false,
+         "computedAt": "2027-02-01T05:30:00Z",
+         "approvedAt": null,
+         "disbursedAt": null,
+         "problems": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/settlements/{runId}": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getSettlement",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "A settlement",
+    "description": "The settlement statement with its run. Reading it is audited (settlement.viewed).",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.runs.manage and payroll.runs.approve also read. Never the caller's own settlement."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "settlement.viewed",
+    "responses": {
+     "200": {
+      "description": "The settlement.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettlementDetail"
+        },
+        "example": {
+         "runId": "00000000-0000-7000-8000-00000000f350",
+         "exitId": "00000000-0000-7000-8000-00000000f301",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f102",
+          "employeeCode": "ATS-000120",
+          "displayName": "Kavya Iyer"
+         },
+         "separationType": "resignation",
+         "status": "settling",
+         "lastWorkingDay": "2027-01-29",
+         "fixedGross": "60000.00",
+         "gross": "80838.00",
+         "deductions": "1800.00",
+         "net": "79038.00",
+         "receivable": "0.00",
+         "shortfallDays": 1,
+         "shortfallValue": "2000.00",
+         "noticePayDays": 0,
+         "noticePayInLieuDays": null,
+         "earnedLeaveDays": "10",
+         "earnedLeaveEntered": null,
+         "capBase": "28065.00",
+         "cap": "14032.50",
+         "due": {
+          "settlement": "2027-02-02",
+          "gratuity": "2027-02-28",
+          "letters": "2027-02-08",
+          "settlementOverdue": false,
+          "gratuityOverdue": false
+         },
+         "gratuityReview": false,
+         "gratuityReviewReason": null,
+         "monthPaidByRun": null,
+         "lines": [
+          {
+           "position": 1,
+           "code": "BASIC",
+           "label": "Basic",
+           "kind": "earning",
+           "value": "28065.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 2,
+           "code": "HRA",
+           "label": "House rent allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 3,
+           "code": "SPECIAL",
+           "label": "Special allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 4,
+           "code": "LEAVE_ENCASHMENT",
+           "label": "Leave encashment",
+           "kind": "earning",
+           "value": "23077.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)"
+          },
+          {
+           "position": 5,
+           "code": "EPF",
+           "label": "Employee provident fund",
+           "kind": "deduction",
+           "value": "1800.00",
+           "wage": false,
+           "basis": "Payroll engine on the final month's wage lines, statutory rules for January 2027"
+          },
+          {
+           "position": 6,
+           "code": "NOTICE_RECOVERY",
+           "label": "Notice shortfall recovery",
+           "kind": "recovery",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+          },
+          {
+           "position": 7,
+           "code": "NOTICE_SHORTFALL",
+           "label": "Notice shortfall",
+           "kind": "info",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
+          }
+         ],
+         "lettersAvailable": true,
+         "runStatus": "computed",
+         "payDate": "2027-02-02",
+         "youComputed": false,
+         "computedAt": "2027-02-01T05:30:00Z",
+         "approvedAt": null,
+         "disbursedAt": null,
+         "problems": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/settlements/{runId}/compute": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "computeSettlement",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Compute a settlement again",
+    "description": "Computes the settlement again from today's records, with the given inputs, or those last entered when none are given. Not once approved (409 run_locked).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.runs.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never the caller's own exit."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "settlement.computed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SettlementInputs"
+       },
+       "example": {
+        "noticePayInLieuDays": null,
+        "earnedLeaveDays": "12"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Computed.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettlementDetail"
+        },
+        "example": {
+         "runId": "00000000-0000-7000-8000-00000000f350",
+         "exitId": "00000000-0000-7000-8000-00000000f301",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f102",
+          "employeeCode": "ATS-000120",
+          "displayName": "Kavya Iyer"
+         },
+         "separationType": "resignation",
+         "status": "settling",
+         "lastWorkingDay": "2027-01-29",
+         "fixedGross": "60000.00",
+         "gross": "80838.00",
+         "deductions": "1800.00",
+         "net": "79038.00",
+         "receivable": "0.00",
+         "shortfallDays": 1,
+         "shortfallValue": "2000.00",
+         "noticePayDays": 0,
+         "noticePayInLieuDays": null,
+         "earnedLeaveDays": "10",
+         "earnedLeaveEntered": null,
+         "capBase": "28065.00",
+         "cap": "14032.50",
+         "due": {
+          "settlement": "2027-02-02",
+          "gratuity": "2027-02-28",
+          "letters": "2027-02-08",
+          "settlementOverdue": false,
+          "gratuityOverdue": false
+         },
+         "gratuityReview": false,
+         "gratuityReviewReason": null,
+         "monthPaidByRun": null,
+         "lines": [
+          {
+           "position": 1,
+           "code": "BASIC",
+           "label": "Basic",
+           "kind": "earning",
+           "value": "28065.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 2,
+           "code": "HRA",
+           "label": "House rent allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 3,
+           "code": "SPECIAL",
+           "label": "Special allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 4,
+           "code": "LEAVE_ENCASHMENT",
+           "label": "Leave encashment",
+           "kind": "earning",
+           "value": "23077.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)"
+          },
+          {
+           "position": 5,
+           "code": "EPF",
+           "label": "Employee provident fund",
+           "kind": "deduction",
+           "value": "1800.00",
+           "wage": false,
+           "basis": "Payroll engine on the final month's wage lines, statutory rules for January 2027"
+          },
+          {
+           "position": 6,
+           "code": "NOTICE_RECOVERY",
+           "label": "Notice shortfall recovery",
+           "kind": "recovery",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+          },
+          {
+           "position": 7,
+           "code": "NOTICE_SHORTFALL",
+           "label": "Notice shortfall",
+           "kind": "info",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
+          }
+         ],
+         "lettersAvailable": true,
+         "runStatus": "computed",
+         "payDate": "2027-02-02",
+         "youComputed": false,
+         "computedAt": "2027-02-01T05:30:00Z",
+         "approvedAt": null,
+         "disbursedAt": null,
+         "problems": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/settlements/{runId}/approve": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "approveSettlement",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Approve a settlement",
+    "description": "Locks the settlement; the exit is settled. Not by who computed it, nor by the leaver (403); 409 not_computed, run_problems (no bank account) or inputs_changed (the records give a different settlement now: compute it again).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.runs.approve",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. Never a settlement the caller last computed, and never the caller's own (X-35)."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "payroll_run.approved / exit.settled",
+    "responses": {
+     "200": {
+      "description": "Approved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SettlementDetail"
+        },
+        "example": {
+         "runId": "00000000-0000-7000-8000-00000000f350",
+         "exitId": "00000000-0000-7000-8000-00000000f301",
+         "employee": {
+          "id": "00000000-0000-7000-8000-00000000f102",
+          "employeeCode": "ATS-000120",
+          "displayName": "Kavya Iyer"
+         },
+         "separationType": "resignation",
+         "status": "settling",
+         "lastWorkingDay": "2027-01-29",
+         "fixedGross": "60000.00",
+         "gross": "80838.00",
+         "deductions": "1800.00",
+         "net": "79038.00",
+         "receivable": "0.00",
+         "shortfallDays": 1,
+         "shortfallValue": "2000.00",
+         "noticePayDays": 0,
+         "noticePayInLieuDays": null,
+         "earnedLeaveDays": "10",
+         "earnedLeaveEntered": null,
+         "capBase": "28065.00",
+         "cap": "14032.50",
+         "due": {
+          "settlement": "2027-02-02",
+          "gratuity": "2027-02-28",
+          "letters": "2027-02-08",
+          "settlementOverdue": false,
+          "gratuityOverdue": false
+         },
+         "gratuityReview": false,
+         "gratuityReviewReason": null,
+         "monthPaidByRun": null,
+         "lines": [
+          {
+           "position": 1,
+           "code": "BASIC",
+           "label": "Basic",
+           "kind": "earning",
+           "value": "28065.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 2,
+           "code": "HRA",
+           "label": "House rent allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 3,
+           "code": "SPECIAL",
+           "label": "Special allowance",
+           "kind": "earning",
+           "value": "14032.00",
+           "wage": true,
+           "basis": "Salary for days worked to the LWD: 29 of 31 days paid (payroll engine proration)"
+          },
+          {
+           "position": 4,
+           "code": "LEAVE_ENCASHMENT",
+           "label": "Leave encashment",
+           "kind": "earning",
+           "value": "23077.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 26 × 10 days of earned leave (whole_balance)"
+          },
+          {
+           "position": 5,
+           "code": "EPF",
+           "label": "Employee provident fund",
+           "kind": "deduction",
+           "value": "1800.00",
+           "wage": false,
+           "basis": "Payroll engine on the final month's wage lines, statutory rules for January 2027"
+          },
+          {
+           "position": 6,
+           "code": "NOTICE_RECOVERY",
+           "label": "Notice shortfall recovery",
+           "kind": "recovery",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Set off against non-wage dues with the employee's consent, within what is left of 50% of 28065.00 (code_wages): 14032.50"
+          },
+          {
+           "position": 7,
+           "code": "NOTICE_SHORTFALL",
+           "label": "Notice shortfall",
+           "kind": "info",
+           "value": "2000.00",
+           "wage": false,
+           "basis": "Fixed gross 60000.00 ÷ 30 × 1 days (1 required − 0 served − 0 waived − 0 paid in lieu)"
+          }
+         ],
+         "lettersAvailable": true,
+         "runStatus": "computed",
+         "payDate": "2027-02-02",
+         "youComputed": false,
+         "computedAt": "2027-02-01T05:30:00Z",
+         "approvedAt": null,
+         "disbursedAt": null,
+         "problems": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/payroll/settlements/{runId}/statement": {
+   "parameters": [
+    {
+     "name": "runId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getSettlementStatementPdf",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "The settlement statement as a PDF",
+    "description": "Once approved (409 not_approved before). Audited (settlement.statement_downloaded). Not cached.",
+    "x-acube-authorization": {
+     "permission": "payroll.runs.view",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.runs.manage and payroll.runs.approve also read. Never the caller's own settlement."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "settlement.statement_downloaded",
+    "responses": {
+     "200": {
+      "description": "The statement PDF.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "Content-Disposition": {
+        "description": "attachment; filename=\"<name>.pdf\".",
+        "schema": {
+         "type": "string"
+        }
+       },
+       "Cache-Control": {
+        "description": "no-store.",
+        "schema": {
+         "type": "string"
+        }
+       }
+      },
+      "content": {
+       "application/pdf": {
+        "schema": {
+         "type": "string",
+         "format": "binary"
         }
        }
       }
@@ -34019,9 +35248,10 @@
     "type": "string",
     "enum": [
      "regular",
-     "off_cycle"
+     "off_cycle",
+     "settlement"
     ],
-    "description": "regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only."
+    "description": "regular: the month's run, one a month. off_cycle: one-time pay (a bonus, a correction) outside it (IMP-092), any number a month; its inputs are one-time pay and holds only. settlement: one exit's full-and-final settlement (IMP-125), opened, computed and approved under /payroll/settlements; never created here (422 /kind)."
    },
    "SignedRupees": {
     "type": "string",
@@ -38649,6 +39879,234 @@
      }
     }
    },
+   "SettlementDue": {
+    "type": "object",
+    "required": [
+     "settlement",
+     "gratuity",
+     "letters",
+     "settlementOverdue",
+     "gratuityOverdue"
+    ],
+    "properties": {
+     "settlement": {
+      "type": "string",
+      "format": "date",
+      "description": "The LWD plus the working days the settings give (2 by default) on the company's calendar."
+     },
+     "gratuity": {
+      "type": "string",
+      "format": "date",
+      "description": "The LWD plus 30 calendar days by default."
+     },
+     "letters": {
+      "type": "string",
+      "format": "date",
+      "description": "The service certificate and relieving letter, the LWD plus 10 calendar days by default."
+     },
+     "settlementOverdue": {
+      "type": "boolean",
+      "description": "Past the settlement's due date and not yet paid."
+     },
+     "gratuityOverdue": {
+      "type": "boolean",
+      "description": "Gratuity is payable, past its due date and not yet paid."
+     }
+    }
+   },
+   "SettlementLineKind": {
+    "type": "string",
+    "enum": [
+     "earning",
+     "deduction",
+     "recovery",
+     "info"
+    ],
+    "description": "earning (paid), deduction (PF, ESI, PT, LWF, TDS), recovery (loans, advances, the notice shortfall set off), info (shown, not counted: the shortfall worked out, what is receivable, what the monthly run already paid, a gratuity review)."
+   },
+   "SettlementLine": {
+    "type": "object",
+    "required": [
+     "position",
+     "code",
+     "label",
+     "kind",
+     "value",
+     "wage",
+     "basis"
+    ],
+    "properties": {
+     "position": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "code": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]{1,29}$"
+     },
+     "label": {
+      "type": "string"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/SettlementLineKind"
+     },
+     "value": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "wage": {
+      "type": "boolean",
+      "description": "A wage line, never set off against."
+     },
+     "basis": {
+      "type": "string",
+      "description": "How the value was worked out."
+     }
+    }
+   },
+   "Settlement": {
+    "type": "object",
+    "description": "The settlement statement. status is the exit's: settling (computed or awaiting approval), settled (approved) or closed (paid).",
+    "required": [
+     "runId",
+     "exitId",
+     "employee",
+     "separationType",
+     "status",
+     "lastWorkingDay",
+     "fixedGross",
+     "gross",
+     "deductions",
+     "net",
+     "receivable",
+     "shortfallDays",
+     "shortfallValue",
+     "noticePayDays",
+     "noticePayInLieuDays",
+     "earnedLeaveDays",
+     "earnedLeaveEntered",
+     "capBase",
+     "cap",
+     "due",
+     "gratuityReview",
+     "gratuityReviewReason",
+     "monthPaidByRun",
+     "lines",
+     "lettersAvailable"
+    ],
+    "properties": {
+     "runId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "exitId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "separationType": {
+      "$ref": "#/components/schemas/ExitSeparationType"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ExitStatus"
+     },
+     "lastWorkingDay": {
+      "type": "string",
+      "format": "date"
+     },
+     "fixedGross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "gross": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "deductions": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "net": {
+      "$ref": "#/components/schemas/Rupees",
+      "description": "Never below zero."
+     },
+     "receivable": {
+      "$ref": "#/components/schemas/Rupees",
+      "description": "Still owed by the employee."
+     },
+     "shortfallDays": {
+      "type": "integer"
+     },
+     "shortfallValue": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "noticePayDays": {
+      "type": "integer"
+     },
+     "noticePayInLieuDays": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "The days of notice pay in lieu payroll entered, on an employer-initiated exit."
+     },
+     "earnedLeaveDays": {
+      "type": "string",
+      "pattern": "^\\d{1,4}(\\.\\d{1,2})?$",
+      "description": "The earned-leave days encashed."
+     },
+     "earnedLeaveEntered": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,4}(\\.\\d{1,2})?$",
+      "description": "The balance payroll entered in place of the leave records', or null."
+     },
+     "capBase": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "cap": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "due": {
+      "$ref": "#/components/schemas/SettlementDue"
+     },
+     "gratuityReview": {
+      "type": "boolean",
+      "description": "Gratuity turns on the fifth-year rule and attendance cannot show the days."
+     },
+     "gratuityReviewReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "monthPaidByRun": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The approved monthly run that already paid the final month; the settlement pays only what it did not."
+     },
+     "lines": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SettlementLine"
+      }
+     },
+     "lettersAvailable": {
+      "type": "boolean",
+      "description": "The LWD has passed, so the service certificate and relieving letter may be issued."
+     }
+    }
+   },
+   "ExitLetter": {
+    "type": "string",
+    "enum": [
+     "service_certificate",
+     "relieving_letter"
+    ]
+   },
    "TicketCategory": {
     "type": "string",
     "enum": [
@@ -40663,6 +42121,239 @@
        "$ref": "#/components/schemas/BankPayment"
       },
       "description": "By employee code."
+     }
+    }
+   },
+   "SettlementSummary": {
+    "type": "object",
+    "required": [
+     "runId",
+     "exitId",
+     "employee",
+     "status",
+     "runStatus",
+     "lastWorkingDay",
+     "net",
+     "receivable",
+     "due"
+    ],
+    "properties": {
+     "runId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "exitId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ExitStatus"
+     },
+     "runStatus": {
+      "$ref": "#/components/schemas/PayrollRunStatus"
+     },
+     "lastWorkingDay": {
+      "type": "string",
+      "format": "date"
+     },
+     "net": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+      "description": "Null until computed."
+     },
+     "receivable": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+     },
+     "due": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "$ref": "#/components/schemas/SettlementDue"
+       }
+      ]
+     }
+    }
+   },
+   "SettlementCandidate": {
+    "type": "object",
+    "required": [
+     "exitId",
+     "employee",
+     "separationType",
+     "status",
+     "lastWorkingDay"
+    ],
+    "properties": {
+     "exitId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "separationType": {
+      "$ref": "#/components/schemas/ExitSeparationType"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ExitStatus"
+     },
+     "lastWorkingDay": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   },
+   "SettlementList": {
+    "type": "object",
+    "required": [
+     "data",
+     "toSettle"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/SettlementSummary"
+      }
+     },
+     "toSettle": {
+      "type": "array",
+      "description": "Confirmed exits whose LWD has passed and that have no settlement yet.",
+      "items": {
+       "$ref": "#/components/schemas/SettlementCandidate"
+      }
+     }
+    }
+   },
+   "SettlementCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "exitId",
+     "payDate"
+    ],
+    "properties": {
+     "exitId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "payDate": {
+      "type": "string",
+      "format": "date",
+      "description": "On or after the first of the LWD's month."
+     },
+     "noticePayInLieuDays": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 365
+     },
+     "earnedLeaveDays": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+     }
+    }
+   },
+   "SettlementDetail": {
+    "description": "A settlement as payroll sees it, with its run.",
+    "allOf": [
+     {
+      "$ref": "#/components/schemas/Settlement"
+     },
+     {
+      "type": "object",
+      "required": [
+       "runStatus",
+       "payDate",
+       "youComputed",
+       "computedAt",
+       "approvedAt",
+       "disbursedAt",
+       "problems"
+      ],
+      "properties": {
+       "runStatus": {
+        "$ref": "#/components/schemas/PayrollRunStatus"
+       },
+       "payDate": {
+        "type": "string",
+        "format": "date"
+       },
+       "youComputed": {
+        "type": "boolean"
+       },
+       "computedAt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time"
+       },
+       "approvedAt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time"
+       },
+       "disbursedAt": {
+        "type": [
+         "string",
+         "null"
+        ],
+        "format": "date-time"
+       },
+       "problems": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "no_bank"
+         ]
+        },
+        "description": "no_bank blocks approval until the employee's bank account is recorded."
+       }
+      }
+     }
+    ]
+   },
+   "SettlementInputs": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "noticePayInLieuDays": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "minimum": 0,
+      "maximum": 365,
+      "description": "Notice pay in lieu, on a termination, end of contract or retirement only; null for none."
+     },
+     "earnedLeaveDays": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\d{1,4}(\\.\\d{1,2})?$",
+      "description": "The earned-leave balance to encash in place of the leave records'; null uses the records."
      }
     }
    },

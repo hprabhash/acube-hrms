@@ -33,7 +33,7 @@ GROUPS = [
     ("Announcements", "announcements announcement_reads"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
-    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings"),
+    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines"),
     ("Notifications and audit", "notifications notification_deliveries audit_events"),
 ]
 
@@ -44,7 +44,7 @@ _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_tax_ids employee_pt_exemptions employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears "
-    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews"
+    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews settlements settlement_lines"
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events notifications "

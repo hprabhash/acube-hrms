@@ -34,8 +34,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(role_key || ':' || permission_code |
   'hr:exits.manage:use,it_admin:exits.clear.it:use,org_admin:exits.clear.finance:may_assign,org_admin:exits.clear.it:may_assign,org_admin:exits.manage:may_assign,payroll:exits.clear.finance:use',
   'hr manages, IT and payroll clear; org_admin may assign each');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.application_audit_actions WHERE action LIKE 'exit.%'),
-  'exit.accepted,exit.cancelled,exit.clearance_updated,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.resigned,exit.settings_updated,exit.started,exit.withdrawn',
-  'every write is audited, and reading the interview');
+  'exit.accepted,exit.cancelled,exit.clearance_updated,exit.closed,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.letter_downloaded,exit.resigned,exit.settings_updated,exit.settled,exit.settling,exit.started,exit.withdrawn',
+  'every write is audited, and reading the interview (00058 adds the settlement''s moves and the letters)');
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action) FROM app.database_audit_actions WHERE action LIKE 'auth.%exited'),
   'auth.session_ended_exited,auth.sign_in_refused_exited', 'the end of access is recorded by the database only');
 

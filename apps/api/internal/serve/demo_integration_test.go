@@ -274,6 +274,18 @@ func TestSeedDemo(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM employees WHERE tenant_id = $1 AND status = 'on_notice' AND exit_date IS NOT NULL`, apitest.TenantA); n != 2 {
 		t.Fatalf("%d on notice with an exit date", n)
 	}
+	// Their settlements (IMP-125): Kavya's, paid, as the contract's example; Priya reads it.
+	type settlement struct {
+		RunId, Status, Net string
+		Lines              []struct{ Code string }
+	}
+	kavya := apitest.JSON[settlement](t, e.Do(http.MethodGet, "/api/v1/hr/exits/00000000-0000-7000-8000-0000000ec008/settlement", priya, nil), 200)
+	if kavya.RunId != "00000000-0000-7000-8000-00000000f350" || kavya.Status != "closed" || kavya.Net != "41293.00" || len(kavya.Lines) != 7 {
+		t.Fatalf("Kavya's settlement: %+v", kavya)
+	}
+	if n := e.Count(`SELECT count(*) FROM payroll_runs WHERE tenant_id = $1 AND kind = 'settlement'`, apitest.TenantA); n != 3 {
+		t.Fatalf("%d settlement runs", n)
+	}
 
 	// Demo help desk (IMP-117): tickets in every state and every category. Suresh's queue (IT and
 	// Facilities) has Farhan's urgent ticket due soon; Priya sees HR's only, Lakshmi Payroll's;

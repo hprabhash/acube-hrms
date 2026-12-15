@@ -80,6 +80,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000f301` | Kavya Iyer's resignation (IMP-124) | career growth, accepted by Asha A, confirmed with LWD 2027-01-29 |
 | `00000000-0000-7000-8000-00000000f302` | The approval request of that resignation | type exit.resignation, approved |
 | `00000000-0000-7000-8000-00000000f303` | Its one step, for Kavya's manager | approved, proposing LWD 2027-01-29 |
+| `00000000-0000-7000-8000-00000000f350` | Kavya Iyer's settlement run (IMP-125) | kind settlement, January 2027, pay date 2027-02-02 |
 | `00000000-0000-7000-8000-00000000d0c2` | Tenant A's HR reviewer Hema H (IMP-119) | a user with employees.documents.view and .manage |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

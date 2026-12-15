@@ -55,7 +55,7 @@ func (h *Handlers) GetPayrollRunVariance(ctx context.Context, req api.GetPayroll
 		if err != nil {
 			return err
 		}
-		if r.Kind == api.OffCycle {
+		if r.Kind == api.PayrollRunKindOffCycle {
 			return module.Conflict("not_regular", "An off-cycle run is not compared with last month; the comparison is between monthly runs.")
 		}
 		if r.Status == api.PayrollRunStatusDraft {

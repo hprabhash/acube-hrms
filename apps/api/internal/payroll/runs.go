@@ -221,7 +221,7 @@ func (h *Handlers) ListPayrollRuns(ctx context.Context, _ api.ListPayrollRunsReq
 		if err := needRunRead(ctx, tx); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, runSelect+` ORDER BY r.period DESC`)
+		rows, err := tx.Query(ctx, runSelect+` WHERE r.kind <> 'settlement' ORDER BY r.period DESC`) // settlements: ListSettlements
 		if err != nil {
 			return err
 		}
@@ -545,6 +545,19 @@ func editableRun(ctx context.Context, tx db.Tx, id openapi_types.UUID) (time.Tim
 
 func lastOfMonth(period time.Time) time.Time { return period.AddDate(0, 1, -1) }
 
+// notSettlement refuses a settlement run where only a monthly or off-cycle run belongs: its
+// inputs are entered on the settlement, and it is computed and approved there (IMP-125).
+func notSettlement(ctx context.Context, tx db.Tx, id openapi_types.UUID) error {
+	kind, err := runKind(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if kind == string(api.PayrollRunKindSettlement) {
+		return module.Conflict("settlement_run", "This is a full-and-final settlement: work on it from the settlement.")
+	}
+	return nil
+}
+
 // runKind is regular or off_cycle (IMP-092).
 func runKind(ctx context.Context, tx db.Tx, id openapi_types.UUID) (string, error) {
 	var kind string
@@ -606,6 +619,9 @@ func (h *Handlers) AddPayrollRunVariable(ctx context.Context, req api.AddPayroll
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		period, err := editableRun(ctx, tx, req.RunId)
 		if err != nil {
+			return err
+		}
+		if err := notSettlement(ctx, tx, req.RunId); err != nil {
 			return err
 		}
 		if _, err := runEmployee(ctx, tx, in.EmployeeId, period, "/employeeId"); err != nil {
@@ -682,8 +698,10 @@ func (h *Handlers) SetPayrollRunLossOfPay(ctx context.Context, req api.SetPayrol
 		}
 		if kind, err := runKind(ctx, tx, req.RunId); err != nil {
 			return err
-		} else if kind == string(api.OffCycle) {
+		} else if kind == string(api.PayrollRunKindOffCycle) {
 			return module.Conflict("off_cycle_input", "Loss of pay belongs to the monthly run, not an off-cycle run.")
+		} else if kind == string(api.PayrollRunKindSettlement) {
+			return module.Conflict("settlement_run", "This is a full-and-final settlement: unpaid leave comes from the leave records.")
 		}
 		employed, err := runEmployee(ctx, tx, req.EmployeeId, period, "")
 		if err != nil {
@@ -767,6 +785,9 @@ func (h *Handlers) HoldPayrollRunSalary(ctx context.Context, req api.HoldPayroll
 		if err != nil {
 			return err
 		}
+		if err := notSettlement(ctx, tx, req.RunId); err != nil {
+			return err
+		}
 		if _, err := runEmployee(ctx, tx, req.EmployeeId, period, ""); err != nil {
 			return err
 		}
@@ -818,13 +839,15 @@ func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRu
 		if in.PayDate.Before(period) || !in.PayDate.Before(period.AddDate(0, 2, 0)) {
 			return module.Invalid("/payDate", "range", "The pay date is in the month or the next.")
 		}
-		kind := api.Regular
+		kind := api.PayrollRunKindRegular
 		if in.Kind != nil {
 			kind = *in.Kind
 		}
 		var label *string
 		switch {
-		case kind == api.OffCycle:
+		case kind == api.PayrollRunKindSettlement:
+			return module.Invalid("/kind", "settlement", "A full-and-final settlement is opened from the exit, under Settlements.")
+		case kind == api.PayrollRunKindOffCycle:
 			if in.Label == nil || len([]rune(strings.TrimSpace(*in.Label))) < 3 || len([]rune(strings.TrimSpace(*in.Label))) > 80 {
 				return module.Invalid("/label", "required", "Name the off-cycle run, in 3 to 80 characters.")
 			}
@@ -846,7 +869,7 @@ func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRu
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM payroll_runs WHERE period = $1 AND kind = 'regular')`, period).Scan(&exists); err != nil {
 			return err
 		}
-		if exists && kind == api.Regular {
+		if exists && kind == api.PayrollRunKindRegular {
 			return module.Conflict("run_exists", "This month already has a payroll run.")
 		}
 		var id openapi_types.UUID
@@ -875,6 +898,9 @@ func (h *Handlers) ComputePayrollRun(ctx context.Context, req api.ComputePayroll
 	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		period, err := editableRun(ctx, tx, req.RunId)
 		if err != nil {
+			return err
+		}
+		if err := notSettlement(ctx, tx, req.RunId); err != nil {
 			return err
 		}
 		if err := compute(ctx, tx, b, req.RunId, period); err != nil {
@@ -908,6 +934,9 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		if err != nil {
 			return err
 		}
+		if err := notSettlement(ctx, tx, req.RunId); err != nil {
+			return err
+		}
 		switch status {
 		case "draft":
 			return module.Conflict("not_computed", "Compute the run before approving it: something changed since it was last computed.")
@@ -920,6 +949,11 @@ func (h *Handlers) ApprovePayrollRun(ctx context.Context, req api.ApprovePayroll
 		}
 		if r.YouComputed {
 			return module.Refuse(httpx.Refused("maker_checker", "You computed this run, so someone else approves it."))
+		}
+		if found, err := settledLeaver(ctx, tx, req.RunId); err != nil {
+			return err
+		} else if found {
+			return module.Conflict("settled_leaver", "This run pays a leaver whose full-and-final settlement pays this month. Compute it again, then approve.")
 		}
 		d, err := detail(ctx, tx, r)
 		if err != nil {
@@ -992,7 +1026,18 @@ func (h *Handlers) DisbursePayrollRun(ctx context.Context, req api.DisbursePayro
 		if out, err = detail(ctx, tx, r); err != nil {
 			return err
 		}
-		return audit(ctx, tx, b, "payroll_run.disbursed", "payroll_run", req.RunId.String())
+		if err := audit(ctx, tx, b, "payroll_run.disbursed", "payroll_run", req.RunId.String()); err != nil {
+			return err
+		}
+		// A settlement paid closes its exit (migration 00058 moves it).
+		var exit *openapi_types.UUID
+		if err := tx.QueryRow(ctx, `SELECT exit_case_id FROM payroll_runs WHERE id = $1`, req.RunId).Scan(&exit); err != nil {
+			return err
+		}
+		if exit != nil {
+			return audit(ctx, tx, b, "exit.closed", "exit_case", exit.String())
+		}
+		return nil
 	})
 	if pr, ok, err := runAnswer(ctx, err); ok || err != nil {
 		return pr, err
@@ -1052,9 +1097,12 @@ func compute(ctx context.Context, tx db.Tx, b db.Binding, run openapi_types.UUID
 	if err != nil {
 		return err
 	}
-	if kind == string(api.OffCycle) {
+	switch kind {
+	case string(api.PayrollRunKindOffCycle):
 		err = computeOffCycle(ctx, tx, b, run, period, s)
-	} else {
+	case string(api.PayrollRunKindSettlement):
+		return module.Conflict("settlement_run", "This is a full-and-final settlement: work on it from the settlement.")
+	default:
 		err = computeRegular(ctx, tx, b, run, period, s)
 	}
 	if err != nil {
@@ -1096,8 +1144,15 @@ func computeRegular(ctx context.Context, tx db.Tx, b db.Binding, run openapi_typ
 	people := map[string]*payrun.Employee{}
 	codes := map[string]string{}
 	var order []string
-	rows, err := tx.Query(ctx, `SELECT id, employee_code, joining_date, exit_date, birth_date, gender IS NOT DISTINCT FROM 'female' FROM employees
-		WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $2) AND NOT app.joiner_never_joined(id) ORDER BY employee_code`, end, period)
+	// Nor a leaver whose full-and-final settlement pays this month or paid an earlier one,
+	// unless it was worked out on this run's pay (IMP-125: the double-payment rule).
+	rows, err := tx.Query(ctx, `SELECT id, employee_code, joining_date, exit_date, birth_date, gender IS NOT DISTINCT FROM 'female' FROM employees x
+		WHERE joining_date <= $1 AND (exit_date IS NULL OR exit_date >= $2) AND NOT app.joiner_never_joined(id)
+		  AND NOT EXISTS (SELECT 1 FROM exit_cases c JOIN payroll_runs r ON r.tenant_id = c.tenant_id AND r.exit_case_id = c.id
+		    LEFT JOIN settlements t ON t.tenant_id = r.tenant_id AND t.run_id = r.id
+		    WHERE c.tenant_id = x.tenant_id AND c.employee_id = x.id AND r.kind = 'settlement' AND r.period <= $2
+		      AND t.month_paid_run IS DISTINCT FROM $3)
+		ORDER BY employee_code`, end, period, run)
 	if err != nil {
 		return err
 	}

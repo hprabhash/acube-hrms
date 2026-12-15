@@ -1515,3 +1515,20 @@ The logic tests were written before the logic but not run RED before it (recorde
 | Build | `pnpm build` | compiled |
 | Mock e2e + axe | `organisation-pages.spec.ts` and `employees-pages.spec.ts` (6 projects) | 92 passed, then 4 org-chart failures (content past the edge on tablet and mobile, found once the ready text was tightened from the page description to the chart's own hint), fixed: the chart opens fitted (not below 50%) and stacks separate structures on narrow screens; the 6 org-chart pages then passed |
 | Real API | `e2e/real-api/organisation.spec.ts` | not rerun; its two `goto` calls now name `?tab=branches` |
+
+## IMP-125: the settlement run, its API and its database (2026-12-15)
+
+Test-first: `db/tests/82_settlements.sql` failed at migration 57 and passes at 58; `settlement/monthpaid_test.go` and `payroll/settlements_integration_test.go` were written before the code.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED (migrations to 58, down and up) |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 58) |
+| Settlement | `go test -tags integration -run TestSettlement ./internal/payroll/` | pass: Asha (November paid by the settlement, shortfall set off, no bank blocks approval, inputs changed, maker-checker, letters, statement, closed when paid), Leela (month already paid: only the difference), the Codex unlock scenario |
+| Go | `gofmt -l`, `go vet ./...` (with and without `-tags integration`) | clean |
+| Go | `go test -tags integration -p 1 -count=1 ./...` | all packages pass |
+| Contract | `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED (289 operations; no breaking change against develop) |
+| Dictionary | `generate-data-dictionary.sh` then `--check` | current |
+| Python | `python -m unittest discover -s db/scripts -p "test_*.py"` | 9 passed |
+| Catalogues | `check-permission-codes.mjs`, `check-audit-actions.mjs`, `check-queries.mjs` | pass |
+| Web types | `npx tsc --noEmit -p .` (apps/web, read-only) | clean |

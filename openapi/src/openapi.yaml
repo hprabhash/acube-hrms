@@ -379,6 +379,12 @@ paths:
     $ref: paths/exits.yaml#/hr-exit-clearance
   /hr/exits/{exitId}/interview:
     $ref: paths/exits.yaml#/hr-exit-interview
+  /hr/exits/{exitId}/settlement:
+    $ref: paths/settlements.yaml#/hr-exit-settlement
+  /hr/exits/{exitId}/settlement/statement:
+    $ref: paths/settlements.yaml#/hr-exit-settlement-statement
+  /hr/exits/{exitId}/letters/{letter}:
+    $ref: paths/settlements.yaml#/hr-exit-letter
   /me/tickets:
     $ref: paths/helpdesk.yaml#/me-tickets
   /tickets/{ticketId}:
@@ -447,6 +453,16 @@ paths:
     $ref: paths/payroll.yaml#/run-variance
   /payroll/runs/{runId}/bank-advice:
     $ref: paths/payroll.yaml#/run-bank-advice
+  /payroll/settlements:
+    $ref: paths/settlements.yaml#/settlements
+  /payroll/settlements/{runId}:
+    $ref: paths/settlements.yaml#/settlement
+  /payroll/settlements/{runId}/compute:
+    $ref: paths/settlements.yaml#/settlement-compute
+  /payroll/settlements/{runId}/approve:
+    $ref: paths/settlements.yaml#/settlement-approve
+  /payroll/settlements/{runId}/statement:
+    $ref: paths/settlements.yaml#/settlement-statement
   /employees/{employeeId}/salaries:
     $ref: paths/payroll.yaml#/employee-salaries
   /me/salary:
