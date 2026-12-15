@@ -1638,3 +1638,22 @@ Test-first: `notifications-logic.test.ts`, `notification-bell.test.tsx`, `notifi
 | Mock e2e | same, `organisation-pages`, `employees-pages` (Settings tabs, profile tab) | 96 passed |
 | Real API | `e2e/real-api/notifications.spec.ts`, `activity.spec.ts`, `onboarding.spec.ts` (selectors changed) | not run here (another unit's migration in progress); the caller runs them |
 | Review | `codex exec -s read-only` | 2 Medium and 1 Low, fixed RED first; no Critical or High |
+
+## IMP-123: idempotency store (2026-12-15)
+
+Test-first: `ACUBE_MIGRATE_TO=60 bash db/scripts/test.sh` failed only `85_idempotency.sql` (`relation "public.idempotency_keys" does not exist`); the Go integration tests failed with the middleware switched off (the retry answered 409 `duplicate_code`, the KL-70 behaviour; a 101-character key was accepted); the client test failed (14 of 14) before `src/idempotency.ts`. `TestMentionsNumber` shows the old substring check matching `95133` inside a log line's time.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | all pass at 61, incl. `85_idempotency.sql`, two connections and concurrency |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 61) |
+| Data dictionary | generate, `--check`; `python -m unittest discover -s db/scripts -p "test_*.py"` | current; 9 tests OK |
+| DB scripts | permission codes, audit actions, tenant-filter queries | pass |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass; no breaking changes |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | first run: payroll (TestTaxProofs reused one key for different bodies), reports and serve (a seed key with spaces) failed on the new rules; tests and seed fixed, the three packages rerun and pass; every other package passed, archtest included |
+| Client | `packages/api-client`: `vitest run`, TypeScript 7 check, eslint | 27 tests pass; clean |
+| Web | `npx tsc --noEmit -p .`; `vitest run features/files lib features/auth` | clean; 125 tests pass |
+| Codex | `codex exec -s read-only` | one Medium (MentionsNumber misses `95133.00`): not reproduced, the test asserts that case and passes (a `.` is refused only before the number) |
+
+Not run: `pnpm build`, Playwright (no screens changed; the web builds belong to IMP-136).
