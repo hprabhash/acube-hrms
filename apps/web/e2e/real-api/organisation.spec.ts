@@ -23,7 +23,7 @@ async function signIn(page: Page, identifier: string) {
 test("an organisation admin manages branches, departments and designations", async ({ page }, info) => {
   const c = company(info.project.name);
   await signIn(page, c.admin);
-  await page.goto("/organisation/structure");
+  await page.goto("/organisation/structure?tab=branches");
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 1 })).toHaveText("Organisation");
 
@@ -125,7 +125,7 @@ test("an organisation admin publishes a holiday calendar that employees then see
 
 test("a user without organisation permissions is told so", async ({ page }, info) => {
   await signIn(page, info.project.metadata.identifier as string);
-  await page.goto("/organisation/structure");
+  await page.goto("/organisation/structure?tab=branches");
   await expect(page.getByRole("main").getByRole("alert")).toContainText("You don't have access to the organisation structure");
   // Sign out, so this person's session list is as the security journeys expect.
   // The account menu is on the avatar in the top bar (IMP-075).

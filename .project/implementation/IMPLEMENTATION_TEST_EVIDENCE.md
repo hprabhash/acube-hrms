@@ -1502,3 +1502,16 @@ RED first:
 | Mock e2e (shared parts) | same, `e2e/employees-pages.spec.ts e2e/leave-pages.spec.ts` | 66 passed |
 | Real API | `e2e/real-api/exits.spec.ts` | not run: held with the real-API journeys |
 | Review | `codex exec -s read-only` | 2 Medium, fixed RED first; no Critical, High or Low |
+
+## IMP-139: organisation chart (ORG-007) (2026-12-15)
+
+The logic tests were written before the logic but not run RED before it (recorded); the component tests ran RED first (no module), and each Codex fix and the de-duplication ran RED first.
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit | `npx vitest run` (apps/web) | 91 files, 934 passed |
+| Types | `npx tsc --noEmit -p .` | clean |
+| Lint | `npm run lint` | clean |
+| Build | `pnpm build` | compiled |
+| Mock e2e + axe | `organisation-pages.spec.ts` and `employees-pages.spec.ts` (6 projects) | 92 passed, then 4 org-chart failures (content past the edge on tablet and mobile, found once the ready text was tightened from the page description to the chart's own hint), fixed: the chart opens fitted (not below 50%) and stacks separate structures on narrow screens; the 6 org-chart pages then passed |
+| Real API | `e2e/real-api/organisation.spec.ts` | not rerun; its two `goto` calls now name `?tab=branches` |

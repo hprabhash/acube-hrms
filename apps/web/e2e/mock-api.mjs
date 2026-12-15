@@ -2502,6 +2502,13 @@ const problem = (res, status, code) => {
   res.end(JSON.stringify({ type: "about:blank", title: code, status, code }));
 };
 
+/** A request that sends a cursor gets the list as its last page, so a client that reads every
+ *  page (the org chart, IMP-139) stops after the second. */
+function lastPage(url, body) {
+  if (!body?.page?.nextCursor || !new URL(url, "http://mock").searchParams.has("cursor")) return body;
+  return { ...body, page: { ...body.page, nextCursor: null } };
+}
+
 createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") return res.end("ok");
   // Any token is a live invitation here (16-03-c1 layout checks only).
@@ -2527,7 +2534,7 @@ createServer((req, res) => {
     ? tsm[2]
       ? tsProjects(tsm[1])
       : tsWeek(tsm[1])
-    : (LISTS[path] ?? ONB_LISTS[path] ?? HD_LISTS[path]);
+    : lastPage(req.url ?? "", LISTS[path] ?? ONB_LISTS[path] ?? HD_LISTS[path]);
   const mine = path === "/api/v1/me/onboarding";
   const known =
     path === "/api/v1/auth/session" ||

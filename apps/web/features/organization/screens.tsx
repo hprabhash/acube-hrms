@@ -4,6 +4,7 @@
 import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { HolidayCalendarEditor, MyHolidays } from "./holidays";
+import { OrgChart } from "./org-chart";
 import { SecuritySettingsForm } from "./settings-form";
 import { BranchesPanel, DepartmentsPanel, DesignationsPanel, type StructureTab } from "./structure";
 
@@ -16,6 +17,11 @@ export function StructureScreen({ csrfToken, tab, canManage }: { csrfToken: stri
   if (tab === "departments") return <DepartmentsPanel api={api} canManage={canManage} />;
   if (tab === "designations") return <DesignationsPanel api={api} canManage={canManage} />;
   return <BranchesPanel api={api} canManage={canManage} />;
+}
+
+/** Organisation › Org chart (ORG-007): the reporting structure from the directory. */
+export function OrgChartScreen({ csrfToken, canOpenProfiles }: { csrfToken: string; canOpenProfiles: boolean }) {
+  return <OrgChart api={useApi(csrfToken)} canOpenProfiles={canOpenProfiles} />;
 }
 
 export function HolidayCalendarScreen({ csrfToken, year, timeZone }: { csrfToken: string; year: number; timeZone: string }) {
