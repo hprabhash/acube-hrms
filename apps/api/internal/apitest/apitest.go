@@ -55,6 +55,8 @@ type Env struct {
 	H http.Handler
 	// Fields is the API's field cipher, for tests that check what was stored encrypted.
 	Fields *fieldcrypt.Cipher
+	// origin is the public origin the API answers; Do sends it.
+	origin string
 	mu     sync.Mutex
 	lg     bytes.Buffer
 }
@@ -75,7 +77,7 @@ func New(t *testing.T) *Env { t.Helper(); return NewFor(t, Origin) }
 // NewFor builds the API for another public origin (the web app's, in browser tests).
 func NewFor(t *testing.T, origin string) *Env {
 	t.Helper()
-	e := &Env{T: t, D: testdb.New(t)}
+	e := &Env{T: t, D: testdb.New(t), origin: origin}
 	sql, err := os.ReadFile(filepath.Join(repoRoot(), "db", "security", "install-approved-parameters.sql"))
 	if err != nil {
 		t.Fatal(err)
@@ -206,7 +208,7 @@ func (e *Env) Do(method, path string, s Session, body any, headers ...string) *h
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
-	r.Header.Set("Origin", Origin)
+	r.Header.Set("Origin", e.origin)
 	r.RemoteAddr = "198.51.100.7:4242"
 	if s.Token != "" {
 		r.AddCookie(&http.Cookie{Name: "__Host-acube_session", Value: s.Token})

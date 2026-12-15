@@ -3646,3 +3646,30 @@ A subagent built this unit, test-first; I reviewed it and reran the checks.
   1. *High: gratuity could be set off through a setting.* Fixed RED first: the setting was removed, and gratuity is never set off (SS Code s.53(6); research section 4).
   2. *High: the shortfall set-off could pass the 50% cap.* Fixed RED first. A `ShortfallInsideCap` setting, true by default as the safer reading of point 9.9, limits the set-off to the cap left after statutory deductions and loans; the rest is receivable. Loans come first, as research 8.5 orders them. Two earlier expectations were re-worked by hand for the new rule.
   3. *Medium: separation types in the recovery setting were not validated.* Fixed.
+
+## IMP-128 as built: onboarding item scope and sheet focus (2026-12-15)
+
+Subagents built this unit; I reviewed it.
+
+- **KL-110: the counts leaked, not the item rows.**
+  - The item rows were already filtered by 00052's row policy. What leaked was `app.onboarding_counts`, the definer function behind progress, readiness, the KPIs and the attention list: it counted every item for every reader, with the joiner's last tick time.
+  - Fix-forward migration 00054 applies the row policy's rule to the counts:
+    - `onboarding.manage`: every item;
+    - `onboarding.it`: items owned by IT;
+    - `onboarding.view`: the payroll group;
+    - the joiner: their own checklist;
+    - several codes give the union, with branch scope per code.
+  - This replaces 00052's decision to count every item. An IT or payroll reader's progress, readiness and attention list now cover only their own items, so readiness can differ by role.
+- **Screen.**
+  - Only managers get the "New joiner's view" tab, a deviation recorded under IMP-074.
+  - A reader with none of a joiner's items sees "None of this joiner's checklist items are for your role."
+- **Focus (Codex's low finding on IMP-122).** The shared helper `components/app/focus-after.ts` (`focusFirst`, `useFocusAfter`) moves focus after any action that removes its own control:
+  - the last stage move: to "Open profile";
+  - Mark done: to Undo;
+  - Undo: to Mark done;
+  - Verify: to the item row;
+  - Withdraw: to the pipeline tab.
+
+  The outcome is announced through `FlashMessage` (status) and `Problem` (alert).
+- **Seed origin bug from IMP-117, found by the help desk screens agent.** `Env.Do` always sent the default test origin, so the browser-test server (which answers only the browser origin) refused the seed's own sign-in and would not start. Every real-API journey was blocked. Fixed RED first: `TestDoSendsTheEnvOrigin` failed with 403, and `Do` now sends the Env's own origin.
+- **Codex review (read-only) of the scope fix:** no finding. The counts rule matches the row policy, the definer is safe, and Down restores 00052.

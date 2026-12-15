@@ -274,3 +274,4 @@
 - IMP-122: onboarding screens and the joiner page. Open: KL-110 (High, item scope), fixed next in IMP-128.
 - IMP-117: help desk API and database (migration 00053), the SLA and reopen settings, demo tickets, and browser-test users for help desk and onboarding. Screens: IMP-118.
 - IMP-125a: settlement calculation package (pure, 93% covered). Next: IMP-124, exit cases, clearance and the end of sign-in.
+- IMP-128: KL-110 closed (counts follow item visibility), sheet focus helper, seed origin fix. Next: IMP-118 commit (help desk screens), then IMP-124 exits.

@@ -406,6 +406,96 @@ describe("HrOnboarding", () => {
     expect(calls.find((c) => c.url === "/hr/onboarding/o-karan/withdraw")?.body).toEqual({ reason: "Accepted another offer" });
   });
 
+  // Focus is not lost when an action removes its own control (WCAG 2.4.3); the outcome is said in
+  // the sheet's polite status.
+  it("keeps focus on a sensible control after each sheet action, and says the outcome", async () => {
+    // The server's record, so the reload after each change reads what the change made.
+    let rec = full(RAHUL);
+    const item = (key: string, over: Partial<Item>) => {
+      rec = { ...rec, items: rec.items.map((i) => (i.key === key ? { ...i, ...over } : i)) };
+      return rec.items.find((i) => i.key === key)!;
+    };
+    const { api } = fake((c) => {
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-rahul") return [200, rec, { etag: rec.version }];
+      if (c.url === "/hr/onboarding/o-rahul/items/age") return [200, item("age", { state: "pending", doneBy: null, doneAt: null, canVerify: false })];
+      if (c.url === "/hr/onboarding/o-rahul/items/rel") return [200, item("rel", { state: "done", doneBy: "Priya Venkatesh" })];
+      if (c.url === "/hr/onboarding/o-rahul/remind") return [200, (rec = { ...rec, reminderCount: 2 })];
+      if (c.url === "/hr/onboarding/o-rahul/advance") return [200, (rec = { ...rec, stage: "it_setup" })];
+      return undefined;
+    });
+    show(api);
+    await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Rahul Menon" }));
+    const sheet = await screen.findByRole("dialog", { name: "Rahul Menon" });
+
+    // Mark done swaps to Undo in the same row.
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Mark done: Release letter from previous employer" }));
+    expect(await within(sheet).findByRole("status", { name: "Release letter from previous employer done" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Undo Release letter from previous employer" }));
+
+    // Undo swaps back to Mark done.
+    await userEvent.click(within(sheet).getByRole("button", { name: "Undo Proof of age" }));
+    expect(await within(sheet).findByRole("status", { name: "Proof of age marked not done" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Mark done: Proof of age" }));
+
+    // Send reminder stays where it was.
+    await userEvent.click(within(sheet).getByRole("button", { name: "Send reminder" }));
+    expect(await within(sheet).findByRole("status", { name: "Reminder recorded for Rahul" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Send reminder" }));
+
+    // A move that is not the last keeps focus on "Move to next stage".
+    await userEvent.click(within(sheet).getByRole("button", { name: "Move to next stage" }));
+    expect(await within(sheet).findByRole("status", { name: "Rahul Menon moved to IT setup" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(sheet).getByRole("button", { name: "Move to next stage" }));
+  });
+
+  it("verifies an item and focuses its row when no action is left in it", async () => {
+    const verified: Item = { ...ITEMS[0]!, state: "verified", verifiedBy: "Priya Venkatesh", canVerify: false, canMark: false };
+    let done = false;
+    const { api } = fake((c) => {
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-rahul" && done) return [200, full(RAHUL, { items: [verified, ...ITEMS.slice(1)] }), { etag: '"5"' }];
+      if (c.url === "/hr/onboarding/o-rahul/items/age") return ((done = true), [200, verified]);
+      return undefined;
+    });
+    show(api);
+    await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Rahul Menon" }));
+    const sheet = await screen.findByRole("dialog", { name: "Rahul Menon" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Verify Proof of age" }));
+    expect(await within(sheet).findByRole("status", { name: "Proof of age verified" })).toBeTruthy();
+    const row = within(sheet).getByRole("listitem", { name: "Proof of age" });
+    expect(within(row).queryByRole("button")).toBeNull();
+    expect(document.activeElement).toBe(row);
+  });
+
+  it("moves focus to Open profile when the last move marks the joiner joined", async () => {
+    const joined = full({ ...ADITI, stage: "joined", readiness: "joined" });
+    let moved = false;
+    const { api } = fake((c) => {
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-aditi" && moved) return [200, joined, { etag: joined.version }];
+      if (c.url === "/hr/onboarding/o-aditi/advance") return ((moved = true), [200, joined]);
+      return undefined;
+    });
+    show(api);
+    await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Aditi Kulkarni" }));
+    const sheet = await screen.findByRole("dialog", { name: "Aditi Kulkarni" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Move to next stage" }));
+    expect(await within(sheet).findByRole("status", { name: "Aditi Kulkarni moved to Joined" })).toBeTruthy();
+    expect(document.activeElement).toBe(within(sheet).getByRole("link", { name: "Open profile" }));
+  });
+
+  it("puts focus on the pipeline tab once a withdrawn joiner's sheet closes, and says so", async () => {
+    const { api } = fake((c) => (c.url === "/hr/onboarding/o-karan/withdraw" ? [200, full({ ...KARAN, stage: "withdrawn", readiness: "withdrawn" })] : undefined));
+    show(api);
+    await userEvent.click(within(await screen.findByRole("region", { name: "Pipeline" })).getByRole("button", { name: "Karan Shah" }));
+    const sheet = await screen.findByRole("dialog", { name: "Karan Shah" });
+    await userEvent.click(await within(sheet).findByRole("button", { name: "Withdraw" }));
+    const ask = await screen.findByRole("dialog", { name: "Withdraw Karan Shah?" });
+    await userEvent.type(within(ask).getByLabelText("Reason"), "Accepted another offer");
+    await userEvent.click(within(ask).getByRole("button", { name: "Withdraw joiner" }));
+    expect(await screen.findByRole("status", { name: "Karan Shah withdrawn" })).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 20));
+    expect(document.activeElement).toBe(screen.getByRole("tab", { name: /^HR pipeline/ }));
+  });
+
   it("offers Open profile for someone who has joined, and no stage actions", async () => {
     show(fake().api);
     await userEvent.click(within(await screen.findByRole("region", { name: "Joined this week" })).getByRole("button", { name: "Deepa Nair" }));
@@ -483,6 +573,40 @@ describe("HrOnboarding", () => {
     await within(sheet).findByRole("list", { name: "Stages" });
     expect(within(sheet).queryByRole("button", { name: "Send reminder" })).toBeNull();
     expect(within(sheet).queryByRole("button", { name: "Move to next stage" })).toBeNull();
+  });
+
+  // IMP-128 (KL-110): IT and payroll receive only their items, so the page shows only those.
+  it("offers IT and payroll no joiner's view: they hold only part of the checklist", async () => {
+    show(fake().api, false);
+    await screen.findByRole("region", { name: "Needs your attention" });
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([expect.stringMatching(/^HR pipeline/)]);
+    expect(screen.queryByRole("tab", { name: "New joiner's view" })).toBeNull();
+  });
+
+  it("shows an IT reader just the items the API gives them, and says so when none are theirs", async () => {
+    const laptop = IT("laptop", "day_one", "Laptop imaged and tagged", { owner: "it" });
+    const scoped = (c: Card, items: Item[]) =>
+      full(c, { items, ctcOffered: null, progress: { done: 0, total: items.length, percent: 0, groups: [{ group: "documents", done: 0, total: 0 }, { group: "payroll", done: 0, total: 0 }, { group: "day_one", done: 0, total: items.length }] } });
+    const api = fake((c) => {
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-rahul") return [200, scoped(RAHUL, [laptop]), { etag: '"4"' }];
+      if (c.method === "GET" && c.url === "/hr/onboarding/o-karan") return [200, scoped(KARAN, []), { etag: '"4"' }];
+      return undefined;
+    }).api;
+    show(api, false);
+    const attn = await screen.findByRole("region", { name: "Needs your attention" });
+    await userEvent.click(within(attn).getByRole("button", { name: "Open Rahul Menon" }));
+    const sheet = await screen.findByRole("dialog", { name: "Rahul Menon" });
+    expect(await within(sheet).findByRole("heading", { name: "Before day one" })).toBeTruthy();
+    expect(within(sheet).getByText("Laptop imaged and tagged")).toBeTruthy();
+    expect(within(sheet).queryByRole("heading", { name: "Documents" })).toBeNull();
+    expect(within(sheet).queryByRole("heading", { name: "Payroll & personal" })).toBeNull();
+    expect(within(sheet).getByText("0 of 1 done")).toBeTruthy();
+    expect(within(sheet).queryByText("None of this joiner's checklist items are for your role.")).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(attn).getByRole("button", { name: "Open Karan Shah" }));
+    const other = await screen.findByRole("dialog", { name: "Karan Shah" });
+    expect(await within(other).findByText("None of this joiner's checklist items are for your role.")).toBeTruthy();
+    expect(within(other).getByRole("list", { name: "Stages" })).toBeTruthy();
   });
 
   it("previews a chosen joiner's own view (the 'New joiner's view' tab)", async () => {

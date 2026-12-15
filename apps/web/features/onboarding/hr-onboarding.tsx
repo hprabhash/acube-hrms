@@ -8,10 +8,12 @@
 // (POST remind), assign a buddy (the sheet's edit) or open the record; empty states for the
 // calendar and the attention list; the "New joiner's view" tab previews a joiner HR picks, where
 // the design fixed one sample person. Holders of onboarding.it and onboarding.view read the same
-// page without HR's actions. The design's 360ms tab loading (L2092) is not copied: nothing loads.
+// page without HR's actions or the joiner's view, with only their own items and figures (IMP-128,
+// KL-110). The design's 360ms tab loading (L2092) is not copied: nothing loads.
 import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { FileText, Laptop, Plus, TriangleAlert, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
+import { useFocusAfter } from "@/components/app/focus-after";
 import { EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
@@ -44,6 +46,7 @@ export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const tabsId = useId();
+  const focusAfter = useFocusAfter();
 
   const say = (f: Flash) => (setProblem(null), setFlash(f));
   const open = (c: Card, list: readonly Card[], edit = false) => setOpened({ list, index: Math.max(0, list.findIndex((x) => x.id === c.id)), edit });
@@ -84,15 +87,15 @@ export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /
         }}
       />
     );
-  else body = <Preview api={api} people={everyone} organization={organization} agenda={settings.kind === "ok" ? settings.data.agenda : settings.kind === "loading" ? [] : null} />;
+  else if (manages) body = <Preview api={api} people={everyone} organization={organization} agenda={settings.kind === "ok" ? settings.data.agenda : settings.kind === "loading" ? [] : null} />;
 
-  const tabs: [View, string, number | undefined][] = [
-    ["pipeline", "HR pipeline", waiting],
-    ["preview", "New joiner's view", undefined],
-  ];
+  // The joiner's view only for managers: IT and payroll receive only their own items (IMP-128),
+  // so a preview built from them would not be what the joiner sees.
+  const tabs: [View, string, number | undefined][] = [["pipeline", "HR pipeline", waiting], ...(manages ? [["preview", "New joiner's view", undefined] as [View, string, undefined]] : [])];
   function tabKeys(e: KeyboardEvent) {
     const i = tabs.findIndex(([t]) => t === view);
-    const to = e.key === "ArrowRight" || e.key === "ArrowLeft" ? tabs[(i + 1) % 2] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[1] : undefined;
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? tabs.length - 1 : 0;
+    const to = step ? tabs[(i + step) % tabs.length] : e.key === "Home" ? tabs[0] : e.key === "End" ? tabs[tabs.length - 1] : undefined;
     if (!to) return;
     e.preventDefault();
     setView(to[0]);
@@ -172,6 +175,8 @@ export function HrOnboarding({ api, manages, organization }: { api: ApiClient; /
           onChanged={reload}
           onWithdrawn={(x) => {
             setOpened(null);
+            // The card that opened the sheet leaves the board, so focus goes to the section's tab.
+            focusAfter(() => [document.getElementById(`${tabsId}-${view}`)]);
             say({ title: `${x.employee.displayName} withdrawn`, detail: "Their employee record is closed." });
             reload();
           }}

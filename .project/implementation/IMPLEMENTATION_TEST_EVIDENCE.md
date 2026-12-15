@@ -1422,3 +1422,19 @@ The subagent confirmed RED against a stub `Compute`: every case failed on its as
 | Check | Command | Result |
 | --- | --- | --- |
 | Settlement | `gofmt -l`; `go vet`; `go test -count=1 -cover ./internal/settlement/` | clean; clean; ok, 93.3% coverage |
+
+## IMP-128: onboarding item scope, sheet focus, seed origin (2026-12-15)
+
+RED first:
+- `ACUBE_MIGRATE_TO=53 db/scripts/test.sh` failed 77 and 79 on the counts.
+- `TestOnboarding` failed at "IT's view" with 00052's function.
+- The focus tests failed before the fix.
+- `TestDoSendsTheEnvOrigin` failed with 403.
+
+| Check | Run by | Result |
+| --- | --- | --- |
+| DB `test.sh` (to 54, down and up); go-test-template; dictionary `--check`; permission and audit checks; contract check | subagent | all passed |
+| Full Go `go test -tags integration -p 2 -count=1 ./...` | subagent, before the origin fix | 51 packages ok |
+| Web `vitest` (onboarding 42/42; full suite 801 at the focus fix); `tsc`; lint | subagents; I reran `tsc` after both units | passed; `tsc` clean |
+| `TestDoSendsTheEnvOrigin` | me | ok |
+| My rerun of DB and the onboarding and payroll packages | me | **stopped by the system for low memory, not failed.** Not restarted, per the system notice; to be rerun with the next full gate |

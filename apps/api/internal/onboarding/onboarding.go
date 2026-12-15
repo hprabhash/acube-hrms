@@ -187,7 +187,9 @@ func ref(id *openapi_types.UUID, n *string) api.Ref {
 	return api.Ref{Id: *id, Name: *n}
 }
 
-// counts are an onboarding's items, over every item (app.onboarding_counts).
+// counts are an onboarding's items, over the items the caller may read (app.onboarding_counts,
+// scoped by 00054: IT's items for onboarding.it, the payroll items for onboarding.view), so an IT
+// or payroll reader's progress, readiness, figures and attention rows describe only their items.
 type counts struct {
 	done, total                          map[string]int
 	joinerPending, itPending, docPending int

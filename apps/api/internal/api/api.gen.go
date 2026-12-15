@@ -4324,7 +4324,7 @@ type MyOnboarding struct {
 		Manager   *OnboardingContact `json:"manager"`
 	} `json:"people"`
 
-	// Progress Items done or verified out of every item, and by group.
+	// Progress Items done or verified out of the items the caller may see, and by group: every item for onboarding managers and the joiner, IT's items for onboarding.it, the payroll items for onboarding.view (the union for several codes). Readiness is computed from it.
 	Progress OnboardingProgress `json:"progress"`
 
 	// Stage HR moves a joiner forward one stage at a time; joined needs the joining date to have come and sets the employee to the company's joining status; withdrawn ("did not join", a project addition) closes the employee record.
@@ -4419,7 +4419,7 @@ type NotificationPage struct {
 // NullableRupees defines model for NullableRupees.
 type NullableRupees = string
 
-// Onboarding A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items; the progress counts every item.
+// Onboarding A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items, and the progress counts only those.
 type Onboarding struct {
 	BlockerNote *string `json:"blockerNote"`
 
@@ -4452,7 +4452,7 @@ type Onboarding struct {
 	Manager        *PersonRef         `json:"manager"`
 	PersonalEmail  string             `json:"personalEmail"`
 
-	// Progress Items done or verified out of every item, and by group.
+	// Progress Items done or verified out of the items the caller may see, and by group: every item for onboarding managers and the joiner, IT's items for onboarding.it, the payroll items for onboarding.view (the union for several codes). Readiness is computed from it.
 	Progress OnboardingProgress `json:"progress"`
 
 	// Readiness at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
@@ -4524,7 +4524,7 @@ type OnboardingCard struct {
 	LastRemindedAt *time.Time         `json:"lastRemindedAt"`
 	Manager        *PersonRef         `json:"manager"`
 
-	// Progress Items done or verified out of every item, and by group.
+	// Progress Items done or verified out of the items the caller may see, and by group: every item for onboarding managers and the joiner, IT's items for onboarding.it, the payroll items for onboarding.view (the union for several codes). Readiness is computed from it.
 	Progress OnboardingProgress `json:"progress"`
 
 	// Readiness at_risk within the at-risk window below its percentage done, behind within the behind window below its percentage (provisional defaults 7 days and 80%, 14 days and 50%; company settings).
@@ -4627,7 +4627,7 @@ type OnboardingItemState string
 // OnboardingJoinedStatus defines model for OnboardingJoinedStatus.
 type OnboardingJoinedStatus string
 
-// OnboardingOverview defines model for OnboardingOverview.
+// OnboardingOverview The figures, readiness and the attention list's pending counts come from the items the caller may see (see OnboardingProgress): IT and payroll readers get their own items' figures only.
 type OnboardingOverview struct {
 	Attention []OnboardingAttention `json:"attention"`
 
@@ -4659,7 +4659,7 @@ type OnboardingOverview struct {
 	Today openapi_types.Date `json:"today"`
 }
 
-// OnboardingProgress Items done or verified out of every item, and by group.
+// OnboardingProgress Items done or verified out of the items the caller may see, and by group: every item for onboarding managers and the joiner, IT's items for onboarding.it, the payroll items for onboarding.view (the union for several codes). Readiness is computed from it.
 type OnboardingProgress struct {
 	Done    int                       `json:"done"`
 	Groups  []OnboardingGroupProgress `json:"groups"`

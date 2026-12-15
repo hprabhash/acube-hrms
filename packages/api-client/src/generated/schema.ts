@@ -1392,7 +1392,7 @@ export type paths = {
         };
         /**
          * Onboarding pipeline
-         * @description The key figures, the joining calendar (the next calendarWeeks weeks), what needs attention (joiners starting within attentionDays with their own items pending, IT items pending within itDueDays of joining, no buddy, a blocker note) and the four-stage board, for the joiners in the caller's branches. Readiness uses the company's thresholds.
+         * @description The key figures, the joining calendar (the next calendarWeeks weeks), what needs attention (joiners starting within attentionDays with their own items pending, IT items pending within itDueDays of joining, no buddy, a blocker note) and the four-stage board, for the joiners in the caller's branches. Readiness uses the company's thresholds. Every figure counts only the items the caller may see: IT and payroll readers get their own items' figures.
          */
         readonly get: operations["getOnboardingOverview"];
         readonly put?: never;
@@ -6320,7 +6320,7 @@ export type components = {
             readonly page: components["schemas"]["PageInfo"];
         };
         readonly NullableRupees: string | null;
-        /** @description A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items; the progress counts every item. */
+        /** @description A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items, and the progress counts only those. */
         readonly Onboarding: components["schemas"]["OnboardingCard"] & {
             /** Format: date-time */
             readonly createdAt: string;
@@ -6474,6 +6474,7 @@ export type components = {
         readonly OnboardingItemState: "pending" | "done" | "verified";
         /** @enum {string} */
         readonly OnboardingJoinedStatus: "probation" | "active";
+        /** @description The figures, readiness and the attention list's pending counts come from the items the caller may see (see OnboardingProgress): IT and payroll readers get their own items' figures only. */
         readonly OnboardingOverview: {
             readonly attention: readonly components["schemas"]["OnboardingAttention"][];
             /** @description The four stages in order; the joined column holds those who joined in the last 7 days. */
@@ -6503,7 +6504,7 @@ export type components = {
              */
             readonly today: string;
         };
-        /** @description Items done or verified out of every item, and by group. */
+        /** @description Items done or verified out of the items the caller may see, and by group: every item for onboarding managers and the joiner, IT's items for onboarding.it, the payroll items for onboarding.view (the union for several codes). Readiness is computed from it. */
         readonly OnboardingProgress: {
             readonly done: number;
             readonly groups: readonly components["schemas"]["OnboardingGroupProgress"][];

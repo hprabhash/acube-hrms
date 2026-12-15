@@ -178,9 +178,9 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:joiner, :items), 'age,regime,laptop,ind
 SELECT pg_temp.assert_eq(pg_temp.as_app(:it, :items), 'laptop', 'IT reads IT''s items');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, :items), 'regime', 'payroll reads the payroll items');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, :items), 'none', 'an employee reads none');
--- The counts are for anyone who reads the onboarding, over every item.
+-- The counts are over the items the caller may read (00054, IMP-128; 79_onboarding_item_scope.sql).
 \set counts '$q$SELECT coalesce(string_agg(item_group || '':'' || owner || '':'' || done || ''/'' || total, '','' ORDER BY item_group, owner), ''none'') FROM app.onboarding_counts(''00000000-0000-7000-8000-0000000019f1'')$q$'
-SELECT pg_temp.assert_eq(pg_temp.as_app(:it, :counts), 'day_one:hr:0/1,day_one:it:0/1,documents:joiner:0/1,payroll:joiner:0/1', 'IT sees the whole count');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:it, :counts), 'day_one:it:0/1', 'IT counts IT''s items only');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, :counts), 'none', 'an employee does not');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:other, :counts), 'none', 'another company does not');
 

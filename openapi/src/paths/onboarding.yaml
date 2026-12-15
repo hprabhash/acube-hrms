@@ -183,7 +183,8 @@ hr-onboarding:
       The key figures, the joining calendar (the next calendarWeeks weeks), what needs attention
       (joiners starting within attentionDays with their own items pending, IT items pending within
       itDueDays of joining, no buddy, a blocker note) and the four-stage board, for the joiners in
-      the caller's branches. Readiness uses the company's thresholds.
+      the caller's branches. Readiness uses the company's thresholds. Every figure counts only the
+      items the caller may see: IT and payroll readers get their own items' figures.
     x-acube-authorization: *read
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal

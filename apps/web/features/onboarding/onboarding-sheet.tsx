@@ -7,10 +7,11 @@
 // canVerify); "Withdraw" with a reason ("did not join"); "Edit details" for the buddy, a blocker
 // note and the joining date (If-Match); the offered CTC for those allowed to read it; and the
 // actions only for onboarding managers. Reminders are recorded until email delivery exists (KL-108).
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, ChevronUp, CircleAlert, Mail, Pause, Pencil, UserX } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
+import { useFocusAfter } from "@/components/app/focus-after";
 import { buttonClass, ErrorState, FormDialog, LoadingRows, primaryClass, TextField } from "@/components/app/kit";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -90,7 +91,13 @@ function ItemRow({ item, busy, onAct }: { item: Item; busy: boolean; onAct: (a: 
   const [word, tone] = ITEM_STATE[item.state];
   const who = [item.doneBy && item.state !== "pending" ? `Ticked by ${item.doneBy}` : "", item.verifiedBy ? `Verified by ${item.verifiedBy}` : ""].filter(Boolean);
   return (
-    <li aria-labelledby={t} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-ac-border px-3 py-2.5 text-[13px]">
+    // tabIndex -1: the row takes focus when an action leaves it with no button (focus-after).
+    <li
+      aria-labelledby={t}
+      data-item={item.key}
+      tabIndex={-1}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[10px] border border-ac-border px-3 py-2.5 text-[13px] outline-none focus-visible:ring-[3px] focus-visible:ring-ac-ring/50"
+    >
       <span className="min-w-0 flex-1 basis-[200px]">
         <span id={t} className="block font-medium break-words text-ac-fg">
           {item.title}
@@ -106,17 +113,17 @@ function ItemRow({ item, busy, onAct }: { item: Item; busy: boolean; onAct: (a: 
       {(item.canMark || item.canVerify) && (
         <span className="flex flex-wrap gap-1.5">
           {item.canVerify && (
-            <button type="button" aria-label={`Verify ${item.title}`} className={small} disabled={busy} onClick={() => onAct("verify")}>
+            <button type="button" aria-label={`Verify ${item.title}`} data-act="verify" className={small} disabled={busy} onClick={() => onAct("verify")}>
               Verify
             </button>
           )}
           {item.canMark && item.state === "pending" && (
-            <button type="button" aria-label={`Mark done: ${item.title}`} className={small} disabled={busy} onClick={() => onAct("done")}>
+            <button type="button" aria-label={`Mark done: ${item.title}`} data-act="done" className={small} disabled={busy} onClick={() => onAct("done")}>
               Mark done
             </button>
           )}
           {item.canMark && item.state === "done" && (
-            <button type="button" aria-label={`Undo ${item.title}`} className={small} disabled={busy} onClick={() => onAct("undo")}>
+            <button type="button" aria-label={`Undo ${item.title}`} data-act="undo" className={small} disabled={busy} onClick={() => onAct("undo")}>
               Undo
             </button>
           )}
@@ -185,7 +192,20 @@ export function OnboardingSheet({
     setFlash(f);
   }
 
-  async function run(what: string, act: () => Promise<Result<Onboarding>>, words: (d: Onboarding) => Flash) {
+  // The controls are disabled while an action runs and some are replaced by its answer ("Mark
+  // done" by "Undo", "Move to next stage" by "Open profile"), so focus is placed again once the
+  // answer is drawn: on the same control if it is still there, else on what took its place, else
+  // the heading. The outcome is said by the status message (FlashMessage) or the alert (Problem).
+  const focusAfter = useFocusAfter();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const remindRef = useRef<HTMLButtonElement>(null);
+  const advanceRef = useRef<HTMLButtonElement>(null);
+  const profileRef = useRef<HTMLAnchorElement>(null);
+  const paneRef = useRef<HTMLDivElement>(null);
+  // Set when the sheet closes after a withdrawal: the page places focus then, not the dialog.
+  const leaving = useRef(false);
+
+  async function run(what: "remind" | "advance", act: () => Promise<Result<Onboarding>>, words: (d: Onboarding) => Flash) {
     if (!x) return;
     setBusy(what);
     setFlash(null);
@@ -193,6 +213,7 @@ export function OnboardingSheet({
     const r = await act();
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
+    focusAfter(() => [what === "remind" ? remindRef.current : advanceRef.current, profileRef.current, titleRef.current]);
     if (r.kind !== "ok") return setProblem(sheetRefusal(r, x));
     setFresh({ of: state, data: r.data });
     say(words(r.data));
@@ -208,6 +229,10 @@ export function OnboardingSheet({
     const r = await changeItem(api, x.id, it.key, a);
     setBusy(null);
     if (r.kind === "signed_out") return goToSignIn();
+    focusAfter(() => {
+      const row = paneRef.current?.querySelector<HTMLElement>(`[data-item="${CSS.escape(it.key)}"]`);
+      return [row?.querySelector<HTMLElement>(`[data-act="${a}"]`), row?.querySelector<HTMLElement>("button"), row, titleRef.current];
+    });
     if (r.kind !== "ok") return setProblem(sheetRefusal(r, x));
     setFresh({ of: state, data: { ...x, items: x.items.map((i) => (i.key === it.key ? r.data : i)) } });
     say({ title: a === "verify" ? `${it.title} verified` : a === "done" ? `${it.title} done` : `${it.title} marked not done` });
@@ -242,6 +267,8 @@ export function OnboardingSheet({
           </h3>
           <Steps stage={x.stage} />
         </section>
+        {/* IT and payroll receive only their own items (IMP-128); a joiner may have none of them. */}
+        {x.items.length === 0 && <p className="text-[13px] text-ac-muted">None of this joiner&apos;s checklist items are for your role.</p>}
         {(["documents", "payroll", "day_one"] as const).map((g) => {
           const list = x.items.filter((i) => i.group === g);
           if (!list.length) return null;
@@ -311,12 +338,20 @@ export function OnboardingSheet({
   return (
     <>
       <Dialog open onOpenChange={(o) => !o && onClose()}>
-        <DialogContent onKeyDown={keys} className={cn(drawerClass, "sm:max-w-[480px]")}>
+        <DialogContent
+          onKeyDown={keys}
+          onCloseAutoFocus={(e) => {
+            if (leaving.current) e.preventDefault();
+          }}
+          className={cn(drawerClass, "sm:max-w-[480px]")}
+        >
           <div className="flex items-start gap-3 border-b border-ac-border px-5 pt-4 pr-12 pb-3">
             {x ? <PersonAvatar name={name} size={36} /> : <span aria-hidden="true" className="size-9 shrink-0 rounded-full bg-ac-surface-2" />}
             <div className="grid min-w-0 flex-1 gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <DialogTitle className="pr-0 break-words">{name || "Joiner"}</DialogTitle>
+                <DialogTitle ref={titleRef} tabIndex={-1} className="pr-0 break-words outline-none">
+                  {name || "Joiner"}
+                </DialogTitle>
                 {x && <TonePill tone={stageTone}>{stageWord}</TonePill>}
               </div>
               <DialogDescription asChild>
@@ -338,6 +373,7 @@ export function OnboardingSheet({
               {open(x.stage) ? (
                 <>
                   <button
+                    ref={remindRef}
                     type="button"
                     className={cn(buttonClass, "h-8")}
                     disabled={busy !== null}
@@ -349,6 +385,7 @@ export function OnboardingSheet({
                     Send reminder
                   </button>
                   <button
+                    ref={advanceRef}
                     type="button"
                     className={cn(primaryClass, "h-8")}
                     disabled={busy !== null}
@@ -363,7 +400,7 @@ export function OnboardingSheet({
                   </button>
                 </>
               ) : (
-                <Link href={`/hr/employees/${x.employee.id}`} className={cn(buttonClass, "h-8")}>
+                <Link ref={profileRef} href={`/hr/employees/${x.employee.id}`} className={cn(buttonClass, "h-8")}>
                   Open profile
                 </Link>
               )}
@@ -396,6 +433,7 @@ export function OnboardingSheet({
             ))}
           </div>
           <div
+            ref={paneRef}
             id={`${tabsId}-pane`}
             role="tabpanel"
             aria-labelledby={`${tabsId}-tab-${tab}`}
@@ -440,6 +478,7 @@ export function OnboardingSheet({
           onClose={() => setWithdrawing(false)}
           onDone={(d) => {
             setWithdrawing(false);
+            leaving.current = true;
             onWithdrawn(d);
           }}
         />

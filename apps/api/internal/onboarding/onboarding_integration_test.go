@@ -4,6 +4,7 @@ package onboarding_test
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -118,10 +119,13 @@ func TestOnboarding(t *testing.T) {
 	e.Grant(itUser, "onboarding.it")
 	payUser := e.User(apitest.TenantA, "ob-pay@tenant-a.example", "Payroll person")
 	e.Grant(payUser, "onboarding.view")
+	bothUser := e.User(apitest.TenantA, "ob-both@tenant-a.example", "IT and payroll person")
+	e.Grant(bothUser, "onboarding.it", "onboarding.view")
 	h := e.SignIn("ob-hr@tenant-a.example")
 	hc := e.SignIn("ob-cbe@tenant-a.example")
 	it := e.SignIn("ob-it@tenant-a.example")
 	pay := e.SignIn("ob-pay@tenant-a.example")
+	both := e.SignIn("ob-both@tenant-a.example")
 	a := e.SignIn("asha@tenant-a.example")
 
 	// Nothing yet: empty lists are [], the defaults apply.
@@ -201,19 +205,40 @@ func TestOnboarding(t *testing.T) {
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, hc, nil), 404, "Coimbatore HR does not see the head office's joiner")
 
 	// Reading: the offer only for managers and salary readers, audited; IT sees IT's items only,
-	// payroll the payroll items; progress counts every item.
+	// payroll the payroll items, and each one's progress counts only the items they see (IMP-128,
+	// KL-110); a holder of both codes sees both.
 	before := e.Count(`SELECT count(*) FROM audit_events WHERE action = 'onboarding.offer_viewed'`)
 	apitest.JSON[onboarding](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, h, nil), 200)
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action = 'onboarding.offer_viewed'`) != before+1 {
 		t.Fatal("reading the offer is audited")
 	}
+	keys := func(items []item) string {
+		var k []string
+		for _, x := range items {
+			k = append(k, x.Key)
+		}
+		return strings.Join(k, ",")
+	}
+	groups := func(p progress) string {
+		var g []string
+		for _, x := range p.Groups {
+			g = append(g, x.Group+":"+strconv.Itoa(x.Done)+"/"+strconv.Itoa(x.Total))
+		}
+		return strings.Join(g, ",")
+	}
 	ri := apitest.JSON[onboarding](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, it, nil), 200)
-	if ri.CtcOffered != nil || len(ri.Items) != 2 || ri.Progress.Total != 13 || !ri.Items[0].CanMark {
+	if ri.CtcOffered != nil || keys(ri.Items) != "laptop,mail" || !ri.Items[0].CanMark ||
+		ri.Progress.Total != 2 || groups(ri.Progress) != "documents:0/0,payroll:0/0,day_one:0/2" {
 		t.Fatalf("IT's view: %+v", ri)
 	}
 	rp := apitest.JSON[onboarding](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, pay, nil), 200)
-	if rp.CtcOffered != nil || len(rp.Items) != 7 || rp.Items[0].CanMark {
+	if rp.CtcOffered != nil || keys(rp.Items) != "bank,uan,f11,nom,regime,prev,emerg" || rp.Items[0].CanMark ||
+		rp.Progress.Total != 7 || groups(rp.Progress) != "documents:0/0,payroll:0/7,day_one:0/0" {
 		t.Fatalf("payroll's view: %+v", rp)
+	}
+	rb := apitest.JSON[onboarding](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, both, nil), 200)
+	if rb.CtcOffered != nil || keys(rb.Items) != "bank,uan,f11,nom,regime,prev,emerg,laptop,mail" || rb.Progress.Total != 9 {
+		t.Fatalf("IT and payroll's view: %+v", rb)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/hr/onboarding/"+rahul.ID, a, nil), 403, "an employee reads no joiner")
 
@@ -340,6 +365,31 @@ func TestOnboarding(t *testing.T) {
 	if kinds["blocker "+rahul.ID] != 1 || kinds["joiner_items_pending "+rahul.ID] != 1 || kinds["it_items_pending "+rahul.ID] != 1 ||
 		kinds["no_buddy "+mohit.ID] != 1 || kinds["joiner_items_pending "+mohit.ID] != 0 {
 		t.Fatalf("attention: %+v", o.Attention)
+	}
+	// IT's and payroll's figures and attention rows come from their own items only (IMP-128): IT
+	// learns nothing of the joiner's documents, payroll nothing of IT's setup.
+	attention := func(o overview) map[string]int {
+		m := map[string]int{}
+		for _, x := range o.Attention {
+			if x.Kind == "joiner_items_pending" || x.Kind == "it_items_pending" {
+				m[x.Kind+" "+x.OnboardingID] = x.Pending
+			}
+		}
+		return m
+	}
+	oi := apitest.JSON[overview](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", it, nil), 200)
+	if oi.Kpis.DocumentsPending != 0 || oi.Kpis.DocumentsPendingJoiners != 0 || oi.Kpis.ItSetupsDue != 2 || len(oi.Calendar) != 2 {
+		t.Fatalf("IT's overview: %+v", oi.Kpis)
+	}
+	if got := attention(oi); len(got) != 1 || got["it_items_pending "+rahul.ID] != 1 {
+		t.Fatalf("IT's attention: %+v", oi.Attention)
+	}
+	op := apitest.JSON[overview](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", pay, nil), 200)
+	if op.Kpis.DocumentsPending != 0 || op.Kpis.DocumentsPendingJoiners != 0 || op.Kpis.ItSetupsDue != 0 || len(op.Calendar) != 2 {
+		t.Fatalf("payroll's overview: %+v", op.Kpis)
+	}
+	if got := attention(op); len(got) != 1 || got["joiner_items_pending "+rahul.ID] != 6 {
+		t.Fatalf("payroll's attention: %+v", op.Attention)
 	}
 	oc := apitest.JSON[overview](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", hc, nil), 200)
 	if len(oc.Calendar) != 1 || oc.Calendar[0].ID != mohit.ID {
