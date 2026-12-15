@@ -1808,3 +1808,21 @@ Test-first: `planner-logic.test.ts` and `planner.test.tsx` failed first (modules
 | Real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/resource-planner.spec.ts --workers=1` | 4 passed: the PM (`pm@tenant-a` desktop light, `pm@tenant-b` mobile dark) sees Arjun P at "120% · Over-allocated" with the bar labelled in words, ends the POS assignment on the month's first day, and the flag goes; HR sees "Active in the month", no Adjust, and a read-only View drawer |
 | Screenshots | compared with `Resources.dc.html` (header card, KPI strip, allocation card, rows, 520px drawer, stacked rows below 720px) | as the design, with the recorded deviations; the total column was widened so totals line up |
 | Codex | `codex exec -s read-only` | two Medium, fixed test-first; no Critical, High or Low |
+
+### IMP-142: profile change requests API (2026-12-16)
+
+Test-first: `ACUBE_MIGRATE_TO=65 bash db/scripts/test.sh` failed only `90_profile_changes.sql`, with 42883 (`app_update_own_contact` missing). `TestMyContact` failed on the old profile (no contact or field lists), and `TestChangeRequests` and `TestChangeRequestRouting` failed with 404 (handlers not served). Corrections on the way to green, none weakening a check: psql's boolean text `t` in two assertions; `employee.contact_updated` moved from the application names to the reserved database names (the database writes it), with `14_employee_changes.sql`, `16_audit_events.sql` and `90` updated to say so; the catalogue lists and fingerprint for the five new functions; the approver lookup used `app.company_today`, which `acube_app` may not run (403 seen; now the company's date as the employees package reads it); the tenant-B holder in `TestChangeRequests` was being created in tenant A (helper now takes the tenant); `TestIdempotentOperationsComeFromTheContract` counts the new create (42). Codex's Medium was RED first: `TestMyContact` failed with "hrOwned lacks permanentCity".
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 66, incl. `90_profile_changes.sql`, `10_platform_catalog.sql` (fingerprint `387 2b2cdffbce9cce118c15e900c48216f3`), `14_employee_changes.sql`, `16_audit_events.sql`, `84_notifications.sql` |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 66) |
+| Data dictionary | generate, `--check`; `python -m unittest test_data_dictionary` | current (`employee_change_requests` grouped under People, Sensitive); OK |
+| DB scripts | permission codes; audit actions; tenant-filter queries | 55 codes (18 sensitive); 166 application and 64 reserved names match the contract's 191; 50 queries, 58 definer calls |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass; no breaking changes (example IDs `c901`, `c902` registered in `docs/api/EXAMPLES.md`) |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed, after the last change (the Codex fix) |
+| Web types | `npx tsc --noEmit -p .` (apps/web) | clean |
+| Codex | `codex exec -s read-only` | one Medium (HR-owned field list incomplete), fixed test-first; no Critical, High or Low |
+
+Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-143).

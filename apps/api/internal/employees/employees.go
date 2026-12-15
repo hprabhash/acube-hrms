@@ -250,7 +250,7 @@ func (h *Handlers) ListEmployees(ctx context.Context, req api.ListEmployeesReque
 // ---- A record ----
 
 const employeeCols = `e.id, e.employee_code, e.first_name, e.middle_name, e.last_name, e.preferred_name, ` + displayName + `,
-  e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, e.gender, ` + positionCols
+  e.work_email, e.mobile_phone, e.birth_date, e.joining_date, e.exit_date, e.status, e.user_id IS NOT NULL, e.updated_at, e.gender, ` + contactCols + `, ` + positionCols
 
 func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Employee, time.Time, error) {
 	var x api.Employee
@@ -259,8 +259,9 @@ func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Emp
 	var joining, updated time.Time
 	var status string
 	var pr positionRow
-	dest := append([]any{&x.Id, &x.EmployeeCode, &x.FirstName, &x.MiddleName, &x.LastName, &x.PreferredName, &x.DisplayName,
-		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender}, pr.dest()...)
+	var c api.EmployeeContact
+	dest := append(append([]any{&x.Id, &x.EmployeeCode, &x.FirstName, &x.MiddleName, &x.LastName, &x.PreferredName, &x.DisplayName,
+		&work, &x.MobilePhone, &birth, &joining, &exit, &status, &x.HasSignIn, &updated, &x.Gender}, contactDest(&c)...), pr.dest()...)
 	err := tx.QueryRow(ctx, `SELECT `+employeeCols+` FROM employees e`+positionJoin+` WHERE e.id = $1`, id).Scan(dest...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return x, updated, module.NotFound()
@@ -270,6 +271,7 @@ func loadEmployee(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Emp
 	}
 	x.WorkEmail, x.BirthDate, x.ExitDate = email(work), date(birth), date(exit)
 	x.JoiningDate, x.Status, x.Position = openapi_types.Date{Time: joining}, api.EmployeeStatus(status), pr.summary()
+	x.Contact = &c
 	return x, updated, nil
 }
 
@@ -512,7 +514,12 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		genderChanged := !sameGender(gender, cur.Gender)
 		recordChanged := first != cur.FirstName || last != cur.LastName || !joining.Equal(cur.JoiningDate.Time) || !sameText(middle, cur.MiddleName) ||
 			!sameText(preferred, cur.PreferredName) || !sameText(mobile, cur.MobilePhone) || !sameText(work, curWork) || !sameDate(birth, curBirth)
-		if !recordChanged && !genderChanged {
+		// The contact fields (IMP-142), checked before anything is written.
+		contact, err := hrContactFields(ctx, in, cur.Contact)
+		if err != nil {
+			return err
+		}
+		if !recordChanged && !genderChanged && len(contact) == 0 {
 			x, v = cur, curV
 			return nil
 		}
@@ -526,6 +533,14 @@ func (h *Handlers) UpdateEmployee(ctx context.Context, req api.UpdateEmployeeReq
 		// Gender has its own function, called with the version the record has now (IMP-097).
 		if genderChanged {
 			if _, err := tx.Exec(ctx, `SELECT app.app_set_employee_gender($1, $2, $3)`, req.EmployeeId, updated, genderText(gender)); err != nil {
+				return err
+			}
+			if err := tx.QueryRow(ctx, `SELECT updated_at FROM employees WHERE id = $1`, req.EmployeeId).Scan(&updated); err != nil {
+				return err
+			}
+		}
+		if len(contact) > 0 {
+			if _, err := setEmployeeContact(ctx, tx, req.EmployeeId, updated, contact); err != nil {
 				return err
 			}
 		}

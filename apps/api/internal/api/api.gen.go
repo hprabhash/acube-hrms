@@ -18,6 +18,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccountType.
+const (
+	AccountTypeCurrent AccountType = "current"
+	AccountTypeSalary  AccountType = "salary"
+	AccountTypeSavings AccountType = "savings"
+)
+
+// Valid indicates whether the value is a known member of the AccountType enum.
+func (e AccountType) Valid() bool {
+	switch e {
+	case AccountTypeCurrent:
+		return true
+	case AccountTypeSalary:
+		return true
+	case AccountTypeSavings:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActiveStatus.
 const (
 	ActiveStatusActive   ActiveStatus = "active"
@@ -420,6 +441,48 @@ func (e AuditEventActorType) Valid() bool {
 	case AuditEventActorTypeSystem:
 		return true
 	case AuditEventActorTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeStatus.
+const (
+	ChangeStatusApproved  ChangeStatus = "approved"
+	ChangeStatusCancelled ChangeStatus = "cancelled"
+	ChangeStatusPending   ChangeStatus = "pending"
+	ChangeStatusRejected  ChangeStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ChangeStatus enum.
+func (e ChangeStatus) Valid() bool {
+	switch e {
+	case ChangeStatusApproved:
+		return true
+	case ChangeStatusCancelled:
+		return true
+	case ChangeStatusPending:
+		return true
+	case ChangeStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChangeType.
+const (
+	ChangeTypeBankAccount ChangeType = "bank_account"
+	ChangeTypePan         ChangeType = "pan"
+)
+
+// Valid indicates whether the value is a known member of the ChangeType enum.
+func (e ChangeType) Valid() bool {
+	switch e {
+	case ChangeTypeBankAccount:
+		return true
+	case ChangeTypePan:
 		return true
 	default:
 		return false
@@ -1926,6 +1989,96 @@ func (e PreferenceUpdateDataChannel) Valid() bool {
 	}
 }
 
+// Defines values for ProfileField.
+const (
+	ProfileFieldBankAccount              ProfileField = "bankAccount"
+	ProfileFieldBirthDate                ProfileField = "birthDate"
+	ProfileFieldBranch                   ProfileField = "branch"
+	ProfileFieldCurrentAddress           ProfileField = "currentAddress"
+	ProfileFieldCurrentCity              ProfileField = "currentCity"
+	ProfileFieldCurrentPin               ProfileField = "currentPin"
+	ProfileFieldDepartment               ProfileField = "department"
+	ProfileFieldDesignation              ProfileField = "designation"
+	ProfileFieldEmergencyContactName     ProfileField = "emergencyContactName"
+	ProfileFieldEmergencyContactPhone    ProfileField = "emergencyContactPhone"
+	ProfileFieldEmergencyContactRelation ProfileField = "emergencyContactRelation"
+	ProfileFieldEmployeeCode             ProfileField = "employeeCode"
+	ProfileFieldGender                   ProfileField = "gender"
+	ProfileFieldJoiningDate              ProfileField = "joiningDate"
+	ProfileFieldLegalName                ProfileField = "legalName"
+	ProfileFieldMobilePhone              ProfileField = "mobilePhone"
+	ProfileFieldPan                      ProfileField = "pan"
+	ProfileFieldPermanentAddress         ProfileField = "permanentAddress"
+	ProfileFieldPermanentCity            ProfileField = "permanentCity"
+	ProfileFieldPermanentPin             ProfileField = "permanentPin"
+	ProfileFieldPersonalEmail            ProfileField = "personalEmail"
+	ProfileFieldPosition                 ProfileField = "position"
+	ProfileFieldPreferredName            ProfileField = "preferredName"
+	ProfileFieldReportingManager         ProfileField = "reportingManager"
+	ProfileFieldStatus                   ProfileField = "status"
+	ProfileFieldWorkEmail                ProfileField = "workEmail"
+)
+
+// Valid indicates whether the value is a known member of the ProfileField enum.
+func (e ProfileField) Valid() bool {
+	switch e {
+	case ProfileFieldBankAccount:
+		return true
+	case ProfileFieldBirthDate:
+		return true
+	case ProfileFieldBranch:
+		return true
+	case ProfileFieldCurrentAddress:
+		return true
+	case ProfileFieldCurrentCity:
+		return true
+	case ProfileFieldCurrentPin:
+		return true
+	case ProfileFieldDepartment:
+		return true
+	case ProfileFieldDesignation:
+		return true
+	case ProfileFieldEmergencyContactName:
+		return true
+	case ProfileFieldEmergencyContactPhone:
+		return true
+	case ProfileFieldEmergencyContactRelation:
+		return true
+	case ProfileFieldEmployeeCode:
+		return true
+	case ProfileFieldGender:
+		return true
+	case ProfileFieldJoiningDate:
+		return true
+	case ProfileFieldLegalName:
+		return true
+	case ProfileFieldMobilePhone:
+		return true
+	case ProfileFieldPan:
+		return true
+	case ProfileFieldPermanentAddress:
+		return true
+	case ProfileFieldPermanentCity:
+		return true
+	case ProfileFieldPermanentPin:
+		return true
+	case ProfileFieldPersonalEmail:
+		return true
+	case ProfileFieldPosition:
+		return true
+	case ProfileFieldPreferredName:
+		return true
+	case ProfileFieldReportingManager:
+		return true
+	case ProfileFieldStatus:
+		return true
+	case ProfileFieldWorkEmail:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectHoursGrain.
 const (
 	ProjectHoursGrainMonth ProjectHoursGrain = "month"
@@ -3024,6 +3177,9 @@ func (e ListUsersParamsStatus) Valid() bool {
 	}
 }
 
+// AccountType defines model for AccountType.
+type AccountType string
+
 // AccountUser defines model for AccountUser.
 type AccountUser struct {
 	DisplayName string              `json:"displayName"`
@@ -3531,12 +3687,17 @@ type AuditExportRequest struct {
 
 // BankAccount Masked. The full account number is never returned (HR-009, SEC-004).
 type BankAccount struct {
-	AccountHolderName  string             `json:"accountHolderName"`
-	AccountNumberLast4 string             `json:"accountNumberLast4"`
-	Id                 openapi_types.UUID `json:"id"`
-	Ifsc               string             `json:"ifsc"`
-	IsPrimary          bool               `json:"isPrimary"`
-	VerifiedAt         *time.Time         `json:"verifiedAt"`
+	AccountHolderName  string       `json:"accountHolderName"`
+	AccountNumberLast4 string       `json:"accountNumberLast4"`
+	AccountType        *AccountType `json:"accountType"`
+
+	// BankName Null for accounts added before IMP-142.
+	BankName   *string            `json:"bankName"`
+	BranchName *string            `json:"branchName"`
+	Id         openapi_types.UUID `json:"id"`
+	Ifsc       string             `json:"ifsc"`
+	IsPrimary  bool               `json:"isPrimary"`
+	VerifiedAt *time.Time         `json:"verifiedAt"`
 }
 
 // BankAccountCreate defines model for BankAccountCreate.
@@ -3580,6 +3741,30 @@ type BankAdvice struct {
 
 	// Total Indian rupees as a decimal string, like "40000.00".
 	Total Rupees `json:"total"`
+}
+
+// BankChange The proposed account, masked.
+type BankChange struct {
+	AccountHolderName  string      `json:"accountHolderName"`
+	AccountNumberLast4 string      `json:"accountNumberLast4"`
+	AccountType        AccountType `json:"accountType"`
+	BankName           string      `json:"bankName"`
+	BranchName         *string     `json:"branchName"`
+	Ifsc               string      `json:"ifsc"`
+	MakePrimary        bool        `json:"makePrimary"`
+}
+
+// BankChangeInput defines model for BankChangeInput.
+type BankChangeInput struct {
+	AccountHolderName string `json:"accountHolderName"`
+
+	// AccountNumber Digits only. Sealed at once; only the last 4 digits are kept in clear.
+	AccountNumber *string     `json:"accountNumber,omitempty"`
+	AccountType   AccountType `json:"accountType"`
+	BankName      string      `json:"bankName"`
+	BranchName    *string     `json:"branchName,omitempty"`
+	Ifsc          string      `json:"ifsc"`
+	MakePrimary   *bool       `json:"makePrimary,omitempty"`
 }
 
 // BankPayment defines model for BankPayment.
@@ -3634,6 +3819,61 @@ type ChangePasswordRequest struct {
 	CurrentPassword *string `json:"currentPassword,omitempty"`
 	NewPassword     *string `json:"newPassword,omitempty"`
 }
+
+// ChangeRequest defines model for ChangeRequest.
+type ChangeRequest struct {
+	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
+	BankAccount       *BankChange         `json:"bankAccount"`
+	ChangeType        ChangeType          `json:"changeType"`
+
+	// Current What is on file now, masked (the approver's "old" side).
+	Current        *CurrentDetails `json:"current,omitempty"`
+	DecidedAt      *time.Time      `json:"decidedAt"`
+	DecidedBy      *UserRef        `json:"decidedBy"`
+	DecisionReason *string         `json:"decisionReason"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef          `json:"employee"`
+	Id       openapi_types.UUID `json:"id"`
+	Note     *string            `json:"note"`
+
+	// PanMasked The proposed PAN behind five bullets and its last five characters.
+	PanMasked       *string             `json:"panMasked"`
+	ProofDocumentId *openapi_types.UUID `json:"proofDocumentId"`
+	RequestedAt     time.Time           `json:"requestedAt"`
+	Status          ChangeStatus        `json:"status"`
+}
+
+// ChangeRequestCreate A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise).
+type ChangeRequestCreate struct {
+	BankAccount     *BankChangeInput    `json:"bankAccount,omitempty"`
+	ChangeType      ChangeType          `json:"changeType"`
+	Note            *string             `json:"note,omitempty"`
+	Pan             *string             `json:"pan,omitempty"`
+	ProofDocumentId *openapi_types.UUID `json:"proofDocumentId,omitempty"`
+}
+
+// ChangeRequestList defines model for ChangeRequestList.
+type ChangeRequestList struct {
+	Data []ChangeRequest `json:"data"`
+}
+
+// ChangeRevealRequest defines model for ChangeRevealRequest.
+type ChangeRevealRequest struct {
+	Reason string `json:"reason"`
+}
+
+// ChangeRevealed defines model for ChangeRevealed.
+type ChangeRevealed struct {
+	// Value The full proposed account number or PAN.
+	Value string `json:"value"`
+}
+
+// ChangeStatus defines model for ChangeStatus.
+type ChangeStatus string
+
+// ChangeType defines model for ChangeType.
+type ChangeType string
 
 // Claim defines model for Claim.
 type Claim struct {
@@ -3904,6 +4144,17 @@ type CorrectionPage struct {
 // CorrectionStatus defines model for CorrectionStatus.
 type CorrectionStatus string
 
+// CurrentDetails What is on file now, masked (the approver's "old" side).
+type CurrentDetails struct {
+	PanMasked      *string `json:"panMasked"`
+	PrimaryAccount *struct {
+		AccountHolderName  string  `json:"accountHolderName"`
+		AccountNumberLast4 string  `json:"accountNumberLast4"`
+		BankName           *string `json:"bankName"`
+		Ifsc               string  `json:"ifsc"`
+	} `json:"primaryAccount"`
+}
+
 // DayCorrection defines model for DayCorrection.
 type DayCorrection string
 
@@ -4078,8 +4329,11 @@ type EmailPreference struct {
 
 // Employee Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view).
 type Employee struct {
-	BirthDate   *openapi_types.Date `json:"birthDate"`
-	DisplayName string              `json:"displayName"`
+	BirthDate *openapi_types.Date `json:"birthDate"`
+
+	// Contact The employee's contact details (IMP-142). Personal data.
+	Contact     *EmployeeContact `json:"contact,omitempty"`
+	DisplayName string           `json:"displayName"`
 
 	// EmployeeCode Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key.
 	EmployeeCode EmployeeCode        `json:"employeeCode"`
@@ -4104,6 +4358,21 @@ type Employee struct {
 
 // EmployeeCode Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key.
 type EmployeeCode = string
+
+// EmployeeContact The employee's contact details (IMP-142). Personal data.
+type EmployeeContact struct {
+	CurrentAddress           *string `json:"currentAddress"`
+	CurrentCity              *string `json:"currentCity"`
+	CurrentPin               *string `json:"currentPin"`
+	EmergencyContactName     *string `json:"emergencyContactName"`
+	EmergencyContactPhone    *string `json:"emergencyContactPhone"`
+	EmergencyContactRelation *string `json:"emergencyContactRelation"`
+	MobilePhone              *string `json:"mobilePhone"`
+	PermanentAddress         *string `json:"permanentAddress"`
+	PermanentCity            *string `json:"permanentCity"`
+	PermanentPin             *string `json:"permanentPin"`
+	PersonalEmail            *string `json:"personalEmail"`
+}
 
 // EmployeeCreate The employee ID is generated by the server in the organization's prefix (`ATS-000001`); it cannot be supplied.
 type EmployeeCreate struct {
@@ -4202,15 +4471,25 @@ type EmployeePanWrite struct {
 
 // EmployeePatch defines model for EmployeePatch.
 type EmployeePatch struct {
-	BirthDate     *openapi_types.Date  `json:"birthDate"`
-	FirstName     *string              `json:"firstName,omitempty"`
-	Gender        *Gender              `json:"gender"`
-	JoiningDate   *openapi_types.Date  `json:"joiningDate,omitempty"`
-	LastName      *string              `json:"lastName,omitempty"`
-	MiddleName    *string              `json:"middleName"`
-	MobilePhone   *string              `json:"mobilePhone"`
-	PreferredName *string              `json:"preferredName"`
-	WorkEmail     *openapi_types.Email `json:"workEmail"`
+	BirthDate                *openapi_types.Date  `json:"birthDate"`
+	CurrentAddress           *string              `json:"currentAddress"`
+	CurrentCity              *string              `json:"currentCity"`
+	CurrentPin               *string              `json:"currentPin"`
+	EmergencyContactName     *string              `json:"emergencyContactName"`
+	EmergencyContactPhone    *string              `json:"emergencyContactPhone"`
+	EmergencyContactRelation *string              `json:"emergencyContactRelation"`
+	FirstName                *string              `json:"firstName,omitempty"`
+	Gender                   *Gender              `json:"gender"`
+	JoiningDate              *openapi_types.Date  `json:"joiningDate,omitempty"`
+	LastName                 *string              `json:"lastName,omitempty"`
+	MiddleName               *string              `json:"middleName"`
+	MobilePhone              *string              `json:"mobilePhone"`
+	PermanentAddress         *string              `json:"permanentAddress"`
+	PermanentCity            *string              `json:"permanentCity"`
+	PermanentPin             *string              `json:"permanentPin"`
+	PersonalEmail            *openapi_types.Email `json:"personalEmail"`
+	PreferredName            *string              `json:"preferredName"`
+	WorkEmail                *openapi_types.Email `json:"workEmail"`
 }
 
 // EmployeePtExemption The professional-tax exemption class recorded for the employee (IMP-099), or null. A class exempts only where the state's law lists it: armed forces (Maharashtra), a benchmark disability of 40% or more (Maharashtra, Telangana), a parent or guardian of a child with one (Maharashtra). Age 65 or over is read from the date of birth, not recorded here. Sensitive: it may reveal a disability.
@@ -5237,6 +5516,19 @@ type MyAssetList struct {
 	Data []MyAsset `json:"data"`
 }
 
+// MyContactPatch The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left out stays as it was. Any other property, an Aadhaar number included, is refused (422).
+type MyContactPatch struct {
+	CurrentAddress           *string              `json:"currentAddress"`
+	CurrentCity              *string              `json:"currentCity"`
+	CurrentPin               *string              `json:"currentPin"`
+	EmergencyContactName     *string              `json:"emergencyContactName"`
+	EmergencyContactPhone    *string              `json:"emergencyContactPhone"`
+	EmergencyContactRelation *string              `json:"emergencyContactRelation"`
+	MobilePhone              *string              `json:"mobilePhone"`
+	PersonalEmail            *openapi_types.Email `json:"personalEmail"`
+	PreferredName            *string              `json:"preferredName"`
+}
+
 // MyExit defines model for MyExit.
 type MyExit struct {
 	// Exit The caller's open exit, or their latest withdrawn one; null if none.
@@ -5329,10 +5621,14 @@ type MyOnboarding struct {
 	Stage OnboardingStage `json:"stage"`
 }
 
-// MyProfile defines model for MyProfile.
+// MyProfile The caller's account and employee record (PORT-002) with their contact details (IMP-142). The server says which fields the caller edits at once (editable), which only HR changes (hrOwned, "Ask HR to change") and which go through a change request (changeRequest); the screens never decide ownership themselves. Empty lists without an employee record.
 type MyProfile struct {
-	Employee *EmployeeSummary `json:"employee"`
-	User     AccountUser      `json:"user"`
+	ChangeRequest []ProfileField   `json:"changeRequest"`
+	Contact       *EmployeeContact `json:"contact"`
+	Editable      []ProfileField   `json:"editable"`
+	Employee      *EmployeeSummary `json:"employee"`
+	HrOwned       []ProfileField   `json:"hrOwned"`
+	User          AccountUser      `json:"user"`
 }
 
 // MyReimbursements defines model for MyReimbursements.
@@ -6941,6 +7237,9 @@ type Problem struct {
 	// Type Stable URI naming the problem type, documented in docs/api/ERRORS.md.
 	Type string `json:"type"`
 }
+
+// ProfileField A profile field, by the name the screens use.
+type ProfileField string
 
 // Project defines model for Project.
 type Project struct {
@@ -9028,6 +9327,11 @@ type UpdateBranchParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// ListChangeRequestsParams defines parameters for ListChangeRequests.
+type ListChangeRequestsParams struct {
+	Status *ChangeStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // ListClientsParams defines parameters for ListClients.
 type ListClientsParams struct {
 	Status *ActiveStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -9338,6 +9642,12 @@ type PunchMyAttendanceParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// CreateMyChangeRequestParams defines parameters for CreateMyChangeRequest.
+type CreateMyChangeRequestParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // AttachMyDocumentParams defines parameters for AttachMyDocument.
 type AttachMyDocumentParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
@@ -9419,6 +9729,12 @@ type ListMyNotificationsParams struct {
 // MarkAllMyNotificationsReadParams defines parameters for MarkAllMyNotificationsRead.
 type MarkAllMyNotificationsReadParams struct {
 	Category *NotificationCategory `form:"category,omitempty" json:"category,omitempty"`
+}
+
+// UpdateMyContactParams defines parameters for UpdateMyContact.
+type UpdateMyContactParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
 }
 
 // SubmitMyReimbursementParams defines parameters for SubmitMyReimbursement.
@@ -9879,6 +10195,9 @@ type CreateBranchJSONRequestBody = BranchCreate
 // UpdateBranchJSONRequestBody defines body for UpdateBranch for application/json ContentType.
 type UpdateBranchJSONRequestBody = BranchPatch
 
+// RevealChangeRequestJSONRequestBody defines body for RevealChangeRequest for application/json ContentType.
+type RevealChangeRequestJSONRequestBody = ChangeRevealRequest
+
 // CreateClientJSONRequestBody defines body for CreateClient for application/json ContentType.
 type CreateClientJSONRequestBody = ClientCreate
 
@@ -9999,6 +10318,9 @@ type RequestAttendanceCorrectionJSONRequestBody = CorrectionCreate
 // PunchMyAttendanceJSONRequestBody defines body for PunchMyAttendance for application/json ContentType.
 type PunchMyAttendanceJSONRequestBody = PunchCreate
 
+// CreateMyChangeRequestJSONRequestBody defines body for CreateMyChangeRequest for application/json ContentType.
+type CreateMyChangeRequestJSONRequestBody = ChangeRequestCreate
+
 // AttachMyDocumentJSONRequestBody defines body for AttachMyDocument for application/json ContentType.
 type AttachMyDocumentJSONRequestBody = EmployeeDocumentCreate
 
@@ -10019,6 +10341,9 @@ type ChangeMyOnboardingItemJSONRequestBody = OnboardingItemChange
 
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = ChangePasswordRequest
+
+// UpdateMyContactJSONRequestBody defines body for UpdateMyContact for application/json ContentType.
+type UpdateMyContactJSONRequestBody = MyContactPatch
 
 // SubmitMyReimbursementJSONRequestBody defines body for SubmitMyReimbursement for application/json ContentType.
 type SubmitMyReimbursementJSONRequestBody = ClaimInput
@@ -10381,6 +10706,15 @@ type ServerInterface interface {
 	// UpdateBranch Change a branch
 	// (PATCH /branches/{branchId})
 	UpdateBranch(w http.ResponseWriter, r *http.Request, branchId openapi_types.UUID, params UpdateBranchParams)
+	// ListChangeRequests Change requests
+	// (GET /change-requests)
+	ListChangeRequests(w http.ResponseWriter, r *http.Request, params ListChangeRequestsParams)
+	// GetChangeRequest A change request
+	// (GET /change-requests/{changeRequestId})
+	GetChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID)
+	// RevealChangeRequest Reveal a requested number
+	// (POST /change-requests/{changeRequestId}/reveal)
+	RevealChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID)
 	// ListClients Clients
 	// (GET /clients)
 	ListClients(w http.ResponseWriter, r *http.Request, params ListClientsParams)
@@ -10660,6 +10994,15 @@ type ServerInterface interface {
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(w http.ResponseWriter, r *http.Request)
+	// ListMyChangeRequests My change requests
+	// (GET /me/change-requests)
+	ListMyChangeRequests(w http.ResponseWriter, r *http.Request)
+	// CreateMyChangeRequest Ask for a bank account or PAN change
+	// (POST /me/change-requests)
+	CreateMyChangeRequest(w http.ResponseWriter, r *http.Request, params CreateMyChangeRequestParams)
+	// CancelMyChangeRequest Cancel my change request
+	// (POST /me/change-requests/{changeRequestId}/cancel)
+	CancelMyChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID)
 	// ListMyDocuments My documents
 	// (GET /me/documents)
 	ListMyDocuments(w http.ResponseWriter, r *http.Request)
@@ -10750,6 +11093,9 @@ type ServerInterface interface {
 	// GetMyProfile My profile
 	// (GET /me/profile)
 	GetMyProfile(w http.ResponseWriter, r *http.Request)
+	// UpdateMyContact Edit my contact details
+	// (PATCH /me/profile/contact)
+	UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams)
 	// GetMyReimbursements My reimbursement claims
 	// (GET /me/reimbursements)
 	GetMyReimbursements(w http.ResponseWriter, r *http.Request)
@@ -11412,6 +11758,24 @@ func (_ Unimplemented) UpdateBranch(w http.ResponseWriter, r *http.Request, bran
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListChangeRequests Change requests
+// (GET /change-requests)
+func (_ Unimplemented) ListChangeRequests(w http.ResponseWriter, r *http.Request, params ListChangeRequestsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetChangeRequest A change request
+// (GET /change-requests/{changeRequestId})
+func (_ Unimplemented) GetChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RevealChangeRequest Reveal a requested number
+// (POST /change-requests/{changeRequestId}/reveal)
+func (_ Unimplemented) RevealChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListClients Clients
 // (GET /clients)
 func (_ Unimplemented) ListClients(w http.ResponseWriter, r *http.Request, params ListClientsParams) {
@@ -11970,6 +12334,24 @@ func (_ Unimplemented) ListMyBankAccounts(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyChangeRequests My change requests
+// (GET /me/change-requests)
+func (_ Unimplemented) ListMyChangeRequests(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateMyChangeRequest Ask for a bank account or PAN change
+// (POST /me/change-requests)
+func (_ Unimplemented) CreateMyChangeRequest(w http.ResponseWriter, r *http.Request, params CreateMyChangeRequestParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyChangeRequest Cancel my change request
+// (POST /me/change-requests/{changeRequestId}/cancel)
+func (_ Unimplemented) CancelMyChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListMyDocuments My documents
 // (GET /me/documents)
 func (_ Unimplemented) ListMyDocuments(w http.ResponseWriter, r *http.Request) {
@@ -12147,6 +12529,12 @@ func (_ Unimplemented) GetMyPayslipPdf(w http.ResponseWriter, r *http.Request, l
 // GetMyProfile My profile
 // (GET /me/profile)
 func (_ Unimplemented) GetMyProfile(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateMyContact Edit my contact details
+// (PATCH /me/profile/contact)
+func (_ Unimplemented) UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14307,6 +14695,91 @@ func (siw *ServerInterfaceWrapper) UpdateBranch(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateBranch(w, r, branchId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListChangeRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListChangeRequests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListChangeRequestsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListChangeRequests(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) GetChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "changeRequestId" -------------
+	var changeRequestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeRequestId", chi.URLParam(r, "changeRequestId"), &changeRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeRequestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChangeRequest(w, r, changeRequestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RevealChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) RevealChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "changeRequestId" -------------
+	var changeRequestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeRequestId", chi.URLParam(r, "changeRequestId"), &changeRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeRequestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevealChangeRequest(w, r, changeRequestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17654,6 +18127,87 @@ func (siw *ServerInterfaceWrapper) ListMyBankAccounts(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyChangeRequests operation middleware
+func (siw *ServerInterfaceWrapper) ListMyChangeRequests(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyChangeRequests(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateMyChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) CreateMyChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateMyChangeRequestParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateMyChangeRequest(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyChangeRequest operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyChangeRequest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "changeRequestId" -------------
+	var changeRequestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeRequestId", chi.URLParam(r, "changeRequestId"), &changeRequestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeRequestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyChangeRequest(w, r, changeRequestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyDocuments operation middleware
 func (siw *ServerInterfaceWrapper) ListMyDocuments(w http.ResponseWriter, r *http.Request) {
 
@@ -18540,6 +19094,51 @@ func (siw *ServerInterfaceWrapper) GetMyProfile(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMyProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateMyContact operation middleware
+func (siw *ServerInterfaceWrapper) UpdateMyContact(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateMyContactParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateMyContact(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24395,6 +24994,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/resource-planner/settings", wrapper.UpdatePlannerSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/me/profile/contact", wrapper.UpdateMyContact)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/change-requests", wrapper.ListMyChangeRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/change-requests", wrapper.CreateMyChangeRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/change-requests/{changeRequestId}/cancel", wrapper.CancelMyChangeRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/change-requests", wrapper.ListChangeRequests)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/change-requests/{changeRequestId}", wrapper.GetChangeRequest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/change-requests/{changeRequestId}/reveal", wrapper.RevealChangeRequest)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/projects/{projectId}/billing/rates", wrapper.ListProjectRatesOn)
@@ -30582,6 +31202,608 @@ type UpdateBranchdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateBranchdefaultApplicationProblemPlusJSONResponse) VisitUpdateBranchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangeRequestsRequestObject struct {
+	Params ListChangeRequestsParams
+}
+
+type ListChangeRequestsResponseObject interface {
+	VisitListChangeRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListChangeRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListChangeRequests200JSONResponse struct {
+	Body    ChangeRequestList
+	Headers ListChangeRequests200ResponseHeaders
+}
+
+func (response ListChangeRequests200JSONResponse) VisitListChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangeRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListChangeRequests401ApplicationProblemPlusJSONResponse) VisitListChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangeRequests403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListChangeRequests403ApplicationProblemPlusJSONResponse) VisitListChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangeRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListChangeRequests429ApplicationProblemPlusJSONResponse) VisitListChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListChangeRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListChangeRequestsdefaultApplicationProblemPlusJSONResponse) VisitListChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequestRequestObject struct {
+	ChangeRequestId openapi_types.UUID `json:"changeRequestId"`
+}
+
+type GetChangeRequestResponseObject interface {
+	VisitGetChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type GetChangeRequest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetChangeRequest200JSONResponse struct {
+	Body    ChangeRequest
+	Headers GetChangeRequest200ResponseHeaders
+}
+
+func (response GetChangeRequest200JSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetChangeRequest401ApplicationProblemPlusJSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetChangeRequest403ApplicationProblemPlusJSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetChangeRequest404ApplicationProblemPlusJSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetChangeRequest429ApplicationProblemPlusJSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChangeRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetChangeRequestdefaultApplicationProblemPlusJSONResponse) VisitGetChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequestRequestObject struct {
+	ChangeRequestId openapi_types.UUID `json:"changeRequestId"`
+	Body            *RevealChangeRequestJSONRequestBody
+}
+
+type RevealChangeRequestResponseObject interface {
+	VisitRevealChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type RevealChangeRequest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RevealChangeRequest200JSONResponse struct {
+	Body    ChangeRevealed
+	Headers RevealChangeRequest200ResponseHeaders
+}
+
+func (response RevealChangeRequest200JSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RevealChangeRequest401ApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RevealChangeRequest403ApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RevealChangeRequest404ApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RevealChangeRequest409ApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RevealChangeRequest422ApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RevealChangeRequest429ApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RevealChangeRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RevealChangeRequestdefaultApplicationProblemPlusJSONResponse) VisitRevealChangeRequestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -51032,6 +52254,577 @@ func (response ListMyBankAccountsdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListMyChangeRequestsRequestObject struct {
+}
+
+type ListMyChangeRequestsResponseObject interface {
+	VisitListMyChangeRequestsResponse(w http.ResponseWriter) error
+}
+
+type ListMyChangeRequests200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyChangeRequests200JSONResponse struct {
+	Body    ChangeRequestList
+	Headers ListMyChangeRequests200ResponseHeaders
+}
+
+func (response ListMyChangeRequests200JSONResponse) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyChangeRequests401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyChangeRequests401ApplicationProblemPlusJSONResponse) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyChangeRequests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyChangeRequests429ApplicationProblemPlusJSONResponse) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyChangeRequestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyChangeRequestsdefaultApplicationProblemPlusJSONResponse) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequestRequestObject struct {
+	Params CreateMyChangeRequestParams
+	Body   *CreateMyChangeRequestJSONRequestBody
+}
+
+type CreateMyChangeRequestResponseObject interface {
+	VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type CreateMyChangeRequest201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type CreateMyChangeRequest201JSONResponse struct {
+	Body    ChangeRequest
+	Headers CreateMyChangeRequest201ResponseHeaders
+}
+
+func (response CreateMyChangeRequest201JSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateMyChangeRequest401ApplicationProblemPlusJSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateMyChangeRequest404ApplicationProblemPlusJSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateMyChangeRequest409ApplicationProblemPlusJSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequest422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response CreateMyChangeRequest422ApplicationProblemPlusJSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateMyChangeRequest429ApplicationProblemPlusJSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateMyChangeRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CreateMyChangeRequestdefaultApplicationProblemPlusJSONResponse) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyChangeRequestRequestObject struct {
+	ChangeRequestId openapi_types.UUID `json:"changeRequestId"`
+}
+
+type CancelMyChangeRequestResponseObject interface {
+	VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error
+}
+
+type CancelMyChangeRequest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyChangeRequest200JSONResponse struct {
+	Body    ChangeRequest
+	Headers CancelMyChangeRequest200ResponseHeaders
+}
+
+func (response CancelMyChangeRequest200JSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyChangeRequest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyChangeRequest401ApplicationProblemPlusJSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyChangeRequest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyChangeRequest404ApplicationProblemPlusJSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyChangeRequest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyChangeRequest409ApplicationProblemPlusJSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyChangeRequest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyChangeRequest429ApplicationProblemPlusJSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyChangeRequestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyChangeRequestdefaultApplicationProblemPlusJSONResponse) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyDocumentsRequestObject struct {
 }
 
@@ -56255,6 +58048,7 @@ type GetMyProfileResponseObject interface {
 }
 
 type GetMyProfile200ResponseHeaders struct {
+	ETag       *string
 	XRequestId *string
 }
 
@@ -56270,6 +58064,15 @@ func (response GetMyProfile200JSONResponse) VisitGetMyProfileResponse(w http.Res
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
 	if response.Headers.XRequestId != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -56368,6 +58171,259 @@ type GetMyProfiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetMyProfiledefaultApplicationProblemPlusJSONResponse) VisitGetMyProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContactRequestObject struct {
+	Params UpdateMyContactParams
+	Body   *UpdateMyContactJSONRequestBody
+}
+
+type UpdateMyContactResponseObject interface {
+	VisitUpdateMyContactResponse(w http.ResponseWriter) error
+}
+
+type UpdateMyContact200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateMyContact200JSONResponse struct {
+	Body    MyProfile
+	Headers UpdateMyContact200ResponseHeaders
+}
+
+func (response UpdateMyContact200JSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContact401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyContact401ApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContact404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyContact404ApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContact412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyContact412ApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContact422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyContact422ApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContact428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyContact428ApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContact429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateMyContact429ApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateMyContactdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateMyContactdefaultApplicationProblemPlusJSONResponse) VisitUpdateMyContactResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -87998,6 +90054,15 @@ type StrictServerInterface interface {
 	// UpdateBranch Change a branch
 	// (PATCH /branches/{branchId})
 	UpdateBranch(ctx context.Context, request UpdateBranchRequestObject) (UpdateBranchResponseObject, error)
+	// ListChangeRequests Change requests
+	// (GET /change-requests)
+	ListChangeRequests(ctx context.Context, request ListChangeRequestsRequestObject) (ListChangeRequestsResponseObject, error)
+	// GetChangeRequest A change request
+	// (GET /change-requests/{changeRequestId})
+	GetChangeRequest(ctx context.Context, request GetChangeRequestRequestObject) (GetChangeRequestResponseObject, error)
+	// RevealChangeRequest Reveal a requested number
+	// (POST /change-requests/{changeRequestId}/reveal)
+	RevealChangeRequest(ctx context.Context, request RevealChangeRequestRequestObject) (RevealChangeRequestResponseObject, error)
 	// ListClients Clients
 	// (GET /clients)
 	ListClients(ctx context.Context, request ListClientsRequestObject) (ListClientsResponseObject, error)
@@ -88277,6 +90342,15 @@ type StrictServerInterface interface {
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(ctx context.Context, request ListMyBankAccountsRequestObject) (ListMyBankAccountsResponseObject, error)
+	// ListMyChangeRequests My change requests
+	// (GET /me/change-requests)
+	ListMyChangeRequests(ctx context.Context, request ListMyChangeRequestsRequestObject) (ListMyChangeRequestsResponseObject, error)
+	// CreateMyChangeRequest Ask for a bank account or PAN change
+	// (POST /me/change-requests)
+	CreateMyChangeRequest(ctx context.Context, request CreateMyChangeRequestRequestObject) (CreateMyChangeRequestResponseObject, error)
+	// CancelMyChangeRequest Cancel my change request
+	// (POST /me/change-requests/{changeRequestId}/cancel)
+	CancelMyChangeRequest(ctx context.Context, request CancelMyChangeRequestRequestObject) (CancelMyChangeRequestResponseObject, error)
 	// ListMyDocuments My documents
 	// (GET /me/documents)
 	ListMyDocuments(ctx context.Context, request ListMyDocumentsRequestObject) (ListMyDocumentsResponseObject, error)
@@ -88367,6 +90441,9 @@ type StrictServerInterface interface {
 	// GetMyProfile My profile
 	// (GET /me/profile)
 	GetMyProfile(ctx context.Context, request GetMyProfileRequestObject) (GetMyProfileResponseObject, error)
+	// UpdateMyContact Edit my contact details
+	// (PATCH /me/profile/contact)
+	UpdateMyContact(ctx context.Context, request UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error)
 	// GetMyReimbursements My reimbursement claims
 	// (GET /me/reimbursements)
 	GetMyReimbursements(ctx context.Context, request GetMyReimbursementsRequestObject) (GetMyReimbursementsResponseObject, error)
@@ -89790,6 +91867,91 @@ func (sh *strictHandler) UpdateBranch(w http.ResponseWriter, r *http.Request, br
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateBranchResponseObject); ok {
 		if err := validResponse.VisitUpdateBranchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListChangeRequests operation middleware
+func (sh *strictHandler) ListChangeRequests(w http.ResponseWriter, r *http.Request, params ListChangeRequestsParams) {
+	var request ListChangeRequestsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListChangeRequests(ctx, request.(ListChangeRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListChangeRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListChangeRequestsResponseObject); ok {
+		if err := validResponse.VisitListChangeRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetChangeRequest operation middleware
+func (sh *strictHandler) GetChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	var request GetChangeRequestRequestObject
+
+	request.ChangeRequestId = changeRequestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetChangeRequest(ctx, request.(GetChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetChangeRequestResponseObject); ok {
+		if err := validResponse.VisitGetChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RevealChangeRequest operation middleware
+func (sh *strictHandler) RevealChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	var request RevealChangeRequestRequestObject
+
+	request.ChangeRequestId = changeRequestId
+
+	var body RevealChangeRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RevealChangeRequest(ctx, request.(RevealChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RevealChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RevealChangeRequestResponseObject); ok {
+		if err := validResponse.VisitRevealChangeRequestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -92494,6 +94656,89 @@ func (sh *strictHandler) ListMyBankAccounts(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListMyChangeRequests operation middleware
+func (sh *strictHandler) ListMyChangeRequests(w http.ResponseWriter, r *http.Request) {
+	var request ListMyChangeRequestsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyChangeRequests(ctx, request.(ListMyChangeRequestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyChangeRequests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyChangeRequestsResponseObject); ok {
+		if err := validResponse.VisitListMyChangeRequestsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateMyChangeRequest operation middleware
+func (sh *strictHandler) CreateMyChangeRequest(w http.ResponseWriter, r *http.Request, params CreateMyChangeRequestParams) {
+	var request CreateMyChangeRequestRequestObject
+
+	request.Params = params
+
+	var body CreateMyChangeRequestJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateMyChangeRequest(ctx, request.(CreateMyChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateMyChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateMyChangeRequestResponseObject); ok {
+		if err := validResponse.VisitCreateMyChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyChangeRequest operation middleware
+func (sh *strictHandler) CancelMyChangeRequest(w http.ResponseWriter, r *http.Request, changeRequestId openapi_types.UUID) {
+	var request CancelMyChangeRequestRequestObject
+
+	request.ChangeRequestId = changeRequestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyChangeRequest(ctx, request.(CancelMyChangeRequestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyChangeRequest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyChangeRequestResponseObject); ok {
+		if err := validResponse.VisitCancelMyChangeRequestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMyDocuments operation middleware
 func (sh *strictHandler) ListMyDocuments(w http.ResponseWriter, r *http.Request) {
 	var request ListMyDocumentsRequestObject
@@ -93292,6 +95537,39 @@ func (sh *strictHandler) GetMyProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetMyProfileResponseObject); ok {
 		if err := validResponse.VisitGetMyProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateMyContact operation middleware
+func (sh *strictHandler) UpdateMyContact(w http.ResponseWriter, r *http.Request, params UpdateMyContactParams) {
+	var request UpdateMyContactRequestObject
+
+	request.Params = params
+
+	var body UpdateMyContactJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateMyContact(ctx, request.(UpdateMyContactRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateMyContact")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateMyContactResponseObject); ok {
+		if err := validResponse.VisitUpdateMyContactResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

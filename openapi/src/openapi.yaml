@@ -527,6 +527,18 @@ paths:
     $ref: paths/projects.yaml#/resource-planner
   /resource-planner/settings:
     $ref: paths/projects.yaml#/resource-planner-settings
+  /me/profile/contact:
+    $ref: paths/profile-changes.yaml#/me-profile-contact
+  /me/change-requests:
+    $ref: paths/profile-changes.yaml#/me-change-requests
+  /me/change-requests/{changeRequestId}/cancel:
+    $ref: paths/profile-changes.yaml#/me-change-request-cancel
+  /change-requests:
+    $ref: paths/profile-changes.yaml#/change-requests
+  /change-requests/{changeRequestId}:
+    $ref: paths/profile-changes.yaml#/change-request
+  /change-requests/{changeRequestId}/reveal:
+    $ref: paths/profile-changes.yaml#/change-request-reveal
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:

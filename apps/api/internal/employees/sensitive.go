@@ -50,15 +50,15 @@ func (h *Handlers) ListEmployeeBankAccounts(ctx context.Context, req api.ListEmp
 		if err := covered(ctx, tx, bankView, req.EmployeeId); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT id, account_holder_name, account_number_last4, ifsc, is_primary, verified_at
+		rows, err := tx.Query(ctx, `SELECT id, account_holder_name, account_number_last4, ifsc, is_primary, verified_at, bank_name, branch_name, account_type
 			FROM employee_bank_accounts WHERE employee_id = $1 ORDER BY is_primary DESC, created_at, id`, req.EmployeeId)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
-			var a api.BankAccount
-			if err := rows.Scan(&a.Id, &a.AccountHolderName, &a.AccountNumberLast4, &a.Ifsc, &a.IsPrimary, &a.VerifiedAt); err != nil {
+			a, err := scanBank(rows)
+			if err != nil {
 				return err
 			}
 			out = append(out, a)

@@ -70,7 +70,10 @@ me-profile:
     operationId: getMyProfile
     tags: [My account]
     summary: My profile
-    description: The caller's account and employee directory record (PORT-002). Self-service edits wait for BR-APR-001 (HR-008).
+    description: >-
+      The caller's account and employee directory record (PORT-002) with their contact details and
+      which fields they edit, which HR owns and which need a change request (HR-008, IMP-142). The
+      ETag is the employee record's version, for updateMyContact's If-Match.
     x-acube-authorization: *own
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
@@ -79,7 +82,7 @@ me-profile:
       <<: *self
       "200":
         description: Profile.
-        headers: *requestId
+        headers: *withEtag
         content:
           application/json:
             schema:
@@ -112,6 +115,21 @@ me-profile:
                   designation:
                     { id: 00000000-0000-7000-8000-0000000000a4, name: Engineer }
                   reportingManager: null
+              contact:
+                mobilePhone: null
+                personalEmail: asha.home@tenant-a.example
+                currentAddress: null
+                currentCity: Chennai
+                currentPin: "600042"
+                permanentAddress: null
+                permanentCity: null
+                permanentPin: null
+                emergencyContactName: null
+                emergencyContactRelation: null
+                emergencyContactPhone: null
+              editable: [preferredName, mobilePhone, personalEmail, currentAddress, currentCity, currentPin, emergencyContactName, emergencyContactRelation, emergencyContactPhone]
+              hrOwned: [legalName, birthDate, gender, joiningDate, employeeCode, workEmail, position, department, designation, branch, reportingManager, status, permanentAddress, permanentCity, permanentPin]
+              changeRequest: [bankAccount, pan]
 
 me-password:
   put:
@@ -351,7 +369,7 @@ me-bank-accounts:
     operationId: listMyBankAccounts
     tags: [My account]
     summary: My bank accounts (masked)
-    description: The caller's bank accounts, masked. Changes go through a change request, which waits for BR-APR-001.
+    description: The caller's bank accounts, masked. A new account goes through a change request (createMyChangeRequest, IMP-142).
     x-acube-authorization: *own
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: sensitive

@@ -2,8 +2,9 @@
 // (APR-001, APR-002, APR-006). Requests carry one step each for now (IMP-066 DEFAULT): the
 // module that files a request names its approver. A decision settles the subject through
 // that module: leave requests (leave.request), attendance corrections (attendance.correction),
-// timesheet weeks, reimbursement claims and resignations (exit.resignation, IMP-124: approved
-// only, with an optional proposed last working day).
+// timesheet weeks, reimbursement claims, resignations (exit.resignation, IMP-124: approved
+// only, with an optional proposed last working day) and bank account and PAN change requests
+// (employee.bank_change, employee.pan_change; IMP-142: approval applies the change).
 package approvals
 
 import (
@@ -20,6 +21,7 @@ import (
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/attendance"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/exits"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
@@ -205,6 +207,8 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return reimbursements.Lock(ctx, tx, id)
 	case exits.RequestType:
 		return exits.Lock(ctx, tx, id)
+	case employees.BankChangeType, employees.PanChangeType:
+		return employees.LockChange(ctx, tx, id)
 	}
 	return nil
 }
@@ -223,6 +227,8 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 		return timesheets.Settle(ctx, tx, id, approve, comment)
 	case reimbursements.RequestType:
 		return reimbursements.Settle(ctx, tx, id, approve, comment)
+	case employees.BankChangeType, employees.PanChangeType:
+		return employees.SettleChange(ctx, tx, b, id, approve, comment)
 	}
 	return nil
 }
@@ -260,6 +266,8 @@ func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_ty
 		}
 	case exits.RequestType:
 		n.Type = "exit.resignation_decided"
+	case employees.BankChangeType, employees.PanChangeType:
+		n.Type = employees.ChangeNotice(approve)
 	default:
 		return nil
 	}

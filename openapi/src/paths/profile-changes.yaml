@@ -1,0 +1,304 @@
+# Self-service contact edits and change requests (IMP-142, HR-008). Provisional defaults under the
+# owner's directive of 2026-12-13; BR-APR-001 stays open, so the approver is its provisional
+# default: one step, never the requester, 409 no_approver when nobody can approve.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: Only the caller's own records; another user's IDs return 404.
+_bankRead: &bankRead
+  permission: employees.bank.view
+  scopes: [branch, all]
+  resourceCheck: >-
+    The employee must be within the caller's branch scope for employees.bank.view or
+    employees.bank.manage; holders of either read the requests.
+_bankManage: &bankManage
+  permission: employees.bank.manage
+  scopes: [branch, all]
+  resourceCheck: The employee must be within the caller's branch scope; never the caller's own request.
+_requestParam: &requestParam
+  - name: changeRequestId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+_request: &request
+  id: 00000000-0000-7000-8000-00000000c901
+  changeType: bank_account
+  status: pending
+  employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  note: Salary account moved
+  bankAccount:
+    { bankName: Test Bank, branchName: null, accountNumberLast4: "9054", ifsc: TEST0000001, accountHolderName: Asha A, accountType: salary, makePrimary: true }
+  panMasked: null
+  proofDocumentId: null
+  approvalRequestId: 00000000-0000-7000-8000-00000000c902
+  requestedAt: "2026-12-16T09:30:00Z"
+  decidedAt: null
+  decidedBy: null
+  decisionReason: null
+
+me-profile-contact:
+  patch:
+    operationId: updateMyContact
+    tags: [My account]
+    summary: Edit my contact details
+    description: >-
+      Saves the caller's own contact details at once (HR-008, the matrix's "V E o"): preferred
+      name, mobile, personal email, current address, city and PIN, and emergency contact. Other
+      fields are HR-owned (422). If-Match carries the profile's ETag (428 without, 412 when
+      stale). Audited with the field names, never the values.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: employee.contact_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/profile-changes.yaml#/MyContactPatch"
+          example: { personalEmail: asha.home@tenant-a.example, currentCity: Chennai }
+    responses:
+      <<: *self
+      "200":
+        description: The profile after the edit.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/identity.yaml#/MyProfile"
+            example:
+              user: { id: 00000000-0000-7000-8000-0000000000a1, email: asha@tenant-a.example, displayName: Asha A }
+              employee: null
+              contact: null
+              editable: []
+              hrOwned: []
+              changeRequest: []
+      "404": *r404
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+me-change-requests:
+  get:
+    operationId: listMyChangeRequests
+    tags: [My account]
+    summary: My change requests
+    description: The caller's bank account and PAN change requests, newest first, masked.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-changes.yaml#/ChangeRequestList"
+            example: { data: [*request] }
+  post:
+    operationId: createMyChangeRequest
+    tags: [My account]
+    summary: Ask for a bank account or PAN change
+    description: >-
+      Files a change request for the caller's own record (HR-008), sealed at once. One pending
+      request per type (409 already_pending). It goes to an active holder of
+      employees.bank.manage covering the caller, never the caller (409 no_approver when there is
+      none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change);
+      the approver is notified. An approved account is added verified (and made primary when
+      asked); an approved PAN replaces the one on file.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.bank_change_requested / employee.pan_change_requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/profile-changes.yaml#/ChangeRequestCreate"
+          example:
+            changeType: bank_account
+            bankAccount: { bankName: Test Bank, accountNumber: "000011119054", ifsc: TEST0000001, accountHolderName: Asha A, accountType: salary, makePrimary: true }
+            note: Salary account moved
+    responses:
+      <<: *self
+      "201":
+        description: Filed.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-changes.yaml#/ChangeRequest"
+            example: *request
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-change-request-cancel:
+  parameters: *requestParam
+  post:
+    operationId: cancelMyChangeRequest
+    tags: [My account]
+    summary: Cancel my change request
+    description: Cancels the caller's own pending request (409 not_pending otherwise) and withdraws its approval request.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.bank_change_cancelled / employee.pan_change_cancelled
+    responses:
+      <<: *self
+      "200":
+        description: Cancelled.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-changes.yaml#/ChangeRequest"
+            example: *request
+      "404": *r404
+      "409": *r409
+
+change-requests:
+  get:
+    operationId: listChangeRequests
+    tags: [People]
+    summary: Change requests
+    description: Bank account and PAN change requests of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
+    x-acube-authorization: *bankRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/profile-changes.yaml#/ChangeStatus"
+    responses:
+      <<: *guarded
+      "200":
+        description: Requests.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-changes.yaml#/ChangeRequestList"
+            example: { data: [*request] }
+
+change-request:
+  parameters: *requestParam
+  get:
+    operationId: getChangeRequest
+    tags: [People]
+    summary: A change request
+    description: One request, masked, with what is on file now (current) for the comparison.
+    x-acube-authorization: *bankRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-changes.yaml#/ChangeRequest"
+            example: *request
+      "404": *r404
+
+change-request-reveal:
+  parameters: *requestParam
+  post:
+    operationId: revealChangeRequest
+    tags: [People]
+    summary: Reveal a requested number
+    description: Answers the full proposed account number or PAN of a pending request for a stated reason, which the audit log keeps (HR-009 pattern; 409 not_pending once decided).
+    security: *unsafe
+    x-acube-authorization: *bankManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: employee.change_request_revealed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/profile-changes.yaml#/ChangeRevealRequest"
+          example: { reason: Checking the cancelled cheque }
+    responses:
+      <<: *guarded
+      "200":
+        description: The value.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/profile-changes.yaml#/ChangeRevealed"
+            example: { value: "000011119054" }
+      "404": *r404
+      "409": *r409
+      "422": *r422

@@ -230,6 +230,9 @@ func seedDemoLeave(e *Env) {
 	    ('00000000-0000-7000-8000-0000000f0004', $1, 'LOP', 'Loss of pay', false, NULL)`, TenantA)
 	priya := e.User(TenantA, "priya.venkatesh@acubetech.example", "Priya Venkatesh")
 	e.Grant(priya, "approvals.decide", "leave.view")
+	// Priya decides bank account and PAN change requests (IMP-142): no default role holds the
+	// bank permissions (decisions L158), so the demo grants them to one HR user.
+	e.Grant(priya, "employees.bank.view", "employees.bank.manage")
 	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = '00000000-0000-7000-8000-0000000d0107'`, priya)
 	e.Exec(`UPDATE employee_positions SET reporting_manager_id = '00000000-0000-7000-8000-0000000d0107'
 	         WHERE employee_id = '00000000-0000-7000-8000-0000000000a5'`)

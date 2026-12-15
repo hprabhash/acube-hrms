@@ -267,7 +267,7 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,'
   'auth.identity_linked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_reset_completed,'
   'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'
-  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,employee.created,employee.position_changed,'
+  'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,employee.contact_updated,employee.created,employee.position_changed,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
   -- 00009 D3: user.role_granted moved here; role_grant.* are database-only. D4: role_change.*. D5: user.invitation_revoked, user.invited.

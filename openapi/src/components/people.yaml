@@ -132,6 +132,9 @@ Employee:
       oneOf:
         - $ref: "#/PositionSummary"
         - type: "null"
+    contact:
+      $ref: "./profile-changes.yaml#/EmployeeContact"
+      x-acube-restricted: employees.records.view at branch or all scope
 Gender:
   type: string
   enum: [female, male, other]
@@ -213,6 +216,37 @@ EmployeePatch:
     joiningDate:
       type: string
       format: date
+    personalEmail:
+      type: [string, "null"]
+      format: email
+      maxLength: 320
+    currentAddress:
+      type: [string, "null"]
+      maxLength: 500
+    currentCity:
+      type: [string, "null"]
+      maxLength: 100
+    currentPin:
+      type: [string, "null"]
+      pattern: "^[1-9][0-9]{5}$"
+    permanentAddress:
+      type: [string, "null"]
+      maxLength: 500
+    permanentCity:
+      type: [string, "null"]
+      maxLength: 100
+    permanentPin:
+      type: [string, "null"]
+      pattern: "^[1-9][0-9]{5}$"
+    emergencyContactName:
+      type: [string, "null"]
+      maxLength: 200
+    emergencyContactRelation:
+      type: [string, "null"]
+      maxLength: 50
+    emergencyContactPhone:
+      type: [string, "null"]
+      pattern: '^\+?[0-9 ()-]{6,20}$'
 EmployeePage:
   type: object
   required: [data, page]
@@ -324,6 +358,15 @@ BankAccount:
     verifiedAt:
       type: [string, "null"]
       format: date-time
+    bankName:
+      type: [string, "null"]
+      description: Null for accounts added before IMP-142.
+    branchName:
+      type: [string, "null"]
+    accountType:
+      oneOf:
+        - $ref: "./profile-changes.yaml#/AccountType"
+        - type: "null"
 BankAccountCreate:
   type: object
   additionalProperties: false

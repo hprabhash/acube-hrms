@@ -4,6 +4,13 @@ package employees
 
 import "net/http"
 
+func (x problem) VisitUpdateMyContactResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitCreateMyChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListMyChangeRequestsResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitCancelMyChangeRequestResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListChangeRequestsResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitGetChangeRequestResponse(w http.ResponseWriter) error      { return x.Write(w) }
+func (x problem) VisitRevealChangeRequestResponse(w http.ResponseWriter) error   { return x.Write(w) }
 func (x problem) VisitListEmployeesResponse(w http.ResponseWriter) error         { return x.Write(w) }
 func (x problem) VisitCreateEmployeeResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitGetEmployeeResponse(w http.ResponseWriter) error           { return x.Write(w) }

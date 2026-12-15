@@ -613,6 +613,70 @@ export type paths = {
         readonly patch: operations["updateBranch"];
         readonly trace?: never;
     };
+    readonly "/change-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Change requests
+         * @description Bank account and PAN change requests of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.
+         */
+        readonly get: operations["listChangeRequests"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/change-requests/{changeRequestId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly changeRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A change request
+         * @description One request, masked, with what is on file now (current) for the comparison.
+         */
+        readonly get: operations["getChangeRequest"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/change-requests/{changeRequestId}/reveal": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly changeRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reveal a requested number
+         * @description Answers the full proposed account number or PAN of a pending request for a stated reason, which the audit log keeps (HR-009 pattern; 409 not_pending once decided).
+         */
+        readonly post: operations["revealChangeRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/clients": {
         readonly parameters: {
             readonly query?: never;
@@ -2173,11 +2237,57 @@ export type paths = {
         };
         /**
          * My bank accounts (masked)
-         * @description The caller's bank accounts, masked. Changes go through a change request, which waits for BR-APR-001.
+         * @description The caller's bank accounts, masked. A new account goes through a change request (createMyChangeRequest, IMP-142).
          */
         readonly get: operations["listMyBankAccounts"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/change-requests": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My change requests
+         * @description The caller's bank account and PAN change requests, newest first, masked.
+         */
+        readonly get: operations["listMyChangeRequests"];
+        readonly put?: never;
+        /**
+         * Ask for a bank account or PAN change
+         * @description Files a change request for the caller's own record (HR-008), sealed at once. One pending request per type (409 already_pending). It goes to an active holder of employees.bank.manage covering the caller, never the caller (409 no_approver when there is none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change); the approver is notified. An approved account is added verified (and made primary when asked); an approved PAN replaces the one on file.
+         */
+        readonly post: operations["createMyChangeRequest"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/change-requests/{changeRequestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly changeRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my change request
+         * @description Cancels the caller's own pending request (409 not_pending otherwise) and withdraws its approval request.
+         */
+        readonly post: operations["cancelMyChangeRequest"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2705,7 +2815,7 @@ export type paths = {
         };
         /**
          * My profile
-         * @description The caller's account and employee directory record (PORT-002). Self-service edits wait for BR-APR-001 (HR-008).
+         * @description The caller's account and employee directory record (PORT-002) with their contact details and which fields they edit, which HR owns and which need a change request (HR-008, IMP-142). The ETag is the employee record's version, for updateMyContact's If-Match.
          */
         readonly get: operations["getMyProfile"];
         readonly put?: never;
@@ -2714,6 +2824,26 @@ export type paths = {
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/profile/contact": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        /**
+         * Edit my contact details
+         * @description Saves the caller's own contact details at once (HR-008, the matrix's "V E o"): preferred name, mobile, personal email, current address, city and PIN, and emergency contact. Other fields are HR-owned (422). If-Match carries the profile's ETag (428 without, 412 when stale). Audited with the field names, never the values.
+         */
+        readonly patch: operations["updateMyContact"];
         readonly trace?: never;
     };
     readonly "/me/reimbursements": {
@@ -5558,6 +5688,8 @@ export type paths = {
 export type webhooks = Record<string, never>;
 export type components = {
     schemas: {
+        /** @enum {string} */
+        readonly AccountType: "savings" | "current" | "salary";
         readonly AccountUser: {
             readonly displayName: string;
             /** Format: email */
@@ -5993,6 +6125,10 @@ export type components = {
         readonly BankAccount: {
             readonly accountHolderName: string;
             readonly accountNumberLast4: string;
+            readonly accountType?: components["schemas"]["AccountType"] | null;
+            /** @description Null for accounts added before IMP-142. */
+            readonly bankName?: string | null;
+            readonly branchName?: string | null;
             /** Format: uuid */
             readonly id: string;
             readonly ifsc: string;
@@ -6037,6 +6173,27 @@ export type components = {
             readonly sequence: number;
             readonly total: components["schemas"]["Rupees"];
         };
+        /** @description The proposed account, masked. */
+        readonly BankChange: {
+            readonly accountHolderName: string;
+            readonly accountNumberLast4: string;
+            readonly accountType: components["schemas"]["AccountType"];
+            readonly bankName: string;
+            readonly branchName: string | null;
+            readonly ifsc: string;
+            readonly makePrimary: boolean;
+        };
+        readonly BankChangeInput: {
+            readonly accountHolderName: string;
+            /** @description Digits only. Sealed at once; only the last 4 digits are kept in clear. */
+            readonly accountNumber: string;
+            readonly accountType: components["schemas"]["AccountType"];
+            readonly bankName: string;
+            readonly branchName?: string;
+            readonly ifsc: string;
+            /** @default false */
+            readonly makePrimary?: boolean;
+        };
         readonly BankPayment: {
             readonly accountHolderName: string;
             /** @description In full, as the one approved exception to write-only account numbers (Q-28). Sensitive (HR-009); never logged. */
@@ -6075,6 +6232,51 @@ export type components = {
             readonly currentPassword: string;
             readonly newPassword: string;
         };
+        readonly ChangeRequest: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            readonly bankAccount: components["schemas"]["BankChange"] | null;
+            readonly changeType: components["schemas"]["ChangeType"];
+            readonly current?: components["schemas"]["CurrentDetails"];
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            readonly decidedBy: components["schemas"]["UserRef"] | null;
+            readonly decisionReason: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: uuid */
+            readonly id: string;
+            readonly note: string | null;
+            /** @description The proposed PAN behind five bullets and its last five characters. */
+            readonly panMasked: string | null;
+            /** Format: uuid */
+            readonly proofDocumentId: string | null;
+            /** Format: date-time */
+            readonly requestedAt: string;
+            readonly status: components["schemas"]["ChangeStatus"];
+        };
+        /** @description A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise). */
+        readonly ChangeRequestCreate: {
+            readonly bankAccount?: components["schemas"]["BankChangeInput"];
+            readonly changeType: components["schemas"]["ChangeType"];
+            readonly note?: string;
+            readonly pan?: string;
+            /** Format: uuid */
+            readonly proofDocumentId?: string;
+        };
+        readonly ChangeRequestList: {
+            readonly data: readonly components["schemas"]["ChangeRequest"][];
+        };
+        readonly ChangeRevealed: {
+            /** @description The full proposed account number or PAN. */
+            readonly value: string;
+        };
+        readonly ChangeRevealRequest: {
+            readonly reason: string;
+        };
+        /** @enum {string} */
+        readonly ChangeStatus: "pending" | "approved" | "rejected" | "cancelled";
+        /** @enum {string} */
+        readonly ChangeType: "bank_account" | "pan";
         readonly Claim: {
             /** @description The name of who holds the manager step; null without one. */
             readonly approver: string | null;
@@ -6280,6 +6482,16 @@ export type components = {
         };
         /** @enum {string} */
         readonly CorrectionStatus: "pending" | "approved" | "rejected" | "cancelled";
+        /** @description What is on file now, masked (the approver's "old" side). */
+        readonly CurrentDetails: {
+            readonly panMasked: string | null;
+            readonly primaryAccount: {
+                readonly accountHolderName: string;
+                readonly accountNumberLast4: string;
+                readonly bankName: string | null;
+                readonly ifsc: string;
+            } | null;
+        };
         /** @enum {string} */
         readonly DayCorrection: "pending" | "approved";
         readonly DayCount: {
@@ -6398,6 +6610,7 @@ export type components = {
         readonly Employee: {
             /** Format: date */
             readonly birthDate: string | null;
+            readonly contact?: components["schemas"]["EmployeeContact"];
             readonly displayName: string;
             readonly employeeCode: components["schemas"]["EmployeeCode"];
             /** Format: date */
@@ -6421,6 +6634,20 @@ export type components = {
         };
         /** @description Employee ID in the approved `ATS-000001` format (BR-HR-001). A display value and sign-in identifier, never a URL key. */
         readonly EmployeeCode: string;
+        /** @description The employee's contact details (IMP-142). Personal data. */
+        readonly EmployeeContact: {
+            readonly currentAddress: string | null;
+            readonly currentCity: string | null;
+            readonly currentPin: string | null;
+            readonly emergencyContactName: string | null;
+            readonly emergencyContactPhone: string | null;
+            readonly emergencyContactRelation: string | null;
+            readonly mobilePhone: string | null;
+            readonly permanentAddress: string | null;
+            readonly permanentCity: string | null;
+            readonly permanentPin: string | null;
+            readonly personalEmail: string | null;
+        };
         /** @description The employee ID is generated by the server in the organization's prefix (`ATS-000001`); it cannot be supplied. */
         readonly EmployeeCreate: {
             /** Format: date */
@@ -6499,6 +6726,12 @@ export type components = {
         readonly EmployeePatch: {
             /** Format: date */
             readonly birthDate?: string | null;
+            readonly currentAddress?: string | null;
+            readonly currentCity?: string | null;
+            readonly currentPin?: string | null;
+            readonly emergencyContactName?: string | null;
+            readonly emergencyContactPhone?: string | null;
+            readonly emergencyContactRelation?: string | null;
             readonly firstName?: string;
             readonly gender?: components["schemas"]["Gender"] | null;
             /** Format: date */
@@ -6506,6 +6739,11 @@ export type components = {
             readonly lastName?: string;
             readonly middleName?: string | null;
             readonly mobilePhone?: string | null;
+            readonly permanentAddress?: string | null;
+            readonly permanentCity?: string | null;
+            readonly permanentPin?: string | null;
+            /** Format: email */
+            readonly personalEmail?: string | null;
             readonly preferredName?: string | null;
             /** Format: email */
             readonly workEmail?: string | null;
@@ -7305,6 +7543,19 @@ export type components = {
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
         };
+        /** @description The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left out stays as it was. Any other property, an Aadhaar number included, is refused (422). */
+        readonly MyContactPatch: {
+            readonly currentAddress?: string | null;
+            readonly currentCity?: string | null;
+            readonly currentPin?: string | null;
+            readonly emergencyContactName?: string | null;
+            readonly emergencyContactPhone?: string | null;
+            readonly emergencyContactRelation?: string | null;
+            readonly mobilePhone?: string | null;
+            /** Format: email */
+            readonly personalEmail?: string | null;
+            readonly preferredName?: string | null;
+        };
         readonly MyExit: {
             /** @description The caller's open exit, or their latest withdrawn one; null if none. */
             readonly exit: components["schemas"]["Exit"] | null;
@@ -7375,8 +7626,13 @@ export type components = {
             readonly progress: components["schemas"]["OnboardingProgress"];
             readonly stage: components["schemas"]["OnboardingStage"];
         };
+        /** @description The caller's account and employee record (PORT-002) with their contact details (IMP-142). The server says which fields the caller edits at once (editable), which only HR changes (hrOwned, "Ask HR to change") and which go through a change request (changeRequest); the screens never decide ownership themselves. Empty lists without an employee record. */
         readonly MyProfile: {
+            readonly changeRequest: readonly components["schemas"]["ProfileField"][];
+            readonly contact: components["schemas"]["EmployeeContact"] | null;
+            readonly editable: readonly components["schemas"]["ProfileField"][];
             readonly employee: components["schemas"]["EmployeeSummary"] | null;
+            readonly hrOwned: readonly components["schemas"]["ProfileField"][];
             readonly user: components["schemas"]["AccountUser"];
         };
         readonly MyReimbursements: {
@@ -8539,6 +8795,11 @@ export type components = {
              */
             readonly type: string;
         };
+        /**
+         * @description A profile field, by the name the screens use.
+         * @enum {string}
+         */
+        readonly ProfileField: "preferredName" | "mobilePhone" | "personalEmail" | "currentAddress" | "currentCity" | "currentPin" | "emergencyContactName" | "emergencyContactRelation" | "emergencyContactPhone" | "legalName" | "birthDate" | "gender" | "joiningDate" | "employeeCode" | "workEmail" | "position" | "department" | "designation" | "branch" | "reportingManager" | "status" | "permanentAddress" | "permanentCity" | "permanentPin" | "bankAccount" | "pan";
         readonly Project: {
             /** @description Approved timesheet hours on the project to date. */
             readonly approvedHours: components["schemas"]["Hours"];
@@ -11921,6 +12182,167 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listChangeRequests: {
+        readonly parameters: {
+            readonly query?: {
+                readonly status?: components["schemas"]["ChangeStatus"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c901",
+                     *           "changeType": "bank_account",
+                     *           "status": "pending",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "note": "Salary account moved",
+                     *           "bankAccount": {
+                     *             "bankName": "Test Bank",
+                     *             "branchName": null,
+                     *             "accountNumberLast4": "9054",
+                     *             "ifsc": "TEST0000001",
+                     *             "accountHolderName": "Asha A",
+                     *             "accountType": "salary",
+                     *             "makePrimary": true
+                     *           },
+                     *           "panMasked": null,
+                     *           "proofDocumentId": null,
+                     *           "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+                     *           "requestedAt": "2026-12-16T09:30:00Z",
+                     *           "decidedAt": null,
+                     *           "decidedBy": null,
+                     *           "decisionReason": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ChangeRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly changeRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000c901",
+                     *       "changeType": "bank_account",
+                     *       "status": "pending",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "note": "Salary account moved",
+                     *       "bankAccount": {
+                     *         "bankName": "Test Bank",
+                     *         "branchName": null,
+                     *         "accountNumberLast4": "9054",
+                     *         "ifsc": "TEST0000001",
+                     *         "accountHolderName": "Asha A",
+                     *         "accountType": "salary",
+                     *         "makePrimary": true
+                     *       },
+                     *       "panMasked": null,
+                     *       "proofDocumentId": null,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+                     *       "requestedAt": "2026-12-16T09:30:00Z",
+                     *       "decidedAt": null,
+                     *       "decidedBy": null,
+                     *       "decisionReason": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly revealChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly changeRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Checking the cancelled cheque"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeRevealRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description The value. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "value": "000011119054"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ChangeRevealed"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -18330,6 +18752,199 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listMyChangeRequests: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c901",
+                     *           "changeType": "bank_account",
+                     *           "status": "pending",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "note": "Salary account moved",
+                     *           "bankAccount": {
+                     *             "bankName": "Test Bank",
+                     *             "branchName": null,
+                     *             "accountNumberLast4": "9054",
+                     *             "ifsc": "TEST0000001",
+                     *             "accountHolderName": "Asha A",
+                     *             "accountType": "salary",
+                     *             "makePrimary": true
+                     *           },
+                     *           "panMasked": null,
+                     *           "proofDocumentId": null,
+                     *           "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+                     *           "requestedAt": "2026-12-16T09:30:00Z",
+                     *           "decidedAt": null,
+                     *           "decidedBy": null,
+                     *           "decisionReason": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ChangeRequestList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createMyChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "changeType": "bank_account",
+                 *       "bankAccount": {
+                 *         "bankName": "Test Bank",
+                 *         "accountNumber": "000011119054",
+                 *         "ifsc": "TEST0000001",
+                 *         "accountHolderName": "Asha A",
+                 *         "accountType": "salary",
+                 *         "makePrimary": true
+                 *       },
+                 *       "note": "Salary account moved"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ChangeRequestCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Filed. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000c901",
+                     *       "changeType": "bank_account",
+                     *       "status": "pending",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "note": "Salary account moved",
+                     *       "bankAccount": {
+                     *         "bankName": "Test Bank",
+                     *         "branchName": null,
+                     *         "accountNumberLast4": "9054",
+                     *         "ifsc": "TEST0000001",
+                     *         "accountHolderName": "Asha A",
+                     *         "accountType": "salary",
+                     *         "makePrimary": true
+                     *       },
+                     *       "panMasked": null,
+                     *       "proofDocumentId": null,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+                     *       "requestedAt": "2026-12-16T09:30:00Z",
+                     *       "decidedAt": null,
+                     *       "decidedBy": null,
+                     *       "decisionReason": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyChangeRequest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly changeRequestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000c901",
+                     *       "changeType": "bank_account",
+                     *       "status": "pending",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "note": "Salary account moved",
+                     *       "bankAccount": {
+                     *         "bankName": "Test Bank",
+                     *         "branchName": null,
+                     *         "accountNumberLast4": "9054",
+                     *         "ifsc": "TEST0000001",
+                     *         "accountHolderName": "Asha A",
+                     *         "accountType": "salary",
+                     *         "makePrimary": true
+                     *       },
+                     *       "panMasked": null,
+                     *       "proofDocumentId": null,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+                     *       "requestedAt": "2026-12-16T09:30:00Z",
+                     *       "decidedAt": null,
+                     *       "decidedBy": null,
+                     *       "decisionReason": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ChangeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMyDocuments: {
         readonly parameters: {
             readonly query?: never;
@@ -19993,6 +20608,7 @@ export interface operations {
             /** @description Profile. */
             readonly 200: {
                 headers: {
+                    readonly ETag: components["headers"]["ETag"];
                     readonly "X-Request-Id": components["headers"]["RequestId"];
                     readonly [name: string]: unknown;
                 };
@@ -20028,13 +20644,114 @@ export interface operations {
                      *           },
                      *           "reportingManager": null
                      *         }
-                     *       }
+                     *       },
+                     *       "contact": {
+                     *         "mobilePhone": null,
+                     *         "personalEmail": "asha.home@tenant-a.example",
+                     *         "currentAddress": null,
+                     *         "currentCity": "Chennai",
+                     *         "currentPin": "600042",
+                     *         "permanentAddress": null,
+                     *         "permanentCity": null,
+                     *         "permanentPin": null,
+                     *         "emergencyContactName": null,
+                     *         "emergencyContactRelation": null,
+                     *         "emergencyContactPhone": null
+                     *       },
+                     *       "editable": [
+                     *         "preferredName",
+                     *         "mobilePhone",
+                     *         "personalEmail",
+                     *         "currentAddress",
+                     *         "currentCity",
+                     *         "currentPin",
+                     *         "emergencyContactName",
+                     *         "emergencyContactRelation",
+                     *         "emergencyContactPhone"
+                     *       ],
+                     *       "hrOwned": [
+                     *         "legalName",
+                     *         "birthDate",
+                     *         "gender",
+                     *         "joiningDate",
+                     *         "employeeCode",
+                     *         "workEmail",
+                     *         "position",
+                     *         "department",
+                     *         "designation",
+                     *         "branch",
+                     *         "reportingManager",
+                     *         "status",
+                     *         "permanentAddress",
+                     *         "permanentCity",
+                     *         "permanentPin"
+                     *       ],
+                     *       "changeRequest": [
+                     *         "bankAccount",
+                     *         "pan"
+                     *       ]
                      *     }
                      */
                     readonly "application/json": components["schemas"]["MyProfile"];
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMyContact: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "personalEmail": "asha.home@tenant-a.example",
+                 *       "currentCity": "Chennai"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MyContactPatch"];
+            };
+        };
+        readonly responses: {
+            /** @description The profile after the edit. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "user": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "email": "asha@tenant-a.example",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "employee": null,
+                     *       "contact": null,
+                     *       "editable": [],
+                     *       "hrOwned": [],
+                     *       "changeRequest": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyProfile"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

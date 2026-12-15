@@ -1,0 +1,245 @@
+# Self-service contact edits and change requests (IMP-142, HR-008). Provisional defaults under the
+# owner's directive of 2026-12-13 (BUSINESS_RULE_DECISIONS.md, "Profile changes"); BR-APR-001 is
+# open, so routing uses its provisional default. No Aadhaar field anywhere (BR-DATA-002).
+EmployeeContact:
+  type: object
+  description: The employee's contact details (IMP-142). Personal data.
+  required:
+    [mobilePhone, personalEmail, currentAddress, currentCity, currentPin, permanentAddress, permanentCity, permanentPin,
+     emergencyContactName, emergencyContactRelation, emergencyContactPhone]
+  properties:
+    mobilePhone:
+      type: [string, "null"]
+    personalEmail:
+      type: [string, "null"]
+    currentAddress:
+      type: [string, "null"]
+    currentCity:
+      type: [string, "null"]
+    currentPin:
+      type: [string, "null"]
+    permanentAddress:
+      type: [string, "null"]
+    permanentCity:
+      type: [string, "null"]
+    permanentPin:
+      type: [string, "null"]
+    emergencyContactName:
+      type: [string, "null"]
+    emergencyContactRelation:
+      type: [string, "null"]
+    emergencyContactPhone:
+      type: [string, "null"]
+ProfileField:
+  type: string
+  description: A profile field, by the name the screens use.
+  enum:
+    [preferredName, mobilePhone, personalEmail, currentAddress, currentCity, currentPin, emergencyContactName,
+     emergencyContactRelation, emergencyContactPhone, legalName, birthDate, gender, joiningDate, employeeCode, workEmail,
+     position, department, designation, branch, reportingManager, status, permanentAddress, permanentCity, permanentPin,
+     bankAccount, pan]
+MyContactPatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  description: >-
+    The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left
+    out stays as it was. Any other property, an Aadhaar number included, is refused (422).
+  properties:
+    preferredName:
+      type: [string, "null"]
+      maxLength: 100
+    mobilePhone:
+      type: [string, "null"]
+      pattern: '^\+?[0-9 ()-]{6,20}$'
+    personalEmail:
+      type: [string, "null"]
+      format: email
+      maxLength: 320
+    currentAddress:
+      type: [string, "null"]
+      maxLength: 500
+    currentCity:
+      type: [string, "null"]
+      maxLength: 100
+    currentPin:
+      type: [string, "null"]
+      pattern: "^[1-9][0-9]{5}$"
+    emergencyContactName:
+      type: [string, "null"]
+      maxLength: 200
+    emergencyContactRelation:
+      type: [string, "null"]
+      maxLength: 50
+    emergencyContactPhone:
+      type: [string, "null"]
+      pattern: '^\+?[0-9 ()-]{6,20}$'
+ChangeType:
+  type: string
+  enum: [bank_account, pan]
+ChangeStatus:
+  type: string
+  enum: [pending, approved, rejected, cancelled]
+AccountType:
+  type: string
+  enum: [savings, current, salary]
+BankChangeInput:
+  type: object
+  additionalProperties: false
+  required: [bankName, accountNumber, ifsc, accountHolderName, accountType]
+  properties:
+    bankName:
+      type: string
+      minLength: 1
+      maxLength: 100
+    branchName:
+      type: string
+      maxLength: 100
+    accountNumber:
+      type: string
+      writeOnly: true
+      pattern: "^[0-9]{4,34}$"
+      description: Digits only. Sealed at once; only the last 4 digits are kept in clear.
+    ifsc:
+      type: string
+      pattern: "^[A-Z]{4}0[A-Z0-9]{6}$"
+    accountHolderName:
+      type: string
+      minLength: 1
+      maxLength: 200
+    accountType:
+      $ref: "#/AccountType"
+    makePrimary:
+      type: boolean
+      default: false
+ChangeRequestCreate:
+  type: object
+  additionalProperties: false
+  required: [changeType]
+  description: >-
+    A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's
+    own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise).
+  properties:
+    changeType:
+      $ref: "#/ChangeType"
+    bankAccount:
+      $ref: "#/BankChangeInput"
+    pan:
+      type: string
+      writeOnly: true
+      pattern: "^[A-Za-z]{5}[0-9]{4}[A-Za-z]$"
+    proofDocumentId:
+      type: string
+      format: uuid
+    note:
+      type: string
+      maxLength: 500
+BankChange:
+  type: object
+  description: The proposed account, masked.
+  required: [bankName, branchName, accountNumberLast4, ifsc, accountHolderName, accountType, makePrimary]
+  properties:
+    bankName:
+      type: string
+    branchName:
+      type: [string, "null"]
+    accountNumberLast4:
+      type: string
+      pattern: "^[0-9]{4}$"
+    ifsc:
+      type: string
+    accountHolderName:
+      type: string
+    accountType:
+      $ref: "#/AccountType"
+    makePrimary:
+      type: boolean
+CurrentDetails:
+  type: object
+  description: What is on file now, masked (the approver's "old" side).
+  required: [primaryAccount, panMasked]
+  properties:
+    primaryAccount:
+      oneOf:
+        - type: object
+          required: [bankName, accountNumberLast4, ifsc, accountHolderName]
+          properties:
+            bankName:
+              type: [string, "null"]
+            accountNumberLast4:
+              type: string
+            ifsc:
+              type: string
+            accountHolderName:
+              type: string
+        - type: "null"
+    panMasked:
+      type: [string, "null"]
+ChangeRequest:
+  type: object
+  required:
+    [id, changeType, status, employee, note, bankAccount, panMasked, proofDocumentId, approvalRequestId, requestedAt,
+     decidedAt, decidedBy, decisionReason]
+  properties:
+    id:
+      type: string
+      format: uuid
+    changeType:
+      $ref: "#/ChangeType"
+    status:
+      $ref: "#/ChangeStatus"
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    note:
+      type: [string, "null"]
+    bankAccount:
+      oneOf:
+        - $ref: "#/BankChange"
+        - type: "null"
+    panMasked:
+      type: [string, "null"]
+      description: The proposed PAN behind five bullets and its last five characters.
+    proofDocumentId:
+      type: [string, "null"]
+      format: uuid
+    approvalRequestId:
+      type: [string, "null"]
+      format: uuid
+    requestedAt:
+      type: string
+      format: date-time
+    decidedAt:
+      type: [string, "null"]
+      format: date-time
+    decidedBy:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/UserRef"
+        - type: "null"
+    decisionReason:
+      type: [string, "null"]
+    current:
+      $ref: "#/CurrentDetails"
+ChangeRequestList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/ChangeRequest"
+ChangeRevealRequest:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 200
+ChangeRevealed:
+  type: object
+  required: [value]
+  properties:
+    value:
+      type: string
+      description: The full proposed account number or PAN.

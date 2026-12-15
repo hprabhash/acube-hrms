@@ -259,7 +259,12 @@ ChangePasswordRequest:
       maxLength: 128
 MyProfile:
   type: object
-  required: [user, employee]
+  required: [user, employee, contact, editable, hrOwned, changeRequest]
+  description: >-
+    The caller's account and employee record (PORT-002) with their contact details (IMP-142). The
+    server says which fields the caller edits at once (editable), which only HR changes (hrOwned,
+    "Ask HR to change") and which go through a change request (changeRequest); the screens never
+    decide ownership themselves. Empty lists without an employee record.
   properties:
     user:
       $ref: "#/AccountUser"
@@ -267,6 +272,22 @@ MyProfile:
       oneOf:
         - $ref: "./people.yaml#/EmployeeSummary"
         - type: "null"
+    contact:
+      oneOf:
+        - $ref: "./profile-changes.yaml#/EmployeeContact"
+        - type: "null"
+    editable:
+      type: array
+      items:
+        $ref: "./profile-changes.yaml#/ProfileField"
+    hrOwned:
+      type: array
+      items:
+        $ref: "./profile-changes.yaml#/ProfileField"
+    changeRequest:
+      type: array
+      items:
+        $ref: "./profile-changes.yaml#/ProfileField"
 SessionSummary:
   type: object
   required: [id, createdAt, lastSeenAt, keepSignedIn, current]

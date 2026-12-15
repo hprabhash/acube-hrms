@@ -136,6 +136,18 @@ func (Unserved) UpdateBranch(context.Context, UpdateBranchRequestObject) (Update
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListChangeRequests(context.Context, ListChangeRequestsRequestObject) (ListChangeRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetChangeRequest(context.Context, GetChangeRequestRequestObject) (GetChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RevealChangeRequest(context.Context, RevealChangeRequestRequestObject) (RevealChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListClients(context.Context, ListClientsRequestObject) (ListClientsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -508,6 +520,18 @@ func (Unserved) ListMyBankAccounts(context.Context, ListMyBankAccountsRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListMyChangeRequests(context.Context, ListMyChangeRequestsRequestObject) (ListMyChangeRequestsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateMyChangeRequest(context.Context, CreateMyChangeRequestRequestObject) (CreateMyChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyChangeRequest(context.Context, CancelMyChangeRequestRequestObject) (CancelMyChangeRequestResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMyDocuments(context.Context, ListMyDocumentsRequestObject) (ListMyDocumentsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -625,6 +649,10 @@ func (Unserved) GetMyPayslipPdf(context.Context, GetMyPayslipPdfRequestObject) (
 }
 
 func (Unserved) GetMyProfile(context.Context, GetMyProfileRequestObject) (GetMyProfileResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMyContact(context.Context, UpdateMyContactRequestObject) (UpdateMyContactResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

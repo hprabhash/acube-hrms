@@ -84,5 +84,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000d0c2` | Tenant A's HR reviewer Hema H (IMP-119) | a user with employees.documents.view and .manage |
 | `00000000-0000-7000-8000-00000000f901` | Asha A's tax proof file PPF passbook.pdf (IMP-137) | purpose tax_proof, ready |
 | `00000000-0000-7000-8000-00000000f911` | Asha A's 80C tax proof for 2026-27 (IMP-137) | claimed ₹1,25,000, verified |
+| `00000000-0000-7000-8000-00000000c901` | Asha A's bank account change request (IMP-142) | a new salary account ending 9054, pending, fictional |
+| `00000000-0000-7000-8000-00000000c902` | The approval request of that change | type employee.bank_change, pending |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

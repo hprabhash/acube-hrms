@@ -884,7 +884,7 @@
      "My account"
     ],
     "summary": "My profile",
-    "description": "The caller's account and employee directory record (PORT-002). Self-service edits wait for BR-APR-001 (HR-008).",
+    "description": "The caller's account and employee directory record (PORT-002) with their contact details and which fields they edit, which HR owns and which need a change request (HR-008, IMP-142). The ETag is the employee record's version, for updateMyContact's If-Match.",
     "x-acube-authorization": {
      "permission": "self",
      "scopes": [
@@ -901,6 +901,9 @@
       "headers": {
        "X-Request-Id": {
         "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
        }
       },
       "content": {
@@ -938,7 +941,52 @@
            },
            "reportingManager": null
           }
-         }
+         },
+         "contact": {
+          "mobilePhone": null,
+          "personalEmail": "asha.home@tenant-a.example",
+          "currentAddress": null,
+          "currentCity": "Chennai",
+          "currentPin": "600042",
+          "permanentAddress": null,
+          "permanentCity": null,
+          "permanentPin": null,
+          "emergencyContactName": null,
+          "emergencyContactRelation": null,
+          "emergencyContactPhone": null
+         },
+         "editable": [
+          "preferredName",
+          "mobilePhone",
+          "personalEmail",
+          "currentAddress",
+          "currentCity",
+          "currentPin",
+          "emergencyContactName",
+          "emergencyContactRelation",
+          "emergencyContactPhone"
+         ],
+         "hrOwned": [
+          "legalName",
+          "birthDate",
+          "gender",
+          "joiningDate",
+          "employeeCode",
+          "workEmail",
+          "position",
+          "department",
+          "designation",
+          "branch",
+          "reportingManager",
+          "status",
+          "permanentAddress",
+          "permanentCity",
+          "permanentPin"
+         ],
+         "changeRequest": [
+          "bankAccount",
+          "pan"
+         ]
         }
        }
       }
@@ -1492,7 +1540,7 @@
      "My account"
     ],
     "summary": "My bank accounts (masked)",
-    "description": "The caller's bank accounts, masked. Changes go through a change request, which waits for BR-APR-001.",
+    "description": "The caller's bank accounts, masked. A new account goes through a change request (createMyChangeRequest, IMP-142).",
     "x-acube-authorization": {
      "permission": "self",
      "scopes": [
@@ -6850,7 +6898,7 @@
     },
     "x-acube-rate-limit": "standard-write",
     "x-acube-sensitivity": "personal",
-    "x-acube-audit": "approval.step_decided / exit.accepted",
+    "x-acube-audit": "approval.step_decided / exit.accepted / employee.bank_change_approved / employee.bank_change_rejected / employee.pan_change_approved / employee.pan_change_rejected",
     "requestBody": {
      "required": true,
      "content": {
@@ -30518,6 +30566,669 @@
     }
    }
   },
+  "/me/profile/contact": {
+   "patch": {
+    "operationId": "updateMyContact",
+    "tags": [
+     "My account"
+    ],
+    "summary": "Edit my contact details",
+    "description": "Saves the caller's own contact details at once (HR-008, the matrix's \"V E o\"): preferred name, mobile, personal email, current address, city and PIN, and emergency contact. Other fields are HR-owned (422). If-Match carries the profile's ETag (428 without, 412 when stale). Audited with the field names, never the values.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own records; another user's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "employee.contact_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MyContactPatch"
+       },
+       "example": {
+        "personalEmail": "asha.home@tenant-a.example",
+        "currentCity": "Chennai"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The profile after the edit.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MyProfile"
+        },
+        "example": {
+         "user": {
+          "id": "00000000-0000-7000-8000-0000000000a1",
+          "email": "asha@tenant-a.example",
+          "displayName": "Asha A"
+         },
+         "employee": null,
+         "contact": null,
+         "editable": [],
+         "hrOwned": [],
+         "changeRequest": []
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/change-requests": {
+   "get": {
+    "operationId": "listMyChangeRequests",
+    "tags": [
+     "My account"
+    ],
+    "summary": "My change requests",
+    "description": "The caller's bank account and PAN change requests, newest first, masked.",
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own records; another user's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "Requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeRequestList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000c901",
+           "changeType": "bank_account",
+           "status": "pending",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "note": "Salary account moved",
+           "bankAccount": {
+            "bankName": "Test Bank",
+            "branchName": null,
+            "accountNumberLast4": "9054",
+            "ifsc": "TEST0000001",
+            "accountHolderName": "Asha A",
+            "accountType": "salary",
+            "makePrimary": true
+           },
+           "panMasked": null,
+           "proofDocumentId": null,
+           "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+           "requestedAt": "2026-12-16T09:30:00Z",
+           "decidedAt": null,
+           "decidedBy": null,
+           "decisionReason": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "post": {
+    "operationId": "createMyChangeRequest",
+    "tags": [
+     "My account"
+    ],
+    "summary": "Ask for a bank account or PAN change",
+    "description": "Files a change request for the caller's own record (HR-008), sealed at once. One pending request per type (409 already_pending). It goes to an active holder of employees.bank.manage covering the caller, never the caller (409 no_approver when there is none), who decides it in the approvals inbox (employee.bank_change or employee.pan_change); the approver is notified. An approved account is added verified (and made primary when asked); an approved PAN replaces the one on file.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own records; another user's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.bank_change_requested / employee.pan_change_requested",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IdempotencyKey"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRequestCreate"
+       },
+       "example": {
+        "changeType": "bank_account",
+        "bankAccount": {
+         "bankName": "Test Bank",
+         "accountNumber": "000011119054",
+         "ifsc": "TEST0000001",
+         "accountHolderName": "Asha A",
+         "accountType": "salary",
+         "makePrimary": true
+        },
+        "note": "Salary account moved"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Filed.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       },
+       "Location": {
+        "$ref": "#/components/headers/Location"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000c901",
+         "changeType": "bank_account",
+         "status": "pending",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "note": "Salary account moved",
+         "bankAccount": {
+          "bankName": "Test Bank",
+          "branchName": null,
+          "accountNumberLast4": "9054",
+          "ifsc": "TEST0000001",
+          "accountHolderName": "Asha A",
+          "accountType": "salary",
+          "makePrimary": true
+         },
+         "panMasked": null,
+         "proofDocumentId": null,
+         "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+         "requestedAt": "2026-12-16T09:30:00Z",
+         "decidedAt": null,
+         "decidedBy": null,
+         "decisionReason": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/me/change-requests/{changeRequestId}/cancel": {
+   "parameters": [
+    {
+     "name": "changeRequestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "cancelMyChangeRequest",
+    "tags": [
+     "My account"
+    ],
+    "summary": "Cancel my change request",
+    "description": "Cancels the caller's own pending request (409 not_pending otherwise) and withdraws its approval request.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "self",
+     "scopes": [
+      "own"
+     ],
+     "resourceCheck": "Only the caller's own records; another user's IDs return 404."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.bank_change_cancelled / employee.pan_change_cancelled",
+    "responses": {
+     "200": {
+      "description": "Cancelled.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000c901",
+         "changeType": "bank_account",
+         "status": "pending",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "note": "Salary account moved",
+         "bankAccount": {
+          "bankName": "Test Bank",
+          "branchName": null,
+          "accountNumberLast4": "9054",
+          "ifsc": "TEST0000001",
+          "accountHolderName": "Asha A",
+          "accountType": "salary",
+          "makePrimary": true
+         },
+         "panMasked": null,
+         "proofDocumentId": null,
+         "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+         "requestedAt": "2026-12-16T09:30:00Z",
+         "decidedAt": null,
+         "decidedBy": null,
+         "decisionReason": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/change-requests": {
+   "get": {
+    "operationId": "listChangeRequests",
+    "tags": [
+     "People"
+    ],
+    "summary": "Change requests",
+    "description": "Bank account and PAN change requests of the employees in the caller's branch scope, masked, oldest first; pending by default, at most 200.",
+    "x-acube-authorization": {
+     "permission": "employees.bank.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be within the caller's branch scope for employees.bank.view or employees.bank.manage; holders of either read the requests."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "$ref": "#/components/schemas/ChangeStatus"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Requests.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeRequestList"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-00000000c901",
+           "changeType": "bank_account",
+           "status": "pending",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "note": "Salary account moved",
+           "bankAccount": {
+            "bankName": "Test Bank",
+            "branchName": null,
+            "accountNumberLast4": "9054",
+            "ifsc": "TEST0000001",
+            "accountHolderName": "Asha A",
+            "accountType": "salary",
+            "makePrimary": true
+           },
+           "panMasked": null,
+           "proofDocumentId": null,
+           "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+           "requestedAt": "2026-12-16T09:30:00Z",
+           "decidedAt": null,
+           "decidedBy": null,
+           "decisionReason": null
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/change-requests/{changeRequestId}": {
+   "parameters": [
+    {
+     "name": "changeRequestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "get": {
+    "operationId": "getChangeRequest",
+    "tags": [
+     "People"
+    ],
+    "summary": "A change request",
+    "description": "One request, masked, with what is on file now (current) for the comparison.",
+    "x-acube-authorization": {
+     "permission": "employees.bank.view",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be within the caller's branch scope for employees.bank.view or employees.bank.manage; holders of either read the requests."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The request.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeRequest"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-00000000c901",
+         "changeType": "bank_account",
+         "status": "pending",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "note": "Salary account moved",
+         "bankAccount": {
+          "bankName": "Test Bank",
+          "branchName": null,
+          "accountNumberLast4": "9054",
+          "ifsc": "TEST0000001",
+          "accountHolderName": "Asha A",
+          "accountType": "salary",
+          "makePrimary": true
+         },
+         "panMasked": null,
+         "proofDocumentId": null,
+         "approvalRequestId": "00000000-0000-7000-8000-00000000c902",
+         "requestedAt": "2026-12-16T09:30:00Z",
+         "decidedAt": null,
+         "decidedBy": null,
+         "decisionReason": null
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/change-requests/{changeRequestId}/reveal": {
+   "parameters": [
+    {
+     "name": "changeRequestId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "revealChangeRequest",
+    "tags": [
+     "People"
+    ],
+    "summary": "Reveal a requested number",
+    "description": "Answers the full proposed account number or PAN of a pending request for a stated reason, which the audit log keeps (HR-009 pattern; 409 not_pending once decided).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "employees.bank.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The employee must be within the caller's branch scope; never the caller's own request."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "sensitive",
+    "x-acube-audit": "employee.change_request_revealed",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChangeRevealRequest"
+       },
+       "example": {
+        "reason": "Checking the cancelled cheque"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The value.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ChangeRevealed"
+        },
+        "example": {
+         "value": "000011119054"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/projects/{projectId}/billing/rates": {
    "parameters": [
     {
@@ -32984,12 +33695,134 @@
      }
     }
    },
+   "EmployeeContact": {
+    "type": "object",
+    "description": "The employee's contact details (IMP-142). Personal data.",
+    "required": [
+     "mobilePhone",
+     "personalEmail",
+     "currentAddress",
+     "currentCity",
+     "currentPin",
+     "permanentAddress",
+     "permanentCity",
+     "permanentPin",
+     "emergencyContactName",
+     "emergencyContactRelation",
+     "emergencyContactPhone"
+    ],
+    "properties": {
+     "mobilePhone": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "personalEmail": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "currentAddress": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "currentCity": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "currentPin": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "permanentAddress": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "permanentCity": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "permanentPin": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "emergencyContactName": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "emergencyContactRelation": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "emergencyContactPhone": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "ProfileField": {
+    "type": "string",
+    "description": "A profile field, by the name the screens use.",
+    "enum": [
+     "preferredName",
+     "mobilePhone",
+     "personalEmail",
+     "currentAddress",
+     "currentCity",
+     "currentPin",
+     "emergencyContactName",
+     "emergencyContactRelation",
+     "emergencyContactPhone",
+     "legalName",
+     "birthDate",
+     "gender",
+     "joiningDate",
+     "employeeCode",
+     "workEmail",
+     "position",
+     "department",
+     "designation",
+     "branch",
+     "reportingManager",
+     "status",
+     "permanentAddress",
+     "permanentCity",
+     "permanentPin",
+     "bankAccount",
+     "pan"
+    ]
+   },
    "MyProfile": {
     "type": "object",
     "required": [
      "user",
-     "employee"
+     "employee",
+     "contact",
+     "editable",
+     "hrOwned",
+     "changeRequest"
     ],
+    "description": "The caller's account and employee record (PORT-002) with their contact details (IMP-142). The server says which fields the caller edits at once (editable), which only HR changes (hrOwned, \"Ask HR to change\") and which go through a change request (changeRequest); the screens never decide ownership themselves. Empty lists without an employee record.",
     "properties": {
      "user": {
       "$ref": "#/components/schemas/AccountUser"
@@ -33003,6 +33836,34 @@
         "type": "null"
        }
       ]
+     },
+     "contact": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/EmployeeContact"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "editable": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ProfileField"
+      }
+     },
+     "hrOwned": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ProfileField"
+      }
+     },
+     "changeRequest": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ProfileField"
+      }
      }
     }
    },
@@ -33192,6 +34053,14 @@
      }
     }
    },
+   "AccountType": {
+    "type": "string",
+    "enum": [
+     "savings",
+     "current",
+     "salary"
+    ]
+   },
    "BankAccount": {
     "type": "object",
     "description": "Masked. The full account number is never returned (HR-009, SEC-004).",
@@ -33228,6 +34097,29 @@
        "null"
       ],
       "format": "date-time"
+     },
+     "bankName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "Null for accounts added before IMP-142."
+     },
+     "branchName": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "accountType": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AccountType"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -34863,6 +35755,10 @@
         "type": "null"
        }
       ]
+     },
+     "contact": {
+      "$ref": "#/components/schemas/EmployeeContact",
+      "x-acube-restricted": "employees.records.view at branch or all scope"
      }
     }
    },
@@ -34930,6 +35826,77 @@
      "joiningDate": {
       "type": "string",
       "format": "date"
+     },
+     "personalEmail": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "email",
+      "maxLength": 320
+     },
+     "currentAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "currentCity": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 100
+     },
+     "currentPin": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[1-9][0-9]{5}$"
+     },
+     "permanentAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "permanentCity": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 100
+     },
+     "permanentPin": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[1-9][0-9]{5}$"
+     },
+     "emergencyContactName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 200
+     },
+     "emergencyContactRelation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 50
+     },
+     "emergencyContactPhone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\+?[0-9 ()-]{6,20}$"
      }
     }
    },
@@ -47358,6 +48325,396 @@
      },
      "benchBelowPercent": {
       "type": "integer"
+     }
+    }
+   },
+   "MyContactPatch": {
+    "type": "object",
+    "additionalProperties": false,
+    "minProperties": 1,
+    "description": "The self-edit list only (recorded default, IMP-142). A field sent as null is cleared; one left out stays as it was. Any other property, an Aadhaar number included, is refused (422).",
+    "properties": {
+     "preferredName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 100
+     },
+     "mobilePhone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\+?[0-9 ()-]{6,20}$"
+     },
+     "personalEmail": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "email",
+      "maxLength": 320
+     },
+     "currentAddress": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 500
+     },
+     "currentCity": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 100
+     },
+     "currentPin": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^[1-9][0-9]{5}$"
+     },
+     "emergencyContactName": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 200
+     },
+     "emergencyContactRelation": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "maxLength": 50
+     },
+     "emergencyContactPhone": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "pattern": "^\\+?[0-9 ()-]{6,20}$"
+     }
+    }
+   },
+   "ChangeType": {
+    "type": "string",
+    "enum": [
+     "bank_account",
+     "pan"
+    ]
+   },
+   "ChangeStatus": {
+    "type": "string",
+    "enum": [
+     "pending",
+     "approved",
+     "rejected",
+     "cancelled"
+    ]
+   },
+   "BankChange": {
+    "type": "object",
+    "description": "The proposed account, masked.",
+    "required": [
+     "bankName",
+     "branchName",
+     "accountNumberLast4",
+     "ifsc",
+     "accountHolderName",
+     "accountType",
+     "makePrimary"
+    ],
+    "properties": {
+     "bankName": {
+      "type": "string"
+     },
+     "branchName": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "accountNumberLast4": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$"
+     },
+     "ifsc": {
+      "type": "string"
+     },
+     "accountHolderName": {
+      "type": "string"
+     },
+     "accountType": {
+      "$ref": "#/components/schemas/AccountType"
+     },
+     "makePrimary": {
+      "type": "boolean"
+     }
+    }
+   },
+   "CurrentDetails": {
+    "type": "object",
+    "description": "What is on file now, masked (the approver's \"old\" side).",
+    "required": [
+     "primaryAccount",
+     "panMasked"
+    ],
+    "properties": {
+     "primaryAccount": {
+      "oneOf": [
+       {
+        "type": "object",
+        "required": [
+         "bankName",
+         "accountNumberLast4",
+         "ifsc",
+         "accountHolderName"
+        ],
+        "properties": {
+         "bankName": {
+          "type": [
+           "string",
+           "null"
+          ]
+         },
+         "accountNumberLast4": {
+          "type": "string"
+         },
+         "ifsc": {
+          "type": "string"
+         },
+         "accountHolderName": {
+          "type": "string"
+         }
+        }
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "panMasked": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "ChangeRequest": {
+    "type": "object",
+    "required": [
+     "id",
+     "changeType",
+     "status",
+     "employee",
+     "note",
+     "bankAccount",
+     "panMasked",
+     "proofDocumentId",
+     "approvalRequestId",
+     "requestedAt",
+     "decidedAt",
+     "decidedBy",
+     "decisionReason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "changeType": {
+      "$ref": "#/components/schemas/ChangeType"
+     },
+     "status": {
+      "$ref": "#/components/schemas/ChangeStatus"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "bankAccount": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/BankChange"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "panMasked": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The proposed PAN behind five bullets and its last five characters."
+     },
+     "proofDocumentId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "approvalRequestId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "requestedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "decidedBy": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/UserRef"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "decisionReason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "current": {
+      "$ref": "#/components/schemas/CurrentDetails"
+     }
+    }
+   },
+   "ChangeRequestList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/ChangeRequest"
+      }
+     }
+    }
+   },
+   "BankChangeInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "bankName",
+     "accountNumber",
+     "ifsc",
+     "accountHolderName",
+     "accountType"
+    ],
+    "properties": {
+     "bankName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+     },
+     "branchName": {
+      "type": "string",
+      "maxLength": 100
+     },
+     "accountNumber": {
+      "type": "string",
+      "writeOnly": true,
+      "pattern": "^[0-9]{4,34}$",
+      "description": "Digits only. Sealed at once; only the last 4 digits are kept in clear."
+     },
+     "ifsc": {
+      "type": "string",
+      "pattern": "^[A-Z]{4}0[A-Z0-9]{6}$"
+     },
+     "accountHolderName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+     },
+     "accountType": {
+      "$ref": "#/components/schemas/AccountType"
+     },
+     "makePrimary": {
+      "type": "boolean",
+      "default": false
+     }
+    }
+   },
+   "ChangeRequestCreate": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "changeType"
+    ],
+    "description": "A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise).",
+    "properties": {
+     "changeType": {
+      "$ref": "#/components/schemas/ChangeType"
+     },
+     "bankAccount": {
+      "$ref": "#/components/schemas/BankChangeInput"
+     },
+     "pan": {
+      "type": "string",
+      "writeOnly": true,
+      "pattern": "^[A-Za-z]{5}[0-9]{4}[A-Za-z]$"
+     },
+     "proofDocumentId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "note": {
+      "type": "string",
+      "maxLength": 500
+     }
+    }
+   },
+   "ChangeRevealRequest": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "reason"
+    ],
+    "properties": {
+     "reason": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 200
+     }
+    }
+   },
+   "ChangeRevealed": {
+    "type": "object",
+    "required": [
+     "value"
+    ],
+    "properties": {
+     "value": {
+      "type": "string",
+      "description": "The full proposed account number or PAN."
      }
     }
    },
