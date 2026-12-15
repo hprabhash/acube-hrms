@@ -1657,3 +1657,16 @@ Test-first: `ACUBE_MIGRATE_TO=60 bash db/scripts/test.sh` failed only `85_idempo
 | Codex | `codex exec -s read-only` | one Medium (MentionsNumber misses `95133.00`): not reproduced, the test asserts that case and passes (a `.` is refused only before the number) |
 
 Not run: `pnpm build`, Playwright (no screens changed; the web builds belong to IMP-136).
+
+### Real-API suite after IMP-123, IMP-135 and IMP-136 (2026-12-15)
+
+`pnpm build`, then the whole real-API suite in one invocation (`npx playwright test -c playwright.real-api.config.ts --workers=1`): 50 passed, 10 failed (desktop-light and mobile-dark).
+- **leave and notifications:** `page.getByRole("status")` matched two elements (the system pages' hidden live region from `5db4e99` and the page's message). The two specs now look inside `main`, as the other journeys do. This tightens the locator and removes no check.
+- **projects and timesheets:** sign-in refused with "Too many attempts".
+- **security:** 3 sessions found, not 1.
+
+The last two are both caused by shared accounts in one run (KL-115), not a product defect.
+
+Rerun in a fresh invocation, `leave`, `notifications`, `projects`, `security` and `timesheets`: 10 passed, security 2 failed (sessions left by the other journeys). `security.spec.ts` alone: 4 passed. `activity` and `onboarding` (changed by IMP-136) passed in the full run, as did the idempotency-covered creates across every journey.
+
+KL-113 and KL-114: the idempotency unit had numbered its limitation KL-113, which was already taken by the settlement test-order limitation. It is renumbered to KL-114 in the limitations, decisions and progress files.

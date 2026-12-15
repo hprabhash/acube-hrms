@@ -63,7 +63,7 @@ test("an approved leave raises the requester's bell and its notification opens t
   await expect(apply.getByText("1 day counted")).toBeVisible({ timeout: 15_000 });
   await apply.getByLabel("Reason (optional)").fill(`Notified ${run}`);
   await apply.getByRole("button", { name: "Apply" }).click();
-  await expect(emp.getByRole("status")).toContainText("is waiting for approval");
+  await expect(emp.getByRole("main").getByRole("status")).toContainText("is waiting for approval");
   await emp.goto("/");
   await expect(emp.getByRole("link", { name: /^Notifications/ }).first()).toBeVisible({ timeout: 15_000 });
   const before = await unread(emp);
@@ -73,7 +73,7 @@ test("an approved leave raises the requester's bell and its notification opens t
   const inbox = admin.getByRole("list", { name: "Waiting for your decision" });
   await expect(inbox).toContainText(`Notified ${run}`, { timeout: 15_000 });
   await inbox.getByRole("button", { name: new RegExp(`^Approve ${c.name}'s ${typeName.toLowerCase()} for `) }).click();
-  await expect(admin.getByRole("status")).toContainText("Approved");
+  await expect(admin.getByRole("main").getByRole("status")).toContainText("Approved");
 
   // The requester's bell counts it: on focus, without waiting for the minute's poll.
   await emp.reload();
