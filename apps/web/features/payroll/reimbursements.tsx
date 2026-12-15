@@ -13,6 +13,7 @@ import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -546,13 +547,13 @@ function ClaimForm({
               <span className={label} id={`${ids.err}-type-l`}>
                 Claim type{req}
               </span>
-              <div role="radiogroup" aria-labelledby={`${ids.err}-type-l`} aria-describedby={described("type")} className="flex flex-wrap gap-1.5">
+              <RadioGroup aria-labelledby={`${ids.err}-type-l`} aria-describedby={described("type")} className="flex flex-wrap gap-1.5">
                 {mine.types.map((t) => (
                   <button key={t.type.id} type="button" role="radio" aria-checked={typeId === t.type.id} onClick={() => setTypeId(t.type.id)} className={chip(typeId === t.type.id)}>
                     {t.type.name}
                   </button>
                 ))}
-              </div>
+              </RadioGroup>
               {err("type")}
             </div>
             <div className="grid content-start gap-1.5">
@@ -612,13 +613,13 @@ function ClaimForm({
                 <span className={label} id={`${ids.err}-project-l`}>
                   Client project (if billable)
                 </span>
-                <div role="radiogroup" aria-labelledby={`${ids.err}-project-l`} aria-describedby={described("project")} className="flex flex-wrap gap-1.5">
+                <RadioGroup aria-labelledby={`${ids.err}-project-l`} aria-describedby={described("project")} className="flex flex-wrap gap-1.5">
                   {[{ id: "", name: "Not billable" }, ...projects].map((p) => (
                     <button key={p.id || "none"} type="button" role="radio" aria-checked={projectId === p.id} onClick={() => setProjectId(p.id)} className={chip(projectId === p.id)}>
                       {p.name}
                     </button>
                   ))}
-                </div>
+                </RadioGroup>
                 {err("project")}
               </div>
             )}

@@ -33,6 +33,8 @@ export type IconName =
   | "HandCoins"
   | "Receipt"
   | "ReceiptIndianRupee"
+  | "Megaphone"
+  | "Newspaper"
   | "Package"
   | "RefreshCw"
   | "ChartColumn"
@@ -53,6 +55,8 @@ export interface MenuItem {
   anyOf?: string[];
   /** Permission codes the item needs as well, every one of them. Absent: none. */
   allOf?: string[];
+  /** A count the sidebar shows beside the label (IMP-116: unread announcements). */
+  count?: "announcements";
 }
 
 export interface MenuSection {
@@ -137,6 +141,15 @@ export const MENU: MenuSection[] = [
         label: "My assets",
         href: "/me/assets",
         icon: "MonitorSmartphone",
+      },
+      {
+        // Everyone's reader (IMP-116, a project addition), with the unread count. The design's
+        // megaphone stays with HR's item, one icon per item.
+        id: "my-announcements",
+        label: "Announcements",
+        href: "/announcements",
+        icon: "Newspaper",
+        count: "announcements",
       },
     ],
   },
@@ -226,6 +239,14 @@ export const MENU: MenuSection[] = [
         href: "/organisation/holidays",
         icon: "CalendarDays",
         anyOf: ["holidays.calendar.manage"],
+      },
+      {
+        // HR's announcements (Announcements.dc.html, hr nav L1445; IMP-116).
+        id: "hr-announcements",
+        label: "Announcements",
+        href: "/hr/announcements",
+        icon: "Megaphone",
+        anyOf: ["announcements.manage"],
       },
     ],
   },
@@ -392,6 +413,8 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/payroll/reimbursements",
   "/payroll/reports",
   "/payroll/settings",
+  "/announcements",
+  "/hr/announcements",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

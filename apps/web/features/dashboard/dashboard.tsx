@@ -22,6 +22,8 @@ import { goToSignIn, useLoad, type Loaded } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
 import { listNotifications } from "@/features/activity/activity-client";
+import { myFeed } from "@/features/announcements/announcements-client";
+import { PostIcon } from "@/features/announcements/announcement-parts";
 import {
   clock,
   getToday,
@@ -245,6 +247,7 @@ function EmployeeDashboard(p: DashboardProps) {
             </div>
           </Hero>
           <NextHoliday state={holidays} retry={retryHolidays} today={today} />
+          <PinnedAnnouncements api={api} timeZone={timeZone} />
         </div>
         <Today api={api} today={today} timeZone={timeZone} />
       </div>
@@ -931,6 +934,39 @@ function UpcomingHolidays({
             </>
           )
         }
+      </Body>
+    </Card>
+  );
+}
+
+/** HR's pinned announcements (IMP-116 point 9; "Pinned posts stay at the top of everyone's
+ * dashboard", Announcements.dc.html L1973). No dashboard file draws this card, so it uses the
+ * dashboard's card; each post opens on the reader. */
+function PinnedAnnouncements({ api, timeZone }: { api: ApiClient; timeZone: string }) {
+  const [state, retry] = useLoad(() => myFeed(api), [api]);
+  return (
+    <Card title="Pinned announcements" note="From HR, for you" action={<MoreLink href="/announcements">All</MoreLink>} className="enter enter-2">
+      <Body state={state} retry={retry} what="announcements">
+        {(feed) => {
+          const pinned = feed.data.filter((p) => p.pinned).slice(0, 3);
+          return pinned.length === 0 ? (
+            <Muted>Nothing is pinned right now.</Muted>
+          ) : (
+            <ul className="divide-y divide-ac-border">
+              {pinned.map((p) => (
+                <li key={p.id} className="flex items-center gap-3 py-2.5">
+                  <PostIcon size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <Link href={`/announcements#announcement-${p.id}`} className={cn("block text-[14px] break-words text-ac-fg hover:underline", !p.read && "font-semibold")}>
+                      {p.title}
+                    </Link>
+                    <span className="block text-[12px] text-ac-muted">{`${dayMonth(companyDate(p.publishedAt, timeZone))}${p.read ? "" : " · Unread"}`}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          );
+        }}
       </Body>
     </Card>
   );

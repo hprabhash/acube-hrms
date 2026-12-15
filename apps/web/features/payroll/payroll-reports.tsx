@@ -107,12 +107,12 @@ export function Kpis({ label, className, children }: { label: string; className?
   );
 }
 
-export function Kpi({ label, value, detail }: { label: string; value: ReactNode; detail?: string }) {
+export function Kpi({ label, value, detail, tone }: { label: string; value: ReactNode; detail?: string; /** The detail's colour, as a design's KPI tone draws it. */ tone?: "success" }) {
   return (
     <div className="grid content-start gap-1 px-5 py-4">
       <p className="text-[12px] text-ac-muted">{label}</p>
       <p className="text-[22px] leading-tight font-semibold text-ac-fg">{value}</p>
-      {detail && <p className="text-[12px] text-ac-muted">{detail}</p>}
+      {detail && <p className={cn("text-[12px]", tone === "success" ? "text-ac-success" : "text-ac-muted")}>{detail}</p>}
     </div>
   );
 }

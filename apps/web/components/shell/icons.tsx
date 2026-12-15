@@ -42,6 +42,8 @@ import {
   HandCoins,
   Receipt,
   ReceiptIndianRupee,
+  Megaphone,
+  Newspaper,
   type LucideIcon,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
@@ -82,6 +84,8 @@ const ICONS: Record<IconName, LucideIcon> = {
   HandCoins,
   Receipt,
   ReceiptIndianRupee,
+  Megaphone,
+  Newspaper,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {

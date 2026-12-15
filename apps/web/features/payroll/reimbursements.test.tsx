@@ -264,6 +264,36 @@ describe("MyReimbursements", () => {
     expect(f.calls.some((c) => c.method === "POST")).toBe(false);
   });
 
+  it("works the status segment and the claim type with the keyboard (one tab stop, arrows select)", async () => {
+    const user = userEvent.setup();
+    render(<MyReimbursements api={setup().api} />);
+    const table = await screen.findByRole("table", { name: "Your claims" });
+    const seg = screen.getByRole("radiogroup", { name: "Status" });
+    const all = within(seg).getByRole("radio", { name: /^All/ });
+    expect(within(seg).getAllByRole("radio").map((r) => r.tabIndex)).toEqual([0, -1, -1, -1]);
+    all.focus();
+    await user.keyboard("{ArrowRight}");
+    const progress = within(seg).getByRole("radio", { name: /^In progress/ });
+    expect(document.activeElement).toBe(progress);
+    expect(progress.getAttribute("aria-checked")).toBe("true");
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    expect(within(seg).getByRole("radio", { name: /^Rejected/ }).getAttribute("aria-checked")).toBe("true");
+
+    await user.click(screen.getByRole("button", { name: "New claim" }));
+    const form = await screen.findByRole("dialog", { name: "New reimbursement claim" });
+    const types = within(form).getByRole("radiogroup", { name: "Claim type" });
+    const radios = within(types).getAllByRole("radio");
+    // Nothing chosen yet: the first type is the group's tab stop.
+    expect(radios.map((r) => r.tabIndex)).toEqual([0, ...radios.slice(1).map(() => -1)]);
+    radios[0]!.focus();
+    await user.keyboard("{End}");
+    expect(document.activeElement).toBe(radios.at(-1));
+    expect(radios.at(-1)!.getAttribute("aria-checked")).toBe("true");
+    await user.keyboard("{Home}");
+    expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("names who decides and submits a claim", async () => {
     const user = userEvent.setup();
     const f = setup();

@@ -31,7 +31,7 @@ describe("buildMenu", () => {
           "holidays",
         ],
       ],
-      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets"]],
+      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements"]],
     ]);
   });
 
@@ -91,6 +91,19 @@ describe("buildMenu", () => {
       "team",
       ["projects"],
     ]);
+    // Announcements (IMP-116): HR writes them under Organisation with announcements.manage.
+    expect(shape(["announcements.manage"])).toContainEqual(["organisation", ["hr-announcements"]]);
+    expect(shape(["organization.structure.view", "holidays.calendar.manage", "announcements.manage"])).toContainEqual([
+      "organisation",
+      ["branches", "holiday-calendar", "hr-announcements"],
+    ]);
+  });
+
+  it("counts unread announcements on the reader's item only (IMP-116)", () => {
+    const items = MENU.flatMap((s) => s.items);
+    expect(items.filter((i) => i.count).map((i) => [i.id, i.count])).toEqual([["my-announcements", "announcements"]]);
+    expect(items.find((i) => i.id === "my-announcements")?.href).toBe("/announcements");
+    expect(items.find((i) => i.id === "hr-announcements")?.href).toBe("/hr/announcements");
   });
 
   it("is the union of all grants, in the specified section order", () => {
@@ -176,5 +189,7 @@ describe("buildMenu", () => {
     expect(built).toContain("/hr/leave");
     expect(built).toContain("/me/projects");
     expect(built).toContain("/organisation/structure");
+    expect(built).toContain("/announcements");
+    expect(built).toContain("/hr/announcements");
   });
 });

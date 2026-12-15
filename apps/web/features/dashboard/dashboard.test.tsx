@@ -35,9 +35,31 @@ const balance = (code: string, name: string, available: string | null) => ({
   available,
 });
 
-function api(over: { balances?: number; checkedIn?: boolean } = {}) {
+const feedPost = (id: string, title: string, pinned: boolean, read: boolean, publishedAt: string) => ({
+  id,
+  title,
+  body: "Details.",
+  audience: { kind: "all", id: null, name: null },
+  pinned,
+  publishedAt,
+  read,
+  readAt: read ? publishedAt : null,
+});
+const FEED = [
+  feedPost("f1", "2027 holiday calendar is out", true, false, "2026-12-12T04:30:00Z"),
+  feedPost("f2", "Updated work-from-home guidelines", true, true, "2026-12-01T04:30:00Z"),
+  feedPost("f3", "Coimbatore office: power maintenance", false, false, "2026-12-11T04:30:00Z"),
+];
+
+function api(over: { balances?: number; checkedIn?: boolean; feed?: number | typeof FEED } = {}) {
   let checkedIn = over.checkedIn ?? false;
   return routedApi((c) => {
+    // Announcements (IMP-116): the pinned card reads the caller's feed.
+    if (c.url === "/announcements") {
+      if (typeof over.feed === "number") return [over.feed, { status: over.feed, title: "Failed" }];
+      const data = over.feed ?? FEED;
+      return [200, { unread: data.filter((p) => !p.read).length, data }];
+    }
     if (c.url === "/me/profile") return [200, profile];
     if (c.url === "/me/leave/balances")
       return over.balances
@@ -318,6 +340,28 @@ describe("Dashboard", () => {
       "Kaveri Retail · POS Modernisation26.0 h",
       "Meridian Health · Claims Portal14.0 h",
     ]);
+  });
+
+  it("shows the pinned announcements, each linking to the reader (IMP-116)", async () => {
+    const { container } = render(<Dashboard api={api().api} {...props} />);
+    const card = await screen.findByRole("region", { name: "Pinned announcements" });
+    const first = await within(card).findByRole("link", { name: "2027 holiday calendar is out" });
+    expect(first.getAttribute("href")).toBe("/announcements#announcement-f1");
+    expect(within(card).getByRole("link", { name: "Updated work-from-home guidelines" })).toBeTruthy();
+    // Only pinned posts: the rest are on the reader.
+    expect(within(card).queryByText("Coimbatore office: power maintenance")).toBeNull();
+    expect(within(card).getByText("12 Dec · Unread")).toBeTruthy();
+    expect(within(card).getByText("1 Dec")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: "All" }).getAttribute("href")).toBe("/announcements");
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("says when nothing is pinned, and fails on its own (IMP-116)", async () => {
+    render(<Dashboard api={api({ feed: FEED.map((p) => ({ ...p, pinned: false })) }).api} {...props} />);
+    const card = await screen.findByRole("region", { name: "Pinned announcements" });
+    expect(await within(card).findByText("Nothing is pinned right now.")).toBeTruthy();
+    render(<Dashboard api={api({ feed: 500 }).api} {...props} />);
+    expect(await screen.findByText(/announcements could not be loaded/i)).toBeTruthy();
   });
 
   it("loads each shared list once (CL-DASH-1 #2)", async () => {

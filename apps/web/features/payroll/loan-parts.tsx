@@ -2,6 +2,7 @@
 // with its header, the chip, the segmented control and a definition row.
 import type { ReactNode } from "react";
 import { cardClass } from "@/components/app/kit";
+import { RadioGroup } from "@/components/app/radio-group";
 import { cn } from "@/lib/utils";
 export function Panel({ id, title, sub, side, children }: { id: string; title: string; sub?: ReactNode; side?: ReactNode; children: ReactNode }) {
   return (
@@ -36,7 +37,7 @@ export function Chip({ tone, children }: { tone: "ok" | "warn" | "neu"; children
 
 export function Segmented<T extends string | number>({ label, value, options, onChange, className }: { label: string; value: T | null; options: [T, string][]; onChange: (v: T) => void; className?: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("grid gap-1 rounded-[10px] bg-ac-surface-2 p-1", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+    <RadioGroup aria-label={label} className={cn("grid gap-1 rounded-[10px] bg-ac-surface-2 p-1", className)} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map(([v, text]) => (
         <button
           key={String(v)}
@@ -52,7 +53,7 @@ export function Segmented<T extends string | number>({ label, value, options, on
           {text}
         </button>
       ))}
-    </div>
+    </RadioGroup>
   );
 }
 

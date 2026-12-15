@@ -8,6 +8,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { CircleCheck, House, IndianRupee, Info, Layers, Plus, Receipt } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, FormDialog, inputClass, LoadingRows, PageHeader, primaryClass, StatusPill } from "@/components/app/kit";
+import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -387,7 +388,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
           </div>
           <div className="grid gap-2">
             <span className="text-[12.5px] font-medium text-ac-fg-2">Recover over</span>
-            <div role="radiogroup" aria-label="Tenure" className="grid grid-cols-4 gap-2">
+            <RadioGroup aria-label="Tenure" className="grid grid-cols-4 gap-2">
               {chips(mine.rule, kind).map((m) => (
                 <button
                   key={m}
@@ -403,7 +404,7 @@ function Planner({ api, mine, onRequest }: { api: ApiClient; mine: Mine; onReque
                   {m} months
                 </button>
               ))}
-            </div>
+            </RadioGroup>
           </div>
         </div>
         <div className="flex flex-col gap-2.5 bg-ac-surface-2 px-5 py-[18px]" aria-live="polite">

@@ -43,6 +43,12 @@ export const SESSIONS = {
     employee: { id: "01937000-0000-7000-8000-0000000d0163", employeeCode: "ATS-000063", displayName: "Lakshmi Sundaram" },
     permissions: ["payroll.runs.view", "payroll.runs.manage", "payroll.runs.approve", "payroll.salary.manage", "payroll.settings.manage"].map(grant),
   },
+  // HR who writes announcements (IMP-116), with an employee record of their own.
+  "e2e-hr": {
+    ...base("Priya Venkatesh", "priya@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0107", employeeCode: "ATS-000107", displayName: "Priya Venkatesh" },
+    permissions: ["announcements.manage", "organization.structure.view"].map(grant),
+  },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
     twoStepEnabled: true,
@@ -829,7 +835,37 @@ const LEAVE_REQUESTS = [
   }),
 ];
 
+// Announcements (IMP-116): posts in every state, two pinned, one for a branch with a very long
+// name, one for a department, with a very long title and a multi-line body. The list answers the
+// same for every status filter. Fictional content.
+const ANN_ALL = { kind: "all", id: null, name: null };
+const ANN = (n, over) => ({
+  id: id(1900 + n), title: "2027 holiday calendar is out", body: "Each branch has its own list. Open Holidays to see yours and add every holiday to your calendar.",
+  audience: ANN_ALL, pinned: false, emailRequested: false, status: "published", publishAt: null, publishedAt: "2026-12-07T04:30:00Z", archivedAt: null,
+  reads: 9, audienceSize: 14, updatedAt: "2026-12-07T04:30:00Z", version: '"1"', ...over,
+});
+const ANN_POSTS = [
+  ANN(1, { pinned: true, emailRequested: true }),
+  ANN(2, {
+    title: "Updated work-from-home guidelines for every team across the Bengaluru Koramangala innovation and delivery centre and the head office",
+    body: "From January, teams agree their office days with their manager.\nBook a desk at least a day ahead, and keep your status current in chat.",
+    pinned: true, publishedAt: "2026-12-01T05:00:00Z", reads: 12,
+  }),
+  ANN(3, {
+    title: "Power maintenance on Saturday", body: "The building switches to generator power from 9 am to 1 pm. Shut down desktops on Friday evening.",
+    audience: { kind: "branch", id: id(103), name: "Bengaluru Koramangala innovation and delivery centre" }, publishedAt: "2026-12-05T05:00:00Z", reads: 2, audienceSize: 4,
+  }),
+  ANN(4, { title: "Health insurance top-up: enrolment opens", body: "You can add a top-up to the group health cover for yourself and your family.", status: "scheduled", publishedAt: null, publishAt: "2027-01-04T03:30:00Z", reads: 0 }),
+  ANN(5, {
+    title: "Engineering all-hands in January", body: "Agenda: the platform roadmap, the release calendar and the on-call rota.", status: "draft", publishedAt: null, reads: 0,
+    audience: { kind: "department", id: id(201), name: "Engineering" },
+  }),
+];
+const FEED_ITEM = (p, read) => ({ id: p.id, title: p.title, body: p.body, audience: p.audience, pinned: p.pinned, publishedAt: p.publishedAt, read, readAt: read ? p.publishedAt : null });
+
 Object.assign(LISTS, {
+  "/api/v1/hr/announcements": { kpis: { publishedLast30Days: 3, scheduled: 1, drafts: 1, readRate: 64 }, data: ANN_POSTS },
+  "/api/v1/announcements": { unread: 2, data: [FEED_ITEM(ANN_POSTS[0], false), FEED_ITEM(ANN_POSTS[1], true), FEED_ITEM(ANN_POSTS[2], false)] },
   "/api/v1/branches": {
     data: [
       branch(1, "CHN", "Chennai head office", "Chennai", "Tamil Nadu"),

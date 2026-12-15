@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { buildMenu } from "@/features/shell/navigation";
 import type { Session } from "@/features/session/read-session";
-import { AppSidebar } from "./app-sidebar";
+import { LiveSidebar } from "./live-sidebar";
 import { ShellProvider } from "./shell-context";
 import "./shell.css";
 
@@ -34,7 +34,7 @@ export async function AppShell({
           hasEmployee: session.employee != null,
         }}
       >
-        <AppSidebar menu={menu} organization={session.organization.name} />
+        <LiveSidebar menu={menu} organization={session.organization.name} />
         <SidebarInset className="acube-panel">{children}</SidebarInset>
       </ShellProvider>
     </SidebarProvider>

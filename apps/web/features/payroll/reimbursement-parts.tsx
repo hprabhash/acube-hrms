@@ -9,6 +9,7 @@ import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChevronDown, ChevronUp, CircleAlert, Receipt, Search, TriangleAlert } from "lucide-react";
 import type { Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, FormDialog, inputClass, TextField } from "@/components/app/kit";
+import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
@@ -214,7 +215,7 @@ export function ClaimsTable({
           <input type="search" aria-label="Search claims" placeholder="Search claims" value={q} onChange={(e) => setQ(e.target.value)} className={cn(inputClass, "h-8 w-[250px] pl-8 text-[13px] max-[720px]:w-full")} />
         </span>
         {withSegment && (
-          <div role="radiogroup" aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
+          <RadioGroup aria-label="Status" className="ml-auto flex flex-wrap gap-0.5 rounded-[9px] border border-ac-border bg-ac-surface-2 p-0.5 max-[720px]:ml-0">
             {SEGMENTS.map(([s, words]) => (
               <button
                 key={s}
@@ -231,7 +232,7 @@ export function ClaimsTable({
                 <span className="text-[11px] text-ac-muted tabular-nums">{count(s)}</span>
               </button>
             ))}
-          </div>
+          </RadioGroup>
         )}
       </div>
       {rows.length === 0 ? (

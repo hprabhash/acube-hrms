@@ -3234,3 +3234,122 @@ A subagent built this unit under the spec. I reviewed it and reran the checks.
   2. *P2: publishing through PUT was audited only as `announcement.updated`.* Fixed RED first: the edit now also records `announcement.published`.
 
   It found no tenant-isolation, audience, read-ownership or trigger-order bypass.
+
+## IMP-124 to IMP-126: Exits and final settlement (HR-010, HR-011, AUTH-013), spec (2026-12-15)
+
+**Sources.**
+- The design is `Exits.dc.html` plus Profile › Separation (`DESIGN_SPEC_EXITS.md`).
+- The rules are the provisional defaults of BR-EXT-001, from `.project/research/EXIT_SETTLEMENT_RESEARCH_2026-12-15.md` section 8. Each rule is a versioned company setting with its source; no compliance is claimed.
+- Gratuity uses the BR-GRT-001 defaults and the existing gratuity engine (IMP-103, IMP-110).
+
+**IMP-124: exit cases, clearance and the end of sign-in (API and database).**
+
+1. **Permissions.**
+   - `exits.manage`: hr, branch scope; org_admin may assign it.
+   - `exits.clear.it`: it_admin.
+   - `exits.clear.finance`: payroll.
+   - The employee's manager clears the manager item.
+   - The settlement uses the payroll codes: `payroll.runs.manage` computes it and `payroll.runs.approve` approves it.
+   - Matrix rows L78 and L83.
+2. **`exit_cases`.**
+   - Fields:
+     - the employee;
+     - the separation type: `resignation`, `termination`, `retirement`, `end_of_contract`, `absconding`, `medical` or `death` (Profile lists death, so it is kept);
+     - the reason and submitted date;
+     - the requested and the policy last working day: the submission date plus the notice for the employee's tier, 30 days on probation and 60 confirmed, from the settings;
+     - the final LWD, the shortfall days, the waived days and the waiver reason;
+     - the recovery-consent flag;
+     - rehire (`yes`, `no` or `review`);
+     - the exit interview: date and notes, which are sensitive;
+     - the status;
+     - who created, accepted and confirmed the case, and when.
+   - Statuses: `submitted`, `accepted`, `confirmed`, `clearing`, `settling`, `settled`, `closed` or `withdrawn`.
+3. **Lifecycle.**
+   - An employee resigns from Profile › Separation. The manager accepts the resignation as a step in the approvals inbox (`exit.resignation`), which the design lacks, or proposes another LWD.
+   - HR confirms the type, the final LWD and any waiver. HR starts any employer-initiated type directly, with a reason.
+   - The employee may withdraw while the case is `submitted`.
+   - Confirming sets the employee to `on_notice`; settling sets them to `exited`.
+4. **Clearance.**
+   - The four teams of the design: IT (devices returned, from the assets module, and access), Finance (advances, loans and open claims, from the payroll data), Manager (handover) and HR (exit interview and No Dues).
+   - The teams work in parallel. The design's fixed order is relaxed, and PRD's "Admin" is folded into IT, both recorded.
+   - Each item is `pending`, `cleared` or `flagged` with a note.
+   - Clearance never holds the settlement or the letters (statutory deadlines, research 8.1): a flagged item becomes a recovery line or a note.
+5. **End of sign-in (AUTH-013).** Sign-in and session refresh are refused after the end of the final LWD, in the company's time zone. This is checked in the sign-in path and in session validation, and audited.
+6. **Endpoints.**
+   - `GET /me/exit`, `POST /me/exit` (resign) and `.../withdraw`.
+   - `GET /hr/exits` returns the KPIs, the list and the board.
+   - `POST /hr/exits` starts an employer-initiated exit.
+   - `GET /hr/exits/{id}`.
+   - `POST .../confirm`, `.../clearance/{team}` and `.../interview`.
+   - `GET/PUT /hr/exits/settings`.
+   - Every write is audited.
+
+**IMP-125: the full-and-final settlement (payroll).**
+
+7. **A settlement is an off-cycle run of kind `settlement`** for one person, reusing the payrun engine. Lines follow research table 8.5:
+   - salary for days worked to the LWD, with loss of pay;
+   - arrears owed;
+   - notice pay in lieu, when the employer releases early;
+   - leave encashment of the whole earned-leave balance at fixed gross ÷ 26. A setting switches to "statutory floor only" (handbook 7.11); this needs an owner decision;
+   - gratuity if eligible;
+   - verified claims not yet paid;
+   - the loan and advance balances, within the 50% cap, with the rest shown as receivable;
+   - the notice shortfall recovery: fixed gross ÷ 30 × days, set off only against non-wage lines with consent, otherwise shown as receivable;
+   - employee PF, ESI, PT and LWF on the wage lines;
+   - TDS by the off-cycle method (IMP-092);
+   - the net payable, never below zero, with the receivable shown.
+
+   Not built, recorded as KL-110: retrenchment compensation, Telangana service compensation, statutory bonus at exit, asset-loss recovery (the r.18 show-cause), and the PF exit filing.
+8. **Due dates.**
+   - The settlement is due by LWD + 2 working days, on the company calendar; gratuity by LWD + 30 days. Both are shown as overdue badges.
+   - Maker-checker as for payroll runs: compute, then approval by someone else (not the subject), then paid with the next bank file (the existing bank-file flow).
+9. **Letters.**
+   - The service certificate and relieving or experience letter are PDFs, made with the payslip PDF library and fictional templates, available from the LWD (by LWD + 10 days). The design unlocks them after "Paid"; that conflicts with the statutory duty and is recorded under IMP-074.
+   - The settlement statement PDF is available after approval.
+
+**IMP-126: screens.**
+
+10. **`/hr/exits`** follows the design: the KPIs, the list and board, and the record sheet with the clearance, F&F, interview and letters tabs. The actions per role are as above.
+11. **Profile › Separation:** the employee resigns, sees their case and withdraws while it is submitted.
+12. **Payroll's settlement approval** appears in the payroll runs list as kind "Settlement".
+13. **Demo cases and tests.**
+    - Demo cases are fictional, at every state.
+    - Tests:
+      - Vitest RED first;
+      - mock e2e with axe;
+      - a real-API journey: resign, accept, confirm, clear, settle, approve, letters.
+
+## IMP-116 as built (2026-12-15)
+
+A subagent built this unit under the spec; I reviewed its work and reran the checks.
+
+- **Pages.**
+  - `/hr/announcements` (Organisation › Announcements, `announcements.manage`) has:
+    - the KPIs, with "—" for the read rate when it is null;
+    - cards with the Pinned chip, status, audience, date and read words, and Pin/Unpin and Archive, where Undo calls restore and takes the focus;
+    - the drawer with the design's presets and copy;
+    - the project additions: audience by branch chips or a department, "Save as draft", a date and time for Schedule in the company time zone, a submit label that follows the choice, Edit with If-Match, "Publish now" for drafts and scheduled posts, the status segment, and "Email requested".
+  - `/announcements` (My records › Announcements) shows the feed, pinned first, with Unread chips. Opening a post records the read once and updates the sidebar's unread badge, whose accessible name is "Announcements, n unread". The badge refreshes on events and never polls.
+  - The employee dashboard has a "Pinned announcements" card with up to 3 posts.
+- **Deviations from the design, recorded under IMP-074:**
+  - Every post uses the megaphone icon, because the API stores no icon per post.
+  - The KPIs are the kit's divided strip.
+  - Card titles are h2, to keep the heading order.
+  - Card buttons are named with the post title ("Archive {title}"), and wrap under the text below 640 px.
+  - The textarea has `aria-invalid` and `aria-describedby`.
+  - Older posts read "Published 1 Dec 2026".
+  - Confirmations appear in place, as in the other modules, instead of floating toasts.
+  - The reader's menu item uses the Newspaper icon, so each item has its own.
+- **Real-API journey** (`e2e/real-api/announcements.spec.ts`): HR publishes a pinned post, the employee opens it from the dashboard card, the read count rises, and HR archives the post and undoes it. The browser-test seed has no announcements manager, so the spec is held back until `SeedBrowser` grants `announcements.manage` to the HR user. That grant waits for the onboarding unit, which has `seed.go` open.
+- **Codex review (read-only).**
+  1. *A fresh Idempotency-Key on each create retry.* Moved to IMP-123: the server stores no keys yet (KL-70), so the client change and the store go together.
+  2. *Radio groups without keyboard behaviour.* The hand-made groups in five modules lacked it, so one shared roving-focus helper was built and applied to all of them.
+  3. *A scheduled local time that doesn't exist, or is ambiguous, in a daylight-saving zone was silently moved.* It is now refused.
+  4. *Focus did not go to the first invalid field.* It does now.
+
+  Fixes 2 to 4 were made RED first.
+- **Token test.** The KL-107 test now also scans untracked files (`git grep --untracked`). It has a 30-second timeout because `git grep` runs in a child process, which can exceed vitest's 5-second default on a loaded machine.
+- **Review fixes as built.**
+  - `components/app/radio-group.tsx` (`RadioGroup`) gives every hand-made radio group a roving tab stop, arrow keys, Home and End, and skips disabled radios. It is applied in the announcement, loan, reimbursement and declaration screens; no raw `role="radiogroup"` is left.
+  - `components/app/first-error-focus.ts` moves the focus to the first invalid field after a refused submit, or a 422 response.
+  - A scheduled time that the clocks skip, or repeat, in the company time zone is refused with "That time doesn't exist or happens twice in the company's time zone (the clocks change). Pick another time."

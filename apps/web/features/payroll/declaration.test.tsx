@@ -150,6 +150,24 @@ describe("MyDeclaration", () => {
     );
   });
 
+  it("picks the regime with the keyboard: one tab stop, arrows move and select", async () => {
+    render(<MyDeclaration api={api().api} />);
+    const save = await screen.findByRole("button", { name: "Save regime" });
+    const regimes = screen.getByRole("radiogroup", { name: "Tax regime" });
+    const old = within(regimes).getByRole("radio", { name: /Old regime/ });
+    const neu = within(regimes).getByRole("radio", { name: /New regime/ });
+    expect([old.tabIndex, neu.tabIndex]).toEqual([-1, 0]);
+    neu.focus();
+    await userEvent.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(old);
+    expect(old.getAttribute("aria-checked")).toBe("true");
+    expect([old.tabIndex, neu.tabIndex]).toEqual([0, -1]);
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    await userEvent.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(neu);
+    expect(neu.getAttribute("aria-checked")).toBe("true");
+  });
+
   it("walks the six steps, with Provident Fund counted and the HRA figures from the estimate", async () => {
     render(<MyDeclaration api={api().api} />);
     const steps = await screen.findByRole("navigation", {

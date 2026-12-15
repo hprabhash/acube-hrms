@@ -16,6 +16,7 @@ import {
   LoadingRows,
   primaryClass,
 } from "@/components/app/kit";
+import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn, useLoad } from "@/components/app/use-load";
 import { failMessage } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
@@ -632,8 +633,7 @@ export function DeclarationSection({
                 <span className="text-[12.5px] font-medium text-ac-fg-2">
                   City of residence
                 </span>
-                <div
-                  role="radiogroup"
+                <RadioGroup
                   aria-label="City type"
                   className={cn("grid gap-2.5", two)}
                 >
@@ -676,7 +676,7 @@ export function DeclarationSection({
                       </span>
                     </button>
                   ))}
-                </div>
+                </RadioGroup>
               </div>
               <Field
                 label="Landlord name"
@@ -935,8 +935,7 @@ function RegimeCard({
           Estimated tax for the year
         </span>
       </div>
-      <div
-        role="radiogroup"
+      <RadioGroup
         aria-label="Tax regime"
         className="grid grid-cols-2 gap-2.5 max-sm:grid-cols-1"
       >
@@ -988,7 +987,7 @@ function RegimeCard({
             </button>
           );
         })}
-      </div>
+      </RadioGroup>
       <div className="flex flex-wrap items-center gap-2.5">
         <p className="min-w-[200px] flex-1 text-[12px] text-ac-fg-2">{note}</p>
         {!readOnly && (

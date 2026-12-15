@@ -76,9 +76,9 @@ describe("AppSidebar", () => {
     renderSidebar(["approvals.decide"]);
     const u = userEvent.setup();
     const seen: string[] = [];
-    // One tab per item: My records gained Payroll (IMP-081), Loans & gratuity (IMP-109) and
-    // Reimbursements (IMP-113), so Approvals is the 13th stop.
-    for (let i = 0; i < 13; i++) {
+    // One tab per item: My records gained Payroll (IMP-081), Loans & gratuity (IMP-109),
+    // Reimbursements (IMP-113) and Announcements (IMP-116), so Approvals is the 14th stop.
+    for (let i = 0; i < 14; i++) {
       await u.tab();
       seen.push(document.activeElement?.textContent ?? "");
     }
@@ -95,6 +95,27 @@ describe("AppSidebar", () => {
         seen.some((t) => t.includes(label)),
         label,
       ).toBe(true);
+  });
+
+  it("shows the unread announcements on the reader's item, in its name too (IMP-116)", async () => {
+    const { container, rerender } = render(
+      <SidebarProvider>
+        <AppSidebar menu={buildMenu(grants(["announcements.manage"]), ALL_ROUTES)} organization="ATS Technologies" counts={{ announcements: 3 }} />
+      </SidebarProvider>,
+    );
+    // Browsers name it "Announcements 3 unread" (e2e/announcements-pages.spec.ts); jsdom drops the space.
+    const reader = screen.getByRole("link", { name: /^Announcements ?3 unread$/ });
+    expect(reader.getAttribute("href")).toBe("/announcements");
+    expect(within(reader).getByText("3").getAttribute("aria-hidden")).toBe("true");
+    // HR's item has no count.
+    expect(screen.getByRole("link", { name: "Announcements" }).getAttribute("href")).toBe("/hr/announcements");
+    expect(await axeViolations(container)).toEqual([]);
+    rerender(
+      <SidebarProvider>
+        <AppSidebar menu={buildMenu(grants([]), ALL_ROUTES)} organization="ATS Technologies" counts={{ announcements: 0 }} />
+      </SidebarProvider>,
+    );
+    expect(screen.getByRole("link", { name: "Announcements" }).getAttribute("href")).toBe("/announcements");
   });
 
   it("names the company in the footer, with nothing to switch", () => {

@@ -268,3 +268,4 @@
 - IMP-113: reimbursement screens (`/reimbursements` with team claims, `/payroll/reimbursements` with To verify, All claims and Policy), demo claims in every state, the API's empty lists fixed to `[]`. Tests: 30 new vitest tests, mock e2e with axe, the real-API journey. KL-107 recorded (dark hover contrast).
 - IMP-114: dark-mode hover of primary buttons meets AA contrast through one shared kit class; KL-107 closed.
 - IMP-115: announcements API and database (migration 00051, 9 operations, RLS by audience, read receipts, demo posts). Codex: publishing by edit now audited; idempotency gap (KL-70) queued as IMP-123.
+- IMP-116: announcement screens, reader, dashboard card and unread badge; shared RadioGroup keyboard helper and first-error focus across modules (Codex findings). Real-API journey waits for the seed grant (after IMP-121).

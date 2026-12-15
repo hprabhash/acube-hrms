@@ -1364,3 +1364,14 @@ Built by a subagent, RED first: `ACUBE_MIGRATE_TO=50 db/scripts/test.sh` failed 
 | Contract | `openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED |
 | Dictionary | `generate-data-dictionary.sh --check` | current |
 | Codex fix, RED then GREEN | `go test -run TestAnnouncements ./internal/announcements/` | failed (no `announcement.published` audit event for a PUT that publishes), then passed |
+
+## IMP-116: announcement screens and review fixes (2026-12-15)
+
+Built by subagents, RED first. The review fixes had 18 failing tests before the fix, each for the right reason. I reran the following myself:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 68 files, 715 tests passed; clean; clean |
+| Build | `pnpm build` | ok; `/announcements` and `/hr/announcements` listed |
+| Mock e2e | `playwright test announcements-pages dashboard-pages shell --workers=1` | 54 passed (before the review fixes); after the fixes the subagent ran announcements and payroll pages, 60 passed |
+| Real-API journey | `e2e/real-api/announcements.spec.ts` | not run: held back until the browser seed grants `announcements.manage` (after IMP-121) |

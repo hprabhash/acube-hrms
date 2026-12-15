@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import type { MenuSection } from "@/features/shell/navigation";
+import type { MenuItem, MenuSection } from "@/features/shell/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +32,8 @@ const covers = (pathname: string, href: string) =>
 export function isActive(pathname: string, href: string, hrefs: readonly string[] = []): boolean {
   return covers(pathname, href) && !hrefs.some((h) => h.length > href.length && covers(pathname, h));
 }
+
+const badge = (n: number) => (n > 99 ? "99+" : String(n));
 
 /** The design's brand art behind the logo (Main.dc.html `.ac-logo-art`), decorative. */
 function LogoArt() {
@@ -79,9 +81,12 @@ export function OrganizationCard({ organization }: { organization: string }) {
 export function AppSidebar({
   menu,
   organization,
+  counts = {},
 }: {
   menu: MenuSection[];
   organization: string;
+  /** Counts for items that show one (MenuItem.count), such as unread announcements. */
+  counts?: Partial<Record<NonNullable<MenuItem["count"]>, number>>;
 }) {
   const pathname = usePathname();
   const { setOpen } = useSidebar();
@@ -144,6 +149,7 @@ export function AppSidebar({
                 <SidebarMenu>
                   {section.items.map((item) => {
                     const active = isActive(pathname, item.href, hrefs);
+                    const count = item.count ? (counts[item.count] ?? 0) : 0;
                     return (
                       <SidebarMenuItem key={item.id}>
                         <SidebarMenuButton
@@ -160,6 +166,18 @@ export function AppSidebar({
                               <NavIcon name={item.icon} />
                             </span>
                             <span>{item.label}</span>
+                            {count > 0 && (
+                              <>
+                                {/* The count is in the link's name ("Announcements 2 unread"); the badge only shows it. */}
+                                <span
+                                  aria-hidden="true"
+                                  className="ml-auto inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-ac-primary px-1.5 text-[11px] font-semibold text-ac-primary-fg tabular-nums group-data-[collapsible=icon]:hidden"
+                                >
+                                  {badge(count)}
+                                </span>
+                                <span className="sr-only">{` ${badge(count)} unread`}</span>
+                              </>
+                            )}
                           </Link>
                         </SidebarMenuButton>
                       </SidebarMenuItem>

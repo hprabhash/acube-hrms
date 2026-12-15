@@ -20,12 +20,13 @@ describe("design tokens", () => {
     expect(primaryHover).toContain("hover:bg-ac-primary-hover");
     expect(primaryHover).toContain("dark:hover:bg-ac-primary");
     const { execSync } = await import("node:child_process");
-    const users = execSync("git grep -l -e hover:bg-ac-primary-hover -- components features app", { cwd: process.cwd(), encoding: "utf8" })
+    const users = execSync("git grep -l --untracked -e hover:bg-ac-primary-hover -- components features app", { cwd: process.cwd(), encoding: "utf8" })
       .trim()
       .split("\n")
       .filter((f) => !f.endsWith(".test.ts"));
     expect(users).toEqual(["components/app/kit.tsx"]);
-  });
+    // git grep runs in a child process, which can take seconds on a loaded machine.
+  }, 30_000);
 
   it("are the only colours in the global stylesheet", () => {
     const css = readFileSync(`${process.cwd()}/app/globals.css`, "utf8");
