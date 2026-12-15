@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { EmployeeAttendance } from "@/features/attendance/employee-attendance";
 import { EmployeeLeave } from "@/features/leave/employee-leave";
+import { DocumentsPanel } from "@/features/files/documents";
 import { EmployeeDirectory, EmployeeProfile } from "./employees";
 import { MyBankAccounts, MyOverview } from "./my-profile";
 
@@ -21,6 +22,8 @@ export function ProfileScreen({
   canViewLeave = false,
   canManageLeave = false,
   canViewAttendance = false,
+  canViewDocuments = false,
+  canManageDocuments = false,
   year,
   today,
   timeZone,
@@ -35,6 +38,8 @@ export function ProfileScreen({
   canViewLeave?: boolean;
   canManageLeave?: boolean;
   canViewAttendance?: boolean;
+  canViewDocuments?: boolean;
+  canManageDocuments?: boolean;
   year: number;
   today: string;
   timeZone: string;
@@ -50,6 +55,11 @@ export function ProfileScreen({
           : undefined
       }
       attendance={canViewAttendance ? (p) => <EmployeeAttendance api={api} employeeId={p.id} today={today} timeZone={timeZone} /> : undefined}
+      documents={
+        canViewDocuments || canManageDocuments
+          ? (p) => <DocumentsPanel api={api} scope={{ kind: "employee", employeeId: p.id }} canUpload={canManageDocuments} timeZone={timeZone} />
+          : undefined
+      }
     />
   );
 }
@@ -60,4 +70,8 @@ export function MyOverviewScreen({ csrfToken }: { csrfToken: string }) {
 
 export function MyBankScreen({ csrfToken }: { csrfToken: string }) {
   return <MyBankAccounts api={useApi(csrfToken)} />;
+}
+
+export function MyDocumentsScreen({ csrfToken, timeZone }: { csrfToken: string; timeZone: string }) {
+  return <DocumentsPanel api={useApi(csrfToken)} scope={{ kind: "me" }} canUpload timeZone={timeZone} />;
 }

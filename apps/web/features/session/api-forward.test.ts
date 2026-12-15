@@ -21,6 +21,14 @@ describe("apiTarget", () => {
       expect(apiTarget(p, "", API), p).toBeNull();
   });
 
+  it("forwards the local storage adapter's signed URL, and nothing beside it (IMP-120)", () => {
+    expect(apiTarget("/api/storage/local", "?k=a&sig=b", API)?.href).toBe(
+      "http://api.internal:8080/api/storage/local?k=a&sig=b",
+    );
+    for (const p of ["/api/storage", "/api/storage/local/x", "/api/storage/locals", "/api/storage/s3"])
+      expect(apiTarget(p, "", API), p).toBeNull();
+  });
+
   it("never lets the path choose another host", () => {
     for (const p of ["//evil.example/api/v1/x", "/api/v1/..//evil.example", "/api/v1/\\evil.example"])
       expect(apiTarget(p, "", API)?.host ?? "api.internal:8080", p).toBe("api.internal:8080");

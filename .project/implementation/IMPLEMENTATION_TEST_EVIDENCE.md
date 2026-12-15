@@ -1467,3 +1467,17 @@ Built by a subagent, RED first: `ACUBE_MIGRATE_TO=54 db/scripts/test.sh` failed 
 Built RED first by a subagent: `81_uploads.sql` failed with 42883 before 00057 existed; `TestAnUploadIsCheckedScannedAndDownloaded` got 200 for an unattached file before the fix and 404 after. After the cherry-pick and again after the fix, the subagent ran one at a time: DB (`test.sh`, migrated to 57), template (version 57), dictionary generate and `--check`, Python unittest, permission and audit checks, `bundle.sh`, `go generate`, `check.sh`, gofmt, vet, `go test -tags integration -p 1 ./...` (54 packages ok) and web `tsc`. One background `test.sh` was killed for low memory; its superseding run passed.
 
 Real-API journeys after the merge (my run, `-c playwright.real-api.config.ts --workers=1`): announcements and help desk, 4 passed (desktop-light, mobile-dark); onboarding passed earlier, 2 of 2. The announcements journey first failed on a real bug (a linked post did not open after client navigation), fixed RED first in `2ae7ea5`.
+
+## IMP-120: document screens and the shared upload (2026-12-15)
+
+RED first: `upload.test.ts` and `documents.test.tsx` failed with no module; the proxy test failed on `/api/storage/local`; the two Codex tests failed before their fixes (3 failed, 15 passed).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Unit | `npx vitest run` (apps/web, before the Codex fixes) | 83 files, 868 passed |
+| Unit | `npx vitest run features/files features/employees features/session` (after) | 65 passed |
+| Types | `npx tsc --noEmit -p .` | clean |
+| Lint | `npm run lint` | clean |
+| Build | `pnpm build` | compiled; `/me/profile/documents` listed |
+| Mock e2e + axe | `E2E_SKIP_BUILD=1 E2E_PORT=3157 MOCK_API_PORT=3257 npx playwright test e2e/employees-pages.spec.ts -g documents --workers=1` | 6 passed (desktop, tablet, mobile; light and dark); evidence in `evidence/documents/` |
+| Real API | `e2e/real-api/documents.spec.ts` | not run yet: waits for the seed grant (see IMP-120 as built) |

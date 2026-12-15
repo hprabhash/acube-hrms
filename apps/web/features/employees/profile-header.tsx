@@ -1,8 +1,9 @@
 // The My profile frame (01-11-c1): title, the person and company, and the section tabs
-// shared by Overview, Bank & IDs and Security.
+// shared by Overview, Bank & IDs, Documents and Security.
 const SECTIONS = [
   { id: "overview", label: "Overview", href: "/me/profile" },
   { id: "bank", label: "Bank & IDs", href: "/me/profile/bank" },
+  { id: "documents", label: "Documents", href: "/me/profile/documents" },
   { id: "security", label: "Security", href: "/me/profile/security" },
 ] as const;
 

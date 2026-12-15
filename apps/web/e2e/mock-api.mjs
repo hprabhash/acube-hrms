@@ -89,6 +89,8 @@ export const SESSIONS = {
       "employees.invitations.create",
       "employees.bank.view",
       "employees.bank.manage",
+      "employees.documents.view",
+      "employees.documents.manage",
       "organization.settings.view",
       "projects.master.manage",
       "projects.assignments.view",
@@ -106,6 +108,40 @@ export const SESSIONS = {
     ].map(grant),
   },
 };
+
+function documents(reviewer) {
+  const file = (n, name, size) => ({
+    id: id(870 + n),
+    purpose: "employee_document",
+    originalName: name,
+    contentType: "application/pdf",
+    sizeBytes: size,
+    status: "ready",
+    createdAt: "2026-11-26T05:00:00Z",
+  });
+  const by = { userId: id(901), name: "Meenakshi Sundaram Ramachandran Venkataraghavan" };
+  const hr = { userId: id(902), name: "Priya Venkatesh" };
+  const doc = (n, documentType, status, f, extra = {}) => ({
+    id: id(880 + n),
+    employeeId: id(802),
+    documentType,
+    status,
+    file: f,
+    uploadedBy: by,
+    createdAt: "2026-11-26T05:01:00Z",
+    actions: reviewer && status === "pending_review" ? ["verify", "reject"] : [],
+    ...extra,
+  });
+  return [
+    doc(1, "address_proof", "pending_review", file(1, "Address proof (current), rental agreement and electricity bill, Velachery.pdf", 2_310_000)),
+    doc(2, "pan_card", "verified", file(2, "pan-card.pdf", 180_000), { reviewedBy: hr, reviewedAt: "2026-07-01T05:00:00Z" }),
+    doc(3, "degree_certificate", "rejected", file(3, "btech-degree.pdf", 1_200_000), {
+      reviewedBy: hr,
+      reviewedAt: "2026-11-27T05:00:00Z",
+      reviewNote: "The scan is cut off at the bottom and the university seal is not readable; upload all pages of the certificate as one PDF.",
+    }),
+  ];
+}
 
 const LISTS = {
   "/api/v1/me/sessions": {
@@ -1396,6 +1432,9 @@ Object.assign(LISTS, {
       },
     ],
   },
+  // Documents (IMP-120): every status, a long file name and a long review note.
+  "/api/v1/me/documents": { data: documents(false) },
+  [`/api/v1/employees/${id(802)}/documents`]: { data: documents(true) },
   [`/api/v1/employees/${id(802)}/pan`]: { status: "operative", masked: "•••••3412K", updatedAt: "2026-10-01T05:00:00Z" },
   [`/api/v1/employees/${id(802)}/pt-exemption`]: { class: null, updatedAt: null },
   [`/api/v1/employees/${id(802)}/bank-accounts`]: {

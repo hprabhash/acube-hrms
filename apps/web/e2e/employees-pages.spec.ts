@@ -70,6 +70,32 @@ test("my profile: overview and bank accounts", async ({ page }, info) => {
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-my-bank-accounts.png`, fullPage: true });
 });
 
+test("documents: HR's tab with review actions, and my documents with the upload dialog (IMP-120)", async ({ page }, info) => {
+  test.setTimeout(60_000);
+  const DOCS = "../../.project/implementation/evidence/documents";
+  await signInAs(page, "e2e-admin");
+  await page.goto(`/hr/employees/${ID}`);
+  const main = page.getByRole("main");
+  await main.getByRole("tab", { name: "Documents" }).click({ timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Documents" })).toContainText("Pending review", { timeout: 15_000 });
+  await expect(main.getByRole("button", { name: "Verify Address proof" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${DOCS}/${info.project.name}-hr.png`, fullPage: true });
+
+  await signInAs(page, "e2e-employee");
+  await page.goto("/me/profile/documents");
+  await expect(main.getByRole("table", { name: "Documents" })).toContainText("university seal", { timeout: 15_000 });
+  await expect(main.getByRole("button", { name: /^Verify/ })).toHaveCount(0);
+  await expectClean(page);
+  await page.screenshot({ path: `${DOCS}/${info.project.name}-mine.png`, fullPage: true });
+  await main.getByRole("button", { name: "Upload document" }).click();
+  const dialog = page.getByRole("dialog", { name: "Upload a document" });
+  await dialog.getByRole("button", { name: "Upload" }).click();
+  await expect(dialog.getByText("Choose a file to upload.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${DOCS}/${info.project.name}-upload.png` });
+});
+
 test("without the permission, the page says so", async ({ page }) => {
   await signInAs(page, "e2e-employee");
   await page.goto("/hr/employees");
