@@ -203,3 +203,25 @@ SELECT pg_temp.assert_eq((SELECT string_agg(document_type || ':' || status, ',' 
 -- The table's checks hold for the owner too.
 SELECT pg_temp.assert_fails($$UPDATE employee_documents SET status = 'verified', verified_by = NULL WHERE file_id = '00000000-0000-7000-8000-0000000081f6'$$, '23514', 'a verified document names its reviewer');
 SELECT pg_temp.assert_fails($$UPDATE files SET status = 'rejected' WHERE id = '00000000-0000-7000-8000-0000000081f1'$$, '23514', 'a rejected file names its reason');
+
+-- Downloading (migration 00057, Codex review): a file is downloaded only through the record it is
+-- attached to. The uploader reads a ready file of their own that is attached to nothing, but gets
+-- no download link for it; once it is attached to a record they may read, they do.
+\set dl '$q$SELECT app.bound_user_downloads_file(%L)::text$q$'
+SELECT pg_temp.as_app(:ashaTok, format(:reg, '00000000-0000-7000-8000-0000000081f8', 'loose.pdf')) AS ignored \gset
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'false', 'a pending upload is not downloaded');
+SELECT pg_temp.as_app(:ashaTok, format(:done, 'ready', NULL, '00000000-0000-7000-8000-0000000081f8')) AS ignored \gset
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, $q$SELECT string_agg(status, ',') FROM files WHERE id = '00000000-0000-7000-8000-0000000081f8'$q$), 'ready', 'Asha still reads her unattached upload');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'false', 'but does not download it while it is attached to nothing');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ravi, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'false', 'nor does anyone else');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:att, :asha, '00000000-0000-7000-8000-0000000081f8', 'other')),
+  'pending_review 00000000-0000-7000-8000-0000000000a1', 'Asha attaches it to her own record');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'true', 'now she downloads it');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:view, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'true', 'so does a documents viewer covering her');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ravi, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'false', 'another employee does not');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:lim, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'false', 'nor a manager of another branch');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:other, format(:dl, '00000000-0000-7000-8000-0000000081f8')), 'false', 'nor another company');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:ashaTok, format(:dl, '00000000-0000-7000-8000-0000000081f3')), 'false', 'a rejected file is never downloaded');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:hr, format(:dl, '00000000-0000-7000-8000-0000000081f4')), 'true', 'HR downloads the offer letter she attached to Ravi''s record');
+SELECT pg_temp.assert_eq(app.bound_user_downloads_file('00000000-0000-7000-8000-0000000081f8'), false, 'unbound, nothing is downloaded');
+SELECT pg_temp.assert_eq((SELECT has_function_privilege('public', 'app.bound_user_downloads_file(uuid)', 'EXECUTE')), false, 'not executable by PUBLIC');

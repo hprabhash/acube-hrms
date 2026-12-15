@@ -58,8 +58,8 @@ func quarantined(t *testing.T, e *apitest.Env, id string) bool {
 	return err == nil
 }
 
-// An employee uploads a PDF: it is checked, scanned and ready; the quarantined copy is gone; the
-// download link serves the exact bytes as an attachment with safe headers, is audited, and expires.
+// An employee uploads a PDF: it is checked, scanned and ready; the quarantined copy is gone; it is
+// downloaded only once attached to her record; the download link serves the exact bytes as an attachment with safe headers, is audited, and expires.
 func TestAnUploadIsCheckedScannedAndDownloaded(t *testing.T) {
 	e := apitest.New(t)
 	asha := e.SignIn("asha@tenant-a.example")
@@ -75,6 +75,14 @@ func TestAnUploadIsCheckedScannedAndDownloaded(t *testing.T) {
 	if again.Status != "ready" || audits(e, "file.upload_completed", id) != 1 {
 		t.Fatalf("completing again: %+v", again)
 	}
+
+	// A file is read only through the record it is attached to (Codex review; migration 00057):
+	// a ready upload attached to nothing looks absent, to its uploader too, and nothing is audited.
+	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/files/"+id+"/download-link", asha, nil), 404, "an upload attached to nothing")
+	if audits(e, "file.download_link_issued", id) != 0 {
+		t.Fatal("a refused download link is audited as issued")
+	}
+	apitest.JSON[document](t, e.Do(http.MethodPost, "/api/v1/me/documents", asha, map[string]any{"fileId": id, "documentType": "pan_card"}), 201)
 
 	link := apitest.JSON[struct {
 		URL       string

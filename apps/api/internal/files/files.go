@@ -339,9 +339,11 @@ func (h *Handlers) GetDownloadLink(ctx context.Context, req api.GetDownloadLinkR
 		return pr, err
 	}
 	err := h.AuditedRead(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
-		// Row security shows the file to its uploader and to whoever may read the record it is
-		// attached to; anything else, and a file not ready, looks absent.
-		f, err := scanRow(tx.QueryRow(ctx, fileSelect+` WHERE f.id = $1 AND f.status = 'ready'`, req.FileId))
+		// A file is downloaded only through the record it is attached to (migration 00057): row
+		// security also shows an uploader their own file, attached or not, so the definer check
+		// decides. A file attached to nothing, one the caller may not read, and one not ready
+		// look absent.
+		f, err := scanRow(tx.QueryRow(ctx, fileSelect+` WHERE f.id = $1 AND f.status = 'ready' AND app.bound_user_downloads_file(f.id)`, req.FileId))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		} else if err != nil {

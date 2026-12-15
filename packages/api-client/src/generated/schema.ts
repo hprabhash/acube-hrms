@@ -1130,7 +1130,7 @@ export type paths = {
         };
         /**
          * Get a download link
-         * @description A pre-signed URL valid for 5 minutes for a `ready` file the caller may see. The download is served as an attachment with the type checked at upload, `nosniff` and `no-store`. Each request is audited.
+         * @description A pre-signed URL valid for 5 minutes for a `ready` file attached to a record the caller may see. A file attached to nothing is not downloaded, by its uploader either (404). The download is served as an attachment with the type checked at upload, `nosniff` and `no-store`. Each request is audited.
          */
         readonly get: operations["getDownloadLink"];
         readonly put?: never;
