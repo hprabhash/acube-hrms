@@ -83,6 +83,13 @@ func TestReimbursements(t *testing.T) {
 		t.Fatalf("a new company: %+v", got)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/claim-types", a, nil), 403, "an employee does not manage types")
+	// Empty lists are [] as the contract says, never null (IMP-113 found the web crashing on null).
+	if w := e.Do(http.MethodGet, "/api/v1/me/reimbursements", a, nil); !has(w.Body.String(), `"types":[]`) {
+		t.Errorf("no types yet: %s", w.Body)
+	}
+	if w := e.Do(http.MethodGet, "/api/v1/team/reimbursements", a, nil); !has(w.Body.String(), `"claims":[]`) {
+		t.Errorf("no team claims: %s", w.Body)
+	}
 	added := apitest.JSON[types](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types/suggested", p, nil), 200)
 	if len(added.Data) != 10 || added.Suggested.Missing != 0 {
 		t.Fatalf("suggested: %+v", added)

@@ -127,7 +127,29 @@ const LOAN = (over) => ({
   id: id(1790), number: "LN-2026-001", kind: "advance", status: "pending", principal: "30000.00", instalment: "10000.00", interest: "0.00",
   totalRepayable: "30000.00", recovered: "0.00", outstanding: "0.00", months: 3, annualRateBp: 0, recoveries: 0, startPeriod: null, endPeriod: null,
   settleReason: null, decisionReason: null, purpose: "Medical expense", requestedAt: "2026-11-02T05:30:00Z", decidedAt: null, ...over,
-});const PAY_PEOPLE = [
+});
+// Reimbursements (IMP-113): the suggested types' shape, claims in every status.
+const CLAIM_TYPE = (over) => ({
+  id: id(1801), code: "FUEL", name: "Fuel & vehicle upkeep", group: "benefit", limit: "1600.00", period: "month", limitNote: "₹1,600 / month",
+  proof: "Fuel or service bills", billRequired: true, managerStep: false, taxTreatment: "exempt", active: true, sortOrder: 1,
+  source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)", version: '"1"', ...over,
+});
+const CLAIM_TYPES = [
+  CLAIM_TYPE(),
+  CLAIM_TYPE({ id: id(1802), code: "PHONE", name: "Phone & internet", limit: "1000.00", limitNote: "₹1,000 / month", proof: "Bill in employee's name", sortOrder: 2 }),
+  CLAIM_TYPE({ id: id(1803), code: "LTA", name: "Leave travel (LTA)", limit: "30000.00", period: "year", limitNote: "₹30,000 / year · 2 trips in 4 years", proof: "Tickets and boarding passes", taxTreatment: "old_regime", sortOrder: 3 }),
+  CLAIM_TYPE({ id: id(1804), code: "BOOKS", name: "Books & learning", limit: "6000.00", period: "year", limitNote: "₹6,000 / year", proof: "Invoice", taxTreatment: "taxable", sortOrder: 4 }),
+  CLAIM_TYPE({ id: id(1805), code: "TRAVEL", name: "Client travel", group: "business", limit: null, period: "none", limitNote: "Actuals · economy air above 500 km", proof: "Tickets, cab receipts", billRequired: false, managerStep: true, sortOrder: 5 }),
+  CLAIM_TYPE({ id: id(1806), code: "HOTEL", name: "Hotel stay", group: "business", limit: null, period: "none", limitNote: "₹4,500 / night metro · ₹3,000 others", proof: "Hotel invoice", billRequired: false, managerStep: true, sortOrder: 7 }),
+];
+const typeRef = (t) => ({ id: t.id, code: t.code, name: t.name, group: t.group });
+const CLAIM = (over) => ({
+  id: id(1811), number: "RC-2026-011", type: typeRef(CLAIM_TYPES[4]), expenseDate: "2026-11-24", value: "6840.00",
+  purpose: "Train and cab from Chennai to Bengaluru and back for the fleet tracking workshop with the client's operations team",
+  project: { id: id(953), name: "Fleet tracking app" }, billKept: true, status: "submitted", approver: "Priya Venkatesh", submittedAt: "2026-11-25T05:30:00Z",
+  managerDecidedAt: null, verifiedAt: null, rejectedAt: null, rejectReason: null, withdrawnAt: null, paidPeriod: null, ...over,
+});
+const PAY_PEOPLE = [
   { id: id(1761), code: "ATS-000041", name: "Venkataraghavan Srinivasaraghavan Iyengar" },
   { id: id(1762), code: "ATS-000052", name: "Ravi Shankar" },
   { id: id(1763), code: "ATS-000118", name: "Nithya Raman" },
@@ -1832,7 +1854,74 @@ Object.assign(LISTS, {
       { employee: PAY_PEOPLE[1], loan: LOAN({ id: id(1797), number: "LN-2026-011", kind: "loan", status: "active", principal: "100000.00", months: 12, instalment: "8607.00", totalRepayable: "103280.00", recovered: "17214.00", outstanding: "86066.00", recoveries: 2, startPeriod: "2026-10", endPeriod: "2027-09", annualRateBp: 600 }) },
       { employee: PAY_PEOPLE[0], loan: LOAN({ id: id(1798), number: "LN-2026-014", status: "active", recovered: "10000.00", outstanding: "20000.00", recoveries: 1, startPeriod: "2026-11", endPeriod: "2026-12", settleReason: "Leaving at the end of December" }) },
     ],
-  },  "/api/v1/me/payslips": {
+  },
+  // Reimbursements (IMP-113): the payroll person also approves two colleagues' claims.
+  "/api/v1/me/reimbursements": {
+    taxYear: { start: "2026-04-01", end: "2027-03-31" },
+    approver: "Priya Venkatesh",
+    types: [
+      { type: CLAIM_TYPES[0], yearLimit: "19200.00", used: "12800.00", left: "6400.00" },
+      { type: CLAIM_TYPES[1], yearLimit: "12000.00", used: "11000.00", left: "1000.00" },
+      { type: CLAIM_TYPES[2], yearLimit: "30000.00", used: "0.00", left: "30000.00" },
+      { type: CLAIM_TYPES[3], yearLimit: "6000.00", used: "2350.00", left: "3650.00" },
+      { type: CLAIM_TYPES[4], yearLimit: null, used: "6840.00", left: null },
+      { type: CLAIM_TYPES[5], yearLimit: null, used: "0.00", left: null },
+    ],
+    claims: [
+      CLAIM(),
+      CLAIM({ id: id(1812), number: "RC-2026-010", type: typeRef(CLAIM_TYPES[1]), expenseDate: "2026-11-10", value: "1000.00", purpose: "Broadband, October bill", project: null, status: "approved", approver: null }),
+      CLAIM({ id: id(1813), number: "RC-2026-008", type: typeRef(CLAIM_TYPES[0]), expenseDate: "2026-11-02", value: "1600.00", purpose: "Fuel, three bills", project: null, status: "verified", approver: null, verifiedAt: "2026-11-20T05:30:00Z", paidPeriod: "2026-11" }),
+      CLAIM({
+        id: id(1814), number: "RC-2026-006", type: typeRef(CLAIM_TYPES[5]), expenseDate: "2026-10-18", value: "8900.00", purpose: "Two nights near the client office", billKept: false, status: "rejected",
+        managerDecidedAt: "2026-10-20T05:30:00Z", rejectedAt: "2026-10-20T05:30:00Z", rejectReason: "Book through the travel desk for stays of more than one night.",
+      }),
+      CLAIM({ id: id(1815), number: "RC-2026-004", type: typeRef(CLAIM_TYPES[3]), expenseDate: "2026-10-12", value: "2350.00", purpose: "A book on data-intensive systems and an online course", project: null, status: "verified", approver: null, verifiedAt: "2026-12-05T05:30:00Z" }),
+      CLAIM({ id: id(1816), number: "RC-2026-003", expenseDate: "2026-10-05", value: "740.00", purpose: "Cab booked twice by mistake", status: "withdrawn", withdrawnAt: "2026-10-06T05:30:00Z" }),
+    ],
+    totals: { claimed: "11790.00", claims: 4, waiting: "7840.00", waitingClaims: 2, verified: "3950.00", verifiedClaims: 2 },
+  },
+  "/api/v1/team/reimbursements": {
+    waiting: 1,
+    waitingTotal: "12400.00",
+    claims: [
+      {
+        employee: PAY_PEOPLE[0],
+        claim: CLAIM({ id: id(1821), number: "RC-2026-017", type: typeRef(CLAIM_TYPES[4]), value: "12400.00", project: null, approver: "Lakshmi Sundaram", purpose: "Flight from Coimbatore to Hyderabad for user acceptance testing" }),
+        approval: { requestId: id(1831), stepId: id(1832), pending: true },
+      },
+      {
+        employee: PAY_PEOPLE[1],
+        claim: CLAIM({ id: id(1822), number: "RC-2026-015", type: typeRef(CLAIM_TYPES[5]), value: "3000.00", project: null, approver: "Lakshmi Sundaram", status: "approved", managerDecidedAt: "2026-11-26T05:30:00Z", purpose: "One night in Coimbatore" }),
+        approval: { requestId: id(1833), stepId: id(1834), pending: false },
+      },
+    ],
+  },
+  "/api/v1/payroll/reimbursements": {
+    toVerify: 2,
+    toVerifyTotal: "9899.00",
+    verified: 1,
+    verifiedTotal: "15200.00",
+    missingBills: 1,
+    claims: [
+      {
+        employee: PAY_PEOPLE[0],
+        claim: CLAIM({ id: id(1841), number: "RC-2026-019", type: typeRef(CLAIM_TYPES[5]), value: "8900.00", billKept: false, project: null, status: "approved", managerDecidedAt: "2026-11-27T05:30:00Z", purpose: "Two nights in Bengaluru for the customer portal workshop, booked at short notice" }),
+      },
+      { employee: PAY_PEOPLE[1], claim: CLAIM({ id: id(1842), number: "RC-2026-018", type: typeRef(CLAIM_TYPES[1]), value: "999.00", project: null, status: "approved", approver: null, purpose: "Postpaid mobile, November bill" }) },
+      { employee: PAY_PEOPLE[2], claim: CLAIM({ id: id(1843), number: "RC-2026-016", value: "15200.00", status: "verified", managerDecidedAt: "2026-11-20T05:30:00Z", verifiedAt: "2026-11-28T05:30:00Z" }) },
+      { employee: PAY_PEOPLE[1], claim: CLAIM({ id: id(1844), number: "RC-2026-012", type: typeRef(CLAIM_TYPES[0]), value: "1600.00", project: null, status: "verified", approver: null, verifiedAt: "2026-11-05T05:30:00Z", paidPeriod: "2026-11" }) },
+      { employee: PAY_PEOPLE[2], claim: CLAIM({ id: id(1845), number: "RC-2026-014", value: "740.00", project: null, purpose: "Local conveyance to the client office, three days" }) },
+      {
+        employee: PAY_PEOPLE[0],
+        claim: CLAIM({ id: id(1846), number: "RC-2026-009", type: typeRef(CLAIM_TYPES[3]), value: "4200.00", project: null, status: "rejected", approver: null, rejectedAt: "2026-11-15T05:30:00Z", rejectReason: "The invoice is for a personal subscription." }),
+      },
+    ],
+  },
+  "/api/v1/payroll/claim-types": {
+    suggested: { effectiveFrom: "2026-04-01", source: "Provisional default (owner directive 2026-12-12, BR-CLM-001 and BR-APR-001 open)", missing: 4 },
+    data: CLAIM_TYPES,
+  },
+  "/api/v1/me/payslips": {
     data: ["2026-11", "2026-10", "2026-09", "2026-08", "2026-07", "2026-06", "2026-05", "2026-04"].map((period, i) => ({
       lineId: id(1740 + i),
       kind: "regular",

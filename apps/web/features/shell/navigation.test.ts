@@ -31,7 +31,7 @@ describe("buildMenu", () => {
           "holidays",
         ],
       ],
-      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-assets"]],
+      ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets"]],
     ]);
   });
 
@@ -81,10 +81,11 @@ describe("buildMenu", () => {
     for (const code of ["payroll.runs.view", "payroll.runs.approve"])
       expect(shape([code])).toContainEqual(["payroll", ["payroll-runs", "payroll-reports"]]);
     // Tax declarations (IMP-106): salary readers, and run managers, whose computing reads them.
-    expect(shape(["payroll.runs.manage"])).toContainEqual(["payroll", ["payroll-runs", "tax-declarations", "payroll-reports"]]);
+    // Reimbursements (IMP-113): salary readers and run managers, the API's rule for the list.
+    expect(shape(["payroll.runs.manage"])).toContainEqual(["payroll", ["payroll-runs", "tax-declarations", "payroll-reimbursements", "payroll-reports"]]);
     // Loans and advances (IMP-109): salary readers, the API's rule.
     for (const code of ["payroll.salary.view", "payroll.salary.manage"])
-      expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "payroll-loans", "payroll-reports", "payroll-settings"]]);
+      expect(shape([code])).toContainEqual(["payroll", ["salary-structures", "tax-declarations", "payroll-loans", "payroll-reimbursements", "payroll-reports", "payroll-settings"]]);
     expect(shape(["payroll.settings.manage"])).toContainEqual(["payroll", ["payroll-settings"]]);
     expect(shape(["projects.master.view"])).toContainEqual([
       "team",
@@ -131,11 +132,11 @@ describe("buildMenu", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
     // Attendance and timesheets left this list on 2026-12-11 (IMP-067, IMP-068), and assets on
     // 2026-12-12 (IMP-069), reports on 2026-12-12 (IMP-070), and payroll on 2026-12-12
-    // (IMP-081), on provisional rules; the help desk stays reserved.
+    // (IMP-081), and reimbursements on 2026-12-15 (IMP-113), on provisional rules; the help desk
+    // stays reserved.
     for (const blocked of [
       "/wfh",
       "/helpdesk",
-      "/reimbursements",
     ])
       expect(
         hrefs.some((h) => h === blocked || h.startsWith(blocked + "/")),

@@ -2881,3 +2881,105 @@ This was an independent read-only `codex exec`, with one finding, which was fixe
 - **Coverage.** db/tests/75 asserts the trigger's own message, because the approved-by check raises the same SQLSTATE. The catalogue count rose to 297. The full Go suite passed with every approval going through the trigger.
 
 Codex reported no other findings.
+
+## IMP-113: Reimbursement screens and demo claims (spec, 2026-12-15)
+
+CLM-001, third part. Composition and look come from `Reimbursements.dc.html` (`DESIGN_SPEC_REIMBURSEMENTS.md`). Every figure, type, limit and name comes from the API (IMP-111, IMP-112); nothing illustrative is hard-coded. The rules are provisional (BR-CLM-001, BR-APR-001 open).
+
+1. **Routes.** `/reimbursements` serves anyone with an employee record (My records › Reimbursements). `/payroll/reimbursements` (Payroll › Reimbursements) needs a salary code, as `GET /payroll/reimbursements` does.
+   - The design draws one file with views by role. The loans precedent (IMP-109) puts payroll's view under the Payroll menu. Recorded as a conflict (IMP-074).
+   - There is one menu item each, with an icon of its own.
+2. **Employee view.**
+   - Header: title, the design's subtitle, and a "New claim" action.
+   - KPIs from `GET /me/reimbursements` totals:
+     - "Claimed this year": claimed and claims;
+     - "Waiting": waiting and its count;
+     - "Verified for payroll": verified, sub "Paid with the next salary";
+     - "Tax-free balance left": the sum of `left` over types with a year limit, sub "Tax year {start}–{end}".
+
+     The design's illustrative offsets ("+38,400") and dates ("Next credit: 31 Dec", "15 Mar") are not drawn.
+   - "Your tax-free benefits · Tax year {yyyy–yy}" has one card per type with a year limit: name, limit note, a bar (used ÷ limit, warning at 90% or more), "{used} of {limit}" and "{left} left". A card opens the form on that type.
+   - The claims table, in the kit's table pattern:
+     - search and the status segment "All / In progress / Paid / Rejected", where Paid means `paidPeriod` is set and In progress means submitted, approved, or verified and not yet paid;
+     - columns Claim (type · number, purpose below), Date, Amount, Bill ("Yes" or "Missing"), Status, and "Open".
+     - A "no claims yet" empty state is a project addition.
+   - Statuses and tones: Submitted info; Approved pri; Verified warn; Paid ok (verified with `paidPeriod`); Rejected err; Withdrawn neutral (a project addition: withdrawal keeps the claim).
+3. **Claim form**, a right-hand drawer, "New reimbursement claim".
+   - The sub-line names who decides: "Goes to {approver}, then payroll" when the type has a manager step and there is an approver, else "Goes to payroll".
+   - Fields:
+     - Claim type, a segmented control over the active types;
+     - Expense date;
+     - Amount (₹ suffix);
+     - "What was it for?";
+     - Client project (if billable): "Not billable" and the user's assigned projects, from the existing projects API if one is readable, else the field is left out (recorded);
+     - "I have the bill or receipt" (switch; bills are declared, KL-106).
+   - Client checks mirror the API's: required fields; a bill where the type needs one; the year limit "Only {left} of your {type} limit is left this year."
+   - The API's 422s map to their fields by pointer. Submitting shows the toast "Claim submitted · {amount}".
+   - Footer note: "Verified claims are paid with the next salary run."
+4. **Record sheet.**
+   - Head: type, status, number, date and amount.
+   - Alerts:
+     - Rejected, with the reason;
+     - "Bill missing" when `billKept` is false. There is no upload (KL-106), so no "Upload bill" button.
+   - Key-values: amount, expense date, purpose, client project, approver, and "Paid in {Mon yyyy} payroll" or "—".
+   - Timeline: Submitted; Manager approval (approver's name, "Not needed" without a step, or "Rejected"); Payroll verification; Paid with salary.
+   - Actions: the owner withdraws while submitted or approved. A manager on the team tab approves or rejects with a reason (3 to 300 characters, a project addition: rejection needs a reason). Payroll verifies, or rejects with a reason, never its own.
+5. **Team claims** appear on `/reimbursements` as the tabs "Team claims" and "My claims", shown only when `GET /team/reimbursements` returns any claim.
+   - KPI: "Waiting for you" (waiting, waitingTotal).
+   - Table with an Employee column. "Approve" and "Reject" go through `POST /approvals/requests/{requestId}/steps/{stepId}/decision`.
+   - The design's other manager KPIs ("Approved this month", "Billable to clients", "Avg. approval time") have no API source and are left out (recorded).
+6. **Payroll view** has the tabs "To verify", "All claims" and "Policy".
+   - KPIs:
+     - "Waiting for payroll": toVerify and toVerifyTotal;
+     - "Verified for payroll": verifiedTotal, sub "Added to the next payroll run";
+     - "Missing bills": missingBills.
+   - To verify shows approved claims, with "Verify" and "Reject" (with a reason). All claims lists every claim with "Open".
+   - Policy:
+     - the design's note;
+     - the types grouped "Tax-free benefits" / "Business expenses", with columns Claim type, Limit, Proof needed, Approved by ("Manager, then payroll" or "Payroll") and Tax ("Exempt", "Exempt in the old regime", "Taxable"; a project addition);
+     - "Edit" for settings managers, a modal with name, limit, period, limit note, proof, bill required, manager step, tax treatment and active, sent with If-Match;
+     - "Add suggested types ({missing})" when any are missing, and an empty state that offers them.
+7. **Demo data.** `seedDemoPayroll` adds the suggested types and fictional claims for the demo people in every state: submitted with an approver, approved, verified, paid by the demo November run where one exists, rejected with a reason, and withdrawn. Synthetic data only.
+8. **Tests** are written first:
+   - vitest for the employee, team and payroll views, the form checks and the sheet's actions;
+   - mock e2e on three sizes and both themes, with axe;
+   - a real-API journey: Asha submits, the approver approves, payroll verifies.
+
+   States: loading, empty, error, success and disabled for each region.
+
+## IMP-113 as built (2026-12-15)
+
+A subagent built this unit under the spec. I reviewed its work and reran every gate myself.
+
+- **Web.** The routes are `/reimbursements` and `/payroll/reimbursements`, with menu items "Reimbursements" under My records (icon Receipt) and under Payroll (icon ReceiptIndianRupee).
+  - The main files are:
+    - `features/payroll/reimbursements.tsx`: the employee view, team claims and the claim drawer;
+    - `payroll-reimbursements.tsx`: the payroll tabs and the claim-type edit dialog;
+    - `reimbursement-parts.tsx`: the pills, tabs, claims table, record sheet, timeline and reject dialog.
+  - The client is in `payroll-client.ts`. The project field comes from `/me/assignments` and is left out when there are none, or on a 403.
+- **Demo data.** `seedDemoPayroll` adds the suggested types and fictional claims in every state:
+  - a paid one (verified before the November run);
+  - an approved one;
+  - one waiting on Asha as fallback approver;
+  - one verified after the approver approved it;
+  - one rejected by the manager;
+  - one rejected by payroll;
+  - one withdrawn.
+
+  `TestSeedDemoPayroll` asserts them. The expense dates are fixed in November 2026, as the demo runs are.
+- **The API's empty lists.** The real-API journey found `TeamReimbursements.claims` and `MyReimbursements.types` sent as `null` when empty, against the contract, and the page crashed.
+  - Fixed in the API (`empty()` in package reimbursements), RED first in TestReimbursements, which asserts `[]` in the raw JSON.
+  - The client also reads a null list as empty.
+- **Deviations from the design, recorded under IMP-074:**
+  - Payroll's view is a separate route.
+  - Every rejection needs a reason, because the API requires one; the design's manager reject asks for none.
+  - Tax-free types go "to payroll" in the form sub-line (the policy table and candidate `approvals.md`), against the form's "Goes to Karthik Raman, then payroll" (L2356-2365).
+  - The status segment is a radiogroup, not the design's tablist.
+  - The manager has one KPI ("Waiting for you") instead of the design's four, because the API has no source for the others. "Export claims" and "Paid this year" are left out for the same reason.
+  - Withdrawn is a status, so the claim is kept. There is no "Upload bill" (KL-106).
+  - The benefit cards are a named group with a visible "Claim" button, not one large button. axe flagged `label-content-name-mismatch` on the single button.
+  - The record sheet's scrolling body is a focusable region (axe `scrollable-region-focusable`).
+  - The illustrative KPI offsets and dates are not drawn.
+- **Policy tab.** It is hidden from a holder of `payroll.runs.manage` alone, because reading claim types needs the settings or salary codes.
+- **Found, not fixed (KL-107).** In dark mode a hovered primary button fails axe colour contrast. The cause is the shared kit token `hover:bg-ac-primary-hover`, which is outside this unit. The mock journey submits the claim form with Enter, and says why in its comment.
+- **Codex review (read-only, 2026-12-15).** It reported no actionable findings. It found that the actions offered match the API's guards; the status, payment and form validation logic match the contract; mutations reload the lists they affect; and the demo claims are fictional. It did not run the tests; I ran them, as recorded in the test evidence.

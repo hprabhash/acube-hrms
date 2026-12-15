@@ -190,3 +190,56 @@ test("loans and advances", async ({ page }, info) => {
   await expectClean(page);
   await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payroll-loans-reject.png` });
 });
+
+// Reimbursements (IMP-113; Reimbursements.dc.html): the claims the payroll person approves, their
+// own claims with the tax-free balances, a record, the claim form's checks, and payroll's view
+// with its policy, over claims in every status and a very long name.
+test("reimbursements", async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await signInAs(page, "e2e-payroll");
+  await page.goto("/reimbursements");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("table", { name: "Team claims" })).toBeVisible({ timeout: 15_000 });
+  if (info.project.name.startsWith("desktop")) await expect(page.getByRole("navigation").locator('a[href="/reimbursements"]')).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reimbursements-team.png`, fullPage: true });
+
+  await main.getByRole("tab", { name: "My claims" }).click();
+  await expect(main.getByRole("table", { name: "Your claims" })).toBeVisible();
+  await expect(main.getByRole("region", { name: /^Your tax-free benefits/ }).getByRole("button", { name: "Claim Fuel & vehicle upkeep, ₹6,400 left" })).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reimbursements.png`, fullPage: true });
+  await main.getByRole("button", { name: "Open RC-2026-006" }).click();
+  const sheet = page.getByRole("dialog", { name: "Hotel stay" });
+  await expect(sheet.getByText("Book through the travel desk for stays of more than one night.")).toBeVisible();
+  await expect(sheet.getByText("Bill missing")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reimbursements-sheet.png` });
+  await page.keyboard.press("Escape");
+  await main.getByRole("button", { name: "New claim" }).click();
+  const form = page.getByRole("dialog", { name: "New reimbursement claim" });
+  // Submitted from the keyboard; a pointer left over the button shows the kit's dark hover
+  // colour, whose contrast is a shared-token matter reported separately (IMP-113 report).
+  await form.getByLabel(/^What was it for\?/).press("Enter");
+  await expect(form.getByText("Claim type is required.")).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-reimbursements-form.png` });
+  await page.keyboard.press("Escape");
+
+  await page.goto("/payroll/reimbursements");
+  await expect(main.getByRole("table", { name: "Claims to verify" })).toBeVisible({ timeout: 15_000 });
+  if (info.project.name.startsWith("desktop")) await expect(page.getByRole("navigation").locator('a[href="/payroll/reimbursements"]')).toBeVisible();
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payroll-reimbursements.png`, fullPage: true });
+  await main.getByRole("button", { name: "Reject RC-2026-019" }).click();
+  await expect(page.getByRole("dialog", { name: "Reject this claim?" })).toBeVisible();
+  await expectClean(page);
+  await page.keyboard.press("Escape");
+  await main.getByRole("tab", { name: "Policy" }).click();
+  await expect(main.getByRole("table", { name: "Business expenses" })).toBeVisible({ timeout: 15_000 });
+  await expectClean(page);
+  await page.screenshot({ path: `${EVIDENCE}/${info.project.name}-payroll-reimbursements-policy.png`, fullPage: true });
+  await main.getByRole("button", { name: "Edit Hotel stay" }).click();
+  await expect(page.getByRole("dialog", { name: "Edit claim type" })).toBeVisible();
+  await expectClean(page);
+});

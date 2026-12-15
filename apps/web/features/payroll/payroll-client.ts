@@ -252,6 +252,30 @@ export const rejectLoan = (api: ApiClient, loanId: string, reason: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/reject", { ...loanPath(loanId), body: { reason } }));
 export const settleLoan = (api: ApiClient, loanId: string, reason: string) =>
   call<Schemas["PayrollLoan"]>(() => api.POST("/payroll/loans/{loanId}/settle", { ...loanPath(loanId), body: { reason } }));
+// ---- Reimbursement claims (CLM-001; IMP-111, IMP-112, IMP-113) ----
+export type Claim = Schemas["Claim"];
+export type ClaimType = Schemas["ClaimType"];
+export type PayrollClaim = Schemas["PayrollClaim"];
+const claimPath = (claimId: string) => ({ params: { path: { claimId } } });
+export const myReimbursements = (api: ApiClient) => call<Schemas["MyReimbursements"]>(() => api.GET("/me/reimbursements"));
+export const submitClaim = (api: ApiClient, body: Schemas["ClaimInput"]) =>
+  call<Claim>(() => api.POST("/me/reimbursements", { params: { header: key() }, body }));
+export const withdrawClaim = (api: ApiClient, claimId: string) => call<Claim>(() => api.POST("/me/reimbursements/{claimId}/withdraw", claimPath(claimId)));
+export const teamReimbursements = (api: ApiClient) => call<Schemas["TeamReimbursements"]>(() => api.GET("/team/reimbursements"));
+/** The manager step is an approvals-inbox step (IMP-111); a rejection carries its reason. */
+export const decideClaim = (api: ApiClient, requestId: string, stepId: string, decision: "approve" | "reject", comment?: string) =>
+  call<unknown>(() =>
+    api.POST("/approvals/requests/{requestId}/steps/{stepId}/decision", { params: { path: { requestId, stepId } }, body: { decision, ...(comment ? { comment } : {}) } }),
+  );
+export const payrollReimbursements = (api: ApiClient) => call<Schemas["PayrollReimbursements"]>(() => api.GET("/payroll/reimbursements"));
+export const verifyClaim = (api: ApiClient, claimId: string) => call<PayrollClaim>(() => api.POST("/payroll/reimbursements/{claimId}/verify", claimPath(claimId)));
+export const rejectClaim = (api: ApiClient, claimId: string, reason: string) =>
+  call<PayrollClaim>(() => api.POST("/payroll/reimbursements/{claimId}/reject", { ...claimPath(claimId), body: { reason } }));
+export const claimTypes = (api: ApiClient) => call<Schemas["ClaimTypes"]>(() => api.GET("/payroll/claim-types"));
+export const updateClaimType = (api: ApiClient, claimTypeId: string, version: string, body: Schemas["ClaimTypeUpdate"]) =>
+  call<ClaimType>(() => api.PUT("/payroll/claim-types/{claimTypeId}", { params: { path: { claimTypeId }, header: { "If-Match": version } }, body }));
+export const addSuggestedClaimTypes = (api: ApiClient) => call<Schemas["ClaimTypes"]>(() => api.POST("/payroll/claim-types/suggested"));
+
 export const myGratuity = (api: ApiClient) => call<Schemas["MyGratuity"]>(() => api.GET("/me/gratuity"));
 export const estimateGratuity = (api: ApiClient, exitDate: string, wages: string | undefined, fixedTerm: boolean) =>
   call<Schemas["GratuityEstimate"]>(() => api.GET("/me/gratuity/estimate", { params: { query: { exitDate, fixedTerm, ...(wages ? { wages } : {}) } } }));

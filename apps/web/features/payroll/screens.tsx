@@ -5,6 +5,8 @@ import { createApiClient } from "@acube/api-client";
 import { MyDeclaration } from "./declaration";
 import { MyLoans } from "./loans";
 import { PayrollLoans } from "./payroll-loans";
+import { PayrollReimbursements } from "./payroll-reimbursements";
+import { MyReimbursements } from "./reimbursements";
 import { TaxDeclarations } from "./declarations";
 import { MyPayroll, MyPayslip } from "./payslips";
 import { PayrollReports } from "./payroll-reports";
@@ -68,4 +70,24 @@ export function MyLoansScreen({ csrfToken }: { csrfToken: string }) {
 
 export function PayrollLoansScreen({ csrfToken, canManage, selfId }: { csrfToken: string; canManage: boolean; selfId: string | null }) {
   return <PayrollLoans api={useApi(csrfToken)} canManage={canManage} selfId={selfId} />;
+}
+
+export function MyReimbursementsScreen({ csrfToken }: { csrfToken: string }) {
+  return <MyReimbursements api={useApi(csrfToken)} />;
+}
+
+export function PayrollReimbursementsScreen({
+  csrfToken,
+  canManage,
+  canSettings,
+  canReadTypes,
+  selfId,
+}: {
+  csrfToken: string;
+  canManage: boolean;
+  canSettings: boolean;
+  canReadTypes: boolean;
+  selfId: string | null;
+}) {
+  return <PayrollReimbursements api={useApi(csrfToken)} canManage={canManage} canSettings={canSettings} canReadTypes={canReadTypes} selfId={selfId} />;
 }

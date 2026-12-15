@@ -342,4 +342,36 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   await main.getByRole("button", { name: /^Approve loan for Kavin/ }).click({ timeout: 15_000 });
   await expect(main.getByRole("status")).toContainText("Loan approved", { timeout: 15_000 });
   await expect(main.getByRole("table", { name: "Active loans" })).toContainText("Kavin");
+
+  // Reimbursements (IMP-111..113): payroll adds the suggested claim types; Kavin claims client
+  // travel from a few days ago; his approver (the organisation administrator, the fallback with
+  // no reporting manager) approves it in Team claims; payroll verifies it for the next salary.
+  await pay.goto("/payroll/reimbursements");
+  await main.getByRole("tab", { name: "Policy" }).click({ timeout: 15_000 });
+  await main.getByRole("button", { name: /^Add suggested types/ }).click({ timeout: 15_000 });
+  await expect(main.getByRole("status")).toContainText("Suggested types added", { timeout: 15_000 });
+  await expect(main.getByRole("table", { name: "Business expenses" })).toContainText("Client travel");
+  await kavin.goto("/reimbursements");
+  await km.getByRole("button", { name: "New claim" }).click({ timeout: 15_000 });
+  const claimForm = kavin.getByRole("dialog", { name: "New reimbursement claim" });
+  await claimForm.getByRole("radio", { name: "Client travel" }).click();
+  await expect(claimForm.getByText(/^Goes to .+, then payroll$/)).toBeVisible();
+  const spent = new Date(Date.now() - 3 * 86_400_000);
+  const spentOn = `${spent.getFullYear()}-${String(spent.getMonth() + 1).padStart(2, "0")}-${String(spent.getDate()).padStart(2, "0")}`;
+  await claimForm.getByLabel(/^Expense date/).fill(spentOn);
+  await claimForm.getByLabel(/^Amount/).fill("1250");
+  await claimForm.getByLabel(/^What was it for\?/).fill("Cab to the client office for the sprint review");
+  await claimForm.getByRole("button", { name: "Submit claim" }).click();
+  await expect(km.getByRole("status")).toContainText("Claim submitted · ₹1,250", { timeout: 15_000 });
+  await expect(km.getByRole("table", { name: "Your claims" })).toContainText("Submitted");
+  const approverPage = await as(browser, `orgadmin@${domain}`);
+  const am = approverPage.getByRole("main");
+  await approverPage.goto("/reimbursements");
+  await am.getByRole("table", { name: "Team claims" }).getByRole("row", { name: /Kavin K/ }).getByRole("button", { name: /^Approve / }).click({ timeout: 15_000 });
+  await expect(am.getByRole("status")).toContainText("approved", { timeout: 15_000 });
+  await pay.goto("/payroll/reimbursements");
+  await main.getByRole("table", { name: "Claims to verify" }).getByRole("row", { name: /Kavin K/ }).getByRole("button", { name: /^Verify / }).click({ timeout: 15_000 });
+  await expect(main.getByRole("status")).toContainText("verified", { timeout: 15_000 });
+  await kavin.goto("/reimbursements");
+  await expect(km.getByRole("table", { name: "Your claims" })).toContainText("Verified", { timeout: 15_000 });
 });

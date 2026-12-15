@@ -271,6 +271,53 @@ func TestSeedDemoPayroll(t *testing.T) {
 			t.Fatalf("Priya's December recovery: %+v", priya.Items)
 		}
 	}
+	// IMP-113: fictional claims in every state, made before the runs that pay them were computed
+	// (December is not stale, checked above): Asha's phone bill paid by November, her hotel stay
+	// approved by Priya, Arjun's conveyance waiting for Asha, Meena's travel verified, Farhan's
+	// meals rejected by his approver, Lakshmi's book claim withdrawn and her phone bill rejected.
+	type claim struct {
+		Number, Status, Approver string
+		PaidPeriod               *string
+		RejectReason             *string
+		Type                     struct{ Code string }
+	}
+	all := apitest.JSON[struct {
+		ToVerify int
+		Claims   []struct {
+			Employee struct{ Code string }
+			Claim    claim
+		}
+	}](t, e.Do(http.MethodGet, "/api/v1/payroll/reimbursements", asha, nil), 200)
+	states := map[string]string{}
+	for _, c := range all.Claims {
+		s := c.Claim.Status
+		if c.Claim.PaidPeriod != nil {
+			s += ":" + *c.Claim.PaidPeriod
+		}
+		if c.Claim.Status == "rejected" && c.Claim.RejectReason == nil {
+			t.Errorf("%s rejected without a reason", c.Claim.Number)
+		}
+		states[c.Employee.Code+" "+c.Claim.Type.Code] = s
+	}
+	want := map[string]string{
+		"ATS-000001 PHONE": "verified:2026-11", "ATS-000001 HOTEL": "approved", "ATS-000103 CONVEY": "submitted", "ATS-000104 TRAVEL": "verified",
+		"ATS-000109 MEALS": "rejected", "ATS-000108 BOOKS": "withdrawn", "ATS-000108 PHONE": "rejected",
+	}
+	if len(states) != len(want) || all.ToVerify != 1 {
+		t.Fatalf("demo claims: %v, %d to verify", states, all.ToVerify)
+	}
+	for k, v := range want {
+		if states[k] != v {
+			t.Errorf("demo claim %s: %q, want %q", k, states[k], v)
+		}
+	}
+	team := apitest.JSON[struct {
+		Waiting int
+		Claims  []struct{ Claim claim }
+	}](t, e.Do(http.MethodGet, "/api/v1/team/reimbursements", asha, nil), 200)
+	if team.Waiting != 1 {
+		t.Fatalf("Asha's team claims: %+v", team)
+	}
 	dec := apitest.JSON[run](t, e.Do(http.MethodPost, "/api/v1/payroll/runs/"+byPeriod["2026-12"]+"/approve", lakshmi, nil), 200)
 	if dec.Status != "approved" {
 		t.Fatalf("December: %+v", dec)

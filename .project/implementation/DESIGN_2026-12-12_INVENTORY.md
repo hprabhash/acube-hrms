@@ -67,7 +67,8 @@ Status:
 | Statutory, ProofVerification | — | Not built | Proof verification waits for private object storage (TAX-002) |
 | Loans | `/loans`, `/payroll/loans` | Built in part | IMP-109 (API IMP-108): the employee view (key figures, product cards, the calculator from the API's quote, history with cancel, "Good to know", the 480px request form) and the payroll view (requests with approve and reject, active loans with settle early), as two routes. The gratuity panel, the exit-date estimator and the fourth key figure are IMP-110 (the 380px right column, below the loans at 1180px or less; the nominee row is not built, it needs document uploads). "Export recovery schedule", the manager step and the record sheet are not built (KL-105) |
 | Onboarding, Exits | — | Not built | Employee lifecycle |
-| Reimbursements, Tickets, Announcements, Handbook, Learning, Appraisals, Integrations | — | Not built | Outside the module list of the 2026-12-12 directive, except Handbook (policies) |
+| Reimbursements | `/reimbursements`, `/payroll/reimbursements` | Built | IMP-113 (API IMP-111, payment IMP-112): the employee view, team claims, the claim drawer, the record sheet and payroll's To verify, All claims and Policy; deviations in "IMP-113 as built" |
+| Tickets, Announcements, Handbook, Learning, Appraisals, Integrations | — | Not built | Outside the module list of the 2026-12-12 directive, except Handbook (policies) |
 | SystemPages | `not-found`, error pages | Built | |
 | DesignSystem | — | Reference only | |
 

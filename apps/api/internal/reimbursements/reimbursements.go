@@ -96,6 +96,9 @@ func paise(s string) (statutory.Paise, error) {
 	return statutory.Paise(v), err
 }
 
+// empty makes a slice of an unnamed generated type empty rather than nil, so it is [] in JSON.
+func empty[S ~[]E, E any](s *S) { *s = make(S, 0) }
+
 // add appends a zero element to a slice of an unnamed generated type and returns it to fill.
 func add[S ~[]E, E any](s *S) *E {
 	var e E
@@ -436,6 +439,7 @@ func used(ctx context.Context, tx db.Tx, employee, typeID openapi_types.UUID, fr
 
 func (h *Handlers) GetMyReimbursements(ctx context.Context, _ api.GetMyReimbursementsRequestObject) (api.GetMyReimbursementsResponseObject, error) {
 	out := api.MyReimbursements{Claims: []api.Claim{}}
+	empty(&out.Types)
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		me, err := leave.OwnEmployee(ctx, tx, b)
 		if err != nil {
@@ -691,7 +695,7 @@ func Settle(ctx context.Context, tx db.Tx, approvalRequest openapi_types.UUID, a
 
 func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamReimbursementsRequestObject) (api.ListTeamReimbursementsResponseObject, error) {
 	out := api.TeamReimbursements{}
-	out.Claims = out.Claims[:0]
+	empty(&out.Claims)
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
 		rows, err := tx.Query(ctx, claimSelect+`WHERE c.approver_user_id = $1 AND c.status <> 'withdrawn' ORDER BY c.submitted_at DESC, c.number DESC`, b.UserID)
 		if err != nil {
@@ -730,9 +734,6 @@ func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamRei
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
-	}
-	if out.Claims == nil {
-		out.Claims = out.Claims[:0:0]
 	}
 	return api.ListTeamReimbursements200JSONResponse{Body: out}, nil
 }

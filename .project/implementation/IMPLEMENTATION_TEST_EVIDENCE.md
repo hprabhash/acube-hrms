@@ -1328,3 +1328,16 @@ The recovery-guard assertions in `db/tests/73` were written with the review fix,
 | Data dictionary | `generate-data-dictionary.sh`; `--check`; generator tests | current; ok |
 | Mock and real-API e2e | not run | no screen changed beyond one label; screens are IMP-113 |
 | Review | read-only `codex exec` | one finding, fixed; see "IMP-112 Codex review" in IMPLEMENTATION_DECISIONS |
+
+## IMP-113: reimbursement screens and demo claims (2026-12-15)
+
+Built by a subagent, RED first. The subagent reported each gate passing. I reran them all myself, one at a time, after the API's empty-list fix:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| RED, API empty lists | `go test -tags integration -run TestReimbursements ./internal/reimbursements/` | failed as intended: `"types":null`, `"claims":null`; then passed |
+| Web | `vitest run`; `tsc --noEmit`; `npm run lint` | 63 files, 654 tests passed; tsc clean; lint clean |
+| Build | `pnpm build` | ok; `/reimbursements` and `/payroll/reimbursements` listed |
+| Mock e2e | `playwright test payroll-pages.spec --workers=1` | 48 passed (three sizes, both themes, axe) |
+| Go | `go test -tags integration -p 2 -count=1 ./...` | 47 packages ok |
+| Real API | `playwright test -c playwright.real-api.config.ts payroll.spec --workers=1` | 2 passed |

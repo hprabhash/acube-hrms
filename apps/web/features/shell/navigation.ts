@@ -1,8 +1,8 @@
 // The sidebar menu (navigation-flows.md §4, candidate r1; icons from
 // 04-components/nav-icons.csv). Only modules that are approved and in the
-// contract are listed (IMP-042). Reserved modules (work from home, claims, the
-// help desk and the rest) are absent until their business rules are approved;
-// payroll joined on provisional rules on 2026-12-12 (IMP-081). Platform administration is a separate
+// contract are listed (IMP-042). Reserved modules (work from home, the help desk
+// and the rest) are absent until their business rules are approved; payroll joined
+// on provisional rules on 2026-12-12 (IMP-081), and claims on 2026-12-15 (IMP-113). Platform administration is a separate
 // zone with its own shell.
 //
 // The menu is a convenience, never authorization: the API checks every call.
@@ -31,6 +31,8 @@ export type IconName =
   | "MonitorSmartphone"
   | "Wallet"
   | "HandCoins"
+  | "Receipt"
+  | "ReceiptIndianRupee"
   | "Package"
   | "RefreshCw"
   | "ChartColumn"
@@ -123,6 +125,12 @@ export const MENU: MenuSection[] = [
         label: "Loans & gratuity",
         href: "/loans",
         icon: "Wallet",
+      },
+      {
+        id: "my-reimbursements",
+        label: "Reimbursements",
+        href: "/reimbursements",
+        icon: "Receipt",
       },
       {
         id: "my-assets",
@@ -258,6 +266,15 @@ export const MENU: MenuSection[] = [
         anyOf: ["payroll.salary.view", "payroll.salary.manage"],
       },
       {
+        id: "payroll-reimbursements",
+        label: "Reimbursements",
+        href: "/payroll/reimbursements",
+        // One icon per item: the employee's view keeps the receipt (IMP-113).
+        icon: "ReceiptIndianRupee",
+        // Salary readers and run managers read the claims; salary managers verify (IMP-111).
+        anyOf: ["payroll.salary.view", "payroll.salary.manage", "payroll.runs.manage"],
+      },
+      {
         id: "payroll-reports",
         label: "Payroll reports",
         href: "/payroll/reports",
@@ -367,10 +384,12 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/team/leave",
   "/me/payroll",
   "/loans",
+  "/reimbursements",
   "/payroll",
   "/payroll/salary",
   "/payroll/declarations",
   "/payroll/loans",
+  "/payroll/reimbursements",
   "/payroll/reports",
   "/payroll/settings",
 ]);
