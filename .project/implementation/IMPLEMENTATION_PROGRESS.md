@@ -275,3 +275,4 @@
 - IMP-117: help desk API and database (migration 00053), the SLA and reopen settings, demo tickets, and browser-test users for help desk and onboarding. Screens: IMP-118.
 - IMP-125a: settlement calculation package (pure, 93% covered). Next: IMP-124, exit cases, clearance and the end of sign-in.
 - IMP-128: KL-110 closed (counts follow item visibility), sheet focus helper, seed origin fix. Next: IMP-118 commit (help desk screens), then IMP-124 exits.
+- IMP-118: help desk screens. Held: three real-API journeys (announcements, onboarding, help desk), to run after IMP-124.

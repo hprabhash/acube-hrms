@@ -61,6 +61,12 @@ export const SESSIONS = {
     employee: { id: "01937000-0000-7000-8000-0000000d0113", employeeCode: "ATS-000113", displayName: "Rahul Menon" },
     permissions: [],
   },
+  // An IT and facilities help desk handler who also manages settings (IMP-118).
+  "e2e-itdesk": {
+    ...base("Irfan Qureshi", "irfan@ats.example"),
+    employee: { id: "01937000-0000-7000-8000-0000000d0120", employeeCode: "ATS-000120", displayName: "Irfan Qureshi" },
+    permissions: ["helpdesk.it.handle", "helpdesk.facilities.handle", "organization.settings.manage"].map(grant),
+  },
   "e2e-admin": {
     ...base("Karthik Raman", "karthik@ats.example"),
     twoStepEnabled: true,
@@ -2228,6 +2234,124 @@ const ONB_MINE = {
   agenda: ONB_AGENDA,
 };
 
+// ---- Help desk (IMP-118): every status and category, each SLA state, and long text ----
+const hdPerson = (n, name, code = `ATS-000${n}`) => ({ userId: `01937000-0000-7000-8000-0000000e0${n}`, name, employeeCode: code });
+const HD_DIVYA = hdPerson(102, "Divya Natarajan");
+const HD_IRFAN = hdPerson(120, "Irfan Qureshi");
+const HD_PRIYA = hdPerson(107, "Priya Venkatesh");
+const HD_LAKSHMI = hdPerson(163, "Lakshmi Sundaram");
+const HD_LONG = hdPerson(144, "Venkatanarasimharajuvaripeta Subramaniam Ramachandran");
+const HD_CHENNAI = { id: "01937000-0000-7000-8000-0000000b0001", name: "Chennai HQ" };
+const hdTicket = (n, over) => ({
+  id: `01937000-0000-7000-8000-0000000f0${n}`,
+  number: `HD-2026-0${n}`,
+  category: "it",
+  priority: "normal",
+  subject: "Laptop fan runs loud all day",
+  details: "Since the last update the fan runs at full speed even when idle.",
+  status: "open",
+  requester: HD_DIVYA,
+  branch: HD_CHENNAI,
+  assignee: null,
+  createdAt: "2026-12-14T04:30:00Z",
+  updatedAt: "2026-12-14T05:00:00Z",
+  firstResponseAt: null,
+  resolvedAt: null,
+  closedAt: null,
+  reopenUntil: null,
+  reopenedCount: 0,
+  sla: { targetHours: 24, dueAt: "2026-12-15T04:30:00Z", percent: 40, state: "on_track" },
+  version: '"1"',
+  ...over,
+});
+const LONG_SUBJECT =
+  "VPN disconnects every twenty minutes when working from home over the broadband connection, and the reconnect prompt asks for the token again";
+const HD_MINE = [
+  hdTicket(101, { priority: "high", subject: LONG_SUBJECT, details: `${LONG_SUBJECT}. `.repeat(6).trim() }),
+  hdTicket(102, {
+    category: "payroll",
+    subject: "Payslip shows wrong PT for November",
+    status: "waiting",
+    assignee: HD_LAKSHMI,
+    firstResponseAt: "2026-12-13T06:00:00Z",
+    createdAt: "2026-12-13T04:00:00Z",
+    updatedAt: "2026-12-13T06:00:00Z",
+    sla: { targetHours: 24, dueAt: "2026-12-14T04:00:00Z", percent: 90, state: "due_soon" },
+  }),
+  hdTicket(103, { category: "hr", priority: "low", subject: "Update my permanent address", status: "in_progress", assignee: HD_PRIYA, firstResponseAt: "2026-12-14T05:00:00Z", sla: { targetHours: 72, dueAt: "2026-12-17T04:30:00Z", percent: 20, state: "on_track" } }),
+  hdTicket(104, {
+    category: "facilities",
+    priority: "urgent",
+    subject: "Access card not working at gate 2",
+    status: "resolved",
+    assignee: HD_IRFAN,
+    createdAt: "2026-12-10T03:00:00Z",
+    updatedAt: "2026-12-10T05:00:00Z",
+    firstResponseAt: "2026-12-10T03:20:00Z",
+    resolvedAt: "2026-12-10T05:00:00Z",
+    reopenUntil: "2026-12-17T05:00:00Z",
+    sla: { targetHours: 4, dueAt: "2026-12-10T07:00:00Z", percent: 50, state: "met" },
+  }),
+  hdTicket(105, {
+    subject: "Printer on floor 3 jams",
+    status: "closed",
+    assignee: HD_IRFAN,
+    createdAt: "2026-11-20T04:00:00Z",
+    updatedAt: "2026-11-28T04:00:00Z",
+    firstResponseAt: "2026-11-21T09:00:00Z",
+    resolvedAt: "2026-11-21T09:00:00Z",
+    closedAt: "2026-11-28T04:00:00Z",
+    sla: { targetHours: 24, dueAt: "2026-11-21T04:00:00Z", percent: 121, state: "missed" },
+  }),
+];
+const HD_QUEUE = [
+  hdTicket(111, { priority: "urgent", subject: "Email not syncing on phone", sla: { targetHours: 4, dueAt: "2026-12-14T08:30:00Z", percent: 88, state: "due_soon" } }),
+  hdTicket(112, { category: "facilities", subject: "AC not cooling in meeting room 4", status: "in_progress", requester: HD_PRIYA, branch: null, assignee: HD_IRFAN, firstResponseAt: "2026-12-14T05:00:00Z", sla: { targetHours: 24, dueAt: "2026-12-15T04:30:00Z", percent: 45, state: "on_track" } }),
+  hdTicket(113, { priority: "high", subject: "Cannot install the design tools", status: "waiting", requester: HD_LAKSHMI, assignee: HD_IRFAN, firstResponseAt: "2026-12-12T06:00:00Z", createdAt: "2026-12-12T04:00:00Z", sla: { targetHours: 8, dueAt: "2026-12-12T12:00:00Z", percent: 130, state: "breached" } }),
+  hdTicket(114, { priority: "low", subject: "Second monitor request", status: "resolved", requester: HD_PRIYA, assignee: HD_IRFAN, firstResponseAt: "2026-12-11T05:00:00Z", resolvedAt: "2026-12-11T09:00:00Z", reopenUntil: "2026-12-18T09:00:00Z", sla: { targetHours: 72, dueAt: "2026-12-14T04:30:00Z", percent: 10, state: "met" } }),
+  hdTicket(115, { category: "facilities", priority: "high", subject: "Parking gate barrier stuck", status: "closed", requester: HD_LAKSHMI, assignee: HD_IRFAN, closedAt: "2026-12-09T04:00:00Z", sla: { targetHours: 8, dueAt: "2026-12-08T12:00:00Z", percent: 140, state: "missed" } }),
+  hdTicket(116, { subject: LONG_SUBJECT, requester: HD_LONG, sla: { targetHours: 24, dueAt: "2026-12-15T04:30:00Z", percent: 12, state: "on_track" } }),
+];
+const hdActivity = (t) => {
+  const a = [{ kind: "raised", actor: t.requester, fromStatus: null, toStatus: "open", assignee: null, at: t.createdAt }];
+  if (t.assignee) a.push({ kind: "assigned", actor: t.assignee, fromStatus: "open", toStatus: "in_progress", assignee: t.assignee, at: t.firstResponseAt ?? t.updatedAt });
+  if (t.status === "waiting") a.push({ kind: "status", actor: t.assignee, fromStatus: "in_progress", toStatus: "waiting", assignee: null, at: t.updatedAt });
+  if (t.resolvedAt) a.push({ kind: "status", actor: t.assignee, fromStatus: "in_progress", toStatus: "resolved", assignee: null, at: t.resolvedAt });
+  if (t.closedAt) a.push({ kind: "status", actor: t.requester, fromStatus: "resolved", toStatus: "closed", assignee: null, at: t.closedAt });
+  return a;
+};
+const hdMessages = (t) => {
+  const m = [];
+  if (t.status === "waiting")
+    m.push({ id: `${t.id.slice(0, -3)}a01`, kind: "question", author: t.assignee, fromRequester: false, body: "Could you share the November payslip PDF and the PT amount you expected?", createdAt: t.updatedAt });
+  if (t.resolvedAt)
+    m.push({ id: `${t.id.slice(0, -3)}a02`, kind: "resolution", author: t.assignee, fromRequester: false, body: "Fixed and checked with you on the floor.", createdAt: t.resolvedAt });
+  return m;
+};
+const hdDetail = (t, viewerRole) => {
+  const active = ["open", "in_progress", "waiting"].includes(t.status);
+  const actions =
+    viewerRole === "requester"
+      ? active
+        ? ["reply", "close"]
+        : t.status === "resolved"
+          ? ["close", "reopen"]
+          : []
+      : active
+        ? [...(t.assignee?.userId === HD_IRFAN.userId ? [] : ["assign"]), ...(t.status === "waiting" ? [] : ["ask"]), "reply", "resolve"]
+        : t.status === "resolved"
+          ? ["reopen"]
+          : [];
+  return { ticket: t, messages: hdMessages(t), activity: hdActivity(t), actions, viewerRole };
+};
+const HD_LISTS = {
+  "/api/v1/me/tickets": { kpis: { open: 3, waitingOnMe: 1, resolvedThisYear: 9, averageResolutionHours: 38.4 }, data: HD_MINE },
+  "/api/v1/helpdesk/queue": { queues: ["it", "facilities"], kpis: { openInQueue: 4, unassigned: 2, closeToSla: 2, resolvedThisWeek: 3, averageFirstReplyMinutes: 72 }, data: HD_QUEUE },
+  "/api/v1/helpdesk/settings": { targets: { urgent: 4, high: 8, normal: 24, low: 72 }, reopenDays: 7, dueSoonPercent: 85, isDefault: true, source: "Provisional default (BR-HELP-001, owner directive 2026-12-13)", version: '"0"' },
+  ...Object.fromEntries(HD_MINE.map((t) => [`/api/v1/tickets/${t.id}`, hdDetail(t, "requester")])),
+  ...Object.fromEntries(HD_QUEUE.map((t) => [`/api/v1/tickets/${t.id}`, hdDetail(t, "handler")])),
+};
+
 const problem = (res, status, code) => {
   res.writeHead(status, { "content-type": "application/problem+json" });
   res.end(JSON.stringify({ type: "about:blank", title: code, status, code }));
@@ -2258,10 +2382,15 @@ createServer((req, res) => {
     ? tsm[2]
       ? tsProjects(tsm[1])
       : tsWeek(tsm[1])
-    : (LISTS[path] ?? ONB_LISTS[path]);
+    : (LISTS[path] ?? ONB_LISTS[path] ?? HD_LISTS[path]);
   const mine = path === "/api/v1/me/onboarding";
   const known =
-    path === "/api/v1/auth/session" || Object.hasOwn(LISTS, path) || Object.hasOwn(ONB_LISTS, path) || mine || !!tsm;
+    path === "/api/v1/auth/session" ||
+    Object.hasOwn(LISTS, path) ||
+    Object.hasOwn(ONB_LISTS, path) ||
+    Object.hasOwn(HD_LISTS, path) ||
+    mine ||
+    !!tsm;
   if (req.method !== "GET" || !known) return problem(res, 404, "not_found");
   const token = /(?:^|;\s*)__Host-acube_session=([^;]+)/.exec(
     req.headers.cookie ?? "",

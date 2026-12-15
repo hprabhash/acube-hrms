@@ -3673,3 +3673,24 @@ Subagents built this unit; I reviewed it.
   The outcome is announced through `FlashMessage` (status) and `Problem` (alert).
 - **Seed origin bug from IMP-117, found by the help desk screens agent.** `Env.Do` always sent the default test origin, so the browser-test server (which answers only the browser origin) refused the seed's own sign-in and would not start. Every real-API journey was blocked. Fixed RED first: `TestDoSendsTheEnvOrigin` failed with 403, and `Do` now sends the Env's own origin.
 - **Codex review (read-only) of the scope fix:** no finding. The counts rule matches the row policy, the definer is safe, and Down restores 00052.
+
+## IMP-118 as built: help desk screens (2026-12-15)
+
+A subagent built this unit under the spec; I reviewed it and reran the build.
+
+- **Pages.**
+  - `/helpdesk`, for requesters: topic tiles, "My tickets", the raise form, and a confirmation with the ticket's own SLA target.
+  - `/helpdesk/queue`, for any `helpdesk.*.handle` holder: the KPIs and a ticket queue with an SLA meter.
+  - `/helpdesk/settings`: managers edit, handlers read only. This page is a project addition.
+- **The ticket sheet** has Details, Conversation and Activity tabs. Its actions come from the API's `actions`: Reply, Ask and Resolve open modals. Alt+↑/↓ moves between tickets.
+- **Deviations from the design, recorded under IMP-074:**
+  - The queue and settings links sit in Support & growth, because icons must be unique and one person can hold several queues.
+  - The topic tiles show no response times, because nothing backs them.
+  - Attachments and the paging note are left out (KL-109). Confirmations say notifications are not sent yet (KL-108).
+  - The requester's "First reply" KPI is averaged over their own tickets.
+  - "Overdue" and "Missed" SLA states are added.
+  - The sheet adds the ticket number, a Conversation tab and a History list.
+  - The table has no sort, grouping, card view or paging.
+  - Topic tiles are buttons labelled only by their name, stretched over the tile, because axe flagged `label-content-name-mismatch`.
+- **Codex review (read-only):** no findings.
+- **Real-API journey.** `e2e/real-api/helpdesk.spec.ts` (Tara raises, Irfan assigns and asks, Tara replies, Irfan resolves, Tara reopens) is held uncommitted with the announcements and onboarding journeys. The browser-test server would not start until IMP-128 fixed the seed origin, and an unfinished migration (IMP-124) is now in the working tree. All three run once IMP-124 lands.

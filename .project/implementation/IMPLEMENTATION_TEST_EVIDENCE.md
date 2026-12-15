@@ -1438,3 +1438,16 @@ RED first:
 | Web `vitest` (onboarding 42/42; full suite 801 at the focus fix); `tsc`; lint | subagents; I reran `tsc` after both units | passed; `tsc` clean |
 | `TestDoSendsTheEnvOrigin` | me | ok |
 | My rerun of DB and the onboarding and payroll packages | me | **stopped by the system for low memory, not failed.** Not restarted, per the system notice; to be rerun with the next full gate |
+
+## IMP-118: help desk screens (2026-12-15)
+
+Component tests ran RED first, because their modules were missing.
+
+| Check | Run by | Result |
+| --- | --- | --- |
+| `vitest run` | subagent | 81 files, 850 passed (help desk: 4 files, 46) |
+| lint | subagent | clean |
+| Mock e2e `helpdesk-pages.spec.ts` (3 sizes × 2 themes, axe) | subagent | 24 passed |
+| `tsc --noEmit` | me, after IMP-128 | clean |
+| `pnpm build` | me | ok; `/helpdesk`, `/helpdesk/queue` and `/helpdesk/settings` built |
+| Real-API journey | — | held: see IMP-118 as built |

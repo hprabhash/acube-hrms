@@ -46,6 +46,10 @@ import {
   Newspaper,
   UserPlus,
   ListTodo,
+  LifeBuoy,
+  Inbox,
+  SlidersHorizontal,
+  Compass,
   type LucideIcon,
 } from "lucide-react";
 import type { CrumbIcon as CrumbIconSpec } from "@/features/shell/header-logic";
@@ -90,6 +94,9 @@ const ICONS: Record<IconName, LucideIcon> = {
   Newspaper,
   UserPlus,
   ListTodo,
+  LifeBuoy,
+  Inbox,
+  SlidersHorizontal,
 };
 
 export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) {
@@ -101,6 +108,7 @@ export function NavIcon({ name, size = 16 }: { name: IconName; size?: number }) 
 const SECTION_ICONS: Record<string, LucideIcon> = {
   "my-workspace": LayoutGrid,
   "my-records": Folder,
+  support: Compass,
   team: Users,
   people: Network,
   organisation: Building2,

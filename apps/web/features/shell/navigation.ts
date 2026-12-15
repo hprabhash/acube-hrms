@@ -1,8 +1,9 @@
 // The sidebar menu (navigation-flows.md §4, candidate r1; icons from
 // 04-components/nav-icons.csv). Only modules that are approved and in the
-// contract are listed (IMP-042). Reserved modules (work from home, the help desk
-// and the rest) are absent until their business rules are approved; payroll joined
-// on provisional rules on 2026-12-12 (IMP-081), and claims on 2026-12-15 (IMP-113). Platform administration is a separate
+// contract are listed (IMP-042). Reserved modules (work from home and the rest) are
+// absent until their business rules are approved; payroll joined on provisional rules
+// on 2026-12-12 (IMP-081), and claims (IMP-113) and the help desk (IMP-118) on
+// 2026-12-15. Platform administration is a separate
 // zone with its own shell.
 //
 // The menu is a convenience, never authorization: the API checks every call.
@@ -46,7 +47,10 @@ export type IconName =
   | "ReceiptText"
   | "Scale"
   | "UserPlus"
-  | "ListTodo";
+  | "ListTodo"
+  | "LifeBuoy"
+  | "Inbox"
+  | "SlidersHorizontal";
 
 export interface MenuItem {
   id: string;
@@ -167,6 +171,36 @@ export const MENU: MenuSection[] = [
         href: "/announcements",
         icon: "Newspaper",
         count: "announcements",
+      },
+    ],
+  },
+  {
+    // Support & growth (navigation-flows.md §4; Tickets.dc.html nav L1754): the help desk for
+    // everyone (IMP-118). The design puts each queue in its role's section (Operations, Organisation,
+    // People); one person may handle several queues and has their own tickets too, so the queue and
+    // its settings sit here beside "Help desk" (recorded).
+    id: "support",
+    label: "Support & growth",
+    items: [
+      {
+        id: "helpdesk",
+        label: "Help desk",
+        href: "/helpdesk",
+        icon: "LifeBuoy",
+      },
+      {
+        id: "helpdesk-queue",
+        label: "Ticket queue",
+        href: "/helpdesk/queue",
+        icon: "Inbox",
+        anyOf: ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"],
+      },
+      {
+        id: "helpdesk-settings",
+        label: "Help desk settings",
+        href: "/helpdesk/settings",
+        icon: "SlidersHorizontal",
+        anyOf: ["organization.settings.manage"],
       },
     ],
   },
@@ -443,6 +477,9 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/hr/announcements",
   "/hr/onboarding",
   "/onboarding",
+  "/helpdesk",
+  "/helpdesk/queue",
+  "/helpdesk/settings",
 ]);
 
 /** Every designed route, for checking the permission rules over the whole menu. */

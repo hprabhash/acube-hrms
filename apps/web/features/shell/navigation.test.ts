@@ -32,13 +32,28 @@ describe("buildMenu", () => {
         ],
       ],
       ["my-records", ["my-profile", "my-payroll", "my-loans", "my-reimbursements", "my-assets", "my-announcements"]],
+      // Everyone raises tickets and follows their own (IMP-118; navigation-flows.md §4).
+      ["support", ["helpdesk"]],
     ]);
+  });
+
+  it("shows the help desk queue to any queue's handler and its settings to settings managers (IMP-118)", () => {
+    for (const code of ["helpdesk.it.handle", "helpdesk.hr.handle", "helpdesk.payroll.handle", "helpdesk.facilities.handle"])
+      expect(shape([code])).toContainEqual(["support", ["helpdesk", "helpdesk-queue"]]);
+    expect(shape(["organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-settings"]]);
+    expect(shape(["helpdesk.it.handle", "organization.settings.manage"])).toContainEqual(["support", ["helpdesk", "helpdesk-queue", "helpdesk-settings"]]);
+    const items = MENU.flatMap((s) => s.items);
+    expect(items.find((i) => i.id === "helpdesk")).toMatchObject({ label: "Help desk", href: "/helpdesk" });
+    expect(items.find((i) => i.id === "helpdesk-queue")).toMatchObject({ label: "Ticket queue", href: "/helpdesk/queue" });
+    expect(items.find((i) => i.id === "helpdesk-settings")).toMatchObject({ label: "Help desk settings", href: "/helpdesk/settings" });
+    expect(MENU.find((s) => s.id === "support")?.label).toBe("Support & growth");
   });
 
   it("adds a section only when the user may use one of its items", () => {
     expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([
       "my-workspace",
       "my-records",
+      "support",
       "team",
     ]);
     // Leave (S10): HR's leave.manage shows Approvals (the fallback approver) and Leave policy.
@@ -129,6 +144,7 @@ describe("buildMenu", () => {
     expect(shape(all).map(([id]) => id)).toEqual([
       "my-workspace",
       "my-records",
+      "support",
       "team",
       "people",
       "organisation",
@@ -163,11 +179,10 @@ describe("buildMenu", () => {
     const hrefs = MENU.flatMap((s) => s.items.map((i) => i.href));
     // Attendance and timesheets left this list on 2026-12-11 (IMP-067, IMP-068), and assets on
     // 2026-12-12 (IMP-069), reports on 2026-12-12 (IMP-070), and payroll on 2026-12-12
-    // (IMP-081), and reimbursements on 2026-12-15 (IMP-113), on provisional rules; the help desk
-    // stays reserved.
+    // (IMP-081), reimbursements on 2026-12-15 (IMP-113) and the help desk on 2026-12-15 (IMP-118,
+    // BR-HELP-001), on provisional rules.
     for (const blocked of [
       "/wfh",
-      "/helpdesk",
     ])
       expect(
         hrefs.some((h) => h === blocked || h.startsWith(blocked + "/")),
@@ -210,6 +225,9 @@ describe("buildMenu", () => {
     expect(built).toContain("/announcements");
     expect(built).toContain("/hr/announcements");
     expect(built).toContain("/hr/onboarding");
+    expect(built).toContain("/helpdesk");
+    expect(built).toContain("/helpdesk/queue");
+    expect(built).toContain("/helpdesk/settings");
     expect(buildMenu(every, undefined, { joining: true }).flatMap((s) => s.items.map((i) => i.href))).toContain("/onboarding");
   });
 });
