@@ -2109,6 +2109,24 @@ func (e ReportItemKind) Valid() bool {
 	}
 }
 
+// Defines values for ResourcePlannerScope.
+const (
+	ResourcePlannerScopeAll     ResourcePlannerScope = "all"
+	ResourcePlannerScopeProject ResourcePlannerScope = "project"
+)
+
+// Valid indicates whether the value is a known member of the ResourcePlannerScope enum.
+func (e ResourcePlannerScope) Valid() bool {
+	switch e {
+	case ResourcePlannerScopeAll:
+		return true
+	case ResourcePlannerScopeProject:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReturnCondition.
 const (
 	ReturnConditionDamaged ReturnCondition = "damaged"
@@ -6506,6 +6524,32 @@ type PersonRef struct {
 	Id           openapi_types.UUID `json:"id"`
 }
 
+// PlannerSettings The resource planner's thresholds (IMP-140): the planned utilisation target, over-allocation and the bench. While the company has saved none, the provisional defaults with their source. The version is the project settings' (one record).
+type PlannerSettings struct {
+	// BenchBelowPercent A person whose total is below this is on the bench (1 to 99).
+	BenchBelowPercent int `json:"benchBelowPercent"`
+
+	// IsDefault True while the company has saved no planner thresholds.
+	IsDefault bool `json:"isDefault"`
+
+	// OverAllocatedAbovePercent A person whose total is above this is over-allocated (100 to 300).
+	OverAllocatedAbovePercent int    `json:"overAllocatedAbovePercent"`
+	Source                    string `json:"source"`
+
+	// TargetPercent The planned utilisation target (1 to 100).
+	TargetPercent int `json:"targetPercent"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
+}
+
+// PlannerSettingsInput defines model for PlannerSettingsInput.
+type PlannerSettingsInput struct {
+	BenchBelowPercent         int `json:"benchBelowPercent"`
+	OverAllocatedAbovePercent int `json:"overAllocatedAbovePercent"`
+	TargetPercent             int `json:"targetPercent"`
+}
+
 // PlatformAuditEvent defines model for PlatformAuditEvent.
 type PlatformAuditEvent struct {
 	Action         string              `json:"action"`
@@ -7135,6 +7179,70 @@ type ReportItem struct {
 
 // ReportItemKind defines model for ReportItem.Kind.
 type ReportItemKind string
+
+// ResourcePlanner Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate.
+type ResourcePlanner struct {
+	Kpis struct {
+		BenchCount         int `json:"benchCount"`
+		OverAllocatedCount int `json:"overAllocatedCount"`
+		People             int `json:"people"`
+
+		// PlannedUtilisationPercent The mean over the rows of min(100, total); null with no rows.
+		PlannedUtilisationPercent *int `json:"plannedUtilisationPercent"`
+	} `json:"kpis"`
+	Month struct {
+		End openapi_types.Date `json:"end"`
+
+		// Month The month, as 2026-12.
+		Month string             `json:"month"`
+		Start openapi_types.Date `json:"start"`
+
+		// WorkingDays The company working days in the month (weekly off days left out).
+		WorkingDays int `json:"workingDays"`
+	} `json:"month"`
+	Rows []ResourcePlannerRow `json:"rows"`
+
+	// Scope project: the caller's projects; all: every employee.
+	Scope ResourcePlannerScope `json:"scope"`
+
+	// Settings The resource planner's thresholds (IMP-140): the planned utilisation target, over-allocation and the bench. While the company has saved none, the provisional defaults with their source. The version is the project settings' (one record).
+	Settings PlannerSettings `json:"settings"`
+}
+
+// ResourcePlannerScope project: the caller's projects; all: every employee.
+type ResourcePlannerScope string
+
+// ResourcePlannerRow defines model for ResourcePlannerRow.
+type ResourcePlannerRow struct {
+	Bench bool `json:"bench"`
+
+	// Designation The position in force at the month's end, or the person's last day.
+	Designation *string `json:"designation"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+
+	// ExitDate The last working day, when one is set.
+	ExitDate      *openapi_types.Date      `json:"exitDate"`
+	JoiningDate   openapi_types.Date       `json:"joiningDate"`
+	OverAllocated bool                     `json:"overAllocated"`
+	Segments      []ResourcePlannerSegment `json:"segments"`
+
+	// TotalPercent The rounded sum of the segments.
+	TotalPercent int `json:"totalPercent"`
+}
+
+// ResourcePlannerSegment A person's allocation on one project in the month, weighted by the working days it covers. With project scope, the person's projects the caller does not manage are one segment with no project.
+type ResourcePlannerSegment struct {
+	Billable   *bool   `json:"billable"`
+	ClientName *string `json:"clientName"`
+
+	// Percent The weighted percent, to two decimals.
+	Percent     float64             `json:"percent"`
+	ProjectCode *string             `json:"projectCode"`
+	ProjectId   *openapi_types.UUID `json:"projectId"`
+	ProjectName *string             `json:"projectName"`
+}
 
 // ReturnCondition defines model for ReturnCondition.
 type ReturnCondition string
@@ -9677,6 +9785,20 @@ type GetTimesheetReportParams struct {
 	DepartmentId *openapi_types.UUID `form:"departmentId,omitempty" json:"departmentId,omitempty"`
 }
 
+// GetResourcePlannerParams defines parameters for GetResourcePlanner.
+type GetResourcePlannerParams struct {
+	// Month A month, as 2026-12.
+	Month        *string             `form:"month,omitempty" json:"month,omitempty"`
+	BranchId     *openapi_types.UUID `form:"branchId,omitempty" json:"branchId,omitempty"`
+	DepartmentId *openapi_types.UUID `form:"departmentId,omitempty" json:"departmentId,omitempty"`
+}
+
+// UpdatePlannerSettingsParams defines parameters for UpdatePlannerSettings.
+type UpdatePlannerSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListTimesheetWeeksParams defines parameters for ListTimesheetWeeks.
 type ListTimesheetWeeksParams struct {
 	Team   *bool            `form:"team,omitempty" json:"team,omitempty"`
@@ -10041,6 +10163,9 @@ type UpdateAssignmentJSONRequestBody = AssignmentPatch
 
 // SetAssignmentRateJSONRequestBody defines body for SetAssignmentRate for application/json ContentType.
 type SetAssignmentRateJSONRequestBody = AssignmentRateCreate
+
+// UpdatePlannerSettingsJSONRequestBody defines body for UpdatePlannerSettings for application/json ContentType.
+type UpdatePlannerSettingsJSONRequestBody = PlannerSettingsInput
 
 // AskTicketQuestionJSONRequestBody defines body for AskTicketQuestion for application/json ContentType.
 type AskTicketQuestionJSONRequestBody = TicketQuestionInput
@@ -11027,6 +11152,15 @@ type ServerInterface interface {
 	// GetTimesheetReport Timesheet hours by project
 	// (GET /reports/timesheet-hours)
 	GetTimesheetReport(w http.ResponseWriter, r *http.Request, params GetTimesheetReportParams)
+	// GetResourcePlanner Resource planner
+	// (GET /resource-planner)
+	GetResourcePlanner(w http.ResponseWriter, r *http.Request, params GetResourcePlannerParams)
+	// GetPlannerSettings Resource planner thresholds
+	// (GET /resource-planner/settings)
+	GetPlannerSettings(w http.ResponseWriter, r *http.Request)
+	// UpdatePlannerSettings Save the resource planner thresholds
+	// (PUT /resource-planner/settings)
+	UpdatePlannerSettings(w http.ResponseWriter, r *http.Request, params UpdatePlannerSettingsParams)
 	// ListRoles Roles
 	// (GET /roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
@@ -12817,6 +12951,24 @@ func (_ Unimplemented) GetMovementReport(w http.ResponseWriter, r *http.Request,
 // GetTimesheetReport Timesheet hours by project
 // (GET /reports/timesheet-hours)
 func (_ Unimplemented) GetTimesheetReport(w http.ResponseWriter, r *http.Request, params GetTimesheetReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetResourcePlanner Resource planner
+// (GET /resource-planner)
+func (_ Unimplemented) GetResourcePlanner(w http.ResponseWriter, r *http.Request, params GetResourcePlannerParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPlannerSettings Resource planner thresholds
+// (GET /resource-planner/settings)
+func (_ Unimplemented) GetPlannerSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdatePlannerSettings Save the resource planner thresholds
+// (PUT /resource-planner/settings)
+func (_ Unimplemented) UpdatePlannerSettings(w http.ResponseWriter, r *http.Request, params UpdatePlannerSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22579,6 +22731,124 @@ func (siw *ServerInterfaceWrapper) GetTimesheetReport(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetResourcePlanner operation middleware
+func (siw *ServerInterfaceWrapper) GetResourcePlanner(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetResourcePlannerParams
+
+	// ------------- Optional query parameter "month" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "month", r.URL.Query(), &params.Month, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "month"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "month", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "branchId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "branchId", r.URL.Query(), &params.BranchId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "branchId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "branchId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "departmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "departmentId", r.URL.Query(), &params.DepartmentId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "departmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "departmentId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetResourcePlanner(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPlannerSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetPlannerSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPlannerSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePlannerSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePlannerSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdatePlannerSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePlannerSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -24116,6 +24386,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/project-settings", wrapper.UpdateProjectSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/resource-planner", wrapper.GetResourcePlanner)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/resource-planner/settings", wrapper.GetPlannerSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/resource-planner/settings", wrapper.UpdatePlannerSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/projects/{projectId}/billing/rates", wrapper.ListProjectRatesOn)
@@ -83217,6 +83496,627 @@ func (response GetTimesheetReportdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetResourcePlannerRequestObject struct {
+	Params GetResourcePlannerParams
+}
+
+type GetResourcePlannerResponseObject interface {
+	VisitGetResourcePlannerResponse(w http.ResponseWriter) error
+}
+
+type GetResourcePlanner200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetResourcePlanner200JSONResponse struct {
+	Body    ResourcePlanner
+	Headers GetResourcePlanner200ResponseHeaders
+}
+
+func (response GetResourcePlanner200JSONResponse) VisitGetResourcePlannerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResourcePlanner401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetResourcePlanner401ApplicationProblemPlusJSONResponse) VisitGetResourcePlannerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResourcePlanner403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetResourcePlanner403ApplicationProblemPlusJSONResponse) VisitGetResourcePlannerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResourcePlanner422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetResourcePlanner422ApplicationProblemPlusJSONResponse) VisitGetResourcePlannerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResourcePlanner429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetResourcePlanner429ApplicationProblemPlusJSONResponse) VisitGetResourcePlannerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetResourcePlannerdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetResourcePlannerdefaultApplicationProblemPlusJSONResponse) VisitGetResourcePlannerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlannerSettingsRequestObject struct {
+}
+
+type GetPlannerSettingsResponseObject interface {
+	VisitGetPlannerSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetPlannerSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetPlannerSettings200JSONResponse struct {
+	Body    PlannerSettings
+	Headers GetPlannerSettings200ResponseHeaders
+}
+
+func (response GetPlannerSettings200JSONResponse) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlannerSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPlannerSettings401ApplicationProblemPlusJSONResponse) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlannerSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPlannerSettings403ApplicationProblemPlusJSONResponse) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlannerSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPlannerSettings429ApplicationProblemPlusJSONResponse) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPlannerSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPlannerSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettingsRequestObject struct {
+	Params UpdatePlannerSettingsParams
+	Body   *UpdatePlannerSettingsJSONRequestBody
+}
+
+type UpdatePlannerSettingsResponseObject interface {
+	VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdatePlannerSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdatePlannerSettings200JSONResponse struct {
+	Body    PlannerSettings
+	Headers UpdatePlannerSettings200ResponseHeaders
+}
+
+func (response UpdatePlannerSettings200JSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePlannerSettings401ApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePlannerSettings403ApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePlannerSettings412ApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePlannerSettings422ApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePlannerSettings428ApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdatePlannerSettings429ApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdatePlannerSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdatePlannerSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRolesRequestObject struct {
 }
 
@@ -87869,6 +88769,15 @@ type StrictServerInterface interface {
 	// GetTimesheetReport Timesheet hours by project
 	// (GET /reports/timesheet-hours)
 	GetTimesheetReport(ctx context.Context, request GetTimesheetReportRequestObject) (GetTimesheetReportResponseObject, error)
+	// GetResourcePlanner Resource planner
+	// (GET /resource-planner)
+	GetResourcePlanner(ctx context.Context, request GetResourcePlannerRequestObject) (GetResourcePlannerResponseObject, error)
+	// GetPlannerSettings Resource planner thresholds
+	// (GET /resource-planner/settings)
+	GetPlannerSettings(ctx context.Context, request GetPlannerSettingsRequestObject) (GetPlannerSettingsResponseObject, error)
+	// UpdatePlannerSettings Save the resource planner thresholds
+	// (PUT /resource-planner/settings)
+	UpdatePlannerSettings(ctx context.Context, request UpdatePlannerSettingsRequestObject) (UpdatePlannerSettingsResponseObject, error)
 	// ListRoles Roles
 	// (GET /roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
@@ -96159,6 +97068,89 @@ func (sh *strictHandler) GetTimesheetReport(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTimesheetReportResponseObject); ok {
 		if err := validResponse.VisitGetTimesheetReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetResourcePlanner operation middleware
+func (sh *strictHandler) GetResourcePlanner(w http.ResponseWriter, r *http.Request, params GetResourcePlannerParams) {
+	var request GetResourcePlannerRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetResourcePlanner(ctx, request.(GetResourcePlannerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetResourcePlanner")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetResourcePlannerResponseObject); ok {
+		if err := validResponse.VisitGetResourcePlannerResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPlannerSettings operation middleware
+func (sh *strictHandler) GetPlannerSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetPlannerSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPlannerSettings(ctx, request.(GetPlannerSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPlannerSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPlannerSettingsResponseObject); ok {
+		if err := validResponse.VisitGetPlannerSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdatePlannerSettings operation middleware
+func (sh *strictHandler) UpdatePlannerSettings(w http.ResponseWriter, r *http.Request, params UpdatePlannerSettingsParams) {
+	var request UpdatePlannerSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdatePlannerSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdatePlannerSettings(ctx, request.(UpdatePlannerSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdatePlannerSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdatePlannerSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdatePlannerSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

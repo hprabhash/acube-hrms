@@ -1775,3 +1775,22 @@ Test-first: `pm-logic.test.ts` and `pm-dashboard.test.tsx` failed first ("Failed
 | Codex | `codex exec -s read-only` | one Medium (week labels), fixed test-first; no Critical, High or Low |
 
 Not run for this unit: the database and Go gates (no API or migration changed since IMP-131).
+
+### IMP-140: resource planner API (2026-12-16)
+
+Test-first: `ACUBE_MIGRATE_TO=64 bash db/scripts/test.sh` failed `89_resource_planner.sql` with 42883 (the functions did not exist). `TestResourcePlanner`, `TestResourcePlannerEdits` and `TestPlannerSettings` failed with 404 before `planner.go` was served. Two expectations were corrected on the first green runs, neither weakening a check: the boolean reads `t` in psql's text form (`'85 100 50 t 0'`), and tenant B's planner legitimately lists Bala B on the bench. The Codex fixes were RED first: the new case in `89_resource_planner.sql` (run alone on a fresh copy of the migrated database) failed with "got ATS-000894 - - 100.00; ATS-000896 Engineer … 100.00", expected 54.55 and 45.45 without a designation.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 65, incl. `89_resource_planner.sql`, `16_audit_events.sql` and `10_platform_catalog.sql` (fingerprint `382 e9d892da13175ed6a4c6145a7d5f05bf`), after the Codex fix |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 65), after the Codex fix |
+| Data dictionary | generate, `--check`; `python -m unittest test_data_dictionary` | current (rechecked after the Codex fix); 10 tests OK |
+| DB scripts | permission codes (55), audit actions (157 application names), tenant-filter queries (50 queries, 58 definer calls) | pass |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass; no breaking changes |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean |
+| Go projects | `go test -tags integration -p 1 -count=1 -run 'TestResourcePlanner|TestPlannerSettings|TestProjectSettings|TestSeedDemo' ./internal/projects/ ./internal/serve/` | ok |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed (archtest included), run after the last code change (the Codex fix) |
+| Web types | `npx tsc --noEmit -p .` (apps/web) | clean |
+| Codex | `codex exec -s read-only` | one High (weighting outside employment) and one Medium (an ended position), both fixed test-first; no Critical or Low |
+
+Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-141).

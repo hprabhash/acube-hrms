@@ -523,6 +523,10 @@ paths:
     $ref: paths/projects.yaml#/pm-dashboard
   /project-settings:
     $ref: paths/projects.yaml#/project-settings
+  /resource-planner:
+    $ref: paths/projects.yaml#/resource-planner
+  /resource-planner/settings:
+    $ref: paths/projects.yaml#/resource-planner-settings
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:

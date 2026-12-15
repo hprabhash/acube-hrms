@@ -21126,6 +21126,207 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /resource-planner:
+    get:
+      operationId: getResourcePlanner
+      tags:
+        - Projects
+      summary: Resource planner
+      description: "Allocation by person for a month (IMP-140, PRJ-006), from assignments: each assignment's percent weighted by the company working days it covers in the month (weekly off days from the leave settings; holidays not counted). With project scope, the people with an assignment overlapping the month on a project the caller manages; their other projects come back as one segment with no project. With all scope, every employee active in the month, every project named, filtered by branch or department. Totals over 100% are allowed and flagged; flags and KPIs are computed here from the planner thresholds. The month defaults to the current one in the company's time zone and may be up to 12 months either way (422 /month). Never a rate."
+      x-acube-authorization:
+        permission: projects.assignments.view
+        scopes:
+          - project
+          - all
+        resourceCheck: With project scope, the people on projects the caller manages (their other projects unnamed); with all scope, every employee active in the month. A holder who manages no project and has no all-branch grant is refused.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: ^\d{4}-\d{2}$
+          description: A month, as 2026-12.
+        - name: branchId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: departmentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: The month's allocation.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResourcePlanner"
+              example:
+                month:
+                  month: 2026-12
+                  start: "2026-12-01"
+                  end: "2026-12-31"
+                  workingDays: 23
+                scope: project
+                settings:
+                  targetPercent: 85
+                  overAllocatedAbovePercent: 100
+                  benchBelowPercent: 50
+                  isDefault: true
+                  source: Provisional default (design Resources.dc.html, illustrative)
+                  version: '"0"'
+                kpis:
+                  plannedUtilisationPercent: 100
+                  overAllocatedCount: 1
+                  benchCount: 0
+                  people: 1
+                rows:
+                  - employee:
+                      id: 00000000-0000-7000-8000-0000000000a5
+                      employeeCode: ATS-000001
+                      displayName: Asha A
+                    designation: Engineer
+                    joiningDate: "2026-01-05"
+                    exitDate: null
+                    segments:
+                      - projectId: 00000000-0000-7000-8000-0000000000a8
+                        projectCode: P1
+                        projectName: P
+                        clientName: Client one
+                        billable: true
+                        percent: 80
+                      - projectId: null
+                        projectCode: null
+                        projectName: null
+                        clientName: null
+                        billable: null
+                        percent: 40
+                    totalPercent: 120
+                    overAllocated: true
+                    bench: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /resource-planner/settings:
+    get:
+      operationId: getPlannerSettings
+      tags:
+        - Projects
+      summary: Resource planner thresholds
+      description: "The planned utilisation target and the over-allocation and bench thresholds (IMP-140); the provisional defaults with their source while the company has saved none. The version is the project settings' (IMP-131): both are one record."
+      x-acube-authorization:
+        permission: projects.assignments.view
+        scopes:
+          - project
+          - all
+        resourceCheck: With project scope, the people on projects the caller manages (their other projects unnamed); with all scope, every employee active in the month. A holder who manages no project and has no all-branch grant is refused.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The thresholds.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerSettings"
+              example:
+                targetPercent: 85
+                overAllocatedAbovePercent: 100
+                benchBelowPercent: 50
+                isDefault: true
+                source: Provisional default (design Resources.dc.html, illustrative)
+                version: '"0"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updatePlannerSettings
+      tags:
+        - Projects
+      summary: Save the resource planner thresholds
+      description: A target of 1 to 100% (422 /targetPercent), over-allocation above 100 to 300% (422 /overAllocatedAbovePercent) and the bench below 1 to 99% (422 /benchBelowPercent). If-Match is the project settings' version ("0" while none are saved). For all-branch holders of projects.master.manage.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: projects.master.manage
+        scopes:
+          - all
+        resourceCheck: The caller's organization's project settings; a branch-limited grant is refused.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: project.planner_settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannerSettingsInput"
+            example:
+              targetPercent: 85
+              overAllocatedAbovePercent: 100
+              benchBelowPercent: 50
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlannerSettings"
+              example:
+                targetPercent: 85
+                overAllocatedAbovePercent: 100
+                benchBelowPercent: 50
+                isDefault: false
+                source: Company setting
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /projects/{projectId}/billing/rates:
     parameters:
       - name: projectId
@@ -32946,6 +33147,183 @@ components:
         overUtilisationPercent:
           type: integer
         approvalWaitDays:
+          type: integer
+    PlannerSettings:
+      type: object
+      description: "The resource planner's thresholds (IMP-140): the planned utilisation target, over-allocation and the bench. While the company has saved none, the provisional defaults with their source. The version is the project settings' (one record)."
+      required:
+        - targetPercent
+        - overAllocatedAbovePercent
+        - benchBelowPercent
+        - isDefault
+        - source
+        - version
+      properties:
+        targetPercent:
+          type: integer
+          description: The planned utilisation target (1 to 100).
+        overAllocatedAbovePercent:
+          type: integer
+          description: A person whose total is above this is over-allocated (100 to 300).
+        benchBelowPercent:
+          type: integer
+          description: A person whose total is below this is on the bench (1 to 99).
+        isDefault:
+          type: boolean
+          description: True while the company has saved no planner thresholds.
+        source:
+          type: string
+        version:
+          $ref: "#/components/schemas/Version"
+    ResourcePlannerSegment:
+      type: object
+      description: A person's allocation on one project in the month, weighted by the working days it covers. With project scope, the person's projects the caller does not manage are one segment with no project.
+      required:
+        - projectId
+        - projectCode
+        - projectName
+        - clientName
+        - billable
+        - percent
+      properties:
+        projectId:
+          type:
+            - string
+            - "null"
+          format: uuid
+        projectCode:
+          type:
+            - string
+            - "null"
+        projectName:
+          type:
+            - string
+            - "null"
+        clientName:
+          type:
+            - string
+            - "null"
+        billable:
+          type:
+            - boolean
+            - "null"
+        percent:
+          type: number
+          format: double
+          description: The weighted percent, to two decimals.
+    ResourcePlannerRow:
+      type: object
+      required:
+        - employee
+        - designation
+        - joiningDate
+        - exitDate
+        - segments
+        - totalPercent
+        - overAllocated
+        - bench
+      properties:
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        designation:
+          type:
+            - string
+            - "null"
+          description: The position in force at the month's end, or the person's last day.
+        joiningDate:
+          type: string
+          format: date
+        exitDate:
+          type:
+            - string
+            - "null"
+          format: date
+          description: The last working day, when one is set.
+        segments:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourcePlannerSegment"
+        totalPercent:
+          type: integer
+          description: The rounded sum of the segments.
+        overAllocated:
+          type: boolean
+        bench:
+          type: boolean
+    ResourcePlanner:
+      type: object
+      description: Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate.
+      required:
+        - month
+        - scope
+        - settings
+        - kpis
+        - rows
+      properties:
+        month:
+          type: object
+          required:
+            - month
+            - start
+            - end
+            - workingDays
+          properties:
+            month:
+              type: string
+              description: The month, as 2026-12.
+            start:
+              type: string
+              format: date
+            end:
+              type: string
+              format: date
+            workingDays:
+              type: integer
+              description: The company working days in the month (weekly off days left out).
+        scope:
+          type: string
+          enum:
+            - project
+            - all
+          description: "project: the caller's projects; all: every employee."
+        settings:
+          $ref: "#/components/schemas/PlannerSettings"
+        kpis:
+          type: object
+          required:
+            - plannedUtilisationPercent
+            - overAllocatedCount
+            - benchCount
+            - people
+          properties:
+            plannedUtilisationPercent:
+              type:
+                - integer
+                - "null"
+              description: The mean over the rows of min(100, total); null with no rows.
+            overAllocatedCount:
+              type: integer
+            benchCount:
+              type: integer
+            people:
+              type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/ResourcePlannerRow"
+    PlannerSettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - targetPercent
+        - overAllocatedAbovePercent
+        - benchBelowPercent
+      properties:
+        targetPercent:
+          type: integer
+        overAllocatedAbovePercent:
+          type: integer
+        benchBelowPercent:
           type: integer
     Money:
       type: object

@@ -138,6 +138,10 @@ _assignManage: &assignManage
   permission: projects.assignments.manage
   scopes: [project, all]
   resourceCheck: The project must be managed by the caller (project) or any (all); the employee must be in the same organization.
+_plannerView: &plannerView
+  permission: projects.assignments.view
+  scopes: [project, all]
+  resourceCheck: With project scope, the people on projects the caller manages (their other projects unnamed); with all scope, every employee active in the month. A holder who manages no project and has no all-branch grant is refused.
 
 clients:
   get:
@@ -779,6 +783,135 @@ project-settings:
             schema:
               $ref: "../components/projects.yaml#/ProjectSettings"
             example: { <<: *projectSettings, isDefault: false, source: Company setting, version: '"1"' }
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+resource-planner:
+  get:
+    operationId: getResourcePlanner
+    tags: [Projects]
+    summary: Resource planner
+    description: >-
+      Allocation by person for a month (IMP-140, PRJ-006), from assignments: each assignment's
+      percent weighted by the company working days it covers in the month (weekly off days from
+      the leave settings; holidays not counted). With project scope, the people with an
+      assignment overlapping the month on a project the caller manages; their other projects
+      come back as one segment with no project. With all scope, every employee active in the
+      month, every project named, filtered by branch or department. Totals over 100% are allowed
+      and flagged; flags and KPIs are computed here from the planner thresholds. The month
+      defaults to the current one in the company's time zone and may be up to 12 months either
+      way (422 /month). Never a rate.
+    x-acube-authorization: *plannerView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: month
+        in: query
+        schema:
+          type: string
+          pattern: '^\d{4}-\d{2}$'
+        description: A month, as 2026-12.
+      - name: branchId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: departmentId
+        in: query
+        schema:
+          type: string
+          format: uuid
+    responses:
+      <<: *guarded
+      "200":
+        description: The month's allocation.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/ResourcePlanner"
+            example:
+              month: { month: 2026-12, start: "2026-12-01", end: "2026-12-31", workingDays: 23 }
+              scope: project
+              settings: &plannerSettings
+                targetPercent: 85
+                overAllocatedAbovePercent: 100
+                benchBelowPercent: 50
+                isDefault: true
+                source: Provisional default (design Resources.dc.html, illustrative)
+                version: '"0"'
+              kpis: { plannedUtilisationPercent: 100, overAllocatedCount: 1, benchCount: 0, people: 1 }
+              rows:
+                - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+                  designation: Engineer
+                  joiningDate: "2026-01-05"
+                  exitDate: null
+                  segments:
+                    - { projectId: 00000000-0000-7000-8000-0000000000a8, projectCode: P1, projectName: P, clientName: Client one, billable: true, percent: 80 }
+                    - { projectId: null, projectCode: null, projectName: null, clientName: null, billable: null, percent: 40 }
+                  totalPercent: 120
+                  overAllocated: true
+                  bench: false
+      "422": *r422
+
+resource-planner-settings:
+  get:
+    operationId: getPlannerSettings
+    tags: [Projects]
+    summary: Resource planner thresholds
+    description: >-
+      The planned utilisation target and the over-allocation and bench thresholds (IMP-140); the
+      provisional defaults with their source while the company has saved none. The version is
+      the project settings' (IMP-131): both are one record.
+    x-acube-authorization: *plannerView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The thresholds.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/PlannerSettings"
+            example: *plannerSettings
+  put:
+    operationId: updatePlannerSettings
+    tags: [Projects]
+    summary: Save the resource planner thresholds
+    description: >-
+      A target of 1 to 100% (422 /targetPercent), over-allocation above 100 to 300% (422
+      /overAllocatedAbovePercent) and the bench below 1 to 99% (422 /benchBelowPercent).
+      If-Match is the project settings' version ("0" while none are saved). For all-branch
+      holders of projects.master.manage.
+    security: *unsafe
+    x-acube-authorization: *settingsWrite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: project.planner_settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/PlannerSettingsInput"
+          example: { targetPercent: 85, overAllocatedAbovePercent: 100, benchBelowPercent: 50 }
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/PlannerSettings"
+            example: { <<: *plannerSettings, isDefault: false, source: Company setting, version: '"1"' }
       "412": *r412
       "422": *r422
       "428": *r428

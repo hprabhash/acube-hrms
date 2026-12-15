@@ -330,7 +330,10 @@ func seedDemoProjects(e *Env) {
 	    ('00000000-0000-7000-8000-0000000e0204', $1, '00000000-0000-7000-8000-0000000e0102', '00000000-0000-7000-8000-0000000d0105', '2026-07-01', NULL, 80, true, 'Developer'),
 	    ('00000000-0000-7000-8000-0000000e0205', $1, '00000000-0000-7000-8000-0000000e0102', '00000000-0000-7000-8000-0000000d0102', '2026-07-01', NULL, 40, true, 'Reviewer'),
 	    ('00000000-0000-7000-8000-0000000e0206', $1, '00000000-0000-7000-8000-0000000e0103', '00000000-0000-7000-8000-0000000d0112', '2026-01-05', NULL, 30, false, NULL),
-	    ('00000000-0000-7000-8000-0000000e0207', $1, '00000000-0000-7000-8000-0000000e0103', '00000000-0000-7000-8000-0000000000a5', '2026-01-05', NULL, 20, false, 'Product owner')`, TenantA)
+	    ('00000000-0000-7000-8000-0000000e0207', $1, '00000000-0000-7000-8000-0000000e0103', '00000000-0000-7000-8000-0000000000a5', '2026-01-05', NULL, 20, false, 'Product owner'),
+	    -- IMP-140: the resource planner shows Arjun over-allocated (120%) and Farhan on the bench (25%).
+	    ('00000000-0000-7000-8000-0000000e0208', $1, '00000000-0000-7000-8000-0000000e0102', '00000000-0000-7000-8000-0000000d0103', '2026-07-01', NULL, 20, true, 'Reviewer'),
+	    ('00000000-0000-7000-8000-0000000e0209', $1, '00000000-0000-7000-8000-0000000e0101', '00000000-0000-7000-8000-0000000d0109', '2026-09-02', NULL, 25, true, 'Developer')`, TenantA)
 	e.Exec(`INSERT INTO project_assignment_rates (tenant_id, project_assignment_id, effective_from, effective_to, hourly_rate, currency) VALUES
 	    ($1, '00000000-0000-7000-8000-0000000e0201', '2026-04-01', '2026-10-01', 2200, 'INR'),
 	    ($1, '00000000-0000-7000-8000-0000000e0201', '2026-10-01', NULL, 2400, 'INR'),
@@ -462,10 +465,39 @@ func SeedBrowser(e *Env) {
 		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
 		seedBrowserExits(e, t.tenant, t.email, f, hr, devi, deviEmp, strings.Replace(t.code, "900", "904", 1))
 		seedBrowserLeaver(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "900", "905", 1))
+		seedBrowserPlanner(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "-000900", "-00090", 1))
 		// The documents journey (IMP-120): Hema HR opens an employee's record and reviews and
 		// uploads their documents.
 		e.Grant(hr, "employees.records.view", "employees.documents.view", "employees.documents.manage")
 	}
+}
+
+// seedBrowserPlanner gives the resource planner journey (IMP-141) a project manager (pm@...,
+// "Karthik P", project codes for the head office only, so project scope) who manages POS
+// Modernisation, where Arjun is at 80% and Kavya at 30%; Arjun is also at 40% on Warehouse App,
+// which has no manager, so he is over-allocated (120%) and Kavya is on the bench. Hema HR reads
+// every employee (assignments.view for all branches). Fictional people and projects.
+func seedBrowserPlanner(e *Env, tenant, adminEmail, fixture, hrUser, codePrefix string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	pm := e.User(tenant, at("pm"), "Karthik P")
+	e.GrantIn(pm, []string{fixture + "2"}, "projects.master.view", "projects.assignments.view", "projects.assignments.manage")
+	e.Grant(hrUser, "projects.assignments.view")
+	e.Exec(`WITH people (n, first, last, usr) AS (VALUES ('6', 'Karthik', 'P', $2::uuid), ('7', 'Arjun', 'P', NULL), ('8', 'Kavya', 'P', NULL)),
+	  x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, joining_date, status)
+	    SELECT $1, usr, $3 || n, first, last, '2026-01-05', 'active' FROM people RETURNING id, employee_code),
+	  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	    SELECT $1, x.id, '2026-01-05', $4::uuid, $5::uuid, $6::uuid FROM x),
+	  c AS (INSERT INTO clients (tenant_id, code, name) VALUES ($1, 'PLAN-KAVERI', 'Kaveri Retail') RETURNING id),
+	  pr AS (INSERT INTO projects (tenant_id, client_id, code, name, manager_employee_id, billable, start_date)
+	    SELECT $1, c.id, v.code, v.name, CASE WHEN v.managed THEN (SELECT id FROM x WHERE employee_code = $3 || '6') END, v.billable, '2026-01-05'
+	      FROM c, (VALUES ('PLN-POS', 'POS Modernisation', true, true), ('PLN-WH', 'Warehouse App', false, false)) v (code, name, managed, billable)
+	    RETURNING id, code)
+	  INSERT INTO project_assignments (tenant_id, project_id, employee_id, start_date, allocation_percent, billable)
+	  SELECT $1, pr.id, x.id, '2026-01-05', a.pct, pr.code = 'PLN-POS'
+	    FROM (VALUES ('PLN-POS', '7', 80), ('PLN-WH', '7', 40), ('PLN-POS', '8', 30)) a (code, n, pct)
+	    JOIN pr ON pr.code = a.code JOIN x ON x.employee_code = $3 || a.n`,
+		tenant, pm, codePrefix, fixture+"2", fixture+"3", fixture+"4")
 }
 
 // seedBrowserHelpdesk adds the help desk journey's people (IMP-117): an IT handler with the IT

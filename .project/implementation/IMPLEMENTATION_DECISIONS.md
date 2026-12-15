@@ -4247,6 +4247,27 @@ Written read-only against the working tree of 2026-12-16 (branch `security/threa
 
 ---
 
+## IMP-140 as built: the resource planner API (2026-12-16)
+
+Built to the IMP-140 and IMP-141 spec (2026-12-16), test-first. `ACUBE_MIGRATE_TO=64 bash db/scripts/test.sh` failed `89_resource_planner.sql` with 42883 (the planner functions did not exist). `TestResourcePlanner`, `TestResourcePlannerEdits` and `TestPlannerSettings` failed with 404 before the handlers were served.
+
+- **Migration `00065_resource_planner.sql`:**
+  - **`project_settings`** (IMP-131's store, extended as the spec asks) gains the planner thresholds, null until saved: target (1 to 100), over-allocated above (100 to 300) and bench below (1 to 99). They share the row's version, its guard and its all-branch `projects.master.manage` write policies.
+  - **`app.planner_policy(tenant)`** (invoker SQL) gives the thresholds or the provisional defaults (85, 100, 50) and the version.
+  - **`app.resource_planner_month(month)`** (definer, search_path pinned, EXECUTE for `acube_app` only): the people in the caller's scope for a month with each assignment's weighted percent (percent × the company working days it covers ÷ the month's working days; weekly offs from `leave_settings`, Saturday and Sunday by default; holidays ignored). Each assignment is clipped to the person's joining and exit dates (Codex). All scope (an all-branch grant of `projects.assignments.view` or `.manage`) lists every employee active in the month, every project named; project scope lists the people with an assignment on a project the caller manages and folds their other assignments into one unnamed segment. The designation, branch and department come from the position in force at the month's end (or the exit day). A day other than the first raises 22023; an unbound caller gets nothing.
+  - Audit action `project.planner_settings_updated`. Catalogue fingerprint `382 e9d892da13175ed6a4c6145a7d5f05bf`.
+- **`GET /resource-planner?month=YYYY-MM&branchId=&departmentId=`** (`projects.assignments.view`, scopes project and all): this month in the company's time zone by default; 12 months either way, else 422 at `/month`. A holder with neither all scope nor a managed project gets 403 (recorded default). Answers the month (start, end, working days), the scope, the thresholds with their source, the KPIs (planned utilisation as the mean of min(100, total), over-allocated and bench counts, people) and the rows by name: employee, designation, joining and exit dates, segments (named projects by name, "other projects" last), the rounded total and both flags, computed on the server on the rounded total. Never a rate. Empty lists are `[]`.
+- **`GET /resource-planner/settings`** (as the planner) and **`PUT /resource-planner/settings`** (all-branch `projects.master.manage`): If-Match on the shared project-settings version (428 without, 412 when stale), 422 at the field in error, audited `project.planner_settings_updated` (entity `project_settings`, no ID). The source reads "Provisional default (design Resources.dc.html, illustrative)" until saved, then "Company setting". The write checks the version itself, as IMP-131's does.
+- **Seed:** `SeedDemo` gains Arjun on a second project at 20% (120% in all) and Farhan at 25% (bench). `SeedBrowser` gains, in each company, Karthik P (`pm@tenant-x.example`, branch-limited project grants) managing "POS Modernisation", where Arjun P is at 80% and Kavya P at 30%, and Arjun P at 40% on "Warehouse App", which has no manager; Hema HR gains `projects.assignments.view`. `serve/demo_integration_test.go` counts 33 employees.
+- **Deviations and defaults (IMP-074):**
+  - The thresholds have their own endpoint (`/resource-planner/settings`) on the shared row. A first planner save also stores the project settings' defaults, so project settings then read "Company setting" with the default values.
+  - Holidays are not deducted (they differ by branch); rows are sorted by name; the totals and flags use the rounded total.
+  - "Request a person", "Open demand" and rates are not built (spec overrides).
+- **Codex review (read-only):**
+  - **High:** an assignment was weighted over days before joining or after leaving. Fixed test-first (`89_resource_planner.sql` failed: 100.00 for both, expected 54.55 and 45.45): the covered days are clipped to the employment dates.
+  - **Medium:** a position that had ended could supply the designation, branch and department. Fixed in the same test (expected none, got "Engineer"): the position must still be in force.
+  - No Critical or Low.
+- **Not built:** KL-87 (updated).
 ## IMP-140 and IMP-141: Resource planner (PRJ-006), spec (2026-12-16)
 
 **Sources.**

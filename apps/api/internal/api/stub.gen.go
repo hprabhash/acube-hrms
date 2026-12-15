@@ -1164,6 +1164,18 @@ func (Unserved) GetTimesheetReport(context.Context, GetTimesheetReportRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetResourcePlanner(context.Context, GetResourcePlannerRequestObject) (GetResourcePlannerResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetPlannerSettings(context.Context, GetPlannerSettingsRequestObject) (GetPlannerSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdatePlannerSettings(context.Context, UpdatePlannerSettingsRequestObject) (UpdatePlannerSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesResponseObject, error) {
 	return nil, ErrNotImplemented
 }

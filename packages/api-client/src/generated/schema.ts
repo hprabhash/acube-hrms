@@ -5139,6 +5139,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/resource-planner": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Resource planner
+         * @description Allocation by person for a month (IMP-140, PRJ-006), from assignments: each assignment's percent weighted by the company working days it covers in the month (weekly off days from the leave settings; holidays not counted). With project scope, the people with an assignment overlapping the month on a project the caller manages; their other projects come back as one segment with no project. With all scope, every employee active in the month, every project named, filtered by branch or department. Totals over 100% are allowed and flagged; flags and KPIs are computed here from the planner thresholds. The month defaults to the current one in the company's time zone and may be up to 12 months either way (422 /month). Never a rate.
+         */
+        readonly get: operations["getResourcePlanner"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/resource-planner/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Resource planner thresholds
+         * @description The planned utilisation target and the over-allocation and bench thresholds (IMP-140); the provisional defaults with their source while the company has saved none. The version is the project settings' (IMP-131): both are one record.
+         */
+        readonly get: operations["getPlannerSettings"];
+        /**
+         * Save the resource planner thresholds
+         * @description A target of 1 to 100% (422 /targetPercent), over-allocation above 100 to 300% (422 /overAllocatedAbovePercent) and the bench below 1 to 99% (422 /benchBelowPercent). If-Match is the project settings' version ("0" while none are saved). For all-branch holders of projects.master.manage.
+         */
+        readonly put: operations["updatePlannerSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/roles": {
         readonly parameters: {
             readonly query?: never;
@@ -8154,6 +8198,24 @@ export type components = {
             /** Format: uuid */
             readonly id: string;
         };
+        /** @description The resource planner's thresholds (IMP-140): the planned utilisation target, over-allocation and the bench. While the company has saved none, the provisional defaults with their source. The version is the project settings' (one record). */
+        readonly PlannerSettings: {
+            /** @description A person whose total is below this is on the bench (1 to 99). */
+            readonly benchBelowPercent: number;
+            /** @description True while the company has saved no planner thresholds. */
+            readonly isDefault: boolean;
+            /** @description A person whose total is above this is over-allocated (100 to 300). */
+            readonly overAllocatedAbovePercent: number;
+            readonly source: string;
+            /** @description The planned utilisation target (1 to 100). */
+            readonly targetPercent: number;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly PlannerSettingsInput: {
+            readonly benchBelowPercent: number;
+            readonly overAllocatedAbovePercent: number;
+            readonly targetPercent: number;
+        };
         readonly PlatformAuditEvent: {
             readonly action: string;
             readonly admin: components["schemas"]["UserRef"] | null;
@@ -8672,6 +8734,64 @@ export type components = {
             readonly kind: "earning" | "deduction";
             readonly name: string;
             readonly value: components["schemas"]["Rupees"];
+        };
+        /** @description Allocation by person for a month (IMP-140, PRJ-006), planned from assignments, not timesheets. Never a rate. */
+        readonly ResourcePlanner: {
+            readonly kpis: {
+                readonly benchCount: number;
+                readonly overAllocatedCount: number;
+                readonly people: number;
+                /** @description The mean over the rows of min(100, total); null with no rows. */
+                readonly plannedUtilisationPercent: number | null;
+            };
+            readonly month: {
+                /** Format: date */
+                readonly end: string;
+                /** @description The month, as 2026-12. */
+                readonly month: string;
+                /** Format: date */
+                readonly start: string;
+                /** @description The company working days in the month (weekly off days left out). */
+                readonly workingDays: number;
+            };
+            readonly rows: readonly components["schemas"]["ResourcePlannerRow"][];
+            /**
+             * @description project: the caller's projects; all: every employee.
+             * @enum {string}
+             */
+            readonly scope: "project" | "all";
+            readonly settings: components["schemas"]["PlannerSettings"];
+        };
+        readonly ResourcePlannerRow: {
+            readonly bench: boolean;
+            /** @description The position in force at the month's end, or the person's last day. */
+            readonly designation: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /**
+             * Format: date
+             * @description The last working day, when one is set.
+             */
+            readonly exitDate: string | null;
+            /** Format: date */
+            readonly joiningDate: string;
+            readonly overAllocated: boolean;
+            readonly segments: readonly components["schemas"]["ResourcePlannerSegment"][];
+            /** @description The rounded sum of the segments. */
+            readonly totalPercent: number;
+        };
+        /** @description A person's allocation on one project in the month, weighted by the working days it covers. With project scope, the person's projects the caller does not manage are one segment with no project. */
+        readonly ResourcePlannerSegment: {
+            readonly billable: boolean | null;
+            readonly clientName: string | null;
+            /**
+             * Format: double
+             * @description The weighted percent, to two decimals.
+             */
+            readonly percent: number;
+            readonly projectCode: string | null;
+            /** Format: uuid */
+            readonly projectId: string | null;
+            readonly projectName: string | null;
         };
         /** @enum {string} */
         readonly ReturnCondition: "good" | "fair" | "damaged" | "lost";
@@ -28856,6 +28976,184 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getResourcePlanner: {
+        readonly parameters: {
+            readonly query?: {
+                readonly branchId?: string;
+                readonly departmentId?: string;
+                /** @description A month, as 2026-12. */
+                readonly month?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The month's allocation. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "month": {
+                     *         "month": "2026-12",
+                     *         "start": "2026-12-01",
+                     *         "end": "2026-12-31",
+                     *         "workingDays": 23
+                     *       },
+                     *       "scope": "project",
+                     *       "settings": {
+                     *         "targetPercent": 85,
+                     *         "overAllocatedAbovePercent": 100,
+                     *         "benchBelowPercent": 50,
+                     *         "isDefault": true,
+                     *         "source": "Provisional default (design Resources.dc.html, illustrative)",
+                     *         "version": "\"0\""
+                     *       },
+                     *       "kpis": {
+                     *         "plannedUtilisationPercent": 100,
+                     *         "overAllocatedCount": 1,
+                     *         "benchCount": 0,
+                     *         "people": 1
+                     *       },
+                     *       "rows": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "designation": "Engineer",
+                     *           "joiningDate": "2026-01-05",
+                     *           "exitDate": null,
+                     *           "segments": [
+                     *             {
+                     *               "projectId": "00000000-0000-7000-8000-0000000000a8",
+                     *               "projectCode": "P1",
+                     *               "projectName": "P",
+                     *               "clientName": "Client one",
+                     *               "billable": true,
+                     *               "percent": 80
+                     *             },
+                     *             {
+                     *               "projectId": null,
+                     *               "projectCode": null,
+                     *               "projectName": null,
+                     *               "clientName": null,
+                     *               "billable": null,
+                     *               "percent": 40
+                     *             }
+                     *           ],
+                     *           "totalPercent": 120,
+                     *           "overAllocated": true,
+                     *           "bench": false
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ResourcePlanner"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getPlannerSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The thresholds. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "targetPercent": 85,
+                     *       "overAllocatedAbovePercent": 100,
+                     *       "benchBelowPercent": 50,
+                     *       "isDefault": true,
+                     *       "source": "Provisional default (design Resources.dc.html, illustrative)",
+                     *       "version": "\"0\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PlannerSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updatePlannerSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "targetPercent": 85,
+                 *       "overAllocatedAbovePercent": 100,
+                 *       "benchBelowPercent": 50
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["PlannerSettingsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "targetPercent": 85,
+                     *       "overAllocatedAbovePercent": 100,
+                     *       "benchBelowPercent": 50,
+                     *       "isDefault": false,
+                     *       "source": "Company setting",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PlannerSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

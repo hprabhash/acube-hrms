@@ -83,7 +83,7 @@ PRJ-004,PRJ,My projects,Proposed,"Implemented, tested (no hours)",listMyAssignme
 PRJ-007,PRJ,"Billable projects, billable assignments and billing rates",Approved,"Implemented, tested","listProjectRatesOn, listAssignmentRates, setAssignmentRate, listAssignmentsWithoutRate; rate policies 00022",S11 IMP-064,"TestBillingRates; db/tests 06, 52; projects.test; real-api/projects.spec",
 PRJ-008,PRJ,Project and overall income,Blocked,Blocked (business rules),,,,
 PRJ-005,PRJ,Project manager dashboard,Proposed,Not started,,,,
-PRJ-006,PRJ,Resource planner,Proposed,Not started,,,,
+PRJ-006,PRJ,Resource planner,Proposed,"Implemented, tested (API)","getResourcePlanner, getPlannerSettings, updatePlannerSettings (00065 resource_planner_month, planner_policy)",IMP-140,"db/tests 89; planner_integration_test","KL-87; screen in IMP-141"
 TIME-001,TIME,Weekly timesheet entry,Proposed,"Implemented, tested","getMyTimesheetWeek, listMyTimesheetProjects, addTimesheetEntry, replaceTimesheetEntry, deleteTimesheetEntry, listMyTimesheetWeeks; /timesheets",S12 IMP-068,TestEntries; db/tests/56; timesheets.test; timesheets-pages.spec; real-api/timesheets.spec,"Monday weeks, 12 h a day, provisional (KL-94)"
 TIME-002,TIME,Jira reference is plain text,Approved,"Implemented, tested",addTimesheetEntry (jiraRef stored in capitals; nothing looked up),S12 IMP-068,TestEntries; db/tests/56; timesheets.test,
 TIME-003,TIME,Draft autosave,Proposed,"Implemented, tested","Each saved entry is the draft; ""All changes saved"" with the last save time",S12 IMP-068,timesheets.test,Saved per entry rather than as you type

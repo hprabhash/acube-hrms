@@ -26,3 +26,6 @@ func (p problem) VisitGetProjectHoursResponse(w http.ResponseWriter) error      
 func (p problem) VisitGetPmDashboardResponse(w http.ResponseWriter) error        { return p.Write(w) }
 func (p problem) VisitGetProjectSettingsResponse(w http.ResponseWriter) error    { return p.Write(w) }
 func (p problem) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error { return p.Write(w) }
+func (p problem) VisitGetResourcePlannerResponse(w http.ResponseWriter) error    { return p.Write(w) }
+func (p problem) VisitGetPlannerSettingsResponse(w http.ResponseWriter) error    { return p.Write(w) }
+func (p problem) VisitUpdatePlannerSettingsResponse(w http.ResponseWriter) error { return p.Write(w) }
