@@ -1,0 +1,241 @@
+# Help desk (HELP-001; IMP-117). SLA targets, the reopen window and the due-soon threshold are
+# provisional defaults (BR-HELP-001, owner directive 2026-12-13) a company can change; the rest are
+# project defaults where the design leaves gaps (IMPLEMENTATION_DECISIONS "IMP-117 and IMP-118").
+TicketCategory:
+  type: string
+  enum: [it, hr, payroll, facilities]
+  x-enum-varnames: [TicketCategoryIt, TicketCategoryHr, TicketCategoryPayroll, TicketCategoryFacilities]
+  description: The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+TicketPriority:
+  type: string
+  enum: [low, normal, high, urgent]
+  x-enum-varnames: [TicketPriorityLow, TicketPriorityNormal, TicketPriorityHigh, TicketPriorityUrgent]
+  description: Sets the SLA target (the company's settings).
+TicketStatus:
+  type: string
+  enum: [open, in_progress, waiting, resolved, closed]
+  x-enum-varnames: [TicketStatusOpen, TicketStatusInProgress, TicketStatusWaiting, TicketStatusResolved, TicketStatusClosed]
+  description: >-
+    open: no handler has taken it up; in_progress: a handler is on it; waiting: a handler asked the
+    requester; resolved: done, reopenable within the window; closed: closed by the requester, or
+    resolved longer than the reopen window ago (computed when read).
+TicketSlaState:
+  type: string
+  enum: [on_track, due_soon, breached, met, missed]
+  x-enum-varnames: [TicketSlaOnTrack, TicketSlaDueSoon, TicketSlaBreached, TicketSlaMet, TicketSlaMissed]
+  description: >-
+    While active: on_track, due_soon (at or past the due-soon threshold) or breached (past the target);
+    once resolved or closed: met or missed. Calendar hours from raising to resolving or closing; waiting
+    on the requester is not paused.
+TicketAction:
+  type: string
+  enum: [assign, ask, reply, resolve, close, reopen]
+  x-enum-varnames: [TicketActionAssign, TicketActionAsk, TicketActionReply, TicketActionResolve, TicketActionClose, TicketActionReopen]
+  description: What the caller may do now.
+TicketPerson:
+  type: object
+  required: [userId, name, employeeCode]
+  properties:
+    userId: { type: string, format: uuid }
+    name: { type: string }
+    employeeCode:
+      type: [string, "null"]
+      description: The person's employee ID, if they have an employee record.
+TicketSla:
+  type: object
+  required: [targetHours, dueAt, percent, state]
+  properties:
+    targetHours: { type: integer, description: The target for the ticket's priority. }
+    dueAt: { type: string, format: date-time }
+    percent: { type: integer, minimum: 0, description: "Time used as a percentage of the target, rounded." }
+    state: { $ref: "#/TicketSlaState" }
+Ticket:
+  type: object
+  required:
+    [id, number, category, priority, subject, details, status, requester, branch, assignee, createdAt, updatedAt,
+     firstResponseAt, resolvedAt, closedAt, reopenUntil, reopenedCount, sla, version]
+  properties:
+    id: { type: string, format: uuid }
+    number: { type: string, description: "HD-{year}-{nnnn}, numbered per company and year." }
+    category: { $ref: "#/TicketCategory" }
+    priority: { $ref: "#/TicketPriority" }
+    subject: { type: string }
+    details: { type: string }
+    status: { $ref: "#/TicketStatus" }
+    requester: { $ref: "#/TicketPerson" }
+    branch:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+      description: The requester's branch when they raised it; it decides which branch-scoped handlers see it.
+    assignee:
+      oneOf:
+        - $ref: "#/TicketPerson"
+        - type: "null"
+    createdAt: { type: string, format: date-time }
+    updatedAt: { type: string, format: date-time }
+    firstResponseAt: { type: [string, "null"], format: date-time, description: A handler's first message. }
+    resolvedAt: { type: [string, "null"], format: date-time }
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+      description: When the requester closed it, or when the reopen window of a resolved ticket ended.
+    reopenUntil:
+      type: [string, "null"]
+      format: date-time
+      description: Until when it can be reopened; null when it cannot.
+    reopenedCount: { type: integer }
+    sla: { $ref: "#/TicketSla" }
+    version: { $ref: "./common.yaml#/schemas/Version" }
+TicketMessage:
+  type: object
+  required: [id, kind, body, author, fromRequester, createdAt]
+  properties:
+    id: { type: string, format: uuid }
+    kind:
+      type: string
+      enum: [reply, question, resolution]
+      x-enum-varnames: [TicketMessageReply, TicketMessageQuestion, TicketMessageResolution]
+      description: A reply, a handler's question to the requester, or a handler's resolution note.
+    body: { type: string }
+    author: { $ref: "#/TicketPerson" }
+    fromRequester: { type: boolean }
+    createdAt: { type: string, format: date-time }
+TicketActivity:
+  type: object
+  required: [kind, actor, fromStatus, toStatus, assignee, at]
+  properties:
+    kind:
+      type: string
+      enum: [raised, assigned, taken_over, status, auto_closed]
+      x-enum-varnames: [TicketActivityRaised, TicketActivityAssigned, TicketActivityTakenOver, TicketActivityStatus, TicketActivityAutoClosed]
+      description: auto_closed is the end of the reopen window of a resolved ticket.
+    actor:
+      oneOf:
+        - $ref: "#/TicketPerson"
+        - type: "null"
+    fromStatus:
+      oneOf:
+        - $ref: "#/TicketStatus"
+        - type: "null"
+    toStatus:
+      oneOf:
+        - $ref: "#/TicketStatus"
+        - type: "null"
+    assignee:
+      oneOf:
+        - $ref: "#/TicketPerson"
+        - type: "null"
+    at: { type: string, format: date-time }
+TicketDetail:
+  type: object
+  required: [ticket, messages, activity, actions, viewerRole]
+  properties:
+    ticket: { $ref: "#/Ticket" }
+    messages:
+      type: array
+      items: { $ref: "#/TicketMessage" }
+    activity:
+      type: array
+      items: { $ref: "#/TicketActivity" }
+    actions:
+      type: array
+      items: { $ref: "#/TicketAction" }
+    viewerRole:
+      type: string
+      enum: [requester, handler]
+      x-enum-varnames: [ViewerRequester, ViewerHandler]
+TicketInput:
+  type: object
+  additionalProperties: false
+  required: [category, priority, subject, details]
+  properties:
+    category: { $ref: "#/TicketCategory" }
+    priority: { $ref: "#/TicketPriority" }
+    subject: { type: string, minLength: 3, maxLength: 150 }
+    details: { type: string, minLength: 1, maxLength: 5000, description: Plain text. }
+TicketMessageInput:
+  type: object
+  additionalProperties: false
+  required: [body]
+  properties:
+    body: { type: string, minLength: 1, maxLength: 5000, description: Plain text. }
+TicketQuestionInput:
+  type: object
+  additionalProperties: false
+  required: [message]
+  properties:
+    message: { type: string, minLength: 1, maxLength: 5000, description: Plain text. }
+TicketResolveInput:
+  type: object
+  additionalProperties: false
+  properties:
+    note: { type: string, maxLength: 5000, description: An optional resolution note the requester reads. }
+MyTickets:
+  type: object
+  required: [kpis, data]
+  properties:
+    kpis:
+      type: object
+      required: [open, waitingOnMe, resolvedThisYear, averageResolutionHours]
+      properties:
+        open: { type: integer, description: "Tickets open, in progress or waiting." }
+        waitingOnMe: { type: integer, description: Tickets a handler asked the caller about. }
+        resolvedThisYear: { type: integer, description: Tickets resolved this calendar year (the company's time zone). }
+        averageResolutionHours:
+          type: [number, "null"]
+          format: double
+          description: Over the tickets resolved this year, one decimal; null when none.
+    data:
+      type: array
+      items: { $ref: "#/Ticket" }
+TicketQueue:
+  type: object
+  required: [queues, kpis, data]
+  properties:
+    queues:
+      type: array
+      items: { $ref: "#/TicketCategory" }
+      description: The queues the caller handles.
+    kpis:
+      type: object
+      required: [openInQueue, unassigned, closeToSla, resolvedThisWeek, averageFirstReplyMinutes]
+      properties:
+        openInQueue: { type: integer, description: Active tickets in the caller's queues. }
+        unassigned: { type: integer, description: Active tickets nobody has taken. }
+        closeToSla: { type: integer, description: Active tickets due soon or breached. }
+        resolvedThisWeek: { type: integer, description: Resolved since Monday (the company's time zone). }
+        averageFirstReplyMinutes:
+          type: [integer, "null"]
+          description: Over the tickets raised this week with a first reply; null when none.
+    data:
+      type: array
+      items: { $ref: "#/Ticket" }
+HelpdeskTargets:
+  type: object
+  additionalProperties: false
+  required: [urgent, high, normal, low]
+  description: SLA targets in calendar hours, 1 to 720.
+  properties:
+    urgent: { type: integer, minimum: 1, maximum: 720 }
+    high: { type: integer, minimum: 1, maximum: 720 }
+    normal: { type: integer, minimum: 1, maximum: 720 }
+    low: { type: integer, minimum: 1, maximum: 720 }
+HelpdeskSettingsInput:
+  type: object
+  additionalProperties: false
+  required: [targets, reopenDays, dueSoonPercent]
+  properties:
+    targets: { $ref: "#/HelpdeskTargets" }
+    reopenDays: { type: integer, minimum: 1, maximum: 90, description: How long a resolved ticket can be reopened. }
+    dueSoonPercent: { type: integer, minimum: 1, maximum: 100, description: When an active ticket counts as close to its SLA. }
+HelpdeskSettings:
+  type: object
+  required: [targets, reopenDays, dueSoonPercent, isDefault, source, version]
+  properties:
+    targets: { $ref: "#/HelpdeskTargets" }
+    reopenDays: { type: integer }
+    dueSoonPercent: { type: integer }
+    isDefault: { type: boolean, description: True while the company has saved none (the provisional defaults). }
+    source: { type: string }
+    version: { $ref: "./common.yaml#/schemas/Version" }

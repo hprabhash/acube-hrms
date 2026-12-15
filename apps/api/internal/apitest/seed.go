@@ -3,6 +3,7 @@
 package apitest
 
 import (
+	"net/http"
 	"strings"
 
 	"github.com/google/uuid"
@@ -57,6 +58,8 @@ func SeedDemo(e *Env) {
 	seedDemoOnboarding(e)
 	seedDemoPayroll(e)
 	seedDemoAnnouncements(e)
+	// After payroll, whose seed gives Lakshmi her sign-in (IMP-117).
+	seedDemoHelpdesk(e)
 }
 
 // seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),
@@ -414,12 +417,59 @@ func SeedBrowser(e *Env) {
 		devi := e.User(t.tenant, t.holder, "Devi D")
 		e.GrantRoleKey(devi, "employee")
 		f := "00000000-0000-7000-8000-0000000000" + t.ids
-		e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
-		  VALUES ($1, $2, $3, 'Devi', 'D', $4, '2026-01-05', 'active') RETURNING id)
-		  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
-		  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, t.tenant, devi, t.code, t.holder, f+"2", f+"3", f+"4")
+		var deviEmp string
+		if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+		  VALUES ($1, $2, $3, 'Devi', 'D', $4, '2026-01-05', 'active') RETURNING id),
+		  p AS (INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+		  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x)
+		  SELECT id::text FROM x`, t.tenant, devi, t.code, t.holder, f+"2", f+"3", f+"4").Scan(&deviEmp); err != nil {
+			e.T.Fatal(err)
+		}
 		seedBrowserPayroll(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "901", 1))
+		seedBrowserHelpdesk(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "903", 1))
+		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
 	}
+}
+
+// seedBrowserHelpdesk adds the help desk journey's people (IMP-117): an IT handler with the IT
+// queue's code only (itdesk@..., "Irfan IT"; a test role, so no two-step sign-in) and an
+// employee requester at the head office (tara@..., "Tara T", the Employee role), each with their
+// own account so the journey adds no sign-ins to the other journeys' accounts.
+func seedBrowserHelpdesk(e *Env, tenant, adminEmail, fixture, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(e.User(tenant, at("itdesk"), "Irfan IT"), "helpdesk.it.handle")
+	tara := e.User(tenant, at("tara"), "Tara T")
+	e.GrantRoleKey(tara, "employee")
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Tara', 'T', $4, '2026-01-05', 'active') RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, tenant, tara, code, at("tara"), fixture+"2", fixture+"3", fixture+"4")
+}
+
+// seedBrowserOnboarding gives the onboarding journey (IMP-122) an HR person who manages
+// onboarding for all branches (hr@..., Hema HR) and a joiner who can sign in (joiner@..., "Jaya
+// Joshi", the test password): added through POST /hr/onboarding as HR would, joining today in
+// the company's time zone at the head office, Engineering, with Devi as her manager, then linked
+// to her account, so her status is onboarding and /me/onboarding answers for her.
+func seedBrowserOnboarding(e *Env, tenant, adminEmail, fixture, hrUser, manager string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(hrUser, "onboarding.manage")
+	var today string
+	if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `SELECT (now() AT TIME ZONE timezone)::date::text FROM tenants WHERE id = $1`, tenant).Scan(&today); err != nil {
+		e.T.Fatal(err)
+	}
+	hr := e.SignIn(at("hr"))
+	o := JSON[struct {
+		ID       string
+		Employee struct{ ID string }
+	}](e.T, e.Do(http.MethodPost, "/api/v1/hr/onboarding", hr, map[string]any{
+		"firstName": "Jaya", "lastName": "Joshi", "personalEmail": at("joiner"), "designationId": fixture + "4",
+		"departmentId": fixture + "3", "branchId": fixture + "2", "reportingManagerId": manager, "buddyEmployeeId": nil,
+		"joiningDate": today, "ctcOffered": "600000.00", "sendWelcomeEmail": false}, "Idempotency-Key", "browser-joiner-"+tenant), 201)
+	jaya := e.User(tenant, at("joiner"), "Jaya Joshi")
+	e.Exec(`UPDATE employees SET user_id = $1 WHERE id = $2`, jaya, o.Employee.ID)
 }
 
 // seedBrowserPayroll adds the payroll journey's people (IMP-086): a payroll person who sets

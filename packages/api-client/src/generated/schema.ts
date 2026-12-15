@@ -1115,6 +1115,50 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/helpdesk/queue": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Help desk queue
+         * @description The tickets of the queues the caller handles, from the branches their grants cover, except their own: active ones first by SLA due time, then the rest newest first; or those of one status (422 /status) or queue (422 /category); with the queue's key figures (over all its tickets).
+         */
+        readonly get: operations["getTicketQueue"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/helpdesk/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Help desk settings
+         * @description The SLA targets per priority, the reopen window and the due-soon threshold; the provisional defaults (BR-HELP-001) with their source while the company has saved none (version "0"). For holders of organization.settings.manage and the queues' handlers.
+         */
+        readonly get: operations["getHelpdeskSettings"];
+        /**
+         * Save help desk settings
+         * @description Targets of 1 to 720 hours (422 /targets/urgent and so on), a reopen window of 1 to 90 days (422 /reopenDays) and a due-soon threshold of 1 to 100% (422 /dueSoonPercent). They apply to every ticket, past ones included, when read. If-Match is the settings' version ("0" for the defaults).
+         */
+        readonly put: operations["updateHelpdeskSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/holiday-calendars": {
         readonly parameters: {
             readonly query?: never;
@@ -2458,6 +2502,30 @@ export type paths = {
          * @description Submits the saved values; from then on payroll runs use them. Nothing saved is 409 not_saved; outside the window 409 window_closed.
          */
         readonly post: operations["submitMyTaxDeclaration"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/tickets": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My tickets
+         * @description The tickets the caller raised, newest first, with their status (a resolved ticket past the reopen window reads as closed), SLA and the caller's key figures.
+         */
+        readonly get: operations["listMyTickets"];
+        readonly put?: never;
+        /**
+         * Raise a ticket
+         * @description A category (422 /category), a priority (422 /priority), a subject of 3 to 150 characters (422 /subject) and details of 1 to 5000 (422 /details). The ticket is open, numbered HD-{year}-{nnnn} for the company and year, and records the caller's employee and branch now; its SLA target is the company's for the priority.
+         */
+        readonly post: operations["createTicket"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4335,6 +4403,160 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/tickets/{ticketId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A ticket
+         * @description The ticket, its conversation, what happened to it (with the end of the reopen window of a resolved ticket as auto_closed), what the caller may do now and whether they see it as its requester or a handler.
+         */
+        readonly get: operations["getTicket"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/ask": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Ask the requester
+         * @description A question of 1 to 5000 characters (422 /message) on an open or in-progress ticket (409 not_askable); it waits on the requester and is assigned to the caller if nobody has it.
+         */
+        readonly post: operations["askTicketQuestion"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/assign": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Take a ticket
+         * @description Assigns an active ticket to the caller (taking it over from another handler is allowed and recorded); an open one moves to in progress. Not the caller's own ticket (403); 409 not_active when it is resolved or closed.
+         */
+        readonly post: operations["assignTicket"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/close": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Close my ticket
+         * @description The requester closes their ticket, active or resolved (409 closed when it already is; 403 for a handler). One closed while active can be reopened within the window.
+         */
+        readonly post: operations["closeTicket"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/messages": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reply on a ticket
+         * @description A reply of 1 to 5000 characters (422 /body) on an active ticket (409 not_active). The requester's reply to a question moves it back to in progress; a handler's reply to an open ticket takes it up (assigned to them if nobody has it). Otherwise the status stays: a requester's reply on an open ticket leaves it open, and a handler's reply on a waiting ticket leaves it waiting.
+         */
+        readonly post: operations["addTicketMessage"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/reopen": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reopen a ticket
+         * @description Within the reopen window, a resolved ticket, or one the requester closed while it was active, is reopened: by the requester to open, by a handler to in progress (assigned to them if nobody had it). 409 not_reopenable otherwise (a resolved ticket past the window reads as closed).
+         */
+        readonly post: operations["reopenTicket"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/tickets/{ticketId}/resolve": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Resolve a ticket
+         * @description An active ticket is resolved (409 not_active otherwise), with an optional note of up to 5000 characters (422 /note) the requester reads; it is assigned to the caller if nobody has it. The requester can reopen it within the window.
+         */
+        readonly post: operations["resolveTicket"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/timesheets": {
         readonly parameters: {
             readonly query?: never;
@@ -5567,6 +5789,29 @@ export type components = {
             /** @description People employed on the day (joined by then, not yet left). Status on a past day is not recorded, so there is no breakdown by status. */
             readonly total: number;
         };
+        readonly HelpdeskSettings: {
+            readonly dueSoonPercent: number;
+            /** @description True while the company has saved none (the provisional defaults). */
+            readonly isDefault: boolean;
+            readonly reopenDays: number;
+            readonly source: string;
+            readonly targets: components["schemas"]["HelpdeskTargets"];
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly HelpdeskSettingsInput: {
+            /** @description When an active ticket counts as close to its SLA. */
+            readonly dueSoonPercent: number;
+            /** @description How long a resolved ticket can be reopened. */
+            readonly reopenDays: number;
+            readonly targets: components["schemas"]["HelpdeskTargets"];
+        };
+        /** @description SLA targets in calendar hours, 1 to 720. */
+        readonly HelpdeskTargets: {
+            readonly high: number;
+            readonly low: number;
+            readonly normal: number;
+            readonly urgent: number;
+        };
         readonly Holiday: {
             /** Format: date */
             readonly date: string;
@@ -6033,6 +6278,22 @@ export type components = {
                 readonly used: components["schemas"]["Rupees"];
                 readonly yearLimit: components["schemas"]["NullableRupees"];
             }[];
+        };
+        readonly MyTickets: {
+            readonly data: readonly components["schemas"]["Ticket"][];
+            readonly kpis: {
+                /**
+                 * Format: double
+                 * @description Over the tickets resolved this year, one decimal; null when none.
+                 */
+                readonly averageResolutionHours: number | null;
+                /** @description Tickets open, in progress or waiting. */
+                readonly open: number;
+                /** @description Tickets resolved this calendar year (the company's time zone). */
+                readonly resolvedThisYear: number;
+                /** @description Tickets a handler asked the caller about. */
+                readonly waitingOnMe: number;
+            };
         };
         readonly NamedRef: {
             readonly code: string;
@@ -7470,6 +7731,157 @@ export type components = {
             /** @description Recorded in the platform audit log. */
             readonly reason: string;
         };
+        readonly Ticket: {
+            readonly assignee: components["schemas"]["TicketPerson"] | null;
+            /** @description The requester's branch when they raised it; it decides which branch-scoped handlers see it. */
+            readonly branch: components["schemas"]["Ref"] | null;
+            readonly category: components["schemas"]["TicketCategory"];
+            /**
+             * Format: date-time
+             * @description When the requester closed it, or when the reopen window of a resolved ticket ended.
+             */
+            readonly closedAt: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly details: string;
+            /**
+             * Format: date-time
+             * @description A handler's first message.
+             */
+            readonly firstResponseAt: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** @description HD-{year}-{nnnn}, numbered per company and year. */
+            readonly number: string;
+            readonly priority: components["schemas"]["TicketPriority"];
+            readonly reopenedCount: number;
+            /**
+             * Format: date-time
+             * @description Until when it can be reopened; null when it cannot.
+             */
+            readonly reopenUntil: string | null;
+            readonly requester: components["schemas"]["TicketPerson"];
+            /** Format: date-time */
+            readonly resolvedAt: string | null;
+            readonly sla: components["schemas"]["TicketSla"];
+            readonly status: components["schemas"]["TicketStatus"];
+            readonly subject: string;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        /**
+         * @description What the caller may do now.
+         * @enum {string}
+         */
+        readonly TicketAction: "assign" | "ask" | "reply" | "resolve" | "close" | "reopen";
+        readonly TicketActivity: {
+            readonly actor: components["schemas"]["TicketPerson"] | null;
+            readonly assignee: components["schemas"]["TicketPerson"] | null;
+            /** Format: date-time */
+            readonly at: string;
+            readonly fromStatus: components["schemas"]["TicketStatus"] | null;
+            /**
+             * @description auto_closed is the end of the reopen window of a resolved ticket.
+             * @enum {string}
+             */
+            readonly kind: "raised" | "assigned" | "taken_over" | "status" | "auto_closed";
+            readonly toStatus: components["schemas"]["TicketStatus"] | null;
+        };
+        /**
+         * @description The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+         * @enum {string}
+         */
+        readonly TicketCategory: "it" | "hr" | "payroll" | "facilities";
+        readonly TicketDetail: {
+            readonly actions: readonly components["schemas"]["TicketAction"][];
+            readonly activity: readonly components["schemas"]["TicketActivity"][];
+            readonly messages: readonly components["schemas"]["TicketMessage"][];
+            readonly ticket: components["schemas"]["Ticket"];
+            /** @enum {string} */
+            readonly viewerRole: "requester" | "handler";
+        };
+        readonly TicketInput: {
+            readonly category: components["schemas"]["TicketCategory"];
+            /** @description Plain text. */
+            readonly details: string;
+            readonly priority: components["schemas"]["TicketPriority"];
+            readonly subject: string;
+        };
+        readonly TicketMessage: {
+            readonly author: components["schemas"]["TicketPerson"];
+            readonly body: string;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly fromRequester: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            /**
+             * @description A reply, a handler's question to the requester, or a handler's resolution note.
+             * @enum {string}
+             */
+            readonly kind: "reply" | "question" | "resolution";
+        };
+        readonly TicketMessageInput: {
+            /** @description Plain text. */
+            readonly body: string;
+        };
+        readonly TicketPerson: {
+            /** @description The person's employee ID, if they have an employee record. */
+            readonly employeeCode: string | null;
+            readonly name: string;
+            /** Format: uuid */
+            readonly userId: string;
+        };
+        /**
+         * @description Sets the SLA target (the company's settings).
+         * @enum {string}
+         */
+        readonly TicketPriority: "low" | "normal" | "high" | "urgent";
+        readonly TicketQuestionInput: {
+            /** @description Plain text. */
+            readonly message: string;
+        };
+        readonly TicketQueue: {
+            readonly data: readonly components["schemas"]["Ticket"][];
+            readonly kpis: {
+                /** @description Over the tickets raised this week with a first reply; null when none. */
+                readonly averageFirstReplyMinutes: number | null;
+                /** @description Active tickets due soon or breached. */
+                readonly closeToSla: number;
+                /** @description Active tickets in the caller's queues. */
+                readonly openInQueue: number;
+                /** @description Resolved since Monday (the company's time zone). */
+                readonly resolvedThisWeek: number;
+                /** @description Active tickets nobody has taken. */
+                readonly unassigned: number;
+            };
+            /** @description The queues the caller handles. */
+            readonly queues: readonly components["schemas"]["TicketCategory"][];
+        };
+        readonly TicketResolveInput: {
+            /** @description An optional resolution note the requester reads. */
+            readonly note?: string;
+        };
+        readonly TicketSla: {
+            /** Format: date-time */
+            readonly dueAt: string;
+            /** @description Time used as a percentage of the target, rounded. */
+            readonly percent: number;
+            readonly state: components["schemas"]["TicketSlaState"];
+            /** @description The target for the ticket's priority. */
+            readonly targetHours: number;
+        };
+        /**
+         * @description While active: on_track, due_soon (at or past the due-soon threshold) or breached (past the target); once resolved or closed: met or missed. Calendar hours from raising to resolving or closing; waiting on the requester is not paused.
+         * @enum {string}
+         */
+        readonly TicketSlaState: "on_track" | "due_soon" | "breached" | "met" | "missed";
+        /**
+         * @description open: no handler has taken it up; in_progress: a handler is on it; waiting: a handler asked the requester; resolved: done, reopenable within the window; closed: closed by the requester, or resolved longer than the reopen window ago (computed when read).
+         * @enum {string}
+         */
+        readonly TicketStatus: "open" | "in_progress" | "waiting" | "resolved" | "closed";
         readonly TimesheetEntry: {
             readonly actualHours: components["schemas"]["QuarterHours"];
             readonly client: components["schemas"]["NamedRef"];
@@ -11463,6 +11875,193 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTicketQueue: {
+        readonly parameters: {
+            readonly query?: {
+                readonly category?: components["schemas"]["TicketCategory"];
+                readonly status?: components["schemas"]["TicketStatus"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The queue. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "queues": [
+                     *         "it",
+                     *         "facilities"
+                     *       ],
+                     *       "kpis": {
+                     *         "openInQueue": 1,
+                     *         "unassigned": 0,
+                     *         "closeToSla": 0,
+                     *         "resolvedThisWeek": 0,
+                     *         "averageFirstReplyMinutes": 60
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c101",
+                     *           "number": "HD-2026-0001",
+                     *           "category": "it",
+                     *           "priority": "high",
+                     *           "subject": "VPN disconnects every 20 minutes",
+                     *           "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *           "status": "in_progress",
+                     *           "requester": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office"
+                     *           },
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "createdAt": "2026-12-15T04:00:00Z",
+                     *           "updatedAt": "2026-12-15T05:00:00Z",
+                     *           "firstResponseAt": null,
+                     *           "resolvedAt": null,
+                     *           "closedAt": null,
+                     *           "reopenUntil": null,
+                     *           "reopenedCount": 0,
+                     *           "sla": {
+                     *             "targetHours": 8,
+                     *             "dueAt": "2026-12-15T12:00:00Z",
+                     *             "percent": 25,
+                     *             "state": "on_track"
+                     *           },
+                     *           "version": "\"2\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketQueue"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getHelpdeskSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "targets": {
+                     *         "urgent": 4,
+                     *         "high": 8,
+                     *         "normal": 24,
+                     *         "low": 72
+                     *       },
+                     *       "reopenDays": 7,
+                     *       "dueSoonPercent": 85,
+                     *       "isDefault": true,
+                     *       "source": "Provisional default (BR-HELP-001, owner directive 2026-12-13)",
+                     *       "version": "\"0\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HelpdeskSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateHelpdeskSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "targets": {
+                 *         "urgent": 4,
+                 *         "high": 8,
+                 *         "normal": 24,
+                 *         "low": 72
+                 *       },
+                 *       "reopenDays": 7,
+                 *       "dueSoonPercent": 85
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["HelpdeskSettingsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "targets": {
+                     *         "urgent": 4,
+                     *         "high": 8,
+                     *         "normal": 24,
+                     *         "low": 72
+                     *       },
+                     *       "reopenDays": 7,
+                     *       "dueSoonPercent": 85,
+                     *       "isDefault": false,
+                     *       "source": "Company setting",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["HelpdeskSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -16343,6 +16942,178 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyTickets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's tickets. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "kpis": {
+                     *         "open": 1,
+                     *         "waitingOnMe": 0,
+                     *         "resolvedThisYear": 0,
+                     *         "averageResolutionHours": null
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c101",
+                     *           "number": "HD-2026-0001",
+                     *           "category": "it",
+                     *           "priority": "high",
+                     *           "subject": "VPN disconnects every 20 minutes",
+                     *           "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *           "status": "in_progress",
+                     *           "requester": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office"
+                     *           },
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "createdAt": "2026-12-15T04:00:00Z",
+                     *           "updatedAt": "2026-12-15T05:00:00Z",
+                     *           "firstResponseAt": null,
+                     *           "resolvedAt": null,
+                     *           "closedAt": null,
+                     *           "reopenUntil": null,
+                     *           "reopenedCount": 0,
+                     *           "sla": {
+                     *             "targetHours": 8,
+                     *             "dueAt": "2026-12-15T12:00:00Z",
+                     *             "percent": 25,
+                     *             "state": "on_track"
+                     *           },
+                     *           "version": "\"2\""
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyTickets"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "category": "it",
+                 *       "priority": "high",
+                 *       "subject": "VPN disconnects every 20 minutes",
+                 *       "details": "Since Monday the VPN drops every 20 minutes when I work from home."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Raised. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "open",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": null,
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"1\""
+                     *       },
+                     *       "messages": [],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reply",
+                     *         "close"
+                     *       ],
+                     *       "viewerRole": "requester"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -22674,6 +23445,952 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The ticket. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "in_progress",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reply",
+                     *         "close"
+                     *       ],
+                     *       "viewerRole": "requester"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly askTicketQuestion: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "message": "Which VPN client version do you have?"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketQuestionInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Asked. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "waiting",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "assign",
+                     *         "reply",
+                     *         "resolve"
+                     *       ],
+                     *       "viewerRole": "handler"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly assignTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Taken. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "in_progress",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "ask",
+                     *         "reply",
+                     *         "resolve"
+                     *       ],
+                     *       "viewerRole": "handler"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly closeTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Closed. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "closed",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": "2026-12-15T06:00:00Z",
+                     *         "reopenUntil": "2026-12-22T06:00:00Z",
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reopen"
+                     *       ],
+                     *       "viewerRole": "requester"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addTicketMessage: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "body": "Version 5.2, on Wi-Fi at home."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketMessageInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The ticket after the reply. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "in_progress",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reply",
+                     *         "close"
+                     *       ],
+                     *       "viewerRole": "requester"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly reopenTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Reopened. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "open",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": null,
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": null,
+                     *         "closedAt": null,
+                     *         "reopenUntil": null,
+                     *         "reopenedCount": 1,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "on_track"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reply",
+                     *         "close"
+                     *       ],
+                     *       "viewerRole": "requester"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly resolveTicket: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly ticketId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "Updated the client to 5.4."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TicketResolveInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Resolved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ticket": {
+                     *         "id": "00000000-0000-7000-8000-00000000c101",
+                     *         "number": "HD-2026-0001",
+                     *         "category": "it",
+                     *         "priority": "high",
+                     *         "subject": "VPN disconnects every 20 minutes",
+                     *         "details": "Since Monday the VPN drops every 20 minutes when I work from home.",
+                     *         "status": "resolved",
+                     *         "requester": {
+                     *           "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *           "name": "Asha A",
+                     *           "employeeCode": "ATS-000001"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office"
+                     *         },
+                     *         "assignee": {
+                     *           "userId": "00000000-0000-7000-8000-00000000c301",
+                     *           "name": "Suresh Babu",
+                     *           "employeeCode": null
+                     *         },
+                     *         "createdAt": "2026-12-15T04:00:00Z",
+                     *         "updatedAt": "2026-12-15T05:00:00Z",
+                     *         "firstResponseAt": null,
+                     *         "resolvedAt": "2026-12-15T06:00:00Z",
+                     *         "closedAt": null,
+                     *         "reopenUntil": "2026-12-22T06:00:00Z",
+                     *         "reopenedCount": 0,
+                     *         "sla": {
+                     *           "targetHours": 8,
+                     *           "dueAt": "2026-12-15T12:00:00Z",
+                     *           "percent": 25,
+                     *           "state": "met"
+                     *         },
+                     *         "version": "\"2\""
+                     *       },
+                     *       "messages": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000c201",
+                     *           "kind": "question",
+                     *           "body": "Which VPN client version do you have?",
+                     *           "author": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromRequester": false,
+                     *           "createdAt": "2026-12-15T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "activity": [
+                     *         {
+                     *           "kind": "raised",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A",
+                     *             "employeeCode": "ATS-000001"
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": "open",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:00:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "assigned",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": null,
+                     *           "toStatus": null,
+                     *           "assignee": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         },
+                     *         {
+                     *           "kind": "status",
+                     *           "actor": {
+                     *             "userId": "00000000-0000-7000-8000-00000000c301",
+                     *             "name": "Suresh Babu",
+                     *             "employeeCode": null
+                     *           },
+                     *           "fromStatus": "open",
+                     *           "toStatus": "in_progress",
+                     *           "assignee": null,
+                     *           "at": "2026-12-15T04:30:00Z"
+                     *         }
+                     *       ],
+                     *       "actions": [
+                     *         "reopen"
+                     *       ],
+                     *       "viewerRole": "handler"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TicketDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

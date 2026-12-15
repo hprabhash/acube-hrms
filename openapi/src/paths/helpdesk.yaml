@@ -1,0 +1,546 @@
+# Help desk (HELP-001; IMP-117): anyone signed in raises a ticket to IT, HR, Payroll or Facilities and
+# follows it; the queue's handlers take it, ask, reply and resolve; the requester replies, closes and
+# reopens within the window. HR and Payroll tickets are confidential to the requester and that queue's
+# handlers. SLA targets and the reopen window are provisional defaults a company can change
+# (BR-HELP-001). Project defaults where the design leaves gaps (IMPLEMENTATION_DECISIONS "IMP-117 and
+# IMP-118"). Notifications, attachments and paging are not built (KL-109).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  ticketId: &ticketId
+    name: ticketId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+
+_requester: &requester
+  permission: self
+  scopes: [own]
+  resourceCheck: The caller's own tickets only (they raised them).
+_party: &party
+  permission: self
+  scopes: [own, branch, all]
+  resourceCheck: >-
+    The ticket's requester, or a handler of its queue (helpdesk.{category}.handle) whose grant covers
+    the requester's branch; anyone else gets 404. A handler never handles their own ticket.
+_handler: &handler
+  permission: helpdesk.it.handle
+  scopes: [branch, all]
+  resourceCheck: >-
+    Any of helpdesk.it.handle, helpdesk.hr.handle, helpdesk.payroll.handle or
+    helpdesk.facilities.handle, for that queue's tickets from the branches the grant covers; never the
+    caller's own ticket (404 when not visible, 403 for the requester).
+_settingsRead: &settingsRead
+  permission: organization.settings.manage
+  scopes: [all]
+  resourceCheck: The company's own settings; readable by holders of organization.settings.manage and by any queue's handlers.
+_settingsWrite: &settingsWrite
+  permission: organization.settings.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+
+_person: &person
+  userId: 00000000-0000-7000-8000-0000000000a1
+  name: Asha A
+  employeeCode: ATS-000001
+_handlerPerson: &handlerPerson
+  userId: 00000000-0000-7000-8000-00000000c301
+  name: Suresh Babu
+  employeeCode: null
+_ticket: &ticket
+  id: 00000000-0000-7000-8000-00000000c101
+  number: HD-2026-0001
+  category: it
+  priority: high
+  subject: VPN disconnects every 20 minutes
+  details: Since Monday the VPN drops every 20 minutes when I work from home.
+  status: in_progress
+  requester: *person
+  branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office }
+  assignee: *handlerPerson
+  createdAt: "2026-12-15T04:00:00Z"
+  updatedAt: "2026-12-15T05:00:00Z"
+  firstResponseAt: null
+  resolvedAt: null
+  closedAt: null
+  reopenUntil: null
+  reopenedCount: 0
+  sla: { targetHours: 8, dueAt: "2026-12-15T12:00:00Z", percent: 25, state: on_track }
+  version: '"2"'
+_detail: &detail
+  ticket: *ticket
+  messages:
+    - id: 00000000-0000-7000-8000-00000000c201
+      kind: question
+      body: Which VPN client version do you have?
+      author: *handlerPerson
+      fromRequester: false
+      createdAt: "2026-12-15T05:00:00Z"
+  activity:
+    - { kind: raised, actor: *person, fromStatus: null, toStatus: open, assignee: null, at: "2026-12-15T04:00:00Z" }
+    - { kind: assigned, actor: *handlerPerson, fromStatus: null, toStatus: null, assignee: *handlerPerson, at: "2026-12-15T04:30:00Z" }
+    - { kind: status, actor: *handlerPerson, fromStatus: open, toStatus: in_progress, assignee: null, at: "2026-12-15T04:30:00Z" }
+  actions: [reply, close]
+  viewerRole: requester
+_settings: &settings
+  targets: { urgent: 4, high: 8, normal: 24, low: 72 }
+  reopenDays: 7
+  dueSoonPercent: 85
+  isDefault: true
+  source: Provisional default (BR-HELP-001, owner directive 2026-12-13)
+  version: '"0"'
+
+me-tickets:
+  get:
+    operationId: listMyTickets
+    tags: [Help desk]
+    summary: My tickets
+    description: >-
+      The tickets the caller raised, newest first, with their status (a resolved ticket past the reopen
+      window reads as closed), SLA and the caller's key figures.
+    x-acube-authorization: *requester
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's tickets.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/MyTickets"
+            example:
+              kpis: { open: 1, waitingOnMe: 0, resolvedThisYear: 0, averageResolutionHours: null }
+              data: [*ticket]
+  post:
+    operationId: createTicket
+    tags: [Help desk]
+    summary: Raise a ticket
+    description: >-
+      A category (422 /category), a priority (422 /priority), a subject of 3 to 150 characters (422
+      /subject) and details of 1 to 5000 (422 /details). The ticket is open, numbered HD-{year}-{nnnn}
+      for the company and year, and records the caller's employee and branch now; its SLA target is the
+      company's for the priority.
+    security: *unsafe
+    x-acube-authorization: *requester
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.ticket_raised
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketInput"
+          example:
+            category: it
+            priority: high
+            subject: VPN disconnects every 20 minutes
+            details: Since Monday the VPN drops every 20 minutes when I work from home.
+    responses:
+      <<: *self
+      "201":
+        description: Raised.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example:
+              ticket: { <<: *ticket, status: open, assignee: null, version: '"1"' }
+              messages: []
+              activity:
+                - { kind: raised, actor: *person, fromStatus: null, toStatus: open, assignee: null, at: "2026-12-15T04:00:00Z" }
+              actions: [reply, close]
+              viewerRole: requester
+      "422": *r422
+
+ticket:
+  parameters:
+    - *ticketId
+  get:
+    operationId: getTicket
+    tags: [Help desk]
+    summary: A ticket
+    description: >-
+      The ticket, its conversation, what happened to it (with the end of the reopen window of a
+      resolved ticket as auto_closed), what the caller may do now and whether they see it as its
+      requester or a handler.
+    x-acube-authorization: *party
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The ticket.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: *detail
+      "404": *r404
+
+ticket-messages:
+  parameters:
+    - *ticketId
+  post:
+    operationId: addTicketMessage
+    tags: [Help desk]
+    summary: Reply on a ticket
+    description: >-
+      A reply of 1 to 5000 characters (422 /body) on an active ticket (409 not_active). The requester's
+      reply to a question moves it back to in progress; a handler's reply to an open ticket takes it up
+      (assigned to them if nobody has it). Otherwise the status stays: a requester's reply on an open
+      ticket leaves it open, and a handler's reply on a waiting ticket leaves it waiting.
+    security: *unsafe
+    x-acube-authorization: *party
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.reply_added
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketMessageInput"
+          example: { body: "Version 5.2, on Wi-Fi at home." }
+    responses:
+      <<: *self
+      "200":
+        description: The ticket after the reply.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: *detail
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+ticket-assign:
+  parameters:
+    - *ticketId
+  post:
+    operationId: assignTicket
+    tags: [Help desk]
+    summary: Take a ticket
+    description: >-
+      Assigns an active ticket to the caller (taking it over from another handler is allowed and
+      recorded); an open one moves to in progress. Not the caller's own ticket (403); 409 not_active
+      when it is resolved or closed.
+    security: *unsafe
+    x-acube-authorization: *handler
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.ticket_assigned / helpdesk.ticket_taken_over
+    responses:
+      <<: *guarded
+      "200":
+        description: Taken.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: { <<: *detail, actions: [ask, reply, resolve], viewerRole: handler }
+      "404": *r404
+      "409": *r409
+
+ticket-ask:
+  parameters:
+    - *ticketId
+  post:
+    operationId: askTicketQuestion
+    tags: [Help desk]
+    summary: Ask the requester
+    description: >-
+      A question of 1 to 5000 characters (422 /message) on an open or in-progress ticket (409 not_askable);
+      it waits on the requester and is assigned to the caller if nobody has it.
+    security: *unsafe
+    x-acube-authorization: *handler
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.question_asked
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketQuestionInput"
+          example: { message: Which VPN client version do you have? }
+    responses:
+      <<: *guarded
+      "200":
+        description: Asked.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: { <<: *detail, ticket: { <<: *ticket, status: waiting }, actions: [assign, reply, resolve], viewerRole: handler }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+ticket-resolve:
+  parameters:
+    - *ticketId
+  post:
+    operationId: resolveTicket
+    tags: [Help desk]
+    summary: Resolve a ticket
+    description: >-
+      An active ticket is resolved (409 not_active otherwise), with an optional note of up to 5000
+      characters (422 /note) the requester reads; it is assigned to the caller if nobody has it. The
+      requester can reopen it within the window.
+    security: *unsafe
+    x-acube-authorization: *handler
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.ticket_resolved
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/TicketResolveInput"
+          example: { note: Updated the client to 5.4. }
+    responses:
+      <<: *guarded
+      "200":
+        description: Resolved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example:
+              <<: *detail
+              ticket:
+                <<: *ticket
+                status: resolved
+                resolvedAt: "2026-12-15T06:00:00Z"
+                reopenUntil: "2026-12-22T06:00:00Z"
+                sla: { targetHours: 8, dueAt: "2026-12-15T12:00:00Z", percent: 25, state: met }
+              actions: [reopen]
+              viewerRole: handler
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+ticket-close:
+  parameters:
+    - *ticketId
+  post:
+    operationId: closeTicket
+    tags: [Help desk]
+    summary: Close my ticket
+    description: >-
+      The requester closes their ticket, active or resolved (409 closed when it already is; 403 for a
+      handler). One closed while active can be reopened within the window.
+    security: *unsafe
+    x-acube-authorization: *requester
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.ticket_closed
+    responses:
+      <<: *guarded
+      "200":
+        description: Closed.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example:
+              <<: *detail
+              ticket: { <<: *ticket, status: closed, closedAt: "2026-12-15T06:00:00Z", reopenUntil: "2026-12-22T06:00:00Z" }
+              actions: [reopen]
+      "404": *r404
+      "409": *r409
+
+ticket-reopen:
+  parameters:
+    - *ticketId
+  post:
+    operationId: reopenTicket
+    tags: [Help desk]
+    summary: Reopen a ticket
+    description: >-
+      Within the reopen window, a resolved ticket, or one the requester closed while it was active,
+      is reopened: by the requester to open, by a handler to in progress (assigned to them if nobody
+      had it). 409 not_reopenable otherwise (a resolved ticket past the window reads as closed).
+    security: *unsafe
+    x-acube-authorization: *party
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: helpdesk.ticket_reopened
+    responses:
+      <<: *self
+      "200":
+        description: Reopened.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketDetail"
+            example: { <<: *detail, ticket: { <<: *ticket, status: open, assignee: null, reopenedCount: 1 } }
+      "404": *r404
+      "409": *r409
+
+queue:
+  get:
+    operationId: getTicketQueue
+    tags: [Help desk]
+    summary: Help desk queue
+    description: >-
+      The tickets of the queues the caller handles, from the branches their grants cover, except their
+      own: active ones first by SLA due time, then the rest newest first; or those of one status (422
+      /status) or queue (422 /category); with the queue's key figures (over all its tickets).
+    x-acube-authorization: *handler
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: "../components/helpdesk.yaml#/TicketStatus"
+      - name: category
+        in: query
+        required: false
+        schema:
+          $ref: "../components/helpdesk.yaml#/TicketCategory"
+    responses:
+      <<: *guarded
+      "200":
+        description: The queue.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/TicketQueue"
+            example:
+              queues: [it, facilities]
+              kpis: { openInQueue: 1, unassigned: 0, closeToSla: 0, resolvedThisWeek: 0, averageFirstReplyMinutes: 60 }
+              data: [*ticket]
+      "422": *r422
+
+settings:
+  get:
+    operationId: getHelpdeskSettings
+    tags: [Help desk]
+    summary: Help desk settings
+    description: >-
+      The SLA targets per priority, the reopen window and the due-soon threshold; the provisional
+      defaults (BR-HELP-001) with their source while the company has saved none (version "0"). For
+      holders of organization.settings.manage and the queues' handlers.
+    x-acube-authorization: *settingsRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/HelpdeskSettings"
+            example: *settings
+  put:
+    operationId: updateHelpdeskSettings
+    tags: [Help desk]
+    summary: Save help desk settings
+    description: >-
+      Targets of 1 to 720 hours (422 /targets/urgent and so on), a reopen window of 1 to 90 days (422
+      /reopenDays) and a due-soon threshold of 1 to 100% (422 /dueSoonPercent). They apply to every
+      ticket, past ones included, when read. If-Match is the settings' version ("0" for the defaults).
+    security: *unsafe
+    x-acube-authorization: *settingsWrite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: helpdesk.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/helpdesk.yaml#/HelpdeskSettingsInput"
+          example:
+            targets: { urgent: 4, high: 8, normal: 24, low: 72 }
+            reopenDays: 7
+            dueSoonPercent: 85
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/helpdesk.yaml#/HelpdeskSettings"
+            example: { <<: *settings, isDefault: false, source: Company setting, version: '"1"' }
+      "412": *r412
+      "422": *r422
+      "428": *r428

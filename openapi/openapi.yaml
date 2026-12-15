@@ -44,6 +44,8 @@ tags:
     description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
   - name: Onboarding
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
+  - name: Help desk
+    description: Tickets to IT, HR, Payroll and Facilities, their queues, SLA and conversation (HELP-001; IMP-117). Provisional SLA targets and reopen window (BR-HELP-001).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -11807,6 +11809,1291 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/tickets:
+    get:
+      operationId: listMyTickets
+      tags:
+        - Help desk
+      summary: My tickets
+      description: The tickets the caller raised, newest first, with their status (a resolved ticket past the reopen window reads as closed), SLA and the caller's key figures.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own tickets only (they raised them).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's tickets.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyTickets"
+              example:
+                kpis:
+                  open: 1
+                  waitingOnMe: 0
+                  resolvedThisYear: 0
+                  averageResolutionHours: null
+                data:
+                  - id: 00000000-0000-7000-8000-00000000c101
+                    number: HD-2026-0001
+                    category: it
+                    priority: high
+                    subject: VPN disconnects every 20 minutes
+                    details: Since Monday the VPN drops every 20 minutes when I work from home.
+                    status: in_progress
+                    requester:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    createdAt: "2026-12-15T04:00:00Z"
+                    updatedAt: "2026-12-15T05:00:00Z"
+                    firstResponseAt: null
+                    resolvedAt: null
+                    closedAt: null
+                    reopenUntil: null
+                    reopenedCount: 0
+                    sla:
+                      targetHours: 8
+                      dueAt: "2026-12-15T12:00:00Z"
+                      percent: 25
+                      state: on_track
+                    version: '"2"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createTicket
+      tags:
+        - Help desk
+      summary: Raise a ticket
+      description: A category (422 /category), a priority (422 /priority), a subject of 3 to 150 characters (422 /subject) and details of 1 to 5000 (422 /details). The ticket is open, numbered HD-{year}-{nnnn} for the company and year, and records the caller's employee and branch now; its SLA target is the company's for the priority.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own tickets only (they raised them).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.ticket_raised
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketInput"
+            example:
+              category: it
+              priority: high
+              subject: VPN disconnects every 20 minutes
+              details: Since Monday the VPN drops every 20 minutes when I work from home.
+      responses:
+        "201":
+          description: Raised.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: open
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"1"'
+                messages: []
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                actions:
+                  - reply
+                  - close
+                viewerRole: requester
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getTicket
+      tags:
+        - Help desk
+      summary: A ticket
+      description: The ticket, its conversation, what happened to it (with the end of the reopen window of a resolved ticket as auto_closed), what the caller may do now and whether they see it as its requester or a handler.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - branch
+          - all
+        resourceCheck: The ticket's requester, or a handler of its queue (helpdesk.{category}.handle) whose grant covers the requester's branch; anyone else gets 404. A handler never handles their own ticket.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The ticket.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: in_progress
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - reply
+                  - close
+                viewerRole: requester
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/messages:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: addTicketMessage
+      tags:
+        - Help desk
+      summary: Reply on a ticket
+      description: "A reply of 1 to 5000 characters (422 /body) on an active ticket (409 not_active). The requester's reply to a question moves it back to in progress; a handler's reply to an open ticket takes it up (assigned to them if nobody has it). Otherwise the status stays: a requester's reply on an open ticket leaves it open, and a handler's reply on a waiting ticket leaves it waiting."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - branch
+          - all
+        resourceCheck: The ticket's requester, or a handler of its queue (helpdesk.{category}.handle) whose grant covers the requester's branch; anyone else gets 404. A handler never handles their own ticket.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.reply_added
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketMessageInput"
+            example:
+              body: Version 5.2, on Wi-Fi at home.
+      responses:
+        "200":
+          description: The ticket after the reply.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: in_progress
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - reply
+                  - close
+                viewerRole: requester
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/assign:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: assignTicket
+      tags:
+        - Help desk
+      summary: Take a ticket
+      description: Assigns an active ticket to the caller (taking it over from another handler is allowed and recorded); an open one moves to in progress. Not the caller's own ticket (403); 409 not_active when it is resolved or closed.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: helpdesk.it.handle
+        scopes:
+          - branch
+          - all
+        resourceCheck: Any of helpdesk.it.handle, helpdesk.hr.handle, helpdesk.payroll.handle or helpdesk.facilities.handle, for that queue's tickets from the branches the grant covers; never the caller's own ticket (404 when not visible, 403 for the requester).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.ticket_assigned / helpdesk.ticket_taken_over
+      responses:
+        "200":
+          description: Taken.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: in_progress
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - ask
+                  - reply
+                  - resolve
+                viewerRole: handler
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/ask:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: askTicketQuestion
+      tags:
+        - Help desk
+      summary: Ask the requester
+      description: A question of 1 to 5000 characters (422 /message) on an open or in-progress ticket (409 not_askable); it waits on the requester and is assigned to the caller if nobody has it.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: helpdesk.it.handle
+        scopes:
+          - branch
+          - all
+        resourceCheck: Any of helpdesk.it.handle, helpdesk.hr.handle, helpdesk.payroll.handle or helpdesk.facilities.handle, for that queue's tickets from the branches the grant covers; never the caller's own ticket (404 when not visible, 403 for the requester).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.question_asked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketQuestionInput"
+            example:
+              message: Which VPN client version do you have?
+      responses:
+        "200":
+          description: Asked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: waiting
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - assign
+                  - reply
+                  - resolve
+                viewerRole: handler
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/resolve:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: resolveTicket
+      tags:
+        - Help desk
+      summary: Resolve a ticket
+      description: An active ticket is resolved (409 not_active otherwise), with an optional note of up to 5000 characters (422 /note) the requester reads; it is assigned to the caller if nobody has it. The requester can reopen it within the window.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: helpdesk.it.handle
+        scopes:
+          - branch
+          - all
+        resourceCheck: Any of helpdesk.it.handle, helpdesk.hr.handle, helpdesk.payroll.handle or helpdesk.facilities.handle, for that queue's tickets from the branches the grant covers; never the caller's own ticket (404 when not visible, 403 for the requester).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.ticket_resolved
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TicketResolveInput"
+            example:
+              note: Updated the client to 5.4.
+      responses:
+        "200":
+          description: Resolved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: resolved
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: "2026-12-15T06:00:00Z"
+                  closedAt: null
+                  reopenUntil: "2026-12-22T06:00:00Z"
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: met
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - reopen
+                viewerRole: handler
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/close:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: closeTicket
+      tags:
+        - Help desk
+      summary: Close my ticket
+      description: The requester closes their ticket, active or resolved (409 closed when it already is; 403 for a handler). One closed while active can be reopened within the window.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own tickets only (they raised them).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.ticket_closed
+      responses:
+        "200":
+          description: Closed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: closed
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee:
+                    userId: 00000000-0000-7000-8000-00000000c301
+                    name: Suresh Babu
+                    employeeCode: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: "2026-12-15T06:00:00Z"
+                  reopenUntil: "2026-12-22T06:00:00Z"
+                  reopenedCount: 0
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - reopen
+                viewerRole: requester
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /tickets/{ticketId}/reopen:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: reopenTicket
+      tags:
+        - Help desk
+      summary: Reopen a ticket
+      description: "Within the reopen window, a resolved ticket, or one the requester closed while it was active, is reopened: by the requester to open, by a handler to in progress (assigned to them if nobody had it). 409 not_reopenable otherwise (a resolved ticket past the window reads as closed)."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+          - branch
+          - all
+        resourceCheck: The ticket's requester, or a handler of its queue (helpdesk.{category}.handle) whose grant covers the requester's branch; anyone else gets 404. A handler never handles their own ticket.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: helpdesk.ticket_reopened
+      responses:
+        "200":
+          description: Reopened.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketDetail"
+              example:
+                ticket:
+                  id: 00000000-0000-7000-8000-00000000c101
+                  number: HD-2026-0001
+                  category: it
+                  priority: high
+                  subject: VPN disconnects every 20 minutes
+                  details: Since Monday the VPN drops every 20 minutes when I work from home.
+                  status: open
+                  requester:
+                    userId: 00000000-0000-7000-8000-0000000000a1
+                    name: Asha A
+                    employeeCode: ATS-000001
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office
+                  assignee: null
+                  createdAt: "2026-12-15T04:00:00Z"
+                  updatedAt: "2026-12-15T05:00:00Z"
+                  firstResponseAt: null
+                  resolvedAt: null
+                  closedAt: null
+                  reopenUntil: null
+                  reopenedCount: 1
+                  sla:
+                    targetHours: 8
+                    dueAt: "2026-12-15T12:00:00Z"
+                    percent: 25
+                    state: on_track
+                  version: '"2"'
+                messages:
+                  - id: 00000000-0000-7000-8000-00000000c201
+                    kind: question
+                    body: Which VPN client version do you have?
+                    author:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromRequester: false
+                    createdAt: "2026-12-15T05:00:00Z"
+                activity:
+                  - kind: raised
+                    actor:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    fromStatus: null
+                    toStatus: open
+                    assignee: null
+                    at: "2026-12-15T04:00:00Z"
+                  - kind: assigned
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: null
+                    toStatus: null
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    at: "2026-12-15T04:30:00Z"
+                  - kind: status
+                    actor:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    fromStatus: open
+                    toStatus: in_progress
+                    assignee: null
+                    at: "2026-12-15T04:30:00Z"
+                actions:
+                  - reply
+                  - close
+                viewerRole: requester
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /helpdesk/queue:
+    get:
+      operationId: getTicketQueue
+      tags:
+        - Help desk
+      summary: Help desk queue
+      description: "The tickets of the queues the caller handles, from the branches their grants cover, except their own: active ones first by SLA due time, then the rest newest first; or those of one status (422 /status) or queue (422 /category); with the queue's key figures (over all its tickets)."
+      x-acube-authorization:
+        permission: helpdesk.it.handle
+        scopes:
+          - branch
+          - all
+        resourceCheck: Any of helpdesk.it.handle, helpdesk.hr.handle, helpdesk.payroll.handle or helpdesk.facilities.handle, for that queue's tickets from the branches the grant covers; never the caller's own ticket (404 when not visible, 403 for the requester).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/TicketStatus"
+        - name: category
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/TicketCategory"
+      responses:
+        "200":
+          description: The queue.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TicketQueue"
+              example:
+                queues:
+                  - it
+                  - facilities
+                kpis:
+                  openInQueue: 1
+                  unassigned: 0
+                  closeToSla: 0
+                  resolvedThisWeek: 0
+                  averageFirstReplyMinutes: 60
+                data:
+                  - id: 00000000-0000-7000-8000-00000000c101
+                    number: HD-2026-0001
+                    category: it
+                    priority: high
+                    subject: VPN disconnects every 20 minutes
+                    details: Since Monday the VPN drops every 20 minutes when I work from home.
+                    status: in_progress
+                    requester:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                      employeeCode: ATS-000001
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office
+                    assignee:
+                      userId: 00000000-0000-7000-8000-00000000c301
+                      name: Suresh Babu
+                      employeeCode: null
+                    createdAt: "2026-12-15T04:00:00Z"
+                    updatedAt: "2026-12-15T05:00:00Z"
+                    firstResponseAt: null
+                    resolvedAt: null
+                    closedAt: null
+                    reopenUntil: null
+                    reopenedCount: 0
+                    sla:
+                      targetHours: 8
+                      dueAt: "2026-12-15T12:00:00Z"
+                      percent: 25
+                      state: on_track
+                    version: '"2"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /helpdesk/settings:
+    get:
+      operationId: getHelpdeskSettings
+      tags:
+        - Help desk
+      summary: Help desk settings
+      description: The SLA targets per priority, the reopen window and the due-soon threshold; the provisional defaults (BR-HELP-001) with their source while the company has saved none (version "0"). For holders of organization.settings.manage and the queues' handlers.
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: The company's own settings; readable by holders of organization.settings.manage and by any queue's handlers.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpdeskSettings"
+              example:
+                targets:
+                  urgent: 4
+                  high: 8
+                  normal: 24
+                  low: 72
+                reopenDays: 7
+                dueSoonPercent: 85
+                isDefault: true
+                source: Provisional default (BR-HELP-001, owner directive 2026-12-13)
+                version: '"0"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateHelpdeskSettings
+      tags:
+        - Help desk
+      summary: Save help desk settings
+      description: Targets of 1 to 720 hours (422 /targets/urgent and so on), a reopen window of 1 to 90 days (422 /reopenDays) and a due-soon threshold of 1 to 100% (422 /dueSoonPercent). They apply to every ticket, past ones included, when read. If-Match is the settings' version ("0" for the defaults).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: helpdesk.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HelpdeskSettingsInput"
+            example:
+              targets:
+                urgent: 4
+                high: 8
+                normal: 24
+                low: 72
+              reopenDays: 7
+              dueSoonPercent: 85
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HelpdeskSettings"
+              example:
+                targets:
+                  urgent: 4
+                  high: 8
+                  normal: 24
+                  low: 72
+                reopenDays: 7
+                dueSoonPercent: 85
+                isDefault: false
+                source: Company setting
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /payroll/loans:
     get:
       operationId: listPayrollLoans
@@ -23382,6 +24669,505 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OnboardingAgendaEntry"
+    TicketCategory:
+      type: string
+      enum:
+        - it
+        - hr
+        - payroll
+        - facilities
+      x-enum-varnames:
+        - TicketCategoryIt
+        - TicketCategoryHr
+        - TicketCategoryPayroll
+        - TicketCategoryFacilities
+      description: The queue. HR and Payroll tickets are confidential to their requester and that queue's handlers.
+    TicketPriority:
+      type: string
+      enum:
+        - low
+        - normal
+        - high
+        - urgent
+      x-enum-varnames:
+        - TicketPriorityLow
+        - TicketPriorityNormal
+        - TicketPriorityHigh
+        - TicketPriorityUrgent
+      description: Sets the SLA target (the company's settings).
+    TicketStatus:
+      type: string
+      enum:
+        - open
+        - in_progress
+        - waiting
+        - resolved
+        - closed
+      x-enum-varnames:
+        - TicketStatusOpen
+        - TicketStatusInProgress
+        - TicketStatusWaiting
+        - TicketStatusResolved
+        - TicketStatusClosed
+      description: "open: no handler has taken it up; in_progress: a handler is on it; waiting: a handler asked the requester; resolved: done, reopenable within the window; closed: closed by the requester, or resolved longer than the reopen window ago (computed when read)."
+    TicketPerson:
+      type: object
+      required:
+        - userId
+        - name
+        - employeeCode
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        employeeCode:
+          type:
+            - string
+            - "null"
+          description: The person's employee ID, if they have an employee record.
+    TicketSlaState:
+      type: string
+      enum:
+        - on_track
+        - due_soon
+        - breached
+        - met
+        - missed
+      x-enum-varnames:
+        - TicketSlaOnTrack
+        - TicketSlaDueSoon
+        - TicketSlaBreached
+        - TicketSlaMet
+        - TicketSlaMissed
+      description: "While active: on_track, due_soon (at or past the due-soon threshold) or breached (past the target); once resolved or closed: met or missed. Calendar hours from raising to resolving or closing; waiting on the requester is not paused."
+    TicketSla:
+      type: object
+      required:
+        - targetHours
+        - dueAt
+        - percent
+        - state
+      properties:
+        targetHours:
+          type: integer
+          description: The target for the ticket's priority.
+        dueAt:
+          type: string
+          format: date-time
+        percent:
+          type: integer
+          minimum: 0
+          description: Time used as a percentage of the target, rounded.
+        state:
+          $ref: "#/components/schemas/TicketSlaState"
+    Ticket:
+      type: object
+      required:
+        - id
+        - number
+        - category
+        - priority
+        - subject
+        - details
+        - status
+        - requester
+        - branch
+        - assignee
+        - createdAt
+        - updatedAt
+        - firstResponseAt
+        - resolvedAt
+        - closedAt
+        - reopenUntil
+        - reopenedCount
+        - sla
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+          description: HD-{year}-{nnnn}, numbered per company and year.
+        category:
+          $ref: "#/components/schemas/TicketCategory"
+        priority:
+          $ref: "#/components/schemas/TicketPriority"
+        subject:
+          type: string
+        details:
+          type: string
+        status:
+          $ref: "#/components/schemas/TicketStatus"
+        requester:
+          $ref: "#/components/schemas/TicketPerson"
+        branch:
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+          description: The requester's branch when they raised it; it decides which branch-scoped handlers see it.
+        assignee:
+          oneOf:
+            - $ref: "#/components/schemas/TicketPerson"
+            - type: "null"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        firstResponseAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: A handler's first message.
+        resolvedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        closedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: When the requester closed it, or when the reopen window of a resolved ticket ended.
+        reopenUntil:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Until when it can be reopened; null when it cannot.
+        reopenedCount:
+          type: integer
+        sla:
+          $ref: "#/components/schemas/TicketSla"
+        version:
+          $ref: "#/components/schemas/Version"
+    MyTickets:
+      type: object
+      required:
+        - kpis
+        - data
+      properties:
+        kpis:
+          type: object
+          required:
+            - open
+            - waitingOnMe
+            - resolvedThisYear
+            - averageResolutionHours
+          properties:
+            open:
+              type: integer
+              description: Tickets open, in progress or waiting.
+            waitingOnMe:
+              type: integer
+              description: Tickets a handler asked the caller about.
+            resolvedThisYear:
+              type: integer
+              description: Tickets resolved this calendar year (the company's time zone).
+            averageResolutionHours:
+              type:
+                - number
+                - "null"
+              format: double
+              description: Over the tickets resolved this year, one decimal; null when none.
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+    TicketInput:
+      type: object
+      additionalProperties: false
+      required:
+        - category
+        - priority
+        - subject
+        - details
+      properties:
+        category:
+          $ref: "#/components/schemas/TicketCategory"
+        priority:
+          $ref: "#/components/schemas/TicketPriority"
+        subject:
+          type: string
+          minLength: 3
+          maxLength: 150
+        details:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text.
+    TicketMessage:
+      type: object
+      required:
+        - id
+        - kind
+        - body
+        - author
+        - fromRequester
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - reply
+            - question
+            - resolution
+          x-enum-varnames:
+            - TicketMessageReply
+            - TicketMessageQuestion
+            - TicketMessageResolution
+          description: A reply, a handler's question to the requester, or a handler's resolution note.
+        body:
+          type: string
+        author:
+          $ref: "#/components/schemas/TicketPerson"
+        fromRequester:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    TicketActivity:
+      type: object
+      required:
+        - kind
+        - actor
+        - fromStatus
+        - toStatus
+        - assignee
+        - at
+      properties:
+        kind:
+          type: string
+          enum:
+            - raised
+            - assigned
+            - taken_over
+            - status
+            - auto_closed
+          x-enum-varnames:
+            - TicketActivityRaised
+            - TicketActivityAssigned
+            - TicketActivityTakenOver
+            - TicketActivityStatus
+            - TicketActivityAutoClosed
+          description: auto_closed is the end of the reopen window of a resolved ticket.
+        actor:
+          oneOf:
+            - $ref: "#/components/schemas/TicketPerson"
+            - type: "null"
+        fromStatus:
+          oneOf:
+            - $ref: "#/components/schemas/TicketStatus"
+            - type: "null"
+        toStatus:
+          oneOf:
+            - $ref: "#/components/schemas/TicketStatus"
+            - type: "null"
+        assignee:
+          oneOf:
+            - $ref: "#/components/schemas/TicketPerson"
+            - type: "null"
+        at:
+          type: string
+          format: date-time
+    TicketAction:
+      type: string
+      enum:
+        - assign
+        - ask
+        - reply
+        - resolve
+        - close
+        - reopen
+      x-enum-varnames:
+        - TicketActionAssign
+        - TicketActionAsk
+        - TicketActionReply
+        - TicketActionResolve
+        - TicketActionClose
+        - TicketActionReopen
+      description: What the caller may do now.
+    TicketDetail:
+      type: object
+      required:
+        - ticket
+        - messages
+        - activity
+        - actions
+        - viewerRole
+      properties:
+        ticket:
+          $ref: "#/components/schemas/Ticket"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketMessage"
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketActivity"
+        actions:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketAction"
+        viewerRole:
+          type: string
+          enum:
+            - requester
+            - handler
+          x-enum-varnames:
+            - ViewerRequester
+            - ViewerHandler
+    TicketMessageInput:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text.
+    TicketQuestionInput:
+      type: object
+      additionalProperties: false
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 5000
+          description: Plain text.
+    TicketResolveInput:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: string
+          maxLength: 5000
+          description: An optional resolution note the requester reads.
+    TicketQueue:
+      type: object
+      required:
+        - queues
+        - kpis
+        - data
+      properties:
+        queues:
+          type: array
+          items:
+            $ref: "#/components/schemas/TicketCategory"
+          description: The queues the caller handles.
+        kpis:
+          type: object
+          required:
+            - openInQueue
+            - unassigned
+            - closeToSla
+            - resolvedThisWeek
+            - averageFirstReplyMinutes
+          properties:
+            openInQueue:
+              type: integer
+              description: Active tickets in the caller's queues.
+            unassigned:
+              type: integer
+              description: Active tickets nobody has taken.
+            closeToSla:
+              type: integer
+              description: Active tickets due soon or breached.
+            resolvedThisWeek:
+              type: integer
+              description: Resolved since Monday (the company's time zone).
+            averageFirstReplyMinutes:
+              type:
+                - integer
+                - "null"
+              description: Over the tickets raised this week with a first reply; null when none.
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+    HelpdeskTargets:
+      type: object
+      additionalProperties: false
+      required:
+        - urgent
+        - high
+        - normal
+        - low
+      description: SLA targets in calendar hours, 1 to 720.
+      properties:
+        urgent:
+          type: integer
+          minimum: 1
+          maximum: 720
+        high:
+          type: integer
+          minimum: 1
+          maximum: 720
+        normal:
+          type: integer
+          minimum: 1
+          maximum: 720
+        low:
+          type: integer
+          minimum: 1
+          maximum: 720
+    HelpdeskSettings:
+      type: object
+      required:
+        - targets
+        - reopenDays
+        - dueSoonPercent
+        - isDefault
+        - source
+        - version
+      properties:
+        targets:
+          $ref: "#/components/schemas/HelpdeskTargets"
+        reopenDays:
+          type: integer
+        dueSoonPercent:
+          type: integer
+        isDefault:
+          type: boolean
+          description: True while the company has saved none (the provisional defaults).
+        source:
+          type: string
+        version:
+          $ref: "#/components/schemas/Version"
+    HelpdeskSettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - targets
+        - reopenDays
+        - dueSoonPercent
+      properties:
+        targets:
+          $ref: "#/components/schemas/HelpdeskTargets"
+        reopenDays:
+          type: integer
+          minimum: 1
+          maximum: 90
+          description: How long a resolved ticket can be reopened.
+        dueSoonPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: When an active ticket counts as close to its SLA.
     PayrollLoan:
       type: object
       required:
@@ -25790,6 +27576,18 @@ x-acube-permission-catalogue:
   onboarding.it:
     description: See the joiners and tick IT's checklist items, for the branches granted (IMP-121, provisional name).
     matrix: Onboarding pipeline (V E b, IT items, for it_admin)
+  helpdesk.it.handle:
+    description: "Handle the IT queue's tickets: take, ask, reply, resolve and reopen them, for the branches granted (IMP-117, provisional name)."
+    matrix: Help desk, IT queue (V E b for it_admin)
+  helpdesk.hr.handle:
+    description: Handle the HR queue's tickets, which are confidential, for the branches granted (IMP-117, provisional name). Sensitive.
+    matrix: Help desk, HR queue (V E b for hr)
+  helpdesk.payroll.handle:
+    description: Handle the Payroll queue's tickets, which are confidential, for the branches granted (IMP-117, provisional name). Sensitive.
+    matrix: Help desk, Payroll queue (V E b for payroll)
+  helpdesk.facilities.handle:
+    description: Handle the Facilities queue's tickets, for the branches granted (IMP-117, provisional name).
+    matrix: Help desk, Facilities queue (V E b for it_admin)
   onboarding.view:
     description: See the joiners and their payroll checklist items, for the branches granted (IMP-121, provisional name).
     matrix: Onboarding pipeline (V b, payroll items, for payroll)

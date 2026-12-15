@@ -268,6 +268,18 @@ func (Unserved) GetDownloadLink(context.Context, GetDownloadLinkRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTicketQueue(context.Context, GetTicketQueueRequestObject) (GetTicketQueueResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetHelpdeskSettings(context.Context, GetHelpdeskSettingsRequestObject) (GetHelpdeskSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateHelpdeskSettings(context.Context, UpdateHelpdeskSettingsRequestObject) (UpdateHelpdeskSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListHolidayCalendars(context.Context, ListHolidayCalendarsRequestObject) (ListHolidayCalendarsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -569,6 +581,14 @@ func (Unserved) GetMyTaxEstimate(context.Context, GetMyTaxEstimateRequestObject)
 }
 
 func (Unserved) SubmitMyTaxDeclaration(context.Context, SubmitMyTaxDeclarationRequestObject) (SubmitMyTaxDeclarationResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyTickets(context.Context, ListMyTicketsRequestObject) (ListMyTicketsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateTicket(context.Context, CreateTicketRequestObject) (CreateTicketResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -977,6 +997,34 @@ func (Unserved) ListRoles(context.Context, ListRolesRequestObject) (ListRolesRes
 }
 
 func (Unserved) ListTeamReimbursements(context.Context, ListTeamReimbursementsRequestObject) (ListTeamReimbursementsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetTicket(context.Context, GetTicketRequestObject) (GetTicketResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AskTicketQuestion(context.Context, AskTicketQuestionRequestObject) (AskTicketQuestionResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AssignTicket(context.Context, AssignTicketRequestObject) (AssignTicketResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CloseTicket(context.Context, CloseTicketRequestObject) (CloseTicketResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddTicketMessage(context.Context, AddTicketMessageRequestObject) (AddTicketMessageResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReopenTicket(context.Context, ReopenTicketRequestObject) (ReopenTicketResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ResolveTicket(context.Context, ResolveTicketRequestObject) (ResolveTicketResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

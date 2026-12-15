@@ -93,18 +93,20 @@ func TestSeedDemo(t *testing.T) {
 	// in the directory.
 	// The demo joiners (IMP-121) are employee records too: seven more, of whom the five not yet
 	// joined and the withdrawn Vikram have no position today; Deepa, joined, has hers.
+	// The browser seed adds the help desk requester Tara (IMP-117) and the joiner Jaya, who joins
+	// today, so she has her position (IMP-122's real-API journey).
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 23 || strings.Count(dir, `"position":null`) != 6 ||
+	if strings.Count(dir, `"firstName"`) != 25 || strings.Count(dir, `"position":null`) != 6 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
 		t.Fatal(dir)
 	}
-	// Asha can add a person: the next ID follows the demo people and the demo joiners (ATS-000113
-	// to ATS-000119, IMP-121).
+	// Asha can add a person: the next ID follows the demo people, the demo joiners (ATS-000113
+	// to ATS-000119, IMP-121) and the browser seed's joiner Jaya (ATS-000120).
 	created := apitest.Status(t, e.Do(http.MethodPost, "/api/v1/employees", s, map[string]any{"firstName": "New", "lastName": "Joiner",
 		"joiningDate": "2026-12-14", "status": "probation", "position": map[string]any{
 			"branchId": "00000000-0000-7000-8000-0000000000a2", "departmentId": "00000000-0000-7000-8000-0000000000a3", "designationId": "00000000-0000-7000-8000-0000000000a4"}}), 201, "create")
-	if !strings.Contains(created, "ATS-000120") {
+	if !strings.Contains(created, "ATS-000121") {
 		t.Fatal(created)
 	}
 	// Demo leave: Asha's approvals inbox holds two colleagues' requests; Priya, her manager,
@@ -203,7 +205,9 @@ func TestSeedDemo(t *testing.T) {
 	}
 	// Demo onboarding (IMP-121): Priya's pipeline has joiners at every stage (two with an accepted
 	// offer, two at documents, one at IT setup, Deepa joined this week; Vikram, withdrawn, is off the
-	// board); Rahul is at risk with a blocker; IT's view of Aditi shows IT's two items only.
+	// board); Rahul is at risk with a blocker; IT's view of Aditi shows IT's two items only. The
+	// browser seed's joiner Jaya (accepted offer, joining today) is in the same company: a third
+	// accepted offer and a sixth calendar card.
 	type board struct {
 		Kpis struct {
 			JoiningThisMonth, DocumentsPendingJoiners, ItSetupsDue int
@@ -225,8 +229,8 @@ func TestSeedDemo(t *testing.T) {
 	for _, c := range ob.Board {
 		counts[c.Stage] = c.Count
 	}
-	if counts["offer_accepted"] != 2 || counts["documents"] != 2 || counts["it_setup"] != 1 || counts["joined"] != 1 ||
-		len(ob.Calendar) != 5 || ob.Kpis.NextJoiningDate == nil || len(ob.Attention) == 0 {
+	if counts["offer_accepted"] != 3 || counts["documents"] != 2 || counts["it_setup"] != 1 || counts["joined"] != 1 ||
+		len(ob.Calendar) != 6 || ob.Kpis.NextJoiningDate == nil || len(ob.Attention) == 0 {
 		t.Fatalf("demo onboarding: %+v", ob)
 	}
 	var rahulAtRisk bool
@@ -241,6 +245,61 @@ func TestSeedDemo(t *testing.T) {
 	suresh := e.SignIn("suresh.babu@acubetech.example")
 	if c := apitest.JSON[board](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", suresh, nil), 200); counts["it_setup"] != c.Board[2].Count {
 		t.Fatalf("IT sees the same pipeline: %+v", c)
+	}
+
+	// Demo help desk (IMP-117): tickets in every state and every category. Suresh's queue (IT and
+	// Facilities) has Farhan's urgent ticket due soon; Priya sees HR's only, Lakshmi Payroll's;
+	// Asha has one waiting on her, and her old monitor ticket reads as closed.
+	if got := e.Count(`SELECT count(DISTINCT category) * 10 + count(DISTINCT app.helpdesk_ticket_state(tenant_id, status, resolved_at)) FROM helpdesk_tickets WHERE tenant_id = $1`, apitest.TenantA); got != 45 {
+		t.Fatalf("demo tickets: %d categories * 10 + states", got)
+	}
+	type tq struct {
+		Queues []string
+		Kpis   struct{ OpenInQueue, Unassigned, CloseToSla int }
+		Data   []struct {
+			Number, Category, Status string
+			Sla                      struct{ State string }
+		}
+	}
+	sq := apitest.JSON[tq](t, e.Do(http.MethodGet, "/api/v1/helpdesk/queue", suresh, nil), 200)
+	if strings.Join(sq.Queues, ",") != "it,facilities" || len(sq.Data) != 5 || sq.Kpis.OpenInQueue != 3 || sq.Kpis.Unassigned != 2 || sq.Kpis.CloseToSla < 1 {
+		t.Fatalf("Suresh's queue: %+v", sq)
+	}
+	for who, want := range map[string]string{"priya.venkatesh@acubetech.example": "hr", "lakshmi.sundaram@acubetech.example": "payroll"} {
+		q := apitest.JSON[tq](t, e.Do(http.MethodGet, "/api/v1/helpdesk/queue", e.SignIn(who), nil), 200)
+		if len(q.Data) != 2+map[string]int{"hr": 0, "payroll": 1}[want] {
+			t.Fatalf("%s's queue: %+v", who, q)
+		}
+		for _, x := range q.Data {
+			if x.Category != want {
+				t.Fatalf("%s reads a %s ticket", who, x.Category)
+			}
+		}
+	}
+	my := apitest.JSON[struct {
+		Kpis struct{ Open, WaitingOnMe int }
+		Data []struct{ Subject, Status string }
+	}](t, e.Do(http.MethodGet, "/api/v1/me/tickets", s, nil), 200)
+	if len(my.Data) != 4 || my.Kpis.Open != 2 || my.Kpis.WaitingOnMe != 1 {
+		t.Fatalf("Asha's tickets: %+v", my)
+	}
+
+	// The browser seed's journeys (IMP-117, IMP-122), in both companies: Tara raises a ticket that
+	// Irfan's IT queue shows; Hema manages onboarding and Jaya, joining today, reads her own.
+	for _, c := range []string{"tenant-a", "tenant-b"} {
+		tara := e.SignIn("tara@" + c + ".example")
+		raised := apitest.JSON[struct{ Ticket struct{ Number string } }](t, e.Do(http.MethodPost, "/api/v1/me/tickets", tara, map[string]any{"category": "it", "priority": "normal",
+			"subject": "Laptop will not charge", "details": "The charger light stays off."}, "Idempotency-Key", "browser-"+c), 201)
+		q := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/helpdesk/queue?status=open", e.SignIn("itdesk@"+c+".example"), nil), 200, c+": Irfan's queue")
+		if !strings.Contains(q, `"queues":["it"]`) || !strings.Contains(q, `"number":"`+raised.Ticket.Number+`"`) {
+			t.Fatalf("%s: Irfan's queue: %s", c, q)
+		}
+		if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", e.SignIn("hr@"+c+".example"), nil), 200, c+": Hema's pipeline"); !strings.Contains(got, "Jaya Joshi") {
+			t.Fatalf("%s: %s", c, got)
+		}
+		if got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/onboarding", e.SignIn("joiner@"+c+".example"), nil), 200, c+": Jaya's onboarding"); !strings.Contains(got, `"offer_accepted"`) {
+			t.Fatalf("%s: %s", c, got)
+		}
 	}
 }
 

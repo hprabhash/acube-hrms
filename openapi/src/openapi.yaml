@@ -50,6 +50,8 @@ tags:
     description: HR's announcements to everyone, a branch or a department, with pinning, scheduling and read counts, and each person's feed (HR-013; IMP-115).
   - name: Onboarding
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
+  - name: Help desk
+    description: Tickets to IT, HR, Payroll and Facilities, their queues, SLA and conversation (HELP-001; IMP-117). Provisional SLA targets and reopen window (BR-HELP-001).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -351,6 +353,26 @@ paths:
     $ref: paths/onboarding.yaml#/me-onboarding
   /me/onboarding/items/{itemKey}:
     $ref: paths/onboarding.yaml#/me-onboarding-item
+  /me/tickets:
+    $ref: paths/helpdesk.yaml#/me-tickets
+  /tickets/{ticketId}:
+    $ref: paths/helpdesk.yaml#/ticket
+  /tickets/{ticketId}/messages:
+    $ref: paths/helpdesk.yaml#/ticket-messages
+  /tickets/{ticketId}/assign:
+    $ref: paths/helpdesk.yaml#/ticket-assign
+  /tickets/{ticketId}/ask:
+    $ref: paths/helpdesk.yaml#/ticket-ask
+  /tickets/{ticketId}/resolve:
+    $ref: paths/helpdesk.yaml#/ticket-resolve
+  /tickets/{ticketId}/close:
+    $ref: paths/helpdesk.yaml#/ticket-close
+  /tickets/{ticketId}/reopen:
+    $ref: paths/helpdesk.yaml#/ticket-reopen
+  /helpdesk/queue:
+    $ref: paths/helpdesk.yaml#/queue
+  /helpdesk/settings:
+    $ref: paths/helpdesk.yaml#/settings
   /payroll/loans:
     $ref: paths/loans.yaml#/payroll-loans
   /payroll/loans/{loanId}/approve:
@@ -660,6 +682,26 @@ x-acube-permission-catalogue:
     {
       description: "See the joiners and tick IT's checklist items, for the branches granted (IMP-121, provisional name).",
       matrix: "Onboarding pipeline (V E b, IT items, for it_admin)",
+    }
+  helpdesk.it.handle:
+    {
+      description: "Handle the IT queue's tickets: take, ask, reply, resolve and reopen them, for the branches granted (IMP-117, provisional name).",
+      matrix: "Help desk, IT queue (V E b for it_admin)",
+    }
+  helpdesk.hr.handle:
+    {
+      description: "Handle the HR queue's tickets, which are confidential, for the branches granted (IMP-117, provisional name). Sensitive.",
+      matrix: "Help desk, HR queue (V E b for hr)",
+    }
+  helpdesk.payroll.handle:
+    {
+      description: "Handle the Payroll queue's tickets, which are confidential, for the branches granted (IMP-117, provisional name). Sensitive.",
+      matrix: "Help desk, Payroll queue (V E b for payroll)",
+    }
+  helpdesk.facilities.handle:
+    {
+      description: "Handle the Facilities queue's tickets, for the branches granted (IMP-117, provisional name).",
+      matrix: "Help desk, Facilities queue (V E b for it_admin)",
     }
   onboarding.view:
     {

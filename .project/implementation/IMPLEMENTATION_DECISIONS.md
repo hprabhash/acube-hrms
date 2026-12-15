@@ -3299,7 +3299,7 @@ A subagent built this unit under the spec. I reviewed it and reran the checks.
    - TDS by the off-cycle method (IMP-092);
    - the net payable, never below zero, with the receivable shown.
 
-   Not built, recorded as KL-110: retrenchment compensation, Telangana service compensation, statutory bonus at exit, asset-loss recovery (the r.18 show-cause), and the PF exit filing.
+   Not built, recorded as KL-110: retrenchment compensation, Telangana service compensation, statutory bonus at exit, asset-loss recovery (the r.18 show-cause), and the PF exit filing. (Renumbered KL-111 on 2026-12-15, because KL-110 went to the onboarding item-scope defect.)
 8. **Due dates.**
    - The settlement is due by LWD + 2 working days, on the company calendar; gratuity by LWD + 30 days. Both are shown as overdue badges.
    - Maker-checker as for payroll runs: compute, then approval by someone else (not the subject), then paid with the next bank file (the existing bank-file flow).
@@ -3496,3 +3496,123 @@ A subagent built this unit under the spec; I reviewed it and reran the checks.
   1. **High:** IT and payroll readers receive and see every checklist item. The API returns them all and the screen renders them all, although the spec gives IT only IT items and payroll only payroll items. **Open, fixed by IMP-128,** the next backend unit: the API and row-level security will filter items by role, with a fix-forward migration, and the screen will render what it gets.
   2. The real-API journey is blocked by the seed. The users are being added to `SeedBrowser` with the help desk unit, and the journey (`e2e/real-api/onboarding.spec.ts`) is held uncommitted until it passes.
   3. **Low:** focus is lost when an action removes its own button (the final advance, verify). Fixed in IMP-128.
+
+## IMP-129 and IMP-130: Platform administration, spec (2026-12-15)
+
+The design is `SuperAdmin.dc.html` and `Companies.dc.html` (`DESIGN_SPEC_PLATFORM_ADMIN.md`). Where the design conflicts with the approved security decisions, the security decisions win, and each conflict is recorded under IMP-074:
+
+- **X-14:** a platform admin is a separate account, never a tenant user.
+- **X-23:** no "View as", support-view banner or company switcher; platform admins never see tenant data.
+- **PLAT-004 and PLAT-006:** no personal or identity data on the overview.
+- **X-24:** no billing tab.
+- **X-25:** no branding tab.
+- **BR-PLAT-001:** open, so there are no plan, licence or trial values.
+
+**IMP-129: platform API.**
+
+1. **Serve the 13 contracted `/platform/*` operations** that answer 404 today. They run on the database functions and tables that already exist and are tested: the platform session zone, tenant creation with its first admin, suspension and reactivation with a reason, the requests (first-admin re-issue, second admin, suspension) and the platform audit log.
+2. **E10: first platform authenticator enrolment (KL-25).**
+   - Build it as specified in r5 Part C:
+     - the enrolment code in the request body;
+     - wrong codes counted and audited;
+     - the lock check at start and at confirm;
+     - session binding.
+   - The `two-step` rate-limit values (P3) are the ones proposed in `PROMPT06_OWNER_REVIEW_PACKAGE.md`, taken as provisional defaults under the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level decisions included) and recorded as such. `first_admin_reissue_min_seconds` takes the package's proposed value on the same basis.
+   - U-10 (committing the non-refusal results) takes the package's recommended option.
+3. **Overview aggregates.** The new operation `GET /platform/overview` returns, per company: status, created date, the counts of employees and active users, the last sign-in day of any user (a date, never who), and open platform requests. It also returns the platform totals and the latest platform audit events. No names, emails or identity data are returned (PLAT-004 and PLAT-006).
+4. **Tests.**
+   - RED first: Go integration tests over the platform session, covering every operation, isolation from tenant sessions both ways, the E10 code checks, the counting and the lock.
+   - DB tests wherever SQL changes.
+
+**IMP-130: the platform web zone.**
+
+5. **Routes.** `/platform/sign-in` (with two-step and the first enrolment), `/platform` (overview), `/platform/companies` and `/platform/audit`. The zone has its own shell and session cookie, and the platform navigation has exactly three items: Overview, Companies and Audit log.
+6. **Screens, following the design where the decisions allow:**
+   - The overview: KPIs, the companies' health table without "View as", platform security posture and the needs-attention list.
+   - The companies table, with the status filter Active or Suspended (the design's "Trial" waits for BR-PLAT-001) and the card view.
+   - The add-company drawer: name, legal name, slug (generated from the name and editable, since the contract needs it), employee-ID prefix, time zone, and the first admin's name and email.
+   - The company sheet, with Overview and Settings tabs, and suspend, reactivate and re-issue (each with a reason).
+   - The audit log.
+7. **Tests.** Fictional demo companies. Vitest RED first, mock e2e with axe, and a real-API journey: sign in as the platform admin, create a company, suspend and reactivate it.
+
+## IMP-131 and IMP-132: Project manager dashboard (X-22), spec (2026-12-15)
+
+The design is `PMDashboard.dc.html` (`DESIGN_SPEC_PM_DASHBOARD.md`). Defaults below follow the owner's directive of 2026-12-13.
+
+**IMP-131: API.**
+
+1. **Who sees what.** A project manager reads aggregates only for the people assigned to projects they manage, using the existing project scope (`app.bound_user_covers_project`, matrix "Timesheets V p"). The aggregates come from a definer function scoped to those projects. No timesheet entries or leave reasons are exposed: only hours, statuses and dates.
+2. **`GET /pm/dashboard?week=YYYY-Www`** returns:
+   - **KPIs.** Team size, team utilisation this week, hours logged against available, timesheets waiting for the caller's approval, and projects at or above their warn level.
+   - **Weekly utilisation per person.** Logged hours, available hours and timesheet status. Available hours are the company's weekly working hours (40 by default, from settings) less approved leave hours (a leave day counts as 8 hours by default).
+   - **"Needs your attention" flags,** derived from the data: a timesheet missing after the week ended, utilisation under 60% or over 110% (configurable), a project at or above its warn level, and an approval waiting more than 2 days.
+   - **A 6-week approval trend:** submitted, approved and pending per week.
+   - **Hours against budget per project:** approved hours, the estimate and a monthly split. Billable hours count only billable assignments; the design's total also includes internal hours, which is corrected.
+   - **The approval queue:** the caller's pending timesheet steps from the approvals inbox, with how long each has waited.
+3. **Approvals.** Timesheet approval stays on the reporting line (X-18, unchanged): the queue shows what the approvals inbox gives the caller.
+4. **Tests.** RED first: integration tests for project scope (a manager never sees people who are not on their projects, nor another company's), the aggregates and the empty states.
+
+**IMP-132: screens.** `/pm` (Work › Project dashboard, for project managers) follows the design's composition. Its "Review n timesheets" link goes to the approvals inbox. Vitest RED first, mock e2e with axe, and a real-API journey.
+
+## IMP-133 and IMP-134: Client directory and project setup, spec (2026-12-15)
+
+The design is `Clients.dc.html` (`DESIGN_SPEC_CLIENTS.md`). The existing `/projects` page and its clients, projects and assignments API are extended, not replaced.
+
+**IMP-133: API and database.**
+
+1. **Clients gain:** industry, city, contact name, contact role, contact email and phone (personal data of a client contact: classified Personal, validated), and billing address.
+2. **Client code.** It is generated from the name when it is left blank, and stays editable (the design's form has no code; the API requires one).
+3. **Projects gain:**
+   - "Warn at", a percentage of the estimate, 80 by default;
+   - an optional external key (for example Jira), unique per company.
+4. **Statuses stay the approved `active`, `on_hold` and `closed`.** The design's "Archive" maps to closed. "Planned" is not built, because a planned project is `on_hold` until it starts (recorded under IMP-074).
+5. **A per-project timesheet approver is not built:** approval stays on the reporting line (X-18).
+6. **`GET /assignments`** lists assignments across all projects, with filters for the project, client, person and status.
+7. **Approved hours per project and per client** are added to the project and client responses.
+8. **Allocation stays above 0 (database integrity).** The design's 0% rows show as "Not allocated" without an assignment.
+9. **The assign form's billable value** comes from the project's billable flag and is editable; the API requires it.
+10. **Permissions follow the matrix and the current grants:** project managers edit their own projects. The design's read-only manager view is overruled, because permissions win (IMP-074).
+
+**IMP-134: screens.** The `/projects` page gains:
+
+- an Assignments tab;
+- the card view;
+- the project sheet: Overview, Hours and Team;
+- the 3-step project form;
+- the client form with the contact fields;
+- the assign form;
+- "Request assignment change" for people who may not edit. It opens a help desk ticket in the IT queue, or HR's if the person has no IT queue; the default is HR.
+
+Tests: Vitest RED first, mock e2e with axe, and a real-API journey.
+
+## IMP-117 as built (2026-12-15)
+
+A subagent built this unit under the spec; I reviewed it and reran the checks. The catalogue fingerprint is now `323 715d1cc7278960fe4bf4b6cefbf39f0c`.
+
+- **Queues.** `helpdesk.{it,hr,payroll,facilities}.handle`; the HR and Payroll codes are sensitive. it_admin gets IT and Facilities, hr gets HR, and payroll gets Payroll. org_admin may assign all four, and the existing system roles were backfilled.
+- **Visibility.** Row-level security lets only the requester and that queue's handlers see a ticket. A handler never handles their own ticket: a CHECK enforces that the assignee is not the requester, the API refuses with 403, and the ticket is left out of their queue.
+- **Data.**
+  - `helpdesk_tickets`, `helpdesk_messages` and `helpdesk_settings`.
+  - Numbers are `HD-{yyyy}-{nnnn}`, taken from a per-tenant yearly sequence with an atomic upsert in the company's time zone.
+  - `helpdesk_ticket_events` is written only by a trigger and feeds the activity.
+  - `closed_from` records which closed tickets can be reopened.
+- **Lifecycle.** The triggers run guard → number → verify. Auto-closing after the reopen window is computed when a ticket is read (`app.helpdesk_ticket_state`). A handler's first message sets `first_response_at`.
+- **SLA.**
+  - Returned as `sla {targetHours, dueAt, percent, state}`, with the states on_track, due_soon, breached, met and missed. The percent is rounded.
+  - Defaults, held in `app.helpdesk_policy` until settings are saved, with the source "Provisional default (BR-HELP-001)": urgent 4 h, high 8 h, normal 24 h, low 72 h; reopen within 7 days; due soon at 85%.
+  - Waiting on the requester does not pause the SLA. A ticket closed without a resolution is measured to its closing.
+  - Both of these are open questions for the owner, recorded in BR-HELP-001's open points.
+- **Assignment and branches.** A handler's reply, ask, resolve or reopen assigns the ticket to them if nobody has it; a requester's reopen keeps the assignee. A requester with no employee record is seen only by handlers whose grant covers all branches.
+- **Errors.** 404 when the ticket isn't visible, 403 for the wrong role, 409 for the wrong state (`not_active`, `not_askable`, `closed`, `not_reopenable`), and 422 with a pointer.
+- **Endpoints.** As specified; settings are read by handlers and settings managers and written with If-Match. Nine audit actions.
+- **Seeds.**
+  - Demo: Suresh Babu (IT and Facilities), Priya Venkatesh (HR) and Lakshmi Sundaram (Payroll), with 10 tickets covering every state and category.
+  - Browser:
+    - `itdesk@` (Irfan IT) and `tara@` (Tara T, a requester) for the help desk;
+    - `onboarding.manage` for Hema HR;
+    - `joiner@` (Jaya Joshi, created through the API), for the held onboarding journey.
+  - TestSeedDemo now expects the counts these users add, changed to exact new values.
+- **Codex review (read-only, run by the subagent).**
+  - Medium, "a handler can reopen after the window": a false positive. The state function reads such a ticket as closed, and the DB test refuses a reopen after 8 days.
+  - Low, a description: fixed.
+- **Not built:** KL-109.

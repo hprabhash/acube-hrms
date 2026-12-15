@@ -37,7 +37,9 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'auth.two_step_succeeded,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
   'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
   'employee_salary.created,employee_salary.viewed,'
-  'file.download_link_issued,file.upload_completed,file.upload_started,holiday.added,holiday_calendar.created,holiday_calendar.published,'
+  'file.download_link_issued,file.upload_completed,file.upload_started,'
+  'helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
+  'holiday.added,holiday_calendar.created,holiday_calendar.published,'
   'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,' ||
   'loan.approved,loan.cancelled,loan.list_viewed,loan.rejected,loan.requested,loan.settlement_set,'
   'notification.preferences_updated,onboarding.advanced,onboarding.created,onboarding.item_done,onboarding.item_undone,onboarding.item_verified,onboarding.offer_viewed,onboarding.reminded,onboarding.settings_updated,onboarding.updated,onboarding.withdrawn,organization.settings_updated,payroll_report.department_cost_viewed,payroll_report.gratuity_viewed,payroll_report.salary_structure_viewed,payroll_report.tax_declarations_viewed,payroll_report.year_to_date_viewed,payroll_run.approved,payroll_run.bank_advice_exported,payroll_run.computed,payroll_run.created,payroll_run.disbursed,payroll_run.hold_released,payroll_run.inputs_changed,payroll_run.register_viewed,payroll_run.unlock_declined,payroll_run.unlock_requested,payroll_run.unlocked,payroll_run.variance_viewed,payroll_run.viewed,payroll_settings.updated,project.assignment_created,project.assignment_updated,'

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00052
+- **Schema version:** migration 00053
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 97 tables in 15 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 314 functions of schema `app`.
+- **Contents:** 102 tables in 16 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 323 functions of schema `app`.
 
 ## Conventions
 
@@ -4255,6 +4255,240 @@ Triggers:
 - `onboarding_settings_no_delete`: `BEFORE DELETE ON public.onboarding_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `onboarding_settings_no_truncate`: `BEFORE TRUNCATE ON public.onboarding_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
+## Help desk
+
+### `helpdesk_tickets`
+
+A help desk ticket to IT, HR, Payroll or Facilities: requester, assignee, status and SLA times (IMP-117, HELP-001; BR-HELP-001 provisional).
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (category, details, priority, subject, tenant_id), UPDATE (assignee_user_id, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                  | Type                       | Null | Default        |
+| ----------------------- | -------------------------- | ---- | -------------- |
+| `id`                    | `uuid`                     | no   | `uuidv7()`     |
+| `tenant_id`             | `uuid`                     | no   |                |
+| `ticket_number`         | `text`                     | no   |                |
+| `category`              | `text`                     | no   |                |
+| `priority`              | `text`                     | no   |                |
+| `subject`               | `text`                     | no   |                |
+| `details`               | `text`                     | no   |                |
+| `requester_user_id`     | `uuid`                     | no   |                |
+| `requester_employee_id` | `uuid`                     | yes  |                |
+| `branch_id`             | `uuid`                     | yes  |                |
+| `assignee_user_id`      | `uuid`                     | yes  |                |
+| `status`                | `text`                     | no   | `'open'::text` |
+| `first_response_at`     | `timestamp with time zone` | yes  |                |
+| `resolved_at`           | `timestamp with time zone` | yes  |                |
+| `closed_at`             | `timestamp with time zone` | yes  |                |
+| `closed_from`           | `text`                     | yes  |                |
+| `reopened_count`        | `integer`                  | no   | `0`            |
+| `version`               | `integer`                  | no   | `1`            |
+| `created_at`            | `timestamp with time zone` | no   | `now()`        |
+| `updated_at`            | `timestamp with time zone` | no   | `now()`        |
+
+Constraints and indexes:
+
+- Primary key `helpdesk_tickets_pkey`: `PRIMARY KEY (id)`
+- Unique `helpdesk_tickets_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Unique `helpdesk_tickets_tenant_id_ticket_number_key`: `UNIQUE (tenant_id, ticket_number)`
+- Foreign key `helpdesk_tickets_tenant_id_assignee_user_id_fkey`: `FOREIGN KEY (tenant_id, assignee_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `helpdesk_tickets_tenant_id_branch_id_fkey`: `FOREIGN KEY (tenant_id, branch_id) REFERENCES branches(tenant_id, id)`
+- Foreign key `helpdesk_tickets_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `helpdesk_tickets_tenant_id_requester_employee_id_fkey`: `FOREIGN KEY (tenant_id, requester_employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `helpdesk_tickets_tenant_id_requester_user_id_fkey`: `FOREIGN KEY (tenant_id, requester_user_id) REFERENCES users(tenant_id, id)`
+- Check `helpdesk_tickets_category_check`: `CHECK ((category = ANY (ARRAY['it'::text, 'hr'::text, 'payroll'::text, 'facilities'::text])))`
+- Check `helpdesk_tickets_check`: `CHECK ((assignee_user_id IS DISTINCT FROM requester_user_id))`
+- Check `helpdesk_tickets_check1`: `CHECK (((status <> ALL (ARRAY['in_progress'::text, 'waiting'::text])) OR (assignee_user_id IS NOT NULL)))`
+- Check `helpdesk_tickets_check2`: `CHECK (((status <> 'resolved'::text) OR (resolved_at IS NOT NULL)))`
+- Check `helpdesk_tickets_check3`: `CHECK (((status = ANY (ARRAY['resolved'::text, 'closed'::text])) OR (resolved_at IS NULL)))`
+- Check `helpdesk_tickets_check4`: `CHECK (((status = 'closed'::text) = ((closed_at IS NOT NULL) AND (closed_from IS NOT NULL))))`
+- Check `helpdesk_tickets_check5`: `CHECK (((closed_from IS DISTINCT FROM 'resolved'::text) OR (resolved_at IS NOT NULL)))`
+- Check `helpdesk_tickets_closed_from_check`: `CHECK ((closed_from = ANY (ARRAY['open'::text, 'in_progress'::text, 'waiting'::text, 'resolved'::text])))`
+- Check `helpdesk_tickets_details_check`: `CHECK (((length(btrim(details)) >= 1) AND (length(btrim(details)) <= 5000)))`
+- Check `helpdesk_tickets_priority_check`: `CHECK ((priority = ANY (ARRAY['low'::text, 'normal'::text, 'high'::text, 'urgent'::text])))`
+- Check `helpdesk_tickets_reopened_count_check`: `CHECK ((reopened_count >= 0))`
+- Check `helpdesk_tickets_status_check`: `CHECK ((status = ANY (ARRAY['open'::text, 'in_progress'::text, 'waiting'::text, 'resolved'::text, 'closed'::text])))`
+- Check `helpdesk_tickets_subject_check`: `CHECK (((length(btrim(subject)) >= 3) AND (length(btrim(subject)) <= 150)))`
+- Check `helpdesk_tickets_ticket_number_check`: `CHECK ((ticket_number ~ '^HD-[0-9]{4}-[0-9]{4,}$'::text))`
+- Check `helpdesk_tickets_version_check`: `CHECK ((version >= 1))`
+- Index `helpdesk_tickets_by_queue`: `btree (tenant_id, category, status)`
+- Index `helpdesk_tickets_by_requester`: `btree (tenant_id, requester_user_id, created_at)`
+
+Row-level security policies:
+
+- `helpdesk_tickets_insert` (restrictive, INSERT, to acube_app); with check `(requester_user_id = app.current_user_id())`
+- `helpdesk_tickets_select` (restrictive, SELECT, to acube_app); using `((requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(category, branch_id))`
+- `helpdesk_tickets_update` (restrictive, UPDATE, to acube_app); using `((requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(category, branch_id))`; with check `((requester_user_id = app.current_user_id()) OR app.bound_user_handles_ticket(category, branch_id))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `helpdesk_tickets_guard`: `BEFORE INSERT OR UPDATE ON public.helpdesk_tickets FOR EACH ROW EXECUTE FUNCTION app.helpdesk_ticket_guard()`
+- `helpdesk_tickets_log`: `AFTER INSERT OR UPDATE OF status, assignee_user_id ON public.helpdesk_tickets FOR EACH ROW EXECUTE FUNCTION app.helpdesk_ticket_log()`
+- `helpdesk_tickets_no_delete`: `BEFORE DELETE ON public.helpdesk_tickets FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_tickets_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_tickets FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_tickets_number`: `BEFORE INSERT ON public.helpdesk_tickets FOR EACH ROW EXECUTE FUNCTION app.helpdesk_ticket_number()`
+- `helpdesk_tickets_verify`: `BEFORE INSERT OR UPDATE ON public.helpdesk_tickets FOR EACH ROW EXECUTE FUNCTION app.helpdesk_ticket_check()`
+
+### `helpdesk_messages`
+
+A ticket's conversation: replies, the handlers' questions and resolution notes (IMP-117; a project addition to the design).
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (body, kind, tenant_id, ticket_id); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column           | Type                       | Null | Default    |
+| ---------------- | -------------------------- | ---- | ---------- |
+| `id`             | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`      | `uuid`                     | no   |            |
+| `ticket_id`      | `uuid`                     | no   |            |
+| `author_user_id` | `uuid`                     | no   |            |
+| `kind`           | `text`                     | no   |            |
+| `body`           | `text`                     | no   |            |
+| `created_at`     | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `helpdesk_messages_pkey`: `PRIMARY KEY (id)`
+- Unique `helpdesk_messages_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `helpdesk_messages_tenant_id_author_user_id_fkey`: `FOREIGN KEY (tenant_id, author_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `helpdesk_messages_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `helpdesk_messages_tenant_id_ticket_id_fkey`: `FOREIGN KEY (tenant_id, ticket_id) REFERENCES helpdesk_tickets(tenant_id, id)`
+- Check `helpdesk_messages_body_check`: `CHECK (((length(btrim(body)) >= 1) AND (length(btrim(body)) <= 5000)))`
+- Check `helpdesk_messages_kind_check`: `CHECK ((kind = ANY (ARRAY['reply'::text, 'question'::text, 'resolution'::text])))`
+- Index `helpdesk_messages_by_ticket`: `btree (tenant_id, ticket_id, created_at)`
+
+Row-level security policies:
+
+- `helpdesk_messages_insert` (restrictive, INSERT, to acube_app); with check `((author_user_id = app.current_user_id()) AND (EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id)))))`
+- `helpdesk_messages_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_messages.tenant_id) AND (t.id = helpdesk_messages.ticket_id))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `helpdesk_messages_guard`: `BEFORE INSERT ON public.helpdesk_messages FOR EACH ROW EXECUTE FUNCTION app.helpdesk_message_guard()`
+- `helpdesk_messages_no_delete`: `BEFORE DELETE ON public.helpdesk_messages FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_messages_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_messages FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `helpdesk_ticket_events`
+
+What happened to a ticket, by whom and when: raised, taken, taken over and status changes (IMP-117); written by the database only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column             | Type                       | Null | Default    |
+| ------------------ | -------------------------- | ---- | ---------- |
+| `id`               | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`        | `uuid`                     | no   |            |
+| `ticket_id`        | `uuid`                     | no   |            |
+| `actor_user_id`    | `uuid`                     | yes  |            |
+| `kind`             | `text`                     | no   |            |
+| `from_status`      | `text`                     | yes  |            |
+| `to_status`        | `text`                     | yes  |            |
+| `assignee_user_id` | `uuid`                     | yes  |            |
+| `created_at`       | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `helpdesk_ticket_events_pkey`: `PRIMARY KEY (id)`
+- Unique `helpdesk_ticket_events_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `helpdesk_ticket_events_tenant_id_actor_user_id_fkey`: `FOREIGN KEY (tenant_id, actor_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `helpdesk_ticket_events_tenant_id_assignee_user_id_fkey`: `FOREIGN KEY (tenant_id, assignee_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `helpdesk_ticket_events_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `helpdesk_ticket_events_tenant_id_ticket_id_fkey`: `FOREIGN KEY (tenant_id, ticket_id) REFERENCES helpdesk_tickets(tenant_id, id)`
+- Check `helpdesk_ticket_events_check`: `CHECK (((kind = ANY (ARRAY['assigned'::text, 'taken_over'::text])) = (assignee_user_id IS NOT NULL)))`
+- Check `helpdesk_ticket_events_check1`: `CHECK (((kind <> 'status'::text) OR ((from_status IS NOT NULL) AND (to_status IS NOT NULL))))`
+- Check `helpdesk_ticket_events_from_status_check`: `CHECK ((from_status = ANY (ARRAY['open'::text, 'in_progress'::text, 'waiting'::text, 'resolved'::text, 'closed'::text])))`
+- Check `helpdesk_ticket_events_kind_check`: `CHECK ((kind = ANY (ARRAY['raised'::text, 'assigned'::text, 'taken_over'::text, 'status'::text])))`
+- Check `helpdesk_ticket_events_to_status_check`: `CHECK ((to_status = ANY (ARRAY['open'::text, 'in_progress'::text, 'waiting'::text, 'resolved'::text, 'closed'::text])))`
+- Index `helpdesk_ticket_events_by_ticket`: `btree (tenant_id, ticket_id, created_at)`
+
+Row-level security policies:
+
+- `helpdesk_ticket_events_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM helpdesk_tickets t WHERE ((t.tenant_id = helpdesk_ticket_events.tenant_id) AND (t.id = helpdesk_ticket_events.ticket_id))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `helpdesk_ticket_events_no_delete`: `BEFORE DELETE ON public.helpdesk_ticket_events FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_ticket_events_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_ticket_events FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `helpdesk_ticket_sequences`
+
+The next help desk ticket number of each company and year (IMP-117); written by the database only.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type      | Null | Default |
+| ------------ | --------- | ---- | ------- |
+| `tenant_id`  | `uuid`    | no   |         |
+| `year`       | `integer` | no   |         |
+| `next_value` | `integer` | no   |         |
+
+Constraints and indexes:
+
+- Primary key `helpdesk_ticket_sequences_pkey`: `PRIMARY KEY (tenant_id, year)`
+- Foreign key `helpdesk_ticket_sequences_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `helpdesk_ticket_sequences_next_value_check`: `CHECK ((next_value >= 1))`
+- Check `helpdesk_ticket_sequences_year_check`: `CHECK (((year >= 2000) AND (year <= 9999)))`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+### `helpdesk_settings`
+
+A company's help desk settings: SLA targets per priority (calendar hours), the reopen window and the due-soon threshold (IMP-117; BR-HELP-001 provisional defaults when absent).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (due_soon_percent, high_hours, low_hours, normal_hours, reopen_days, tenant_id, urgent_hours), UPDATE (due_soon_percent, high_hours, low_hours, normal_hours, reopen_days, urgent_hours); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column             | Type                       | Null | Default |
+| ------------------ | -------------------------- | ---- | ------- |
+| `tenant_id`        | `uuid`                     | no   |         |
+| `urgent_hours`     | `integer`                  | no   |         |
+| `high_hours`       | `integer`                  | no   |         |
+| `normal_hours`     | `integer`                  | no   |         |
+| `low_hours`        | `integer`                  | no   |         |
+| `reopen_days`      | `integer`                  | no   |         |
+| `due_soon_percent` | `integer`                  | no   |         |
+| `updated_by`       | `uuid`                     | no   |         |
+| `version`          | `integer`                  | no   | `1`     |
+| `updated_at`       | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `helpdesk_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `helpdesk_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `helpdesk_settings_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `helpdesk_settings_due_soon_percent_check`: `CHECK (((due_soon_percent >= 1) AND (due_soon_percent <= 100)))`
+- Check `helpdesk_settings_high_hours_check`: `CHECK (((high_hours >= 1) AND (high_hours <= 720)))`
+- Check `helpdesk_settings_low_hours_check`: `CHECK (((low_hours >= 1) AND (low_hours <= 720)))`
+- Check `helpdesk_settings_normal_hours_check`: `CHECK (((normal_hours >= 1) AND (normal_hours <= 720)))`
+- Check `helpdesk_settings_reopen_days_check`: `CHECK (((reopen_days >= 1) AND (reopen_days <= 90)))`
+- Check `helpdesk_settings_urgent_hours_check`: `CHECK (((urgent_hours >= 1) AND (urgent_hours <= 720)))`
+- Check `helpdesk_settings_version_check`: `CHECK ((version >= 1))`
+
+Row-level security policies:
+
+- `helpdesk_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `helpdesk_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `helpdesk_settings_guard`: `BEFORE INSERT OR UPDATE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.helpdesk_settings_guard()`
+- `helpdesk_settings_no_delete`: `BEFORE DELETE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `helpdesk_settings_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Notifications and audit
 
 ### `notifications`
@@ -4492,6 +4726,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bound_user_covers_employee(p_code text, p_employee uuid)`                                                                                                                                                                                                                                       | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_joiner(p_code text, p_employee uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_project(p_code text, p_manager uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `bound_user_handles_ticket(p_category text, p_branch uuid)`                                                                                                                                                                                                                                      | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_in_audience(p_kind text, p_branch uuid, p_department uuid)`                                                                                                                                                                                                                          | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_is_employee(p_employee uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_manages_employee(p_employee uuid)`                                                                                                                                                                                                                                                   | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
@@ -4571,6 +4806,14 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `guard_timesheet_week()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `has_eligible_containment_approver(p_tenant uuid, p_target uuid, p_requester uuid)`                                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `has_pending_clearance(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `helpdesk_message_guard()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `helpdesk_policy(p_tenant uuid)`                                                                                                                                                                                                                                                                 | `TABLE(urgent_hours integer, high_hours integer, normal_hours integer, low_hours integer, reopen_days integer, due_soon_percent integer, version integer)`                                                                          | invoker  | acube_app, acube_owner      |             |
+| `helpdesk_settings_guard()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `helpdesk_ticket_check()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `helpdesk_ticket_guard()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `helpdesk_ticket_log()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `helpdesk_ticket_number()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `helpdesk_ticket_state(p_tenant uuid, p_status text, p_resolved_at timestamp with time zone)`                                                                                                                                                                                                    | `text`                                                                                                                                                                                                                              | invoker  | acube_app, acube_owner      |             |
 | `install_assertion_key(p_kid text, p_secret bytea)`                                                                                                                                                                                                                                              | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `install_mailer_key(p_kid text, p_armored text)`                                                                                                                                                                                                                                                 | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `invalidate_change_request(p_tenant uuid, p_request uuid, p_role uuid, p_actor uuid, p_cause text)`                                                                                                                                                                                              | `app.action_outcome`                                                                                                                                                                                                                | definer  | acube_owner                 |             |

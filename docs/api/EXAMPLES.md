@@ -73,5 +73,8 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000e101` | Tenant A's announcement "2027 holiday calendar is out" (IMP-115) | to everyone, pinned, published |
 | `00000000-0000-7000-8000-00000000f101` | Tenant A's new joiner Rahul Menon, ATS-000113 (IMP-121) | employee in status onboarding, Engineer at Head office A |
 | `00000000-0000-7000-8000-00000000f201` | Rahul Menon's onboarding (IMP-121) | documents stage, joining in 6 days, 5 of 13 items done |
+| `00000000-0000-7000-8000-00000000c101` | Asha A's help desk ticket HD-2026-0001 (IMP-117) | IT, high, "VPN disconnects every 20 minutes", in progress |
+| `00000000-0000-7000-8000-00000000c201` | A handler's question on that ticket | "Which VPN client version do you have?" |
+| `00000000-0000-7000-8000-00000000c301` | Tenant A's IT handler Suresh Babu (IMP-117) | a user with helpdesk.it.handle, no employee ID shown |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

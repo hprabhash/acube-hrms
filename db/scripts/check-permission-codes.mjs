@@ -48,6 +48,9 @@ const designSensitive = new Set([
   // Onboarding (IMP-121, BR-ONB-001 provisional): onboarding.manage creates employee records and
   // reads the offered CTC, so granting HR it needs a second admin's approval, as salary codes do.
   "onboarding.manage",
+  // Help desk (IMP-117): HR and Payroll tickets are confidential (salary, tax, personal matters),
+  // so their queues' codes are sensitive; IT and Facilities are not.
+  "helpdesk.hr.handle", "helpdesk.payroll.handle",
 ]);
 
 const failures = [];
