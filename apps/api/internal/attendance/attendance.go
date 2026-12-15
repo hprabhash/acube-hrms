@@ -602,6 +602,9 @@ func (h *Handlers) RequestAttendanceCorrection(ctx context.Context, req api.Requ
 			VALUES ($1, $2, $3, $4, $5::time, $6::time, $7, $8)`, id, b.TenantID, me, d, in.CheckIn, in.CheckOut, reason, apr); err != nil {
 			return err
 		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "attendance.correction_requested", Users: []string{approver.String()}, Email: true}); err != nil {
+			return err
+		}
 		if c, err = readCorrection(ctx, tx, id); err != nil {
 			return err
 		}

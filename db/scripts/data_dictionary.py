@@ -34,7 +34,7 @@ GROUPS = [
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
     ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings settlements settlement_lines"),
-    ("Notifications and audit", "notifications notification_deliveries audit_events"),
+    ("Notifications and audit", "notifications notification_deliveries notification_preferences notification_settings notification_templates audit_events"),
 ]
 
 # Data classes of NON_FUNCTIONAL_REQUIREMENTS.md. Sensitive: credentials, secrets,
@@ -48,7 +48,7 @@ _SENSITIVE = (
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events notifications "
-    "notification_deliveries platform_sessions platform_audit_events trusted_devices password_reset_tokens "
+    "notification_deliveries notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections timesheet_weeks timesheet_entries leave_requests leave_adjustments "
@@ -59,7 +59,7 @@ _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows claim_types "
-    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings"
+    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

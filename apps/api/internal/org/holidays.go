@@ -3,6 +3,7 @@ package org
 import (
 	"context"
 	"errors"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -202,7 +203,24 @@ func (h *Handlers) PublishHolidayCalendar(ctx context.Context, req api.PublishHo
 		if err := audit(ctx, tx, b, "holiday_calendar.published", "holiday_calendar", req.CalendarId.String()); err != nil {
 			return err
 		}
-		var err error
+		// The calendar's branch (or everyone, for a company-wide calendar) is told (IMP-135).
+		var branch *string
+		var year int
+		if err := tx.QueryRow(ctx, `SELECT branch_id::text, year FROM holiday_calendars WHERE id = $1`, req.CalendarId).Scan(&branch, &year); err != nil {
+			return err
+		}
+		kind := module.AudienceEmployees
+		if branch != nil {
+			kind = module.AudienceBranch
+		}
+		people, err := module.Audience(ctx, tx, kind, branch)
+		if err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "holiday_calendar.published", Users: module.Without(people, b.UserID),
+			Params: map[string]string{"year": strconv.Itoa(year)}, Email: true}); err != nil {
+			return err
+		}
 		c, err = one(ctx, tx, req.CalendarId)
 		return err
 	})

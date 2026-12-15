@@ -464,10 +464,24 @@ func (h *Handlers) SetTaxDeclarationWindow(ctx context.Context, req api.SetTaxDe
 		if opens.Before(time.Date(year, 4, 1, 0, 0, 0, 0, time.UTC)) || proofs.After(time.Date(year+1, 3, 31, 0, 0, 0, 0, time.UTC)) {
 			return module.Invalid("/proofsDue", "tax_year", "Choose days within the tax year, 1 April to 31 March.")
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO tax_declaration_windows (tenant_id, tax_year, opens_on, closes_on, proofs_due) VALUES ($1, $2, $3, $4, $5)
-			ON CONFLICT (tenant_id, tax_year) DO UPDATE SET opens_on = EXCLUDED.opens_on, closes_on = EXCLUDED.closes_on, proofs_due = EXCLUDED.proofs_due`,
-			b.TenantID, year, opens, closes, proofs); err != nil {
+		var first bool
+		if err := tx.QueryRow(ctx, `INSERT INTO tax_declaration_windows (tenant_id, tax_year, opens_on, closes_on, proofs_due) VALUES ($1, $2, $3, $4, $5)
+			ON CONFLICT (tenant_id, tax_year) DO UPDATE SET opens_on = EXCLUDED.opens_on, closes_on = EXCLUDED.closes_on, proofs_due = EXCLUDED.proofs_due
+			RETURNING xmax = 0`,
+			b.TenantID, year, opens, closes, proofs).Scan(&first); err != nil {
 			return err
+		}
+		// The first time a year's window is set, everyone working today is told (IMP-135); a
+		// later change of dates is not announced again.
+		if first {
+			everyone, err := module.Audience(ctx, tx, module.AudienceEmployees, nil)
+			if err != nil {
+				return err
+			}
+			if err := module.Notify(ctx, tx, module.Notice{Type: "tax.declarations_open", Users: module.Without(everyone, b.UserID),
+				Params: map[string]string{"year": strconv.Itoa(year)}, Email: true}); err != nil {
+				return err
+			}
 		}
 		return audit(ctx, tx, b, "tax_declaration_window.set", "tax_declaration_window", "")
 	})

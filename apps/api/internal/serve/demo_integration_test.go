@@ -79,6 +79,16 @@ func TestServeForBrowserTests(t *testing.T) {
 func TestSeedDemo(t *testing.T) {
 	e := apitest.New(t)
 	apitest.SeedDemo(e)
+	// IMP-135: every demo employee with a sign-in (before the browser seed adds its own) has
+	// notifications in each of the five categories, some unread; the bell counts them.
+	if n := e.Count(`SELECT count(*) FROM users u WHERE u.tenant_id = $1 AND u.status = 'active'
+		AND EXISTS (SELECT 1 FROM employees m WHERE m.tenant_id = u.tenant_id AND m.user_id = u.id)
+		AND (SELECT count(DISTINCT n.category) FROM notifications n WHERE n.recipient_user_id = u.id) < 5`, apitest.TenantA); n != 0 {
+		t.Fatalf("%d demo employees without the notification spread", n)
+	}
+	if u := apitest.JSON[struct{ Unread int }](t, e.Do(http.MethodGet, "/api/v1/me/notifications/unread-count", e.SignIn("asha@tenant-a.example"), nil), 200).Unread; u < 3 {
+		t.Fatalf("Asha's bell: %d unread", u)
+	}
 	apitest.SeedBrowser(e)
 	s := e.SignIn("asha@tenant-a.example")
 	got := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/me/holidays?year=2026", s, nil), 200, "my holidays")

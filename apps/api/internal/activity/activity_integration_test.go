@@ -172,7 +172,7 @@ func TestNotificationPreferences(t *testing.T) {
 		t.Fatalf("problem: %s", body)
 	}
 	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/me/notification-preferences", s,
-		map[string]any{"data": []map[string]any{{"notificationType": "leave.approved", "channel": "in_app", "enabled": true}}}), 422, "unknown type")
+		map[string]any{"data": []map[string]any{{"notificationType": "nothing.here", "channel": "in_app", "enabled": true}}}), 422, "unknown type")
 }
 
 func contains(s, sub string) bool {

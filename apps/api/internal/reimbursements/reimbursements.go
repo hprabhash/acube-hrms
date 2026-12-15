@@ -609,6 +609,17 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 			id, b.TenantID, me, t.Id, day, value.String(), purpose, in.ProjectId, in.BillKept, request); err != nil {
 			return err
 		}
+		if request != nil {
+			var approver string
+			if err := tx.QueryRow(ctx, `SELECT approver_user_id::text FROM approval_steps WHERE approval_request_id = $1`, *request).Scan(&approver); err != nil {
+				return err
+			}
+			if err := module.Notify(ctx, tx, module.Notice{Type: "claim.approval_requested", Users: []string{approver}, Email: true}); err != nil {
+				return err
+			}
+		} else if err := NotifyPayroll(ctx, tx, b.UserID); err != nil {
+			return err
+		}
 		r, err := readClaim(ctx, tx, id)
 		if err != nil {
 			return err
@@ -786,6 +797,16 @@ func (h *Handlers) ListPayrollReimbursements(ctx context.Context, req api.ListPa
 	return api.ListPayrollReimbursements200JSONResponse{Body: out}, nil
 }
 
+// NotifyPayroll tells payroll (all-branch payroll.salary.manage holders, never the claimant) that
+// a claim waits for verification (IMP-135).
+func NotifyPayroll(ctx context.Context, tx db.Tx, claimant string) error {
+	payroll, err := module.Holders(ctx, tx, codeSalaryManage, nil)
+	if err != nil {
+		return err
+	}
+	return module.Notify(ctx, tx, module.Notice{Type: "claim.submitted", Users: module.Without(payroll, claimant), Email: true})
+}
+
 // decide is payroll's verification or rejection of an approved claim, never the caller's own.
 func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, action string, reason *string) (api.PayrollClaim, error) {
 	var out api.PayrollClaim
@@ -813,6 +834,13 @@ func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, status, ac
 			return module.Conflict("not_pending", "Only a claim waiting for payroll can be verified or rejected.")
 		}
 		if _, err := tx.Exec(ctx, `UPDATE reimbursement_claims SET status = $2, reject_reason = $3 WHERE id = $1`, id, status, reason); err != nil {
+			return err
+		}
+		kind := "claim.approved"
+		if status == "rejected" {
+			kind = "claim.rejected"
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: kind, Employees: []string{employee.String()}, Email: true}); err != nil {
 			return err
 		}
 		r, err := readClaim(ctx, tx, id)

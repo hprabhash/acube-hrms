@@ -187,6 +187,26 @@ func (e *Env) Count(sql string, args ...any) int {
 	return n
 }
 
+// Notified lists the lower-cased emails of the recipients of every notification of type typ, one
+// per notification, sorted (IMP-135 recipient tests).
+func (e *Env) Notified(typ string) string {
+	e.T.Helper()
+	var s string
+	if err := e.D.Owner(e.T).QueryRow(context.Background(), `SELECT coalesce(string_agg(lower(u.email), ',' ORDER BY lower(u.email)), '')
+		FROM notifications n JOIN users u ON u.tenant_id = n.tenant_id AND u.id = n.recipient_user_id WHERE n.notification_type = $1`, typ).Scan(&s); err != nil {
+		e.T.Fatal(err)
+	}
+	return s
+}
+
+// WantNotified fails unless the recipients of typ are exactly want (Notified's form).
+func (e *Env) WantNotified(typ, want string) {
+	e.T.Helper()
+	if got := e.Notified(typ); got != want {
+		e.T.Fatalf("%s notified %q, want %q", typ, got, want)
+	}
+}
+
 // SetPassword gives a user a password.
 func (e *Env) SetPassword(userID, pw string) {
 	e.T.Helper()

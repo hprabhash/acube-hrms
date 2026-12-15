@@ -230,6 +230,10 @@ func TestCorrections(t *testing.T) {
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('attendance.correction_requested', 'attendance.correction_cancelled')`) != 3 {
 		t.Fatal("audited")
 	}
+	// IMP-135: the approver hears of each correction asked for; Asha of the decision.
+	e.WantNotified("attendance.correction_requested", "manager@tenant-a.example,manager@tenant-a.example")
+	e.WantNotified("attendance.correction_approved", "asha@tenant-a.example")
+	e.WantNotified("attendance.correction_rejected", "")
 }
 
 // Rejected corrections carry the reason, and leave the day as it was.
@@ -244,6 +248,10 @@ func TestRejectCorrection(t *testing.T) {
 	got := apitest.JSON[correction](t, e.Do(http.MethodGet, "/api/v1/attendance/corrections/"+c.ID, a, nil), 200)
 	if got.Status != "rejected" || got.DecisionComment == nil || *got.DecisionComment != "You were on leave" {
 		t.Fatalf("rejected: %+v", got)
+	}
+	e.WantNotified("attendance.correction_rejected", "asha@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE title ILIKE '%on leave%'`) != 0 {
+		t.Fatal("the decision's reason stays out of the title")
 	}
 	// With nobody to approve, no correction can be filed.
 	e.Exec(`DELETE FROM role_permissions WHERE permission_code = 'approvals.decide'`)

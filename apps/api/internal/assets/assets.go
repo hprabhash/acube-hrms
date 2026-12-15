@@ -440,6 +440,9 @@ func (h *Handlers) AssignAsset(ctx context.Context, req api.AssignAssetRequestOb
 		if _, err := tx.Exec(ctx, `UPDATE assets SET status = 'assigned' WHERE id = $1`, req.AssetId); err != nil {
 			return err
 		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "asset.assigned", Employees: []string{in.EmployeeId.String()}, Email: true}); err != nil {
+			return err
+		}
 		if out, err = readDetail(ctx, tx, req.AssetId); err != nil {
 			return err
 		}
@@ -488,6 +491,13 @@ func (h *Handlers) ReturnAsset(ctx context.Context, req api.ReturnAssetRequestOb
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE assets SET status = $2 WHERE id = $1`, req.AssetId, string(in.NextStatus)); err != nil {
+			return err
+		}
+		var holder string
+		if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM asset_custody WHERE id = $1`, id).Scan(&holder); err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "asset.returned", Employees: []string{holder}, Email: true}); err != nil {
 			return err
 		}
 		if out, err = readDetail(ctx, tx, req.AssetId); err != nil {
@@ -836,6 +846,13 @@ func (h *Handlers) AdvanceAssetRequest(ctx context.Context, req api.AdvanceAsset
 		}
 		// Without a new note the requester keeps the last one IT gave (CL-S13-1 #1).
 		if _, err := tx.Exec(ctx, `UPDATE asset_requests SET status = $2, resolution_note = COALESCE($3, resolution_note) WHERE id = $1`, req.RequestId, to, note); err != nil {
+			return err
+		}
+		var requester string
+		if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM asset_requests WHERE id = $1`, req.RequestId).Scan(&requester); err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "asset.request_updated", Employees: []string{requester}, Email: true}); err != nil {
 			return err
 		}
 		if out, err = readRequest(ctx, tx, req.RequestId); err != nil {

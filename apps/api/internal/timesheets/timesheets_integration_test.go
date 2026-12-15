@@ -211,6 +211,13 @@ func TestSubmitAndDecide(t *testing.T) {
 		t.Fatalf("approved: %+v", w)
 	}
 	problem(t, e.Do(http.MethodPut, "/api/v1/me/timesheet-entries/"+x.ID, a, body("2026-11-30", pos, 8, 7)), 409, "week_locked")
+	// IMP-135: the approver hears of each submission; Asha of each decision, by week.
+	e.WantNotified("timesheet.submitted", "manager@tenant-a.example,manager@tenant-a.example")
+	e.WantNotified("timesheet.rejected", "asha@tenant-a.example")
+	e.WantNotified("timesheet.approved", "asha@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE title = 'Your timesheet for the week of 30 Nov 2026 was approved'`) != 1 {
+		t.Fatal("the week in the title")
+	}
 	if l := apitest.JSON[struct{ Data []summary }](t, e.Do(http.MethodGet, "/api/v1/me/timesheets", a, nil), 200); len(l.Data) != 1 || l.Data[0].Status != "approved" || l.Data[0].ActualHours != 6 {
 		t.Fatalf("recent weeks: %+v", l.Data)
 	}

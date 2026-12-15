@@ -147,6 +147,17 @@ func (h *Handlers) ResignMyExit(ctx context.Context, req api.ResignMyExitRequest
 			id, b.TenantID, me, reason, note, now, want, notice, now.AddDate(0, 0, notice), in.RecoveryConsent, in.BuyoutRequested, request); err != nil {
 			return err
 		}
+		// The manager who decides it and HR for the branch are told (IMP-135).
+		hr, err := branchHolders(ctx, tx, me.String(), codeManage)
+		if err != nil {
+			return err
+		}
+		if approver != nil {
+			hr = append(hr, approver.String())
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "exit.resignation_submitted", Users: module.Without(hr, b.UserID), Email: true}); err != nil {
+			return err
+		}
 		r, err := readExit(ctx, tx, id)
 		if err != nil {
 			return err
@@ -204,6 +215,16 @@ func (h *Handlers) WithdrawMyExit(ctx context.Context, _ api.WithdrawMyExitReque
 		return p, err
 	}
 	return api.WithdrawMyExit200JSONResponse{Body: out}, nil
+}
+
+// branchHolders are the users holding code for use in the employee's branch today (IMP-135).
+func branchHolders(ctx context.Context, tx db.Tx, employee, code string) ([]string, error) {
+	var branch *string
+	if err := tx.QueryRow(ctx, `SELECT (SELECT p.branch_id::text FROM employee_positions p WHERE p.employee_id = $1
+		AND p.effective_from <= `+companyToday+` AND (p.effective_to IS NULL OR p.effective_to > `+companyToday+`) LIMIT 1)`, employee).Scan(&branch); err != nil {
+		return nil, err
+	}
+	return module.Holders(ctx, tx, code, branch)
 }
 
 // ---- HR ----
@@ -268,6 +289,9 @@ func (h *Handlers) StartExit(ctx context.Context, req api.StartExitRequestObject
 			return err
 		}
 		if err := openClearance(ctx, tx, b, id); err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "exit.started", Employees: []string{in.EmployeeId.String()}, Email: true}); err != nil {
 			return err
 		}
 		r, err := readExit(ctx, tx, id)
@@ -344,6 +368,15 @@ func (h *Handlers) ConfirmExit(ctx context.Context, req api.ConfirmExitRequestOb
 		}
 		if err := openClearance(ctx, tx, b, req.ExitId); err != nil {
 			return err
+		}
+		if status == "submitted" || status == "accepted" {
+			var leaver string
+			if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM exit_cases WHERE id = $1`, req.ExitId).Scan(&leaver); err != nil {
+				return err
+			}
+			if err := module.Notify(ctx, tx, module.Notice{Type: "exit.confirmed", Employees: []string{leaver}, Email: true}); err != nil {
+				return err
+			}
 		}
 		r, err := readExit(ctx, tx, req.ExitId)
 		if err != nil {

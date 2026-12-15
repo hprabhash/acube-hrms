@@ -1599,3 +1599,24 @@ Test-first: `file-parts.test.tsx`, `tax-proofs-logic.test.ts`, `my-tax-proofs.te
 ### Settlement and tax proof real-API journeys (2026-12-15)
 
 After `b4768e5` (Sana S seeded) and `00b4440` (IMP-138): `pnpm build`, then `npx playwright test -c playwright.real-api.config.ts e2e/real-api/payroll.spec.ts e2e/real-api/settlements.spec.ts e2e/real-api/tax-proofs.spec.ts --workers=1`: 6 passed (desktop-light, mobile-dark). The settlement journey depends on the payroll journey running first (KL-113).
+## IMP-135: notifications and email delivery, API and database (2026-12-15)
+
+Test-first: with `db/tests/84_notifications.sql` written first, `ACUBE_MIGRATE_TO=59 bash db/scripts/test.sh` failed only on that test (`app.notification_types` missing). Each module's integration test gained its recipients assertions (`apitest.Env.WantNotified`) before the run that checked them; the first runs found real faults, fixed in the code: the exit resignation's branch lookup called `app.company_today` without the privilege (403), a closed unassigned ticket reached nobody (now its queue's team), the employees audience required a position (payroll's test people have none), and the payslip and announcement expectations were corrected to the actual audiences (the payroll person is paid too; an announcement to all reaches every active user, as its feed).
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED (migrations to 60, down and up); catalogue fingerprint `364 12a9a0d286e03ceb1df60ec9a3848ea9` |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 60) |
+| Recipients per event | `go test -tags integration` in leave, timesheets, attendance, reimbursements, payroll (unlock, loans, declarations), assets, exits, org, helpdesk, announcements, onboarding | pass: each wired event reaches exactly the expected people (never the actor, another company, another help desk queue or a user without an account), titles carry no amount, reason or subject |
+| Notifications | `go test -tags integration ./internal/activity/` | pass: `TestNotificationDelivery` (preference suppresses a normal email, a mandatory exit email is queued anyway, the real mailer delivers it through the console sink, the delivery reads accepted, the reason never leaves; category filter, 422 `/category`, read-all by category and in full), `TestNotificationTitleScanner` (every catalogue title), `TestNotificationSettings` (permission, defaults, placeholder, line-break, unknown-type and unknown-category pointers, mandatory refusal, save, audit, tenant B unaffected) |
+| Demo | `go test -tags integration ./internal/serve/` | pass: every demo employee with a sign-in has notifications in all five categories; Asha's bell has unread ones |
+| Go | `gofmt -l .`, `go vet ./...`, `go vet -tags integration ./...` | clean |
+| Go | `go test -tags integration -p 1 -count=1 ./...` | 54 packages ok, none failing (archtest included), before the Codex fix; after it (a change inside `app.notify` only) the template was rebuilt and activity, exits, serve and archtest rerun: ok |
+| Contract | `bash openapi/scripts/bundle.sh`, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | ALL CONTRACT CHECKS PASSED (300 operations); no breaking change (the preferences body's `minProperties` was dropped when the check flagged it) |
+| Dictionary | `generate-data-dictionary.sh` then `--check` | current (three tables classified) |
+| Python | `python -m unittest discover -s db/scripts -p "test_*.py"` | 9 passed |
+| Catalogues | `check-audit-actions.mjs`, `check-permission-codes.mjs`, `check-queries.mjs` | pass |
+| Web types | `npx tsc --noEmit -p .` (apps/web, read-only) | clean |
+| Codex | `codex exec -s read-only` | three Mediums: the mandatory email depending on the caller, fixed RED first; links and unknown categories not reproduced (see IMPLEMENTATION_DECISIONS) |
+
+Not run: Playwright (no screens in this unit; the screens are IMP-136).

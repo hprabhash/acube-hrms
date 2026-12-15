@@ -209,6 +209,13 @@ func TestApplyApproveCancel(t *testing.T) {
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action = 'leave.requested'`) != 3 || e.Count(`SELECT count(*) FROM audit_events WHERE action = 'approval.step_decided'`) != 2 {
 		t.Fatal("audited")
 	}
+	// IMP-135: the approver hears of each request; Asha of each decision; nobody else.
+	e.WantNotified("leave.requested", "manager@tenant-a.example,manager@tenant-a.example,manager@tenant-a.example")
+	e.WantNotified("leave.approved", "asha@tenant-a.example")
+	e.WantNotified("leave.rejected", "asha@tenant-a.example")
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type LIKE 'leave.%' AND (title ~ '[0-9]' OR title ILIKE '%family%')`); n != 0 {
+		t.Fatalf("%d leave titles carry dates or the reason", n)
+	}
 	// Someone else cannot read Asha's request.
 	e.User(apitest.TenantA, "other@tenant-a.example", "Other")
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/leave/requests/"+r.ID, e.SignIn("other@tenant-a.example"), nil), 404, "stranger")

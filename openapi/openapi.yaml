@@ -1132,7 +1132,7 @@ paths:
       tags:
         - Notifications
       summary: My notifications
-      description: In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001).
+      description: In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001), optionally one category's or the unread ones only.
       x-acube-authorization:
         permission: self
         scopes:
@@ -1147,6 +1147,10 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/NotificationCategory"
         - $ref: "#/components/parameters/Cursor"
         - $ref: "#/components/parameters/Limit"
       responses:
@@ -1163,7 +1167,8 @@ paths:
                 data:
                   - id: 00000000-0000-7000-8000-0000000000c4
                     type: holiday_calendar.published
-                    title: 2026 holiday calendar published
+                    category: system
+                    title: The 2026 holiday calendar is published
                     body: null
                     linkPath: /holidays
                     createdAt: "2026-12-06T05:00:00Z"
@@ -1213,6 +1218,47 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /me/notifications/read-all:
+    post:
+      operationId: markAllMyNotificationsRead
+      tags:
+        - Notifications
+      summary: Mark all my notifications read
+      description: "Marks every unread notification of the caller read, or one category's with category. Idempotent: nothing unread marks nothing."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own records; another user's IDs return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: category
+          in: query
+          schema:
+            $ref: "#/components/schemas/NotificationCategory"
+      responses:
+        "200":
+          description: How many were marked.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadAllResult"
+              example:
+                marked: 3
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /me/notifications/{notificationId}/read:
     parameters:
       - name: notificationId
@@ -1255,7 +1301,7 @@ paths:
       tags:
         - Notifications
       summary: My notification preferences
-      description: Per notification type and channel (NOTIF-003). The list of notification types comes from the server; it is not fixed in the contract because the event list (NOTIF-005) is still proposed.
+      description: Per notification type in the app (always on) and per category by email (NOTIF-003). The list of notification types comes from the server; it is not fixed in the contract because the event list (NOTIF-005) is still proposed.
       x-acube-authorization:
         permission: self
         scopes:
@@ -1277,9 +1323,12 @@ paths:
               example:
                 data:
                   - notificationType: holiday_calendar.published
-                    channel: email
+                    channel: in_app
                     enabled: true
-                    mandatory: false
+                    mandatory: true
+                email:
+                  - category: system
+                    enabled: true
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -1291,7 +1340,7 @@ paths:
       tags:
         - Notifications
       summary: Update my notification preferences
-      description: Changes the listed preferences. Turning off a mandatory notification returns 422.
+      description: "Changes the listed email choices per category. In-app notifications cannot be turned off: turning one off returns 422 mandatory_notification."
       security:
         - session: []
           csrfToken: []
@@ -1310,9 +1359,8 @@ paths:
             schema:
               $ref: "#/components/schemas/PreferenceUpdate"
             example:
-              data:
-                - notificationType: holiday_calendar.published
-                  channel: email
+              email:
+                - category: payroll
                   enabled: false
       responses:
         "200":
@@ -1327,9 +1375,12 @@ paths:
               example:
                 data:
                   - notificationType: holiday_calendar.published
-                    channel: email
+                    channel: in_app
+                    enabled: true
+                    mandatory: true
+                email:
+                  - category: payroll
                     enabled: false
-                    mandatory: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "422":
@@ -1452,6 +1503,153 @@ paths:
           $ref: "#/components/responses/UnprocessableContent"
         "428":
           $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /notification-settings:
+    get:
+      operationId: getNotificationSettings
+      tags:
+        - Notifications
+      summary: Notification email settings
+      description: "The company's email switch per category and its email templates (an editable subject and intro over a fixed body; placeholders {first_name}, {company} and {link} only), with the catalogue defaults, and how email goes out (IMP-135). Precedence: the company switch, then the template switch, then the person's choice; mandatory emails ignore all three."
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: The caller's organization only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+              example:
+                categories:
+                  - category: approvals
+                    enabled: true
+                  - category: payroll
+                    enabled: true
+                  - category: system
+                    enabled: true
+                  - category: announcements
+                    enabled: true
+                  - category: helpdesk
+                    enabled: true
+                templates:
+                  - notificationType: payroll.payslip_ready
+                    category: payroll
+                    group: Payroll
+                    name: Payslip ready
+                    trigger: When a payroll run is marked paid
+                    subject: Your payslip is ready, {first_name}
+                    intro: Hi {first_name}, your new payslip from {company} is ready.
+                    defaultSubject: Your payslip is ready
+                    defaultIntro: Hi {first_name}, your new payslip is ready.
+                    enabled: true
+                    mandatory: false
+                    edited: true
+                placeholders:
+                  - "{first_name}"
+                  - "{company}"
+                  - "{link}"
+                outgoingEmail:
+                  delivery: console
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateNotificationSettings
+      tags:
+        - Notifications
+      summary: Save notification email settings
+      description: Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: notification.settings_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NotificationSettingsUpdate"
+            example:
+              categories:
+                - category: approvals
+                  enabled: false
+              templates:
+                - notificationType: payroll.payslip_ready
+                  subject: Your payslip is ready, {first_name}
+                  intro: Hi {first_name}, your new payslip from {company} is ready.
+                  enabled: true
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationSettings"
+              example:
+                categories:
+                  - category: approvals
+                    enabled: true
+                  - category: payroll
+                    enabled: true
+                  - category: system
+                    enabled: true
+                  - category: announcements
+                    enabled: true
+                  - category: helpdesk
+                    enabled: true
+                templates:
+                  - notificationType: payroll.payslip_ready
+                    category: payroll
+                    group: Payroll
+                    name: Payslip ready
+                    trigger: When a payroll run is marked paid
+                    subject: Your payslip is ready, {first_name}
+                    intro: Hi {first_name}, your new payslip from {company} is ready.
+                    defaultSubject: Your payslip is ready
+                    defaultIntro: Hi {first_name}, your new payslip is ready.
+                    enabled: true
+                    mandatory: false
+                    edited: true
+                placeholders:
+                  - "{first_name}"
+                  - "{company}"
+                  - "{link}"
+                outgoingEmail:
+                  delivery: console
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -22322,6 +22520,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Holiday"
+    NotificationCategory:
+      type: string
+      enum:
+        - approvals
+        - payroll
+        - system
+        - announcements
+        - helpdesk
     Delivery:
       type: object
       required:
@@ -22346,6 +22552,7 @@ components:
       required:
         - id
         - type
+        - category
         - title
         - body
         - linkPath
@@ -22359,6 +22566,8 @@ components:
         type:
           type: string
           pattern: ^[a-z][a-z_]*(\.[a-z][a-z_]*)+$
+        category:
+          $ref: "#/components/schemas/NotificationCategory"
         title:
           type: string
         body:
@@ -22402,6 +22611,15 @@ components:
         unread:
           type: integer
           minimum: 0
+    ReadAllResult:
+      type: object
+      required:
+        - marked
+      properties:
+        marked:
+          type: integer
+          minimum: 0
+          description: How many notifications were marked read.
     Preference:
       type: object
       required:
@@ -22423,21 +22641,43 @@ components:
         mandatory:
           type: boolean
           description: Set by the server. A mandatory notification (for example a security alert) cannot be turned off.
+    EmailPreference:
+      type: object
+      additionalProperties: false
+      required:
+        - category
+        - enabled
+      properties:
+        category:
+          $ref: "#/components/schemas/NotificationCategory"
+        enabled:
+          type: boolean
     PreferenceList:
       type: object
       required:
         - data
+        - email
       properties:
         data:
           type: array
+          description: Every notification type in the app. In-app notifications are always on.
           items:
             $ref: "#/components/schemas/Preference"
+        email:
+          type: array
+          description: "The person's email choice per category (on unless turned off). Mandatory emails (an exit decision, and the sign-in emails: invitations and password resets) are sent whatever it says."
+          items:
+            $ref: "#/components/schemas/EmailPreference"
     PreferenceUpdate:
       type: object
       additionalProperties: false
-      required:
-        - data
       properties:
+        email:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/EmailPreference"
         data:
           type: array
           minItems: 1
@@ -22552,6 +22792,125 @@ components:
         trustedDeviceDays:
           type: integer
           minimum: 0
+    NotificationTemplate:
+      type: object
+      required:
+        - notificationType
+        - category
+        - group
+        - name
+        - trigger
+        - subject
+        - intro
+        - defaultSubject
+        - defaultIntro
+        - enabled
+        - mandatory
+        - edited
+      properties:
+        notificationType:
+          type: string
+          pattern: ^[a-z][a-z_]*(\.[a-z][a-z_]*)+$
+        category:
+          $ref: "#/components/schemas/NotificationCategory"
+        group:
+          type: string
+        name:
+          type: string
+        trigger:
+          type: string
+          description: When the email is sent.
+        subject:
+          type: string
+        intro:
+          type: string
+          description: The opening line above the fixed body (the notification's title and a sign-in link).
+        defaultSubject:
+          type: string
+        defaultIntro:
+          type: string
+        enabled:
+          type: boolean
+        mandatory:
+          type: boolean
+          description: A mandatory email is always sent and cannot be turned off.
+        edited:
+          type: boolean
+          description: Whether the company changed the subject, the intro or the switch.
+    NotificationSettings:
+      type: object
+      required:
+        - categories
+        - templates
+        - placeholders
+        - outgoingEmail
+      properties:
+        categories:
+          type: array
+          description: The company's email switch per category. Off stops that category's emails for everyone, except mandatory ones.
+          items:
+            $ref: "#/components/schemas/EmailPreference"
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationTemplate"
+        placeholders:
+          type: array
+          description: The only placeholders a subject or intro may hold.
+          items:
+            type: string
+            enum:
+              - "{first_name}"
+              - "{company}"
+              - "{link}"
+        outgoingEmail:
+          type: object
+          required:
+            - delivery
+          properties:
+            delivery:
+              type: string
+              enum:
+                - console
+                - none
+              description: console is the demo's console sink; no email provider is connected (KL-28).
+    NotificationSettingsUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        categories:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/EmailPreference"
+        templates:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - notificationType
+              - subject
+              - intro
+              - enabled
+            properties:
+              notificationType:
+                type: string
+                pattern: ^[a-z][a-z_]*(\.[a-z][a-z_]*)+$
+              subject:
+                type: string
+                minLength: 1
+                maxLength: 150
+              intro:
+                type: string
+                minLength: 1
+                maxLength: 1000
+              enabled:
+                type: boolean
     ActiveStatus:
       type: string
       enum:

@@ -463,7 +463,9 @@ me-notifications:
     operationId: listMyNotifications
     tags: [Notifications]
     summary: My notifications
-    description: In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001).
+    description: >-
+      In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001),
+      optionally one category's or the unread ones only.
     x-acube-authorization: *own
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
@@ -474,6 +476,10 @@ me-notifications:
         schema:
           type: boolean
           default: false
+      - name: category
+        in: query
+        schema:
+          $ref: "../components/notifications.yaml#/NotificationCategory"
       - *cursor
       - *limit
     responses:
@@ -489,7 +495,8 @@ me-notifications:
               data:
                 - id: 00000000-0000-7000-8000-0000000000c4
                   type: holiday_calendar.published
-                  title: 2026 holiday calendar published
+                  category: system
+                  title: The 2026 holiday calendar is published
                   body: null
                   linkPath: /holidays
                   createdAt: "2026-12-06T05:00:00Z"
@@ -521,6 +528,36 @@ me-notifications-unread-count:
             example:
               unread: 1
 
+me-notifications-read-all:
+  post:
+    operationId: markAllMyNotificationsRead
+    tags: [Notifications]
+    summary: Mark all my notifications read
+    description: >-
+      Marks every unread notification of the caller read, or one category's with category. Idempotent:
+      nothing unread marks nothing.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: category
+        in: query
+        schema:
+          $ref: "../components/notifications.yaml#/NotificationCategory"
+    responses:
+      <<: *self
+      "200":
+        description: How many were marked.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/notifications.yaml#/ReadAllResult"
+            example:
+              marked: 3
+
 me-notification-read:
   parameters:
     - name: notificationId
@@ -550,8 +587,9 @@ me-notification-preferences:
     tags: [Notifications]
     summary: My notification preferences
     description: >-
-      Per notification type and channel (NOTIF-003). The list of notification types comes from the
-      server; it is not fixed in the contract because the event list (NOTIF-005) is still proposed.
+      Per notification type in the app (always on) and per category by email (NOTIF-003). The list of
+      notification types comes from the server; it is not fixed in the contract because the event list
+      (NOTIF-005) is still proposed.
     x-acube-authorization: *own
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: internal
@@ -568,14 +606,19 @@ me-notification-preferences:
             example:
               data:
                 - notificationType: holiday_calendar.published
-                  channel: email
+                  channel: in_app
                   enabled: true
-                  mandatory: false
+                  mandatory: true
+              email:
+                - category: system
+                  enabled: true
   put:
     operationId: updateMyNotificationPreferences
     tags: [Notifications]
     summary: Update my notification preferences
-    description: Changes the listed preferences. Turning off a mandatory notification returns 422.
+    description: >-
+      Changes the listed email choices per category. In-app notifications cannot be turned off: turning
+      one off returns 422 mandatory_notification.
     security: *unsafe
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write
@@ -588,9 +631,8 @@ me-notification-preferences:
           schema:
             $ref: "../components/notifications.yaml#/PreferenceUpdate"
           example:
-            data:
-              - notificationType: holiday_calendar.published
-                channel: email
+            email:
+              - category: payroll
                 enabled: false
     responses:
       <<: *self
@@ -604,7 +646,10 @@ me-notification-preferences:
             example:
               data:
                 - notificationType: holiday_calendar.published
-                  channel: email
+                  channel: in_app
+                  enabled: true
+                  mandatory: true
+              email:
+                - category: payroll
                   enabled: false
-                  mandatory: false
       "422": *r422

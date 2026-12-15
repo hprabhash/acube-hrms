@@ -732,6 +732,9 @@ func (h *Handlers) SubmitTimesheetWeek(ctx context.Context, req api.SubmitTimesh
 			*id, apr); err != nil {
 			return err
 		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "timesheet.submitted", Users: []string{approver.String()}, Email: true}); err != nil {
+			return err
+		}
 		if out, err = readWeek(ctx, tx, *id); err != nil {
 			return err
 		}

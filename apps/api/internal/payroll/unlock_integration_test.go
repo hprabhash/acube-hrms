@@ -106,4 +106,13 @@ func TestPayrollRunUnlock(t *testing.T) {
 	problem(t, ask(pay, base, "Arrears missed"), 409, "later_run_approved")
 	apitest.Status(t, e.Do(http.MethodPost, decPath+"/disburse", pay, nil), 200, "pay December")
 	problem(t, ask(pay, decPath, "Arrears missed"), 409, "run_paid")
+
+	// IMP-135: each request reaches the approvers but not the asker; each decision the asker;
+	// paying a run tells its employees (Asha and the payroll person) their payslip is ready, by month and with no amount.
+	e.WantNotified("payroll.unlock_requested", "chk@tenant-a.example,chk@tenant-a.example,chk@tenant-a.example")
+	e.WantNotified("payroll.unlock_decided", "pay@tenant-a.example,pay@tenant-a.example,pay@tenant-a.example")
+	e.WantNotified("payroll.payslip_ready", "asha@tenant-a.example,pay@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'payroll.payslip_ready' AND title = 'Your payslip for December 2026 is ready' AND link_path = '/me/payroll'`) != 2 {
+		t.Fatal("the payslip notification names the month only")
+	}
 }

@@ -515,6 +515,11 @@ func (h *Handlers) decide(ctx context.Context, id openapi_types.UUID, act func(c
 		if err != nil {
 			return err
 		}
+		if action == "loan.approved" || action == "loan.rejected" {
+			if err := module.Notify(ctx, tx, module.Notice{Type: action, Employees: []string{x.employee.Id.String()}, Email: true}); err != nil {
+				return err
+			}
+		}
 		if x, err = readLoan(ctx, tx, id); err != nil {
 			return err
 		}

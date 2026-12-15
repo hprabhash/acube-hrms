@@ -124,6 +124,14 @@ func (h *Handlers) CreateOnboarding(ctx context.Context, req api.CreateOnboardin
 			b.TenantID, id, in.CtcOffered); err != nil {
 			return err
 		}
+		// The welcome goes to the joiner's account (IMP-135). A new joiner has none yet, so today
+		// nobody receives it and the request stays recorded; email to the personal address waits
+		// for an owner decision (KL-108).
+		if in.SendWelcomeEmail {
+			if err := module.Notify(ctx, tx, module.Notice{Type: "onboarding.welcome", Employees: []string{employee.String()}, Email: true}); err != nil {
+				return err
+			}
+		}
 		tmpl, _, err := loadTemplate(ctx, tx)
 		if err != nil {
 			return err
@@ -340,6 +348,16 @@ func (h *Handlers) RemindOnboarding(ctx context.Context, req api.RemindOnboardin
 			return module.Conflict("not_editable", "This joiner has joined or was withdrawn.")
 		}
 		if _, err := tx.Exec(ctx, `UPDATE onboardings SET reminder_count = reminder_count + 1 WHERE id = $1`, req.OnboardingId); err != nil {
+			return err
+		}
+		// A joiner who already has an account is reminded in the app and by email (IMP-135); one
+		// without an account (before joining) has no inbox, and email to a personal address is not
+		// built (KL-108).
+		var joiner string
+		if err := tx.QueryRow(ctx, `SELECT employee_id::text FROM onboardings WHERE id = $1`, req.OnboardingId).Scan(&joiner); err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "onboarding.reminder", Employees: []string{joiner}, Email: true}); err != nil {
 			return err
 		}
 		if out, err = loadOnboarding(ctx, tx, req.OnboardingId, false); err != nil {

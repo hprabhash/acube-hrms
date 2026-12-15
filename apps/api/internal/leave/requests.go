@@ -510,6 +510,9 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 			id, b.TenantID, me, in.LeaveTypeId, start, end, string(sh), string(eh), n, reason, apr); err != nil {
 			return err
 		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "leave.requested", Users: []string{approver.String()}, Email: true}); err != nil {
+			return err
+		}
 		if r, v, err = readRequest(ctx, tx, id); err != nil {
 			return err
 		}

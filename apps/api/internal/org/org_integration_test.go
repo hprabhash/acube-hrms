@@ -195,6 +195,25 @@ func TestHolidayCalendars(t *testing.T) {
 	if len(list.Data) != 2 {
 		t.Fatalf("%d calendars", len(list.Data))
 	}
+	// IMP-135: a company-wide calendar reaches the employees, not its publisher (who has no
+	// employee record here). A branch calendar reaches the people whose position is in the branch:
+	// Asha's, once she has one; one of another branch does not reach her.
+	e.WantNotified("holiday_calendar.published", "asha@tenant-a.example")
+	e.Exec(`INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	        VALUES ($1, '00000000-0000-7000-8000-0000000000a5', '2026-01-05', '00000000-0000-7000-8000-0000000000a2', '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4')`, apitest.TenantA)
+	for _, l := range list.Data {
+		if l.ID != c.ID {
+			apitest.JSON[cal](t, e.Do(http.MethodPost, "/api/v1/holiday-calendars/"+l.ID+"/publish", s, nil), 200)
+		}
+	}
+	e.WantNotified("holiday_calendar.published", "asha@tenant-a.example,asha@tenant-a.example")
+	other := apitest.JSON[struct{ ID string }](t, e.Do(http.MethodPost, "/api/v1/branches", s, map[string]any{"code": "OTH", "name": "Other"}), 201)
+	oc := apitest.JSON[cal](t, e.Do(http.MethodPost, "/api/v1/holiday-calendars", s, map[string]any{"year": 2027, "branchId": other.ID}), 201)
+	apitest.JSON[cal](t, e.Do(http.MethodPost, "/api/v1/holiday-calendars/"+oc.ID+"/publish", s, nil), 200)
+	e.WantNotified("holiday_calendar.published", "asha@tenant-a.example,asha@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE title = 'The 2027 holiday calendar is published'`) != 2 {
+		t.Fatal("the title names the year")
+	}
 }
 
 // Each record in a list carries its version, the same value as its ETag, so a screen can

@@ -584,6 +584,10 @@ func (Unserved) ListMyNotifications(context.Context, ListMyNotificationsRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) MarkAllMyNotificationsRead(context.Context, MarkAllMyNotificationsReadRequestObject) (MarkAllMyNotificationsReadResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) CountMyUnreadNotifications(context.Context, CountMyUnreadNotificationsRequestObject) (CountMyUnreadNotificationsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -729,6 +733,14 @@ func (Unserved) StartTotpEnrolment(context.Context, StartTotpEnrolmentRequestObj
 }
 
 func (Unserved) ConfirmTotpEnrolment(context.Context, ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetNotificationSettings(context.Context, GetNotificationSettingsRequestObject) (GetNotificationSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateNotificationSettings(context.Context, UpdateNotificationSettingsRequestObject) (UpdateNotificationSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

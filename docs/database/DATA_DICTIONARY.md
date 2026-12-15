@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00059
+- **Schema version:** migration 00060
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 111 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 358 functions of schema `app`.
+- **Contents:** 114 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 364 functions of schema `app`.
 
 ## Conventions
 
@@ -5047,18 +5047,19 @@ Notification intent and in-app inbox. Content must not include salary, bank or i
 - **Data class:** Personal
 - **Grants:** `acube_app` SELECT; `acube_app` UPDATE (read_at); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column              | Type                       | Null | Default    |
-| ------------------- | -------------------------- | ---- | ---------- |
-| `id`                | `uuid`                     | no   | `uuidv7()` |
-| `tenant_id`         | `uuid`                     | no   |            |
-| `recipient_user_id` | `uuid`                     | no   |            |
-| `notification_type` | `text`                     | no   |            |
-| `title`             | `text`                     | no   |            |
-| `body`              | `text`                     | yes  |            |
-| `link_path`         | `text`                     | yes  |            |
-| `dedupe_key`        | `text`                     | yes  |            |
-| `created_at`        | `timestamp with time zone` | no   | `now()`    |
-| `read_at`           | `timestamp with time zone` | yes  |            |
+| Column              | Type                       | Null | Default          | Description                                                                                             |
+| ------------------- | -------------------------- | ---- | ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `id`                | `uuid`                     | no   | `uuidv7()`       |                                                                                                         |
+| `tenant_id`         | `uuid`                     | no   |                  |                                                                                                         |
+| `recipient_user_id` | `uuid`                     | no   |                  |                                                                                                         |
+| `notification_type` | `text`                     | no   |                  |                                                                                                         |
+| `title`             | `text`                     | no   |                  |                                                                                                         |
+| `body`              | `text`                     | yes  |                  |                                                                                                         |
+| `link_path`         | `text`                     | yes  |                  |                                                                                                         |
+| `dedupe_key`        | `text`                     | yes  |                  |                                                                                                         |
+| `created_at`        | `timestamp with time zone` | no   | `now()`          |                                                                                                         |
+| `read_at`           | `timestamp with time zone` | yes  |                  |                                                                                                         |
+| `category`          | `text`                     | no   | `'system'::text` | approvals, payroll, system, announcements or helpdesk (IMP-135); the security notifications are system. |
 
 Constraints and indexes:
 
@@ -5067,10 +5068,12 @@ Constraints and indexes:
 - Foreign key `notifications_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `notifications_tenant_id_recipient_user_id_fkey`: `FOREIGN KEY (tenant_id, recipient_user_id) REFERENCES users(tenant_id, id) ON DELETE CASCADE`
 - Check `notifications_body_check`: `CHECK ((length(body) <= 2000))`
+- Check `notifications_category_check`: `CHECK ((category = ANY (ARRAY['approvals'::text, 'payroll'::text, 'system'::text, 'announcements'::text, 'helpdesk'::text])))`
 - Check `notifications_dedupe_key_check`: `CHECK ((length(dedupe_key) <= 200))`
 - Check `notifications_link_path_check`: `CHECK (((link_path ~~ '/%'::text) AND (length(link_path) <= 500)))`
 - Check `notifications_notification_type_check`: `CHECK ((notification_type ~ '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'::text))`
 - Check `notifications_title_check`: `CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 200)))`
+- Index `notifications_category_idx`: `btree (tenant_id, recipient_user_id, category, created_at DESC)`
 - Index `notifications_dedupe_key`: `btree (tenant_id, recipient_user_id, dedupe_key) WHERE (dedupe_key IS NOT NULL)`
 - Index `notifications_inbox_idx`: `btree (tenant_id, recipient_user_id, created_at DESC)`
 - Index `notifications_unread_idx`: `btree (tenant_id, recipient_user_id) WHERE (read_at IS NULL)`
@@ -5124,6 +5127,120 @@ Row-level security policies:
 Triggers:
 
 - `notification_deliveries_updated_at`: `BEFORE UPDATE ON public.notification_deliveries FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `notification_preferences`
+
+A person's email choice per notification category (IMP-135). In-app notifications are always on; mandatory emails ignore it. Email is on without a row.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (category, email_enabled, tenant_id, user_id), UPDATE (email_enabled); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column          | Type                       | Null | Default |
+| --------------- | -------------------------- | ---- | ------- |
+| `tenant_id`     | `uuid`                     | no   |         |
+| `user_id`       | `uuid`                     | no   |         |
+| `category`      | `text`                     | no   |         |
+| `email_enabled` | `boolean`                  | no   |         |
+| `updated_at`    | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `notification_preferences_pkey`: `PRIMARY KEY (tenant_id, user_id, category)`
+- Foreign key `notification_preferences_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `notification_preferences_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id) ON DELETE CASCADE`
+- Check `notification_preferences_category_check`: `CHECK ((category = ANY (ARRAY['approvals'::text, 'payroll'::text, 'system'::text, 'announcements'::text, 'helpdesk'::text])))`
+
+Row-level security policies:
+
+- `notification_preferences_own` (restrictive, ALL, to acube_app); using `(user_id = ( SELECT app.current_user_id() AS current_user_id))`; with check `(user_id = ( SELECT app.current_user_id() AS current_user_id))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `notification_preferences_updated_at`: `BEFORE UPDATE ON public.notification_preferences FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `notification_settings`
+
+A company's email switch per notification category (IMP-135). Off stops that category's emails for everyone, except mandatory ones. Every switch is on without a row.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (announcements_email, approvals_email, helpdesk_email, payroll_email, system_email, tenant_id), UPDATE (announcements_email, approvals_email, helpdesk_email, payroll_email, system_email); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default |
+| --------------------- | -------------------------- | ---- | ------- |
+| `tenant_id`           | `uuid`                     | no   |         |
+| `approvals_email`     | `boolean`                  | no   | `true`  |
+| `payroll_email`       | `boolean`                  | no   | `true`  |
+| `system_email`        | `boolean`                  | no   | `true`  |
+| `announcements_email` | `boolean`                  | no   | `true`  |
+| `helpdesk_email`      | `boolean`                  | no   | `true`  |
+| `updated_by`          | `uuid`                     | no   |         |
+| `version`             | `integer`                  | no   | `1`     |
+| `updated_at`          | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `notification_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `notification_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `notification_settings_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `notification_settings_version_check`: `CHECK ((version >= 1))`
+
+Row-level security policies:
+
+- `notification_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `notification_settings_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `notification_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `notification_settings_guard`: `BEFORE INSERT OR UPDATE ON public.notification_settings FOR EACH ROW EXECUTE FUNCTION app.notification_settings_guard()`
+- `notification_settings_no_delete`: `BEFORE DELETE ON public.notification_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `notification_settings_no_truncate`: `BEFORE TRUNCATE ON public.notification_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `notification_templates`
+
+A company's email template for a notification type (IMP-135): the subject and intro over a fixed body, and whether it is sent. Placeholders {first_name}, {company} and {link} only; a mandatory email cannot be turned off. The catalogue defaults apply without a row.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (enabled, intro, notification_type, subject, tenant_id), UPDATE (enabled, intro, subject); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column              | Type                       | Null | Default |
+| ------------------- | -------------------------- | ---- | ------- |
+| `tenant_id`         | `uuid`                     | no   |         |
+| `notification_type` | `text`                     | no   |         |
+| `subject`           | `text`                     | no   |         |
+| `intro`             | `text`                     | no   |         |
+| `enabled`           | `boolean`                  | no   | `true`  |
+| `updated_by`        | `uuid`                     | no   |         |
+| `version`           | `integer`                  | no   | `1`     |
+| `updated_at`        | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `notification_templates_pkey`: `PRIMARY KEY (tenant_id, notification_type)`
+- Foreign key `notification_templates_notification_type_fkey`: `FOREIGN KEY (notification_type) REFERENCES app.notification_types(notification_type)`
+- Foreign key `notification_templates_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `notification_templates_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `notification_templates_intro_check`: `CHECK ((((length(btrim(intro)) >= 1) AND (length(btrim(intro)) <= 1000)) AND (regexp_replace(intro, '\{(first_name\|company\|link)\}'::text, ''::text, 'g'::text) !~ '[{}\r\t]'::text)))`
+- Check `notification_templates_subject_check`: `CHECK ((((length(btrim(subject)) >= 1) AND (length(btrim(subject)) <= 150)) AND (regexp_replace(subject, '\{(first_name\|company\|link)\}'::text, ''::text, 'g'::text) !~ '[{}\r\n\t]'::text)))`
+- Check `notification_templates_version_check`: `CHECK ((version >= 1))`
+
+Row-level security policies:
+
+- `notification_templates_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `notification_templates_select` (restrictive, SELECT, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `notification_templates_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('organization.settings.manage'::text)`; with check `app.bound_user_all_scope('organization.settings.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `notification_template_guard`: `BEFORE INSERT OR UPDATE ON public.notification_templates FOR EACH ROW EXECUTE FUNCTION app.notification_template_guard()`
+- `notification_templates_no_delete`: `BEFORE DELETE ON public.notification_templates FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `notification_templates_no_truncate`: `BEFORE TRUNCATE ON public.notification_templates FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
 ### `audit_events`
 
@@ -5417,6 +5534,12 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `new_token()`                                                                                                                                                                                                                                                                                    | `text`                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `next_employee_code()`                                                                                                                                                                                                                                                                           | `text`                                                                                                                                                                                                                              | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `normalize_role_set(p_set jsonb)`                                                                                                                                                                                                                                                                | `jsonb`                                                                                                                                                                                                                             | definer  | acube_owner                 |                                                                                                                                                                                                                           |
+| `notification_audience(p_kind text, p_id uuid)`                                                                                                                                                                                                                                                  | `uuid[]`                                                                                                                                                                                                                            | definer  | acube_app, acube_owner      | The users of a notification audience (IMP-135): everyone, the employees in post, or those of a branch or department.                                                                                                      |
+| `notification_email_configured()`                                                                                                                                                                                                                                                                | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      | Whether a mailer key is installed, so notification email is queued (IMP-135).                                                                                                                                             |
+| `notification_holders(p_code text, p_branch uuid)`                                                                                                                                                                                                                                               | `uuid[]`                                                                                                                                                                                                                            | definer  | acube_app, acube_owner      | The active users who hold a permission for use in a branch, or all-branch holders (IMP-135): notification recipients such as the help desk team.                                                                          |
+| `notification_settings_guard()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
+| `notification_template_guard()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
+| `notify(p_type text, p_users uuid[], p_employees uuid[], p_params jsonb, p_email boolean)`                                                                                                                                                                                                       | `integer`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      | The one notification writer (IMP-135): a catalogue type, its recipients in the bound company, allow-listed title parameters, and whether to email; queues or suppresses the email delivery.                               |
 | `notify_admins(p_tenant uuid, p_type text, p_exclude uuid[])`                                                                                                                                                                                                                                    | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `notify_users(p_tenant uuid, p_type text, p_users uuid[])`                                                                                                                                                                                                                                       | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `onboarding_check()`                                                                                                                                                                                                                                                                             | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |

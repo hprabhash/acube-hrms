@@ -152,6 +152,9 @@ func TestCustody(t *testing.T) {
 	if n := e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('asset.assigned', 'asset.acknowledged', 'asset.returned')`); n != 3 {
 		t.Fatalf("audit events: %d", n)
 	}
+	// IMP-135: the holder hears of the handover and the return; nobody else.
+	e.WantNotified("asset.assigned", "asha@tenant-a.example")
+	e.WantNotified("asset.returned", "asha@tenant-a.example")
 }
 
 // AST-002: Asha asks; IT moves stages forward; she cancels only while submitted.
@@ -187,6 +190,8 @@ func TestRequests(t *testing.T) {
 		}
 	}
 	problem(t, e.Do(http.MethodPost, "/api/v1/me/asset-requests/"+r.ID+"/cancel", a, nil), 409, "not_cancellable")
+	// IMP-135: each stage IT moves reaches the requester; her own cancellation does not.
+	e.WantNotified("asset.request_updated", "asha@tenant-a.example,asha@tenant-a.example,asha@tenant-a.example,asha@tenant-a.example")
 
 	list := apitest.JSON[page[request]](t, e.Do(http.MethodGet, "/api/v1/asset-requests?status=closed", hr, nil), 200)
 	if len(list.Data) != 1 || list.Data[0].ID != r.ID {

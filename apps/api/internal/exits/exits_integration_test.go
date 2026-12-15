@@ -292,6 +292,17 @@ func TestExits(t *testing.T) {
 	e.Exec(`UPDATE exit_cases SET status = 'settling' WHERE id = $1`, y2.ID)
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/hr/exits/"+y2.ID+"/cancel", h, map[string]any{"reason": "Too late"}, "If-Match", `"2"`), 409, "not once settling")
 
+	// IMP-135: the resignation reaches HR of his branch and his manager (never another company);
+	// the decision and the confirmation reach Ravi; Meena, with no account, hears nothing; no
+	// title carries the reason.
+	e.WantNotified("exit.resignation_submitted", "asha@tenant-a.example,ex-hr@tenant-a.example")
+	e.WantNotified("exit.resignation_decided", "ravi@tenant-a.example")
+	e.WantNotified("exit.confirmed", "ravi@tenant-a.example")
+	e.WantNotified("exit.started", "")
+	if e.Count(`SELECT count(*) FROM notifications WHERE title ILIKE '%career%' OR title ILIKE '%contract%'`) != 0 {
+		t.Fatal("no reason in a title")
+	}
+
 	// The settings: the defaults with their source, then the company's.
 	s := apitest.JSON[settings](t, e.Do(http.MethodGet, "/api/v1/hr/exits/settings", h, nil), 200)
 	if !s.IsDefault || s.Version != `"0"` || s.NoticeDaysProbation != 30 || s.NoticeDaysConfirmed != 60 || len(s.NoticeRecoveryTypes) != 1 || !has(s.Source, "BR-EXT-001") {

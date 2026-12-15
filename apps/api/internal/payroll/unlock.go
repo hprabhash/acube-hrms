@@ -98,6 +98,15 @@ func runResult(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Payrol
 	return detail(ctx, tx, r)
 }
 
+// notifyUnlockDecided tells the requester that another approver decided their unlock request (IMP-135).
+func notifyUnlockDecided(ctx context.Context, tx db.Tx, id openapi_types.UUID) error {
+	var by *string
+	if err := tx.QueryRow(ctx, `SELECT requested_by::text FROM payroll_run_unlocks WHERE id = $1`, id).Scan(&by); err != nil || by == nil {
+		return err
+	}
+	return module.Notify(ctx, tx, module.Notice{Type: "payroll.unlock_decided", Users: []string{*by}, Email: true})
+}
+
 func (h *Handlers) RequestPayrollRunUnlock(ctx context.Context, req api.RequestPayrollRunUnlockRequestObject) (api.RequestPayrollRunUnlockResponseObject, error) {
 	if req.Body == nil {
 		return nil, errors.New("payroll: no body")
@@ -126,6 +135,13 @@ func (h *Handlers) RequestPayrollRunUnlock(ctx context.Context, req api.RequestP
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO payroll_run_unlocks (tenant_id, run_id, reason) VALUES ($1, $2, $3)`,
 			b.TenantID, req.RunId, reason); err != nil {
+			return err
+		}
+		approvers, err := module.Holders(ctx, tx, codeRunsApprove, nil)
+		if err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "payroll.unlock_requested", Users: module.Without(approvers, b.UserID), Email: true}); err != nil {
 			return err
 		}
 		if out, err = runResult(ctx, tx, req.RunId); err != nil {
@@ -164,6 +180,9 @@ func (h *Handlers) ApprovePayrollRunUnlock(ctx context.Context, req api.ApproveP
 		if _, err := tx.Exec(ctx, `UPDATE payroll_run_unlocks SET status = 'approved' WHERE id = $1`, id); err != nil {
 			return err
 		}
+		if err := notifyUnlockDecided(ctx, tx, id); err != nil {
+			return err
+		}
 		if out, err = runResult(ctx, tx, req.RunId); err != nil {
 			return err
 		}
@@ -199,6 +218,9 @@ func (h *Handlers) DeclinePayrollRunUnlock(ctx context.Context, req api.DeclineP
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_run_unlocks SET status = 'declined', decision_note = $2 WHERE id = $1`, id, note); err != nil {
+			return err
+		}
+		if err := notifyUnlockDecided(ctx, tx, id); err != nil {
 			return err
 		}
 		if out, err = runResult(ctx, tx, req.RunId); err != nil {

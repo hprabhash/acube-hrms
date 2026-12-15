@@ -2453,12 +2453,12 @@ export type paths = {
         };
         /**
          * My notification preferences
-         * @description Per notification type and channel (NOTIF-003). The list of notification types comes from the server; it is not fixed in the contract because the event list (NOTIF-005) is still proposed.
+         * @description Per notification type in the app (always on) and per category by email (NOTIF-003). The list of notification types comes from the server; it is not fixed in the contract because the event list (NOTIF-005) is still proposed.
          */
         readonly get: operations["getMyNotificationPreferences"];
         /**
          * Update my notification preferences
-         * @description Changes the listed preferences. Turning off a mandatory notification returns 422.
+         * @description Changes the listed email choices per category. In-app notifications cannot be turned off: turning one off returns 422 mandatory_notification.
          */
         readonly put: operations["updateMyNotificationPreferences"];
         readonly post?: never;
@@ -2477,7 +2477,7 @@ export type paths = {
         };
         /**
          * My notifications
-         * @description In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001).
+         * @description In-app notifications, newest first, with provider-independent email delivery state (NOTIF-001), optionally one category's or the unread ones only.
          */
         readonly get: operations["listMyNotifications"];
         readonly put?: never;
@@ -2504,6 +2504,26 @@ export type paths = {
          * @description Idempotent; marking an already-read notification again changes nothing.
          */
         readonly post: operations["markMyNotificationRead"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/notifications/read-all": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Mark all my notifications read
+         * @description Marks every unread notification of the caller read, or one category's with category. Idempotent: nothing unread marks nothing.
+         */
+        readonly post: operations["markAllMyNotificationsRead"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -3157,6 +3177,30 @@ export type paths = {
          * @description Confirms the authenticator with a current code and returns recovery codes once.
          */
         readonly post: operations["confirmTotpEnrolment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/notification-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Notification email settings
+         * @description The company's email switch per category and its email templates (an editable subject and intro over a fixed body; placeholders {first_name}, {company} and {link} only), with the catalogue defaults, and how email goes out (IMP-135). Precedence: the company switch, then the template switch, then the person's choice; mandatory emails ignore all three.
+         */
+        readonly get: operations["getNotificationSettings"];
+        /**
+         * Save notification email settings
+         * @description Changes the listed category switches and templates. A subject or intro with another placeholder (422 /templates/{i}/subject or /intro, code placeholder), a subject with a line break (code line_break), an unknown type or one that sends no email (422 /templates/{i}/notificationType), or a mandatory email turned off (422 /templates/{i}/enabled, code mandatory) is refused.
+         */
+        readonly put: operations["updateNotificationSettings"];
+        readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6139,6 +6183,10 @@ export type components = {
              */
             readonly url: string;
         };
+        readonly EmailPreference: {
+            readonly category: components["schemas"]["NotificationCategory"];
+            readonly enabled: boolean;
+        };
         /** @description Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view). */
         readonly Employee: {
             /** Format: date */
@@ -7193,6 +7241,7 @@ export type components = {
         };
         readonly Notification: {
             readonly body: string | null;
+            readonly category: components["schemas"]["NotificationCategory"];
             /** Format: date-time */
             readonly createdAt: string;
             readonly deliveries: readonly components["schemas"]["Delivery"][];
@@ -7205,9 +7254,52 @@ export type components = {
             readonly title: string;
             readonly type: string;
         };
+        /** @enum {string} */
+        readonly NotificationCategory: "approvals" | "payroll" | "system" | "announcements" | "helpdesk";
         readonly NotificationPage: {
             readonly data: readonly components["schemas"]["Notification"][];
             readonly page: components["schemas"]["PageInfo"];
+        };
+        readonly NotificationSettings: {
+            /** @description The company's email switch per category. Off stops that category's emails for everyone, except mandatory ones. */
+            readonly categories: readonly components["schemas"]["EmailPreference"][];
+            readonly outgoingEmail: {
+                /**
+                 * @description console is the demo's console sink; no email provider is connected (KL-28).
+                 * @enum {string}
+                 */
+                readonly delivery: "console" | "none";
+            };
+            /** @description The only placeholders a subject or intro may hold. */
+            readonly placeholders: readonly ("{first_name}" | "{company}" | "{link}")[];
+            readonly templates: readonly components["schemas"]["NotificationTemplate"][];
+        };
+        readonly NotificationSettingsUpdate: {
+            readonly categories?: readonly components["schemas"]["EmailPreference"][];
+            readonly templates?: readonly {
+                readonly enabled: boolean;
+                readonly intro: string;
+                readonly notificationType: string;
+                readonly subject: string;
+            }[];
+        };
+        readonly NotificationTemplate: {
+            readonly category: components["schemas"]["NotificationCategory"];
+            readonly defaultIntro: string;
+            readonly defaultSubject: string;
+            /** @description Whether the company changed the subject, the intro or the switch. */
+            readonly edited: boolean;
+            readonly enabled: boolean;
+            readonly group: string;
+            /** @description The opening line above the fixed body (the notification's title and a sign-in link). */
+            readonly intro: string;
+            /** @description A mandatory email is always sent and cannot be turned off. */
+            readonly mandatory: boolean;
+            readonly name: string;
+            readonly notificationType: string;
+            readonly subject: string;
+            /** @description When the email is sent. */
+            readonly trigger: string;
         };
         readonly NullableRupees: string | null;
         /** @description A joiner's onboarding in full. ctcOffered is shown only to onboarding managers and salary readers (null otherwise; reading it is audited). Items are those the caller may see: IT sees IT's items, payroll the payroll items, and the progress counts only those. */
@@ -8000,15 +8092,19 @@ export type components = {
             readonly notificationType: string;
         };
         readonly PreferenceList: {
+            /** @description Every notification type in the app. In-app notifications are always on. */
             readonly data: readonly components["schemas"]["Preference"][];
+            /** @description The person's email choice per category (on unless turned off). Mandatory emails (an exit decision, and the sign-in emails: invitations and password resets) are sent whatever it says. */
+            readonly email: readonly components["schemas"]["EmailPreference"][];
         };
         readonly PreferenceUpdate: {
-            readonly data: readonly {
+            readonly data?: readonly {
                 /** @enum {string} */
                 readonly channel: "in_app" | "email";
                 readonly enabled: boolean;
                 readonly notificationType: string;
             }[];
+            readonly email?: readonly components["schemas"]["EmailPreference"][];
         };
         /** @description RFC 9457 problem details, extended with a stable machine code and the request ID. */
         readonly Problem: {
@@ -8133,6 +8229,10 @@ export type components = {
         };
         /** @description Hours in quarter hours. */
         readonly QuarterHours: number;
+        readonly ReadAllResult: {
+            /** @description How many notifications were marked read. */
+            readonly marked: number;
+        };
         /** @description Proves the caller again before a sensitive change (ADR-007 re-authentication). */
         readonly ReauthRequest: {
             /** @description Required when `method` is `password`. */
@@ -18688,9 +18788,15 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "notificationType": "holiday_calendar.published",
-                     *           "channel": "email",
+                     *           "channel": "in_app",
                      *           "enabled": true,
-                     *           "mandatory": false
+                     *           "mandatory": true
+                     *         }
+                     *       ],
+                     *       "email": [
+                     *         {
+                     *           "category": "system",
+                     *           "enabled": true
                      *         }
                      *       ]
                      *     }
@@ -18714,10 +18820,9 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "data": [
+                 *       "email": [
                  *         {
-                 *           "notificationType": "holiday_calendar.published",
-                 *           "channel": "email",
+                 *           "category": "payroll",
                  *           "enabled": false
                  *         }
                  *       ]
@@ -18739,9 +18844,15 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "notificationType": "holiday_calendar.published",
-                     *           "channel": "email",
-                     *           "enabled": false,
-                     *           "mandatory": false
+                     *           "channel": "in_app",
+                     *           "enabled": true,
+                     *           "mandatory": true
+                     *         }
+                     *       ],
+                     *       "email": [
+                     *         {
+                     *           "category": "payroll",
+                     *           "enabled": false
                      *         }
                      *       ]
                      *     }
@@ -18758,6 +18869,7 @@ export interface operations {
     readonly listMyNotifications: {
         readonly parameters: {
             readonly query?: {
+                readonly category?: components["schemas"]["NotificationCategory"];
                 /** @description Opaque cursor from `page.nextCursor`. */
                 readonly cursor?: components["parameters"]["Cursor"];
                 /** @description Page size. */
@@ -18783,7 +18895,8 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000c4",
                      *           "type": "holiday_calendar.published",
-                     *           "title": "2026 holiday calendar published",
+                     *           "category": "system",
+                     *           "title": "The 2026 holiday calendar is published",
                      *           "body": null,
                      *           "linkPath": "/holidays",
                      *           "createdAt": "2026-12-06T05:00:00Z",
@@ -18824,6 +18937,37 @@ export interface operations {
             readonly 204: components["responses"]["NoContent"];
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly markAllMyNotificationsRead: {
+        readonly parameters: {
+            readonly query?: {
+                readonly category?: components["schemas"]["NotificationCategory"];
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description How many were marked. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "marked": 3
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ReadAllResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -20970,6 +21114,179 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getNotificationSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "category": "approvals",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "payroll",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "system",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "announcements",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "helpdesk",
+                     *           "enabled": true
+                     *         }
+                     *       ],
+                     *       "templates": [
+                     *         {
+                     *           "notificationType": "payroll.payslip_ready",
+                     *           "category": "payroll",
+                     *           "group": "Payroll",
+                     *           "name": "Payslip ready",
+                     *           "trigger": "When a payroll run is marked paid",
+                     *           "subject": "Your payslip is ready, {first_name}",
+                     *           "intro": "Hi {first_name}, your new payslip from {company} is ready.",
+                     *           "defaultSubject": "Your payslip is ready",
+                     *           "defaultIntro": "Hi {first_name}, your new payslip is ready.",
+                     *           "enabled": true,
+                     *           "mandatory": false,
+                     *           "edited": true
+                     *         }
+                     *       ],
+                     *       "placeholders": [
+                     *         "{first_name}",
+                     *         "{company}",
+                     *         "{link}"
+                     *       ],
+                     *       "outgoingEmail": {
+                     *         "delivery": "console"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateNotificationSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "categories": [
+                 *         {
+                 *           "category": "approvals",
+                 *           "enabled": false
+                 *         }
+                 *       ],
+                 *       "templates": [
+                 *         {
+                 *           "notificationType": "payroll.payslip_ready",
+                 *           "subject": "Your payslip is ready, {first_name}",
+                 *           "intro": "Hi {first_name}, your new payslip from {company} is ready.",
+                 *           "enabled": true
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["NotificationSettingsUpdate"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "categories": [
+                     *         {
+                     *           "category": "approvals",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "payroll",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "system",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "announcements",
+                     *           "enabled": true
+                     *         },
+                     *         {
+                     *           "category": "helpdesk",
+                     *           "enabled": true
+                     *         }
+                     *       ],
+                     *       "templates": [
+                     *         {
+                     *           "notificationType": "payroll.payslip_ready",
+                     *           "category": "payroll",
+                     *           "group": "Payroll",
+                     *           "name": "Payslip ready",
+                     *           "trigger": "When a payroll run is marked paid",
+                     *           "subject": "Your payslip is ready, {first_name}",
+                     *           "intro": "Hi {first_name}, your new payslip from {company} is ready.",
+                     *           "defaultSubject": "Your payslip is ready",
+                     *           "defaultIntro": "Hi {first_name}, your new payslip is ready.",
+                     *           "enabled": true,
+                     *           "mandatory": false,
+                     *           "edited": true
+                     *         }
+                     *       ],
+                     *       "placeholders": [
+                     *         "{first_name}",
+                     *         "{company}",
+                     *         "{link}"
+                     *       ],
+                     *       "outgoingEmail": {
+                     *         "delivery": "console"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["NotificationSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];

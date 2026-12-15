@@ -383,19 +383,19 @@ func (e AudienceKind) Valid() bool {
 
 // Defines values for AuditEventActorType.
 const (
-	Platform AuditEventActorType = "platform"
-	System   AuditEventActorType = "system"
-	User     AuditEventActorType = "user"
+	AuditEventActorTypePlatform AuditEventActorType = "platform"
+	AuditEventActorTypeSystem   AuditEventActorType = "system"
+	AuditEventActorTypeUser     AuditEventActorType = "user"
 )
 
 // Valid indicates whether the value is a known member of the AuditEventActorType enum.
 func (e AuditEventActorType) Valid() bool {
 	switch e {
-	case Platform:
+	case AuditEventActorTypePlatform:
 		return true
-	case System:
+	case AuditEventActorTypeSystem:
 		return true
-	case User:
+	case AuditEventActorTypeUser:
 		return true
 	default:
 		return false
@@ -1215,6 +1215,72 @@ func (e LwfState) Valid() bool {
 	case LwfStateTN:
 		return true
 	case LwfStateTS:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationCategory.
+const (
+	NotificationCategoryAnnouncements NotificationCategory = "announcements"
+	NotificationCategoryApprovals     NotificationCategory = "approvals"
+	NotificationCategoryHelpdesk      NotificationCategory = "helpdesk"
+	NotificationCategoryPayroll       NotificationCategory = "payroll"
+	NotificationCategorySystem        NotificationCategory = "system"
+)
+
+// Valid indicates whether the value is a known member of the NotificationCategory enum.
+func (e NotificationCategory) Valid() bool {
+	switch e {
+	case NotificationCategoryAnnouncements:
+		return true
+	case NotificationCategoryApprovals:
+		return true
+	case NotificationCategoryHelpdesk:
+		return true
+	case NotificationCategoryPayroll:
+		return true
+	case NotificationCategorySystem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationSettingsOutgoingEmailDelivery.
+const (
+	NotificationSettingsOutgoingEmailDeliveryConsole NotificationSettingsOutgoingEmailDelivery = "console"
+	NotificationSettingsOutgoingEmailDeliveryNone    NotificationSettingsOutgoingEmailDelivery = "none"
+)
+
+// Valid indicates whether the value is a known member of the NotificationSettingsOutgoingEmailDelivery enum.
+func (e NotificationSettingsOutgoingEmailDelivery) Valid() bool {
+	switch e {
+	case NotificationSettingsOutgoingEmailDeliveryConsole:
+		return true
+	case NotificationSettingsOutgoingEmailDeliveryNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NotificationSettingsPlaceholders.
+const (
+	Company   NotificationSettingsPlaceholders = "{company}"
+	FirstName NotificationSettingsPlaceholders = "{first_name}"
+	Link      NotificationSettingsPlaceholders = "{link}"
+)
+
+// Valid indicates whether the value is a known member of the NotificationSettingsPlaceholders enum.
+func (e NotificationSettingsPlaceholders) Valid() bool {
+	switch e {
+	case Company:
+		return true
+	case FirstName:
+		return true
+	case Link:
 		return true
 	default:
 		return false
@@ -3819,6 +3885,12 @@ type DownloadLink struct {
 	Url string `json:"url"`
 }
 
+// EmailPreference defines model for EmailPreference.
+type EmailPreference struct {
+	Category NotificationCategory `json:"category"`
+	Enabled  bool                 `json:"enabled"`
+}
+
 // Employee Full record. Fields marked `x-acube-restricted` are returned only to callers with `employees.records.view` at branch or all scope, and are null otherwise (people managers see the limited team view).
 type Employee struct {
 	BirthDate   *openapi_types.Date `json:"birthDate"`
@@ -5165,10 +5237,11 @@ type NamedRef struct {
 
 // Notification defines model for Notification.
 type Notification struct {
-	Body       *string            `json:"body"`
-	CreatedAt  time.Time          `json:"createdAt"`
-	Deliveries []Delivery         `json:"deliveries"`
-	Id         openapi_types.UUID `json:"id"`
+	Body       *string              `json:"body"`
+	Category   NotificationCategory `json:"category"`
+	CreatedAt  time.Time            `json:"createdAt"`
+	Deliveries []Delivery           `json:"deliveries"`
+	Id         openapi_types.UUID   `json:"id"`
 
 	// LinkPath Application path to open, always relative.
 	LinkPath *string    `json:"linkPath"`
@@ -5177,10 +5250,68 @@ type Notification struct {
 	Type     string     `json:"type"`
 }
 
+// NotificationCategory defines model for NotificationCategory.
+type NotificationCategory string
+
 // NotificationPage defines model for NotificationPage.
 type NotificationPage struct {
 	Data []Notification `json:"data"`
 	Page PageInfo       `json:"page"`
+}
+
+// NotificationSettings defines model for NotificationSettings.
+type NotificationSettings struct {
+	// Categories The company's email switch per category. Off stops that category's emails for everyone, except mandatory ones.
+	Categories    []EmailPreference `json:"categories"`
+	OutgoingEmail struct {
+		// Delivery console is the demo's console sink; no email provider is connected (KL-28).
+		Delivery NotificationSettingsOutgoingEmailDelivery `json:"delivery"`
+	} `json:"outgoingEmail"`
+
+	// Placeholders The only placeholders a subject or intro may hold.
+	Placeholders []NotificationSettingsPlaceholders `json:"placeholders"`
+	Templates    []NotificationTemplate             `json:"templates"`
+}
+
+// NotificationSettingsOutgoingEmailDelivery console is the demo's console sink; no email provider is connected (KL-28).
+type NotificationSettingsOutgoingEmailDelivery string
+
+// NotificationSettingsPlaceholders defines model for NotificationSettings.Placeholders.
+type NotificationSettingsPlaceholders string
+
+// NotificationSettingsUpdate defines model for NotificationSettingsUpdate.
+type NotificationSettingsUpdate struct {
+	Categories *[]EmailPreference `json:"categories,omitempty"`
+	Templates  *[]struct {
+		Enabled          bool   `json:"enabled"`
+		Intro            string `json:"intro"`
+		NotificationType string `json:"notificationType"`
+		Subject          string `json:"subject"`
+	} `json:"templates,omitempty"`
+}
+
+// NotificationTemplate defines model for NotificationTemplate.
+type NotificationTemplate struct {
+	Category       NotificationCategory `json:"category"`
+	DefaultIntro   string               `json:"defaultIntro"`
+	DefaultSubject string               `json:"defaultSubject"`
+
+	// Edited Whether the company changed the subject, the intro or the switch.
+	Edited  bool   `json:"edited"`
+	Enabled bool   `json:"enabled"`
+	Group   string `json:"group"`
+
+	// Intro The opening line above the fixed body (the notification's title and a sign-in link).
+	Intro string `json:"intro"`
+
+	// Mandatory A mandatory email is always sent and cannot be turned off.
+	Mandatory        bool   `json:"mandatory"`
+	Name             string `json:"name"`
+	NotificationType string `json:"notificationType"`
+	Subject          string `json:"subject"`
+
+	// Trigger When the email is sent.
+	Trigger string `json:"trigger"`
 }
 
 // NullableRupees defines model for NullableRupees.
@@ -6328,16 +6459,21 @@ type PreferenceChannel string
 
 // PreferenceList defines model for PreferenceList.
 type PreferenceList struct {
+	// Data Every notification type in the app. In-app notifications are always on.
 	Data []Preference `json:"data"`
+
+	// Email The person's email choice per category (on unless turned off). Mandatory emails (an exit decision, and the sign-in emails: invitations and password resets) are sent whatever it says.
+	Email []EmailPreference `json:"email"`
 }
 
 // PreferenceUpdate defines model for PreferenceUpdate.
 type PreferenceUpdate struct {
-	Data []struct {
+	Data *[]struct {
 		Channel          PreferenceUpdateDataChannel `json:"channel"`
 		Enabled          bool                        `json:"enabled"`
 		NotificationType string                      `json:"notificationType"`
-	} `json:"data"`
+	} `json:"data,omitempty"`
+	Email *[]EmailPreference `json:"email,omitempty"`
 }
 
 // PreferenceUpdateDataChannel defines model for PreferenceUpdate.Data.Channel.
@@ -6479,6 +6615,12 @@ type PunchCreateDirection string
 
 // QuarterHours Hours in quarter hours.
 type QuarterHours = float32
+
+// ReadAllResult defines model for ReadAllResult.
+type ReadAllResult struct {
+	// Marked How many notifications were marked read.
+	Marked int `json:"marked"`
+}
 
 // ReauthRequest Proves the caller again before a sensitive change (ADR-007 re-authentication).
 type ReauthRequest struct {
@@ -8662,13 +8804,19 @@ type QuoteMyLoanParams struct {
 
 // ListMyNotificationsParams defines parameters for ListMyNotifications.
 type ListMyNotificationsParams struct {
-	UnreadOnly *bool `form:"unreadOnly,omitempty" json:"unreadOnly,omitempty"`
+	UnreadOnly *bool                 `form:"unreadOnly,omitempty" json:"unreadOnly,omitempty"`
+	Category   *NotificationCategory `form:"category,omitempty" json:"category,omitempty"`
 
 	// Cursor Opaque cursor from `page.nextCursor`.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Limit Page size.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// MarkAllMyNotificationsReadParams defines parameters for MarkAllMyNotificationsRead.
+type MarkAllMyNotificationsReadParams struct {
+	Category *NotificationCategory `form:"category,omitempty" json:"category,omitempty"`
 }
 
 // SubmitMyReimbursementParams defines parameters for SubmitMyReimbursement.
@@ -9256,6 +9404,9 @@ type RemoveTotpJSONRequestBody = ReauthRequest
 
 // ConfirmTotpEnrolmentJSONRequestBody defines body for ConfirmTotpEnrolment for application/json ContentType.
 type ConfirmTotpEnrolmentJSONRequestBody = TotpConfirmRequest
+
+// UpdateNotificationSettingsJSONRequestBody defines body for UpdateNotificationSettings for application/json ContentType.
+type UpdateNotificationSettingsJSONRequestBody = NotificationSettingsUpdate
 
 // UpdateOrganizationSettingsJSONRequestBody defines body for UpdateOrganizationSettings for application/json ContentType.
 type UpdateOrganizationSettingsJSONRequestBody = OrganizationSettingsPatch
@@ -9918,6 +10069,9 @@ type ServerInterface interface {
 	// ListMyNotifications My notifications
 	// (GET /me/notifications)
 	ListMyNotifications(w http.ResponseWriter, r *http.Request, params ListMyNotificationsParams)
+	// MarkAllMyNotificationsRead Mark all my notifications read
+	// (POST /me/notifications/read-all)
+	MarkAllMyNotificationsRead(w http.ResponseWriter, r *http.Request, params MarkAllMyNotificationsReadParams)
 	// CountMyUnreadNotifications Unread notification count
 	// (GET /me/notifications/unread-count)
 	CountMyUnreadNotifications(w http.ResponseWriter, r *http.Request)
@@ -10029,6 +10183,12 @@ type ServerInterface interface {
 	// ConfirmTotpEnrolment Confirm authenticator enrolment
 	// (POST /me/two-step/totp/confirm)
 	ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request)
+	// GetNotificationSettings Notification email settings
+	// (GET /notification-settings)
+	GetNotificationSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateNotificationSettings Save notification email settings
+	// (PUT /notification-settings)
+	UpdateNotificationSettings(w http.ResponseWriter, r *http.Request)
 	// GetOperation Background operation status
 	// (GET /operations/{operationId})
 	GetOperation(w http.ResponseWriter, r *http.Request, operationId openapi_types.UUID)
@@ -11246,6 +11406,12 @@ func (_ Unimplemented) ListMyNotifications(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// MarkAllMyNotificationsRead Mark all my notifications read
+// (POST /me/notifications/read-all)
+func (_ Unimplemented) MarkAllMyNotificationsRead(w http.ResponseWriter, r *http.Request, params MarkAllMyNotificationsReadParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // CountMyUnreadNotifications Unread notification count
 // (GET /me/notifications/unread-count)
 func (_ Unimplemented) CountMyUnreadNotifications(w http.ResponseWriter, r *http.Request) {
@@ -11465,6 +11631,18 @@ func (_ Unimplemented) StartTotpEnrolment(w http.ResponseWriter, r *http.Request
 // ConfirmTotpEnrolment Confirm authenticator enrolment
 // (POST /me/two-step/totp/confirm)
 func (_ Unimplemented) ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetNotificationSettings Notification email settings
+// (GET /notification-settings)
+func (_ Unimplemented) GetNotificationSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateNotificationSettings Save notification email settings
+// (PUT /notification-settings)
+func (_ Unimplemented) UpdateNotificationSettings(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -17252,6 +17430,19 @@ func (siw *ServerInterfaceWrapper) ListMyNotifications(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -17280,6 +17471,39 @@ func (siw *ServerInterfaceWrapper) ListMyNotifications(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyNotifications(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// MarkAllMyNotificationsRead operation middleware
+func (siw *ServerInterfaceWrapper) MarkAllMyNotificationsRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params MarkAllMyNotificationsReadParams
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MarkAllMyNotificationsRead(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18211,6 +18435,34 @@ func (siw *ServerInterfaceWrapper) ConfirmTotpEnrolment(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConfirmTotpEnrolment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetNotificationSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetNotificationSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetNotificationSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateNotificationSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateNotificationSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateNotificationSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22172,6 +22424,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/me/notifications/unread-count", wrapper.CountMyUnreadNotifications)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/notifications/read-all", wrapper.MarkAllMyNotificationsRead)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/me/notifications/{notificationId}/read", wrapper.MarkMyNotificationRead)
 	})
 	r.Group(func(r chi.Router) {
@@ -22185,6 +22440,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/organization/settings", wrapper.UpdateOrganizationSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/notification-settings", wrapper.GetNotificationSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/notification-settings", wrapper.UpdateNotificationSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/branches", wrapper.ListBranches)
@@ -52883,6 +53144,148 @@ func (response ListMyNotificationsdefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type MarkAllMyNotificationsReadRequestObject struct {
+	Params MarkAllMyNotificationsReadParams
+}
+
+type MarkAllMyNotificationsReadResponseObject interface {
+	VisitMarkAllMyNotificationsReadResponse(w http.ResponseWriter) error
+}
+
+type MarkAllMyNotificationsRead200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type MarkAllMyNotificationsRead200JSONResponse struct {
+	Body    ReadAllResult
+	Headers MarkAllMyNotificationsRead200ResponseHeaders
+}
+
+func (response MarkAllMyNotificationsRead200JSONResponse) VisitMarkAllMyNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllMyNotificationsRead401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MarkAllMyNotificationsRead401ApplicationProblemPlusJSONResponse) VisitMarkAllMyNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllMyNotificationsRead429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response MarkAllMyNotificationsRead429ApplicationProblemPlusJSONResponse) VisitMarkAllMyNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MarkAllMyNotificationsReaddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response MarkAllMyNotificationsReaddefaultApplicationProblemPlusJSONResponse) VisitMarkAllMyNotificationsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CountMyUnreadNotificationsRequestObject struct {
 }
 
@@ -59534,6 +59937,364 @@ type ConfirmTotpEnrolmentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ConfirmTotpEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitConfirmTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationSettingsRequestObject struct {
+}
+
+type GetNotificationSettingsResponseObject interface {
+	VisitGetNotificationSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetNotificationSettings200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetNotificationSettings200JSONResponse struct {
+	Body    NotificationSettings
+	Headers GetNotificationSettings200ResponseHeaders
+}
+
+func (response GetNotificationSettings200JSONResponse) VisitGetNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetNotificationSettings401ApplicationProblemPlusJSONResponse) VisitGetNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetNotificationSettings403ApplicationProblemPlusJSONResponse) VisitGetNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetNotificationSettings429ApplicationProblemPlusJSONResponse) VisitGetNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetNotificationSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetNotificationSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationSettingsRequestObject struct {
+	Body *UpdateNotificationSettingsJSONRequestBody
+}
+
+type UpdateNotificationSettingsResponseObject interface {
+	VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateNotificationSettings200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type UpdateNotificationSettings200JSONResponse struct {
+	Body    NotificationSettings
+	Headers UpdateNotificationSettings200ResponseHeaders
+}
+
+func (response UpdateNotificationSettings200JSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNotificationSettings401ApplicationProblemPlusJSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNotificationSettings403ApplicationProblemPlusJSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNotificationSettings422ApplicationProblemPlusJSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateNotificationSettings429ApplicationProblemPlusJSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateNotificationSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateNotificationSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -84158,6 +84919,9 @@ type StrictServerInterface interface {
 	// ListMyNotifications My notifications
 	// (GET /me/notifications)
 	ListMyNotifications(ctx context.Context, request ListMyNotificationsRequestObject) (ListMyNotificationsResponseObject, error)
+	// MarkAllMyNotificationsRead Mark all my notifications read
+	// (POST /me/notifications/read-all)
+	MarkAllMyNotificationsRead(ctx context.Context, request MarkAllMyNotificationsReadRequestObject) (MarkAllMyNotificationsReadResponseObject, error)
 	// CountMyUnreadNotifications Unread notification count
 	// (GET /me/notifications/unread-count)
 	CountMyUnreadNotifications(ctx context.Context, request CountMyUnreadNotificationsRequestObject) (CountMyUnreadNotificationsResponseObject, error)
@@ -84269,6 +85033,12 @@ type StrictServerInterface interface {
 	// ConfirmTotpEnrolment Confirm authenticator enrolment
 	// (POST /me/two-step/totp/confirm)
 	ConfirmTotpEnrolment(ctx context.Context, request ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error)
+	// GetNotificationSettings Notification email settings
+	// (GET /notification-settings)
+	GetNotificationSettings(ctx context.Context, request GetNotificationSettingsRequestObject) (GetNotificationSettingsResponseObject, error)
+	// UpdateNotificationSettings Save notification email settings
+	// (PUT /notification-settings)
+	UpdateNotificationSettings(ctx context.Context, request UpdateNotificationSettingsRequestObject) (UpdateNotificationSettingsResponseObject, error)
 	// GetOperation Background operation status
 	// (GET /operations/{operationId})
 	GetOperation(ctx context.Context, request GetOperationRequestObject) (GetOperationResponseObject, error)
@@ -88794,6 +89564,32 @@ func (sh *strictHandler) ListMyNotifications(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// MarkAllMyNotificationsRead operation middleware
+func (sh *strictHandler) MarkAllMyNotificationsRead(w http.ResponseWriter, r *http.Request, params MarkAllMyNotificationsReadParams) {
+	var request MarkAllMyNotificationsReadRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MarkAllMyNotificationsRead(ctx, request.(MarkAllMyNotificationsReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MarkAllMyNotificationsRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MarkAllMyNotificationsReadResponseObject); ok {
+		if err := validResponse.VisitMarkAllMyNotificationsReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // CountMyUnreadNotifications operation middleware
 func (sh *strictHandler) CountMyUnreadNotifications(w http.ResponseWriter, r *http.Request) {
 	var request CountMyUnreadNotificationsRequestObject
@@ -89792,6 +90588,61 @@ func (sh *strictHandler) ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConfirmTotpEnrolmentResponseObject); ok {
 		if err := validResponse.VisitConfirmTotpEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetNotificationSettings operation middleware
+func (sh *strictHandler) GetNotificationSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetNotificationSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetNotificationSettings(ctx, request.(GetNotificationSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetNotificationSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetNotificationSettingsResponseObject); ok {
+		if err := validResponse.VisitGetNotificationSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateNotificationSettings operation middleware
+func (sh *strictHandler) UpdateNotificationSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateNotificationSettingsRequestObject
+
+	var body UpdateNotificationSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateNotificationSettings(ctx, request.(UpdateNotificationSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateNotificationSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateNotificationSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateNotificationSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

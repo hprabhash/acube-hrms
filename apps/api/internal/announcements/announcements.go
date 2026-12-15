@@ -310,6 +310,34 @@ func check(ctx context.Context, tx db.Tx, in api.AnnouncementInput) (fields, err
 	return f, nil
 }
 
+// notifyPublished tells the post's audience, less its publisher, that it is out (IMP-135): in the
+// app always, by email only when HR asked for it (KL-108). A scheduled post that comes out on its
+// own has no write to hang this on and is not notified (IMP-135 as built).
+func notifyPublished(ctx context.Context, tx db.Tx, b db.Binding, id openapi_types.UUID) error {
+	var kind string
+	var branch, department *string
+	var email bool
+	if err := tx.QueryRow(ctx, `SELECT audience_kind, branch_id::text, department_id::text, email_requested FROM announcements WHERE id = $1`, id).
+		Scan(&kind, &branch, &department, &email); err != nil {
+		return err
+	}
+	// The feed's audience: everyone active for a post to all, else the branch's or department's people.
+	var people []string
+	var err error
+	switch kind {
+	case "branch":
+		people, err = module.Audience(ctx, tx, module.AudienceBranch, branch)
+	case "department":
+		people, err = module.Audience(ctx, tx, module.AudienceDepartment, department)
+	default:
+		people, err = module.Audience(ctx, tx, module.AudienceEveryone, nil)
+	}
+	if err != nil {
+		return err
+	}
+	return module.Notify(ctx, tx, module.Notice{Type: "announcement.published", Users: module.Without(people, b.UserID), Email: email})
+}
+
 func (h *Handlers) CreateAnnouncement(ctx context.Context, req api.CreateAnnouncementRequestObject) (api.CreateAnnouncementResponseObject, error) {
 	if req.Body == nil {
 		return nil, errors.New("announcements: no body")
@@ -328,6 +356,11 @@ func (h *Handlers) CreateAnnouncement(ctx context.Context, req api.CreateAnnounc
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
 			b.TenantID, f.title, f.body, f.kind, f.branch, f.department, req.Body.Pinned, req.Body.EmailRequested, f.status, f.publishAt).Scan(&id); err != nil {
 			return err
+		}
+		if f.status == "published" {
+			if err := notifyPublished(ctx, tx, b, id); err != nil {
+				return err
+			}
 		}
 		if out, err = readPost(ctx, tx, id); err != nil {
 			return err
@@ -392,6 +425,9 @@ func (h *Handlers) UpdateAnnouncement(ctx context.Context, req api.UpdateAnnounc
 		}
 		// An edit that puts the post out is a publication too, for anyone reading the audit log.
 		if out.Status == "published" {
+			if err := notifyPublished(ctx, tx, b, req.AnnouncementId); err != nil {
+				return err
+			}
 			return audit(ctx, tx, b, "announcement.published", req.AnnouncementId.String())
 		}
 		return nil
@@ -429,6 +465,11 @@ func (h *Handlers) change(ctx context.Context, id openapi_types.UUID, action str
 		}
 		if set == "" {
 			return nil
+		}
+		if action == "announcement.published" {
+			if err := notifyPublished(ctx, tx, b, id); err != nil {
+				return err
+			}
 		}
 		return audit(ctx, tx, b, action, id.String())
 	})

@@ -319,6 +319,10 @@ func TestOnboarding(t *testing.T) {
 	if x := apitest.JSON[onboarding](t, e.Do(http.MethodPost, "/api/v1/hr/onboarding/"+rahul.ID+"/remind", h, nil), 200); x.ReminderCount != 1 {
 		t.Fatalf("remind: %+v", x)
 	}
+	// IMP-135: the reminder reaches the joiner through his account; the welcome went to nobody,
+	// as no joiner had an account when it was asked for (KL-108).
+	e.WantNotified("onboarding.reminder", "ob-rahul@tenant-a.example")
+	e.WantNotified("onboarding.welcome", "")
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/hr/onboarding/"+rahul.ID+"/advance", it, nil), 403, "IT moves no stage")
 	for _, want := range []string{"documents", "it_setup"} {
 		if x := apitest.JSON[onboarding](t, e.Do(http.MethodPost, "/api/v1/hr/onboarding/"+rahul.ID+"/advance", h, nil), 200); x.Stage != want {

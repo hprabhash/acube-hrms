@@ -156,6 +156,10 @@ func (h *Handlers) ListMyNotifications(ctx context.Context, req api.ListMyNotifi
 	limit := limitOf(req.Params.Limit)
 	unread := req.Params.UnreadOnly != nil && *req.Params.UnreadOnly
 	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		category, err := categoryOf(req.Params.Category)
+		if err != nil {
+			return err
+		}
 		cur, err := decodeCursor(req.Params.Cursor)
 		if err != nil {
 			return err
@@ -165,13 +169,13 @@ func (h *Handlers) ListMyNotifications(ctx context.Context, req api.ListMyNotifi
 		if cur != nil {
 			at, id = &cur.At, &cur.ID
 		}
-		rows, err := tx.Query(ctx, `SELECT n.id, n.notification_type, n.title, n.body, n.link_path, n.created_at, n.read_at,
+		rows, err := tx.Query(ctx, `SELECT n.id, n.notification_type, n.category, n.title, n.body, n.link_path, n.created_at, n.read_at,
 				coalesce((SELECT jsonb_agg(jsonb_build_object('channel', d.channel, 'status', d.status) ORDER BY d.channel)
 				            FROM notification_deliveries d WHERE d.tenant_id = n.tenant_id AND d.notification_id = n.id), '[]')
 			  FROM notifications n
-			 WHERE n.recipient_user_id = $1 AND (NOT $2 OR n.read_at IS NULL)
+			 WHERE n.recipient_user_id = $1 AND (NOT $2 OR n.read_at IS NULL) AND ($6::text IS NULL OR n.category = $6)
 			   AND ($3::timestamptz IS NULL OR (n.created_at, n.id) < ($3, $4::uuid))
-			 ORDER BY n.created_at DESC, n.id DESC LIMIT $5`, b.UserID, unread, at, id, limit+1)
+			 ORDER BY n.created_at DESC, n.id DESC LIMIT $5`, b.UserID, unread, at, id, limit+1, category)
 		if err != nil {
 			return err
 		}
@@ -179,7 +183,7 @@ func (h *Handlers) ListMyNotifications(ctx context.Context, req api.ListMyNotifi
 		for rows.Next() {
 			var n api.Notification
 			var deliveries []byte
-			if err := rows.Scan(&n.Id, &n.Type, &n.Title, &n.Body, &n.LinkPath, &n.CreatedAt, &n.ReadAt, &deliveries); err != nil {
+			if err := rows.Scan(&n.Id, &n.Type, &n.Category, &n.Title, &n.Body, &n.LinkPath, &n.CreatedAt, &n.ReadAt, &deliveries); err != nil {
 				return err
 			}
 			if len(out.Data) == limit {
@@ -233,75 +237,4 @@ func (h *Handlers) MarkMyNotificationRead(ctx context.Context, req api.MarkMyNot
 		return p, err
 	}
 	return api.MarkMyNotificationRead204Response{}, nil
-}
-
-// ---- Preferences ----
-
-// preferences lists the in-app preference of every notification type the system sends. All
-// are security notifications, which are mandatory; email delivery is not built (KL-90), so
-// no email preference is offered.
-func preferences(ctx context.Context, tx db.Tx) ([]api.Preference, error) {
-	rows, err := tx.Query(ctx, `SELECT notification_type FROM app.security_notification_types ORDER BY notification_type`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []api.Preference{}
-	for rows.Next() {
-		var t string
-		if err := rows.Scan(&t); err != nil {
-			return nil, err
-		}
-		out = append(out, api.Preference{NotificationType: t, Channel: api.PreferenceChannelInApp, Enabled: true, Mandatory: true})
-	}
-	return out, rows.Err()
-}
-
-func (h *Handlers) GetMyNotificationPreferences(ctx context.Context, _ api.GetMyNotificationPreferencesRequestObject) (api.GetMyNotificationPreferencesResponseObject, error) {
-	var out []api.Preference
-	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		var err error
-		out, err = preferences(ctx, tx)
-		return err
-	})
-	if p, ok, err := answer(ctx, err); ok || err != nil {
-		return p, err
-	}
-	return api.GetMyNotificationPreferences200JSONResponse{Body: api.PreferenceList{Data: out}}, nil
-}
-
-// UpdateMyNotificationPreferences accepts only changes that keep every listed preference as
-// it is; turning a mandatory one off is a 422 mandatory_notification. Nothing is stored, so
-// nothing is audited until a preference can change.
-func (h *Handlers) UpdateMyNotificationPreferences(ctx context.Context, req api.UpdateMyNotificationPreferencesRequestObject) (api.UpdateMyNotificationPreferencesResponseObject, error) {
-	if req.Body == nil {
-		return nil, errors.New("activity: no body")
-	}
-	var out []api.Preference
-	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, _ db.Binding) error {
-		var err error
-		if out, err = preferences(ctx, tx); err != nil {
-			return err
-		}
-		known := map[string]bool{}
-		for _, p := range out {
-			known[p.NotificationType+"/"+string(p.Channel)] = true
-		}
-		for i, u := range req.Body.Data {
-			at := fmt.Sprintf("/data/%d", i)
-			if !known[u.NotificationType+"/"+string(u.Channel)] {
-				return module.Invalid(at+"/notificationType", "unknown", "There is no such notification to set.")
-			}
-			if !u.Enabled {
-				p := httpx.Validation(httpx.FieldError{Pointer: at + "/enabled", Code: "mandatory", Message: "Security notifications cannot be turned off."})
-				p.Code, p.Type, p.Title = "mandatory_notification", "/problems/mandatory-notification", "This notification cannot be turned off"
-				return module.Refuse(p)
-			}
-		}
-		return nil
-	})
-	if p, ok, err := answer(ctx, err); ok || err != nil {
-		return p, err
-	}
-	return api.UpdateMyNotificationPreferences200JSONResponse{Body: api.PreferenceList{Data: out}}, nil
 }

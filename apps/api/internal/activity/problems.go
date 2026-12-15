@@ -15,3 +15,10 @@ func (x problem) VisitGetMyNotificationPreferencesResponse(w http.ResponseWriter
 func (x problem) VisitUpdateMyNotificationPreferencesResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitMarkAllMyNotificationsReadResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitGetNotificationSettingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

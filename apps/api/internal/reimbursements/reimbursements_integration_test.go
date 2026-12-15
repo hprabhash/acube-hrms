@@ -262,4 +262,14 @@ func TestReimbursements(t *testing.T) {
 	if e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('reimbursement.submitted', 'reimbursement.verified', 'reimbursement.rejected', 'reimbursement.withdrawn', 'claim_type.suggested_added', 'claim_type.created', 'claim_type.updated')`) != 12 {
 		t.Fatal("decisions are audited")
 	}
+	// IMP-135: the approver hears of each business claim; payroll of each claim that reaches it
+	// (never its own); Asha of each decision; another company of nothing. No amount in a title.
+	e.WantNotified("claim.approval_requested", "claims-hr@tenant-a.example,claims-hr@tenant-a.example")
+	e.WantNotified("claim.manager_approved", "asha@tenant-a.example")
+	e.WantNotified("claim.submitted", "claims-pay@tenant-a.example,claims-pay@tenant-a.example,claims-pay@tenant-a.example")
+	e.WantNotified("claim.approved", "asha@tenant-a.example")
+	e.WantNotified("claim.rejected", "asha@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE title ~ '[0-9]' OR title ILIKE '%personal car%'`) != 0 {
+		t.Fatal("no amount or reason in a title")
+	}
 }

@@ -270,6 +270,21 @@ func TestHelpdesk(t *testing.T) {
 		}
 	}
 
+	// IMP-135: a new ticket reaches its queue's handlers (not the requester, not another queue);
+	// the requester hears of pick-up, questions, replies and resolution; the handler of the
+	// requester's reply, reopening and closing. Titles carry the ticket number, never the subject.
+	e.WantNotified("helpdesk.ticket_raised", "hd-hr@tenant-a.example,hd-it2@tenant-a.example,hd-it2@tenant-a.example,hd-it@tenant-a.example,hd-it@tenant-a.example,hd-pay@tenant-a.example")
+	e.WantNotified("helpdesk.ticket_assigned", "asha@tenant-a.example,asha@tenant-a.example")
+	e.WantNotified("helpdesk.info_requested", "asha@tenant-a.example")
+	e.WantNotified("helpdesk.requester_replied", "hd-it2@tenant-a.example")
+	e.WantNotified("helpdesk.ticket_replied", "asha@tenant-a.example")
+	e.WantNotified("helpdesk.ticket_resolved", "asha@tenant-a.example,asha@tenant-a.example,asha@tenant-a.example")
+	e.WantNotified("helpdesk.ticket_reopened", "hd-it2@tenant-a.example")
+	e.WantNotified("helpdesk.ticket_closed", "hd-hr@tenant-a.example,hd-pay@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type LIKE 'helpdesk.%' AND (title ILIKE '%vpn%' OR title ILIKE '%payslip%' OR title ILIKE '%address%' OR title !~ 'HD-[0-9]{4}-[0-9]{4}')`) != 0 {
+		t.Fatal("helpdesk titles carry the number only")
+	}
+
 	// Settings: provisional defaults with their source, read by handlers, kept by settings managers.
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/helpdesk/settings", a, nil), 403, "an employee does not read the settings")
 	s := apitest.JSON[settings](t, e.Do(http.MethodGet, "/api/v1/helpdesk/settings", it, nil), 200)

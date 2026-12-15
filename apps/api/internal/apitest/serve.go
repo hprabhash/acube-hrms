@@ -130,9 +130,9 @@ func ServeUntilStopped(t *testing.T, e *Env, o ServeOptions) {
 	}
 }
 
-// ConsoleSender is the demo's email provider: it prints a password reset email as its link
-// on the web origin, and any other email as its kind and recipient only (those screens do
-// not exist yet, so their links would lead nowhere).
+// ConsoleSender is the demo's email provider: it prints a password reset or invitation email as
+// its link on the web origin, a notification email as its subject and sign-in link (IMP-135), and
+// any other email as its kind and recipient only (those screens do not exist yet).
 type ConsoleSender struct {
 	Origin string
 	Out    io.Writer
@@ -153,6 +153,9 @@ func (s *ConsoleSender) Send(_ context.Context, m email.Message) (email.Result, 
 		line = fmt.Sprintf("password reset for %s: %s/reset-password#token=%s", m.To.Email, s.Origin, url.QueryEscape(m.Data["token"]))
 	case "invitation", "first_admin_invitation", "second_admin_invitation":
 		line = fmt.Sprintf("invitation for %s: %s/invitation#token=%s", m.To.Email, s.Origin, url.QueryEscape(m.Data["token"]))
+	case "notification":
+		// IMP-135: the subject and the sign-in link only; the body (intro and title) is not printed.
+		line = fmt.Sprintf("notification for %s: %q %s%s", m.To.Email, m.Data["subject"], s.Origin, m.Data["link"])
 	}
 	if _, err := fmt.Fprintf(s.Out, "[demo email] %s\n", line); err != nil {
 		return email.Result{}, err

@@ -194,4 +194,10 @@ func TestLoans(t *testing.T) {
 	if n != 11 {
 		t.Fatalf("loan audit events: %d", n)
 	}
+	// IMP-135: each decision reaches the borrower only; a cancellation nobody.
+	e.WantNotified("loan.approved", "asha@tenant-a.example")
+	e.WantNotified("loan.rejected", "pay@tenant-a.example")
+	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type LIKE 'loan.%' AND (title ~ '[0-9]' OR title ILIKE '%appraisal%')`) != 0 {
+		t.Fatal("no amount or reason in a loan title")
+	}
 }

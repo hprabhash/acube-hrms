@@ -504,6 +504,13 @@ func (h *Handlers) CreateTicket(ctx context.Context, req api.CreateTicketRequest
 			b.TenantID, string(in.Category), string(in.Priority), subject, details).Scan(&id); err != nil {
 			return err
 		}
+		t, err := loadTicket(ctx, tx, id, false)
+		if err != nil {
+			return err
+		}
+		if err := notifyTeam(ctx, tx, "helpdesk.ticket_raised", t, me(b)); err != nil {
+			return err
+		}
 		p, err := loadPolicy(ctx, tx, b.TenantID)
 		if err != nil {
 			return err
@@ -534,6 +541,30 @@ func (h *Handlers) GetTicket(ctx context.Context, req api.GetTicketRequestObject
 		return pr, err
 	}
 	return api.GetTicket200JSONResponse{Body: out, Headers: api.GetTicket200ResponseHeaders{ETag: module.Ptr(out.Ticket.Version)}}, nil
+}
+
+// notifyTicket tells people about a ticket (IMP-135); the title carries the ticket number only.
+func notifyTicket(ctx context.Context, tx db.Tx, kind string, t tk, to ...openapi_types.UUID) error {
+	users := make([]string, 0, len(to))
+	for _, u := range to {
+		users = append(users, u.String())
+	}
+	return module.Notify(ctx, tx, module.Notice{Type: kind, Users: users, Params: map[string]string{"ticket": t.number}, Email: true})
+}
+
+// notifyTeam tells the ticket's queue (the users who handle its category in its branch), never
+// the requester or the caller.
+func notifyTeam(ctx context.Context, tx db.Tx, kind string, t tk, caller openapi_types.UUID) error {
+	var branch *string
+	if t.branchID != nil {
+		branch = module.Ptr(t.branchID.String())
+	}
+	team, err := module.Holders(ctx, tx, handleCode(t.category), branch)
+	if err != nil {
+		return err
+	}
+	return module.Notify(ctx, tx, module.Notice{Type: kind, Users: module.Without(team, t.requester.String(), caller.String()),
+		Params: map[string]string{"ticket": t.number}, Email: true})
 }
 
 // ---- Changes ----
@@ -614,6 +645,17 @@ func (h *Handlers) AddTicketMessage(ctx context.Context, req api.AddTicketMessag
 		if err := update(ctx, tx, t, status, assignee); err != nil {
 			return err
 		}
+		switch {
+		case t.requester != me(b):
+			err = notifyTicket(ctx, tx, "helpdesk.ticket_replied", t, t.requester)
+		case t.assignee != nil:
+			err = notifyTicket(ctx, tx, "helpdesk.requester_replied", t, *t.assignee)
+		default:
+			err = notifyTeam(ctx, tx, "helpdesk.requester_replied", t, me(b))
+		}
+		if err != nil {
+			return err
+		}
 		return audit(ctx, tx, b, "helpdesk.reply_added", t.id.String())
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -639,6 +681,9 @@ func (h *Handlers) AssignTicket(ctx context.Context, req api.AssignTicketRequest
 		}
 		mine := me(b)
 		if err := update(ctx, tx, t, status, &mine); err != nil {
+			return err
+		}
+		if err := notifyTicket(ctx, tx, "helpdesk.ticket_assigned", t, t.requester); err != nil {
 			return err
 		}
 		action := "helpdesk.ticket_assigned"
@@ -674,6 +719,9 @@ func (h *Handlers) AskTicketQuestion(ctx context.Context, req api.AskTicketQuest
 		if err := update(ctx, tx, t, "waiting", orMe(t.assignee, me(b))); err != nil {
 			return err
 		}
+		if err := notifyTicket(ctx, tx, "helpdesk.info_requested", t, t.requester); err != nil {
+			return err
+		}
 		return audit(ctx, tx, b, "helpdesk.question_asked", t.id.String())
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -705,6 +753,9 @@ func (h *Handlers) ResolveTicket(ctx context.Context, req api.ResolveTicketReque
 		if err := update(ctx, tx, t, "resolved", orMe(t.assignee, me(b))); err != nil {
 			return err
 		}
+		if err := notifyTicket(ctx, tx, "helpdesk.ticket_resolved", t, t.requester); err != nil {
+			return err
+		}
 		return audit(ctx, tx, b, "helpdesk.ticket_resolved", t.id.String())
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -722,6 +773,16 @@ func (h *Handlers) CloseTicket(ctx context.Context, req api.CloseTicketRequestOb
 			return module.Conflict("closed", "The ticket is already closed.")
 		}
 		if err := update(ctx, tx, t, "closed", t.assignee); err != nil {
+			return err
+		}
+		// Its handler is told, or its queue's team while nobody has picked it up (IMP-135).
+		var err error
+		if t.assignee != nil {
+			err = notifyTicket(ctx, tx, "helpdesk.ticket_closed", t, *t.assignee)
+		} else {
+			err = notifyTeam(ctx, tx, "helpdesk.ticket_closed", t, me(b))
+		}
+		if err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "helpdesk.ticket_closed", t.id.String())
@@ -743,6 +804,17 @@ func (h *Handlers) ReopenTicket(ctx context.Context, req api.ReopenTicketRequest
 		}
 		if err := update(ctx, tx, t, status, assignee); err != nil {
 			return err
+		}
+		if t.requester == me(b) {
+			var err error
+			if t.assignee != nil {
+				err = notifyTicket(ctx, tx, "helpdesk.ticket_reopened", t, *t.assignee)
+			} else {
+				err = notifyTeam(ctx, tx, "helpdesk.ticket_reopened", t, me(b))
+			}
+			if err != nil {
+				return err
+			}
 		}
 		return audit(ctx, tx, b, "helpdesk.ticket_reopened", t.id.String())
 	})

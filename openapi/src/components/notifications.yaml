@@ -2,7 +2,7 @@
 # preferences (NOTIF-001, NOTIF-003, NOTIF-005). Providers are never named.
 Notification:
   type: object
-  required: [id, type, title, body, linkPath, createdAt, readAt, deliveries]
+  required: [id, type, category, title, body, linkPath, createdAt, readAt, deliveries]
   properties:
     id:
       type: string
@@ -10,6 +10,8 @@ Notification:
     type:
       type: string
       pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    category:
+      $ref: "#/NotificationCategory"
     title:
       type: string
     body:
@@ -71,17 +73,30 @@ Preference:
       description: Set by the server. A mandatory notification (for example a security alert) cannot be turned off.
 PreferenceList:
   type: object
-  required: [data]
+  required: [data, email]
   properties:
     data:
       type: array
+      description: Every notification type in the app. In-app notifications are always on.
       items:
         $ref: "#/Preference"
+    email:
+      type: array
+      description: >-
+        The person's email choice per category (on unless turned off). Mandatory emails (an exit
+        decision, and the sign-in emails: invitations and password resets) are sent whatever it says.
+      items:
+        $ref: "#/EmailPreference"
 PreferenceUpdate:
   type: object
   additionalProperties: false
-  required: [data]
   properties:
+    email:
+      type: array
+      minItems: 1
+      maxItems: 5
+      items:
+        $ref: "#/EmailPreference"
     data:
       type: array
       minItems: 1
@@ -96,5 +111,118 @@ PreferenceUpdate:
           channel:
             type: string
             enum: [in_app, email]
+          enabled:
+            type: boolean
+NotificationCategory:
+  type: string
+  enum: [approvals, payroll, system, announcements, helpdesk]
+EmailPreference:
+  type: object
+  additionalProperties: false
+  required: [category, enabled]
+  properties:
+    category:
+      $ref: "#/NotificationCategory"
+    enabled:
+      type: boolean
+ReadAllResult:
+  type: object
+  required: [marked]
+  properties:
+    marked:
+      type: integer
+      minimum: 0
+      description: How many notifications were marked read.
+NotificationTemplate:
+  type: object
+  required: [notificationType, category, group, name, trigger, subject, intro, defaultSubject, defaultIntro, enabled, mandatory, edited]
+  properties:
+    notificationType:
+      type: string
+      pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+    category:
+      $ref: "#/NotificationCategory"
+    group:
+      type: string
+    name:
+      type: string
+    trigger:
+      type: string
+      description: When the email is sent.
+    subject:
+      type: string
+    intro:
+      type: string
+      description: The opening line above the fixed body (the notification's title and a sign-in link).
+    defaultSubject:
+      type: string
+    defaultIntro:
+      type: string
+    enabled:
+      type: boolean
+    mandatory:
+      type: boolean
+      description: A mandatory email is always sent and cannot be turned off.
+    edited:
+      type: boolean
+      description: Whether the company changed the subject, the intro or the switch.
+NotificationSettings:
+  type: object
+  required: [categories, templates, placeholders, outgoingEmail]
+  properties:
+    categories:
+      type: array
+      description: The company's email switch per category. Off stops that category's emails for everyone, except mandatory ones.
+      items:
+        $ref: "#/EmailPreference"
+    templates:
+      type: array
+      items:
+        $ref: "#/NotificationTemplate"
+    placeholders:
+      type: array
+      description: The only placeholders a subject or intro may hold.
+      items:
+        type: string
+        enum: ["{first_name}", "{company}", "{link}"]
+    outgoingEmail:
+      type: object
+      required: [delivery]
+      properties:
+        delivery:
+          type: string
+          enum: [console, none]
+          description: console is the demo's console sink; no email provider is connected (KL-28).
+NotificationSettingsUpdate:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    categories:
+      type: array
+      minItems: 1
+      maxItems: 5
+      items:
+        $ref: "#/EmailPreference"
+    templates:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items:
+        type: object
+        additionalProperties: false
+        required: [notificationType, subject, intro, enabled]
+        properties:
+          notificationType:
+            type: string
+            pattern: '^[a-z][a-z_]*(\.[a-z][a-z_]*)+$'
+          subject:
+            type: string
+            minLength: 1
+            maxLength: 150
+          intro:
+            type: string
+            minLength: 1
+            maxLength: 1000
           enabled:
             type: boolean

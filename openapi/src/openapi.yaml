@@ -111,12 +111,16 @@ paths:
     $ref: paths/me.yaml#/me-notifications
   /me/notifications/unread-count:
     $ref: paths/me.yaml#/me-notifications-unread-count
+  /me/notifications/read-all:
+    $ref: paths/me.yaml#/me-notifications-read-all
   /me/notifications/{notificationId}/read:
     $ref: paths/me.yaml#/me-notification-read
   /me/notification-preferences:
     $ref: paths/me.yaml#/me-notification-preferences
   /organization/settings:
     $ref: paths/organization.yaml#/settings
+  /notification-settings:
+    $ref: paths/organization.yaml#/notification-settings
   /branches:
     $ref: paths/organization.yaml#/branches
   /branches/{branchId}:

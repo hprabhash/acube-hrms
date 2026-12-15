@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -207,6 +208,18 @@ func TestTaxDeclarations(t *testing.T) {
 		if got := e.Count(`SELECT count(*) FROM audit_events WHERE action = $1`, action); got != n {
 			t.Errorf("%s audited %d times, want %d", action, got, n)
 		}
+	}
+
+	// IMP-135: the first window of a year tells everyone employed but whoever set it; changing
+	// it again tells nobody twice.
+	got := e.Notified("tax.declarations_open")
+	if !strings.Contains(got, "asha@tenant-a.example") || strings.Contains(got, "pay@tenant-a.example") {
+		t.Fatalf("declarations open notified %q", got)
+	}
+	apitest.Status(t, window(pay, "2026-04-01", "2026-05-31", "2027-02-15"), 200, "the window moved")
+	e.WantNotified("tax.declarations_open", got)
+	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'tax.declarations_open' AND title <> 'Tax declarations for the tax year starting 2026 are open'`) != 0 {
+		t.Fatal("the title names the year")
 	}
 }
 

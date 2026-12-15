@@ -1029,6 +1029,19 @@ func (h *Handlers) DisbursePayrollRun(ctx context.Context, req api.DisbursePayro
 		if err := audit(ctx, tx, b, "payroll_run.disbursed", "payroll_run", req.RunId.String()); err != nil {
 			return err
 		}
+		// Each paid person's payslip is ready (IMP-135); a held salary is not paid with the run.
+		var period time.Time
+		var paid []string
+		if err := tx.QueryRow(ctx, `SELECT r.period, coalesce((SELECT array_agg(l.employee_id::text ORDER BY l.employee_id) FROM payroll_run_lines l
+				WHERE l.tenant_id = r.tenant_id AND l.run_id = r.id
+				  AND NOT EXISTS (SELECT 1 FROM payroll_run_holds h WHERE h.tenant_id = l.tenant_id AND h.run_id = l.run_id AND h.employee_id = l.employee_id)), '{}')
+			FROM payroll_runs r WHERE r.id = $1`, req.RunId).Scan(&period, &paid); err != nil {
+			return err
+		}
+		if err := module.Notify(ctx, tx, module.Notice{Type: "payroll.payslip_ready", Employees: paid,
+			Params: map[string]string{"month": module.MonthTitle(period)}, Email: true}); err != nil {
+			return err
+		}
 		// A settlement paid closes its exit (migration 00058 moves it).
 		var exit *openapi_types.UUID
 		if err := tx.QueryRow(ctx, `SELECT exit_case_id FROM payroll_runs WHERE id = $1`, req.RunId).Scan(&exit); err != nil {

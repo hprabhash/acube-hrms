@@ -65,6 +65,8 @@ func SeedDemo(e *Env) {
 	seedDemoHelpdesk(e)
 	seedDemoDocuments(e)
 	seedDemoTaxProofs(e)
+	// Last, so every demo person with a sign-in exists (IMP-135).
+	seedDemoNotificationSpread(e)
 }
 
 // seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),
@@ -281,6 +283,25 @@ func seedDemoNotifications(e *Env) {
 	  ($1, $2, 'security.action_refused', 'A restricted security action was refused', 'An attempt on a recovery-protected account.', '/me/profile/security', now() - interval '3 hours', NULL),
 	  ($1, $2, 'security.approval_decided', 'A security request was decided', NULL, NULL, now() - interval '2 days', now() - interval '1 day')`,
 		TenantA, UserA1)
+}
+
+// seedDemoNotificationSpread (IMP-135) gives every demo employee with a sign-in a fictional spread
+// of the catalogue's notifications, one per category, over the last few days, the older ones read,
+// so the bell, the inbox and its category filters have something to show beside the notifications
+// the seed's own events wrote. Titles are the catalogue's with illustrative parameters; nothing is
+// emailed (no delivery rows). Synthetic data only.
+func seedDemoNotificationSpread(e *Env) {
+	e.T.Helper()
+	e.Exec(`INSERT INTO notifications (tenant_id, recipient_user_id, notification_type, category, title, link_path, created_at, read_at)
+	  SELECT u.tenant_id, u.id, t.notification_type, t.category,
+	         replace(replace(replace(replace(t.title, '{month}', 'November 2026'), '{date}', '23 Nov 2026'), '{year}', '2026'), '{ticket}', 'HD-2026-0007'),
+	         t.link_path, now() - x.n * interval '9 hours', CASE WHEN x.n > 2 THEN now() - x.n * interval '8 hours' END
+	    FROM users u
+	    JOIN (VALUES (1, 'leave.approved'), (2, 'payroll.payslip_ready'), (3, 'asset.assigned'), (4, 'announcement.published'),
+	                 (5, 'helpdesk.ticket_resolved')) x(n, notification_type) ON true
+	    JOIN app.notification_types t ON t.notification_type = x.notification_type
+	   WHERE u.tenant_id = $1 AND u.status = 'active'
+	     AND EXISTS (SELECT 1 FROM employees m WHERE m.tenant_id = u.tenant_id AND m.user_id = u.id)`, TenantA)
 }
 
 // seedDemoProjects adds fictional clients, projects, assignments and billing rates (S11), so

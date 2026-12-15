@@ -251,6 +251,23 @@ func TestAnnouncements(t *testing.T) {
 		t.Fatalf("an edit that publishes is audited as published: %d, was %d", n, before)
 	}
 
+	// IMP-135: each publication reaches the post's audience as its feed has it, never the
+	// publisher: two posts to all, one to the head office and one to Engineering (Asha only);
+	// the scheduled post, not yet out, nobody.
+	count := func(email string) int {
+		return e.Count(`SELECT count(*) FROM notifications n JOIN users u ON u.id = n.recipient_user_id
+			WHERE n.notification_type = 'announcement.published' AND lower(u.email) = $1`, email)
+	}
+	if count("asha@tenant-a.example") != 4 || count("ann-chitra@tenant-a.example") != 2 || count("ann-hr@tenant-a.example") != 0 {
+		t.Fatalf("announcement notifications: Asha %d, Chitra %d, HR %d", count("asha@tenant-a.example"), count("ann-chitra@tenant-a.example"), count("ann-hr@tenant-a.example"))
+	}
+	if n := e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'announcement.published'`); n != 2*(active-1)+2 {
+		t.Fatalf("announcement notifications: %d, want %d", n, 2*(active-1)+2)
+	}
+	if e.Count(`SELECT count(*) FROM notifications WHERE notification_type = 'announcement.published' AND (title ILIKE '%canteen%' OR title ILIKE '%parking%')`) != 0 {
+		t.Fatal("the post's title stays out of the notification")
+	}
+
 	// Isolation: another company sees and changes none of it.
 	o := e.User(apitest.TenantB, "ann-hr@tenant-b.example", "Other HR")
 	e.Grant(o, "announcements.manage")

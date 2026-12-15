@@ -227,6 +227,45 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 	return nil
 }
 
+// notifyDecision tells the requester that their request was decided (IMP-135): leave,
+// attendance corrections and timesheets by outcome; a claim's manager step (a rejection is final,
+// an approval passes it to payroll); a resignation, a mandatory email.
+func notifyDecision(ctx context.Context, tx db.Tx, reqType string, id openapi_types.UUID, requester string, approve bool) error {
+	n := module.Notice{Users: []string{requester}, Email: true}
+	pick := func(yes, no string) string {
+		if approve {
+			return yes
+		}
+		return no
+	}
+	switch reqType {
+	case leave.RequestType:
+		n.Type = pick("leave.approved", "leave.rejected")
+	case attendance.RequestType:
+		n.Type = pick("attendance.correction_approved", "attendance.correction_rejected")
+	case timesheets.RequestType:
+		n.Type = pick("timesheet.approved", "timesheet.rejected")
+		var week time.Time
+		if err := tx.QueryRow(ctx, `SELECT w.week_start FROM timesheet_weeks w JOIN approval_requests r ON r.tenant_id = w.tenant_id AND r.subject_id = w.id
+			WHERE r.id = $1`, id).Scan(&week); err != nil {
+			return err
+		}
+		n.Params = map[string]string{"date": module.DateTitle(week)}
+	case reimbursements.RequestType:
+		n.Type = pick("claim.manager_approved", "claim.rejected")
+		if approve {
+			if err := reimbursements.NotifyPayroll(ctx, tx, requester); err != nil {
+				return err
+			}
+		}
+	case exits.RequestType:
+		n.Type = "exit.resignation_decided"
+	default:
+		return nil
+	}
+	return module.Notify(ctx, tx, n)
+}
+
 func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprovalStepRequestObject) (api.DecideApprovalStepResponseObject, error) {
 	if req.Body == nil {
 		return nil, errors.New("approvals: no body")
@@ -318,6 +357,9 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 				return stale
 			}
 			if err := settleSubject(ctx, tx, b, reqType, req.RequestId, approve, comment, lwd); err != nil {
+				return err
+			}
+			if err := notifyDecision(ctx, tx, reqType, req.RequestId, requester.String(), approve); err != nil {
 				return err
 			}
 		}
