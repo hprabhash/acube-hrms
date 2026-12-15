@@ -14,7 +14,8 @@
 SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE "C") FROM app.database_audit_actions),
   'account_action.approved,account_action.cancelled,account_action.invalidated,account_action.rejected,account_action.requested,'
   'auth.identity_linked,auth.invitation_accepted,auth.oidc_sign_in_failed,auth.password_changed,auth.password_reset_completed,'
-  'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.sign_in_failed,auth.totp_enabled,'
+  -- 00055 (IMP-124, AUTH-013): auth.session_ended_exited and auth.sign_in_refused_exited.
+  'auth.password_reset_requested,auth.recovery_code_used,auth.recovery_codes_regenerated,auth.session_ended_exited,auth.sign_in_failed,auth.sign_in_refused_exited,auth.totp_enabled,'
   'auth.totp_removed,auth.two_step_failed,branch.created,branch.updated,clearance.cancelled,clearance.completed,clearance.email_requested,clearance.expired,clearance.invalidated,clearance.started,company_suspension.actioned,company_suspension.cancelled,company_suspension.dismissed,company_suspension.requested,employee.created,employee.position_changed,'
   -- 00009 D2 (r5 D.2, D.3 #22): user.role_revoked, user.disabled and user.enabled moved here;
   -- user.action_refused is database-only.
@@ -37,6 +38,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'auth.two_step_succeeded,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
   'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
   'employee_salary.created,employee_salary.viewed,'
+  -- 00055 (IMP-124): the exit names.
+  'exit.accepted,exit.cancelled,exit.clearance_updated,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.resigned,exit.settings_updated,exit.started,exit.withdrawn,'
   'file.download_link_issued,file.upload_completed,file.upload_started,'
   'helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
   'holiday.added,holiday_calendar.created,holiday_calendar.published,'

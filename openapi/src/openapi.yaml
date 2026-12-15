@@ -52,6 +52,8 @@ tags:
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
   - name: Help desk
     description: Tickets to IT, HR, Payroll and Facilities, their queues, SLA and conversation (HELP-001; IMP-117). Provisional SLA targets and reopen window (BR-HELP-001).
+  - name: Exits
+    description: Resignations and employer-initiated exits, the manager's acceptance, HR's confirmed terms, clearance by IT, finance, the manager and HR, the exit interview and the end of sign-in after the last working day (HR-010, HR-011, AUTH-013; IMP-124). Provisional rules (BR-EXT-001).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -353,6 +355,24 @@ paths:
     $ref: paths/onboarding.yaml#/me-onboarding
   /me/onboarding/items/{itemKey}:
     $ref: paths/onboarding.yaml#/me-onboarding-item
+  /me/exit:
+    $ref: paths/exits.yaml#/me-exit
+  /me/exit/withdraw:
+    $ref: paths/exits.yaml#/me-exit-withdraw
+  /hr/exits:
+    $ref: paths/exits.yaml#/hr-exits
+  /hr/exits/settings:
+    $ref: paths/exits.yaml#/hr-exits-settings
+  /hr/exits/{exitId}:
+    $ref: paths/exits.yaml#/hr-exit
+  /hr/exits/{exitId}/confirm:
+    $ref: paths/exits.yaml#/hr-exit-confirm
+  /hr/exits/{exitId}/cancel:
+    $ref: paths/exits.yaml#/hr-exit-cancel
+  /hr/exits/{exitId}/clearance/{team}:
+    $ref: paths/exits.yaml#/hr-exit-clearance
+  /hr/exits/{exitId}/interview:
+    $ref: paths/exits.yaml#/hr-exit-interview
   /me/tickets:
     $ref: paths/helpdesk.yaml#/me-tickets
   /tickets/{ticketId}:
@@ -703,6 +723,21 @@ x-acube-permission-catalogue:
       description: "Handle the Facilities queue's tickets, for the branches granted (IMP-117, provisional name).",
       matrix: "Help desk, Facilities queue (V E b for it_admin)",
     }
+  exits.manage:
+    {
+      description: "Confirm resignations and start exits (type, final last working day, waiver), keep the HR clearance item and the exit interview, and set the notice rules (all branches), for the branches granted (IMP-124, provisional name). Sensitive.",
+      matrix: "Exits (V C E b for hr)",
+    }
+  exits.clear.it:
+    {
+      description: "See confirmed exits and clear or flag IT's item (laptop, accessories and access), for the branches granted (IMP-124, provisional name).",
+      matrix: "Exits, IT clearance (V E b for it_admin)",
+    }
+  exits.clear.finance:
+    {
+      description: "See confirmed exits and clear or flag finance's item (advances, loans and expense claims), for the branches granted (IMP-124, provisional name).",
+      matrix: "Exits, finance clearance (V E b for payroll)",
+    }
   onboarding.view:
     {
       description: "See the joiners and their payroll checklist items, for the branches granted (IMP-121, provisional name).",
@@ -823,7 +858,7 @@ x-acube-reserved-modules:
       decision: BR-CLM-001; BR-APR-001,
     }
   - {
-      module: Exits and full and final settlement,
+      module: "Full and final settlement (exit cases, clearance and the end of sign-in are built on provisional rules, IMP-124)",
       requirements: HR-010; HR-011,
       decision: BR-EXT-001; BR-GRT-001,
     }

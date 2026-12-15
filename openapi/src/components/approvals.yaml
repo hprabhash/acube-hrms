@@ -87,3 +87,11 @@ ApprovalDecision:
     comment:
       type: string
       maxLength: 2000
+    lastWorkingDay:
+      type: string
+      format: date
+      description: >-
+        For a resignation's manager step (exit.resignation; IMP-124) only: the last working day the
+        approver proposes instead of the one asked for, from today to a year ahead (422
+        /lastWorkingDay; also for any other request type). A resignation is accepted, never
+        rejected (422 /decision).

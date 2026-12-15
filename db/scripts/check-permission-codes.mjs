@@ -51,6 +51,9 @@ const designSensitive = new Set([
   // Help desk (IMP-117): HR and Payroll tickets are confidential (salary, tax, personal matters),
   // so their queues' codes are sensitive; IT and Facilities are not.
   "helpdesk.hr.handle", "helpdesk.payroll.handle",
+  // Exits (IMP-124, BR-EXT-001 provisional): exits.manage ends employment and sign-in and reads
+  // the exit interview, so granting it needs a second admin's approval; the clearing codes do not.
+  "exits.manage",
 ]);
 
 const failures = [];

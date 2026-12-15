@@ -1,0 +1,616 @@
+# Exits (HR-010, HR-011, AUTH-013; IMP-124): an employee resigns and may withdraw while it is
+# submitted; their manager accepts it in the approvals inbox (exit.resignation); HR covering the
+# employee confirms the separation type, final last working day and any waiver, or starts an
+# employer-initiated exit; IT, finance, the manager and HR clear in parallel; HR keeps the exit
+# interview. Sign-in and sessions end after the final last working day. Provisional rules
+# (BR-EXT-001; IMPLEMENTATION_DECISIONS "IMP-124 to IMP-126"). The settlement comes with IMP-125.
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  exitId: &exitId
+    name: exitId
+    in: path
+    required: true
+    schema:
+      type: string
+      format: uuid
+  team: &team
+    name: team
+    in: path
+    required: true
+    schema:
+      $ref: "../components/exits.yaml#/ExitClearanceTeam"
+
+_read: &read
+  permission: exits.manage
+  scopes: [branch, all]
+  resourceCheck: >-
+    Exits of employees in the branches the grant covers. Holders of exits.clear.it and
+    exits.clear.finance read the confirmed exits in their branches; managers their reports'
+    exits; the approver of a resignation's step that resignation. note and waiverReason only for
+    exit managers (and the employee); the interview only for exit managers, never on their own exit.
+_manage: &manage
+  permission: exits.manage
+  scopes: [branch, all]
+  resourceCheck: Exits of employees in the branches the grant covers, never the caller's own.
+_clear: &clear
+  permission: exits.manage
+  scopes: [branch, all]
+  resourceCheck: >-
+    Each team's item only: it by exits.clear.it and finance by exits.clear.finance covering the
+    employee, manager by the employee's manager today, hr by exits.manage covering the employee;
+    never by the leaver.
+_settings: &settings
+  permission: exits.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only.
+_own: &own
+  permission: self
+  scopes: [own]
+  resourceCheck: The caller's own exit only (their linked employee record).
+
+_person: &person
+  id: 00000000-0000-7000-8000-00000000f102
+  employeeCode: ATS-000120
+  displayName: Kavya Iyer
+_manager: &manager
+  id: 00000000-0000-7000-8000-0000000000a5
+  employeeCode: ATS-000001
+  displayName: Asha A
+_summary: &summary
+  id: 00000000-0000-7000-8000-00000000f301
+  employee: *person
+  branch: { id: 00000000-0000-7000-8000-0000000000a2, name: Head office A }
+  designation: { id: 00000000-0000-7000-8000-0000000000a4, name: Engineer }
+  separationType: resignation
+  status: clearing
+  submittedOn: "2026-12-01"
+  requestedLastWorkingDay: "2027-01-15"
+  finalLastWorkingDay: "2027-01-29"
+  daysToLastWorkingDay: 45
+  clearanceDone: 1
+  clearanceTotal: 4
+_clearance: &clearance
+  - { team: it, state: cleared, note: null, updatedBy: Ravi IT, updatedAt: "2026-12-14T05:00:00Z", canChange: false }
+  - { team: finance, state: flagged, note: Salary advance of 30000 still open, updatedBy: Pooja Payroll, updatedAt: "2026-12-14T06:00:00Z", canChange: false }
+  - { team: manager, state: pending, note: null, updatedBy: null, updatedAt: null, canChange: false }
+  - { team: hr, state: pending, note: null, updatedBy: null, updatedAt: null, canChange: true }
+_interview: &interview
+  interviewOn: "2026-12-12"
+  notes: Leaving for a larger role; would return.
+  rehire: "yes"
+  updatedBy: Hema HR
+  updatedAt: "2026-12-12T09:00:00Z"
+_exit: &exit
+  <<: *summary
+  department: { id: 00000000-0000-7000-8000-0000000000a3, name: Engineering }
+  manager: *manager
+  reason: Career growth
+  note: Thank you for the last three years.
+  noticeDays: 60
+  policyLastWorkingDay: "2027-01-30"
+  managerLastWorkingDay: "2027-01-29"
+  shortfallDays: 1
+  waivedDays: 1
+  waiverReason: Handover completed early
+  recoveryConsent: true
+  buyoutRequested: false
+  approvalRequestId: 00000000-0000-7000-8000-00000000f302
+  acceptedBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+  acceptedAt: "2026-12-02T05:00:00Z"
+  confirmedBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A }
+  confirmedAt: "2026-12-03T05:00:00Z"
+  withdrawnAt: null
+  cancelledBy: null
+  cancelledAt: null
+  cancelReason: null
+  clearance: *clearance
+  interview: *interview
+  context: { assetsHeld: 1, loansOpen: 1, claimsOpen: 0 }
+  canConfirm: true
+  canCancel: true
+  createdAt: "2026-12-01T05:00:00Z"
+  updatedAt: "2026-12-14T05:00:00Z"
+  version: '"4"'
+_terms: &terms
+  tier: confirmed
+  noticeDays: 60
+  policyLastWorkingDay: "2027-02-13"
+  shortfallRecovered: true
+  source: Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)
+
+me-exit:
+  get:
+    operationId: getMyExit
+    tags: [Exits]
+    summary: My exit
+    description: >-
+      The caller's open exit (or their latest withdrawn one), without the interview, and the notice
+      they owe if they resign today (by their tier: probation or confirmed; the company's exit
+      settings). 404 when the caller has no employee record.
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The caller's exit, if any, and their notice terms.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/MyExit"
+            example:
+              exit: { <<: *exit, interview: null, context: null, canConfirm: false, clearance: [] , status: accepted, clearanceDone: 0, clearanceTotal: 0, finalLastWorkingDay: null, shortfallDays: null, waivedDays: 0, waiverReason: null, confirmedBy: null, confirmedAt: null, version: '"2"' }
+              terms: *terms
+      "404": *r404
+  post:
+    operationId: resignMyExit
+    tags: [Exits]
+    summary: Resign
+    description: >-
+      Submits the caller's resignation, today, with a requested last working day from today to a
+      year ahead (422 /requestedLastWorkingDay), a reason of 1 to 200 characters (422 /reason) and an
+      optional note. The notice owed and the policy last working day are fixed now. A step for the
+      caller's manager (or the company's fallback leave approver) goes to the approvals inbox; with
+      nobody to approve, HR confirms it directly. 409 already_open while another exit is open; 409
+      not_eligible unless the caller has joined and is not leaving (probation or active).
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.resigned
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitResign"
+          example:
+            reason: Career growth
+            requestedLastWorkingDay: "2027-01-15"
+            note: Thank you for the last three years.
+            recoveryConsent: true
+            buyoutRequested: false
+    responses:
+      <<: *self
+      "201":
+        description: Submitted.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: { <<: *exit, status: submitted, interview: null, context: null, canConfirm: false, clearance: [], clearanceDone: 0, clearanceTotal: 0, finalLastWorkingDay: null, managerLastWorkingDay: null, shortfallDays: null, waivedDays: 0, waiverReason: null, acceptedBy: null, acceptedAt: null, confirmedBy: null, confirmedAt: null, version: '"1"' }
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+me-exit-withdraw:
+  post:
+    operationId: withdrawMyExit
+    tags: [Exits]
+    summary: Withdraw my resignation
+    description: >-
+      While it is submitted (409 not_withdrawable once accepted or confirmed; 404 with no open exit).
+      The manager's step is cancelled.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.withdrawn
+    responses:
+      <<: *self
+      "200":
+        description: Withdrawn.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: { <<: *exit, status: withdrawn, withdrawnAt: "2026-12-02T04:00:00Z", interview: null, context: null, canConfirm: false, clearance: [], clearanceDone: 0, clearanceTotal: 0, finalLastWorkingDay: null, managerLastWorkingDay: null, shortfallDays: null, waivedDays: 0, waiverReason: null, acceptedBy: null, acceptedAt: null, confirmedBy: null, confirmedAt: null, version: '"2"' }
+      "404": *r404
+      "409": *r409
+
+hr-exits:
+  get:
+    operationId: getExitOverview
+    tags: [Exits]
+    summary: Exits
+    description: >-
+      The key figures, every exit the caller may read (latest first, withdrawn ones excluded) and the
+      board by status, for exit managers, IT and finance clearers (confirmed exits) and managers of a
+      leaver (their reports'). 403 for anyone else.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The exits.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/ExitOverview"
+            example:
+              today: "2026-12-15"
+              kpis: { inProgress: 1, leavingThisMonth: 0, settling: 0, exitedLast12Months: 0 }
+              data: [*summary]
+              board:
+                - { status: submitted, count: 0, data: [] }
+                - { status: accepted, count: 0, data: [] }
+                - { status: confirmed, count: 0, data: [] }
+                - { status: clearing, count: 1, data: [*summary] }
+                - { status: settling, count: 0, data: [] }
+                - { status: settled, count: 0, data: [] }
+  post:
+    operationId: startExit
+    tags: [Exits]
+    summary: Start an exit
+    description: >-
+      HR records an exit directly, confirmed: any separation type (an employer-initiated one, or a
+      resignation received outside the system), with its reason (422 /reason), a final last working
+      day from 90 days ago to a year ahead and not before joining (422 /finalLastWorkingDay), and a
+      waiver of at most the shortfall with its reason (422 /waivedDays, /waiverReason). The employee
+      must have joined and not be leaving (422 /employeeId; 409 already_open with another open exit),
+      in a branch the grant covers, and not be the caller. The employee goes on notice with the final
+      last working day as their exit date, and the four clearance items open.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: exit.started
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitStart"
+          example:
+            employeeId: 00000000-0000-7000-8000-00000000f102
+            separationType: end_of_contract
+            reason: Contract ends
+            note: null
+            finalLastWorkingDay: "2027-01-29"
+            waivedDays: 0
+            waiverReason: null
+    responses:
+      <<: *guarded
+      "201":
+        description: Started.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: { <<: *exit, separationType: end_of_contract, reason: Contract ends, note: null, status: confirmed, recoveryConsent: false, approvalRequestId: null, acceptedBy: null, acceptedAt: null, managerLastWorkingDay: null, shortfallDays: 0, waivedDays: 0, waiverReason: null, interview: null, clearanceDone: 0, version: '"1"' }
+      "409": *r409
+      "422": *r422
+
+hr-exits-settings:
+  get:
+    operationId: getExitSettings
+    tags: [Exits]
+    summary: Exit settings
+    description: >-
+      The notice per tier and the separation types a notice shortfall is recovered on; the
+      provisional defaults (BR-EXT-001) with their source while the company has saved none (version
+      "0"). Exit managers of any branch read them.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/ExitSettings"
+            example:
+              noticeDaysProbation: 30
+              noticeDaysConfirmed: 60
+              noticeRecoveryTypes: [resignation]
+              isDefault: true
+              source: Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)
+              version: '"0"'
+  put:
+    operationId: updateExitSettings
+    tags: [Exits]
+    summary: Save exit settings
+    description: >-
+      Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the
+      separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep
+      their notice. If-Match is the settings' version ("0" for the defaults).
+    security: *unsafe
+    x-acube-authorization: *settings
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: exit.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitSettingsInput"
+          example:
+            noticeDaysProbation: 15
+            noticeDaysConfirmed: 60
+            noticeRecoveryTypes: [resignation]
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/ExitSettings"
+            example:
+              noticeDaysProbation: 15
+              noticeDaysConfirmed: 60
+              noticeRecoveryTypes: [resignation]
+              isDefault: false
+              source: Company setting
+              version: '"1"'
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-exit:
+  parameters:
+    - *exitId
+  get:
+    operationId: getExit
+    tags: [Exits]
+    summary: An exit
+    description: >-
+      The exit, its clearance and what is left to clear, and (for exit managers) the interview.
+      Reading an interview is audited.
+    x-acube-authorization: *read
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: sensitive
+    x-acube-audit: exit.interview_viewed
+    responses:
+      <<: *guarded
+      "200":
+        description: The exit.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: *exit
+      "404": *r404
+
+hr-exit-confirm:
+  parameters:
+    - *exitId
+  post:
+    operationId: confirmExit
+    tags: [Exits]
+    summary: Confirm an exit's terms
+    description: >-
+      Sets the separation type, the final last working day (from 90 days ago to a year ahead, not
+      before joining; 422 /finalLastWorkingDay) and a waiver of at most the shortfall with its reason
+      (422 /waivedDays, /waiverReason). From accepted, or from submitted when there is no manager
+      step (409 manager_pending); again while confirmed or clearing, to change the terms (409
+      not_confirmable otherwise). The employee goes on notice with the final last working day as
+      their exit date; the four clearance items open. Never on the caller's own exit. If-Match is the
+      exit's version.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: exit.confirmed
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitConfirm"
+          example:
+            separationType: resignation
+            finalLastWorkingDay: "2027-01-29"
+            waivedDays: 1
+            waiverReason: Handover completed early
+    responses:
+      <<: *guarded
+      "200":
+        description: Confirmed.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: { <<: *exit, status: confirmed, clearanceDone: 0, version: '"3"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-exit-cancel:
+  parameters:
+    - *exitId
+  post:
+    operationId: cancelExit
+    tags: [Exits]
+    summary: Cancel an exit
+    description: >-
+      HR cancels an accepted, confirmed or clearing exit, with a reason of 1 to 500 characters (422
+      /reason): the employee retracted and HR agreed, or an employer-initiated exit was reversed. Only
+      while the final last working day has not passed in the company's time zone, so no session has
+      ended (409 lwd_passed), and never once settling or later, when payroll has acted, or for a
+      submitted, withdrawn or cancelled exit (409 not_cancellable). The exit becomes cancelled; the
+      employee returns to the status they had before notice, without an exit date; the clearance
+      items stay as history. No manager step can be pending then. Never on the caller's own exit.
+      If-Match is the exit's version.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: exit.cancelled
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitCancel"
+          example:
+            reason: Termination reversed on appeal
+    responses:
+      <<: *guarded
+      "200":
+        description: Cancelled.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example:
+              { <<: *exit, status: cancelled, cancelledBy: { id: 00000000-0000-7000-8000-0000000000a1, displayName: Asha A },
+                cancelledAt: "2026-12-15T05:00:00Z", cancelReason: Termination reversed on appeal, canConfirm: false, canCancel: false,
+                interview: null, version: '"5"' }
+      "404": *r404
+      "409": *r409
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+hr-exit-clearance:
+  parameters:
+    - *exitId
+    - *team
+  post:
+    operationId: changeExitClearance
+    tags: [Exits]
+    summary: Clear or flag a team's item
+    description: >-
+      Sets the caller's team's item to pending, cleared or flagged (a flag needs a note of 1 to 500
+      characters; 422 /note), while the exit is confirmed, clearing or settling (409 not_clearing).
+      The first change moves a confirmed exit to clearing. Clearance never holds the settlement.
+    security: *unsafe
+    x-acube-authorization: *clear
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: exit.clearance_updated
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitClearanceChange"
+          example: { state: flagged, note: Salary advance of 30000 still open }
+    responses:
+      <<: *guarded
+      "200":
+        description: The exit after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: *exit
+      "404": *r404
+      "409": *r409
+      "422": *r422
+
+hr-exit-interview:
+  parameters:
+    - *exitId
+  post:
+    operationId: saveExitInterview
+    tags: [Exits]
+    summary: Record the exit interview
+    description: >-
+      The interview date (from the submission date to today; 422 /interviewOn), notes of up to 4,000
+      characters (422 /notes) and fit to rehire. Replaces what was recorded. Not on a withdrawn exit
+      (409 not_open) and never on the caller's own.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: sensitive
+    x-acube-audit: exit.interview_saved
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/exits.yaml#/ExitInterviewInput"
+          example: { interviewOn: "2026-12-12", notes: Leaving for a larger role; would return., rehire: "yes" }
+    responses:
+      <<: *guarded
+      "200":
+        description: The exit with the interview.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/exits.yaml#/Exit"
+            example: *exit
+      "404": *r404
+      "409": *r409
+      "422": *r422

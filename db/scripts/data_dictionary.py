@@ -33,6 +33,7 @@ GROUPS = [
     ("Announcements", "announcements announcement_reads"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
     ("Help desk", "helpdesk_tickets helpdesk_messages helpdesk_ticket_events helpdesk_ticket_sequences helpdesk_settings"),
+    ("Exits", "exit_cases exit_clearance_items exit_interviews exit_settings"),
     ("Notifications and audit", "notifications notification_deliveries audit_events"),
 ]
 
@@ -43,7 +44,7 @@ _SENSITIVE = (
     "password_credentials mfa_totp_factors mfa_recovery_codes platform_users platform_recovery_codes "
     "employee_bank_accounts employee_tax_ids employee_pt_exemptions employee_salaries employee_salary_lines payroll_run_lines "
     "payroll_run_line_items payroll_run_line_salaries payroll_run_lop payroll_run_variable payroll_run_arrears "
-    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers"
+    "payroll_run_holds payroll_hold_releases payroll_bank_advices payroll_bank_advice_payments tax_declarations tax_declaration_submissions employee_loans payroll_run_loan_recoveries reimbursement_claims payroll_run_claim_payments onboarding_offers exit_interviews"
 )
 _PERSONAL = (
     "employees employee_positions users sessions external_identities invitations audit_events notifications "
@@ -52,13 +53,13 @@ _PERSONAL = (
     "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
     "attendance_punches attendance_corrections timesheet_weeks timesheet_entries leave_requests leave_adjustments "
     "asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
-    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events"
+    "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items"
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs clients projects tax_declaration_windows claim_types "
-    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings"
+    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

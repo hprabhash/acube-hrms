@@ -3694,3 +3694,122 @@ A subagent built this unit under the spec; I reviewed it and reran the build.
   - Topic tiles are buttons labelled only by their name, stretched over the tile, because axe flagged `label-content-name-mismatch`.
 - **Codex review (read-only):** no findings.
 - **Real-API journey.** `e2e/real-api/helpdesk.spec.ts` (Tara raises, Irfan assigns and asks, Tara replies, Irfan resolves, Tara reopens) is held uncommitted with the announcements and onboarding journeys. The browser-test server would not start until IMP-128 fixed the seed origin, and an unfinished migration (IMP-124) is now in the working tree. All three run once IMP-124 lands.
+
+## IMP-135 and IMP-136: Notifications and email delivery (KL-108), spec (2026-12-15)
+
+**Sources.**
+- `DESIGN_SPEC_NOTIFICATIONS.md`: the Notifications page, the bell, the dashboard card, the company switches, and Integrations › Email templates.
+- Defaults follow the owner's directive of 2026-12-13.
+- Where the design conflicts with the approved security decisions, the decisions win and each conflict is recorded under IMP-074:
+  - the notifications table forbids salary, bank and identity data;
+  - no tokens or codes are sent;
+  - no email body is ever logged;
+  - two-step codes are TOTP, never emailed.
+
+**IMP-135: API, database and delivery.**
+
+1. **One `app.notify(...)` path** writes the in-app notification. Each module calls it at the event, in the same transaction.
+   - A notification carries a type, category, title and link only:
+     - the categories are Approvals, Payroll, System, Announcements and Help desk;
+     - titles never contain amounts, bank or identity data, or leave reasons. For example, "Your payslip for November is ready", never the net pay.
+   - The 19 events that are recorded only or silent today (inventory in the design spec) are wired, each with a test that the event creates the notification for the right recipients and nobody else. The 4 that deliver today are unchanged.
+2. **Email.**
+   - A new outbox kind `notification`, built on the existing encrypted outbox, claim-and-lease mailer and provider contract. A notification email body is the title plus a sign-in link, with no data.
+   - A mailer loop runs in the API process, so one process is enough for the demo.
+   - Delivery goes to the existing console sink in the demo. A real provider (KL-28: SES, Resend or SMTP) is an owner decision with a cost, so it is not built. The adapter interface is ready.
+   - `notification_deliveries` records each attempt.
+3. **Preferences.**
+   - Each person can switch email on or off per category in Profile › Notifications, a project addition because the design links "Preferences" to Profile.
+   - In-app notifications are always on.
+   - Mandatory emails cannot be switched off: security, password and invitation emails, and an exit-case decision.
+   - Precedence: a company switch that is off stops that email for everyone; then the template switch; then the person's choice.
+4. **Templates.**
+   - The design's 25 templates become editable subjects and intro lines over fixed, safe bodies. Placeholders are limited to an allow-list (first name, company, link), so no data fields can be added.
+   - Editors hold `organization.settings.manage`, per the permission matrix, which wins over the design's "super admin".
+   - There is no per-company branding (X-25), and the design's five email designs become one.
+5. **Endpoints.**
+   - `GET /me/notifications?category=&unread=`, paged;
+   - `POST /me/notifications/{id}/read` and `/read-all`;
+   - `GET /me/notifications/unread-count`, which is cheap and polled by the bell at most every 60 seconds, plus on focus;
+   - `GET/PUT /me/notification-preferences`;
+   - `GET/PUT /notification-settings`, for the company switches and templates.
+6. **Tests.** RED first: tenant isolation, recipients per event, no sensitive data in titles (a scanner test over every title template), the outbox and the claim-and-lease delivery path, and mandatory emails that ignore preferences.
+
+**IMP-136: screens.**
+
+7. **Notifications.**
+   - The bell shows the real unread count, as a link (the design has no popover).
+   - `/notifications` has the All, Unread, Approvals, Payroll and System tabs (plus Announcements and Help desk if the design's tab bar fits; otherwise filter chips), grouped Today, Yesterday and Earlier, with mark as read and mark all as read.
+   - The dashboard card shows "Recent notifications".
+8. **Settings.** Profile › Notifications holds the preferences. Settings holds the company switches; "Outgoing email" shows "Console (demo)" instead of "Connected". Integrations › Email templates has a preview and an editor.
+9. **Messages.** The roughly 40 toasts that promise an email or a notification are corrected to match what is actually sent.
+10. **Tests.** Vitest RED first, mock e2e with axe, and a real-API journey: approve leave, the requester's bell count rises, and the notification opens the leave.
+
+## IMP-137 and IMP-138: Tax proofs, spec (2026-12-15)
+
+**Sources.** `DESIGN_SPEC_TAX_PROOFS.md`: the employee's Proofs tab in `Payslips.dc.html`, payroll's `ProofVerification.dc.html`, and the review drawer in `Declarations.dc.html`. This builds on the declarations, windows and TDS of IMP-105 to IMP-107. It needs the uploads of IMP-119/120 (purpose `tax_proof`), so it comes after them. Defaults follow the owner's directive of 2026-12-13.
+
+**Defaults for the open questions:**
+1. **Two review surfaces.** Items are verified one at a time on the dedicated Proof verification page, using its status names. The Declarations drawer stays a whole-declaration view that links to it.
+2. **Reasons.** Reject and "Ask for info" need a reason, because the PRD requires one.
+3. **The deadline.** At the end of the `proofs_due` window, in the company's time zone, unverified items stop counting for TDS from the next run.
+   - Proofs submitted late can still be verified until the year's last run. Verified late amounts count from the following run.
+   - Shown to the employee as a dated notice.
+4. **No "Push to payroll" button.** Verification changes the run's input fingerprint (`app.payroll_input_marks`), so an affected draft run shows as stale and is recomputed. This is the existing pattern.
+5. **Files.** A20 wins over the design: PDF, PNG or JPEG, up to 5 files per item, 10 MB each, scanned and stored as the uploads unit specifies.
+
+**IMP-137: API and database.**
+1. `tax_proofs`: one row per declared item, with the claimed amount, the verified amount, the status (`submitted`, `needs_info`, `verified`, `rejected`), the reason, the files (through upload references), and who verified it and when. It is versioned and audited.
+2. **Partial acceptance.** "Verified" can take a lower amount. The verified amount is at most the declared amount (`min(proof, declared)`), and HR may lower it further with a reason.
+3. **TDS** uses declared amounts before the deadline. After it, only verified amounts count. The input marks include the proof states.
+4. **Endpoints.**
+   - `GET/POST /me/tax/proofs` (submit, resubmit after needs-info).
+   - `GET /payroll/tax/proofs?status=&section=` for the queue with its KPIs.
+   - `POST /payroll/tax/proofs/{id}/verify|ask|reject|undo`.
+   - Permissions are the payroll declaration codes. Proofs are personal financial data: the employee and payroll only, with row-level security and audited reads of the files.
+
+**IMP-138: screens.**
+5. **The employee's Proofs tab:** the progress ring, the item cards with a proof amount and an upload area, "Submit proof", and "Other sections".
+6. **Payroll's `/payroll/tax/proofs`:** To review, Done and All; the 480px verification sheet; Verify, Ask for info, Reject and Undo.
+7. **Tests:** Vitest RED first; mock e2e with axe; a real-API journey of submit, ask, resubmit and verify, ending with the recomputed run's TDS.
+
+## IMP-124 as built: exit cases, clearance and the end of sign-in (2026-12-15)
+
+A subagent built this unit under the spec; I reviewed it and reran the checks. The catalogue fingerprint is now `334 dbae268a4be7a23efe68211cc81293e4`.
+
+- **Permissions.** `exits.manage` (hr, sensitive, branch scope), `exits.clear.it` (it_admin) and `exits.clear.finance` (payroll). org_admin may assign all three.
+- **Settings.** `exit_settings` takes its defaults from the settlement package's `DefaultSettings()`, values and sources both, so the rules are not duplicated.
+- **Lifecycle.**
+  - Statuses: submitted → accepted → confirmed → clearing → settling → settled → closed, plus `withdrawn` (the employee, while submitted) and `cancelled` (HR, below). An employee has at most one open case.
+  - Resigning creates an `exit.resignation` step for `app.leave_approver`, who approves it in the inbox and may propose another last working day. A resignation step cannot be rejected; the employee withdraws instead.
+  - HR confirms from submitted only when no manager step is pending, and starts employer-initiated exits directly as confirmed.
+  - Confirming sets the final LWD, the shortfall (only for the recovery types) and any waiver. It also puts the employee on `on_notice`, with `exit_date` as the final LWD and the prior status kept. Entering settling sets `exited`.
+- **Cancel (added after Codex).**
+  - `POST /hr/exits/{id}/cancel {reason}` works from accepted, confirmed or clearing, while the final LWD has not passed.
+  - It restores the prior status, clears `exit_date`, freezes the case and allows a later exit. It is audited as `exit.cancelled`.
+  - It is refused from settling onwards, because payroll has acted.
+- **Clearance.** Four items (IT, finance, manager, HR), each pending, cleared or flagged; a flag needs a note. The items are cleared in parallel and never hold the settlement.
+  - IT and finance see what is still open: assets held, loans and claims.
+  - A clearer sees a case only once it has been confirmed.
+  - A manager or approver sees only the manager item.
+- **Private fields (after Codex).**
+  - Column privileges withhold the reason, note, consent, buyout, shortfall, waiver and cancel reason from `acube_app`.
+  - `app.exit_case_private` returns them only to an exit manager covering the employee, or to the employee.
+  - Managers, approvers and clearers get null. IMP-125 may widen this for payroll's settlement.
+- **The exit interview,** with "fit to rehire", belongs to exit managers only, never the leaver, and each read is audited.
+- **AUTH-013.** Sign-in is refused once the employee is exited, or once the day after the final LWD has begun in the company's time zone (`auth.sign_in_refused_exited`). Binding a session then revokes all of the user's sessions (`auth.session_ended_exited`) and answers 401. `tenant.go` commits when binding finds no row, so the revoke and its audit are kept.
+- **Defaults.**
+  - A requested last working day may be up to 365 days ahead.
+  - An interview may be dated up to 90 days back.
+  - The overview shows "exited in the last 12 months" as a count, not an attrition rate, because there is no agreed headcount base.
+- **Seeds.**
+  - Demo: eight fictional cases covering every state.
+  - Browser: Ravi IT and Pooja Payroll as clearers, Devi as manager, and Leela L (`leaver@`) as the leaver.
+- **Codex review (read-only).** No AUTH-013 bypass, and the `tenant.go` commit is safe. Its two findings were fixed RED first:
+  1. a confirmed exit could not be undone: the cancel action above;
+  2. managers read the reason and the consent flags: column privileges.
+- **IMP-125 must:**
+  - add the settling → settled → closed moves;
+  - pay in the settlement only what the monthly run did not (the run may prorate `on_notice` people to `exit_date`);
+  - use the stored shortfall, waiver and consent;
+  - un-reserve the `settlements` path segment.

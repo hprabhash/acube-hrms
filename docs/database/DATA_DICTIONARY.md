@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00054
+- **Schema version:** migration 00055
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 102 tables in 16 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 323 functions of schema `app`.
+- **Contents:** 106 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 334 functions of schema `app`.
 
 ## Conventions
 
@@ -1498,10 +1498,10 @@ Constraints and indexes:
 - Unique `employees_tenant_id_user_id_key`: `UNIQUE (tenant_id, user_id)`
 - Foreign key `employees_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Foreign key `employees_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id)`
-- Check `employees_check`: `CHECK (((status = 'exited'::text) = (exit_date IS NOT NULL)))`
 - Check `employees_check1`: `CHECK (((exit_date IS NULL) OR (exit_date >= joining_date)))`
 - Check `employees_check2`: `CHECK (((birth_date IS NULL) OR (birth_date < joining_date)))`
 - Check `employees_employee_code_check`: `CHECK ((employee_code ~ '^[A-Z][A-Z0-9]{1,9}-[0-9]{6}$'::text))`
+- Check `employees_exit_date_check`: `CHECK ((((status <> 'exited'::text) OR (exit_date IS NOT NULL)) AND ((exit_date IS NULL) OR (status = ANY (ARRAY['on_notice'::text, 'exited'::text])))))`
 - Check `employees_first_name_check`: `CHECK (((length(btrim(first_name)) >= 1) AND (length(btrim(first_name)) <= 100)))`
 - Check `employees_gender_check`: `CHECK ((gender = ANY (ARRAY['female'::text, 'male'::text, 'other'::text])))`
 - Check `employees_last_name_check`: `CHECK (((length(btrim(last_name)) >= 1) AND (length(btrim(last_name)) <= 100)))`
@@ -4489,6 +4489,238 @@ Triggers:
 - `helpdesk_settings_no_delete`: `BEFORE DELETE ON public.helpdesk_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
 - `helpdesk_settings_no_truncate`: `BEFORE TRUNCATE ON public.helpdesk_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
+## Exits
+
+### `exit_cases`
+
+An employee's exit: type, dates, notice, waiver, consent and status (IMP-124, HR-010; BR-EXT-001 provisional). Confidential: HR, the employee, their manager and the clearing teams.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (approval_request_id, buyout_requested, employee_id, final_lwd, id, note, notice_days, policy_lwd, reason, recovery_consent, requested_lwd, separation_type, shortfall_days, status, submitted_on, tenant_id, waived_days, waiver_reason), SELECT (accepted_at, accepted_by, approval_request_id, cancelled_at, cancelled_by, confirmed_at, confirmed_by, created_at, created_by, employee_id, final_lwd, id, manager_lwd, notice_days, policy_lwd, prior_status, requested_lwd, separation_type, status, submitted_on, tenant_id, updated_at, updated_by, version, withdrawn_at), UPDATE (cancel_reason, final_lwd, manager_lwd, separation_type, shortfall_days, status, waived_days, waiver_reason); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                | Type                       | Null | Default             |
+| --------------------- | -------------------------- | ---- | ------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`          |
+| `tenant_id`           | `uuid`                     | no   |                     |
+| `employee_id`         | `uuid`                     | no   |                     |
+| `separation_type`     | `text`                     | no   |                     |
+| `reason`              | `text`                     | no   |                     |
+| `note`                | `text`                     | yes  |                     |
+| `submitted_on`        | `date`                     | no   |                     |
+| `requested_lwd`       | `date`                     | no   |                     |
+| `notice_days`         | `integer`                  | no   |                     |
+| `policy_lwd`          | `date`                     | no   |                     |
+| `manager_lwd`         | `date`                     | yes  |                     |
+| `final_lwd`           | `date`                     | yes  |                     |
+| `shortfall_days`      | `integer`                  | yes  |                     |
+| `waived_days`         | `integer`                  | no   | `0`                 |
+| `waiver_reason`       | `text`                     | yes  |                     |
+| `recovery_consent`    | `boolean`                  | no   | `false`             |
+| `buyout_requested`    | `boolean`                  | no   | `false`             |
+| `status`              | `text`                     | no   | `'submitted'::text` |
+| `approval_request_id` | `uuid`                     | yes  |                     |
+| `created_by`          | `uuid`                     | no   |                     |
+| `accepted_by`         | `uuid`                     | yes  |                     |
+| `accepted_at`         | `timestamp with time zone` | yes  |                     |
+| `confirmed_by`        | `uuid`                     | yes  |                     |
+| `confirmed_at`        | `timestamp with time zone` | yes  |                     |
+| `withdrawn_at`        | `timestamp with time zone` | yes  |                     |
+| `prior_status`        | `text`                     | yes  |                     |
+| `cancelled_by`        | `uuid`                     | yes  |                     |
+| `cancelled_at`        | `timestamp with time zone` | yes  |                     |
+| `cancel_reason`       | `text`                     | yes  |                     |
+| `updated_by`          | `uuid`                     | no   |                     |
+| `version`             | `integer`                  | no   | `1`                 |
+| `created_at`          | `timestamp with time zone` | no   | `now()`             |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`             |
+
+Constraints and indexes:
+
+- Primary key `exit_cases_pkey`: `PRIMARY KEY (id)`
+- Unique `exit_cases_tenant_id_approval_request_id_key`: `UNIQUE (tenant_id, approval_request_id)`
+- Unique `exit_cases_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_accepted_by_fkey`: `FOREIGN KEY (tenant_id, accepted_by) REFERENCES users(tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_approval_request_id_fkey`: `FOREIGN KEY (tenant_id, approval_request_id) REFERENCES approval_requests(tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_cancelled_by_fkey`: `FOREIGN KEY (tenant_id, cancelled_by) REFERENCES users(tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_confirmed_by_fkey`: `FOREIGN KEY (tenant_id, confirmed_by) REFERENCES users(tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_created_by_fkey`: `FOREIGN KEY (tenant_id, created_by) REFERENCES users(tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `exit_cases_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `exit_cases_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `exit_cases_cancel_reason_check`: `CHECK (((length(btrim(cancel_reason)) >= 1) AND (length(btrim(cancel_reason)) <= 500)))`
+- Check `exit_cases_check`: `CHECK ((policy_lwd = (submitted_on + notice_days)))`
+- Check `exit_cases_check1`: `CHECK (((accepted_at IS NULL) = (accepted_by IS NULL)))`
+- Check `exit_cases_check10`: `CHECK (((waived_days = 0) OR (waiver_reason IS NOT NULL)))`
+- Check `exit_cases_check11`: `CHECK ((waived_days <= COALESCE(shortfall_days, 0)))`
+- Check `exit_cases_check2`: `CHECK (((confirmed_at IS NULL) = (confirmed_by IS NULL)))`
+- Check `exit_cases_check3`: `CHECK (((status <> 'accepted'::text) OR (accepted_at IS NOT NULL)))`
+- Check `exit_cases_check4`: `CHECK (((status <> ALL (ARRAY['confirmed'::text, 'clearing'::text, 'settling'::text, 'settled'::text, 'closed'::text])) OR ((final_lwd IS NOT NULL) AND (confirmed_at IS NOT NULL) AND (shortfall_days IS NOT NULL))))`
+- Check `exit_cases_check5`: `CHECK (((status = ANY (ARRAY['confirmed'::text, 'clearing'::text, 'settling'::text, 'settled'::text, 'closed'::text, 'cancelled'::text])) OR ((final_lwd IS NULL) AND (confirmed_at IS NULL) AND (shortfall_days IS NULL))))`
+- Check `exit_cases_check6`: `CHECK (((cancelled_at IS NULL) = (cancelled_by IS NULL)))`
+- Check `exit_cases_check7`: `CHECK (((status = 'cancelled'::text) = (cancelled_at IS NOT NULL)))`
+- Check `exit_cases_check8`: `CHECK (((status <> 'cancelled'::text) OR (cancel_reason IS NOT NULL)))`
+- Check `exit_cases_check9`: `CHECK (((status = 'withdrawn'::text) = (withdrawn_at IS NOT NULL)))`
+- Check `exit_cases_note_check`: `CHECK (((length(btrim(note)) >= 1) AND (length(btrim(note)) <= 2000)))`
+- Check `exit_cases_notice_days_check`: `CHECK (((notice_days >= 0) AND (notice_days <= 365)))`
+- Check `exit_cases_prior_status_check`: `CHECK ((prior_status = ANY (ARRAY['probation'::text, 'active'::text])))`
+- Check `exit_cases_reason_check`: `CHECK (((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 200)))`
+- Check `exit_cases_separation_type_check`: `CHECK ((separation_type = ANY (ARRAY['resignation'::text, 'termination'::text, 'retirement'::text, 'end_of_contract'::text, 'absconding'::text, 'medical'::text, 'death'::text])))`
+- Check `exit_cases_shortfall_days_check`: `CHECK ((shortfall_days >= 0))`
+- Check `exit_cases_status_check`: `CHECK ((status = ANY (ARRAY['submitted'::text, 'accepted'::text, 'confirmed'::text, 'clearing'::text, 'settling'::text, 'settled'::text, 'closed'::text, 'withdrawn'::text, 'cancelled'::text])))`
+- Check `exit_cases_version_check`: `CHECK ((version >= 1))`
+- Check `exit_cases_waived_days_check`: `CHECK ((waived_days >= 0))`
+- Check `exit_cases_waiver_reason_check`: `CHECK (((length(btrim(waiver_reason)) >= 1) AND (length(btrim(waiver_reason)) <= 500)))`
+- Index `exit_cases_by_status`: `btree (tenant_id, status)`
+- Index `exit_cases_one_open`: `btree (tenant_id, employee_id) WHERE (status <> ALL (ARRAY['withdrawn'::text, 'cancelled'::text]))`
+
+Row-level security policies:
+
+- `exit_cases_insert` (restrictive, INSERT, to acube_app); with check `(app.bound_user_covers_employee('exits.manage'::text, employee_id) OR (app.bound_user_is_employee(employee_id) AND (status = 'submitted'::text)))`
+- `exit_cases_select` (restrictive, SELECT, to acube_app); using `(app.bound_user_covers_employee('exits.manage'::text, employee_id) OR app.bound_user_is_employee(employee_id) OR app.bound_user_manages_employee(employee_id) OR app.bound_user_approves(approval_request_id) OR ((confirmed_at IS NOT NULL) AND (app.bound_user_covers_employee('exits.clear.it'::text, employee_id) OR app.bound_user_covers_employee('exits.clear.finance'::text, employee_id))))`
+- `exit_cases_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_covers_employee('exits.manage'::text, employee_id) OR app.bound_user_is_employee(employee_id) OR app.bound_user_approves(approval_request_id))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `exit_cases_employee_status`: `AFTER INSERT OR UPDATE OF status, final_lwd ON public.exit_cases FOR EACH ROW EXECUTE FUNCTION app.exit_case_employee_status()`
+- `exit_cases_guard`: `BEFORE INSERT OR UPDATE ON public.exit_cases FOR EACH ROW EXECUTE FUNCTION app.exit_case_guard()`
+- `exit_cases_no_delete`: `BEFORE DELETE ON public.exit_cases FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `exit_cases_no_truncate`: `BEFORE TRUNCATE ON public.exit_cases FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `exit_cases_verify`: `BEFORE INSERT OR UPDATE ON public.exit_cases FOR EACH ROW EXECUTE FUNCTION app.exit_case_check()`
+
+### `exit_clearance_items`
+
+A team's exit clearance (IT, finance, manager, HR): pending, cleared or flagged with a note (IMP-124). Never holds the settlement.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` INSERT (case_id, team, tenant_id), UPDATE (note, state); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default           |
+| ------------ | -------------------------- | ---- | ----------------- |
+| `id`         | `uuid`                     | no   | `uuidv7()`        |
+| `tenant_id`  | `uuid`                     | no   |                   |
+| `case_id`    | `uuid`                     | no   |                   |
+| `team`       | `text`                     | no   |                   |
+| `state`      | `text`                     | no   | `'pending'::text` |
+| `note`       | `text`                     | yes  |                   |
+| `updated_by` | `uuid`                     | yes  |                   |
+| `updated_at` | `timestamp with time zone` | no   | `now()`           |
+
+Constraints and indexes:
+
+- Primary key `exit_clearance_items_pkey`: `PRIMARY KEY (id)`
+- Unique `exit_clearance_items_tenant_id_case_id_team_key`: `UNIQUE (tenant_id, case_id, team)`
+- Unique `exit_clearance_items_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `exit_clearance_items_tenant_id_case_id_fkey`: `FOREIGN KEY (tenant_id, case_id) REFERENCES exit_cases(tenant_id, id)`
+- Foreign key `exit_clearance_items_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `exit_clearance_items_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `exit_clearance_items_check`: `CHECK (((state <> 'flagged'::text) OR (note IS NOT NULL)))`
+- Check `exit_clearance_items_note_check`: `CHECK (((length(btrim(note)) >= 1) AND (length(btrim(note)) <= 500)))`
+- Check `exit_clearance_items_state_check`: `CHECK ((state = ANY (ARRAY['pending'::text, 'cleared'::text, 'flagged'::text])))`
+- Check `exit_clearance_items_team_check`: `CHECK ((team = ANY (ARRAY['it'::text, 'finance'::text, 'manager'::text, 'hr'::text])))`
+
+Row-level security policies:
+
+- `exit_clearance_items_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM exit_cases c WHERE ((c.tenant_id = exit_clearance_items.tenant_id) AND (c.id = exit_clearance_items.case_id) AND app.bound_user_covers_employee('exits.manage'::text, c.employee_id))))`
+- `exit_clearance_items_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM exit_cases c WHERE ((c.tenant_id = exit_clearance_items.tenant_id) AND (c.id = exit_clearance_items.case_id) AND ((exit_clearance_items.team = 'manager'::text) OR app.bound_user_is_employee(c.employee_id) OR app.bound_user_covers_employee('exits.manage'::text, c.employee_id) OR app.bound_user_covers_employee('exits.clear.it'::text, c.employee_id) OR app.bound_user_covers_employee('exits.clear.finance'::text, c.employee_id)))))`
+- `exit_clearance_items_update` (restrictive, UPDATE, to acube_app); using `(EXISTS ( SELECT 1 FROM exit_cases c WHERE ((c.tenant_id = exit_clearance_items.tenant_id) AND (c.id = exit_clearance_items.case_id) AND (exit_clearance_items.team = ANY (app.bound_user_exit_teams(c.employee_id))))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `exit_clearance_items_guard`: `BEFORE INSERT OR UPDATE ON public.exit_clearance_items FOR EACH ROW EXECUTE FUNCTION app.exit_clearance_guard()`
+- `exit_clearance_items_no_delete`: `BEFORE DELETE ON public.exit_clearance_items FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `exit_clearance_items_no_truncate`: `BEFORE TRUNCATE ON public.exit_clearance_items FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `exit_clearance_items_progress`: `AFTER UPDATE ON public.exit_clearance_items FOR EACH ROW EXECUTE FUNCTION app.exit_clearance_progress()`
+
+### `exit_interviews`
+
+The exit interview: date, notes (sensitive) and fit to rehire, for exit managers only (IMP-124).
+
+- **Row-level security:** yes
+- **Data class:** Sensitive
+- **Grants:** `acube_app` INSERT (case_id, interview_on, notes, rehire, tenant_id), UPDATE (interview_on, notes, rehire); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column         | Type                       | Null | Default    |
+| -------------- | -------------------------- | ---- | ---------- |
+| `id`           | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`    | `uuid`                     | no   |            |
+| `case_id`      | `uuid`                     | no   |            |
+| `interview_on` | `date`                     | yes  |            |
+| `notes`        | `text`                     | yes  |            |
+| `rehire`       | `text`                     | yes  |            |
+| `updated_by`   | `uuid`                     | no   |            |
+| `version`      | `integer`                  | no   | `1`        |
+| `created_at`   | `timestamp with time zone` | no   | `now()`    |
+| `updated_at`   | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `exit_interviews_pkey`: `PRIMARY KEY (id)`
+- Unique `exit_interviews_tenant_id_case_id_key`: `UNIQUE (tenant_id, case_id)`
+- Unique `exit_interviews_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `exit_interviews_tenant_id_case_id_fkey`: `FOREIGN KEY (tenant_id, case_id) REFERENCES exit_cases(tenant_id, id)`
+- Foreign key `exit_interviews_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `exit_interviews_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `exit_interviews_notes_check`: `CHECK (((length(btrim(notes)) >= 1) AND (length(btrim(notes)) <= 4000)))`
+- Check `exit_interviews_rehire_check`: `CHECK ((rehire = ANY (ARRAY['yes'::text, 'no'::text, 'review'::text])))`
+- Check `exit_interviews_version_check`: `CHECK ((version >= 1))`
+
+Row-level security policies:
+
+- `exit_interviews_insert` (restrictive, INSERT, to acube_app); with check `(EXISTS ( SELECT 1 FROM exit_cases c WHERE ((c.tenant_id = exit_interviews.tenant_id) AND (c.id = exit_interviews.case_id) AND app.bound_user_covers_employee('exits.manage'::text, c.employee_id) AND (NOT app.bound_user_is_employee(c.employee_id)))))`
+- `exit_interviews_select` (restrictive, SELECT, to acube_app); using `(EXISTS ( SELECT 1 FROM exit_cases c WHERE ((c.tenant_id = exit_interviews.tenant_id) AND (c.id = exit_interviews.case_id) AND app.bound_user_covers_employee('exits.manage'::text, c.employee_id) AND (NOT app.bound_user_is_employee(c.employee_id)))))`
+- `exit_interviews_update` (restrictive, UPDATE, to acube_app); using `(EXISTS ( SELECT 1 FROM exit_cases c WHERE ((c.tenant_id = exit_interviews.tenant_id) AND (c.id = exit_interviews.case_id) AND app.bound_user_covers_employee('exits.manage'::text, c.employee_id) AND (NOT app.bound_user_is_employee(c.employee_id)))))`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `exit_interviews_guard`: `BEFORE INSERT OR UPDATE ON public.exit_interviews FOR EACH ROW EXECUTE FUNCTION app.exit_interview_guard()`
+- `exit_interviews_no_delete`: `BEFORE DELETE ON public.exit_interviews FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `exit_interviews_no_truncate`: `BEFORE TRUNCATE ON public.exit_interviews FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `exit_settings`
+
+A company's exit settings: notice per tier and the types a shortfall counts on (IMP-124; BR-EXT-001 provisional defaults, held by the API, when absent).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (notice_days_confirmed, notice_days_probation, notice_recovery_types, tenant_id), UPDATE (notice_days_confirmed, notice_days_probation, notice_recovery_types); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                  | Type                       | Null | Default        |
+| ----------------------- | -------------------------- | ---- | -------------- |
+| `tenant_id`             | `uuid`                     | no   |                |
+| `notice_days_probation` | `integer`                  | no   |                |
+| `notice_days_confirmed` | `integer`                  | no   |                |
+| `notice_recovery_types` | `text[]`                   | no   | `'{}'::text[]` |
+| `updated_by`            | `uuid`                     | no   |                |
+| `version`               | `integer`                  | no   | `1`            |
+| `updated_at`            | `timestamp with time zone` | no   | `now()`        |
+
+Constraints and indexes:
+
+- Primary key `exit_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `exit_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `exit_settings_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `exit_settings_notice_days_confirmed_check`: `CHECK (((notice_days_confirmed >= 0) AND (notice_days_confirmed <= 365)))`
+- Check `exit_settings_notice_days_probation_check`: `CHECK (((notice_days_probation >= 0) AND (notice_days_probation <= 365)))`
+- Check `exit_settings_notice_recovery_types_check`: `CHECK (((notice_recovery_types <@ ARRAY['resignation'::text, 'termination'::text, 'retirement'::text, 'end_of_contract'::text, 'absconding'::text, 'medical'::text, 'death'::text]) AND (array_position(notice_recovery_types, NULL::text) IS NULL)))`
+- Check `exit_settings_version_check`: `CHECK ((version >= 1))`
+
+Row-level security policies:
+
+- `exit_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('exits.manage'::text)`
+- `exit_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('exits.manage'::text)`; with check `app.bound_user_all_scope('exits.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `exit_settings_guard`: `BEFORE INSERT OR UPDATE ON public.exit_settings FOR EACH ROW EXECUTE FUNCTION app.exit_settings_guard()`
+- `exit_settings_no_delete`: `BEFORE DELETE ON public.exit_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `exit_settings_no_truncate`: `BEFORE TRUNCATE ON public.exit_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Notifications and audit
 
 ### `notifications`
@@ -4611,7 +4843,7 @@ Constraints and indexes:
 - Check `audit_events_entity_type_check`: `CHECK ((entity_type ~ '^[a-z][a-z_]{1,49}$'::text))`
 - Check `audit_events_request_id_check`: `CHECK ((length(request_id) <= 100))`
 - Check `audit_events_request_id_opaque`: `CHECK ((request_id ~ '^[A-Za-z0-9_-]{1,100}$'::text))`
-- Check `audit_events_unauthenticated_actions`: `CHECK (((actor_type = 'unauthenticated'::text) = (action = ANY (ARRAY['auth.sign_in_failed'::text, 'auth.two_step_failed'::text, 'auth.oidc_sign_in_failed'::text, 'auth.password_reset_requested'::text]))))`
+- Check `audit_events_unauthenticated_actions`: `CHECK (((actor_type = 'unauthenticated'::text) = (action = ANY (ARRAY['auth.sign_in_failed'::text, 'auth.two_step_failed'::text, 'auth.oidc_sign_in_failed'::text, 'auth.password_reset_requested'::text, 'auth.sign_in_refused_exited'::text]))))`
 - Index `audit_events_actor_idx`: `btree (tenant_id, actor_user_id, occurred_at DESC) WHERE (actor_user_id IS NOT NULL)`
 - Index `audit_events_entity_idx`: `btree (tenant_id, entity_type, entity_id, occurred_at DESC)`
 - Index `audit_events_time_idx`: `btree (tenant_id, occurred_at DESC)`
@@ -4726,6 +4958,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bound_user_covers_employee(p_code text, p_employee uuid)`                                                                                                                                                                                                                                       | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_joiner(p_code text, p_employee uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_covers_project(p_code text, p_manager uuid)`                                                                                                                                                                                                                                         | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `bound_user_exit_teams(p_employee uuid)`                                                                                                                                                                                                                                                         | `text[]`                                                                                                                                                                                                                            | definer  | acube_app, acube_owner      |             |
 | `bound_user_handles_ticket(p_category text, p_branch uuid)`                                                                                                                                                                                                                                      | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_in_audience(p_kind text, p_branch uuid, p_department uuid)`                                                                                                                                                                                                                          | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_is_employee(p_employee uuid)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
@@ -4771,6 +5004,15 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `epoch_on_password()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `epoch_on_totp()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `execute_account_action(p_tenant uuid, p_actor uuid, p_target uuid, p_action text, p_request uuid)`                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `exit_case_check()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `exit_case_employee_status()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `exit_case_guard()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `exit_case_private(p_case uuid)`                                                                                                                                                                                                                                                                 | `TABLE(reason text, note text, recovery_consent boolean, buyout_requested boolean, shortfall_days integer, waived_days integer, waiver_reason text, cancel_reason text)`                                                            | definer  | acube_app, acube_owner      |             |
+| `exit_clearance_context(p_case uuid)`                                                                                                                                                                                                                                                            | `TABLE(assets_held integer, loans_open integer, claims_open integer)`                                                                                                                                                               | definer  | acube_app, acube_owner      |             |
+| `exit_clearance_guard()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `exit_clearance_progress()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
+| `exit_interview_guard()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `exit_settings_guard()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `expire_clearance_attempts(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                          | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `expire_second_admin_requests(p_tenant uuid)`                                                                                                                                                                                                                                                    | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `find_challenge(p_challenge_token text)`                                                                                                                                                                                                                                                         | `two_step_challenges`                                                                                                                                                                                                               | definer  | acube_owner                 |             |
@@ -4946,6 +5188,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `tax_declaration_write()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `token_hash(p_token text)`                                                                                                                                                                                                                                                                       | `bytea`                                                                                                                                                                                                                             | definer  | acube_owner                 |             |
 | `use_clearance_token(a clearance_attempts, p_kind text, p_token text)`                                                                                                                                                                                                                           | `email_verification_tokens`                                                                                                                                                                                                         | definer  | acube_owner                 |             |
+| `user_access_ended(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                                  | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `user_assignment_covers(p_tenant uuid, p_user uuid, p_all boolean, p_branches uuid[])`                                                                                                                                                                                                           | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `user_employee_branch(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                               | `uuid`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `user_has_use(p_tenant uuid, p_user uuid, p_code text)`                                                                                                                                                                                                                                          | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |

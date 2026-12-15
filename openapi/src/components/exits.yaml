@@ -1,0 +1,293 @@
+# Exits (HR-010, HR-011, AUTH-013; IMP-124). An employee resigns, their manager accepts (an
+# approvals-inbox step, exit.resignation), HR confirms the separation type, final last working day
+# (LWD) and any waiver, or starts an employer-initiated exit; four teams clear in parallel; sign-in
+# ends after the final LWD. Notice and shortfall rules are provisional defaults (BR-EXT-001;
+# research EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8). The settlement (settling, settled,
+# closed) comes with IMP-125.
+ExitSeparationType:
+  type: string
+  enum: [resignation, termination, retirement, end_of_contract, absconding, medical, death]
+ExitStatus:
+  type: string
+  enum: [submitted, accepted, confirmed, clearing, settling, settled, closed, withdrawn, cancelled]
+  description: >-
+    submitted (the employee resigned), accepted (their manager's step approved), confirmed (HR set
+    the final terms; the employee is on notice), clearing (a team has acted), settling, settled and
+    closed (the settlement, IMP-125), withdrawn (by the employee while submitted), cancelled (by HR
+    while accepted, confirmed or clearing, before the final LWD has passed; the employee is back in
+    the status they had before notice).
+ExitRehire:
+  type: string
+  enum: ["yes", "no", review]
+ExitClearanceTeam:
+  type: string
+  enum: [it, finance, manager, hr]
+  description: >-
+    it (laptop, accessories and access; exits.clear.it), finance (advances, loans and expense
+    claims; exits.clear.finance), manager (handover and project access; the employee's manager), hr
+    (No Dues certificate and exit interview; exits.manage).
+ExitClearanceState:
+  type: string
+  enum: [pending, cleared, flagged]
+ExitClearanceItem:
+  type: object
+  required: [team, state, note, updatedBy, updatedAt, canChange]
+  properties:
+    team: { $ref: "#/ExitClearanceTeam" }
+    state: { $ref: "#/ExitClearanceState" }
+    note: { type: [string, "null"], description: "Why it is flagged, or a remark." }
+    updatedBy: { type: [string, "null"], description: Who last changed it (display name). }
+    updatedAt: { type: [string, "null"], format: date-time }
+    canChange: { type: boolean, description: The caller may change it now. }
+ExitClearanceContext:
+  type: object
+  description: What is left to clear, from the assets, loans and reimbursement records.
+  required: [assetsHeld, loansOpen, claimsOpen]
+  properties:
+    assetsHeld: { type: integer, description: Devices assigned and not returned. }
+    loansOpen: { type: integer, description: Approved loans and advances not fully recovered by approved or paid runs. }
+    claimsOpen: { type: integer, description: Reimbursement claims not yet paid or closed. }
+ExitInterview:
+  type: object
+  description: The exit interview, for exit managers only; reading it is audited.
+  required: [interviewOn, notes, rehire, updatedBy, updatedAt]
+  properties:
+    interviewOn: { type: [string, "null"], format: date }
+    notes: { type: [string, "null"] }
+    rehire:
+      oneOf:
+        - $ref: "#/ExitRehire"
+        - type: "null"
+    updatedBy: { type: string, description: Display name. }
+    updatedAt: { type: string, format: date-time }
+ExitSummary:
+  type: object
+  description: An exit as the list and the board show it.
+  required:
+    [id, employee, branch, designation, separationType, status, submittedOn, requestedLastWorkingDay, finalLastWorkingDay, daysToLastWorkingDay, clearanceDone, clearanceTotal]
+  properties:
+    id: { type: string, format: uuid }
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    branch:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    designation:
+      oneOf:
+        - $ref: "./common.yaml#/schemas/Ref"
+        - type: "null"
+    separationType: { $ref: "#/ExitSeparationType" }
+    status: { $ref: "#/ExitStatus" }
+    submittedOn: { type: string, format: date }
+    requestedLastWorkingDay: { type: string, format: date }
+    finalLastWorkingDay: { type: [string, "null"], format: date }
+    daysToLastWorkingDay:
+      type: [integer, "null"]
+      description: From the company's today to the final LWD (the requested one before confirming); negative once passed.
+    clearanceDone: { type: integer, description: Items cleared. }
+    clearanceTotal: { type: integer, description: "Items (four once confirmed, none before)." }
+Exit:
+  description: >-
+    An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays,
+    waiverReason and cancelReason are shown to exit managers covering the employee and the employee
+    only (null for the manager, the step's approver and the clearers; the database serves them to
+    those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and
+    saveExitInterview (null otherwise, and on the other operations; reading it is audited); context
+    to exit managers and IT and finance clearers.
+  allOf:
+    - $ref: "#/ExitSummary"
+    - type: object
+      required:
+        [department, manager, reason, note, noticeDays, policyLastWorkingDay, managerLastWorkingDay, shortfallDays, waivedDays, waiverReason, recoveryConsent, buyoutRequested, approvalRequestId, acceptedBy, acceptedAt, confirmedBy, confirmedAt, withdrawnAt, cancelledBy, cancelledAt, cancelReason, clearance, interview, context, canConfirm, canCancel, createdAt, updatedAt, version]
+      properties:
+        department:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/Ref"
+            - type: "null"
+        manager:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/PersonRef"
+            - type: "null"
+        reason: { type: [string, "null"] }
+        note: { type: [string, "null"] }
+        noticeDays: { type: integer, description: Notice owed by the employee's tier when submitted (company exit settings). }
+        policyLastWorkingDay: { type: string, format: date, description: The submission date plus the notice owed. }
+        managerLastWorkingDay: { type: [string, "null"], format: date, description: The LWD the manager proposed on accepting. }
+        shortfallDays:
+          type: [integer, "null"]
+          description: >-
+            Days of notice not served (policy LWD less final LWD, never below zero) on the separation
+            types the company recovers a shortfall on (resignation by default); 0 otherwise; null
+            before confirming.
+        waivedDays: { type: [integer, "null"], description: Days of the shortfall HR waived. }
+        waiverReason: { type: [string, "null"] }
+        recoveryConsent:
+          type: [boolean, "null"]
+          description: The employee agreed, on resigning, to a shortfall being recovered from their final settlement.
+        buyoutRequested: { type: [boolean, "null"], description: The employee asked to buy out their notice. }
+        approvalRequestId: { type: [string, "null"], format: uuid, description: The manager's step in the approvals inbox. }
+        acceptedBy:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/UserRef"
+            - type: "null"
+        acceptedAt: { type: [string, "null"], format: date-time }
+        confirmedBy:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/UserRef"
+            - type: "null"
+        confirmedAt: { type: [string, "null"], format: date-time }
+        withdrawnAt: { type: [string, "null"], format: date-time }
+        cancelledBy:
+          oneOf:
+            - $ref: "./common.yaml#/schemas/UserRef"
+            - type: "null"
+        cancelledAt: { type: [string, "null"], format: date-time }
+        cancelReason: { type: [string, "null"] }
+        clearance:
+          type: array
+          items: { $ref: "#/ExitClearanceItem" }
+        interview:
+          oneOf:
+            - $ref: "#/ExitInterview"
+            - type: "null"
+        context:
+          oneOf:
+            - $ref: "#/ExitClearanceContext"
+            - type: "null"
+        canConfirm: { type: boolean, description: The caller may confirm the exit (or change its terms) now. }
+        canCancel:
+          type: boolean
+          description: The caller may cancel the exit now (accepted, confirmed or clearing, the final LWD not passed).
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        version: { $ref: "./common.yaml#/schemas/Version" }
+ExitKpis:
+  type: object
+  required: [inProgress, leavingThisMonth, settling, exitedLast12Months]
+  properties:
+    inProgress: { type: integer, description: "Exits submitted, accepted, confirmed or clearing." }
+    leavingThisMonth: { type: integer, description: Confirmed exits whose final LWD falls in the company's current month. }
+    settling: { type: integer, description: Exits whose settlement is being prepared or approved (IMP-125). }
+    exitedLast12Months: { type: integer, description: "Exits with a final LWD in the last 12 months, up to today." }
+ExitBoardColumn:
+  type: object
+  required: [status, count, data]
+  properties:
+    status: { $ref: "#/ExitStatus" }
+    count: { type: integer }
+    data:
+      type: array
+      items: { $ref: "#/ExitSummary" }
+ExitOverview:
+  type: object
+  description: The exits the caller may read, with the key figures and the board.
+  required: [today, kpis, data, board]
+  properties:
+    today: { type: string, format: date }
+    kpis: { $ref: "#/ExitKpis" }
+    data:
+      type: array
+      description: Every exit the caller may read, latest first; withdrawn ones excluded.
+      items: { $ref: "#/ExitSummary" }
+    board:
+      type: array
+      description: Columns submitted, accepted, confirmed, clearing, settling and settled.
+      items: { $ref: "#/ExitBoardColumn" }
+ExitTerms:
+  type: object
+  description: The notice the caller owes if they resign today, from the company's exit settings.
+  required: [tier, noticeDays, policyLastWorkingDay, shortfallRecovered, source]
+  properties:
+    tier: { type: string, enum: [probation, confirmed] }
+    noticeDays: { type: integer }
+    policyLastWorkingDay: { type: string, format: date }
+    shortfallRecovered: { type: boolean, description: A shortfall on a resignation is recovered from the final settlement. }
+    source: { type: string }
+MyExit:
+  type: object
+  required: [exit, terms]
+  properties:
+    exit:
+      oneOf:
+        - $ref: "#/Exit"
+        - type: "null"
+      description: The caller's open exit, or their latest withdrawn one; null if none.
+    terms: { $ref: "#/ExitTerms" }
+ExitResign:
+  type: object
+  additionalProperties: false
+  required: [reason, requestedLastWorkingDay, note, recoveryConsent, buyoutRequested]
+  properties:
+    reason: { type: string, minLength: 1, maxLength: 200 }
+    requestedLastWorkingDay: { type: string, format: date }
+    note: { type: [string, "null"], maxLength: 2000 }
+    recoveryConsent: { type: boolean }
+    buyoutRequested: { type: boolean }
+ExitStart:
+  type: object
+  additionalProperties: false
+  required: [employeeId, separationType, reason, note, finalLastWorkingDay, waivedDays, waiverReason]
+  properties:
+    employeeId: { type: string, format: uuid }
+    separationType: { $ref: "#/ExitSeparationType" }
+    reason: { type: string, minLength: 1, maxLength: 200 }
+    note: { type: [string, "null"], maxLength: 2000 }
+    finalLastWorkingDay: { type: string, format: date }
+    waivedDays: { type: integer, minimum: 0 }
+    waiverReason: { type: [string, "null"], maxLength: 500 }
+ExitConfirm:
+  type: object
+  additionalProperties: false
+  required: [separationType, finalLastWorkingDay, waivedDays, waiverReason]
+  properties:
+    separationType: { $ref: "#/ExitSeparationType" }
+    finalLastWorkingDay: { type: string, format: date }
+    waivedDays: { type: integer, minimum: 0 }
+    waiverReason: { type: [string, "null"], maxLength: 500 }
+ExitCancel:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason: { type: string, minLength: 1, maxLength: 500, description: "Why the exit is cancelled (an appeal upheld, the resignation retracted)." }
+ExitClearanceChange:
+  type: object
+  additionalProperties: false
+  required: [state, note]
+  properties:
+    state: { $ref: "#/ExitClearanceState" }
+    note: { type: [string, "null"], maxLength: 500 }
+ExitInterviewInput:
+  type: object
+  additionalProperties: false
+  required: [interviewOn, notes, rehire]
+  properties:
+    interviewOn: { type: [string, "null"], format: date }
+    notes: { type: [string, "null"], maxLength: 4000 }
+    rehire:
+      oneOf:
+        - $ref: "#/ExitRehire"
+        - type: "null"
+ExitSettings:
+  type: object
+  required: [noticeDaysProbation, noticeDaysConfirmed, noticeRecoveryTypes, isDefault, source, version]
+  properties:
+    noticeDaysProbation: { type: integer }
+    noticeDaysConfirmed: { type: integer }
+    noticeRecoveryTypes:
+      type: array
+      items: { $ref: "#/ExitSeparationType" }
+    isDefault: { type: boolean, description: The company has saved none; the provisional defaults apply. }
+    source: { type: string }
+    version: { $ref: "./common.yaml#/schemas/Version" }
+ExitSettingsInput:
+  type: object
+  additionalProperties: false
+  required: [noticeDaysProbation, noticeDaysConfirmed, noticeRecoveryTypes]
+  properties:
+    noticeDaysProbation: { type: integer, minimum: 0, maximum: 365 }
+    noticeDaysConfirmed: { type: integer, minimum: 0, maximum: 365 }
+    noticeRecoveryTypes:
+      type: array
+      maxItems: 7
+      items: { $ref: "#/ExitSeparationType" }

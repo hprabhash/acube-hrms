@@ -95,8 +95,10 @@ func TestSeedDemo(t *testing.T) {
 	// joined and the withdrawn Vikram have no position today; Deepa, joined, has hers.
 	// The browser seed adds the help desk requester Tara (IMP-117) and the joiner Jaya, who joins
 	// today, so she has her position (IMP-122's real-API journey).
+	// The demo exits (IMP-124) add three former employees, each with the position they held, and the
+	// browser seed adds the leaver Leela, who resigns in the exits journey.
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 25 || strings.Count(dir, `"position":null`) != 6 ||
+	if strings.Count(dir, `"firstName"`) != 29 || strings.Count(dir, `"position":null`) != 6 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
 		t.Fatal(dir)
@@ -245,6 +247,32 @@ func TestSeedDemo(t *testing.T) {
 	suresh := e.SignIn("suresh.babu@acubetech.example")
 	if c := apitest.JSON[board](t, e.Do(http.MethodGet, "/api/v1/hr/onboarding", suresh, nil), 200); counts["it_setup"] != c.Board[2].Count {
 		t.Fatalf("IT sees the same pipeline: %+v", c)
+	}
+	// Demo exits (IMP-124): Priya, who manages exits, sees seven (Arjun's withdrawn one is off the
+	// board): four in progress, Swathi settling, and two who left in the last 12 months. Suresh, who
+	// clears IT's items, sees only the five past acceptance; Karan and Nithya are on notice.
+	type exitBoard struct {
+		Kpis  struct{ InProgress, Settling, ExitedLast12Months int }
+		Data  []struct{ Status string }
+		Board []struct {
+			Status string
+			Count  int
+		}
+	}
+	xb := apitest.JSON[exitBoard](t, e.Do(http.MethodGet, "/api/v1/hr/exits", priya, nil), 200)
+	xc := map[string]int{}
+	for _, c := range xb.Board {
+		xc[c.Status] = c.Count
+	}
+	if len(xb.Data) != 7 || xb.Kpis.InProgress != 4 || xb.Kpis.Settling != 1 || xb.Kpis.ExitedLast12Months != 2 ||
+		xc["submitted"] != 1 || xc["accepted"] != 1 || xc["confirmed"] != 1 || xc["clearing"] != 1 || xc["settling"] != 1 || xc["settled"] != 1 {
+		t.Fatalf("demo exits: %+v", xb)
+	}
+	if x := apitest.JSON[exitBoard](t, e.Do(http.MethodGet, "/api/v1/hr/exits", suresh, nil), 200); len(x.Data) != 5 {
+		t.Fatalf("IT's exits: %+v", x)
+	}
+	if n := e.Count(`SELECT count(*) FROM employees WHERE tenant_id = $1 AND status = 'on_notice' AND exit_date IS NOT NULL`, apitest.TenantA); n != 2 {
+		t.Fatalf("%d on notice with an exit date", n)
 	}
 
 	// Demo help desk (IMP-117): tickets in every state and every category. Suresh's queue (IT and

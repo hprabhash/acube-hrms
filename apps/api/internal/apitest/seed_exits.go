@@ -1,0 +1,114 @@
+//go:build integration
+
+package apitest
+
+import "strings"
+
+// seedDemoExits (IMP-124) gives the demo company fictional exits in every state, recorded as
+// history by the owner (no sign-ins, so the demo's accounts stay under the sign-in limit):
+// Meena Krishnan's resignation waits in Asha's approvals inbox (submitted); Farhan Ahmed's was
+// accepted by Asha; Karan Mehta's was confirmed by Priya Venkatesh, the HR manager, who holds
+// exits.manage; Nithya Raman's internship ends (end of contract) and Suresh Babu, who holds
+// exits.clear.it, has cleared IT's item (clearing); Arjun Subramanian withdrew his. Three former
+// employees show the later states (IMP-125 settles them): Swathi Ramesh (settling), Lalitha
+// Srinivasan (retired, settled) and Kavya Iyer (closed, with her exit interview). The last working
+// days of those still serving notice fall after December 2026, so the demo's payroll runs (seeded
+// next) pay them in full and the leavers already gone are in no run. Names and dates are synthetic.
+func seedDemoExits(e *Env) {
+	e.T.Helper()
+	var priya, suresh string
+	if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `SELECT (SELECT user_id::text FROM employees WHERE id = '00000000-0000-7000-8000-0000000d0107'),
+		(SELECT user_id::text FROM employees WHERE id = '00000000-0000-7000-8000-0000000d0112')`).Scan(&priya, &suresh); err != nil {
+		e.T.Fatal(err)
+	}
+	e.Grant(priya, "exits.manage")
+	e.Grant(suresh, "exits.clear.it")
+	// Three former employees, with their positions.
+	e.Exec(`WITH people (n, first, last, joined, exited, branch, dept, desig) AS (VALUES
+	    (95, 'Swathi', 'Ramesh', '2021-02-01', '2026-09-30', 'Bengaluru', 'Sales', 'Sales Executive'),
+	    (96, 'Lalitha', 'Srinivasan', '2016-07-04', '2026-06-30', 'Chennai head office', 'Finance', 'Accountant'),
+	    (97, 'Kavya', 'Iyer', '2019-01-07', '2023-03-03', 'Chennai head office', 'Platform', 'Engineer'))
+	  , ins AS (
+	    INSERT INTO employees (id, tenant_id, employee_code, first_name, last_name, work_email, joining_date, status, exit_date)
+	    SELECT ('00000000-0000-7000-8000-0000000d' || lpad(n::text, 4, '0'))::uuid, $1, 'ATS-' || lpad(n::text, 6, '0'), first, last,
+	           lower(first || '.' || last) || '@acubetech.example', joined::date, 'exited', exited::date
+	      FROM people RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, ('00000000-0000-7000-8000-0000000d' || lpad(p.n::text, 4, '0'))::uuid, p.joined::date,
+	         (SELECT id FROM branches WHERE tenant_id = $1 AND name = p.branch),
+	         (SELECT id FROM departments WHERE tenant_id = $1 AND name = p.dept),
+	         (SELECT id FROM designations WHERE tenant_id = $1 AND name = p.desig)
+	    FROM people p, (SELECT count(*) FROM ins) done`, TenantA)
+
+	// The cases. d is the company's today; times are relative to it, except the last working
+	// days of those serving notice, which stay after December 2026.
+	e.Exec(`WITH d AS (SELECT (now() AT TIME ZONE timezone)::date AS d FROM tenants WHERE id = $1),
+	  c (n, emp, sep, reason, note, submitted, requested, notice, final, status, consent, accepted, confirmed, withdrawn) AS (
+	    SELECT 1, 104, 'resignation', 'Higher studies', 'I have a place for a master''s programme from August.', d - 2, d + 40, 60, NULL::date, 'submitted', true, false, false, false FROM d
+	    UNION ALL SELECT 2, 109, 'resignation', 'Relocation', NULL, d - 5, d + 25, 30, NULL, 'accepted', true, true, false, false FROM d
+	    UNION ALL SELECT 3, 110, 'resignation', 'Career growth', 'Thank you for the four years in Pune.', d - 20, greatest(date '2027-01-15', d + 31), 60,
+	                     greatest(date '2027-01-15', d + 31), 'confirmed', false, false, true, false FROM d
+	    UNION ALL SELECT 4, 111, 'end_of_contract', 'Internship ends', NULL, d - 1, greatest(date '2027-01-31', d + 30), 30,
+	                     greatest(date '2027-01-31', d + 30), 'clearing', false, false, true, false FROM d
+	    UNION ALL SELECT 5, 103, 'resignation', 'Personal', NULL, d - 10, d + 50, 60, NULL, 'withdrawn', false, false, false, true FROM d
+	    UNION ALL SELECT 6, 95, 'resignation', 'Career growth', NULL, date '2026-08-01', date '2026-09-30', 60, date '2026-09-30', 'settling', true, false, true, false
+	    UNION ALL SELECT 7, 96, 'retirement', 'Retirement', NULL, date '2026-03-02', date '2026-06-30', 60, date '2026-06-30', 'settled', false, false, true, false
+	    UNION ALL SELECT 8, 97, 'resignation', 'Career growth', NULL, date '2023-01-02', date '2023-03-03', 60, date '2023-03-03', 'closed', true, false, true, false)
+	  INSERT INTO exit_cases (id, tenant_id, employee_id, separation_type, reason, note, submitted_on, requested_lwd, notice_days, policy_lwd,
+	    final_lwd, shortfall_days, recovery_consent, status, created_by, updated_by, accepted_by, accepted_at, confirmed_by, confirmed_at, withdrawn_at, created_at)
+	  SELECT ('00000000-0000-7000-8000-0000000ec' || lpad(n::text, 3, '0'))::uuid, $1, ('00000000-0000-7000-8000-0000000d' || lpad(emp::text, 4, '0'))::uuid,
+	         sep, reason, note, submitted, requested, notice, submitted + notice, final,
+	         CASE WHEN final IS NULL THEN NULL WHEN sep = 'resignation' THEN greatest(0, (submitted + notice) - final) ELSE 0 END,
+	         consent, status, $2, $2,
+	         CASE WHEN accepted THEN $3::uuid END, CASE WHEN accepted THEN submitted + time '10:00' END,
+	         CASE WHEN confirmed THEN $2::uuid END, CASE WHEN confirmed THEN submitted + 1 + time '10:00' END,
+	         CASE WHEN withdrawn THEN submitted + 1 + time '09:00' END, submitted + time '09:00'
+	    FROM c`, TenantA, priya, UserA1)
+	// Meena's and Farhan's manager steps, for Asha (their managers have no sign-in, so the company's
+	// leave approver decides): Meena's waits, Farhan's Asha approved.
+	for _, s := range []struct{ n, status string }{{"001", "pending"}, {"002", "approved"}} {
+		e.Exec(`WITH r AS (INSERT INTO approval_requests (id, tenant_id, request_type, subject_id, requested_by_user_id, status, submitted_at, decided_at)
+		    SELECT ('00000000-0000-7000-8000-0000000ed' || $2::text)::uuid, $1, 'exit.resignation', c.id, e.user_id, $3, c.created_at,
+		           CASE WHEN $3::text = 'approved' THEN c.accepted_at END
+		      FROM exit_cases c JOIN employees e ON e.id = c.employee_id WHERE c.id = ('00000000-0000-7000-8000-0000000ec' || $2::text)::uuid RETURNING id),
+		  s AS (INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id, status, decided_by_user_id, decided_at)
+		    SELECT $1, r.id, 1, $4::uuid, $3, CASE WHEN $3::text = 'approved' THEN $4::uuid END,
+		           CASE WHEN $3::text = 'approved' THEN (SELECT accepted_at FROM exit_cases WHERE id = ('00000000-0000-7000-8000-0000000ec' || $2::text)::uuid) END FROM r)
+		  UPDATE exit_cases SET approval_request_id = (SELECT id FROM r) WHERE id = ('00000000-0000-7000-8000-0000000ec' || $2::text)::uuid`,
+			TenantA, s.n, s.status, UserA1)
+	}
+	// Clearance for the confirmed and later exits: Nithya's IT item cleared by Suresh; everything
+	// cleared for those who have left.
+	e.Exec(`INSERT INTO exit_clearance_items (tenant_id, case_id, team, state, updated_by, updated_at)
+	  SELECT $1, c.id, t, CASE WHEN c.status IN ('settling', 'settled', 'closed') OR (c.status = 'clearing' AND t = 'it') THEN 'cleared' ELSE 'pending' END,
+	         CASE WHEN c.status IN ('settling', 'settled', 'closed') THEN $2::uuid WHEN c.status = 'clearing' AND t = 'it' THEN $3::uuid END,
+	         CASE WHEN c.status IN ('settling', 'settled', 'closed') THEN c.final_lwd + time '17:00' ELSE now() END
+	    FROM exit_cases c, unnest(ARRAY['it', 'finance', 'manager', 'hr']) t
+	   WHERE c.tenant_id = $1 AND c.status IN ('confirmed', 'clearing', 'settling', 'settled', 'closed')`, TenantA, priya, suresh)
+	e.Exec(`INSERT INTO exit_interviews (tenant_id, case_id, interview_on, notes, rehire, updated_by)
+	  VALUES ($1, '00000000-0000-7000-8000-0000000ec008', '2023-03-01', 'Leaving for a product role abroad; would return.', 'yes', $2)`, TenantA, priya)
+}
+
+// seedBrowserExits gives the exits journey (IMP-126) its people: Hema HR (hr@...) manages exits
+// for all branches; Ravi IT (it@..., the it_admin role) clears IT's item by that role's default
+// grant; Pooja Payroll (pay@...) clears finance's; Devi, who manages the leaver, decides approvals
+// so the resignation's step is hers and clears the manager's item; and Leela L (leaver@..., the
+// Employee role, the test password), active at the head office since 2024 and reporting to Devi,
+// who resigns through the API in the journey.
+func seedBrowserExits(e *Env, tenant, adminEmail, fixture, hrUser, deviUser, deviEmp, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	e.Grant(hrUser, "exits.manage")
+	var pay string
+	if err := e.D.Owner(e.T).QueryRow(e.T.Context(), `SELECT id::text FROM users WHERE tenant_id = $1 AND email = $2`, tenant, at("pay")).Scan(&pay); err != nil {
+		e.T.Fatal(err)
+	}
+	e.Grant(pay, "exits.clear.finance")
+	e.Grant(deviUser, "approvals.decide")
+	leela := e.User(tenant, at("leaver"), "Leela L")
+	e.GrantRoleKey(leela, "employee")
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Leela', 'L', $4, '2024-01-08', 'active') RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id, reporting_manager_id)
+	  SELECT $1, x.id, '2024-01-08', $5::uuid, $6::uuid, $7::uuid, $8::uuid FROM x`, tenant, leela, code, at("leaver"), fixture+"2", fixture+"3", fixture+"4", deviEmp)
+}

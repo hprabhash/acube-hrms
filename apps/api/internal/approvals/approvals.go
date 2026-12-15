@@ -1,7 +1,9 @@
 // Package approvals serves the approvals inbox, an approval request, and decisions on steps
 // (APR-001, APR-002, APR-006). Requests carry one step each for now (IMP-066 DEFAULT): the
 // module that files a request names its approver. A decision settles the subject through
-// that module: leave requests (leave.request) and attendance corrections (attendance.correction).
+// that module: leave requests (leave.request), attendance corrections (attendance.correction),
+// timesheet weeks, reimbursement claims and resignations (exit.resignation, IMP-124: approved
+// only, with an optional proposed last working day).
 package approvals
 
 import (
@@ -18,6 +20,7 @@ import (
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/attendance"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/exits"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
@@ -200,13 +203,18 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 		return timesheets.Lock(ctx, tx, id)
 	case reimbursements.RequestType:
 		return reimbursements.Lock(ctx, tx, id)
+	case exits.RequestType:
+		return exits.Lock(ctx, tx, id)
 	}
 	return nil
 }
 
-// settleSubject records the decision on the record behind an approval request.
-func settleSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types.UUID, approve bool, comment *string) error {
+// settleSubject records the decision on the record behind an approval request. lwd is the last
+// working day an approver proposes on a resignation (exit.resignation) only.
+func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, id openapi_types.UUID, approve bool, comment *string, lwd *time.Time) error {
 	switch reqType {
+	case exits.RequestType:
+		return exits.Settle(ctx, tx, b, id, approve, lwd)
 	case leave.RequestType:
 		return leave.Settle(ctx, tx, id, approve, comment)
 	case attendance.RequestType:
@@ -258,6 +266,22 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 		if requester.String() == b.UserID || approver.String() != b.UserID {
 			return module.Refuse(httpx.Forbidden())
 		}
+		// A resignation's manager step (IMP-124) is accepted, never rejected, perhaps with another
+		// last working day; no other request takes a day.
+		var lwd *time.Time
+		if req.Body.LastWorkingDay != nil {
+			if reqType != exits.RequestType {
+				return module.Invalid("/lastWorkingDay", "not_applicable", "Only a resignation takes a last working day.")
+			}
+			d := req.Body.LastWorkingDay.Time
+			if err := exits.CheckLastWorkingDay(ctx, tx, d); err != nil {
+				return err
+			}
+			lwd = &d
+		}
+		if reqType == exits.RequestType && !approve {
+			return module.Invalid("/decision", "not_rejectable", "A resignation is accepted, not rejected; propose another last working day instead.")
+		}
 		// Lock the subject first, in the order cancelling uses (leave request, then approval
 		// rows), so a cancel and a decision never deadlock (review CL-S10-1 #4).
 		if err := lockSubject(ctx, tx, reqType, req.RequestId); err != nil {
@@ -293,7 +317,7 @@ func (h *Handlers) DecideApprovalStep(ctx context.Context, req api.DecideApprova
 			if tag.RowsAffected() != 1 {
 				return stale
 			}
-			if err := settleSubject(ctx, tx, reqType, req.RequestId, approve, comment); err != nil {
+			if err := settleSubject(ctx, tx, b, reqType, req.RequestId, approve, comment, lwd); err != nil {
 				return err
 			}
 		}

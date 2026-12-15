@@ -13,6 +13,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/attendance"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/exits"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/helpdesk"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
@@ -44,6 +45,7 @@ type (
 	News         = announcements.Handlers
 	Onboarding   = onboarding.Handlers
 	Helpdesk     = helpdesk.Handlers
+	Exits        = exits.Handlers
 )
 
 // API is every served operation.
@@ -65,6 +67,7 @@ type API struct {
 	*News
 	*Onboarding
 	*Helpdesk
+	*Exits
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
@@ -77,5 +80,5 @@ func New(a *authn.Handlers) *API {
 		Activity: &activity.Handlers{Base: base}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
 		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base}, Reports: &reports.Handlers{Base: base}, Claims: &reimbursements.Handlers{Base: base},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
-		Helpdesk: &helpdesk.Handlers{Base: base}}
+		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base}}
 }

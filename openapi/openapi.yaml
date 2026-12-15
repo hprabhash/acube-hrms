@@ -46,6 +46,8 @@ tags:
     description: New joiners from offer to day one, their checklist, reminders and stages, and each joiner's own checklist (HR-006; IMP-121). Provisional rules (BR-ONB-001).
   - name: Help desk
     description: Tickets to IT, HR, Payroll and Facilities, their queues, SLA and conversation (HELP-001; IMP-117). Provisional SLA targets and reopen window (BR-HELP-001).
+  - name: Exits
+    description: Resignations and employer-initiated exits, the manager's acceptance, HR's confirmed terms, clearance by IT, finance, the manager and HR, the exit interview and the end of sign-in after the last working day (HR-010, HR-011, AUTH-013; IMP-124). Provisional rules (BR-EXT-001).
   - name: Projects
     description: Clients, projects and assignments (PRJ-001 to PRJ-004). Never includes billing rates.
   - name: Billing
@@ -61,13 +63,13 @@ paths:
       tags:
         - Authentication
       summary: Sign in with a password
-      description: Signs in with the registered email or the employee ID and a password (AUTH-004). Failed attempts count per identifier, whether or not an account exists, so responses never reveal which accounts exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is set instead. The `Origin` header must be the application's own origin.
+      description: Signs in with the registered email or the employee ID and a password (AUTH-004). Failed attempts count per identifier, whether or not an account exists, so responses never reveal which accounts exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is set instead. The `Origin` header must be the application's own origin. An employee whose last working day has ended in the company's time zone, or who has exited, is refused like any other wrong sign-in (AUTH-013; IMP-124), and the refusal is recorded.
       security: []
       x-acube-public:
         reason: Establishes the session.
       x-acube-rate-limit: sign-in
       x-acube-sensitivity: secret
-      x-acube-audit: auth.sign_in_succeeded / auth.sign_in_failed
+      x-acube-audit: auth.sign_in_succeeded / auth.sign_in_failed / auth.sign_in_refused_exited
       requestBody:
         required: true
         content:
@@ -258,7 +260,7 @@ paths:
       tags:
         - Authentication
       summary: Current session
-      description: Returns the signed-in user, their only organization and their effective permissions. The company always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002).
+      description: "Returns the signed-in user, their only organization and their effective permissions. The company always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002). Once the user's last working day has ended in the company's time zone, or they have exited, no session of theirs is valid on any operation (401): their sessions are revoked and the end is recorded once (AUTH-013; IMP-124)."
       x-acube-authorization:
         permission: self
         scopes:
@@ -266,7 +268,7 @@ paths:
         resourceCheck: Returns only the calling session.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: personal
-      x-acube-audit: none
+      x-acube-audit: auth.session_ended_exited
       responses:
         "200":
           description: The session.
@@ -4059,7 +4061,7 @@ paths:
       tags:
         - Approvals
       summary: Approve or reject a step
-      description: Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step that is no longer pending returns 409. Rejecting closes the request.
+      description: Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step that is no longer pending returns 409. Rejecting closes the request. A resignation's step (exit.resignation; IMP-124) is approved, never rejected (422 /decision), and approving it accepts the resignation, with lastWorkingDay if the approver proposes another day (audited exit.accepted).
       security:
         - session: []
           csrfToken: []
@@ -4073,7 +4075,7 @@ paths:
         resourceCheck: The caller must be the step's approver and not the requester.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: personal
-      x-acube-audit: approval.step_decided
+      x-acube-audit: approval.step_decided / exit.accepted
       requestBody:
         required: true
         content:
@@ -11795,6 +11797,1410 @@ paths:
                 verifiedBy: null
                 canMark: true
                 canVerify: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/exit:
+    get:
+      operationId: getMyExit
+      tags:
+        - Exits
+      summary: My exit
+      description: "The caller's open exit (or their latest withdrawn one), without the interview, and the notice they owe if they resign today (by their tier: probation or confirmed; the company's exit settings). 404 when the caller has no employee record."
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own exit only (their linked employee record).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The caller's exit, if any, and their notice terms.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyExit"
+              example:
+                exit:
+                  id: 00000000-0000-7000-8000-00000000f301
+                  employee:
+                    id: 00000000-0000-7000-8000-00000000f102
+                    employeeCode: ATS-000120
+                    displayName: Kavya Iyer
+                  branch:
+                    id: 00000000-0000-7000-8000-0000000000a2
+                    name: Head office A
+                  designation:
+                    id: 00000000-0000-7000-8000-0000000000a4
+                    name: Engineer
+                  separationType: resignation
+                  status: accepted
+                  submittedOn: "2026-12-01"
+                  requestedLastWorkingDay: "2027-01-15"
+                  finalLastWorkingDay: null
+                  daysToLastWorkingDay: 45
+                  clearanceDone: 0
+                  clearanceTotal: 0
+                  department:
+                    id: 00000000-0000-7000-8000-0000000000a3
+                    name: Engineering
+                  manager:
+                    id: 00000000-0000-7000-8000-0000000000a5
+                    employeeCode: ATS-000001
+                    displayName: Asha A
+                  reason: Career growth
+                  note: Thank you for the last three years.
+                  noticeDays: 60
+                  policyLastWorkingDay: "2027-01-30"
+                  managerLastWorkingDay: "2027-01-29"
+                  shortfallDays: null
+                  waivedDays: 0
+                  waiverReason: null
+                  recoveryConsent: true
+                  buyoutRequested: false
+                  approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                  acceptedBy:
+                    id: 00000000-0000-7000-8000-0000000000a1
+                    displayName: Asha A
+                  acceptedAt: "2026-12-02T05:00:00Z"
+                  confirmedBy: null
+                  confirmedAt: null
+                  withdrawnAt: null
+                  cancelledBy: null
+                  cancelledAt: null
+                  cancelReason: null
+                  clearance: []
+                  interview: null
+                  context: null
+                  canConfirm: false
+                  canCancel: true
+                  createdAt: "2026-12-01T05:00:00Z"
+                  updatedAt: "2026-12-14T05:00:00Z"
+                  version: '"2"'
+                terms:
+                  tier: confirmed
+                  noticeDays: 60
+                  policyLastWorkingDay: "2027-02-13"
+                  shortfallRecovered: true
+                  source: Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: resignMyExit
+      tags:
+        - Exits
+      summary: Resign
+      description: Submits the caller's resignation, today, with a requested last working day from today to a year ahead (422 /requestedLastWorkingDay), a reason of 1 to 200 characters (422 /reason) and an optional note. The notice owed and the policy last working day are fixed now. A step for the caller's manager (or the company's fallback leave approver) goes to the approvals inbox; with nobody to approve, HR confirms it directly. 409 already_open while another exit is open; 409 not_eligible unless the caller has joined and is not leaving (probation or active).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own exit only (their linked employee record).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: exit.resigned
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitResign"
+            example:
+              reason: Career growth
+              requestedLastWorkingDay: "2027-01-15"
+              note: Thank you for the last three years.
+              recoveryConsent: true
+              buyoutRequested: false
+      responses:
+        "201":
+          description: Submitted.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: submitted
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: null
+                daysToLastWorkingDay: 45
+                clearanceDone: 0
+                clearanceTotal: 0
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: null
+                shortfallDays: null
+                waivedDays: 0
+                waiverReason: null
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy: null
+                acceptedAt: null
+                confirmedBy: null
+                confirmedAt: null
+                withdrawnAt: null
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance: []
+                interview: null
+                context: null
+                canConfirm: false
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/exit/withdraw:
+    post:
+      operationId: withdrawMyExit
+      tags:
+        - Exits
+      summary: Withdraw my resignation
+      description: While it is submitted (409 not_withdrawable once accepted or confirmed; 404 with no open exit). The manager's step is cancelled.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: The caller's own exit only (their linked employee record).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: exit.withdrawn
+      responses:
+        "200":
+          description: Withdrawn.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: withdrawn
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: null
+                daysToLastWorkingDay: 45
+                clearanceDone: 0
+                clearanceTotal: 0
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: null
+                shortfallDays: null
+                waivedDays: 0
+                waiverReason: null
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy: null
+                acceptedAt: null
+                confirmedBy: null
+                confirmedAt: null
+                withdrawnAt: "2026-12-02T04:00:00Z"
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance: []
+                interview: null
+                context: null
+                canConfirm: false
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"2"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits:
+    get:
+      operationId: getExitOverview
+      tags:
+        - Exits
+      summary: Exits
+      description: The key figures, every exit the caller may read (latest first, withdrawn ones excluded) and the board by status, for exit managers, IT and finance clearers (confirmed exits) and managers of a leaver (their reports'). 403 for anyone else.
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers. Holders of exits.clear.it and exits.clear.finance read the confirmed exits in their branches; managers their reports' exits; the approver of a resignation's step that resignation. note and waiverReason only for exit managers (and the employee); the interview only for exit managers, never on their own exit.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The exits.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitOverview"
+              example:
+                today: "2026-12-15"
+                kpis:
+                  inProgress: 1
+                  leavingThisMonth: 0
+                  settling: 0
+                  exitedLast12Months: 0
+                data:
+                  - id: 00000000-0000-7000-8000-00000000f301
+                    employee:
+                      id: 00000000-0000-7000-8000-00000000f102
+                      employeeCode: ATS-000120
+                      displayName: Kavya Iyer
+                    branch:
+                      id: 00000000-0000-7000-8000-0000000000a2
+                      name: Head office A
+                    designation:
+                      id: 00000000-0000-7000-8000-0000000000a4
+                      name: Engineer
+                    separationType: resignation
+                    status: clearing
+                    submittedOn: "2026-12-01"
+                    requestedLastWorkingDay: "2027-01-15"
+                    finalLastWorkingDay: "2027-01-29"
+                    daysToLastWorkingDay: 45
+                    clearanceDone: 1
+                    clearanceTotal: 4
+                board:
+                  - status: submitted
+                    count: 0
+                    data: []
+                  - status: accepted
+                    count: 0
+                    data: []
+                  - status: confirmed
+                    count: 0
+                    data: []
+                  - status: clearing
+                    count: 1
+                    data:
+                      - id: 00000000-0000-7000-8000-00000000f301
+                        employee:
+                          id: 00000000-0000-7000-8000-00000000f102
+                          employeeCode: ATS-000120
+                          displayName: Kavya Iyer
+                        branch:
+                          id: 00000000-0000-7000-8000-0000000000a2
+                          name: Head office A
+                        designation:
+                          id: 00000000-0000-7000-8000-0000000000a4
+                          name: Engineer
+                        separationType: resignation
+                        status: clearing
+                        submittedOn: "2026-12-01"
+                        requestedLastWorkingDay: "2027-01-15"
+                        finalLastWorkingDay: "2027-01-29"
+                        daysToLastWorkingDay: 45
+                        clearanceDone: 1
+                        clearanceTotal: 4
+                  - status: settling
+                    count: 0
+                    data: []
+                  - status: settled
+                    count: 0
+                    data: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: startExit
+      tags:
+        - Exits
+      summary: Start an exit
+      description: "HR records an exit directly, confirmed: any separation type (an employer-initiated one, or a resignation received outside the system), with its reason (422 /reason), a final last working day from 90 days ago to a year ahead and not before joining (422 /finalLastWorkingDay), and a waiver of at most the shortfall with its reason (422 /waivedDays, /waiverReason). The employee must have joined and not be leaving (422 /employeeId; 409 already_open with another open exit), in a branch the grant covers, and not be the caller. The employee goes on notice with the final last working day as their exit date, and the four clearance items open."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers, never the caller's own.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: exit.started
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitStart"
+            example:
+              employeeId: 00000000-0000-7000-8000-00000000f102
+              separationType: end_of_contract
+              reason: Contract ends
+              note: null
+              finalLastWorkingDay: "2027-01-29"
+              waivedDays: 0
+              waiverReason: null
+      responses:
+        "201":
+          description: Started.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: end_of_contract
+                status: confirmed
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: "2027-01-29"
+                daysToLastWorkingDay: 45
+                clearanceDone: 0
+                clearanceTotal: 4
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Contract ends
+                note: null
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: null
+                shortfallDays: 0
+                waivedDays: 0
+                waiverReason: null
+                recoveryConsent: false
+                buyoutRequested: false
+                approvalRequestId: null
+                acceptedBy: null
+                acceptedAt: null
+                confirmedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                confirmedAt: "2026-12-03T05:00:00Z"
+                withdrawnAt: null
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance:
+                  - team: it
+                    state: cleared
+                    note: null
+                    updatedBy: Ravi IT
+                    updatedAt: "2026-12-14T05:00:00Z"
+                    canChange: false
+                  - team: finance
+                    state: flagged
+                    note: Salary advance of 30000 still open
+                    updatedBy: Pooja Payroll
+                    updatedAt: "2026-12-14T06:00:00Z"
+                    canChange: false
+                  - team: manager
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: false
+                  - team: hr
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: true
+                interview: null
+                context:
+                  assetsHeld: 1
+                  loansOpen: 1
+                  claimsOpen: 0
+                canConfirm: true
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits/settings:
+    get:
+      operationId: getExitSettings
+      tags:
+        - Exits
+      summary: Exit settings
+      description: The notice per tier and the separation types a notice shortfall is recovered on; the provisional defaults (BR-EXT-001) with their source while the company has saved none (version "0"). Exit managers of any branch read them.
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers. Holders of exits.clear.it and exits.clear.finance read the confirmed exits in their branches; managers their reports' exits; the approver of a resignation's step that resignation. note and waiverReason only for exit managers (and the employee); the interview only for exit managers, never on their own exit.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitSettings"
+              example:
+                noticeDaysProbation: 30
+                noticeDaysConfirmed: 60
+                noticeRecoveryTypes:
+                  - resignation
+                isDefault: true
+                source: Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)
+                version: '"0"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateExitSettings
+      tags:
+        - Exits
+      summary: Save exit settings
+      description: Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep their notice. If-Match is the settings' version ("0" for the defaults).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: exit.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitSettingsInput"
+            example:
+              noticeDaysProbation: 15
+              noticeDaysConfirmed: 60
+              noticeRecoveryTypes:
+                - resignation
+      responses:
+        "200":
+          description: Saved.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExitSettings"
+              example:
+                noticeDaysProbation: 15
+                noticeDaysConfirmed: 60
+                noticeRecoveryTypes:
+                  - resignation
+                isDefault: false
+                source: Company setting
+                version: '"1"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits/{exitId}:
+    parameters:
+      - name: exitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getExit
+      tags:
+        - Exits
+      summary: An exit
+      description: The exit, its clearance and what is left to clear, and (for exit managers) the interview. Reading an interview is audited.
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers. Holders of exits.clear.it and exits.clear.finance read the confirmed exits in their branches; managers their reports' exits; the approver of a resignation's step that resignation. note and waiverReason only for exit managers (and the employee); the interview only for exit managers, never on their own exit.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: sensitive
+      x-acube-audit: exit.interview_viewed
+      responses:
+        "200":
+          description: The exit.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: clearing
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: "2027-01-29"
+                daysToLastWorkingDay: 45
+                clearanceDone: 1
+                clearanceTotal: 4
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: "2027-01-29"
+                shortfallDays: 1
+                waivedDays: 1
+                waiverReason: Handover completed early
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                acceptedAt: "2026-12-02T05:00:00Z"
+                confirmedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                confirmedAt: "2026-12-03T05:00:00Z"
+                withdrawnAt: null
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance:
+                  - team: it
+                    state: cleared
+                    note: null
+                    updatedBy: Ravi IT
+                    updatedAt: "2026-12-14T05:00:00Z"
+                    canChange: false
+                  - team: finance
+                    state: flagged
+                    note: Salary advance of 30000 still open
+                    updatedBy: Pooja Payroll
+                    updatedAt: "2026-12-14T06:00:00Z"
+                    canChange: false
+                  - team: manager
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: false
+                  - team: hr
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: true
+                interview:
+                  interviewOn: "2026-12-12"
+                  notes: Leaving for a larger role; would return.
+                  rehire: "yes"
+                  updatedBy: Hema HR
+                  updatedAt: "2026-12-12T09:00:00Z"
+                context:
+                  assetsHeld: 1
+                  loansOpen: 1
+                  claimsOpen: 0
+                canConfirm: true
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"4"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits/{exitId}/confirm:
+    parameters:
+      - name: exitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: confirmExit
+      tags:
+        - Exits
+      summary: Confirm an exit's terms
+      description: Sets the separation type, the final last working day (from 90 days ago to a year ahead, not before joining; 422 /finalLastWorkingDay) and a waiver of at most the shortfall with its reason (422 /waivedDays, /waiverReason). From accepted, or from submitted when there is no manager step (409 manager_pending); again while confirmed or clearing, to change the terms (409 not_confirmable otherwise). The employee goes on notice with the final last working day as their exit date; the four clearance items open. Never on the caller's own exit. If-Match is the exit's version.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers, never the caller's own.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: exit.confirmed
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitConfirm"
+            example:
+              separationType: resignation
+              finalLastWorkingDay: "2027-01-29"
+              waivedDays: 1
+              waiverReason: Handover completed early
+      responses:
+        "200":
+          description: Confirmed.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: confirmed
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: "2027-01-29"
+                daysToLastWorkingDay: 45
+                clearanceDone: 0
+                clearanceTotal: 4
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: "2027-01-29"
+                shortfallDays: 1
+                waivedDays: 1
+                waiverReason: Handover completed early
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                acceptedAt: "2026-12-02T05:00:00Z"
+                confirmedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                confirmedAt: "2026-12-03T05:00:00Z"
+                withdrawnAt: null
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance:
+                  - team: it
+                    state: cleared
+                    note: null
+                    updatedBy: Ravi IT
+                    updatedAt: "2026-12-14T05:00:00Z"
+                    canChange: false
+                  - team: finance
+                    state: flagged
+                    note: Salary advance of 30000 still open
+                    updatedBy: Pooja Payroll
+                    updatedAt: "2026-12-14T06:00:00Z"
+                    canChange: false
+                  - team: manager
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: false
+                  - team: hr
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: true
+                interview:
+                  interviewOn: "2026-12-12"
+                  notes: Leaving for a larger role; would return.
+                  rehire: "yes"
+                  updatedBy: Hema HR
+                  updatedAt: "2026-12-12T09:00:00Z"
+                context:
+                  assetsHeld: 1
+                  loansOpen: 1
+                  claimsOpen: 0
+                canConfirm: true
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"3"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits/{exitId}/cancel:
+    parameters:
+      - name: exitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: cancelExit
+      tags:
+        - Exits
+      summary: Cancel an exit
+      description: "HR cancels an accepted, confirmed or clearing exit, with a reason of 1 to 500 characters (422 /reason): the employee retracted and HR agreed, or an employer-initiated exit was reversed. Only while the final last working day has not passed in the company's time zone, so no session has ended (409 lwd_passed), and never once settling or later, when payroll has acted, or for a submitted, withdrawn or cancelled exit (409 not_cancellable). The exit becomes cancelled; the employee returns to the status they had before notice, without an exit date; the clearance items stay as history. No manager step can be pending then. Never on the caller's own exit. If-Match is the exit's version."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers, never the caller's own.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: exit.cancelled
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitCancel"
+            example:
+              reason: Termination reversed on appeal
+      responses:
+        "200":
+          description: Cancelled.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: cancelled
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: "2027-01-29"
+                daysToLastWorkingDay: 45
+                clearanceDone: 1
+                clearanceTotal: 4
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: "2027-01-29"
+                shortfallDays: 1
+                waivedDays: 1
+                waiverReason: Handover completed early
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                acceptedAt: "2026-12-02T05:00:00Z"
+                confirmedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                confirmedAt: "2026-12-03T05:00:00Z"
+                withdrawnAt: null
+                cancelledBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                cancelledAt: "2026-12-15T05:00:00Z"
+                cancelReason: Termination reversed on appeal
+                clearance:
+                  - team: it
+                    state: cleared
+                    note: null
+                    updatedBy: Ravi IT
+                    updatedAt: "2026-12-14T05:00:00Z"
+                    canChange: false
+                  - team: finance
+                    state: flagged
+                    note: Salary advance of 30000 still open
+                    updatedBy: Pooja Payroll
+                    updatedAt: "2026-12-14T06:00:00Z"
+                    canChange: false
+                  - team: manager
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: false
+                  - team: hr
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: true
+                interview: null
+                context:
+                  assetsHeld: 1
+                  loansOpen: 1
+                  claimsOpen: 0
+                canConfirm: false
+                canCancel: false
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"5"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits/{exitId}/clearance/{team}:
+    parameters:
+      - name: exitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: team
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/ExitClearanceTeam"
+    post:
+      operationId: changeExitClearance
+      tags:
+        - Exits
+      summary: Clear or flag a team's item
+      description: Sets the caller's team's item to pending, cleared or flagged (a flag needs a note of 1 to 500 characters; 422 /note), while the exit is confirmed, clearing or settling (409 not_clearing). The first change moves a confirmed exit to clearing. Clearance never holds the settlement.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: "Each team's item only: it by exits.clear.it and finance by exits.clear.finance covering the employee, manager by the employee's manager today, hr by exits.manage covering the employee; never by the leaver."
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: exit.clearance_updated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitClearanceChange"
+            example:
+              state: flagged
+              note: Salary advance of 30000 still open
+      responses:
+        "200":
+          description: The exit after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: clearing
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: "2027-01-29"
+                daysToLastWorkingDay: 45
+                clearanceDone: 1
+                clearanceTotal: 4
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: "2027-01-29"
+                shortfallDays: 1
+                waivedDays: 1
+                waiverReason: Handover completed early
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                acceptedAt: "2026-12-02T05:00:00Z"
+                confirmedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                confirmedAt: "2026-12-03T05:00:00Z"
+                withdrawnAt: null
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance:
+                  - team: it
+                    state: cleared
+                    note: null
+                    updatedBy: Ravi IT
+                    updatedAt: "2026-12-14T05:00:00Z"
+                    canChange: false
+                  - team: finance
+                    state: flagged
+                    note: Salary advance of 30000 still open
+                    updatedBy: Pooja Payroll
+                    updatedAt: "2026-12-14T06:00:00Z"
+                    canChange: false
+                  - team: manager
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: false
+                  - team: hr
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: true
+                interview:
+                  interviewOn: "2026-12-12"
+                  notes: Leaving for a larger role; would return.
+                  rehire: "yes"
+                  updatedBy: Hema HR
+                  updatedAt: "2026-12-12T09:00:00Z"
+                context:
+                  assetsHeld: 1
+                  loansOpen: 1
+                  claimsOpen: 0
+                canConfirm: true
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"4"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /hr/exits/{exitId}/interview:
+    parameters:
+      - name: exitId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: saveExitInterview
+      tags:
+        - Exits
+      summary: Record the exit interview
+      description: The interview date (from the submission date to today; 422 /interviewOn), notes of up to 4,000 characters (422 /notes) and fit to rehire. Replaces what was recorded. Not on a withdrawn exit (409 not_open) and never on the caller's own.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: exits.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: Exits of employees in the branches the grant covers, never the caller's own.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: sensitive
+      x-acube-audit: exit.interview_saved
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExitInterviewInput"
+            example:
+              interviewOn: "2026-12-12"
+              notes: Leaving for a larger role; would return.
+              rehire: "yes"
+      responses:
+        "200":
+          description: The exit with the interview.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exit"
+              example:
+                id: 00000000-0000-7000-8000-00000000f301
+                employee:
+                  id: 00000000-0000-7000-8000-00000000f102
+                  employeeCode: ATS-000120
+                  displayName: Kavya Iyer
+                branch:
+                  id: 00000000-0000-7000-8000-0000000000a2
+                  name: Head office A
+                designation:
+                  id: 00000000-0000-7000-8000-0000000000a4
+                  name: Engineer
+                separationType: resignation
+                status: clearing
+                submittedOn: "2026-12-01"
+                requestedLastWorkingDay: "2027-01-15"
+                finalLastWorkingDay: "2027-01-29"
+                daysToLastWorkingDay: 45
+                clearanceDone: 1
+                clearanceTotal: 4
+                department:
+                  id: 00000000-0000-7000-8000-0000000000a3
+                  name: Engineering
+                manager:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                reason: Career growth
+                note: Thank you for the last three years.
+                noticeDays: 60
+                policyLastWorkingDay: "2027-01-30"
+                managerLastWorkingDay: "2027-01-29"
+                shortfallDays: 1
+                waivedDays: 1
+                waiverReason: Handover completed early
+                recoveryConsent: true
+                buyoutRequested: false
+                approvalRequestId: 00000000-0000-7000-8000-00000000f302
+                acceptedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                acceptedAt: "2026-12-02T05:00:00Z"
+                confirmedBy:
+                  id: 00000000-0000-7000-8000-0000000000a1
+                  displayName: Asha A
+                confirmedAt: "2026-12-03T05:00:00Z"
+                withdrawnAt: null
+                cancelledBy: null
+                cancelledAt: null
+                cancelReason: null
+                clearance:
+                  - team: it
+                    state: cleared
+                    note: null
+                    updatedBy: Ravi IT
+                    updatedAt: "2026-12-14T05:00:00Z"
+                    canChange: false
+                  - team: finance
+                    state: flagged
+                    note: Salary advance of 30000 still open
+                    updatedBy: Pooja Payroll
+                    updatedAt: "2026-12-14T06:00:00Z"
+                    canChange: false
+                  - team: manager
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: false
+                  - team: hr
+                    state: pending
+                    note: null
+                    updatedBy: null
+                    updatedAt: null
+                    canChange: true
+                interview:
+                  interviewOn: "2026-12-12"
+                  notes: Leaving for a larger role; would return.
+                  rehire: "yes"
+                  updatedBy: Hema HR
+                  updatedAt: "2026-12-12T09:00:00Z"
+                context:
+                  assetsHeld: 1
+                  loansOpen: 1
+                  claimsOpen: 0
+                canConfirm: true
+                canCancel: true
+                createdAt: "2026-12-01T05:00:00Z"
+                updatedAt: "2026-12-14T05:00:00Z"
+                version: '"4"'
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -20437,6 +21843,10 @@ components:
         comment:
           type: string
           maxLength: 2000
+        lastWorkingDay:
+          type: string
+          format: date
+          description: "For a resignation's manager step (exit.resignation; IMP-124) only: the last working day the approver proposes instead of the one asked for, from today to a year ahead (422 /lastWorkingDay; also for any other request type). A resignation is accepted, never rejected (422 /decision)."
     Weekday:
       type: integer
       minimum: 1
@@ -24670,6 +26080,615 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OnboardingAgendaEntry"
+    ExitSeparationType:
+      type: string
+      enum:
+        - resignation
+        - termination
+        - retirement
+        - end_of_contract
+        - absconding
+        - medical
+        - death
+    ExitStatus:
+      type: string
+      enum:
+        - submitted
+        - accepted
+        - confirmed
+        - clearing
+        - settling
+        - settled
+        - closed
+        - withdrawn
+        - cancelled
+      description: submitted (the employee resigned), accepted (their manager's step approved), confirmed (HR set the final terms; the employee is on notice), clearing (a team has acted), settling, settled and closed (the settlement, IMP-125), withdrawn (by the employee while submitted), cancelled (by HR while accepted, confirmed or clearing, before the final LWD has passed; the employee is back in the status they had before notice).
+    ExitSummary:
+      type: object
+      description: An exit as the list and the board show it.
+      required:
+        - id
+        - employee
+        - branch
+        - designation
+        - separationType
+        - status
+        - submittedOn
+        - requestedLastWorkingDay
+        - finalLastWorkingDay
+        - daysToLastWorkingDay
+        - clearanceDone
+        - clearanceTotal
+      properties:
+        id:
+          type: string
+          format: uuid
+        employee:
+          $ref: "#/components/schemas/PersonRef"
+        branch:
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+        designation:
+          oneOf:
+            - $ref: "#/components/schemas/Ref"
+            - type: "null"
+        separationType:
+          $ref: "#/components/schemas/ExitSeparationType"
+        status:
+          $ref: "#/components/schemas/ExitStatus"
+        submittedOn:
+          type: string
+          format: date
+        requestedLastWorkingDay:
+          type: string
+          format: date
+        finalLastWorkingDay:
+          type:
+            - string
+            - "null"
+          format: date
+        daysToLastWorkingDay:
+          type:
+            - integer
+            - "null"
+          description: From the company's today to the final LWD (the requested one before confirming); negative once passed.
+        clearanceDone:
+          type: integer
+          description: Items cleared.
+        clearanceTotal:
+          type: integer
+          description: Items (four once confirmed, none before).
+    ExitClearanceTeam:
+      type: string
+      enum:
+        - it
+        - finance
+        - manager
+        - hr
+      description: it (laptop, accessories and access; exits.clear.it), finance (advances, loans and expense claims; exits.clear.finance), manager (handover and project access; the employee's manager), hr (No Dues certificate and exit interview; exits.manage).
+    ExitClearanceState:
+      type: string
+      enum:
+        - pending
+        - cleared
+        - flagged
+    ExitClearanceItem:
+      type: object
+      required:
+        - team
+        - state
+        - note
+        - updatedBy
+        - updatedAt
+        - canChange
+      properties:
+        team:
+          $ref: "#/components/schemas/ExitClearanceTeam"
+        state:
+          $ref: "#/components/schemas/ExitClearanceState"
+        note:
+          type:
+            - string
+            - "null"
+          description: Why it is flagged, or a remark.
+        updatedBy:
+          type:
+            - string
+            - "null"
+          description: Who last changed it (display name).
+        updatedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+        canChange:
+          type: boolean
+          description: The caller may change it now.
+    ExitRehire:
+      type: string
+      enum:
+        - "yes"
+        - "no"
+        - review
+    ExitInterview:
+      type: object
+      description: The exit interview, for exit managers only; reading it is audited.
+      required:
+        - interviewOn
+        - notes
+        - rehire
+        - updatedBy
+        - updatedAt
+      properties:
+        interviewOn:
+          type:
+            - string
+            - "null"
+          format: date
+        notes:
+          type:
+            - string
+            - "null"
+        rehire:
+          oneOf:
+            - $ref: "#/components/schemas/ExitRehire"
+            - type: "null"
+        updatedBy:
+          type: string
+          description: Display name.
+        updatedAt:
+          type: string
+          format: date-time
+    ExitClearanceContext:
+      type: object
+      description: What is left to clear, from the assets, loans and reimbursement records.
+      required:
+        - assetsHeld
+        - loansOpen
+        - claimsOpen
+      properties:
+        assetsHeld:
+          type: integer
+          description: Devices assigned and not returned.
+        loansOpen:
+          type: integer
+          description: Approved loans and advances not fully recovered by approved or paid runs.
+        claimsOpen:
+          type: integer
+          description: Reimbursement claims not yet paid or closed.
+    Exit:
+      description: An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers.
+      allOf:
+        - $ref: "#/components/schemas/ExitSummary"
+        - type: object
+          required:
+            - department
+            - manager
+            - reason
+            - note
+            - noticeDays
+            - policyLastWorkingDay
+            - managerLastWorkingDay
+            - shortfallDays
+            - waivedDays
+            - waiverReason
+            - recoveryConsent
+            - buyoutRequested
+            - approvalRequestId
+            - acceptedBy
+            - acceptedAt
+            - confirmedBy
+            - confirmedAt
+            - withdrawnAt
+            - cancelledBy
+            - cancelledAt
+            - cancelReason
+            - clearance
+            - interview
+            - context
+            - canConfirm
+            - canCancel
+            - createdAt
+            - updatedAt
+            - version
+          properties:
+            department:
+              oneOf:
+                - $ref: "#/components/schemas/Ref"
+                - type: "null"
+            manager:
+              oneOf:
+                - $ref: "#/components/schemas/PersonRef"
+                - type: "null"
+            reason:
+              type:
+                - string
+                - "null"
+            note:
+              type:
+                - string
+                - "null"
+            noticeDays:
+              type: integer
+              description: Notice owed by the employee's tier when submitted (company exit settings).
+            policyLastWorkingDay:
+              type: string
+              format: date
+              description: The submission date plus the notice owed.
+            managerLastWorkingDay:
+              type:
+                - string
+                - "null"
+              format: date
+              description: The LWD the manager proposed on accepting.
+            shortfallDays:
+              type:
+                - integer
+                - "null"
+              description: Days of notice not served (policy LWD less final LWD, never below zero) on the separation types the company recovers a shortfall on (resignation by default); 0 otherwise; null before confirming.
+            waivedDays:
+              type:
+                - integer
+                - "null"
+              description: Days of the shortfall HR waived.
+            waiverReason:
+              type:
+                - string
+                - "null"
+            recoveryConsent:
+              type:
+                - boolean
+                - "null"
+              description: The employee agreed, on resigning, to a shortfall being recovered from their final settlement.
+            buyoutRequested:
+              type:
+                - boolean
+                - "null"
+              description: The employee asked to buy out their notice.
+            approvalRequestId:
+              type:
+                - string
+                - "null"
+              format: uuid
+              description: The manager's step in the approvals inbox.
+            acceptedBy:
+              oneOf:
+                - $ref: "#/components/schemas/UserRef"
+                - type: "null"
+            acceptedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            confirmedBy:
+              oneOf:
+                - $ref: "#/components/schemas/UserRef"
+                - type: "null"
+            confirmedAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            withdrawnAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            cancelledBy:
+              oneOf:
+                - $ref: "#/components/schemas/UserRef"
+                - type: "null"
+            cancelledAt:
+              type:
+                - string
+                - "null"
+              format: date-time
+            cancelReason:
+              type:
+                - string
+                - "null"
+            clearance:
+              type: array
+              items:
+                $ref: "#/components/schemas/ExitClearanceItem"
+            interview:
+              oneOf:
+                - $ref: "#/components/schemas/ExitInterview"
+                - type: "null"
+            context:
+              oneOf:
+                - $ref: "#/components/schemas/ExitClearanceContext"
+                - type: "null"
+            canConfirm:
+              type: boolean
+              description: The caller may confirm the exit (or change its terms) now.
+            canCancel:
+              type: boolean
+              description: The caller may cancel the exit now (accepted, confirmed or clearing, the final LWD not passed).
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+            version:
+              $ref: "#/components/schemas/Version"
+    ExitTerms:
+      type: object
+      description: The notice the caller owes if they resign today, from the company's exit settings.
+      required:
+        - tier
+        - noticeDays
+        - policyLastWorkingDay
+        - shortfallRecovered
+        - source
+      properties:
+        tier:
+          type: string
+          enum:
+            - probation
+            - confirmed
+        noticeDays:
+          type: integer
+        policyLastWorkingDay:
+          type: string
+          format: date
+        shortfallRecovered:
+          type: boolean
+          description: A shortfall on a resignation is recovered from the final settlement.
+        source:
+          type: string
+    MyExit:
+      type: object
+      required:
+        - exit
+        - terms
+      properties:
+        exit:
+          oneOf:
+            - $ref: "#/components/schemas/Exit"
+            - type: "null"
+          description: The caller's open exit, or their latest withdrawn one; null if none.
+        terms:
+          $ref: "#/components/schemas/ExitTerms"
+    ExitResign:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+        - requestedLastWorkingDay
+        - note
+        - recoveryConsent
+        - buyoutRequested
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        requestedLastWorkingDay:
+          type: string
+          format: date
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+        recoveryConsent:
+          type: boolean
+        buyoutRequested:
+          type: boolean
+    ExitKpis:
+      type: object
+      required:
+        - inProgress
+        - leavingThisMonth
+        - settling
+        - exitedLast12Months
+      properties:
+        inProgress:
+          type: integer
+          description: Exits submitted, accepted, confirmed or clearing.
+        leavingThisMonth:
+          type: integer
+          description: Confirmed exits whose final LWD falls in the company's current month.
+        settling:
+          type: integer
+          description: Exits whose settlement is being prepared or approved (IMP-125).
+        exitedLast12Months:
+          type: integer
+          description: Exits with a final LWD in the last 12 months, up to today.
+    ExitBoardColumn:
+      type: object
+      required:
+        - status
+        - count
+        - data
+      properties:
+        status:
+          $ref: "#/components/schemas/ExitStatus"
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitSummary"
+    ExitOverview:
+      type: object
+      description: The exits the caller may read, with the key figures and the board.
+      required:
+        - today
+        - kpis
+        - data
+        - board
+      properties:
+        today:
+          type: string
+          format: date
+        kpis:
+          $ref: "#/components/schemas/ExitKpis"
+        data:
+          type: array
+          description: Every exit the caller may read, latest first; withdrawn ones excluded.
+          items:
+            $ref: "#/components/schemas/ExitSummary"
+        board:
+          type: array
+          description: Columns submitted, accepted, confirmed, clearing, settling and settled.
+          items:
+            $ref: "#/components/schemas/ExitBoardColumn"
+    ExitStart:
+      type: object
+      additionalProperties: false
+      required:
+        - employeeId
+        - separationType
+        - reason
+        - note
+        - finalLastWorkingDay
+        - waivedDays
+        - waiverReason
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        separationType:
+          $ref: "#/components/schemas/ExitSeparationType"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 2000
+        finalLastWorkingDay:
+          type: string
+          format: date
+        waivedDays:
+          type: integer
+          minimum: 0
+        waiverReason:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    ExitSettings:
+      type: object
+      required:
+        - noticeDaysProbation
+        - noticeDaysConfirmed
+        - noticeRecoveryTypes
+        - isDefault
+        - source
+        - version
+      properties:
+        noticeDaysProbation:
+          type: integer
+        noticeDaysConfirmed:
+          type: integer
+        noticeRecoveryTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExitSeparationType"
+        isDefault:
+          type: boolean
+          description: The company has saved none; the provisional defaults apply.
+        source:
+          type: string
+        version:
+          $ref: "#/components/schemas/Version"
+    ExitSettingsInput:
+      type: object
+      additionalProperties: false
+      required:
+        - noticeDaysProbation
+        - noticeDaysConfirmed
+        - noticeRecoveryTypes
+      properties:
+        noticeDaysProbation:
+          type: integer
+          minimum: 0
+          maximum: 365
+        noticeDaysConfirmed:
+          type: integer
+          minimum: 0
+          maximum: 365
+        noticeRecoveryTypes:
+          type: array
+          maxItems: 7
+          items:
+            $ref: "#/components/schemas/ExitSeparationType"
+    ExitConfirm:
+      type: object
+      additionalProperties: false
+      required:
+        - separationType
+        - finalLastWorkingDay
+        - waivedDays
+        - waiverReason
+      properties:
+        separationType:
+          $ref: "#/components/schemas/ExitSeparationType"
+        finalLastWorkingDay:
+          type: string
+          format: date
+        waivedDays:
+          type: integer
+          minimum: 0
+        waiverReason:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    ExitCancel:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Why the exit is cancelled (an appeal upheld, the resignation retracted).
+    ExitClearanceChange:
+      type: object
+      additionalProperties: false
+      required:
+        - state
+        - note
+      properties:
+        state:
+          $ref: "#/components/schemas/ExitClearanceState"
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+    ExitInterviewInput:
+      type: object
+      additionalProperties: false
+      required:
+        - interviewOn
+        - notes
+        - rehire
+      properties:
+        interviewOn:
+          type:
+            - string
+            - "null"
+          format: date
+        notes:
+          type:
+            - string
+            - "null"
+          maxLength: 4000
+        rehire:
+          oneOf:
+            - $ref: "#/components/schemas/ExitRehire"
+            - type: "null"
     TicketCategory:
       type: string
       enum:
@@ -27589,6 +29608,15 @@ x-acube-permission-catalogue:
   helpdesk.facilities.handle:
     description: Handle the Facilities queue's tickets, for the branches granted (IMP-117, provisional name).
     matrix: Help desk, Facilities queue (V E b for it_admin)
+  exits.manage:
+    description: Confirm resignations and start exits (type, final last working day, waiver), keep the HR clearance item and the exit interview, and set the notice rules (all branches), for the branches granted (IMP-124, provisional name). Sensitive.
+    matrix: Exits (V C E b for hr)
+  exits.clear.it:
+    description: See confirmed exits and clear or flag IT's item (laptop, accessories and access), for the branches granted (IMP-124, provisional name).
+    matrix: Exits, IT clearance (V E b for it_admin)
+  exits.clear.finance:
+    description: See confirmed exits and clear or flag finance's item (advances, loans and expense claims), for the branches granted (IMP-124, provisional name).
+    matrix: Exits, finance clearance (V E b for payroll)
   onboarding.view:
     description: See the joiners and their payroll checklist items, for the branches granted (IMP-121, provisional name).
     matrix: Onboarding pipeline (V b, payroll items, for payroll)
@@ -27676,7 +29704,7 @@ x-acube-reserved-modules:
   - module: Reimbursement bills (uploads), checked business limits (per km, night or day), LTA trips and the March payout of unclaimed benefits (claims, the manager step, payroll verification and claim types are built on provisional rules, IMP-111)
     requirements: CLM
     decision: BR-CLM-001; BR-APR-001
-  - module: Exits and full and final settlement
+  - module: Full and final settlement (exit cases, clearance and the end of sign-in are built on provisional rules, IMP-124)
     requirements: HR-010; HR-011
     decision: BR-EXT-001; BR-GRT-001
   - module: Approval routes beyond the provisional one-step leave route (IMP-066)

@@ -1451,3 +1451,13 @@ Component tests ran RED first, because their modules were missing.
 | `tsc --noEmit` | me, after IMP-128 | clean |
 | `pnpm build` | me | ok; `/helpdesk`, `/helpdesk/queue` and `/helpdesk/settings` built |
 | Real-API journey | — | held: see IMP-118 as built |
+
+## IMP-124: exits API and database (2026-12-15)
+
+Built by a subagent, RED first: `ACUBE_MIGRATE_TO=54 db/scripts/test.sh` failed only on 80_exits. Both Codex fixes were RED first too. After the fixes, the subagent ran all gates one at a time: DB, template (version 55), dictionary, permission and audit checks, contract (276 operations), gofmt, vet, `go test -tags integration -p 1 ./...` (all ok) and web `tsc`. My own reruns:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| DB | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED |
+| Go template | `go-test-template.sh` | ready (version 55) |
+| Go | `go test -tags integration -p 1 ./internal/exits/ ./internal/authn/ ./internal/approvals/` | exits ok; authn ok; approvals has no tests |

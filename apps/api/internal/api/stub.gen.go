@@ -328,6 +328,42 @@ func (Unserved) UnpinAnnouncement(context.Context, UnpinAnnouncementRequestObjec
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetExitOverview(context.Context, GetExitOverviewRequestObject) (GetExitOverviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) StartExit(context.Context, StartExitRequestObject) (StartExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetExitSettings(context.Context, GetExitSettingsRequestObject) (GetExitSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateExitSettings(context.Context, UpdateExitSettingsRequestObject) (UpdateExitSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetExit(context.Context, GetExitRequestObject) (GetExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelExit(context.Context, CancelExitRequestObject) (CancelExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ChangeExitClearance(context.Context, ChangeExitClearanceRequestObject) (ChangeExitClearanceResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ConfirmExit(context.Context, ConfirmExitRequestObject) (ConfirmExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SaveExitInterview(context.Context, SaveExitInterviewRequestObject) (SaveExitInterviewResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetOnboardingOverview(context.Context, GetOnboardingOverviewRequestObject) (GetOnboardingOverviewResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -445,6 +481,18 @@ func (Unserved) GetMyAttendanceToday(context.Context, GetMyAttendanceTodayReques
 }
 
 func (Unserved) ListMyBankAccounts(context.Context, ListMyBankAccountsRequestObject) (ListMyBankAccountsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMyExit(context.Context, GetMyExitRequestObject) (GetMyExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ResignMyExit(context.Context, ResignMyExitRequestObject) (ResignMyExitResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) WithdrawMyExit(context.Context, WithdrawMyExitRequestObject) (WithdrawMyExitResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

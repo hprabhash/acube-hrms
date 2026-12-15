@@ -95,13 +95,15 @@ sign-in:
       count per identifier, whether or not an account exists, so responses never reveal which accounts
       exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if
       two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is
-      set instead. The `Origin` header must be the application's own origin.
+      set instead. The `Origin` header must be the application's own origin. An employee whose last
+      working day has ended in the company's time zone, or who has exited, is refused like any other
+      wrong sign-in (AUTH-013; IMP-124), and the refusal is recorded.
     security: []
     x-acube-public:
       reason: Establishes the session.
     x-acube-rate-limit: sign-in
     x-acube-sensitivity: secret
-    x-acube-audit: auth.sign_in_succeeded / auth.sign_in_failed
+    x-acube-audit: auth.sign_in_succeeded / auth.sign_in_failed / auth.sign_in_refused_exited
     requestBody:
       required: true
       content:
@@ -228,14 +230,17 @@ session:
     summary: Current session
     description: >-
       Returns the signed-in user, their only organization and their effective permissions. The company
-      always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002).
+      always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002). Once
+      the user's last working day has ended in the company's time zone, or they have exited, no
+      session of theirs is valid on any operation (401): their sessions are revoked and the end is
+      recorded once (AUTH-013; IMP-124).
     x-acube-authorization:
       permission: self
       scopes: [own]
       resourceCheck: Returns only the calling session.
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal
-    x-acube-audit: none
+    x-acube-audit: auth.session_ended_exited
     responses:
       <<: *self
       "200":

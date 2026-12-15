@@ -49,7 +49,8 @@ const RESERVED_SEGMENTS = [
   "advances",
   // "reimbursements" left when claims were built on provisional rules (IMP-111), as loans did.
   "claims",
-  "exits",
+  // "exits" left on 2026-12-15: exit cases, clearance and the end of sign-in are built on
+  // provisional rules (IMP-124, BR-EXT-001 open); settlements stay reserved for IMP-125.
   "settlements",
   "income",
   "licenses",

@@ -56,6 +56,9 @@ func SeedDemo(e *Env) {
 	// Onboarding before payroll (IMP-121): the joiner who joined this month is in the computed
 	// December run, so December is not stale.
 	seedDemoOnboarding(e)
+	// Exits before payroll too (IMP-124): confirming sets an exit date, which a computed run's
+	// inputs include, so December is computed on them and not stale.
+	seedDemoExits(e)
 	seedDemoPayroll(e)
 	seedDemoAnnouncements(e)
 	// After payroll, whose seed gives Lakshmi her sign-in (IMP-117).
@@ -428,6 +431,7 @@ func SeedBrowser(e *Env) {
 		seedBrowserPayroll(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "901", 1))
 		seedBrowserHelpdesk(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "903", 1))
 		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
+		seedBrowserExits(e, t.tenant, t.email, f, hr, devi, deviEmp, strings.Replace(t.code, "900", "904", 1))
 	}
 }
 

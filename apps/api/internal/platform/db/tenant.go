@@ -87,6 +87,12 @@ func (t *Tenant) Do(ctx context.Context, token string, mode Mode, fn func(contex
 	if err := tx.QueryRow(ctx, bindSQL, token).Scan(&b.TenantID, &b.UserID, &b.SessionID,
 		&b.MFAVerifiedAt, &b.KeepSignedIn, &b.IdleExpiresAt, &b.AbsoluteExpiresAt); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
+			// A refused binding may have ended the user's access (AUTH-013, migration 00055:
+			// their sessions revoked and the end audited); keep what the database decided.
+			finished = true
+			if err := tx.Commit(ctx); err != nil {
+				return fmt.Errorf("db: commit refused binding: %w", err)
+			}
 			return ErrNoSession
 		}
 		return fmt.Errorf("db: bind session: %w", err)

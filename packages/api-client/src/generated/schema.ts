@@ -100,7 +100,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Approve or reject a step
-         * @description Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step that is no longer pending returns 409. Rejecting closes the request.
+         * @description Decides the caller's pending step (APR-002). Nobody decides their own request (APR-006, 403). A step that is no longer pending returns 409. Rejecting closes the request. A resignation's step (exit.resignation; IMP-124) is approved, never rejected (422 /decision), and approving it accepts the resignation, with lastWorkingDay if the approver proposes another day (audited exit.accepted).
          */
         readonly post: operations["decideApprovalStep"];
         readonly delete?: never;
@@ -456,7 +456,7 @@ export type paths = {
         };
         /**
          * Current session
-         * @description Returns the signed-in user, their only organization and their effective permissions. The company always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002).
+         * @description Returns the signed-in user, their only organization and their effective permissions. The company always comes from this session, never from a URL, header or body (ADR-008, BR-AUTH-002). Once the user's last working day has ended in the company's time zone, or they have exited, no session of theirs is valid on any operation (401): their sessions are revoked and the end is recorded once (AUTH-013; IMP-124).
          */
         readonly get: operations["getSession"];
         readonly put?: never;
@@ -478,7 +478,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Sign in with a password
-         * @description Signs in with the registered email or the employee ID and a password (AUTH-004). Failed attempts count per identifier, whether or not an account exists, so responses never reveal which accounts exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is set instead. The `Origin` header must be the application's own origin.
+         * @description Signs in with the registered email or the employee ID and a password (AUTH-004). Failed attempts count per identifier, whether or not an account exists, so responses never reveal which accounts exist; the organization's lockout applies (BR-SEC-001). On success the session cookie is set; if two-step verification is enabled and the browser is not trusted, a short-lived challenge cookie is set instead. The `Origin` header must be the application's own origin. An employee whose last working day has ended in the company's time zone, or who has exited, is refused like any other wrong sign-in (AUTH-013; IMP-124), and the refusal is recorded.
          */
         readonly post: operations["signIn"];
         readonly delete?: never;
@@ -1383,6 +1383,165 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/hr/exits": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Exits
+         * @description The key figures, every exit the caller may read (latest first, withdrawn ones excluded) and the board by status, for exit managers, IT and finance clearers (confirmed exits) and managers of a leaver (their reports'). 403 for anyone else.
+         */
+        readonly get: operations["getExitOverview"];
+        readonly put?: never;
+        /**
+         * Start an exit
+         * @description HR records an exit directly, confirmed: any separation type (an employer-initiated one, or a resignation received outside the system), with its reason (422 /reason), a final last working day from 90 days ago to a year ahead and not before joining (422 /finalLastWorkingDay), and a waiver of at most the shortfall with its reason (422 /waivedDays, /waiverReason). The employee must have joined and not be leaving (422 /employeeId; 409 already_open with another open exit), in a branch the grant covers, and not be the caller. The employee goes on notice with the final last working day as their exit date, and the four clearance items open.
+         */
+        readonly post: operations["startExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * An exit
+         * @description The exit, its clearance and what is left to clear, and (for exit managers) the interview. Reading an interview is audited.
+         */
+        readonly get: operations["getExit"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel an exit
+         * @description HR cancels an accepted, confirmed or clearing exit, with a reason of 1 to 500 characters (422 /reason): the employee retracted and HR agreed, or an employer-initiated exit was reversed. Only while the final last working day has not passed in the company's time zone, so no session has ended (409 lwd_passed), and never once settling or later, when payroll has acted, or for a submitted, withdrawn or cancelled exit (409 not_cancellable). The exit becomes cancelled; the employee returns to the status they had before notice, without an exit date; the clearance items stay as history. No manager step can be pending then. Never on the caller's own exit. If-Match is the exit's version.
+         */
+        readonly post: operations["cancelExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/clearance/{team}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+                readonly team: components["schemas"]["ExitClearanceTeam"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Clear or flag a team's item
+         * @description Sets the caller's team's item to pending, cleared or flagged (a flag needs a note of 1 to 500 characters; 422 /note), while the exit is confirmed, clearing or settling (409 not_clearing). The first change moves a confirmed exit to clearing. Clearance never holds the settlement.
+         */
+        readonly post: operations["changeExitClearance"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/confirm": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm an exit's terms
+         * @description Sets the separation type, the final last working day (from 90 days ago to a year ahead, not before joining; 422 /finalLastWorkingDay) and a waiver of at most the shortfall with its reason (422 /waivedDays, /waiverReason). From accepted, or from submitted when there is no manager step (409 manager_pending); again while confirmed or clearing, to change the terms (409 not_confirmable otherwise). The employee goes on notice with the final last working day as their exit date; the four clearance items open. Never on the caller's own exit. If-Match is the exit's version.
+         */
+        readonly post: operations["confirmExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/{exitId}/interview": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Record the exit interview
+         * @description The interview date (from the submission date to today; 422 /interviewOn), notes of up to 4,000 characters (422 /notes) and fit to rehire. Replaces what was recorded. Not on a withdrawn exit (409 not_open) and never on the caller's own.
+         */
+        readonly post: operations["saveExitInterview"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/hr/exits/settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Exit settings
+         * @description The notice per tier and the separation types a notice shortfall is recovered on; the provisional defaults (BR-EXT-001) with their source while the company has saved none (version "0"). Exit managers of any branch read them.
+         */
+        readonly get: operations["getExitSettings"];
+        /**
+         * Save exit settings
+         * @description Notice of 0 to 365 days per tier (422 /noticeDaysProbation, /noticeDaysConfirmed) and the separation types, without repeats (422 /noticeRecoveryTypes). Exits already submitted keep their notice. If-Match is the settings' version ("0" for the defaults).
+         */
+        readonly put: operations["updateExitSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/hr/onboarding": {
         readonly parameters: {
             readonly query?: never;
@@ -1886,6 +2045,50 @@ export type paths = {
         readonly get: operations["listMyBankAccounts"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/exit": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My exit
+         * @description The caller's open exit (or their latest withdrawn one), without the interview, and the notice they owe if they resign today (by their tier: probation or confirmed; the company's exit settings). 404 when the caller has no employee record.
+         */
+        readonly get: operations["getMyExit"];
+        readonly put?: never;
+        /**
+         * Resign
+         * @description Submits the caller's resignation, today, with a requested last working day from today to a year ahead (422 /requestedLastWorkingDay), a reason of 1 to 200 characters (422 /reason) and an optional note. The notice owed and the policy last working day are fixed now. A step for the caller's manager (or the company's fallback leave approver) goes to the approvals inbox; with nobody to approve, HR confirms it directly. 409 already_open while another exit is open; 409 not_eligible unless the caller has joined and is not leaving (probation or active).
+         */
+        readonly post: operations["resignMyExit"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/exit/withdraw": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Withdraw my resignation
+         * @description While it is submitted (409 not_withdrawable once accepted or confirmed; 404 with no open exit). The manager's step is cancelled.
+         */
+        readonly post: operations["withdrawMyExit"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -4837,6 +5040,11 @@ export type components = {
             readonly comment?: string;
             /** @enum {string} */
             readonly decision: "approve" | "reject";
+            /**
+             * Format: date
+             * @description For a resignation's manager step (exit.resignation; IMP-124) only: the last working day the approver proposes instead of the one asked for, from today to a year ahead (422 /lastWorkingDay; also for any other request type). A resignation is accepted, never rejected (422 /decision).
+             */
+            readonly lastWorkingDay?: string;
         };
         readonly ApprovalRequest: {
             /** Format: date-time */
@@ -5678,6 +5886,223 @@ export type components = {
          * @enum {string}
          */
         readonly EndHalf: "full" | "first_half";
+        /** @description An exit in full. reason, note, recoveryConsent, buyoutRequested, shortfallDays, waivedDays, waiverReason and cancelReason are shown to exit managers covering the employee and the employee only (null for the manager, the step's approver and the clearers; the database serves them to those two alone). The manager sees their own clearance item only; interview only to exit managers covering the employee, and only on getExit and saveExitInterview (null otherwise, and on the other operations; reading it is audited); context to exit managers and IT and finance clearers. */
+        readonly Exit: components["schemas"]["ExitSummary"] & {
+            /** Format: date-time */
+            readonly acceptedAt: string | null;
+            readonly acceptedBy: components["schemas"]["UserRef"] | null;
+            /**
+             * Format: uuid
+             * @description The manager's step in the approvals inbox.
+             */
+            readonly approvalRequestId: string | null;
+            /** @description The employee asked to buy out their notice. */
+            readonly buyoutRequested: boolean | null;
+            /** @description The caller may cancel the exit now (accepted, confirmed or clearing, the final LWD not passed). */
+            readonly canCancel: boolean;
+            /** Format: date-time */
+            readonly cancelledAt: string | null;
+            readonly cancelledBy: components["schemas"]["UserRef"] | null;
+            readonly cancelReason: string | null;
+            /** @description The caller may confirm the exit (or change its terms) now. */
+            readonly canConfirm: boolean;
+            readonly clearance: readonly components["schemas"]["ExitClearanceItem"][];
+            /** Format: date-time */
+            readonly confirmedAt: string | null;
+            readonly confirmedBy: components["schemas"]["UserRef"] | null;
+            readonly context: components["schemas"]["ExitClearanceContext"] | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            readonly department: components["schemas"]["Ref"] | null;
+            readonly interview: components["schemas"]["ExitInterview"] | null;
+            readonly manager: components["schemas"]["PersonRef"] | null;
+            /**
+             * Format: date
+             * @description The LWD the manager proposed on accepting.
+             */
+            readonly managerLastWorkingDay: string | null;
+            readonly note: string | null;
+            /** @description Notice owed by the employee's tier when submitted (company exit settings). */
+            readonly noticeDays: number;
+            /**
+             * Format: date
+             * @description The submission date plus the notice owed.
+             */
+            readonly policyLastWorkingDay: string;
+            readonly reason: string | null;
+            /** @description The employee agreed, on resigning, to a shortfall being recovered from their final settlement. */
+            readonly recoveryConsent: boolean | null;
+            /** @description Days of notice not served (policy LWD less final LWD, never below zero) on the separation types the company recovers a shortfall on (resignation by default); 0 otherwise; null before confirming. */
+            readonly shortfallDays: number | null;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            readonly version: components["schemas"]["Version"];
+            /** @description Days of the shortfall HR waived. */
+            readonly waivedDays: number | null;
+            readonly waiverReason: string | null;
+            /** Format: date-time */
+            readonly withdrawnAt: string | null;
+        };
+        readonly ExitBoardColumn: {
+            readonly count: number;
+            readonly data: readonly components["schemas"]["ExitSummary"][];
+            readonly status: components["schemas"]["ExitStatus"];
+        };
+        readonly ExitCancel: {
+            /** @description Why the exit is cancelled (an appeal upheld, the resignation retracted). */
+            readonly reason: string;
+        };
+        readonly ExitClearanceChange: {
+            readonly note: string | null;
+            readonly state: components["schemas"]["ExitClearanceState"];
+        };
+        /** @description What is left to clear, from the assets, loans and reimbursement records. */
+        readonly ExitClearanceContext: {
+            /** @description Devices assigned and not returned. */
+            readonly assetsHeld: number;
+            /** @description Reimbursement claims not yet paid or closed. */
+            readonly claimsOpen: number;
+            /** @description Approved loans and advances not fully recovered by approved or paid runs. */
+            readonly loansOpen: number;
+        };
+        readonly ExitClearanceItem: {
+            /** @description The caller may change it now. */
+            readonly canChange: boolean;
+            /** @description Why it is flagged, or a remark. */
+            readonly note: string | null;
+            readonly state: components["schemas"]["ExitClearanceState"];
+            readonly team: components["schemas"]["ExitClearanceTeam"];
+            /** Format: date-time */
+            readonly updatedAt: string | null;
+            /** @description Who last changed it (display name). */
+            readonly updatedBy: string | null;
+        };
+        /** @enum {string} */
+        readonly ExitClearanceState: "pending" | "cleared" | "flagged";
+        /**
+         * @description it (laptop, accessories and access; exits.clear.it), finance (advances, loans and expense claims; exits.clear.finance), manager (handover and project access; the employee's manager), hr (No Dues certificate and exit interview; exits.manage).
+         * @enum {string}
+         */
+        readonly ExitClearanceTeam: "it" | "finance" | "manager" | "hr";
+        readonly ExitConfirm: {
+            /** Format: date */
+            readonly finalLastWorkingDay: string;
+            readonly separationType: components["schemas"]["ExitSeparationType"];
+            readonly waivedDays: number;
+            readonly waiverReason: string | null;
+        };
+        /** @description The exit interview, for exit managers only; reading it is audited. */
+        readonly ExitInterview: {
+            /** Format: date */
+            readonly interviewOn: string | null;
+            readonly notes: string | null;
+            readonly rehire: components["schemas"]["ExitRehire"] | null;
+            /** Format: date-time */
+            readonly updatedAt: string;
+            /** @description Display name. */
+            readonly updatedBy: string;
+        };
+        readonly ExitInterviewInput: {
+            /** Format: date */
+            readonly interviewOn: string | null;
+            readonly notes: string | null;
+            readonly rehire: components["schemas"]["ExitRehire"] | null;
+        };
+        readonly ExitKpis: {
+            /** @description Exits with a final LWD in the last 12 months, up to today. */
+            readonly exitedLast12Months: number;
+            /** @description Exits submitted, accepted, confirmed or clearing. */
+            readonly inProgress: number;
+            /** @description Confirmed exits whose final LWD falls in the company's current month. */
+            readonly leavingThisMonth: number;
+            /** @description Exits whose settlement is being prepared or approved (IMP-125). */
+            readonly settling: number;
+        };
+        /** @description The exits the caller may read, with the key figures and the board. */
+        readonly ExitOverview: {
+            /** @description Columns submitted, accepted, confirmed, clearing, settling and settled. */
+            readonly board: readonly components["schemas"]["ExitBoardColumn"][];
+            /** @description Every exit the caller may read, latest first; withdrawn ones excluded. */
+            readonly data: readonly components["schemas"]["ExitSummary"][];
+            readonly kpis: components["schemas"]["ExitKpis"];
+            /** Format: date */
+            readonly today: string;
+        };
+        /** @enum {string} */
+        readonly ExitRehire: "yes" | "no" | "review";
+        readonly ExitResign: {
+            readonly buyoutRequested: boolean;
+            readonly note: string | null;
+            readonly reason: string;
+            readonly recoveryConsent: boolean;
+            /** Format: date */
+            readonly requestedLastWorkingDay: string;
+        };
+        /** @enum {string} */
+        readonly ExitSeparationType: "resignation" | "termination" | "retirement" | "end_of_contract" | "absconding" | "medical" | "death";
+        readonly ExitSettings: {
+            /** @description The company has saved none; the provisional defaults apply. */
+            readonly isDefault: boolean;
+            readonly noticeDaysConfirmed: number;
+            readonly noticeDaysProbation: number;
+            readonly noticeRecoveryTypes: readonly components["schemas"]["ExitSeparationType"][];
+            readonly source: string;
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly ExitSettingsInput: {
+            readonly noticeDaysConfirmed: number;
+            readonly noticeDaysProbation: number;
+            readonly noticeRecoveryTypes: readonly components["schemas"]["ExitSeparationType"][];
+        };
+        readonly ExitStart: {
+            /** Format: uuid */
+            readonly employeeId: string;
+            /** Format: date */
+            readonly finalLastWorkingDay: string;
+            readonly note: string | null;
+            readonly reason: string;
+            readonly separationType: components["schemas"]["ExitSeparationType"];
+            readonly waivedDays: number;
+            readonly waiverReason: string | null;
+        };
+        /**
+         * @description submitted (the employee resigned), accepted (their manager's step approved), confirmed (HR set the final terms; the employee is on notice), clearing (a team has acted), settling, settled and closed (the settlement, IMP-125), withdrawn (by the employee while submitted), cancelled (by HR while accepted, confirmed or clearing, before the final LWD has passed; the employee is back in the status they had before notice).
+         * @enum {string}
+         */
+        readonly ExitStatus: "submitted" | "accepted" | "confirmed" | "clearing" | "settling" | "settled" | "closed" | "withdrawn" | "cancelled";
+        /** @description An exit as the list and the board show it. */
+        readonly ExitSummary: {
+            readonly branch: components["schemas"]["Ref"] | null;
+            /** @description Items cleared. */
+            readonly clearanceDone: number;
+            /** @description Items (four once confirmed, none before). */
+            readonly clearanceTotal: number;
+            /** @description From the company's today to the final LWD (the requested one before confirming); negative once passed. */
+            readonly daysToLastWorkingDay: number | null;
+            readonly designation: components["schemas"]["Ref"] | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** Format: date */
+            readonly finalLastWorkingDay: string | null;
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: date */
+            readonly requestedLastWorkingDay: string;
+            readonly separationType: components["schemas"]["ExitSeparationType"];
+            readonly status: components["schemas"]["ExitStatus"];
+            /** Format: date */
+            readonly submittedOn: string;
+        };
+        /** @description The notice the caller owes if they resign today, from the company's exit settings. */
+        readonly ExitTerms: {
+            readonly noticeDays: number;
+            /** Format: date */
+            readonly policyLastWorkingDay: string;
+            /** @description A shortfall on a resignation is recovered from the final settlement. */
+            readonly shortfallRecovered: boolean;
+            readonly source: string;
+            /** @enum {string} */
+            readonly tier: "probation" | "confirmed";
+        };
         /** @description A published post addressed to the caller. */
         readonly FeedAnnouncement: {
             readonly audience: components["schemas"]["AnnouncementAudience"];
@@ -6183,6 +6608,11 @@ export type components = {
         };
         readonly MyAssetList: {
             readonly data: readonly components["schemas"]["MyAsset"][];
+        };
+        readonly MyExit: {
+            /** @description The caller's open exit, or their latest withdrawn one; null if none. */
+            readonly exit: components["schemas"]["Exit"] | null;
+            readonly terms: components["schemas"]["ExitTerms"];
         };
         /** @description The caller's gratuity (IMP-110); a provisional default (BR-GRT-001 open), not a payout statement. */
         readonly MyGratuity: {
@@ -12736,6 +13166,1127 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getExitOverview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The exits. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "today": "2026-12-15",
+                     *       "kpis": {
+                     *         "inProgress": 1,
+                     *         "leavingThisMonth": 0,
+                     *         "settling": 0,
+                     *         "exitedLast12Months": 0
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f301",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-00000000f102",
+                     *             "employeeCode": "ATS-000120",
+                     *             "displayName": "Kavya Iyer"
+                     *           },
+                     *           "branch": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a2",
+                     *             "name": "Head office A"
+                     *           },
+                     *           "designation": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a4",
+                     *             "name": "Engineer"
+                     *           },
+                     *           "separationType": "resignation",
+                     *           "status": "clearing",
+                     *           "submittedOn": "2026-12-01",
+                     *           "requestedLastWorkingDay": "2027-01-15",
+                     *           "finalLastWorkingDay": "2027-01-29",
+                     *           "daysToLastWorkingDay": 45,
+                     *           "clearanceDone": 1,
+                     *           "clearanceTotal": 4
+                     *         }
+                     *       ],
+                     *       "board": [
+                     *         {
+                     *           "status": "submitted",
+                     *           "count": 0,
+                     *           "data": []
+                     *         },
+                     *         {
+                     *           "status": "accepted",
+                     *           "count": 0,
+                     *           "data": []
+                     *         },
+                     *         {
+                     *           "status": "confirmed",
+                     *           "count": 0,
+                     *           "data": []
+                     *         },
+                     *         {
+                     *           "status": "clearing",
+                     *           "count": 1,
+                     *           "data": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000f301",
+                     *               "employee": {
+                     *                 "id": "00000000-0000-7000-8000-00000000f102",
+                     *                 "employeeCode": "ATS-000120",
+                     *                 "displayName": "Kavya Iyer"
+                     *               },
+                     *               "branch": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a2",
+                     *                 "name": "Head office A"
+                     *               },
+                     *               "designation": {
+                     *                 "id": "00000000-0000-7000-8000-0000000000a4",
+                     *                 "name": "Engineer"
+                     *               },
+                     *               "separationType": "resignation",
+                     *               "status": "clearing",
+                     *               "submittedOn": "2026-12-01",
+                     *               "requestedLastWorkingDay": "2027-01-15",
+                     *               "finalLastWorkingDay": "2027-01-29",
+                     *               "daysToLastWorkingDay": 45,
+                     *               "clearanceDone": 1,
+                     *               "clearanceTotal": 4
+                     *             }
+                     *           ]
+                     *         },
+                     *         {
+                     *           "status": "settling",
+                     *           "count": 0,
+                     *           "data": []
+                     *         },
+                     *         {
+                     *           "status": "settled",
+                     *           "count": 0,
+                     *           "data": []
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitOverview"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly startExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "employeeId": "00000000-0000-7000-8000-00000000f102",
+                 *       "separationType": "end_of_contract",
+                 *       "reason": "Contract ends",
+                 *       "note": null,
+                 *       "finalLastWorkingDay": "2027-01-29",
+                 *       "waivedDays": 0,
+                 *       "waiverReason": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitStart"];
+            };
+        };
+        readonly responses: {
+            /** @description Started. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "end_of_contract",
+                     *       "status": "confirmed",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": "2027-01-29",
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 0,
+                     *       "clearanceTotal": 4,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Contract ends",
+                     *       "note": null,
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": null,
+                     *       "shortfallDays": 0,
+                     *       "waivedDays": 0,
+                     *       "waiverReason": null,
+                     *       "recoveryConsent": false,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": null,
+                     *       "acceptedBy": null,
+                     *       "acceptedAt": null,
+                     *       "confirmedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "confirmedAt": "2026-12-03T05:00:00Z",
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [
+                     *         {
+                     *           "team": "it",
+                     *           "state": "cleared",
+                     *           "note": null,
+                     *           "updatedBy": "Ravi IT",
+                     *           "updatedAt": "2026-12-14T05:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "finance",
+                     *           "state": "flagged",
+                     *           "note": "Salary advance of 30000 still open",
+                     *           "updatedBy": "Pooja Payroll",
+                     *           "updatedAt": "2026-12-14T06:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "manager",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "hr",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": true
+                     *         }
+                     *       ],
+                     *       "interview": null,
+                     *       "context": {
+                     *         "assetsHeld": 1,
+                     *         "loansOpen": 1,
+                     *         "claimsOpen": 0
+                     *       },
+                     *       "canConfirm": true,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The exit. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "clearing",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": "2027-01-29",
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 1,
+                     *       "clearanceTotal": 4,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": "2027-01-29",
+                     *       "shortfallDays": 1,
+                     *       "waivedDays": 1,
+                     *       "waiverReason": "Handover completed early",
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "acceptedAt": "2026-12-02T05:00:00Z",
+                     *       "confirmedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "confirmedAt": "2026-12-03T05:00:00Z",
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [
+                     *         {
+                     *           "team": "it",
+                     *           "state": "cleared",
+                     *           "note": null,
+                     *           "updatedBy": "Ravi IT",
+                     *           "updatedAt": "2026-12-14T05:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "finance",
+                     *           "state": "flagged",
+                     *           "note": "Salary advance of 30000 still open",
+                     *           "updatedBy": "Pooja Payroll",
+                     *           "updatedAt": "2026-12-14T06:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "manager",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "hr",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": true
+                     *         }
+                     *       ],
+                     *       "interview": {
+                     *         "interviewOn": "2026-12-12",
+                     *         "notes": "Leaving for a larger role; would return.",
+                     *         "rehire": "yes",
+                     *         "updatedBy": "Hema HR",
+                     *         "updatedAt": "2026-12-12T09:00:00Z"
+                     *       },
+                     *       "context": {
+                     *         "assetsHeld": 1,
+                     *         "loansOpen": 1,
+                     *         "claimsOpen": 0
+                     *       },
+                     *       "canConfirm": true,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"4\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Termination reversed on appeal"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitCancel"];
+            };
+        };
+        readonly responses: {
+            /** @description Cancelled. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "cancelled",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": "2027-01-29",
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 1,
+                     *       "clearanceTotal": 4,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": "2027-01-29",
+                     *       "shortfallDays": 1,
+                     *       "waivedDays": 1,
+                     *       "waiverReason": "Handover completed early",
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "acceptedAt": "2026-12-02T05:00:00Z",
+                     *       "confirmedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "confirmedAt": "2026-12-03T05:00:00Z",
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "cancelledAt": "2026-12-15T05:00:00Z",
+                     *       "cancelReason": "Termination reversed on appeal",
+                     *       "clearance": [
+                     *         {
+                     *           "team": "it",
+                     *           "state": "cleared",
+                     *           "note": null,
+                     *           "updatedBy": "Ravi IT",
+                     *           "updatedAt": "2026-12-14T05:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "finance",
+                     *           "state": "flagged",
+                     *           "note": "Salary advance of 30000 still open",
+                     *           "updatedBy": "Pooja Payroll",
+                     *           "updatedAt": "2026-12-14T06:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "manager",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "hr",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": true
+                     *         }
+                     *       ],
+                     *       "interview": null,
+                     *       "context": {
+                     *         "assetsHeld": 1,
+                     *         "loansOpen": 1,
+                     *         "claimsOpen": 0
+                     *       },
+                     *       "canConfirm": false,
+                     *       "canCancel": false,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"5\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly changeExitClearance: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+                readonly team: components["schemas"]["ExitClearanceTeam"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "state": "flagged",
+                 *       "note": "Salary advance of 30000 still open"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitClearanceChange"];
+            };
+        };
+        readonly responses: {
+            /** @description The exit after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "clearing",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": "2027-01-29",
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 1,
+                     *       "clearanceTotal": 4,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": "2027-01-29",
+                     *       "shortfallDays": 1,
+                     *       "waivedDays": 1,
+                     *       "waiverReason": "Handover completed early",
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "acceptedAt": "2026-12-02T05:00:00Z",
+                     *       "confirmedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "confirmedAt": "2026-12-03T05:00:00Z",
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [
+                     *         {
+                     *           "team": "it",
+                     *           "state": "cleared",
+                     *           "note": null,
+                     *           "updatedBy": "Ravi IT",
+                     *           "updatedAt": "2026-12-14T05:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "finance",
+                     *           "state": "flagged",
+                     *           "note": "Salary advance of 30000 still open",
+                     *           "updatedBy": "Pooja Payroll",
+                     *           "updatedAt": "2026-12-14T06:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "manager",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "hr",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": true
+                     *         }
+                     *       ],
+                     *       "interview": {
+                     *         "interviewOn": "2026-12-12",
+                     *         "notes": "Leaving for a larger role; would return.",
+                     *         "rehire": "yes",
+                     *         "updatedBy": "Hema HR",
+                     *         "updatedAt": "2026-12-12T09:00:00Z"
+                     *       },
+                     *       "context": {
+                     *         "assetsHeld": 1,
+                     *         "loansOpen": 1,
+                     *         "claimsOpen": 0
+                     *       },
+                     *       "canConfirm": true,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"4\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly confirmExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "separationType": "resignation",
+                 *       "finalLastWorkingDay": "2027-01-29",
+                 *       "waivedDays": 1,
+                 *       "waiverReason": "Handover completed early"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitConfirm"];
+            };
+        };
+        readonly responses: {
+            /** @description Confirmed. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "confirmed",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": "2027-01-29",
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 0,
+                     *       "clearanceTotal": 4,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": "2027-01-29",
+                     *       "shortfallDays": 1,
+                     *       "waivedDays": 1,
+                     *       "waiverReason": "Handover completed early",
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "acceptedAt": "2026-12-02T05:00:00Z",
+                     *       "confirmedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "confirmedAt": "2026-12-03T05:00:00Z",
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [
+                     *         {
+                     *           "team": "it",
+                     *           "state": "cleared",
+                     *           "note": null,
+                     *           "updatedBy": "Ravi IT",
+                     *           "updatedAt": "2026-12-14T05:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "finance",
+                     *           "state": "flagged",
+                     *           "note": "Salary advance of 30000 still open",
+                     *           "updatedBy": "Pooja Payroll",
+                     *           "updatedAt": "2026-12-14T06:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "manager",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "hr",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": true
+                     *         }
+                     *       ],
+                     *       "interview": {
+                     *         "interviewOn": "2026-12-12",
+                     *         "notes": "Leaving for a larger role; would return.",
+                     *         "rehire": "yes",
+                     *         "updatedBy": "Hema HR",
+                     *         "updatedAt": "2026-12-12T09:00:00Z"
+                     *       },
+                     *       "context": {
+                     *         "assetsHeld": 1,
+                     *         "loansOpen": 1,
+                     *         "claimsOpen": 0
+                     *       },
+                     *       "canConfirm": true,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"3\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly saveExitInterview: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly exitId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "interviewOn": "2026-12-12",
+                 *       "notes": "Leaving for a larger role; would return.",
+                 *       "rehire": "yes"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitInterviewInput"];
+            };
+        };
+        readonly responses: {
+            /** @description The exit with the interview. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "clearing",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": "2027-01-29",
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 1,
+                     *       "clearanceTotal": 4,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": "2027-01-29",
+                     *       "shortfallDays": 1,
+                     *       "waivedDays": 1,
+                     *       "waiverReason": "Handover completed early",
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "acceptedAt": "2026-12-02T05:00:00Z",
+                     *       "confirmedBy": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a1",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "confirmedAt": "2026-12-03T05:00:00Z",
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [
+                     *         {
+                     *           "team": "it",
+                     *           "state": "cleared",
+                     *           "note": null,
+                     *           "updatedBy": "Ravi IT",
+                     *           "updatedAt": "2026-12-14T05:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "finance",
+                     *           "state": "flagged",
+                     *           "note": "Salary advance of 30000 still open",
+                     *           "updatedBy": "Pooja Payroll",
+                     *           "updatedAt": "2026-12-14T06:00:00Z",
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "manager",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": false
+                     *         },
+                     *         {
+                     *           "team": "hr",
+                     *           "state": "pending",
+                     *           "note": null,
+                     *           "updatedBy": null,
+                     *           "updatedAt": null,
+                     *           "canChange": true
+                     *         }
+                     *       ],
+                     *       "interview": {
+                     *         "interviewOn": "2026-12-12",
+                     *         "notes": "Leaving for a larger role; would return.",
+                     *         "rehire": "yes",
+                     *         "updatedBy": "Hema HR",
+                     *         "updatedAt": "2026-12-12T09:00:00Z"
+                     *       },
+                     *       "context": {
+                     *         "assetsHeld": 1,
+                     *         "loansOpen": 1,
+                     *         "claimsOpen": 0
+                     *       },
+                     *       "canConfirm": true,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"4\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getExitSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "noticeDaysProbation": 30,
+                     *       "noticeDaysConfirmed": 60,
+                     *       "noticeRecoveryTypes": [
+                     *         "resignation"
+                     *       ],
+                     *       "isDefault": true,
+                     *       "source": "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)",
+                     *       "version": "\"0\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateExitSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "noticeDaysProbation": 15,
+                 *       "noticeDaysConfirmed": 60,
+                 *       "noticeRecoveryTypes": [
+                 *         "resignation"
+                 *       ]
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitSettingsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "noticeDaysProbation": 15,
+                     *       "noticeDaysConfirmed": 60,
+                     *       "noticeRecoveryTypes": [
+                     *         "resignation"
+                     *       ],
+                     *       "isDefault": false,
+                     *       "source": "Company setting",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ExitSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getOnboardingOverview: {
         readonly parameters: {
             readonly query?: never;
@@ -14966,6 +16517,300 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMyExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The caller's exit, if any, and their notice terms. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "exit": {
+                     *         "id": "00000000-0000-7000-8000-00000000f301",
+                     *         "employee": {
+                     *           "id": "00000000-0000-7000-8000-00000000f102",
+                     *           "employeeCode": "ATS-000120",
+                     *           "displayName": "Kavya Iyer"
+                     *         },
+                     *         "branch": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a2",
+                     *           "name": "Head office A"
+                     *         },
+                     *         "designation": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a4",
+                     *           "name": "Engineer"
+                     *         },
+                     *         "separationType": "resignation",
+                     *         "status": "accepted",
+                     *         "submittedOn": "2026-12-01",
+                     *         "requestedLastWorkingDay": "2027-01-15",
+                     *         "finalLastWorkingDay": null,
+                     *         "daysToLastWorkingDay": 45,
+                     *         "clearanceDone": 0,
+                     *         "clearanceTotal": 0,
+                     *         "department": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a3",
+                     *           "name": "Engineering"
+                     *         },
+                     *         "manager": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a5",
+                     *           "employeeCode": "ATS-000001",
+                     *           "displayName": "Asha A"
+                     *         },
+                     *         "reason": "Career growth",
+                     *         "note": "Thank you for the last three years.",
+                     *         "noticeDays": 60,
+                     *         "policyLastWorkingDay": "2027-01-30",
+                     *         "managerLastWorkingDay": "2027-01-29",
+                     *         "shortfallDays": null,
+                     *         "waivedDays": 0,
+                     *         "waiverReason": null,
+                     *         "recoveryConsent": true,
+                     *         "buyoutRequested": false,
+                     *         "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *         "acceptedBy": {
+                     *           "id": "00000000-0000-7000-8000-0000000000a1",
+                     *           "displayName": "Asha A"
+                     *         },
+                     *         "acceptedAt": "2026-12-02T05:00:00Z",
+                     *         "confirmedBy": null,
+                     *         "confirmedAt": null,
+                     *         "withdrawnAt": null,
+                     *         "cancelledBy": null,
+                     *         "cancelledAt": null,
+                     *         "cancelReason": null,
+                     *         "clearance": [],
+                     *         "interview": null,
+                     *         "context": null,
+                     *         "canConfirm": false,
+                     *         "canCancel": true,
+                     *         "createdAt": "2026-12-01T05:00:00Z",
+                     *         "updatedAt": "2026-12-14T05:00:00Z",
+                     *         "version": "\"2\""
+                     *       },
+                     *       "terms": {
+                     *         "tier": "confirmed",
+                     *         "noticeDays": 60,
+                     *         "policyLastWorkingDay": "2027-02-13",
+                     *         "shortfallRecovered": true,
+                     *         "source": "Provisional default (BR-EXT-001; EXIT_SETTLEMENT_RESEARCH_2026-12-15 section 8.2)"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MyExit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly resignMyExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Career growth",
+                 *       "requestedLastWorkingDay": "2027-01-15",
+                 *       "note": "Thank you for the last three years.",
+                 *       "recoveryConsent": true,
+                 *       "buyoutRequested": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ExitResign"];
+            };
+        };
+        readonly responses: {
+            /** @description Submitted. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "submitted",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": null,
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 0,
+                     *       "clearanceTotal": 0,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": null,
+                     *       "shortfallDays": null,
+                     *       "waivedDays": 0,
+                     *       "waiverReason": null,
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": null,
+                     *       "acceptedAt": null,
+                     *       "confirmedBy": null,
+                     *       "confirmedAt": null,
+                     *       "withdrawnAt": null,
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [],
+                     *       "interview": null,
+                     *       "context": null,
+                     *       "canConfirm": false,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly withdrawMyExit: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Withdrawn. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000f301",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-00000000f102",
+                     *         "employeeCode": "ATS-000120",
+                     *         "displayName": "Kavya Iyer"
+                     *       },
+                     *       "branch": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a2",
+                     *         "name": "Head office A"
+                     *       },
+                     *       "designation": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a4",
+                     *         "name": "Engineer"
+                     *       },
+                     *       "separationType": "resignation",
+                     *       "status": "withdrawn",
+                     *       "submittedOn": "2026-12-01",
+                     *       "requestedLastWorkingDay": "2027-01-15",
+                     *       "finalLastWorkingDay": null,
+                     *       "daysToLastWorkingDay": 45,
+                     *       "clearanceDone": 0,
+                     *       "clearanceTotal": 0,
+                     *       "department": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a3",
+                     *         "name": "Engineering"
+                     *       },
+                     *       "manager": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "reason": "Career growth",
+                     *       "note": "Thank you for the last three years.",
+                     *       "noticeDays": 60,
+                     *       "policyLastWorkingDay": "2027-01-30",
+                     *       "managerLastWorkingDay": null,
+                     *       "shortfallDays": null,
+                     *       "waivedDays": 0,
+                     *       "waiverReason": null,
+                     *       "recoveryConsent": true,
+                     *       "buyoutRequested": false,
+                     *       "approvalRequestId": "00000000-0000-7000-8000-00000000f302",
+                     *       "acceptedBy": null,
+                     *       "acceptedAt": null,
+                     *       "confirmedBy": null,
+                     *       "confirmedAt": null,
+                     *       "withdrawnAt": "2026-12-02T04:00:00Z",
+                     *       "cancelledBy": null,
+                     *       "cancelledAt": null,
+                     *       "cancelReason": null,
+                     *       "clearance": [],
+                     *       "interview": null,
+                     *       "context": null,
+                     *       "canConfirm": false,
+                     *       "canCancel": true,
+                     *       "createdAt": "2026-12-01T05:00:00Z",
+                     *       "updatedAt": "2026-12-14T05:00:00Z",
+                     *       "version": "\"2\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Exit"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
