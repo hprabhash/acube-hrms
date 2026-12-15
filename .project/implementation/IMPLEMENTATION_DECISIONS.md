@@ -4268,6 +4268,24 @@ Built to the IMP-140 and IMP-141 spec (2026-12-16), test-first. `ACUBE_MIGRATE_T
   - **Medium:** a position that had ended could supply the designation, branch and department. Fixed in the same test (expected none, got "Engineer"): the position must still be in force.
   - No Critical or Low.
 - **Not built:** KL-87 (updated).
+
+## IMP-141 as built: the resource planner screen (2026-12-16)
+
+Built to the IMP-140 and IMP-141 spec on `GET /resource-planner` and the assignment API, test-first: `planner-logic.test.ts` and `planner.test.tsx` failed first because their modules did not exist, and `navigation.test.ts` failed on the missing "Resource planner" item and `/team/resources` route.
+
+- **`/team/resources`** (`app/(app)/team/resources/page.tsx`, `features/projects/planner.tsx`, `planner-logic.ts`), "Team › Resource planner" in the menu for `projects.assignments.view` with `projects.master.view` (icon `SlidersVertical`, since `SlidersHorizontal` is taken and each item has its own icon). `?month=2026-12` opens a month; a month more than 12 away opens the current one (Codex). A holder the API refuses (403: team scope only) sees "You don't have access to the resource planner".
+  - **Header** as the design: title, subtitle, Previous and Next month (12 either way, disabled at the edges) and the KPI strip labelled "Figures for December 2026": planned utilisation against the target (warning below it), over-allocated (error sub-line when any), on the bench, and people ("On your projects" or "Active in the month").
+  - **Allocation card**: "Allocation · {month}", a legend built from the projects present (then "Other projects" and "Unallocated"), and `role="table"` "Allocation by person" with real column headers (Person, Allocation, Total, Action). Each row: avatar, name, designation with "Joins 7 Dec" or "Leaves 19 Dec", the bar (segments scaled to max(100, total), `role="img"` labelled with every share and the total in words), the total in text ("120% · Over-allocated", "30% · Bench") and "Adjust {name}" (`projects.assignments.manage`) or "View {name}". The thresholds' source and how the month is weighted sit under the table. Below 720px a row stacks: person, then the full-width bar, then total and action.
+  - **Drawer** (520px): the person's assignments in the month on the caller's projects (project, client, percent, range, billing) with "Change allocation" (1 to 100, If-Match) and "End assignment" (last day, not before the start), a read-only "Other projects" share, and "Add to project" (project, allocation, from, until, billing defaulting from the project; `Idempotency-Key`). A 412 and a 409 overlap each get a sentence; a success closes the drawer, announces itself (`role="status"`) and reloads the month. HR's drawer is read only.
+  - Loading, empty month and error with Try again.
+- **Deviations (IMP-074):**
+  - The month can be changed (the design shows a fixed month; the PRD says per month), and the card head names the month shown.
+  - Column headers are drawn (the design has none) and totals carry the flag in words, not colour alone.
+  - "Request a person", "Open demand" and the support-view banner are not built; the KPI "People" replaces "Open demand".
+  - Project colours follow the design's order (c1, c2, c3, c5, then c4, c6); other managers' projects are one grey "Other projects" share.
+  - HR gets "View" and a read-only drawer.
+- **Codex review (read-only):** two Medium, both fixed RED first in `planner.test.tsx`: a `?month=` beyond the API's range stranded the page on a 422 error (now the current month opens; the test failed with `?month=2028-06`), and a failed project list for "Add to project" looked like an empty one (now "The projects could not be loaded." with Try again, and Add is disabled until they load). No Critical, High or Low. A drawer bug found while checking the screenshots (a colleague's assignment on the same project was listed) was fixed RED first too.
+- **Not built:** KL-87 (updated).
 ## IMP-140 and IMP-141: Resource planner (PRJ-006), spec (2026-12-16)
 
 **Sources.**

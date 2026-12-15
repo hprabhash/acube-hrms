@@ -51,6 +51,7 @@ export type IconName =
   | "LifeBuoy"
   | "Inbox"
   | "SlidersHorizontal"
+  | "SlidersVertical"
   | "LogOut"
   | "SquareCheck"
   | "ChartNoAxesCombined";
@@ -233,6 +234,16 @@ export const MENU: MenuSection[] = [
         href: "/pm",
         icon: "ChartNoAxesCombined",
         anyOf: ["projects.master.view"],
+      },
+      {
+        // The resource planner (Resources.dc.html, sliders; IMP-141): project readers who read
+        // assignments. A holder of assignments.view alone (team scope) is refused by the API.
+        id: "resource-planner",
+        label: "Resource planner",
+        href: "/team/resources",
+        icon: "SlidersVertical",
+        anyOf: ["projects.assignments.view"],
+        allOf: ["projects.master.view"],
       },
       {
         id: "projects",
@@ -482,6 +493,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/projects",
   "/me/projects",
   "/pm",
+  "/team/resources",
   "/audit",
   "/leave",
   "/team/approvals",

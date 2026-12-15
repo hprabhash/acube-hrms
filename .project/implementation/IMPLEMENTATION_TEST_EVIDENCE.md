@@ -1794,3 +1794,17 @@ Test-first: `ACUBE_MIGRATE_TO=64 bash db/scripts/test.sh` failed `89_resource_pl
 | Codex | `codex exec -s read-only` | one High (weighting outside employment) and one Medium (an ended position), both fixed test-first; no Critical or Low |
 
 Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-141).
+
+### IMP-141: resource planner screen (2026-12-16)
+
+Test-first: `planner-logic.test.ts` and `planner.test.tsx` failed first (modules missing); `navigation.test.ts` failed on the missing "Resource planner" item and `/team/resources` route. Fixes after the first green runs, each RED first: a colleague's assignment on the same project appeared in the person's drawer (seen on the screenshots; the new assertion failed with two "Change allocation" buttons), and the two Codex Mediums (`planner.test.tsx` failed with `?month=2028-06` sent to the API, and on the missing "The projects could not be loaded."). The real-API journey first failed in the test itself: it read the KPI region after the modal had hidden the page; the month is now read before the drawer opens.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Vitest (targeted) | `npx vitest run features/projects/ features/shell/ components/shell/` | pass (65 in `features/projects/` after the Codex fixes) |
+| Vitest (full) | `npx vitest run` | 116 files, 1146 tests passed (before the Codex fixes; `features/projects/` rerun after them) |
+| Types, lint, build | `npx tsc --noEmit -p .`; `npm run lint`; `pnpm build` | clean; `/team/resources` built; rerun after the Codex fixes |
+| Mock e2e with axe | `npx playwright test e2e/resource-planner-pages.spec.ts e2e/shell.spec.ts --workers=1` (`E2E_SKIP_BUILD=1`, ports 3157 and 3257) | 42 passed at six projects (light and dark × desktop, tablet, mobile), after the Codex fixes; evidence in `.project/implementation/evidence/resource-planner/` |
+| Real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/resource-planner.spec.ts --workers=1` | 4 passed: the PM (`pm@tenant-a` desktop light, `pm@tenant-b` mobile dark) sees Arjun P at "120% · Over-allocated" with the bar labelled in words, ends the POS assignment on the month's first day, and the flag goes; HR sees "Active in the month", no Adjust, and a read-only View drawer |
+| Screenshots | compared with `Resources.dc.html` (header card, KPI strip, allocation card, rows, 520px drawer, stacked rows below 720px) | as the design, with the recorded deviations; the total column was widened so totals line up |
+| Codex | `codex exec -s read-only` | two Medium, fixed test-first; no Critical, High or Low |

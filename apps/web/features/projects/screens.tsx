@@ -6,6 +6,7 @@ import { createApiClient } from "@acube/api-client";
 import { ClientsProjects, type DirectoryCan, type DirectoryTab } from "./directory";
 import { MyProjects } from "./my-projects";
 import { PmDashboard } from "./pm-dashboard";
+import { ResourcePlanner } from "./planner";
 import { ProjectDetail } from "./project-detail";
 
 function useApi(csrfToken: string) {
@@ -37,4 +38,8 @@ export function MyProjectsScreen({ csrfToken, today }: { csrfToken: string; toda
 
 export function PmDashboardScreen({ csrfToken, today, week }: { csrfToken: string; today: string; week?: string }) {
   return <PmDashboard api={useApi(csrfToken)} today={today} initialWeek={week} />;
+}
+
+export function ResourcePlannerScreen({ csrfToken, today, month, canEdit }: { csrfToken: string; today: string; month?: string; canEdit: boolean }) {
+  return <ResourcePlanner api={useApi(csrfToken)} today={today} initialMonth={month} canEdit={canEdit} />;
 }

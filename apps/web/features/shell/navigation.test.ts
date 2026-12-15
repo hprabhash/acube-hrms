@@ -111,6 +111,11 @@ describe("buildMenu", () => {
       ["pm-dashboard", "projects"],
     ]);
     expect(MENU.flatMap((s) => s.items).find((i) => i.id === "pm-dashboard")).toMatchObject({ label: "Project dashboard", href: "/pm", icon: "ChartNoAxesCombined" });
+    // The resource planner (IMP-141; Resources.dc.html, `"sliders`"): project readers who also read
+    // assignments (a team-only holder of assignments.view is refused by the API, so not offered).
+    expect(shape(["projects.master.view", "projects.assignments.view"])).toContainEqual(["team", ["pm-dashboard", "resource-planner", "projects"]]);
+    expect(shape(["projects.assignments.view"])).not.toContainEqual(["team", ["resource-planner"]]);
+    expect(MENU.flatMap((s) => s.items).find((i) => i.id === "resource-planner")).toMatchObject({ label: "Resource planner", href: "/team/resources", icon: "SlidersVertical" });
     // Announcements (IMP-116): HR writes them under Organisation with announcements.manage.
     expect(shape(["announcements.manage"])).toContainEqual(["organisation", ["hr-announcements"]]);
     expect(shape(["organization.structure.view", "holidays.calendar.manage", "announcements.manage"])).toContainEqual([
@@ -234,6 +239,7 @@ describe("buildMenu", () => {
     expect(built).toContain("/hr/leave");
     expect(built).toContain("/me/projects");
     expect(built).toContain("/pm");
+    expect(built).toContain("/team/resources");
     expect(built).toContain("/organisation/structure");
     expect(built).toContain("/announcements");
     expect(built).toContain("/hr/announcements");

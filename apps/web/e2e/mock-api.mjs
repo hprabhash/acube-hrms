@@ -1262,6 +1262,38 @@ Object.assign(LISTS, {
     exitDate: null,
     hasSignIn: true,
   },
+  // The resource planner (IMP-140/141; Resources.dc.html): a month in project scope with an
+  // over-allocated worst-case name, a bench row, an unnamed other-projects share, a joiner and a
+  // leaver, and every project tone.
+  "/api/v1/resource-planner": (() => {
+    const p = (n, code, name) => ({ id: id(n), employeeCode: code, displayName: name });
+    const seg = (n, name, client, percent, billable = true) => ({ projectId: n ? id(n) : null, projectCode: n ? `P-${n}` : null, projectName: name, clientName: client, billable: n ? billable : null, percent });
+    const row = (person, designation, segments, total, extra = {}) => ({
+      employee: person,
+      designation,
+      joiningDate: "2024-04-01",
+      exitDate: null,
+      segments,
+      totalPercent: total,
+      overAllocated: total > 100,
+      bench: total < 50,
+      ...extra,
+    });
+    return {
+      month: { month: "2026-12", start: "2026-12-01", end: "2026-12-31", workingDays: 23 },
+      scope: "project",
+      settings: { targetPercent: 85, overAllocatedAbovePercent: 100, benchBelowPercent: 50, isDefault: true, source: "Provisional default (design Resources.dc.html, illustrative)", version: '"0"' },
+      kpis: { plannedUtilisationPercent: 76, overAllocatedCount: 1, benchCount: 2, people: 6 },
+      rows: [
+        row(p(803, "ATS-000103", "Arjun Subramanian"), "Senior Software Engineer", [seg(951, PROJECT.name, PROJECT.client.name, 80), seg(null, null, null, 40)], 120),
+        row(p(806, "ATS-000106", "Divya Natarajan"), "QA Engineer", [seg(952, "Internal HR system", "Acubetech internal", 30, false)], 30),
+        row(p(966, "ATS-000109", "Venkatanarasimharajuvaripeta Subrahmanyam Farhan"), "Principal Solutions Architect, Enterprise Integration and Platform Engineering", [seg(951, PROJECT.name, PROJECT.client.name, 50), seg(953, "Claims Portal", "Meridian Health", 25), seg(954, "Warehouse Tracker", "Kaveri Retail", 25)], 100),
+        row(p(805, "ATS-000105", "Vignesh Murugan"), null, [seg(951, PROJECT.name, PROJECT.client.name, 50)], 50, { exitDate: "2026-12-19" }),
+        row(p(807, "ATS-000107", "Sneha Pillai"), "Software Engineer", [seg(955, "Payments Gateway", "Northwind Bank", 60), seg(956, "Mobile Banking", "Northwind Bank", 40)], 100),
+        row(p(808, "ATS-000108", "Rahul Verma"), "Software Engineer", [], 0, { joiningDate: "2026-12-07" }),
+      ],
+    };
+  })(),
   // The project manager dashboard (IMP-132; PMDashboard.dc.html): the design's week with fictional
   // people, one worst-case name, every flag kind and a queue.
   "/api/v1/pm/dashboard": (() => {
