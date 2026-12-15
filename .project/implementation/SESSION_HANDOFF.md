@@ -5,8 +5,8 @@ Rewritten at the end of every unit and before any context limit, so a new sessio
 ## 1. Where the work is
 
 - **Branch:** `security/threat-model`, local only. Every unit is a local commit with no attribution lines. Nothing is pushed, merged or deployed: the owner's directives forbid it without separate explicit permission.
-- **HEAD:** the IMP-120 commit (document screens, `4da9152`); IMP-125 (settlement run, migration 00058) and IMP-126 (exit screens) are in progress and land as their own commits.
-- **Held, uncommitted:** `apps/web/e2e/real-api/documents.spec.ts` needs Hema HR (`hr@`) to hold `employees.records.view` in `SeedBrowser` (`apps/api/internal/apitest/seed.go`, beside the documents grant); add it once IMP-125 has committed its seed changes, run the journey, then commit both.; check with `git log --oneline -5`.
+- **HEAD:** `abe486b` (documents and exits real-API journeys), after IMP-125 settlement run (`781ed12`, migration 00058), IMP-139 org chart (`39e5790`), IMP-126 exit screens (`6d5f797`) and the six new design extracts (`2decd82`). In progress: IMP-126b (Full & final tab and payroll settlements screens, web) and IMP-137 (tax proofs API, migration 00059).
+- **Next after them:** IMP-138 tax proof screens, IMP-135/136 notifications, IMP-123 idempotency, IMP-129/130 platform, IMP-131/132 PM dashboard, the resource planner (`DESIGN_SPEC_RESOURCES.md`), HR-008 profile change requests and ORG-005/006 master data and grades (`DESIGN_SPEC_PROFILE_CHANGES.md`, `DESIGN_SPEC_MASTER_DATA.md`), IMP-133/134 clients, shifts (BR-ATT-001), Google sign-in, integrations page, then the post-MVP appraisals and learning (blocked: BR-LRN-001), performance review and final reports.
 - **Working tree:** regenerated evidence PNGs under `.project/implementation/evidence/` are deliberately left uncommitted (layout runs re-render them). Never stage them with a unit.
 
 ## 2. How to resume
