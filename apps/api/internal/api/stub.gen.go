@@ -204,6 +204,14 @@ func (Unserved) AttachEmployeeDocument(context.Context, AttachEmployeeDocumentRe
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) RejectEmployeeDocument(context.Context, RejectEmployeeDocumentRequestObject) (RejectEmployeeDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) VerifyEmployeeDocument(context.Context, VerifyEmployeeDocumentRequestObject) (VerifyEmployeeDocumentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) InviteEmployee(context.Context, InviteEmployeeRequestObject) (InviteEmployeeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -481,6 +489,14 @@ func (Unserved) GetMyAttendanceToday(context.Context, GetMyAttendanceTodayReques
 }
 
 func (Unserved) ListMyBankAccounts(context.Context, ListMyBankAccountsRequestObject) (ListMyBankAccountsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyDocuments(context.Context, ListMyDocumentsRequestObject) (ListMyDocumentsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AttachMyDocument(context.Context, AttachMyDocumentRequestObject) (AttachMyDocumentResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -63,6 +63,7 @@ func SeedDemo(e *Env) {
 	seedDemoAnnouncements(e)
 	// After payroll, whose seed gives Lakshmi her sign-in (IMP-117).
 	seedDemoHelpdesk(e)
+	seedDemoDocuments(e)
 }
 
 // seedDemoAssets adds an illustrative inventory (S13, IMP-069): devices held by Asha (acknowledged),
@@ -432,6 +433,8 @@ func SeedBrowser(e *Env) {
 		seedBrowserHelpdesk(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "903", 1))
 		seedBrowserOnboarding(e, t.tenant, t.email, f, hr, deviEmp)
 		seedBrowserExits(e, t.tenant, t.email, f, hr, devi, deviEmp, strings.Replace(t.code, "900", "904", 1))
+		// The documents journey (IMP-120): Hema HR reviews and uploads employee documents.
+		e.Grant(hr, "employees.documents.view", "employees.documents.manage")
 	}
 }
 

@@ -312,6 +312,44 @@ func TestSeedDemo(t *testing.T) {
 		t.Fatalf("Asha's tickets: %+v", my)
 	}
 
+	// Demo documents (IMP-119): six, in every state (two verified, three pending review, one
+	// rejected with a note), each a ready, generated file. Asha reads her three and downloads one;
+	// Priya reviews Asha's pending one and reads Arjun's offer letter, which she uploaded.
+	if got := e.Count(`SELECT count(*) * 100 + count(*) FILTER (WHERE status = 'verified') * 10 + count(*) FILTER (WHERE status = 'rejected' AND review_note IS NOT NULL)
+		FROM employee_documents WHERE tenant_id = $1`, apitest.TenantA); got != 621 {
+		t.Fatalf("demo documents: %d (count * 100 + verified * 10 + rejected)", got)
+	}
+	if got := e.Count(`SELECT count(*) FROM files WHERE tenant_id = $1 AND status = 'ready' AND purpose = 'employee_document'`, apitest.TenantA); got != 6 {
+		t.Fatalf("demo files ready: %d", got)
+	}
+	type docs struct {
+		Data []struct {
+			ID, DocumentType, Status string
+			File                     struct{ ID string }
+			Actions                  []string
+		}
+	}
+	mine := apitest.JSON[docs](t, e.Do(http.MethodGet, "/api/v1/me/documents", s, nil), 200)
+	if len(mine.Data) != 3 {
+		t.Fatalf("Asha's documents: %+v", mine)
+	}
+	link := apitest.JSON[struct{ URL string }](t, e.Do(http.MethodGet, "/api/v1/files/"+mine.Data[0].File.ID+"/download-link", s, nil), 200)
+	if w := e.Raw(http.MethodGet, link.URL, nil); w.Code != 200 || !bytes.HasPrefix(w.Body.Bytes(), []byte("%PDF-")) {
+		t.Fatalf("Asha's download: %d", w.Code)
+	}
+	reviewable := 0
+	for _, d := range apitest.JSON[docs](t, e.Do(http.MethodGet, "/api/v1/employees/00000000-0000-7000-8000-0000000000a5/documents", priya, nil), 200).Data {
+		if strings.Join(d.Actions, ",") == "verify,reject" {
+			reviewable++
+		}
+	}
+	if reviewable != 1 {
+		t.Fatalf("Priya can review %d of Asha's documents, want 1", reviewable)
+	}
+	if arjunDocs := apitest.JSON[docs](t, e.Do(http.MethodGet, "/api/v1/employees/00000000-0000-7000-8000-0000000d0103/documents", priya, nil), 200); len(arjunDocs.Data) != 2 {
+		t.Fatalf("Arjun's documents: %+v", arjunDocs)
+	}
+
 	// The browser seed's journeys (IMP-117, IMP-122), in both companies: Tara raises a ticket that
 	// Irfan's IT queue shows; Hema manages onboarding and Jaya, joining today, reads her own.
 	for _, c := range []string{"tenant-a", "tenant-b"} {

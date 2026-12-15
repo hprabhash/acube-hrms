@@ -840,15 +840,61 @@ export type paths = {
         };
         /**
          * Employee documents
-         * @description Documents attached to the record.
+         * @description Every document on the record, newest first, with its review status (IMP-119). Nothing is deleted while BR-DATA-001 retention is open; a newer upload stands beside the old one.
          */
         readonly get: operations["listEmployeeDocuments"];
         readonly put?: never;
         /**
          * Attach a document
-         * @description Attaches a completed upload with purpose `employee_document`. A file can be attached once.
+         * @description Attaches the caller's completed upload with purpose `employee_document`. It is `verified` at once, except on the caller's own record, where it waits for another reviewer. A file is attached once.
          */
         readonly post: operations["attachEmployeeDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/documents/{documentId}/reject": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reject a document
+         * @description Marks a document pending review as rejected, with a note the employee sees. Nobody rejects their own document (403).
+         */
+        readonly post: operations["rejectEmployeeDocument"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/employees/{employeeId}/documents/{documentId}/verify": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Verify a document
+         * @description Marks a document pending review as verified. Nobody verifies their own document (403).
+         */
+        readonly post: operations["verifyEmployeeDocument"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -1064,7 +1110,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Finish an upload
-         * @description Checks that the object exists with the declared size and checksum; the file becomes `ready` or `rejected`.
+         * @description The uploader only. Checks that the object exists with the declared size and checksum, that its first bytes match the declared type (a PDF, PNG or JPEG signature; a file carrying another type's signature is rejected), and scans it for malware. Clean: the file is `ready`. A mismatch or malware: `rejected` with the reason, and the object is deleted. Not uploaded yet: 409 `upload_missing`. Scanner unavailable: the file stays `pending`, 409 `scan_pending`; retry later. Every outcome is audited.
          */
         readonly post: operations["completeUpload"];
         readonly delete?: never;
@@ -1084,7 +1130,7 @@ export type paths = {
         };
         /**
          * Get a download link
-         * @description A short-lived pre-signed URL. Each request is audited.
+         * @description A pre-signed URL valid for 5 minutes for a `ready` file the caller may see. The download is served as an attachment with the type checked at upload, `nosniff` and `no-store`. Each request is audited.
          */
         readonly get: operations["getDownloadLink"];
         readonly put?: never;
@@ -1106,7 +1152,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Start an upload
-         * @description Registers a pending file and returns a short-lived pre-signed URL for a direct upload to private storage (SEC-003, ADR-010). Allowed types and sizes are pending Prompt 06 and 17.
+         * @description Registers a pending file and returns a pre-signed URL, valid for 15 minutes, for a direct upload to private storage (SEC-003, ADR-010). The upload is bound to the declared type, exact size and SHA-256 checksum. Limits per purpose (A20, approved 2026-12-10): `employee_document` takes PDF, PNG or JPEG up to 10 MiB; the file name's extension must match the type.
          */
         readonly post: operations["createUpload"];
         readonly delete?: never;
@@ -2045,6 +2091,30 @@ export type paths = {
         readonly get: operations["listMyBankAccounts"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/documents": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My documents
+         * @description The documents on the caller's own employee record, newest first, with their review status. An empty list when the caller has no employee record.
+         */
+        readonly get: operations["listMyDocuments"];
+        readonly put?: never;
+        /**
+         * Add my document
+         * @description Attaches the caller's completed upload (purpose `employee_document`) to their own record, pending review by HR (a project addition implied by the design's "Pending review").
+         */
+        readonly post: operations["attachMyDocument"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -5712,8 +5782,21 @@ export type components = {
             /** @description Recorded in the audit log. */
             readonly reason: string;
         };
-        /** @description Document category. The list of categories is not defined yet. */
-        readonly DocumentType: string;
+        readonly DocumentPerson: {
+            readonly name: string;
+            /** Format: uuid */
+            readonly userId: string;
+        };
+        /**
+         * @description `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
+         * @enum {string}
+         */
+        readonly DocumentStatus: "pending_review" | "verified" | "rejected";
+        /**
+         * @description Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+         * @enum {string}
+         */
+        readonly DocumentType: "offer_letter" | "appointment_letter" | "pan_card" | "passport" | "degree_certificate" | "experience_letter" | "relieving_letter" | "address_proof" | "bank_proof" | "other";
         readonly DownloadLink: {
             /** Format: date-time */
             readonly expiresAt: string;
@@ -5772,12 +5855,24 @@ export type components = {
             readonly workEmail?: string;
         };
         readonly EmployeeDocument: {
+            /** @description What the caller may do with the document now. Nobody reviews their own document. */
+            readonly actions: readonly ("verify" | "reject")[];
             /** Format: date-time */
             readonly createdAt: string;
             readonly documentType: components["schemas"]["DocumentType"];
+            /** Format: uuid */
+            readonly employeeId: string;
             readonly file: components["schemas"]["FileInfo"];
             /** Format: uuid */
             readonly id: string;
+            /** Format: date-time */
+            readonly reviewedAt?: string;
+            /** @description Who verified or rejected the document; absent while it is pending review. */
+            readonly reviewedBy?: components["schemas"]["DocumentPerson"];
+            /** @description Why the document was rejected. */
+            readonly reviewNote?: string;
+            readonly status: components["schemas"]["DocumentStatus"];
+            readonly uploadedBy: components["schemas"]["DocumentPerson"];
         };
         readonly EmployeeDocumentCreate: {
             readonly documentType: components["schemas"]["DocumentType"];
@@ -5789,6 +5884,10 @@ export type components = {
         };
         readonly EmployeeDocumentList: {
             readonly data: readonly components["schemas"]["EmployeeDocument"][];
+        };
+        readonly EmployeeDocumentReject: {
+            /** @description What the employee should fix; shown to them. */
+            readonly note: string;
         };
         readonly EmployeePage: {
             readonly data: readonly components["schemas"]["EmployeeSummary"][];
@@ -6131,12 +6230,17 @@ export type components = {
             readonly id: string;
             readonly originalName: string;
             readonly purpose: components["schemas"]["FilePurpose"];
+            /**
+             * @description Why a `rejected` file was refused when its upload was completed.
+             * @enum {string}
+             */
+            readonly rejectionReason?: "type_mismatch" | "infected" | "size_mismatch" | "checksum_mismatch";
             readonly sizeBytes: number;
             /** @enum {string} */
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
+         * @description What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
          * @enum {string}
          */
         readonly FilePurpose: "employee_document";
@@ -8476,8 +8580,8 @@ export type components = {
             readonly unread: number;
         };
         readonly UploadCreate: {
-            /** @description Hex SHA-256 of the content, checked when the upload is completed. */
-            readonly checksumSha256?: string;
+            /** @description Hex SHA-256 of the content. The upload URL is bound to it, and it is checked again when the upload is completed. */
+            readonly checksumSha256: string;
             readonly contentType: string;
             readonly originalName: string;
             readonly purpose: components["schemas"]["FilePurpose"];
@@ -11408,7 +11512,9 @@ export interface operations {
                      *       "data": [
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000ca",
-                     *           "documentType": "example_document",
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "documentType": "pan_card",
+                     *           "status": "pending_review",
                      *           "file": {
                      *             "id": "00000000-0000-7000-8000-0000000000cb",
                      *             "purpose": "employee_document",
@@ -11418,7 +11524,15 @@ export interface operations {
                      *             "status": "ready",
                      *             "createdAt": "2026-12-06T06:00:00Z"
                      *           },
-                     *           "createdAt": "2026-12-06T06:01:00Z"
+                     *           "uploadedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "createdAt": "2026-12-06T06:01:00Z",
+                     *           "actions": [
+                     *             "verify",
+                     *             "reject"
+                     *           ]
                      *         }
                      *       ]
                      *     }
@@ -11450,7 +11564,7 @@ export interface operations {
                 /**
                  * @example {
                  *       "fileId": "00000000-0000-7000-8000-0000000000cb",
-                 *       "documentType": "example_document"
+                 *       "documentType": "pan_card"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["EmployeeDocumentCreate"];
@@ -11469,7 +11583,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": "00000000-0000-7000-8000-0000000000ca",
-                     *       "documentType": "example_document",
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "documentType": "pan_card",
+                     *       "status": "verified",
                      *       "file": {
                      *         "id": "00000000-0000-7000-8000-0000000000cb",
                      *         "purpose": "employee_document",
@@ -11479,7 +11595,17 @@ export interface operations {
                      *         "status": "ready",
                      *         "createdAt": "2026-12-06T06:00:00Z"
                      *       },
-                     *       "createdAt": "2026-12-06T06:01:00Z"
+                     *       "uploadedBy": {
+                     *         "userId": "00000000-0000-7000-8000-00000000d0c2",
+                     *         "name": "Hema H"
+                     *       },
+                     *       "createdAt": "2026-12-06T06:01:00Z",
+                     *       "actions": [],
+                     *       "reviewedBy": {
+                     *         "userId": "00000000-0000-7000-8000-00000000d0c2",
+                     *         "name": "Hema H"
+                     *       },
+                     *       "reviewedAt": "2026-12-06T06:01:00Z"
                      *     }
                      */
                     readonly "application/json": components["schemas"]["EmployeeDocument"];
@@ -11490,6 +11616,133 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly rejectEmployeeDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "note": "The scan is cut off; upload all pages."
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeDocumentReject"];
+            };
+        };
+        readonly responses: {
+            /** @description The rejected document. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000ca",
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "documentType": "pan_card",
+                     *       "status": "rejected",
+                     *       "file": {
+                     *         "id": "00000000-0000-7000-8000-0000000000cb",
+                     *         "purpose": "employee_document",
+                     *         "originalName": "example.pdf",
+                     *         "contentType": "application/pdf",
+                     *         "sizeBytes": 1024,
+                     *         "status": "ready",
+                     *         "createdAt": "2026-12-06T06:00:00Z"
+                     *       },
+                     *       "uploadedBy": {
+                     *         "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "createdAt": "2026-12-06T06:01:00Z",
+                     *       "actions": [],
+                     *       "reviewedBy": {
+                     *         "userId": "00000000-0000-7000-8000-00000000d0c2",
+                     *         "name": "Hema H"
+                     *       },
+                     *       "reviewedAt": "2026-12-06T07:00:00Z",
+                     *       "reviewNote": "The scan is cut off; upload all pages."
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeDocument"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly verifyEmployeeDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly documentId: string;
+                readonly employeeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The verified document. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000ca",
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "documentType": "pan_card",
+                     *       "status": "verified",
+                     *       "file": {
+                     *         "id": "00000000-0000-7000-8000-0000000000cb",
+                     *         "purpose": "employee_document",
+                     *         "originalName": "example.pdf",
+                     *         "contentType": "application/pdf",
+                     *         "sizeBytes": 1024,
+                     *         "status": "ready",
+                     *         "createdAt": "2026-12-06T06:00:00Z"
+                     *       },
+                     *       "uploadedBy": {
+                     *         "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "createdAt": "2026-12-06T06:01:00Z",
+                     *       "actions": [],
+                     *       "reviewedBy": {
+                     *         "userId": "00000000-0000-7000-8000-00000000d0c2",
+                     *         "name": "Hema H"
+                     *       },
+                     *       "reviewedAt": "2026-12-06T07:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeDocument"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -12263,7 +12516,8 @@ export interface operations {
                  *       "purpose": "employee_document",
                  *       "originalName": "example.pdf",
                  *       "contentType": "application/pdf",
-                 *       "sizeBytes": 1024
+                 *       "sizeBytes": 1024,
+                 *       "checksumSha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["UploadCreate"];
@@ -16517,6 +16771,122 @@ export interface operations {
                 };
             };
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyDocuments: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description My documents. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000ca",
+                     *           "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *           "documentType": "pan_card",
+                     *           "status": "pending_review",
+                     *           "file": {
+                     *             "id": "00000000-0000-7000-8000-0000000000cb",
+                     *             "purpose": "employee_document",
+                     *             "originalName": "example.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 1024,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-12-06T06:00:00Z"
+                     *           },
+                     *           "uploadedBy": {
+                     *             "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "createdAt": "2026-12-06T06:01:00Z",
+                     *           "actions": []
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeDocumentList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly attachMyDocument: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "fileId": "00000000-0000-7000-8000-0000000000cb",
+                 *       "documentType": "pan_card"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["EmployeeDocumentCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Attached, pending review. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000ca",
+                     *       "employeeId": "00000000-0000-7000-8000-0000000000a5",
+                     *       "documentType": "pan_card",
+                     *       "status": "pending_review",
+                     *       "file": {
+                     *         "id": "00000000-0000-7000-8000-0000000000cb",
+                     *         "purpose": "employee_document",
+                     *         "originalName": "example.pdf",
+                     *         "contentType": "application/pdf",
+                     *         "sizeBytes": 1024,
+                     *         "status": "ready",
+                     *         "createdAt": "2026-12-06T06:00:00Z"
+                     *       },
+                     *       "uploadedBy": {
+                     *         "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *         "name": "Asha A"
+                     *       },
+                     *       "createdAt": "2026-12-06T06:01:00Z",
+                     *       "actions": []
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["EmployeeDocument"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

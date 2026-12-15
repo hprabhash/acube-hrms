@@ -241,9 +241,9 @@ Identifiers that are not secret are allowed: user ID, company ID, request ID.
 
 Alert thresholds and recipients are set by the owner once ownership is confirmed (D14). Until then, events are logged only. **Status:** Proposed (event names) and Designed (Prompt 07).
 
-## 10. Files and uploads (D8): proposal for the owner's approval
+## 10. Files and uploads (D8): approved (A20) and enforced
 
-The contract has one file purpose today, `employee_document`. **None of these values is approved or enforced.**
+The contract has one file purpose today, `employee_document`. The owner approved these values as A20 on 2026-12-10 ("As proposed in SECURITY_CONTROLS §10"). IMP-119 enforces them: one Go policy table per purpose (`apps/api/internal/files/policy.go`), and the database for who may write and read (migration 00056). The production scanner is not chosen yet, so production refuses to start without one; development and tests use `scanfake` (EICAR only). How long rejected-file metadata is kept still waits for BR-DATA-001.
 
 | Item                      | Proposed for `employee_document`                                                                                                                                                             |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

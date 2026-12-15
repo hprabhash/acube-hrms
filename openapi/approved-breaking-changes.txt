@@ -12,3 +12,9 @@ POST /employees added the new `onboarding` enum value to the `status` response p
 GET /employees/{employeeId} added the new `onboarding` enum value to the `status` response property for the response status `200`
 PATCH /employees/{employeeId} added the new `onboarding` enum value to the `status` response property for the response status `200`
 GET /me/profile added the new `onboarding` enum value to the `employee/oneOf[#/components/schemas/EmployeeSummary]/status` response property for the response status `200`
+
+# IMP-119: A20 (approved by the owner 2026-12-10) requires a SHA-256 checksum on every upload, and an employee document's type becomes the closed list of DESIGN_SPEC_DOCUMENTS (no Aadhaar). Approved as an owner-level default under the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level decisions included); no external clients exist.
+POST /files/uploads the request property `checksumSha256` became required
+POST /employees/{employeeId}/documents request property `documentType` was restricted to a list of enum values
+POST /employees/{employeeId}/documents the `documentType` response's property pattern `^[a-z][a-z_]{1,49}$` was removed for the status `201`
+GET /employees/{employeeId}/documents the `data/items/documentType` response's property pattern `^[a-z][a-z_]{1,49}$` was removed for the status `200`

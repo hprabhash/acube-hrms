@@ -591,6 +591,69 @@ func (e DeliveryStatus) Valid() bool {
 	}
 }
 
+// Defines values for DocumentStatus.
+const (
+	DocumentPendingReview DocumentStatus = "pending_review"
+	DocumentRejected      DocumentStatus = "rejected"
+	DocumentVerified      DocumentStatus = "verified"
+)
+
+// Valid indicates whether the value is a known member of the DocumentStatus enum.
+func (e DocumentStatus) Valid() bool {
+	switch e {
+	case DocumentPendingReview:
+		return true
+	case DocumentRejected:
+		return true
+	case DocumentVerified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DocumentType.
+const (
+	DocumentTypeAddressProof      DocumentType = "address_proof"
+	DocumentTypeAppointmentLetter DocumentType = "appointment_letter"
+	DocumentTypeBankProof         DocumentType = "bank_proof"
+	DocumentTypeDegreeCertificate DocumentType = "degree_certificate"
+	DocumentTypeExperienceLetter  DocumentType = "experience_letter"
+	DocumentTypeOfferLetter       DocumentType = "offer_letter"
+	DocumentTypeOther             DocumentType = "other"
+	DocumentTypePanCard           DocumentType = "pan_card"
+	DocumentTypePassport          DocumentType = "passport"
+	DocumentTypeRelievingLetter   DocumentType = "relieving_letter"
+)
+
+// Valid indicates whether the value is a known member of the DocumentType enum.
+func (e DocumentType) Valid() bool {
+	switch e {
+	case DocumentTypeAddressProof:
+		return true
+	case DocumentTypeAppointmentLetter:
+		return true
+	case DocumentTypeBankProof:
+		return true
+	case DocumentTypeDegreeCertificate:
+		return true
+	case DocumentTypeExperienceLetter:
+		return true
+	case DocumentTypeOfferLetter:
+		return true
+	case DocumentTypeOther:
+		return true
+	case DocumentTypePanCard:
+		return true
+	case DocumentTypePassport:
+		return true
+	case DocumentTypeRelievingLetter:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EmployeeCreateStatus.
 const (
 	EmployeeCreateStatusActive    EmployeeCreateStatus = "active"
@@ -603,6 +666,24 @@ func (e EmployeeCreateStatus) Valid() bool {
 	case EmployeeCreateStatusActive:
 		return true
 	case EmployeeCreateStatusProbation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmployeeDocumentActions.
+const (
+	DocumentActionReject EmployeeDocumentActions = "reject"
+	DocumentActionVerify EmployeeDocumentActions = "verify"
+)
+
+// Valid indicates whether the value is a known member of the EmployeeDocumentActions enum.
+func (e EmployeeDocumentActions) Valid() bool {
+	switch e {
+	case DocumentActionReject:
+		return true
+	case DocumentActionVerify:
 		return true
 	default:
 		return false
@@ -825,6 +906,30 @@ func (e ExitTermsTier) Valid() bool {
 	case ExitTermsTierConfirmed:
 		return true
 	case ExitTermsTierProbation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileInfoRejectionReason.
+const (
+	RejectedChecksumMismatch FileInfoRejectionReason = "checksum_mismatch"
+	RejectedInfected         FileInfoRejectionReason = "infected"
+	RejectedSizeMismatch     FileInfoRejectionReason = "size_mismatch"
+	RejectedTypeMismatch     FileInfoRejectionReason = "type_mismatch"
+)
+
+// Valid indicates whether the value is a known member of the FileInfoRejectionReason enum.
+func (e FileInfoRejectionReason) Valid() bool {
+	switch e {
+	case RejectedChecksumMismatch:
+		return true
+	case RejectedInfected:
+		return true
+	case RejectedSizeMismatch:
+		return true
+	case RejectedTypeMismatch:
 		return true
 	default:
 		return false
@@ -3544,8 +3649,17 @@ type DisableUserRequest struct {
 	Reason string `json:"reason"`
 }
 
-// DocumentType Document category. The list of categories is not defined yet.
-type DocumentType = string
+// DocumentPerson defines model for DocumentPerson.
+type DocumentPerson struct {
+	Name   string             `json:"name"`
+	UserId openapi_types.UUID `json:"userId"`
+}
+
+// DocumentStatus `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
+type DocumentStatus string
+
+// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+type DocumentType string
 
 // DownloadLink defines model for DownloadLink.
 type DownloadLink struct {
@@ -3608,17 +3722,34 @@ type EmployeeCreateStatus string
 
 // EmployeeDocument defines model for EmployeeDocument.
 type EmployeeDocument struct {
-	CreatedAt time.Time `json:"createdAt"`
+	// Actions What the caller may do with the document now. Nobody reviews their own document.
+	Actions   []EmployeeDocumentActions `json:"actions"`
+	CreatedAt time.Time                 `json:"createdAt"`
 
-	// DocumentType Document category. The list of categories is not defined yet.
+	// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
 	DocumentType DocumentType       `json:"documentType"`
+	EmployeeId   openapi_types.UUID `json:"employeeId"`
 	File         FileInfo           `json:"file"`
 	Id           openapi_types.UUID `json:"id"`
+
+	// ReviewNote Why the document was rejected.
+	ReviewNote *string    `json:"reviewNote,omitempty"`
+	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
+
+	// ReviewedBy Who verified or rejected the document; absent while it is pending review.
+	ReviewedBy *DocumentPerson `json:"reviewedBy,omitempty"`
+
+	// Status `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note.
+	Status     DocumentStatus `json:"status"`
+	UploadedBy DocumentPerson `json:"uploadedBy"`
 }
+
+// EmployeeDocumentActions defines model for EmployeeDocument.Actions.
+type EmployeeDocumentActions string
 
 // EmployeeDocumentCreate defines model for EmployeeDocumentCreate.
 type EmployeeDocumentCreate struct {
-	// DocumentType Document category. The list of categories is not defined yet.
+	// DocumentType Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
 	DocumentType DocumentType `json:"documentType"`
 
 	// FileId A file uploaded with purpose `employee_document` and completed (status `ready`).
@@ -3628,6 +3759,12 @@ type EmployeeDocumentCreate struct {
 // EmployeeDocumentList defines model for EmployeeDocumentList.
 type EmployeeDocumentList struct {
 	Data []EmployeeDocument `json:"data"`
+}
+
+// EmployeeDocumentReject defines model for EmployeeDocumentReject.
+type EmployeeDocumentReject struct {
+	// Note What the employee should fix; shown to them.
+	Note string `json:"note"`
 }
 
 // EmployeePage defines model for EmployeePage.
@@ -4040,16 +4177,22 @@ type FileInfo struct {
 	Id           openapi_types.UUID `json:"id"`
 	OriginalName string             `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
-	Purpose   FilePurpose    `json:"purpose"`
-	SizeBytes int            `json:"sizeBytes"`
-	Status    FileInfoStatus `json:"status"`
+	// Purpose What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
+	Purpose FilePurpose `json:"purpose"`
+
+	// RejectionReason Why a `rejected` file was refused when its upload was completed.
+	RejectionReason *FileInfoRejectionReason `json:"rejectionReason,omitempty"`
+	SizeBytes       int                      `json:"sizeBytes"`
+	Status          FileInfoStatus           `json:"status"`
 }
+
+// FileInfoRejectionReason Why a `rejected` file was refused when its upload was completed.
+type FileInfoRejectionReason string
 
 // FileInfoStatus defines model for FileInfo.Status.
 type FileInfoStatus string
 
-// FilePurpose What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
+// FilePurpose What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
 type FilePurpose string
 
 // Gender Optional; used where a state's professional tax has a women's table (IMP-097).
@@ -7234,12 +7377,12 @@ type UnreadCount struct {
 
 // UploadCreate defines model for UploadCreate.
 type UploadCreate struct {
-	// ChecksumSha256 Hex SHA-256 of the content, checked when the upload is completed.
-	ChecksumSha256 *string `json:"checksumSha256,omitempty"`
-	ContentType    string  `json:"contentType"`
-	OriginalName   string  `json:"originalName"`
+	// ChecksumSha256 Hex SHA-256 of the content. The upload URL is bound to it, and it is checked again when the upload is completed.
+	ChecksumSha256 string `json:"checksumSha256"`
+	ContentType    string `json:"contentType"`
+	OriginalName   string `json:"originalName"`
 
-	// Purpose What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
+	// Purpose What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
 	Purpose   FilePurpose `json:"purpose"`
 	SizeBytes int         `json:"sizeBytes"`
 }
@@ -7844,6 +7987,12 @@ type PunchMyAttendanceParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// AttachMyDocumentParams defines parameters for AttachMyDocument.
+type AttachMyDocumentParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ResignMyExitParams defines parameters for ResignMyExit.
 type ResignMyExitParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended). A repeated request with the same key and body returns the original result; the same key with a different body returns 422 `idempotency_key_reused`.
@@ -8337,6 +8486,9 @@ type AddEmployeeBankAccountJSONRequestBody = BankAccountCreate
 // AttachEmployeeDocumentJSONRequestBody defines body for AttachEmployeeDocument for application/json ContentType.
 type AttachEmployeeDocumentJSONRequestBody = EmployeeDocumentCreate
 
+// RejectEmployeeDocumentJSONRequestBody defines body for RejectEmployeeDocument for application/json ContentType.
+type RejectEmployeeDocumentJSONRequestBody = EmployeeDocumentReject
+
 // AdjustLeaveBalanceJSONRequestBody defines body for AdjustLeaveBalance for application/json ContentType.
 type AdjustLeaveBalanceJSONRequestBody = LeaveAdjustmentCreate
 
@@ -8423,6 +8575,9 @@ type RequestAttendanceCorrectionJSONRequestBody = CorrectionCreate
 
 // PunchMyAttendanceJSONRequestBody defines body for PunchMyAttendance for application/json ContentType.
 type PunchMyAttendanceJSONRequestBody = PunchCreate
+
+// AttachMyDocumentJSONRequestBody defines body for AttachMyDocument for application/json ContentType.
+type AttachMyDocumentJSONRequestBody = EmployeeDocumentCreate
 
 // ResignMyExitJSONRequestBody defines body for ResignMyExit for application/json ContentType.
 type ResignMyExitJSONRequestBody = ExitResign
@@ -8824,6 +8979,12 @@ type ServerInterface interface {
 	// AttachEmployeeDocument Attach a document
 	// (POST /employees/{employeeId}/documents)
 	AttachEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, params AttachEmployeeDocumentParams)
+	// RejectEmployeeDocument Reject a document
+	// (POST /employees/{employeeId}/documents/{documentId}/reject)
+	RejectEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID)
+	// VerifyEmployeeDocument Verify a document
+	// (POST /employees/{employeeId}/documents/{documentId}/verify)
+	VerifyEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID)
 	// InviteEmployee Invite to sign in
 	// (POST /employees/{employeeId}/invitation)
 	InviteEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID)
@@ -9034,6 +9195,12 @@ type ServerInterface interface {
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(w http.ResponseWriter, r *http.Request)
+	// ListMyDocuments My documents
+	// (GET /me/documents)
+	ListMyDocuments(w http.ResponseWriter, r *http.Request)
+	// AttachMyDocument Add my document
+	// (POST /me/documents)
+	AttachMyDocument(w http.ResponseWriter, r *http.Request, params AttachMyDocumentParams)
 	// GetMyExit My exit
 	// (GET /me/exit)
 	GetMyExit(w http.ResponseWriter, r *http.Request)
@@ -9804,6 +9971,18 @@ func (_ Unimplemented) AttachEmployeeDocument(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RejectEmployeeDocument Reject a document
+// (POST /employees/{employeeId}/documents/{documentId}/reject)
+func (_ Unimplemented) RejectEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VerifyEmployeeDocument Verify a document
+// (POST /employees/{employeeId}/documents/{documentId}/verify)
+func (_ Unimplemented) VerifyEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // InviteEmployee Invite to sign in
 // (POST /employees/{employeeId}/invitation)
 func (_ Unimplemented) InviteEmployee(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID) {
@@ -10221,6 +10400,18 @@ func (_ Unimplemented) GetMyAttendanceToday(w http.ResponseWriter, r *http.Reque
 // ListMyBankAccounts My bank accounts (masked)
 // (GET /me/bank-accounts)
 func (_ Unimplemented) ListMyBankAccounts(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyDocuments My documents
+// (GET /me/documents)
+func (_ Unimplemented) ListMyDocuments(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AttachMyDocument Add my document
+// (POST /me/documents)
+func (_ Unimplemented) AttachMyDocument(w http.ResponseWriter, r *http.Request, params AttachMyDocumentParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13076,6 +13267,76 @@ func (siw *ServerInterfaceWrapper) AttachEmployeeDocument(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// RejectEmployeeDocument operation middleware
+func (siw *ServerInterfaceWrapper) RejectEmployeeDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectEmployeeDocument(w, r, employeeId, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyEmployeeDocument operation middleware
+func (siw *ServerInterfaceWrapper) VerifyEmployeeDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "employeeId" -------------
+	var employeeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "employeeId", chi.URLParam(r, "employeeId"), &employeeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", chi.URLParam(r, "documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyEmployeeDocument(w, r, employeeId, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // InviteEmployee operation middleware
 func (siw *ServerInterfaceWrapper) InviteEmployee(w http.ResponseWriter, r *http.Request) {
 
@@ -15450,6 +15711,61 @@ func (siw *ServerInterfaceWrapper) ListMyBankAccounts(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListMyBankAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyDocuments operation middleware
+func (siw *ServerInterfaceWrapper) ListMyDocuments(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyDocuments(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AttachMyDocument operation middleware
+func (siw *ServerInterfaceWrapper) AttachMyDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AttachMyDocumentParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AttachMyDocument(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20654,6 +20970,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/employees/{employeeId}/documents", wrapper.AttachEmployeeDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/{employeeId}/documents/{documentId}/verify", wrapper.VerifyEmployeeDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/employees/{employeeId}/documents/{documentId}/reject", wrapper.RejectEmployeeDocument)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/documents", wrapper.ListMyDocuments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/documents", wrapper.AttachMyDocument)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/files/uploads", wrapper.CreateUpload)
@@ -31348,6 +31676,468 @@ type AttachEmployeeDocumentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AttachEmployeeDocumentdefaultApplicationProblemPlusJSONResponse) VisitAttachEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocumentRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	DocumentId openapi_types.UUID `json:"documentId"`
+	Body       *RejectEmployeeDocumentJSONRequestBody
+}
+
+type RejectEmployeeDocumentResponseObject interface {
+	VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error
+}
+
+type RejectEmployeeDocument200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RejectEmployeeDocument200JSONResponse struct {
+	Body    EmployeeDocument
+	Headers RejectEmployeeDocument200ResponseHeaders
+}
+
+func (response RejectEmployeeDocument200JSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocument401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RejectEmployeeDocument401ApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocument403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RejectEmployeeDocument403ApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocument404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RejectEmployeeDocument404ApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocument409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RejectEmployeeDocument409ApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocument422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RejectEmployeeDocument422ApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RejectEmployeeDocument429ApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RejectEmployeeDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RejectEmployeeDocumentdefaultApplicationProblemPlusJSONResponse) VisitRejectEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocumentRequestObject struct {
+	EmployeeId openapi_types.UUID `json:"employeeId"`
+	DocumentId openapi_types.UUID `json:"documentId"`
+}
+
+type VerifyEmployeeDocumentResponseObject interface {
+	VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error
+}
+
+type VerifyEmployeeDocument200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type VerifyEmployeeDocument200JSONResponse struct {
+	Body    EmployeeDocument
+	Headers VerifyEmployeeDocument200ResponseHeaders
+}
+
+func (response VerifyEmployeeDocument200JSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocument401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeDocument401ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocument403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeDocument403ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocument404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeDocument404ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocument409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeDocument409ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response VerifyEmployeeDocument429ApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyEmployeeDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response VerifyEmployeeDocumentdefaultApplicationProblemPlusJSONResponse) VisitVerifyEmployeeDocumentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -46375,6 +47165,385 @@ type ListMyBankAccountsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListMyBankAccountsdefaultApplicationProblemPlusJSONResponse) VisitListMyBankAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocumentsRequestObject struct {
+}
+
+type ListMyDocumentsResponseObject interface {
+	VisitListMyDocumentsResponse(w http.ResponseWriter) error
+}
+
+type ListMyDocuments200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyDocuments200JSONResponse struct {
+	Body    EmployeeDocumentList
+	Headers ListMyDocuments200ResponseHeaders
+}
+
+func (response ListMyDocuments200JSONResponse) VisitListMyDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocuments401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyDocuments401ApplicationProblemPlusJSONResponse) VisitListMyDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocuments429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyDocuments429ApplicationProblemPlusJSONResponse) VisitListMyDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyDocumentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyDocumentsdefaultApplicationProblemPlusJSONResponse) VisitListMyDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocumentRequestObject struct {
+	Params AttachMyDocumentParams
+	Body   *AttachMyDocumentJSONRequestBody
+}
+
+type AttachMyDocumentResponseObject interface {
+	VisitAttachMyDocumentResponse(w http.ResponseWriter) error
+}
+
+type AttachMyDocument201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type AttachMyDocument201JSONResponse struct {
+	Body    EmployeeDocument
+	Headers AttachMyDocument201ResponseHeaders
+}
+
+func (response AttachMyDocument201JSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocument401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AttachMyDocument401ApplicationProblemPlusJSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocument404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AttachMyDocument404ApplicationProblemPlusJSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocument409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response AttachMyDocument409ApplicationProblemPlusJSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocument422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response AttachMyDocument422ApplicationProblemPlusJSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AttachMyDocument429ApplicationProblemPlusJSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AttachMyDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response AttachMyDocumentdefaultApplicationProblemPlusJSONResponse) VisitAttachMyDocumentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -77667,6 +78836,12 @@ type StrictServerInterface interface {
 	// AttachEmployeeDocument Attach a document
 	// (POST /employees/{employeeId}/documents)
 	AttachEmployeeDocument(ctx context.Context, request AttachEmployeeDocumentRequestObject) (AttachEmployeeDocumentResponseObject, error)
+	// RejectEmployeeDocument Reject a document
+	// (POST /employees/{employeeId}/documents/{documentId}/reject)
+	RejectEmployeeDocument(ctx context.Context, request RejectEmployeeDocumentRequestObject) (RejectEmployeeDocumentResponseObject, error)
+	// VerifyEmployeeDocument Verify a document
+	// (POST /employees/{employeeId}/documents/{documentId}/verify)
+	VerifyEmployeeDocument(ctx context.Context, request VerifyEmployeeDocumentRequestObject) (VerifyEmployeeDocumentResponseObject, error)
 	// InviteEmployee Invite to sign in
 	// (POST /employees/{employeeId}/invitation)
 	InviteEmployee(ctx context.Context, request InviteEmployeeRequestObject) (InviteEmployeeResponseObject, error)
@@ -77877,6 +79052,12 @@ type StrictServerInterface interface {
 	// ListMyBankAccounts My bank accounts (masked)
 	// (GET /me/bank-accounts)
 	ListMyBankAccounts(ctx context.Context, request ListMyBankAccountsRequestObject) (ListMyBankAccountsResponseObject, error)
+	// ListMyDocuments My documents
+	// (GET /me/documents)
+	ListMyDocuments(ctx context.Context, request ListMyDocumentsRequestObject) (ListMyDocumentsResponseObject, error)
+	// AttachMyDocument Add my document
+	// (POST /me/documents)
+	AttachMyDocument(ctx context.Context, request AttachMyDocumentRequestObject) (AttachMyDocumentResponseObject, error)
 	// GetMyExit My exit
 	// (GET /me/exit)
 	GetMyExit(ctx context.Context, request GetMyExitRequestObject) (GetMyExitResponseObject, error)
@@ -79821,6 +81002,67 @@ func (sh *strictHandler) AttachEmployeeDocument(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AttachEmployeeDocumentResponseObject); ok {
 		if err := validResponse.VisitAttachEmployeeDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RejectEmployeeDocument operation middleware
+func (sh *strictHandler) RejectEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID) {
+	var request RejectEmployeeDocumentRequestObject
+
+	request.EmployeeId = employeeId
+	request.DocumentId = documentId
+
+	var body RejectEmployeeDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RejectEmployeeDocument(ctx, request.(RejectEmployeeDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RejectEmployeeDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RejectEmployeeDocumentResponseObject); ok {
+		if err := validResponse.VisitRejectEmployeeDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyEmployeeDocument operation middleware
+func (sh *strictHandler) VerifyEmployeeDocument(w http.ResponseWriter, r *http.Request, employeeId openapi_types.UUID, documentId openapi_types.UUID) {
+	var request VerifyEmployeeDocumentRequestObject
+
+	request.EmployeeId = employeeId
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VerifyEmployeeDocument(ctx, request.(VerifyEmployeeDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyEmployeeDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyEmployeeDocumentResponseObject); ok {
+		if err := validResponse.VisitVerifyEmployeeDocumentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -81837,6 +83079,63 @@ func (sh *strictHandler) ListMyBankAccounts(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListMyBankAccountsResponseObject); ok {
 		if err := validResponse.VisitListMyBankAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyDocuments operation middleware
+func (sh *strictHandler) ListMyDocuments(w http.ResponseWriter, r *http.Request) {
+	var request ListMyDocumentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyDocuments(ctx, request.(ListMyDocumentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyDocuments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyDocumentsResponseObject); ok {
+		if err := validResponse.VisitListMyDocumentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AttachMyDocument operation middleware
+func (sh *strictHandler) AttachMyDocument(w http.ResponseWriter, r *http.Request, params AttachMyDocumentParams) {
+	var request AttachMyDocumentRequestObject
+
+	request.Params = params
+
+	var body AttachMyDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AttachMyDocument(ctx, request.(AttachMyDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AttachMyDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AttachMyDocumentResponseObject); ok {
+		if err := validResponse.VisitAttachMyDocumentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

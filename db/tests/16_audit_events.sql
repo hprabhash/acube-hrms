@@ -36,11 +36,11 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   'attendance.correction_cancelled,attendance.correction_requested,attendance.punched,audit.export_started,auth.oidc_sign_in_succeeded,'
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
   'auth.two_step_succeeded,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
-  'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
+  'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.document_attached,employee.document_rejected,employee.document_verified,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
   'employee_salary.created,employee_salary.viewed,'
   -- 00055 (IMP-124): the exit names.
   'exit.accepted,exit.cancelled,exit.clearance_updated,exit.confirmed,exit.interview_saved,exit.interview_viewed,exit.resigned,exit.settings_updated,exit.started,exit.withdrawn,'
-  'file.download_link_issued,file.upload_completed,file.upload_started,'
+  'file.download_link_issued,file.scan_pending,file.upload_completed,file.upload_rejected,file.upload_started,'
   'helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
   'holiday.added,holiday_calendar.created,holiday_calendar.published,'
   'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,' ||

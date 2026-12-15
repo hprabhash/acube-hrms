@@ -13,6 +13,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -32,6 +33,8 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/jobs"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
 )
 
@@ -190,6 +193,11 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 		Log:            log,
 	}
 
+	providers, storageHandler, err := uploadProviders(cfg)
+	if err != nil {
+		return err
+	}
+
 	ln, err := net.Listen("tcp", cfg.HTTPAddr)
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", cfg.HTTPAddr, err)
@@ -202,10 +210,29 @@ func run(ctx context.Context, getenv config.Lookup, stderr io.Writer) error {
 			return errors.Join(app.Ping(ctx), auth.Ping(ctx), platform.Ping(ctx))
 		},
 		// Modules mount their routes here as they are built; unserved operations answer 404.
-		API: api.Routes(serve.New(handlers), spec, log),
+		API:     api.Routes(serve.New(handlers, providers), spec, log),
+		Storage: storageHandler,
 	})
 	log.Info("listening", "addr", ln.Addr().String())
 	err = server.Run(ctx, srv, ln, shutdownGrace)
 	log.Info("stopped", "clean", err == nil)
 	return err
+}
+
+// uploadProviders builds private storage and the malware scanner for uploads (IMP-119). The
+// local adapter serves its own pre-signed URLs, mounted at server.StoragePath. No production
+// scanner is chosen yet (D8), so production refuses to start rather than run without one; the
+// S3 adapter is not built (KL-28). scanfake detects only the EICAR test file: development only.
+func uploadProviders(cfg config.Config) (serve.Providers, http.Handler, error) {
+	if cfg.Env == config.Production {
+		return serve.Providers{}, nil, errors.New("uploads: no production malware scanner is chosen (D8), so production cannot start")
+	}
+	if cfg.StorageProvider != "local" {
+		return serve.Providers{}, nil, fmt.Errorf("uploads: the %s storage adapter is not built (KL-28)", cfg.StorageProvider)
+	}
+	store, err := storagelocal.New(cfg.StorageLocalRoot, cfg.PublicOrigin+server.StoragePath, cfg.StorageLocalSigningKey.Reveal(), time.Now)
+	if err != nil {
+		return serve.Providers{}, nil, err
+	}
+	return serve.Providers{Storage: store, Scanner: scanfake.New()}, store.Handler(), nil
 }

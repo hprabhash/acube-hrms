@@ -33,7 +33,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-0000000000c7` | Asha's grant of the `employee` role | all branches                                                     |
 | `00000000-0000-7000-8000-0000000000c8` | Asha's first position               | from 2026-01-05 at HQ, Engineering, Engineer                     |
 | `00000000-0000-7000-8000-0000000000c9` | Example position change             | from 2026-07-01                                                  |
-| `00000000-0000-7000-8000-0000000000ca` | Employee document                   | type `example_document`                                          |
+| `00000000-0000-7000-8000-0000000000ca` | Employee document                   | Asha A's PAN card (IMP-119), pending review                      |
 | `00000000-0000-7000-8000-0000000000cb` | File                                | `example.pdf`, 1024 bytes                                        |
 | `00000000-0000-7000-8000-0000000000cc` | Approval request                    | type `example.request` (no real request types exist yet)         |
 | `00000000-0000-7000-8000-0000000000cd` | Its first step                      |                                                                  |
@@ -80,5 +80,6 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000f301` | Kavya Iyer's resignation (IMP-124) | career growth, accepted by Asha A, confirmed with LWD 2027-01-29 |
 | `00000000-0000-7000-8000-00000000f302` | The approval request of that resignation | type exit.resignation, approved |
 | `00000000-0000-7000-8000-00000000f303` | Its one step, for Kavya's manager | approved, proposing LWD 2027-01-29 |
+| `00000000-0000-7000-8000-00000000d0c2` | Tenant A's HR reviewer Hema H (IMP-119) | a user with employees.documents.view and .manage |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

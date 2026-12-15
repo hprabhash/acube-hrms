@@ -169,6 +169,12 @@ paths:
     $ref: paths/people.yaml#/employee-invitation
   /employees/{employeeId}/documents:
     $ref: paths/people.yaml#/employee-documents
+  /employees/{employeeId}/documents/{documentId}/verify:
+    $ref: paths/people.yaml#/employee-document-verify
+  /employees/{employeeId}/documents/{documentId}/reject:
+    $ref: paths/people.yaml#/employee-document-reject
+  /me/documents:
+    $ref: paths/people.yaml#/me-documents
   /files/uploads:
     $ref: paths/files.yaml#/file-uploads
   /files/{fileId}/complete:

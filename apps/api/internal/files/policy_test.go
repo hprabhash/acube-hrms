@@ -1,0 +1,79 @@
+package files
+
+import (
+	"bytes"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTheEmployeeDocumentPolicyIsA20(t *testing.T) {
+	p, ok := Policies["employee_document"]
+	if !ok {
+		t.Fatal("no employee_document policy")
+	}
+	if p.MaxBytes != 10*1024*1024 || p.UploadTTL.Minutes() != 15 || p.DownloadTTL.Minutes() != 5 {
+		t.Fatalf("limits %+v, want 10 MiB, 15 and 5 minutes", p)
+	}
+	if len(p.Types) != 3 || p.Types[PDF] == nil || p.Types[PNG] == nil || p.Types[JPEG] == nil {
+		t.Fatalf("types %v, want PDF, PNG and JPEG only", p.Types)
+	}
+	if len(Policies) != 1 {
+		t.Fatalf("%d purposes; later purposes come with their units", len(Policies))
+	}
+}
+
+func TestNamesAndExtensions(t *testing.T) {
+	p := Policies["employee_document"]
+	for name, want := range map[string]bool{
+		"pan.pdf": true, "Degree Certificate.PDF": true, "photo.jpeg": true, "photo.JPG": true, "scan.png": true,
+		"முகவரி.pdf": true, "pan.pdf.exe": false, "pan": false, "pan.svg": false, "pan.html": false,
+	} {
+		ct := map[string]string{".pdf": PDF, ".png": PNG, ".jpg": JPEG, ".jpeg": JPEG}[strings.ToLower(filepath.Ext(name))]
+		if ct == "" {
+			ct = PDF
+		}
+		if got := CheckName(name) && p.ExtensionFits(name, ct); got != want {
+			t.Errorf("%q as %s: %v, want %v", name, ct, got, want)
+		}
+	}
+	if p.ExtensionFits("pan.png", PDF) {
+		t.Error("a .png name declared as a PDF fits")
+	}
+	for _, bad := range []string{"", "   ", "a/b.pdf", `a\b.pdf`, "x‮fdp.png", "tab\t.pdf", strings.Repeat("a", 252) + ".pdf"} {
+		if CheckName(bad) {
+			t.Errorf("name %q accepted", bad)
+		}
+	}
+}
+
+func TestContentMatchesOnlyTheDeclaredSignature(t *testing.T) {
+	pdf := []byte("%PDF-1.4\n1 0 obj\n%%EOF\n")
+	png := append([]byte("\x89PNG\r\n\x1a\n"), make([]byte, 32)...)
+	jpg := append([]byte{0xFF, 0xD8, 0xFF, 0xE0}, make([]byte, 32)...)
+	cases := []struct {
+		name     string
+		declared string
+		body     []byte
+		want     bool
+	}{
+		{"a PDF", PDF, pdf, true},
+		{"a PNG", PNG, png, true},
+		{"a JPEG", JPEG, jpg, true},
+		{"a PDF that is really a PNG", PDF, png, false},
+		{"a PNG that is really a PDF", PNG, pdf, false},
+		{"a JPEG declared as PNG", PNG, jpg, false},
+		{"text", PDF, []byte("hello"), false},
+		{"HTML", PNG, []byte("<html><script>alert(1)</script>"), false},
+		{"empty", PDF, nil, false},
+		{"a PDF header late in a file", PDF, append([]byte("junk"), pdf...), false},
+		{"a PNG carrying a PDF header (polyglot)", PNG, append(append([]byte{}, png...), pdf...), false},
+		{"a JPEG carrying a PDF header (polyglot)", JPEG, append(append([]byte{}, jpg...), pdf...), false},
+		{"a PNG with a PDF header past the window", PNG, append(append(append([]byte{}, png...), bytes.Repeat([]byte{0}, 1100)...), pdf...), true},
+	}
+	for _, c := range cases {
+		if got := ContentMatches(c.declared, c.body); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}

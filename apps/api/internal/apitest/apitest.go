@@ -14,11 +14,13 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -31,6 +33,9 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/fieldcrypt"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/ratelimit"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/server"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan/scanfake"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage/storagelocal"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/serve"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/testdb"
 )
@@ -55,6 +60,11 @@ type Env struct {
 	H http.Handler
 	// Fields is the API's field cipher, for tests that check what was stored encrypted.
 	Fields *fieldcrypt.Cipher
+	// Store is the local storage adapter under a temporary directory, its clock moved by
+	// StorageLater; Scanner is the test scanner (EICAR only), which ScannerDown takes offline.
+	Store   *storagelocal.Store
+	Scanner *SwitchScanner
+	skew    atomic.Int64
 	// origin is the public origin the API answers; Do sends it.
 	origin string
 	mu     sync.Mutex
@@ -113,8 +123,50 @@ func NewFor(t *testing.T, origin string) *Env {
 		PasswordParams: FastParams,
 		Log:            log,
 	}
-	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, API: api.Routes(serve.New(h), c, log)})
+	store, err := storagelocal.New(t.TempDir(), origin+server.StoragePath, bytes.Repeat([]byte{0x56}, 32),
+		func() time.Time { return time.Now().Add(time.Duration(e.skew.Load())) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.Store, e.Scanner = store, &SwitchScanner{}
+	e.H = server.Handler(server.Options{PublicOrigin: origin, Log: log, Storage: store.Handler(),
+		API: api.Routes(serve.New(h, serve.Providers{Storage: store, Scanner: e.Scanner}), c, log)})
 	return e
+}
+
+// StorageLater moves the storage adapter's clock forward, so pre-signed URLs expire.
+func (e *Env) StorageLater(d time.Duration) { e.skew.Add(int64(d)) }
+
+// SwitchScanner is scanfake (EICAR only) that can be taken offline, as a scanner outage.
+type SwitchScanner struct{ down atomic.Bool }
+
+// Down takes the scanner offline (true) or back (false).
+func (s *SwitchScanner) Down(v bool) { s.down.Store(v) }
+
+// Scan implements scan.Scanner.
+func (s *SwitchScanner) Scan(ctx context.Context, r io.Reader, size int64) (scan.Result, error) {
+	if s.down.Load() {
+		return scan.Result{}, scan.ErrUnavailable
+	}
+	return scanfake.New().Scan(ctx, r, size)
+}
+
+// Raw sends a request to an absolute URL the API handed out (a pre-signed storage URL),
+// without a session, with the headers given as name, value pairs.
+func (e *Env) Raw(method, rawURL string, body []byte, headers ...string) *httptest.ResponseRecorder {
+	e.T.Helper()
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		e.T.Fatal(err)
+	}
+	r := httptest.NewRequest(method, u.RequestURI(), bytes.NewReader(body))
+	for i := 0; i+1 < len(headers); i += 2 {
+		r.Header.Set(headers[i], headers[i+1])
+	}
+	r.RemoteAddr = "198.51.100.7:4242"
+	w := httptest.NewRecorder()
+	e.H.ServeHTTP(w, r)
+	return w
 }
 
 // Exec runs SQL as the database owner (bypassing row-level security), for test set-up.

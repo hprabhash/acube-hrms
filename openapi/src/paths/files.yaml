@@ -78,9 +78,10 @@ _filePermission: &filePermission
   permission: employees.documents.manage
   scopes: [branch, all]
   resourceCheck: >-
-    The permission depends on the purpose; `employee_document` (the only purpose today) needs
-    employees.documents.manage. A file is visible only to its uploader until attached, then to whoever
-    may see the record it is attached to.
+    The permission depends on the purpose (one policy table per purpose, IMP-119); `employee_document` (the
+    only purpose today) needs employees.documents.manage, or an employee record of the caller's own (an
+    employee uploads their own documents). Only the uploader completes a file. A file is visible only to its
+    uploader until attached, then also to whoever may see the record it is attached to; anything else is 404.
 
 file-uploads:
   post:
@@ -88,8 +89,10 @@ file-uploads:
     tags: [Files]
     summary: Start an upload
     description: >-
-      Registers a pending file and returns a short-lived pre-signed URL for a direct upload to private
-      storage (SEC-003, ADR-010). Allowed types and sizes are pending Prompt 06 and 17.
+      Registers a pending file and returns a pre-signed URL, valid for 15 minutes, for a direct upload to
+      private storage (SEC-003, ADR-010). The upload is bound to the declared type, exact size and SHA-256
+      checksum. Limits per purpose (A20, approved 2026-12-10): `employee_document` takes PDF, PNG or JPEG
+      up to 10 MiB; the file name's extension must match the type.
     security: *unsafe
     x-acube-authorization: *filePermission
     x-acube-rate-limit: upload
@@ -108,6 +111,7 @@ file-uploads:
             originalName: example.pdf
             contentType: application/pdf
             sizeBytes: 1024
+            checksumSha256: 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
     responses:
       <<: *guarded
       "201":
@@ -132,12 +136,17 @@ file-complete:
     operationId: completeUpload
     tags: [Files]
     summary: Finish an upload
-    description: Checks that the object exists with the declared size and checksum; the file becomes `ready` or `rejected`.
+    description: >-
+      The uploader only. Checks that the object exists with the declared size and checksum, that its first
+      bytes match the declared type (a PDF, PNG or JPEG signature; a file carrying another type's signature
+      is rejected), and scans it for malware. Clean: the file is `ready`. A mismatch or malware: `rejected`
+      with the reason, and the object is deleted. Not uploaded yet: 409 `upload_missing`. Scanner
+      unavailable: the file stays `pending`, 409 `scan_pending`; retry later. Every outcome is audited.
     security: *unsafe
     x-acube-authorization: *filePermission
     x-acube-rate-limit: upload
     x-acube-sensitivity: personal
-    x-acube-audit: file.upload_completed
+    x-acube-audit: file.upload_completed / file.upload_rejected / file.scan_pending
     responses:
       <<: *guarded
       "200":
@@ -159,7 +168,9 @@ file-download:
     operationId: getDownloadLink
     tags: [Files]
     summary: Get a download link
-    description: A short-lived pre-signed URL. Each request is audited.
+    description: >-
+      A pre-signed URL valid for 5 minutes for a `ready` file the caller may see. The download is served as
+      an attachment with the type checked at upload, `nosniff` and `no-store`. Each request is audited.
     x-acube-authorization: *filePermission
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: personal

@@ -3639,13 +3639,13 @@ paths:
       tags:
         - People
       summary: Employee documents
-      description: Documents attached to the record.
+      description: Every document on the record, newest first, with its review status (IMP-119). Nothing is deleted while BR-DATA-001 retention is open; a newer upload stands beside the old one.
       x-acube-authorization:
         permission: employees.documents.view
         scopes:
           - branch
           - all
-        resourceCheck: The employee must be within the caller's branch scope.
+        resourceCheck: The employee must be within the caller's branch scope (employees.documents.view or .manage); otherwise 404.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: personal
       x-acube-audit: none
@@ -3662,7 +3662,9 @@ paths:
               example:
                 data:
                   - id: 00000000-0000-7000-8000-0000000000ca
-                    documentType: example_document
+                    employeeId: 00000000-0000-7000-8000-0000000000a5
+                    documentType: pan_card
+                    status: pending_review
                     file:
                       id: 00000000-0000-7000-8000-0000000000cb
                       purpose: employee_document
@@ -3671,7 +3673,13 @@ paths:
                       sizeBytes: 1024
                       status: ready
                       createdAt: "2026-12-06T06:00:00Z"
+                    uploadedBy:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
                     createdAt: "2026-12-06T06:01:00Z"
+                    actions:
+                      - verify
+                      - reject
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3687,7 +3695,7 @@ paths:
       tags:
         - People
       summary: Attach a document
-      description: Attaches a completed upload with purpose `employee_document`. A file can be attached once.
+      description: Attaches the caller's completed upload with purpose `employee_document`. It is `verified` at once, except on the caller's own record, where it waits for another reviewer. A file is attached once.
       security:
         - session: []
           csrfToken: []
@@ -3696,7 +3704,7 @@ paths:
         scopes:
           - branch
           - all
-        resourceCheck: The employee and the file must both belong to the caller's organization, and the file to the caller's upload.
+        resourceCheck: The employee must be within the caller's branch scope, and the file the caller's own ready upload with purpose `employee_document`. Nobody reviews their own document.
       x-acube-rate-limit: standard-write
       x-acube-sensitivity: personal
       x-acube-audit: employee.document_attached
@@ -3710,7 +3718,7 @@ paths:
               $ref: "#/components/schemas/EmployeeDocumentCreate"
             example:
               fileId: 00000000-0000-7000-8000-0000000000cb
-              documentType: example_document
+              documentType: pan_card
       responses:
         "201":
           description: Attached.
@@ -3727,7 +3735,9 @@ paths:
                 $ref: "#/components/schemas/EmployeeDocument"
               example:
                 id: 00000000-0000-7000-8000-0000000000ca
-                documentType: example_document
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                documentType: pan_card
+                status: verified
                 file:
                   id: 00000000-0000-7000-8000-0000000000cb
                   purpose: employee_document
@@ -3736,11 +3746,304 @@ paths:
                   sizeBytes: 1024
                   status: ready
                   createdAt: "2026-12-06T06:00:00Z"
+                uploadedBy:
+                  userId: 00000000-0000-7000-8000-00000000d0c2
+                  name: Hema H
                 createdAt: "2026-12-06T06:01:00Z"
+                actions: []
+                reviewedBy:
+                  userId: 00000000-0000-7000-8000-00000000d0c2
+                  name: Hema H
+                reviewedAt: "2026-12-06T06:01:00Z"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/documents/{documentId}/verify:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: verifyEmployeeDocument
+      tags:
+        - People
+      summary: Verify a document
+      description: Marks a document pending review as verified. Nobody verifies their own document (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.documents.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope, and the file the caller's own ready upload with purpose `employee_document`. Nobody reviews their own document.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.document_verified
+      responses:
+        "200":
+          description: The verified document.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeDocument"
+              example:
+                id: 00000000-0000-7000-8000-0000000000ca
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                documentType: pan_card
+                status: verified
+                file:
+                  id: 00000000-0000-7000-8000-0000000000cb
+                  purpose: employee_document
+                  originalName: example.pdf
+                  contentType: application/pdf
+                  sizeBytes: 1024
+                  status: ready
+                  createdAt: "2026-12-06T06:00:00Z"
+                uploadedBy:
+                  userId: 00000000-0000-7000-8000-0000000000a1
+                  name: Asha A
+                createdAt: "2026-12-06T06:01:00Z"
+                actions: []
+                reviewedBy:
+                  userId: 00000000-0000-7000-8000-00000000d0c2
+                  name: Hema H
+                reviewedAt: "2026-12-06T07:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /employees/{employeeId}/documents/{documentId}/reject:
+    parameters:
+      - name: employeeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: documentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: rejectEmployeeDocument
+      tags:
+        - People
+      summary: Reject a document
+      description: Marks a document pending review as rejected, with a note the employee sees. Nobody rejects their own document (403).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: employees.documents.manage
+        scopes:
+          - branch
+          - all
+        resourceCheck: The employee must be within the caller's branch scope, and the file the caller's own ready upload with purpose `employee_document`. Nobody reviews their own document.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.document_rejected
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeDocumentReject"
+            example:
+              note: The scan is cut off; upload all pages.
+      responses:
+        "200":
+          description: The rejected document.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeDocument"
+              example:
+                id: 00000000-0000-7000-8000-0000000000ca
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                documentType: pan_card
+                status: rejected
+                file:
+                  id: 00000000-0000-7000-8000-0000000000cb
+                  purpose: employee_document
+                  originalName: example.pdf
+                  contentType: application/pdf
+                  sizeBytes: 1024
+                  status: ready
+                  createdAt: "2026-12-06T06:00:00Z"
+                uploadedBy:
+                  userId: 00000000-0000-7000-8000-0000000000a1
+                  name: Asha A
+                createdAt: "2026-12-06T06:01:00Z"
+                actions: []
+                reviewedBy:
+                  userId: 00000000-0000-7000-8000-00000000d0c2
+                  name: Hema H
+                reviewedAt: "2026-12-06T07:00:00Z"
+                reviewNote: The scan is cut off; upload all pages.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /me/documents:
+    get:
+      operationId: listMyDocuments
+      tags:
+        - People
+      summary: My documents
+      description: The documents on the caller's own employee record, newest first, with their review status. An empty list when the caller has no employee record.
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; a file must be the caller's own ready upload.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: personal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: My documents.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeDocumentList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-0000000000ca
+                    employeeId: 00000000-0000-7000-8000-0000000000a5
+                    documentType: pan_card
+                    status: pending_review
+                    file:
+                      id: 00000000-0000-7000-8000-0000000000cb
+                      purpose: employee_document
+                      originalName: example.pdf
+                      contentType: application/pdf
+                      sizeBytes: 1024
+                      status: ready
+                      createdAt: "2026-12-06T06:00:00Z"
+                    uploadedBy:
+                      userId: 00000000-0000-7000-8000-0000000000a1
+                      name: Asha A
+                    createdAt: "2026-12-06T06:01:00Z"
+                    actions: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: attachMyDocument
+      tags:
+        - People
+      summary: Add my document
+      description: Attaches the caller's completed upload (purpose `employee_document`) to their own record, pending review by HR (a project addition implied by the design's "Pending review").
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: self
+        scopes:
+          - own
+        resourceCheck: Only the caller's own employee record; a file must be the caller's own ready upload.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: personal
+      x-acube-audit: employee.document_attached
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeDocumentCreate"
+            example:
+              fileId: 00000000-0000-7000-8000-0000000000cb
+              documentType: pan_card
+      responses:
+        "201":
+          description: Attached, pending review.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeDocument"
+              example:
+                id: 00000000-0000-7000-8000-0000000000ca
+                employeeId: 00000000-0000-7000-8000-0000000000a5
+                documentType: pan_card
+                status: pending_review
+                file:
+                  id: 00000000-0000-7000-8000-0000000000cb
+                  purpose: employee_document
+                  originalName: example.pdf
+                  contentType: application/pdf
+                  sizeBytes: 1024
+                  status: ready
+                  createdAt: "2026-12-06T06:00:00Z"
+                uploadedBy:
+                  userId: 00000000-0000-7000-8000-0000000000a1
+                  name: Asha A
+                createdAt: "2026-12-06T06:01:00Z"
+                actions: []
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -3757,7 +4060,7 @@ paths:
       tags:
         - Files
       summary: Start an upload
-      description: Registers a pending file and returns a short-lived pre-signed URL for a direct upload to private storage (SEC-003, ADR-010). Allowed types and sizes are pending Prompt 06 and 17.
+      description: "Registers a pending file and returns a pre-signed URL, valid for 15 minutes, for a direct upload to private storage (SEC-003, ADR-010). The upload is bound to the declared type, exact size and SHA-256 checksum. Limits per purpose (A20, approved 2026-12-10): `employee_document` takes PDF, PNG or JPEG up to 10 MiB; the file name's extension must match the type."
       security:
         - session: []
           csrfToken: []
@@ -3766,7 +4069,7 @@ paths:
         scopes:
           - branch
           - all
-        resourceCheck: The permission depends on the purpose; `employee_document` (the only purpose today) needs employees.documents.manage. A file is visible only to its uploader until attached, then to whoever may see the record it is attached to.
+        resourceCheck: The permission depends on the purpose (one policy table per purpose, IMP-119); `employee_document` (the only purpose today) needs employees.documents.manage, or an employee record of the caller's own (an employee uploads their own documents). Only the uploader completes a file. A file is visible only to its uploader until attached, then also to whoever may see the record it is attached to; anything else is 404.
       x-acube-rate-limit: upload
       x-acube-sensitivity: personal
       x-acube-audit: file.upload_started
@@ -3783,6 +4086,7 @@ paths:
               originalName: example.pdf
               contentType: application/pdf
               sizeBytes: 1024
+              checksumSha256: 2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae
       responses:
         "201":
           description: Upload ticket.
@@ -3835,7 +4139,7 @@ paths:
       tags:
         - Files
       summary: Finish an upload
-      description: Checks that the object exists with the declared size and checksum; the file becomes `ready` or `rejected`.
+      description: "The uploader only. Checks that the object exists with the declared size and checksum, that its first bytes match the declared type (a PDF, PNG or JPEG signature; a file carrying another type's signature is rejected), and scans it for malware. Clean: the file is `ready`. A mismatch or malware: `rejected` with the reason, and the object is deleted. Not uploaded yet: 409 `upload_missing`. Scanner unavailable: the file stays `pending`, 409 `scan_pending`; retry later. Every outcome is audited."
       security:
         - session: []
           csrfToken: []
@@ -3844,10 +4148,10 @@ paths:
         scopes:
           - branch
           - all
-        resourceCheck: The permission depends on the purpose; `employee_document` (the only purpose today) needs employees.documents.manage. A file is visible only to its uploader until attached, then to whoever may see the record it is attached to.
+        resourceCheck: The permission depends on the purpose (one policy table per purpose, IMP-119); `employee_document` (the only purpose today) needs employees.documents.manage, or an employee record of the caller's own (an employee uploads their own documents). Only the uploader completes a file. A file is visible only to its uploader until attached, then also to whoever may see the record it is attached to; anything else is 404.
       x-acube-rate-limit: upload
       x-acube-sensitivity: personal
-      x-acube-audit: file.upload_completed
+      x-acube-audit: file.upload_completed / file.upload_rejected / file.scan_pending
       responses:
         "200":
           description: The checked file.
@@ -3891,13 +4195,13 @@ paths:
       tags:
         - Files
       summary: Get a download link
-      description: A short-lived pre-signed URL. Each request is audited.
+      description: A pre-signed URL valid for 5 minutes for a `ready` file the caller may see. The download is served as an attachment with the type checked at upload, `nosniff` and `no-store`. Each request is audited.
       x-acube-authorization:
         permission: employees.documents.manage
         scopes:
           - branch
           - all
-        resourceCheck: The permission depends on the purpose; `employee_document` (the only purpose today) needs employees.documents.manage. A file is visible only to its uploader until attached, then to whoever may see the record it is attached to.
+        resourceCheck: The permission depends on the purpose (one policy table per purpose, IMP-119); `employee_document` (the only purpose today) needs employees.documents.manage, or an employee record of the caller's own (an employee uploads their own documents). Only the uploader completes a file. A file is visible only to its uploader until attached, then also to whoever may see the record it is attached to; anything else is 404.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: personal
       x-acube-audit: file.download_link_issued
@@ -21573,13 +21877,45 @@ components:
           format: date-time
     DocumentType:
       type: string
-      pattern: ^[a-z][a-z_]{1,49}$
-      description: Document category. The list of categories is not defined yet.
+      enum:
+        - offer_letter
+        - appointment_letter
+        - pan_card
+        - passport
+        - degree_certificate
+        - experience_letter
+        - relieving_letter
+        - address_proof
+        - bank_proof
+        - other
+      x-enum-varnames:
+        - DocumentTypeOfferLetter
+        - DocumentTypeAppointmentLetter
+        - DocumentTypePanCard
+        - DocumentTypePassport
+        - DocumentTypeDegreeCertificate
+        - DocumentTypeExperienceLetter
+        - DocumentTypeRelievingLetter
+        - DocumentTypeAddressProof
+        - DocumentTypeBankProof
+        - DocumentTypeOther
+      description: Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted while BR-DATA-002 is open.
+    DocumentStatus:
+      type: string
+      enum:
+        - pending_review
+        - verified
+        - rejected
+      x-enum-varnames:
+        - DocumentPendingReview
+        - DocumentVerified
+        - DocumentRejected
+      description: "`pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a documents manager uploaded or verified it; `rejected` with a note."
     FilePurpose:
       type: string
       enum:
         - employee_document
-      description: What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
+      description: What the file is for; decides the permission needed and the limits (A20). Later units add their own purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
     FileInfo:
       type: object
       required:
@@ -21610,27 +21946,82 @@ components:
             - ready
             - rejected
             - deleted
+        rejectionReason:
+          type: string
+          enum:
+            - type_mismatch
+            - infected
+            - size_mismatch
+            - checksum_mismatch
+          x-enum-varnames:
+            - RejectedTypeMismatch
+            - RejectedInfected
+            - RejectedSizeMismatch
+            - RejectedChecksumMismatch
+          description: Why a `rejected` file was refused when its upload was completed.
         createdAt:
           type: string
           format: date-time
+    DocumentPerson:
+      type: object
+      required:
+        - userId
+        - name
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
     EmployeeDocument:
       type: object
       required:
         - id
+        - employeeId
         - documentType
+        - status
         - file
+        - uploadedBy
         - createdAt
+        - actions
       properties:
         id:
           type: string
           format: uuid
+        employeeId:
+          type: string
+          format: uuid
         documentType:
           $ref: "#/components/schemas/DocumentType"
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
         file:
           $ref: "#/components/schemas/FileInfo"
+        uploadedBy:
+          $ref: "#/components/schemas/DocumentPerson"
+        reviewedBy:
+          description: Who verified or rejected the document; absent while it is pending review.
+          $ref: "#/components/schemas/DocumentPerson"
+        reviewedAt:
+          type: string
+          format: date-time
+        reviewNote:
+          type: string
+          description: Why the document was rejected.
         createdAt:
           type: string
           format: date-time
+        actions:
+          type: array
+          description: What the caller may do with the document now. Nobody reviews their own document.
+          items:
+            type: string
+            enum:
+              - verify
+              - reject
+            x-enum-varnames:
+              - DocumentActionVerify
+              - DocumentActionReject
     EmployeeDocumentList:
       type: object
       required:
@@ -21653,6 +22044,17 @@ components:
           description: A file uploaded with purpose `employee_document` and completed (status `ready`).
         documentType:
           $ref: "#/components/schemas/DocumentType"
+    EmployeeDocumentReject:
+      type: object
+      additionalProperties: false
+      required:
+        - note
+      properties:
+        note:
+          type: string
+          minLength: 1
+          maxLength: 1000
+          description: What the employee should fix; shown to them.
     UploadCreate:
       type: object
       additionalProperties: false
@@ -21661,6 +22063,7 @@ components:
         - originalName
         - contentType
         - sizeBytes
+        - checksumSha256
       properties:
         purpose:
           $ref: "#/components/schemas/FilePurpose"
@@ -21678,7 +22081,7 @@ components:
         checksumSha256:
           type: string
           pattern: ^[0-9a-f]{64}$
-          description: Hex SHA-256 of the content, checked when the upload is completed.
+          description: Hex SHA-256 of the content. The upload URL is bound to it, and it is checked again when the upload is completed.
     UploadTicket:
       type: object
       required:

@@ -41,7 +41,15 @@ type Options struct {
 	Ready func(context.Context) error
 	// API mounts the /api/v1 routes.
 	API func(chi.Router)
+	// Storage serves the local storage adapter's pre-signed URLs at StoragePath (development and
+	// tests; IMP-119). Outside /api/v1 and the contract: the signature in each URL is the
+	// authorization, so it takes no session, origin check or CSRF token. nil mounts nothing.
+	Storage http.Handler
 }
+
+// StoragePath is where the local storage adapter's pre-signed URLs point. It sits under /api so
+// the web app's proxy forwards it (ADR-007).
+const StoragePath = "/api/storage/local"
 
 // Handler is the complete HTTP handler.
 func Handler(o Options) http.Handler {
@@ -68,6 +76,10 @@ func Handler(o Options) http.Handler {
 		}
 		writeOK(w)
 	})
+
+	if o.Storage != nil {
+		r.Handle(StoragePath, o.Storage)
+	}
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(session.RequireOrigin(o.PublicOrigin))

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00055
+- **Schema version:** migration 00056
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 106 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 334 functions of schema `app`.
+- **Contents:** 106 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 340 functions of schema `app`.
 
 ## Conventions
 
@@ -1687,22 +1687,23 @@ Triggers:
 
 - **Row-level security:** yes
 - **Data class:** Personal (contents may be Sensitive)
-- **Grants:** `acube_app` DELETE, INSERT, SELECT, UPDATE; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (checksum_sha256, content_type, id, object_key, original_name, purpose, size_bytes, tenant_id), UPDATE (rejection_reason, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default           |
-| --------------------- | -------------------------- | ---- | ----------------- |
-| `id`                  | `uuid`                     | no   | `uuidv7()`        |
-| `tenant_id`           | `uuid`                     | no   |                   |
-| `object_key`          | `text`                     | no   |                   |
-| `purpose`             | `text`                     | no   |                   |
-| `original_name`       | `text`                     | no   |                   |
-| `content_type`        | `text`                     | no   |                   |
-| `size_bytes`          | `bigint`                   | no   |                   |
-| `checksum_sha256`     | `bytea`                    | yes  |                   |
-| `status`              | `text`                     | no   | `'pending'::text` |
-| `uploaded_by_user_id` | `uuid`                     | yes  |                   |
-| `created_at`          | `timestamp with time zone` | no   | `now()`           |
-| `updated_at`          | `timestamp with time zone` | no   | `now()`           |
+| Column                | Type                       | Null | Default           | Description                                                                                                                   |
+| --------------------- | -------------------------- | ---- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`        |                                                                                                                               |
+| `tenant_id`           | `uuid`                     | no   |                   |                                                                                                                               |
+| `object_key`          | `text`                     | no   |                   |                                                                                                                               |
+| `purpose`             | `text`                     | no   |                   |                                                                                                                               |
+| `original_name`       | `text`                     | no   |                   |                                                                                                                               |
+| `content_type`        | `text`                     | no   |                   |                                                                                                                               |
+| `size_bytes`          | `bigint`                   | no   |                   |                                                                                                                               |
+| `checksum_sha256`     | `bytea`                    | yes  |                   |                                                                                                                               |
+| `status`              | `text`                     | no   | `'pending'::text` |                                                                                                                               |
+| `uploaded_by_user_id` | `uuid`                     | yes  |                   |                                                                                                                               |
+| `created_at`          | `timestamp with time zone` | no   | `now()`           |                                                                                                                               |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`           |                                                                                                                               |
+| `rejection_reason`    | `text`                     | yes  |                   | Why a file was rejected when its upload was completed (IMP-119): type_mismatch, infected, size_mismatch or checksum_mismatch. |
 
 Constraints and indexes:
 
@@ -1714,50 +1715,84 @@ Constraints and indexes:
 - Check `files_check`: `CHECK ((object_key ~~ (('tenants/'::text \|\| (tenant_id)::text) \|\| '/%'::text)))`
 - Check `files_checksum_sha256_check`: `CHECK ((octet_length(checksum_sha256) = 32))`
 - Check `files_content_type_check`: `CHECK (((length(content_type) >= 3) AND (length(content_type) <= 255)))`
+- Check `files_key_from_ids`: `CHECK ((object_key = ((((('tenants/'::text \|\| (tenant_id)::text) \|\| '/'::text) \|\| purpose) \|\| '/'::text) \|\| (id)::text)))`
 - Check `files_object_key_check`: `CHECK ((object_key ~~ 'tenants/%'::text))`
 - Check `files_original_name_check`: `CHECK (((length(original_name) >= 1) AND (length(original_name) <= 255)))`
 - Check `files_purpose_check`: `CHECK ((purpose ~ '^[a-z][a-z_]{1,49}$'::text))`
+- Check `files_rejection_reason`: `CHECK (((status = 'rejected'::text) = (rejection_reason IS NOT NULL)))`
+- Check `files_rejection_reason_check`: `CHECK ((rejection_reason = ANY (ARRAY['type_mismatch'::text, 'infected'::text, 'size_mismatch'::text, 'checksum_mismatch'::text])))`
 - Check `files_size_bytes_check`: `CHECK ((size_bytes >= 0))`
 - Check `files_status_check`: `CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'rejected'::text, 'deleted'::text])))`
 - Index `files_uploader_idx`: `btree (tenant_id, uploaded_by_user_id)`
 
 Row-level security policies:
 
+- `files_insert` (restrictive, INSERT, to acube_app); with check `(uploaded_by_user_id = app.current_user_id())`
+- `files_select` (restrictive, SELECT, to acube_app); using `((uploaded_by_user_id = app.current_user_id()) OR app.bound_user_reads_file(purpose, id))`
+- `files_update` (restrictive, UPDATE, to acube_app); using `(uploaded_by_user_id = app.current_user_id())`; with check `(uploaded_by_user_id = app.current_user_id())`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
 Triggers:
 
+- `files_guard`: `BEFORE INSERT OR UPDATE ON public.files FOR EACH ROW EXECUTE FUNCTION app.files_guard()`
+- `files_no_delete`: `BEFORE DELETE ON public.files FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `files_no_truncate`: `BEFORE TRUNCATE ON public.files FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 - `files_updated_at`: `BEFORE UPDATE ON public.files FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+- `files_verify`: `BEFORE INSERT OR UPDATE ON public.files FOR EACH ROW EXECUTE FUNCTION app.files_check()`
 
 ### `employee_documents`
 
+An employee's document: a file of purpose employee_document, its type and review status (IMP-119). Sensitive; never deleted while BR-DATA-001 is open.
+
 - **Row-level security:** yes
 - **Data class:** Personal (contents may be Sensitive)
-- **Grants:** `acube_app` DELETE, INSERT, SELECT, UPDATE; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` INSERT (document_type, employee_id, file_id, tenant_id), UPDATE (review_note, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column          | Type                       | Null | Default    |
-| --------------- | -------------------------- | ---- | ---------- |
-| `id`            | `uuid`                     | no   | `uuidv7()` |
-| `tenant_id`     | `uuid`                     | no   |            |
-| `employee_id`   | `uuid`                     | no   |            |
-| `file_id`       | `uuid`                     | no   |            |
-| `document_type` | `text`                     | no   |            |
-| `created_at`    | `timestamp with time zone` | no   | `now()`    |
+| Column          | Type                       | Null | Default                  | Description                                                                                                              |
+| --------------- | -------------------------- | ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `id`            | `uuid`                     | no   | `uuidv7()`               |                                                                                                                          |
+| `tenant_id`     | `uuid`                     | no   |                          |                                                                                                                          |
+| `employee_id`   | `uuid`                     | no   |                          |                                                                                                                          |
+| `file_id`       | `uuid`                     | no   |                          |                                                                                                                          |
+| `document_type` | `text`                     | no   |                          |                                                                                                                          |
+| `created_at`    | `timestamp with time zone` | no   | `now()`                  |                                                                                                                          |
+| `status`        | `text`                     | no   | `'pending_review'::text` | pending_review (uploaded by the employee, or by a manager on their own record), verified or rejected (with review_note). |
+| `uploaded_by`   | `uuid`                     | yes  |                          |                                                                                                                          |
+| `verified_by`   | `uuid`                     | yes  |                          | Who verified or rejected the document; never the employee it belongs to.                                                 |
+| `verified_at`   | `timestamp with time zone` | yes  |                          |                                                                                                                          |
+| `review_note`   | `text`                     | yes  |                          |                                                                                                                          |
 
 Constraints and indexes:
 
 - Primary key `employee_documents_pkey`: `PRIMARY KEY (id)`
 - Unique `employee_documents_tenant_id_file_id_key`: `UNIQUE (tenant_id, file_id)`
 - Unique `employee_documents_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `employee_documents_reviewer_fk`: `FOREIGN KEY (tenant_id, verified_by) REFERENCES users(tenant_id, id)`
 - Foreign key `employee_documents_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `employee_documents_tenant_id_file_id_fkey`: `FOREIGN KEY (tenant_id, file_id) REFERENCES files(tenant_id, id)`
 - Foreign key `employee_documents_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `employee_documents_uploader_fk`: `FOREIGN KEY (tenant_id, uploaded_by) REFERENCES users(tenant_id, id)`
 - Check `employee_documents_document_type_check`: `CHECK ((document_type ~ '^[a-z][a-z_]{1,49}$'::text))`
+- Check `employee_documents_note`: `CHECK (((status = 'rejected'::text) = (review_note IS NOT NULL)))`
+- Check `employee_documents_review_note_check`: `CHECK (((length(btrim(review_note)) >= 1) AND (length(btrim(review_note)) <= 1000)))`
+- Check `employee_documents_reviewed`: `CHECK (((status = 'pending_review'::text) = ((verified_by IS NULL) AND (verified_at IS NULL))))`
+- Check `employee_documents_status_check`: `CHECK ((status = ANY (ARRAY['pending_review'::text, 'verified'::text, 'rejected'::text])))`
+- Check `employee_documents_type`: `CHECK ((document_type = ANY (ARRAY['offer_letter'::text, 'appointment_letter'::text, 'pan_card'::text, 'passport'::text, 'degree_certificate'::text, 'experience_letter'::text, 'relieving_letter'::text, 'address_proof'::text, 'bank_proof'::text, 'other'::text])))`
 - Index `employee_documents_employee_idx`: `btree (tenant_id, employee_id)`
 
 Row-level security policies:
 
+- `employee_documents_insert` (restrictive, INSERT, to acube_app); with check `((uploaded_by = app.current_user_id()) AND (app.bound_user_is_employee(employee_id) OR app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)))`
+- `employee_documents_select` (restrictive, SELECT, to acube_app); using `app.bound_user_reads_employee_documents(employee_id)`
+- `employee_documents_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)`; with check `app.bound_user_covers_employee('employees.documents.manage'::text, employee_id)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `employee_documents_guard`: `BEFORE INSERT OR UPDATE ON public.employee_documents FOR EACH ROW EXECUTE FUNCTION app.employee_document_guard()`
+- `employee_documents_no_delete`: `BEFORE DELETE ON public.employee_documents FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `employee_documents_no_truncate`: `BEFORE TRUNCATE ON public.employee_documents FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `employee_documents_verify`: `BEFORE INSERT OR UPDATE ON public.employee_documents FOR EACH ROW EXECUTE FUNCTION app.employee_document_check()`
 
 ## Attendance and timesheets
 
@@ -4965,6 +5000,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `bound_user_manages_employee(p_employee uuid)`                                                                                                                                                                                                                                                   | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_paid_in(p_run uuid)`                                                                                                                                                                                                                                                                 | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bound_user_reads_declarations()`                                                                                                                                                                                                                                                                | `boolean`                                                                                                                                                                                                                           | invoker  | acube_app, acube_owner      |             |
+| `bound_user_reads_employee_documents(p_employee uuid)`                                                                                                                                                                                                                                           | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
+| `bound_user_reads_file(p_purpose text, p_file uuid)`                                                                                                                                                                                                                                             | `boolean`                                                                                                                                                                                                                           | definer  | acube_app, acube_owner      |             |
 | `bump_credential_epoch(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                              | `bigint`                                                                                                                                                                                                                            | definer  | acube_owner                 |             |
 | `bump_permission_version_del()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `bump_permission_version_ins()`                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
@@ -4998,6 +5035,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `current_user_may_decide_change(p_requested_by uuid, p_role uuid)`                                                                                                                                                                                                                               | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `current_user_may_decide_grant(p_requested_by uuid, p_target uuid)`                                                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `digest_field(p_tag integer, p_bytes bytea)`                                                                                                                                                                                                                                                     | `bytea`                                                                                                                                                                                                                             | definer  | acube_owner                 |             |
+| `employee_document_check()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `employee_document_guard()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `employee_loan_recovered(p_loan uuid)`                                                                                                                                                                                                                                                           | `TABLE(recovered numeric, recoveries integer, last_period date)`                                                                                                                                                                    | definer  | acube_app, acube_owner      |             |
 | `employee_loan_write()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
 | `epoch_on_identity()`                                                                                                                                                                                                                                                                            | `trigger`                                                                                                                                                                                                                           | definer  | acube_owner                 |             |
@@ -5015,6 +5054,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `exit_settings_guard()`                                                                                                                                                                                                                                                                          | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `expire_clearance_attempts(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                          | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
 | `expire_second_admin_requests(p_tenant uuid)`                                                                                                                                                                                                                                                    | `void`                                                                                                                                                                                                                              | definer  | acube_owner                 |             |
+| `files_check()`                                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
+| `files_guard()`                                                                                                                                                                                                                                                                                  | `trigger`                                                                                                                                                                                                                           | invoker  | acube_owner                 |             |
 | `find_challenge(p_challenge_token text)`                                                                                                                                                                                                                                                         | `two_step_challenges`                                                                                                                                                                                                               | definer  | acube_owner                 |             |
 | `find_external_identity(p_issuer text, p_subject text)`                                                                                                                                                                                                                                          | `TABLE(user_id uuid, linked_epoch bigint)`                                                                                                                                                                                          | definer  | acube_auth, acube_owner     |             |
 | `find_live_session(p_session_token text)`                                                                                                                                                                                                                                                        | `sessions`                                                                                                                                                                                                                          | definer  | acube_owner                 |             |

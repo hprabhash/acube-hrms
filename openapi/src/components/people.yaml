@@ -355,22 +355,95 @@ BankAccountList:
         $ref: "#/BankAccount"
 EmployeeDocument:
   type: object
-  required: [id, documentType, file, createdAt]
+  required: [id, employeeId, documentType, status, file, uploadedBy, createdAt, actions]
   properties:
     id:
       type: string
       format: uuid
+    employeeId:
+      type: string
+      format: uuid
     documentType:
       $ref: "#/DocumentType"
+    status:
+      $ref: "#/DocumentStatus"
     file:
       $ref: "./files.yaml#/FileInfo"
+    uploadedBy:
+      $ref: "#/DocumentPerson"
+    reviewedBy:
+      description: Who verified or rejected the document; absent while it is pending review.
+      $ref: "#/DocumentPerson"
+    reviewedAt:
+      type: string
+      format: date-time
+    reviewNote:
+      type: string
+      description: Why the document was rejected.
     createdAt:
       type: string
       format: date-time
+    actions:
+      type: array
+      description: What the caller may do with the document now. Nobody reviews their own document.
+      items:
+        type: string
+        enum: [verify, reject]
+        x-enum-varnames: [DocumentActionVerify, DocumentActionReject]
+DocumentStatus:
+  type: string
+  enum: [pending_review, verified, rejected]
+  x-enum-varnames: [DocumentPendingReview, DocumentVerified, DocumentRejected]
+  description: >-
+    `pending_review` when the employee uploaded it (or a manager, on their own record); `verified` when a
+    documents manager uploaded or verified it; `rejected` with a note.
+DocumentPerson:
+  type: object
+  required: [userId, name]
+  properties:
+    userId: { type: string, format: uuid }
+    name: { type: string }
 DocumentType:
   type: string
-  pattern: "^[a-z][a-z_]{1,49}$"
-  description: Document category. The list of categories is not defined yet.
+  enum:
+    [
+      offer_letter,
+      appointment_letter,
+      pan_card,
+      passport,
+      degree_certificate,
+      experience_letter,
+      relieving_letter,
+      address_proof,
+      bank_proof,
+      other,
+    ]
+  x-enum-varnames:
+    [
+      DocumentTypeOfferLetter,
+      DocumentTypeAppointmentLetter,
+      DocumentTypePanCard,
+      DocumentTypePassport,
+      DocumentTypeDegreeCertificate,
+      DocumentTypeExperienceLetter,
+      DocumentTypeRelievingLetter,
+      DocumentTypeAddressProof,
+      DocumentTypeBankProof,
+      DocumentTypeOther,
+    ]
+  description: >-
+    Document category (IMP-119, recorded default until the ORG-006 master list). Aadhaar is not accepted
+    while BR-DATA-002 is open.
+EmployeeDocumentReject:
+  type: object
+  additionalProperties: false
+  required: [note]
+  properties:
+    note:
+      type: string
+      minLength: 1
+      maxLength: 1000
+      description: What the employee should fix; shown to them.
 EmployeeDocumentCreate:
   type: object
   additionalProperties: false

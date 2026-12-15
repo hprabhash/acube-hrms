@@ -3,7 +3,9 @@
 FilePurpose:
   type: string
   enum: [employee_document]
-  description: What the file is for; decides the permission needed. Size and type limits are pending Prompt 06 and 17.
+  description: >-
+    What the file is for; decides the permission needed and the limits (A20). Later units add their own
+    purposes (`tax_proof`, `ticket_attachment`, `claim_bill`).
 FileInfo:
   type: object
   required:
@@ -24,13 +26,18 @@ FileInfo:
     status:
       type: string
       enum: [pending, ready, rejected, deleted]
+    rejectionReason:
+      type: string
+      enum: [type_mismatch, infected, size_mismatch, checksum_mismatch]
+      x-enum-varnames: [RejectedTypeMismatch, RejectedInfected, RejectedSizeMismatch, RejectedChecksumMismatch]
+      description: Why a `rejected` file was refused when its upload was completed.
     createdAt:
       type: string
       format: date-time
 UploadCreate:
   type: object
   additionalProperties: false
-  required: [purpose, originalName, contentType, sizeBytes]
+  required: [purpose, originalName, contentType, sizeBytes, checksumSha256]
   properties:
     purpose:
       $ref: "#/FilePurpose"
@@ -48,7 +55,7 @@ UploadCreate:
     checksumSha256:
       type: string
       pattern: "^[0-9a-f]{64}$"
-      description: Hex SHA-256 of the content, checked when the upload is completed.
+      description: Hex SHA-256 of the content. The upload URL is bound to it, and it is checked again when the upload is completed.
 UploadTicket:
   type: object
   required: [file, upload]

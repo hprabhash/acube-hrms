@@ -14,6 +14,7 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/authn"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/employees"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/exits"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/files"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/helpdesk"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
@@ -21,6 +22,8 @@ import (
 	"github.com/hprabhash/acube-hrms/apps/api/internal/org"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/projects"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/scan"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/providers/storage"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/reimbursements"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/reports"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/timesheets"
@@ -46,6 +49,7 @@ type (
 	Onboarding   = onboarding.Handlers
 	Helpdesk     = helpdesk.Handlers
 	Exits        = exits.Handlers
+	Files        = files.Handlers
 )
 
 // API is every served operation.
@@ -68,17 +72,26 @@ type API struct {
 	*Onboarding
 	*Helpdesk
 	*Exits
+	*Files
 }
 
 var _ api.StrictServerInterface = (*API)(nil)
 
+// Providers are the adapters modules need beyond the database: private storage and the malware
+// scanner for uploads (IMP-119). Without them the upload operations answer 503.
+type Providers struct {
+	Storage storage.Storage
+	Scanner scan.Scanner
+}
+
 // New builds the API on the identity handlers' database, signer, limiter and keys.
-func New(a *authn.Handlers) *API {
+func New(a *authn.Handlers, p Providers) *API {
 	base := module.Base{Auth: a}
 	return &API{Identity: a, Organization: &org.Handlers{Base: base}, Access: &access.Handlers{Base: base},
 		Employees: &employees.Handlers{Base: base}, Projects: &projects.Handlers{Base: base},
 		Activity: &activity.Handlers{Base: base}, Leave: &leave.Handlers{Base: base}, Approvals: &approvals.Handlers{Base: base},
 		Attendance: &attendance.Handlers{Base: base}, Timesheets: &timesheets.Handlers{Base: base}, Assets: &assets.Handlers{Base: base}, Payroll: &payroll.Handlers{Base: base}, Reports: &reports.Handlers{Base: base}, Claims: &reimbursements.Handlers{Base: base},
 		News: &announcements.Handlers{Base: base}, Onboarding: &onboarding.Handlers{Base: base},
-		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base}}
+		Helpdesk: &helpdesk.Handlers{Base: base}, Exits: &exits.Handlers{Base: base},
+		Files: &files.Handlers{Base: base, Store: p.Storage, Scanner: p.Scanner}}
 }
