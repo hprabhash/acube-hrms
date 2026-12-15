@@ -519,6 +519,10 @@ paths:
     $ref: paths/projects.yaml#/assignments
   /project-hours:
     $ref: paths/projects.yaml#/project-hours
+  /pm/dashboard:
+    $ref: paths/projects.yaml#/pm-dashboard
+  /project-settings:
+    $ref: paths/projects.yaml#/project-settings
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:

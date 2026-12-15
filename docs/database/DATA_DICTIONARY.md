@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00063
+- **Schema version:** migration 00064
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 115 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 376 functions of schema `app`.
+- **Contents:** 116 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 380 functions of schema `app`.
 
 ## Conventions
 
@@ -4148,6 +4148,51 @@ Row-level security policies:
 - `rate_scope_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('projects.billing.manage'::text)`
 - `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
 
+### `project_settings`
+
+A company's project settings: the working week and leave day in hours, the utilisation bands and the approval wait (IMP-131; provisional defaults in app.project_policy when absent).
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (approval_wait_days, leave_day_hours, over_percent, tenant_id, under_percent, weekly_hours), UPDATE (approval_wait_days, leave_day_hours, over_percent, under_percent, weekly_hours); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default |
+| -------------------- | -------------------------- | ---- | ------- |
+| `tenant_id`          | `uuid`                     | no   |         |
+| `weekly_hours`       | `numeric(4,1)`             | no   |         |
+| `leave_day_hours`    | `numeric(3,1)`             | no   |         |
+| `under_percent`      | `smallint`                 | no   |         |
+| `over_percent`       | `smallint`                 | no   |         |
+| `approval_wait_days` | `smallint`                 | no   |         |
+| `updated_by`         | `uuid`                     | no   |         |
+| `version`            | `integer`                  | no   | `1`     |
+| `updated_at`         | `timestamp with time zone` | no   | `now()` |
+
+Constraints and indexes:
+
+- Primary key `project_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `project_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `project_settings_tenant_id_updated_by_fkey`: `FOREIGN KEY (tenant_id, updated_by) REFERENCES users(tenant_id, id)`
+- Check `project_settings_approval_wait_days_check`: `CHECK (((approval_wait_days >= 1) AND (approval_wait_days <= 30)))`
+- Check `project_settings_check`: `CHECK ((under_percent < over_percent))`
+- Check `project_settings_leave_day_hours_check`: `CHECK ((((leave_day_hours >= 0.5) AND (leave_day_hours <= (24)::numeric)) AND ((leave_day_hours * (2)::numeric) = trunc((leave_day_hours * (2)::numeric)))))`
+- Check `project_settings_over_percent_check`: `CHECK (((over_percent >= 101) AND (over_percent <= 300)))`
+- Check `project_settings_under_percent_check`: `CHECK (((under_percent >= 1) AND (under_percent <= 99)))`
+- Check `project_settings_version_check`: `CHECK ((version >= 1))`
+- Check `project_settings_weekly_hours_check`: `CHECK ((((weekly_hours >= (1)::numeric) AND (weekly_hours <= (100)::numeric)) AND ((weekly_hours * (2)::numeric) = trunc((weekly_hours * (2)::numeric)))))`
+
+Row-level security policies:
+
+- `project_settings_insert` (restrictive, INSERT, to acube_app); with check `app.bound_user_all_scope('projects.master.manage'::text)`
+- `project_settings_update` (restrictive, UPDATE, to acube_app); using `app.bound_user_all_scope('projects.master.manage'::text)`; with check `app.bound_user_all_scope('projects.master.manage'::text)`
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `project_settings_guard`: `BEFORE INSERT OR UPDATE ON public.project_settings FOR EACH ROW EXECUTE FUNCTION app.project_settings_guard()`
+- `project_settings_no_delete`: `BEFORE DELETE ON public.project_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `project_settings_no_truncate`: `BEFORE TRUNCATE ON public.project_settings FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
 ## Announcements
 
 ### `announcements`
@@ -5678,8 +5723,12 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `platform_suspension_decision_start(p_token text, p_request_id uuid, OUT s platform_sessions, OUT r company_suspension_requests)`                                                                                                                                                                | `record`                                                                                                                                                                                                                                                                            | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `platform_touch_session(p_token text)`                                                                                                                                                                                                                                                           | `void`                                                                                                                                                                                                                                                                              | definer  | acube_owner, acube_platform |                                                                                                                                                                                                                           |
 | `platform_two_step_context(p_token text)`                                                                                                                                                                                                                                                        | `TABLE(secret_ciphertext bytea, locked_until timestamp with time zone)`                                                                                                                                                                                                             | definer  | acube_owner, acube_platform |                                                                                                                                                                                                                           |
+| `pm_team_week(p_week date)`                                                                                                                                                                                                                                                                      | `TABLE(employee_id uuid, employee_code text, display_name text, week_status text, logged_hours numeric, leave_days numeric)`                                                                                                                                                        | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
 | `project_hour_series(p_grain text, p_from date, p_to date)`                                                                                                                                                                                                                                      | `TABLE(project_id uuid, period_start date, approved_hours numeric, pending_hours numeric)`                                                                                                                                                                                          | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
 | `project_hour_totals()`                                                                                                                                                                                                                                                                          | `TABLE(project_id uuid, approved_hours numeric, billable_hours numeric, pending_hours numeric)`                                                                                                                                                                                     | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
+| `project_hours_between(p_from date, p_to date)`                                                                                                                                                                                                                                                  | `TABLE(project_id uuid, approved_hours numeric, billable_hours numeric, pending_hours numeric)`                                                                                                                                                                                     | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
+| `project_policy(p_tenant uuid)`                                                                                                                                                                                                                                                                  | `TABLE(weekly_hours numeric, leave_day_hours numeric, under_percent integer, over_percent integer, approval_wait_days integer, version integer)`                                                                                                                                    | invoker  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
+| `project_settings_guard()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `purge_consumed_assertions()`                                                                                                                                                                                                                                                                    | `integer`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `purge_stale_bindings()`                                                                                                                                                                                                                                                                         | `integer`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `rate_limit_hit(p_key bytea, p_window_seconds integer, OUT hit_count integer, OUT reset_at timestamp with time zone)`                                                                                                                                                                            | `record`                                                                                                                                                                                                                                                                            | definer  | acube_auth, acube_owner     |                                                                                                                                                                                                                           |

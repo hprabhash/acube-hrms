@@ -1739,3 +1739,22 @@ Test-first: `directory-logic.test.ts` and `directory.test.tsx` failed first beca
 | Codex | `codex exec -s read-only` | one High and five Medium: four Medium and the High fixed test-first, one Medium (request queue) assessed and kept; two Low fixed |
 
 Not run for this unit: the database and Go gates (no API or migration changed).
+
+### IMP-131: project manager dashboard API (2026-12-16)
+
+Test-first: `ACUBE_MIGRATE_TO=63 bash db/scripts/test.sh` failed only `88_pm_dashboard.sql` (98 other files passed). `TestPmDashboard` and `TestProjectSettings` failed with `dashboard.go` set aside (404 on `/api/v1/pm/dashboard` and `/api/v1/project-settings`). One expectation in `TestProjectSettings` was corrected on the first green run: with a saved wait of 3 days, a 3-day wait is no longer flagged (the test had kept the default's flag). **Lapse:** `TestProjectSettingsRace` (the Codex fix) passed before the fix too, in seven runs; its RED was not observed.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 64, incl. `88_pm_dashboard.sql`, `16_audit_events.sql` and `10_platform_catalog.sql` (fingerprint `380 267fb34fae5f5440f60852bef909cc9e`) |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 64) |
+| Data dictionary | generate, `--check`; `python -m unittest discover -s db/scripts -p "test_*.py"` | current; 10 tests OK |
+| DB scripts | permission codes (55), audit actions (156 application names), tenant-filter queries (50 queries, 58 definer calls) | pass |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass (307 operations); no breaking changes |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean |
+| Go projects | `go test -tags integration -p 1 -count=1 -run 'TestPmDashboard|TestProjectSettings' ./internal/projects/` | ok, after the Codex fix |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed (archtest included), run after the last code change |
+| Web types | `npx tsc --noEmit -p .` (apps/web) | clean |
+| Codex | `codex exec -s read-only` | one High (racing first saves), fixed; no Critical, Medium or Low |
+
+Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-132).

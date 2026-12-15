@@ -29907,6 +29907,327 @@
     }
    }
   },
+  "/pm/dashboard": {
+   "get": {
+    "operationId": "getPmDashboard",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Project manager dashboard",
+    "description": "A week on the projects the caller covers (IMP-131, PRJ-005): the people assigned that week with their timesheet status, the hours of a submitted or approved week, their available hours (the working week less approved leave) and utilisation; flags for a missing timesheet after the week ended, utilisation outside the bands, a project at its warn level and an approval waiting too long; a six-week approval trend; hours against budget; and the caller's own timesheet approvals. The week defaults to the last complete one; it may be the current week or up to 52 weeks before it (422 /week). Hours, statuses and dates only.",
+    "x-acube-authorization": {
+     "permission": "projects.master.view",
+     "scopes": [
+      "project",
+      "all"
+     ],
+     "resourceCheck": "Projects of the caller's organization; with project scope, only projects the caller manages."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "week",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "pattern": "^\\d{4}-W\\d{2}$"
+      },
+      "description": "An ISO week, as 2026-W48."
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "The dashboard.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PmDashboard"
+        },
+        "example": {
+         "week": {
+          "isoWeek": "2026-W48",
+          "start": "2026-11-23",
+          "end": "2026-11-29",
+          "ended": true
+         },
+         "settings": {
+          "weeklyHours": 40,
+          "leaveDayHours": 8,
+          "underUtilisationPercent": 60,
+          "overUtilisationPercent": 110,
+          "approvalWaitDays": 2,
+          "isDefault": true,
+          "source": "Provisional default (IMP-131, owner directive 2026-12-13)",
+          "version": "\"0\""
+         },
+         "kpis": {
+          "teamSize": 1,
+          "projectCount": 1,
+          "submittedCount": 1,
+          "notSubmittedCount": 0,
+          "teamUtilisationPercent": 104,
+          "loggedHours": "41.50",
+          "availableHours": "40.00",
+          "pendingApprovals": 1,
+          "projectsAtWarn": 1
+         },
+         "people": [
+          {
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "timesheetStatus": "submitted",
+           "loggedHours": "41.50",
+           "availableHours": "40.00",
+           "leaveDays": 0,
+           "utilisationPercent": 104
+          }
+         ],
+         "flags": [
+          {
+           "kind": "budget",
+           "name": "P",
+           "employeeId": null,
+           "projectId": "00000000-0000-7000-8000-0000000000a8",
+           "requestId": null,
+           "percent": 88,
+           "days": null
+          }
+         ],
+         "trend": [
+          {
+           "weekStart": "2026-11-23",
+           "submittedHours": "41.50",
+           "approvedHours": "0.00",
+           "pendingHours": "41.50"
+          }
+         ],
+         "projects": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000a8",
+           "code": "P1",
+           "name": "P",
+           "client": {
+            "id": "00000000-0000-7000-8000-0000000000a7",
+            "code": "CL1",
+            "name": "Client one"
+           },
+           "status": "active",
+           "approvedHours": "1410.00",
+           "estimatedHours": "1600.00",
+           "warnAtPercent": 80,
+           "usedPercent": 88,
+           "atWarn": true,
+           "endDate": null,
+           "monthApprovedHours": "286.00"
+          }
+         ],
+         "month": {
+          "start": "2026-11-01",
+          "approvedHours": "286.00",
+          "billableHours": "286.00"
+         },
+         "queue": [
+          {
+           "requestId": "00000000-0000-7000-8000-0000000000b1",
+           "requestedBy": "Asha A",
+           "weekStart": "2026-11-23",
+           "hours": "41.50",
+           "submittedAt": "2026-11-30T09:00:00Z",
+           "waitingDays": 2
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/project-settings": {
+   "get": {
+    "operationId": "getProjectSettings",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Project settings",
+    "description": "The working week, the leave day, the utilisation bands and the approval wait used by the project manager dashboard (IMP-131); the provisional defaults with their source while the company has saved none (version \"0\").",
+    "x-acube-authorization": {
+     "permission": "projects.master.view",
+     "scopes": [
+      "project",
+      "all"
+     ],
+     "resourceCheck": "Projects of the caller's organization; with project scope, only projects the caller manages."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectSettings"
+        },
+        "example": {
+         "weeklyHours": 40,
+         "leaveDayHours": 8,
+         "underUtilisationPercent": 60,
+         "overUtilisationPercent": 110,
+         "approvalWaitDays": 2,
+         "isDefault": true,
+         "source": "Provisional default (IMP-131, owner directive 2026-12-13)",
+         "version": "\"0\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateProjectSettings",
+    "tags": [
+     "Projects"
+    ],
+    "summary": "Save project settings",
+    "description": "A working week of 1 to 100 hours and a leave day of 0.5 to 24 hours, both in half hours (422 /weeklyHours, /leaveDayHours); bands under 1 to 99% and over 101 to 300% (422 /underUtilisationPercent, /overUtilisationPercent); an approval wait of 1 to 30 days (422 /approvalWaitDays). If-Match is the settings' version (\"0\" for the defaults). For all-branch holders of projects.master.manage.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "projects.master.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization's project settings; a branch-limited grant is refused."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "project.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProjectSettingsInput"
+       },
+       "example": {
+        "weeklyHours": 40,
+        "leaveDayHours": 8,
+        "underUtilisationPercent": 60,
+        "overUtilisationPercent": 110,
+        "approvalWaitDays": 2
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "Saved.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectSettings"
+        },
+        "example": {
+         "weeklyHours": 40,
+         "leaveDayHours": 8,
+         "underUtilisationPercent": 60,
+         "overUtilisationPercent": 110,
+         "approvalWaitDays": 2,
+         "isDefault": false,
+         "source": "Company setting",
+         "version": "\"1\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/projects/{projectId}/billing/rates": {
    "parameters": [
     {
@@ -46000,6 +46321,510 @@
       "items": {
        "$ref": "#/components/schemas/ProjectHoursPeriod"
       }
+     }
+    }
+   },
+   "ProjectSettings": {
+    "type": "object",
+    "description": "A company's project settings (IMP-131): the working week and a leave day in hours, the utilisation bands and how many days an approval may wait before the dashboard flags it. While the company has saved none, the provisional defaults with their source (version \"0\").",
+    "required": [
+     "weeklyHours",
+     "leaveDayHours",
+     "underUtilisationPercent",
+     "overUtilisationPercent",
+     "approvalWaitDays",
+     "isDefault",
+     "source",
+     "version"
+    ],
+    "properties": {
+     "weeklyHours": {
+      "type": "number",
+      "format": "double",
+      "description": "Working hours in a week, in half hours (1 to 100)."
+     },
+     "leaveDayHours": {
+      "type": "number",
+      "format": "double",
+      "description": "The hours an approved leave day takes from the week, in half hours (0.5 to 24)."
+     },
+     "underUtilisationPercent": {
+      "type": "integer",
+      "description": "Utilisation below this is flagged (1 to 99)."
+     },
+     "overUtilisationPercent": {
+      "type": "integer",
+      "description": "Utilisation above this is flagged (101 to 300)."
+     },
+     "approvalWaitDays": {
+      "type": "integer",
+      "description": "An approval waiting longer than this many days is flagged (1 to 30)."
+     },
+     "isDefault": {
+      "type": "boolean",
+      "description": "True while the company has saved none (the provisional defaults)."
+     },
+     "source": {
+      "type": "string"
+     },
+     "version": {
+      "$ref": "#/components/schemas/Version"
+     }
+    }
+   },
+   "TimesheetWeekStatus": {
+    "type": "string",
+    "enum": [
+     "none",
+     "draft",
+     "submitted",
+     "approved",
+     "rejected"
+    ],
+    "description": "The person's timesheet for the week; none when they have not started one."
+   },
+   "PmPerson": {
+    "type": "object",
+    "required": [
+     "employee",
+     "timesheetStatus",
+     "loggedHours",
+     "availableHours",
+     "leaveDays",
+     "utilisationPercent"
+    ],
+    "properties": {
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "timesheetStatus": {
+      "$ref": "#/components/schemas/TimesheetWeekStatus"
+     },
+     "loggedHours": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Hours"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The week's hours on every project once submitted or approved; null otherwise."
+     },
+     "availableHours": {
+      "$ref": "#/components/schemas/Hours"
+     },
+     "leaveDays": {
+      "type": "number",
+      "format": "double",
+      "description": "Approved leave on working days that week."
+     },
+     "utilisationPercent": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "PmFlag": {
+    "type": "object",
+    "required": [
+     "kind",
+     "name",
+     "employeeId",
+     "projectId",
+     "requestId",
+     "percent",
+     "days"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string",
+      "enum": [
+       "missing_timesheet",
+       "under_utilised",
+       "over_utilised",
+       "budget",
+       "approval_waiting"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "description": "The person's or the project's name."
+     },
+     "employeeId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "projectId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "requestId": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid"
+     },
+     "percent": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "days": {
+      "type": [
+       "integer",
+       "null"
+      ]
+     }
+    }
+   },
+   "PmProject": {
+    "type": "object",
+    "required": [
+     "id",
+     "code",
+     "name",
+     "client",
+     "status",
+     "approvedHours",
+     "estimatedHours",
+     "warnAtPercent",
+     "usedPercent",
+     "atWarn",
+     "endDate",
+     "monthApprovedHours"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "code": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "client": {
+      "type": "object",
+      "required": [
+       "id",
+       "code",
+       "name"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "format": "uuid"
+       },
+       "code": {
+        "type": "string"
+       },
+       "name": {
+        "type": "string"
+       }
+      }
+     },
+     "status": {
+      "$ref": "#/components/schemas/ProjectStatus"
+     },
+     "approvedHours": {
+      "$ref": "#/components/schemas/Hours"
+     },
+     "estimatedHours": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Hours"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "warnAtPercent": {
+      "$ref": "#/components/schemas/WarnAtPercent"
+     },
+     "usedPercent": {
+      "type": [
+       "integer",
+       "null"
+      ],
+      "description": "Approved hours as a percentage of the estimate; null without one."
+     },
+     "atWarn": {
+      "type": "boolean"
+     },
+     "endDate": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "monthApprovedHours": {
+      "$ref": "#/components/schemas/Hours"
+     }
+    }
+   },
+   "PmApproval": {
+    "type": "object",
+    "required": [
+     "requestId",
+     "requestedBy",
+     "weekStart",
+     "hours",
+     "submittedAt",
+     "waitingDays"
+    ],
+    "properties": {
+     "requestId": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "requestedBy": {
+      "type": "string",
+      "description": "The display name of who submitted it."
+     },
+     "weekStart": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date"
+     },
+     "hours": {
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/Hours"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "submittedAt": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "waitingDays": {
+      "type": "integer",
+      "description": "Whole days since it was submitted."
+     }
+    }
+   },
+   "PmDashboard": {
+    "type": "object",
+    "description": "A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the flags derived from it, a six-week approval trend, hours against budget and the caller's own timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason.",
+    "required": [
+     "week",
+     "settings",
+     "kpis",
+     "people",
+     "flags",
+     "trend",
+     "projects",
+     "month",
+     "queue"
+    ],
+    "properties": {
+     "week": {
+      "type": "object",
+      "required": [
+       "isoWeek",
+       "start",
+       "end",
+       "ended"
+      ],
+      "properties": {
+       "isoWeek": {
+        "type": "string",
+        "description": "The ISO week, as 2026-W48."
+       },
+       "start": {
+        "type": "string",
+        "format": "date",
+        "description": "The Monday."
+       },
+       "end": {
+        "type": "string",
+        "format": "date",
+        "description": "The Sunday."
+       },
+       "ended": {
+        "type": "boolean",
+        "description": "True once the week is over in the company's time zone."
+       }
+      }
+     },
+     "settings": {
+      "$ref": "#/components/schemas/ProjectSettings"
+     },
+     "kpis": {
+      "type": "object",
+      "required": [
+       "teamSize",
+       "projectCount",
+       "submittedCount",
+       "notSubmittedCount",
+       "teamUtilisationPercent",
+       "loggedHours",
+       "availableHours",
+       "pendingApprovals",
+       "projectsAtWarn"
+      ],
+      "properties": {
+       "teamSize": {
+        "type": "integer",
+        "description": "People assigned that week to the projects covered."
+       },
+       "projectCount": {
+        "type": "integer",
+        "description": "Projects covered that are not closed."
+       },
+       "submittedCount": {
+        "type": "integer",
+        "description": "People whose week is submitted or approved."
+       },
+       "notSubmittedCount": {
+        "type": "integer"
+       },
+       "teamUtilisationPercent": {
+        "type": [
+         "integer",
+         "null"
+        ],
+        "description": "Logged over available hours of the people who submitted; null when nobody did."
+       },
+       "loggedHours": {
+        "$ref": "#/components/schemas/Hours"
+       },
+       "availableHours": {
+        "$ref": "#/components/schemas/Hours"
+       },
+       "pendingApprovals": {
+        "type": "integer",
+        "description": "Timesheet steps waiting for the caller."
+       },
+       "projectsAtWarn": {
+        "type": "integer",
+        "description": "Projects at or above their warn-at percentage of the estimate."
+       }
+      }
+     },
+     "people": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PmPerson"
+      }
+     },
+     "flags": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PmFlag"
+      }
+     },
+     "trend": {
+      "type": "array",
+      "description": "The six weeks to the week asked for, oldest first; hours on the projects covered.",
+      "items": {
+       "type": "object",
+       "required": [
+        "weekStart",
+        "submittedHours",
+        "approvedHours",
+        "pendingHours"
+       ],
+       "properties": {
+        "weekStart": {
+         "type": "string",
+         "format": "date"
+        },
+        "submittedHours": {
+         "$ref": "#/components/schemas/Hours"
+        },
+        "approvedHours": {
+         "$ref": "#/components/schemas/Hours"
+        },
+        "pendingHours": {
+         "$ref": "#/components/schemas/Hours"
+        }
+       }
+      }
+     },
+     "projects": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/PmProject"
+      }
+     },
+     "month": {
+      "type": "object",
+      "description": "Hours approved on the projects covered in the month the week starts in.",
+      "required": [
+       "start",
+       "approvedHours",
+       "billableHours"
+      ],
+      "properties": {
+       "start": {
+        "type": "string",
+        "format": "date"
+       },
+       "approvedHours": {
+        "$ref": "#/components/schemas/Hours"
+       },
+       "billableHours": {
+        "$ref": "#/components/schemas/Hours",
+        "description": "Only days on billable assignments."
+       }
+      }
+     },
+     "queue": {
+      "type": "array",
+      "description": "The caller's timesheet approvals waiting, oldest first (at most 20).",
+      "items": {
+       "$ref": "#/components/schemas/PmApproval"
+      }
+     }
+    }
+   },
+   "ProjectSettingsInput": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "weeklyHours",
+     "leaveDayHours",
+     "underUtilisationPercent",
+     "overUtilisationPercent",
+     "approvalWaitDays"
+    ],
+    "properties": {
+     "weeklyHours": {
+      "type": "number",
+      "format": "double"
+     },
+     "leaveDayHours": {
+      "type": "number",
+      "format": "double"
+     },
+     "underUtilisationPercent": {
+      "type": "integer"
+     },
+     "overUtilisationPercent": {
+      "type": "integer"
+     },
+     "approvalWaitDays": {
+      "type": "integer"
      }
     }
    },

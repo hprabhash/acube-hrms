@@ -1088,7 +1088,19 @@ func (Unserved) SuspendTenant(context.Context, SuspendTenantRequestObject) (Susp
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetPmDashboard(context.Context, GetPmDashboardRequestObject) (GetPmDashboardResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetProjectHours(context.Context, GetProjectHoursRequestObject) (GetProjectHoursResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetProjectSettings(context.Context, GetProjectSettingsRequestObject) (GetProjectSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateProjectSettings(context.Context, UpdateProjectSettingsRequestObject) (UpdateProjectSettingsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

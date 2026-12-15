@@ -4190,6 +4190,35 @@ Built to the IMP-133 and IMP-134 spec (2026-12-15), test-first. `features/projec
   - **Low:** no test of a branch-scoped project manager on the clients tab. Added.
 - **Not built:** KL-87 (updated).
 
+## IMP-131 as built: the project manager dashboard API (2026-12-16)
+
+Built to the IMP-131 and IMP-132 spec (2026-12-15), test-first. `ACUBE_MIGRATE_TO=63 bash db/scripts/test.sh` failed only `88_pm_dashboard.sql` (98 other files passed). `TestPmDashboard` and `TestProjectSettings` failed with the handlers set aside (404 on `/api/v1/pm/dashboard` and `/api/v1/project-settings`).
+
+- **Migration `00064_pm_dashboard.sql`:**
+  - **`project_settings`**, one row per company: weekly hours (1 to 100, in half hours), a leave day's hours (0.5 to 24, in half hours), the under- and over-utilisation bands (1 to 99 and 101 to 300, under below over) and the approval wait (1 to 30 days). A guard trigger stamps who, when and the version; no delete or truncate. RESTRICTIVE insert and update policies need all-branch `projects.master.manage`.
+  - **`app.project_policy(tenant)`** (invoker SQL) gives the company's settings or the provisional defaults, version 0.
+  - **`app.pm_team_week(monday)`** (definer, search_path pinned, EXECUTE for `acube_app` only): the people with an assignment that overlaps the week on a project the caller covers (`projects.master.view` or `.manage`, all scope or the projects they manage), each with the week's status ("none" when there is no week), hours only when submitted or approved, and approved leave days on working days (the company's weekly off days, Saturday and Sunday by default; a half day counts 0.5). No leave type, reason or entry. A day that is not a Monday raises 22023.
+  - **`app.project_hours_between(from, to)`** (definer, the same protections): approved, billable and pending hours per covered project over at most 731 days.
+  - Audit action `project.settings_updated`.
+- **`GET /pm/dashboard?week=YYYY-Www`** (`projects.master.view`): the last complete week by default (the company's time zone); this week or one of the 52 before it, else 422 at `/week`.
+  - **People**, by name: status, logged hours, available hours (weekly hours less leave days times a leave day's hours, never below zero), leave days, and utilisation when the week is submitted or approved and hours are available.
+  - **KPIs:** team size, project count, submitted and not submitted, team utilisation (logged over available of those who submitted), logged and available hours, the caller's pending timesheet approvals and projects at their warn level.
+  - **Flags**, in this order: a timesheet missing once the week has ended (for someone with hours available), over the over band, under the under band, a project at its warn level, and an approval waiting longer than the setting.
+  - **Trend:** the six weeks to the week asked for, with submitted (approved plus pending), approved and pending hours on the covered projects.
+  - **Projects:** covered and not closed, with approved hours to date against the estimate, the share used and the warn flag, the end date and the hours approved in the week's month. **Month:** approved and billable hours on the covered projects (billable only on billable assignments, which corrects the design's total).
+  - **Queue:** the caller's own pending timesheet steps, read under their own row security, oldest first, at most 20, with the week, its hours and whole days waiting.
+  - Empty lists are `[]`.
+- **`GET /project-settings`** (`projects.master.view`) and **`PUT /project-settings`** (all-branch `projects.master.manage`): If-Match (428 without, 412 when stale or malformed), 422 at the field in error, audited. The answer names its source: "Provisional default (IMP-131, owner directive 2026-12-13)" until saved, then "Company setting".
+- **Deviations (IMP-074):**
+  - The design's KPIs "Approved · Nov / Billable to clients" and "Rejected · Nov" are not served as such. The API gives the month's approved and billable hours separately, and rejected weeks are not counted (a rejected week returns to draft, TIME-005).
+  - "Second week in a row", Jira keys in flags, the leave-adjustment info flag and "Median turnaround" need history or entries the spec keeps out; they are not built.
+  - Work from home requests are not in the queue: the spec's queue is timesheet steps.
+- **Lapses and RED.** The racing test added for the Codex finding passed before the fix too (eight concurrent saves did not hit the window in seven runs), so its RED was not observed; it stays as a guard.
+- **Defaults** (BUSINESS_RULE_DECISIONS, "Project manager dashboard"): 40 hours a week; a leave day of 8 hours; under 60% and over 110%; an approval waiting more than 2 days; the last complete week by default and 52 weeks back; utilisation against the whole working week, not the allocation; holidays not deducted; all-branch holders cover every project.
+- **Codex review (read-only):**
+  - **High:** two first saves from the defaults could both pass the version check (no row to lock) and the later one overwrite the first. Fixed: the write itself checks the version (insert only when no row exists, otherwise update only the version read) and answers 412 when nothing was written. `TestProjectSettingsRace` guards it.
+  - No Critical, Medium or Low.
+- **Not built:** KL-87 (updated).
 # Next units: implementation specs (draft for IMPLEMENTATION_DECISIONS.md, 2026-12-16)
 
 Written read-only against the working tree of 2026-12-16 (branch `security/threat-model`, HEAD `9dd6872`). Nothing in the repository was changed. IMP-140 to IMP-151 were unused (checked with grep over `.project/`, `docs/` and `apps/`). Every unit's defaults follow the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level included). Each default is recorded under its IMP number, and each design conflict is recorded under IMP-074. Migration numbers are left open. `00062_platform.sql` is already in the working tree, so each unit takes the next free number at build time.

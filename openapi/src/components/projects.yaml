@@ -439,3 +439,150 @@ ProjectHoursPeriod:
       $ref: "./common.yaml#/schemas/Hours"
     pendingHours:
       $ref: "./common.yaml#/schemas/Hours"
+ProjectSettings:
+  type: object
+  description: >-
+    A company's project settings (IMP-131): the working week and a leave day in hours, the
+    utilisation bands and how many days an approval may wait before the dashboard flags it.
+    While the company has saved none, the provisional defaults with their source (version "0").
+  required: [weeklyHours, leaveDayHours, underUtilisationPercent, overUtilisationPercent, approvalWaitDays, isDefault, source, version]
+  properties:
+    weeklyHours: { type: number, format: double, description: "Working hours in a week, in half hours (1 to 100)." }
+    leaveDayHours: { type: number, format: double, description: "The hours an approved leave day takes from the week, in half hours (0.5 to 24)." }
+    underUtilisationPercent: { type: integer, description: Utilisation below this is flagged (1 to 99). }
+    overUtilisationPercent: { type: integer, description: Utilisation above this is flagged (101 to 300). }
+    approvalWaitDays: { type: integer, description: An approval waiting longer than this many days is flagged (1 to 30). }
+    isDefault: { type: boolean, description: True while the company has saved none (the provisional defaults). }
+    source: { type: string }
+    version: { $ref: "./common.yaml#/schemas/Version" }
+ProjectSettingsInput:
+  type: object
+  additionalProperties: false
+  required: [weeklyHours, leaveDayHours, underUtilisationPercent, overUtilisationPercent, approvalWaitDays]
+  properties:
+    weeklyHours: { type: number, format: double }
+    leaveDayHours: { type: number, format: double }
+    underUtilisationPercent: { type: integer }
+    overUtilisationPercent: { type: integer }
+    approvalWaitDays: { type: integer }
+TimesheetWeekStatus:
+  type: string
+  enum: [none, draft, submitted, approved, rejected]
+  description: The person's timesheet for the week; none when they have not started one.
+PmDashboard:
+  type: object
+  description: >-
+    A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the
+    flags derived from it, a six-week approval trend, hours against budget and the caller's own
+    timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason.
+  required: [week, settings, kpis, people, flags, trend, projects, month, queue]
+  properties:
+    week:
+      type: object
+      required: [isoWeek, start, end, ended]
+      properties:
+        isoWeek: { type: string, description: "The ISO week, as 2026-W48." }
+        start: { type: string, format: date, description: The Monday. }
+        end: { type: string, format: date, description: The Sunday. }
+        ended: { type: boolean, description: True once the week is over in the company's time zone. }
+    settings: { $ref: "#/ProjectSettings" }
+    kpis:
+      type: object
+      required: [teamSize, projectCount, submittedCount, notSubmittedCount, teamUtilisationPercent, loggedHours, availableHours, pendingApprovals, projectsAtWarn]
+      properties:
+        teamSize: { type: integer, description: People assigned that week to the projects covered. }
+        projectCount: { type: integer, description: Projects covered that are not closed. }
+        submittedCount: { type: integer, description: People whose week is submitted or approved. }
+        notSubmittedCount: { type: integer }
+        teamUtilisationPercent: { type: [integer, "null"], description: Logged over available hours of the people who submitted; null when nobody did. }
+        loggedHours: { $ref: "./common.yaml#/schemas/Hours" }
+        availableHours: { $ref: "./common.yaml#/schemas/Hours" }
+        pendingApprovals: { type: integer, description: Timesheet steps waiting for the caller. }
+        projectsAtWarn: { type: integer, description: Projects at or above their warn-at percentage of the estimate. }
+    people:
+      type: array
+      items: { $ref: "#/PmPerson" }
+    flags:
+      type: array
+      items: { $ref: "#/PmFlag" }
+    trend:
+      type: array
+      description: The six weeks to the week asked for, oldest first; hours on the projects covered.
+      items:
+        type: object
+        required: [weekStart, submittedHours, approvedHours, pendingHours]
+        properties:
+          weekStart: { type: string, format: date }
+          submittedHours: { $ref: "./common.yaml#/schemas/Hours" }
+          approvedHours: { $ref: "./common.yaml#/schemas/Hours" }
+          pendingHours: { $ref: "./common.yaml#/schemas/Hours" }
+    projects:
+      type: array
+      items: { $ref: "#/PmProject" }
+    month:
+      type: object
+      description: Hours approved on the projects covered in the month the week starts in.
+      required: [start, approvedHours, billableHours]
+      properties:
+        start: { type: string, format: date }
+        approvedHours: { $ref: "./common.yaml#/schemas/Hours" }
+        billableHours: { $ref: "./common.yaml#/schemas/Hours", description: Only days on billable assignments. }
+    queue:
+      type: array
+      description: The caller's timesheet approvals waiting, oldest first (at most 20).
+      items: { $ref: "#/PmApproval" }
+PmPerson:
+  type: object
+  required: [employee, timesheetStatus, loggedHours, availableHours, leaveDays, utilisationPercent]
+  properties:
+    employee: { $ref: "./common.yaml#/schemas/PersonRef" }
+    timesheetStatus: { $ref: "#/TimesheetWeekStatus" }
+    loggedHours: { oneOf: [{ $ref: "./common.yaml#/schemas/Hours" }, { type: "null" }], description: The week's hours on every project once submitted or approved; null otherwise. }
+    availableHours: { $ref: "./common.yaml#/schemas/Hours" }
+    leaveDays: { type: number, format: double, description: Approved leave on working days that week. }
+    utilisationPercent: { type: [integer, "null"] }
+PmFlag:
+  type: object
+  required: [kind, name, employeeId, projectId, requestId, percent, days]
+  properties:
+    kind:
+      type: string
+      enum: [missing_timesheet, under_utilised, over_utilised, budget, approval_waiting]
+    name: { type: string, description: The person's or the project's name. }
+    employeeId: { type: [string, "null"], format: uuid }
+    projectId: { type: [string, "null"], format: uuid }
+    requestId: { type: [string, "null"], format: uuid }
+    percent: { type: [integer, "null"] }
+    days: { type: [integer, "null"] }
+PmProject:
+  type: object
+  required: [id, code, name, client, status, approvedHours, estimatedHours, warnAtPercent, usedPercent, atWarn, endDate, monthApprovedHours]
+  properties:
+    id: { type: string, format: uuid }
+    code: { type: string }
+    name: { type: string }
+    client:
+      type: object
+      required: [id, code, name]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+    status: { $ref: "#/ProjectStatus" }
+    approvedHours: { $ref: "./common.yaml#/schemas/Hours" }
+    estimatedHours: { oneOf: [{ $ref: "./common.yaml#/schemas/Hours" }, { type: "null" }] }
+    warnAtPercent: { $ref: "#/WarnAtPercent" }
+    usedPercent: { type: [integer, "null"], description: Approved hours as a percentage of the estimate; null without one. }
+    atWarn: { type: boolean }
+    endDate: { type: [string, "null"], format: date }
+    monthApprovedHours: { $ref: "./common.yaml#/schemas/Hours" }
+PmApproval:
+  type: object
+  required: [requestId, requestedBy, weekStart, hours, submittedAt, waitingDays]
+  properties:
+    requestId: { type: string, format: uuid }
+    requestedBy: { type: string, description: The display name of who submitted it. }
+    weekStart: { type: [string, "null"], format: date }
+    hours: { oneOf: [{ $ref: "./common.yaml#/schemas/Hours" }, { type: "null" }] }
+    submittedAt: { type: string, format: date-time }
+    waitingDays: { type: integer, description: Whole days since it was submitted. }

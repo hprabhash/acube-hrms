@@ -1863,6 +1863,33 @@ func (e PlatformTwoStepRequestMethod) Valid() bool {
 	}
 }
 
+// Defines values for PmFlagKind.
+const (
+	ApprovalWaiting  PmFlagKind = "approval_waiting"
+	Budget           PmFlagKind = "budget"
+	MissingTimesheet PmFlagKind = "missing_timesheet"
+	OverUtilised     PmFlagKind = "over_utilised"
+	UnderUtilised    PmFlagKind = "under_utilised"
+)
+
+// Valid indicates whether the value is a known member of the PmFlagKind enum.
+func (e PmFlagKind) Valid() bool {
+	switch e {
+	case ApprovalWaiting:
+		return true
+	case Budget:
+		return true
+	case MissingTimesheet:
+		return true
+	case OverUtilised:
+		return true
+	case UnderUtilised:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreferenceChannel.
 const (
 	PreferenceChannelEmail PreferenceChannel = "email"
@@ -2673,6 +2700,33 @@ func (e TimesheetStatus) Valid() bool {
 	case TimesheetStatusRejected:
 		return true
 	case TimesheetStatusSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimesheetWeekStatus.
+const (
+	TimesheetWeekStatusApproved  TimesheetWeekStatus = "approved"
+	TimesheetWeekStatusDraft     TimesheetWeekStatus = "draft"
+	TimesheetWeekStatusNone      TimesheetWeekStatus = "none"
+	TimesheetWeekStatusRejected  TimesheetWeekStatus = "rejected"
+	TimesheetWeekStatusSubmitted TimesheetWeekStatus = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the TimesheetWeekStatus enum.
+func (e TimesheetWeekStatus) Valid() bool {
+	switch e {
+	case TimesheetWeekStatusApproved:
+		return true
+	case TimesheetWeekStatusDraft:
+		return true
+	case TimesheetWeekStatusNone:
+		return true
+	case TimesheetWeekStatusRejected:
+		return true
+	case TimesheetWeekStatusSubmitted:
 		return true
 	default:
 		return false
@@ -6578,6 +6632,159 @@ type PlatformTwoStepRequest struct {
 // PlatformTwoStepRequestMethod defines model for PlatformTwoStepRequest.Method.
 type PlatformTwoStepRequestMethod string
 
+// PmApproval defines model for PmApproval.
+type PmApproval struct {
+	Hours     *Hours             `json:"hours"`
+	RequestId openapi_types.UUID `json:"requestId"`
+
+	// RequestedBy The display name of who submitted it.
+	RequestedBy string    `json:"requestedBy"`
+	SubmittedAt time.Time `json:"submittedAt"`
+
+	// WaitingDays Whole days since it was submitted.
+	WaitingDays int                 `json:"waitingDays"`
+	WeekStart   *openapi_types.Date `json:"weekStart"`
+}
+
+// PmDashboard A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the flags derived from it, a six-week approval trend, hours against budget and the caller's own timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason.
+type PmDashboard struct {
+	Flags []PmFlag `json:"flags"`
+	Kpis  struct {
+		// AvailableHours Decimal hours as a string.
+		AvailableHours Hours `json:"availableHours"`
+
+		// LoggedHours Decimal hours as a string.
+		LoggedHours       Hours `json:"loggedHours"`
+		NotSubmittedCount int   `json:"notSubmittedCount"`
+
+		// PendingApprovals Timesheet steps waiting for the caller.
+		PendingApprovals int `json:"pendingApprovals"`
+
+		// ProjectCount Projects covered that are not closed.
+		ProjectCount int `json:"projectCount"`
+
+		// ProjectsAtWarn Projects at or above their warn-at percentage of the estimate.
+		ProjectsAtWarn int `json:"projectsAtWarn"`
+
+		// SubmittedCount People whose week is submitted or approved.
+		SubmittedCount int `json:"submittedCount"`
+
+		// TeamSize People assigned that week to the projects covered.
+		TeamSize int `json:"teamSize"`
+
+		// TeamUtilisationPercent Logged over available hours of the people who submitted; null when nobody did.
+		TeamUtilisationPercent *int `json:"teamUtilisationPercent"`
+	} `json:"kpis"`
+
+	// Month Hours approved on the projects covered in the month the week starts in.
+	Month struct {
+		// ApprovedHours Decimal hours as a string.
+		ApprovedHours Hours `json:"approvedHours"`
+
+		// BillableHours Only days on billable assignments.
+		BillableHours Hours              `json:"billableHours"`
+		Start         openapi_types.Date `json:"start"`
+	} `json:"month"`
+	People   []PmPerson  `json:"people"`
+	Projects []PmProject `json:"projects"`
+
+	// Queue The caller's timesheet approvals waiting, oldest first (at most 20).
+	Queue []PmApproval `json:"queue"`
+
+	// Settings A company's project settings (IMP-131): the working week and a leave day in hours, the utilisation bands and how many days an approval may wait before the dashboard flags it. While the company has saved none, the provisional defaults with their source (version "0").
+	Settings ProjectSettings `json:"settings"`
+
+	// Trend The six weeks to the week asked for, oldest first; hours on the projects covered.
+	Trend []struct {
+		// ApprovedHours Decimal hours as a string.
+		ApprovedHours Hours `json:"approvedHours"`
+
+		// PendingHours Decimal hours as a string.
+		PendingHours Hours `json:"pendingHours"`
+
+		// SubmittedHours Decimal hours as a string.
+		SubmittedHours Hours              `json:"submittedHours"`
+		WeekStart      openapi_types.Date `json:"weekStart"`
+	} `json:"trend"`
+	Week struct {
+		// End The Sunday.
+		End openapi_types.Date `json:"end"`
+
+		// Ended True once the week is over in the company's time zone.
+		Ended bool `json:"ended"`
+
+		// IsoWeek The ISO week, as 2026-W48.
+		IsoWeek string `json:"isoWeek"`
+
+		// Start The Monday.
+		Start openapi_types.Date `json:"start"`
+	} `json:"week"`
+}
+
+// PmFlag defines model for PmFlag.
+type PmFlag struct {
+	Days       *int                `json:"days"`
+	EmployeeId *openapi_types.UUID `json:"employeeId"`
+	Kind       PmFlagKind          `json:"kind"`
+
+	// Name The person's or the project's name.
+	Name      string              `json:"name"`
+	Percent   *int                `json:"percent"`
+	ProjectId *openapi_types.UUID `json:"projectId"`
+	RequestId *openapi_types.UUID `json:"requestId"`
+}
+
+// PmFlagKind defines model for PmFlag.Kind.
+type PmFlagKind string
+
+// PmPerson defines model for PmPerson.
+type PmPerson struct {
+	// AvailableHours Decimal hours as a string.
+	AvailableHours Hours `json:"availableHours"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+
+	// LeaveDays Approved leave on working days that week.
+	LeaveDays float64 `json:"leaveDays"`
+
+	// LoggedHours The week's hours on every project once submitted or approved; null otherwise.
+	LoggedHours *Hours `json:"loggedHours"`
+
+	// TimesheetStatus The person's timesheet for the week; none when they have not started one.
+	TimesheetStatus    TimesheetWeekStatus `json:"timesheetStatus"`
+	UtilisationPercent *int                `json:"utilisationPercent"`
+}
+
+// PmProject defines model for PmProject.
+type PmProject struct {
+	// ApprovedHours Decimal hours as a string.
+	ApprovedHours Hours `json:"approvedHours"`
+	AtWarn        bool  `json:"atWarn"`
+	Client        struct {
+		Code string             `json:"code"`
+		Id   openapi_types.UUID `json:"id"`
+		Name string             `json:"name"`
+	} `json:"client"`
+	Code           string              `json:"code"`
+	EndDate        *openapi_types.Date `json:"endDate"`
+	EstimatedHours *Hours              `json:"estimatedHours"`
+	Id             openapi_types.UUID  `json:"id"`
+
+	// MonthApprovedHours Decimal hours as a string.
+	MonthApprovedHours Hours  `json:"monthApprovedHours"`
+	Name               string `json:"name"`
+
+	// Status Approved by the owner on 2026-12-05.
+	Status ProjectStatus `json:"status"`
+
+	// UsedPercent Approved hours as a percentage of the estimate; null without one.
+	UsedPercent *int `json:"usedPercent"`
+
+	// WarnAtPercent Warn when approved hours reach this percentage of the estimate. 80 by default (provisional default, IMP-133).
+	WarnAtPercent WarnAtPercent `json:"warnAtPercent"`
+}
+
 // Position defines model for Position.
 type Position struct {
 	// Branch A reference to another record, with a display label.
@@ -6807,6 +7014,40 @@ type ProjectRateLine struct {
 type ProjectRateList struct {
 	Data   []ProjectRateLine  `json:"data"`
 	OnDate openapi_types.Date `json:"onDate"`
+}
+
+// ProjectSettings A company's project settings (IMP-131): the working week and a leave day in hours, the utilisation bands and how many days an approval may wait before the dashboard flags it. While the company has saved none, the provisional defaults with their source (version "0").
+type ProjectSettings struct {
+	// ApprovalWaitDays An approval waiting longer than this many days is flagged (1 to 30).
+	ApprovalWaitDays int `json:"approvalWaitDays"`
+
+	// IsDefault True while the company has saved none (the provisional defaults).
+	IsDefault bool `json:"isDefault"`
+
+	// LeaveDayHours The hours an approved leave day takes from the week, in half hours (0.5 to 24).
+	LeaveDayHours float64 `json:"leaveDayHours"`
+
+	// OverUtilisationPercent Utilisation above this is flagged (101 to 300).
+	OverUtilisationPercent int    `json:"overUtilisationPercent"`
+	Source                 string `json:"source"`
+
+	// UnderUtilisationPercent Utilisation below this is flagged (1 to 99).
+	UnderUtilisationPercent int `json:"underUtilisationPercent"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
+
+	// WeeklyHours Working hours in a week, in half hours (1 to 100).
+	WeeklyHours float64 `json:"weeklyHours"`
+}
+
+// ProjectSettingsInput defines model for ProjectSettingsInput.
+type ProjectSettingsInput struct {
+	ApprovalWaitDays        int     `json:"approvalWaitDays"`
+	LeaveDayHours           float64 `json:"leaveDayHours"`
+	OverUtilisationPercent  int     `json:"overUtilisationPercent"`
+	UnderUtilisationPercent int     `json:"underUtilisationPercent"`
+	WeeklyHours             float64 `json:"weeklyHours"`
 }
 
 // ProjectStatus Approved by the owner on 2026-12-05.
@@ -8263,6 +8504,9 @@ type TimesheetWeekPage struct {
 	Page PageInfo               `json:"page"`
 }
 
+// TimesheetWeekStatus The person's timesheet for the week; none when they have not started one.
+type TimesheetWeekStatus string
+
 // TimesheetWeekSummary defines model for TimesheetWeekSummary.
 type TimesheetWeekSummary struct {
 	ActualHours float32 `json:"actualHours"`
@@ -9274,6 +9518,12 @@ type CreateTenantParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// GetPmDashboardParams defines parameters for GetPmDashboard.
+type GetPmDashboardParams struct {
+	// Week An ISO week, as 2026-W48.
+	Week *string `form:"week,omitempty" json:"week,omitempty"`
+}
+
 // GetProjectHoursParams defines parameters for GetProjectHours.
 type GetProjectHoursParams struct {
 	Grain     GetProjectHoursParamsGrain `form:"grain" json:"grain"`
@@ -9284,6 +9534,12 @@ type GetProjectHoursParams struct {
 
 // GetProjectHoursParamsGrain defines parameters for GetProjectHours.
 type GetProjectHoursParamsGrain string
+
+// UpdateProjectSettingsParams defines parameters for UpdateProjectSettings.
+type UpdateProjectSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
 
 // ListProjectsParams defines parameters for ListProjects.
 type ListProjectsParams struct {
@@ -9767,6 +10023,9 @@ type ReactivateTenantJSONRequestBody = TenantStatusChange
 
 // SuspendTenantJSONRequestBody defines body for SuspendTenant for application/json ContentType.
 type SuspendTenantJSONRequestBody = TenantStatusChange
+
+// UpdateProjectSettingsJSONRequestBody defines body for UpdateProjectSettings for application/json ContentType.
+type UpdateProjectSettingsJSONRequestBody = ProjectSettingsInput
 
 // CreateProjectJSONRequestBody defines body for CreateProject for application/json ContentType.
 type CreateProjectJSONRequestBody = ProjectCreate
@@ -10711,9 +10970,18 @@ type ServerInterface interface {
 	// SuspendTenant Suspend an organization
 	// (POST /platform/tenants/{tenantId}/suspend)
 	SuspendTenant(w http.ResponseWriter, r *http.Request, tenantId openapi_types.UUID)
+	// GetPmDashboard Project manager dashboard
+	// (GET /pm/dashboard)
+	GetPmDashboard(w http.ResponseWriter, r *http.Request, params GetPmDashboardParams)
 	// GetProjectHours Approved and pending hours per project
 	// (GET /project-hours)
 	GetProjectHours(w http.ResponseWriter, r *http.Request, params GetProjectHoursParams)
+	// GetProjectSettings Project settings
+	// (GET /project-settings)
+	GetProjectSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateProjectSettings Save project settings
+	// (PUT /project-settings)
+	UpdateProjectSettings(w http.ResponseWriter, r *http.Request, params UpdateProjectSettingsParams)
 	// ListProjects Projects
 	// (GET /projects)
 	ListProjects(w http.ResponseWriter, r *http.Request, params ListProjectsParams)
@@ -12438,9 +12706,27 @@ func (_ Unimplemented) SuspendTenant(w http.ResponseWriter, r *http.Request, ten
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetPmDashboard Project manager dashboard
+// (GET /pm/dashboard)
+func (_ Unimplemented) GetPmDashboard(w http.ResponseWriter, r *http.Request, params GetPmDashboardParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetProjectHours Approved and pending hours per project
 // (GET /project-hours)
 func (_ Unimplemented) GetProjectHours(w http.ResponseWriter, r *http.Request, params GetProjectHoursParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetProjectSettings Project settings
+// (GET /project-settings)
+func (_ Unimplemented) GetProjectSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateProjectSettings Save project settings
+// (PUT /project-settings)
+func (_ Unimplemented) UpdateProjectSettings(w http.ResponseWriter, r *http.Request, params UpdateProjectSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21246,6 +21532,39 @@ func (siw *ServerInterfaceWrapper) SuspendTenant(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetPmDashboard operation middleware
+func (siw *ServerInterfaceWrapper) GetPmDashboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPmDashboardParams
+
+	// ------------- Optional query parameter "week" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "week", r.URL.Query(), &params.Week, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "week"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "week", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPmDashboard(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProjectHours operation middleware
 func (siw *ServerInterfaceWrapper) GetProjectHours(w http.ResponseWriter, r *http.Request) {
 
@@ -21309,6 +21628,65 @@ func (siw *ServerInterfaceWrapper) GetProjectHours(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetProjectHours(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProjectSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetProjectSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProjectSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateProjectSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateProjectSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateProjectSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateProjectSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23729,6 +24107,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/project-hours", wrapper.GetProjectHours)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/pm/dashboard", wrapper.GetPmDashboard)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/project-settings", wrapper.GetProjectSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/project-settings", wrapper.UpdateProjectSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/projects/{projectId}/billing/rates", wrapper.ListProjectRatesOn)
@@ -78658,6 +79045,198 @@ func (response SuspendTenantdefaultApplicationProblemPlusJSONResponse) VisitSusp
 	return err
 }
 
+type GetPmDashboardRequestObject struct {
+	Params GetPmDashboardParams
+}
+
+type GetPmDashboardResponseObject interface {
+	VisitGetPmDashboardResponse(w http.ResponseWriter) error
+}
+
+type GetPmDashboard200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetPmDashboard200JSONResponse struct {
+	Body    PmDashboard
+	Headers GetPmDashboard200ResponseHeaders
+}
+
+func (response GetPmDashboard200JSONResponse) VisitGetPmDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPmDashboard401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPmDashboard401ApplicationProblemPlusJSONResponse) VisitGetPmDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPmDashboard403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetPmDashboard403ApplicationProblemPlusJSONResponse) VisitGetPmDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPmDashboard422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response GetPmDashboard422ApplicationProblemPlusJSONResponse) VisitGetPmDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPmDashboard429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetPmDashboard429ApplicationProblemPlusJSONResponse) VisitGetPmDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPmDashboarddefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetPmDashboarddefaultApplicationProblemPlusJSONResponse) VisitGetPmDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProjectHoursRequestObject struct {
 	Params GetProjectHoursParams
 }
@@ -78830,6 +79409,435 @@ type GetProjectHoursdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetProjectHoursdefaultApplicationProblemPlusJSONResponse) VisitGetProjectHoursResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSettingsRequestObject struct {
+}
+
+type GetProjectSettingsResponseObject interface {
+	VisitGetProjectSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetProjectSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetProjectSettings200JSONResponse struct {
+	Body    ProjectSettings
+	Headers GetProjectSettings200ResponseHeaders
+}
+
+func (response GetProjectSettings200JSONResponse) VisitGetProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectSettings401ApplicationProblemPlusJSONResponse) VisitGetProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectSettings403ApplicationProblemPlusJSONResponse) VisitGetProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetProjectSettings429ApplicationProblemPlusJSONResponse) VisitGetProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProjectSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetProjectSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettingsRequestObject struct {
+	Params UpdateProjectSettingsParams
+	Body   *UpdateProjectSettingsJSONRequestBody
+}
+
+type UpdateProjectSettingsResponseObject interface {
+	VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateProjectSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateProjectSettings200JSONResponse struct {
+	Body    ProjectSettings
+	Headers UpdateProjectSettings200ResponseHeaders
+}
+
+func (response UpdateProjectSettings200JSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProjectSettings401ApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProjectSettings403ApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProjectSettings412ApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProjectSettings422ApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProjectSettings428ApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateProjectSettings429ApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProjectSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateProjectSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -86804,9 +87812,18 @@ type StrictServerInterface interface {
 	// SuspendTenant Suspend an organization
 	// (POST /platform/tenants/{tenantId}/suspend)
 	SuspendTenant(ctx context.Context, request SuspendTenantRequestObject) (SuspendTenantResponseObject, error)
+	// GetPmDashboard Project manager dashboard
+	// (GET /pm/dashboard)
+	GetPmDashboard(ctx context.Context, request GetPmDashboardRequestObject) (GetPmDashboardResponseObject, error)
 	// GetProjectHours Approved and pending hours per project
 	// (GET /project-hours)
 	GetProjectHours(ctx context.Context, request GetProjectHoursRequestObject) (GetProjectHoursResponseObject, error)
+	// GetProjectSettings Project settings
+	// (GET /project-settings)
+	GetProjectSettings(ctx context.Context, request GetProjectSettingsRequestObject) (GetProjectSettingsResponseObject, error)
+	// UpdateProjectSettings Save project settings
+	// (PUT /project-settings)
+	UpdateProjectSettings(ctx context.Context, request UpdateProjectSettingsRequestObject) (UpdateProjectSettingsResponseObject, error)
 	// ListProjects Projects
 	// (GET /projects)
 	ListProjects(ctx context.Context, request ListProjectsRequestObject) (ListProjectsResponseObject, error)
@@ -94606,6 +95623,32 @@ func (sh *strictHandler) SuspendTenant(w http.ResponseWriter, r *http.Request, t
 	}
 }
 
+// GetPmDashboard operation middleware
+func (sh *strictHandler) GetPmDashboard(w http.ResponseWriter, r *http.Request, params GetPmDashboardParams) {
+	var request GetPmDashboardRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPmDashboard(ctx, request.(GetPmDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPmDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPmDashboardResponseObject); ok {
+		if err := validResponse.VisitGetPmDashboardResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetProjectHours operation middleware
 func (sh *strictHandler) GetProjectHours(w http.ResponseWriter, r *http.Request, params GetProjectHoursParams) {
 	var request GetProjectHoursRequestObject
@@ -94625,6 +95668,63 @@ func (sh *strictHandler) GetProjectHours(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetProjectHoursResponseObject); ok {
 		if err := validResponse.VisitGetProjectHoursResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetProjectSettings operation middleware
+func (sh *strictHandler) GetProjectSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetProjectSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetProjectSettings(ctx, request.(GetProjectSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetProjectSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetProjectSettingsResponseObject); ok {
+		if err := validResponse.VisitGetProjectSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateProjectSettings operation middleware
+func (sh *strictHandler) UpdateProjectSettings(w http.ResponseWriter, r *http.Request, params UpdateProjectSettingsParams) {
+	var request UpdateProjectSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateProjectSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateProjectSettings(ctx, request.(UpdateProjectSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateProjectSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateProjectSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateProjectSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

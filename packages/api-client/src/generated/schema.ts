@@ -4827,6 +4827,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/pm/dashboard": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Project manager dashboard
+         * @description A week on the projects the caller covers (IMP-131, PRJ-005): the people assigned that week with their timesheet status, the hours of a submitted or approved week, their available hours (the working week less approved leave) and utilisation; flags for a missing timesheet after the week ended, utilisation outside the bands, a project at its warn level and an approval waiting too long; a six-week approval trend; hours against budget; and the caller's own timesheet approvals. The week defaults to the last complete one; it may be the current week or up to 52 weeks before it (422 /week). Hours, statuses and dates only.
+         */
+        readonly get: operations["getPmDashboard"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/project-hours": {
         readonly parameters: {
             readonly query?: never;
@@ -4840,6 +4860,30 @@ export type paths = {
          */
         readonly get: operations["getProjectHours"];
         readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/project-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Project settings
+         * @description The working week, the leave day, the utilisation bands and the approval wait used by the project manager dashboard (IMP-131); the provisional defaults with their source while the company has saved none (version "0").
+         */
+        readonly get: operations["getProjectSettings"];
+        /**
+         * Save project settings
+         * @description A working week of 1 to 100 hours and a leave day of 0.5 to 24 hours, both in half hours (422 /weeklyHours, /leaveDayHours); bands under 1 to 99% and over 101 to 300% (422 /underUtilisationPercent, /overUtilisationPercent); an approval wait of 1 to 30 days (422 /approvalWaitDays). If-Match is the settings' version ("0" for the defaults). For all-branch holders of projects.master.manage.
+         */
+        readonly put: operations["updateProjectSettings"];
         readonly post?: never;
         readonly delete?: never;
         readonly options?: never;
@@ -8219,6 +8263,126 @@ export type components = {
             /** @description Required when `method` is `recovery_code`. Each code works once. */
             readonly recoveryCode?: string;
         };
+        readonly PmApproval: {
+            readonly hours: components["schemas"]["Hours"] | null;
+            /** @description The display name of who submitted it. */
+            readonly requestedBy: string;
+            /** Format: uuid */
+            readonly requestId: string;
+            /** Format: date-time */
+            readonly submittedAt: string;
+            /** @description Whole days since it was submitted. */
+            readonly waitingDays: number;
+            /** Format: date */
+            readonly weekStart: string | null;
+        };
+        /** @description A week on the projects the caller covers (IMP-131, PRJ-005): their people's utilisation, the flags derived from it, a six-week approval trend, hours against budget and the caller's own timesheet approvals. Hours, statuses and dates only: never an entry, a leave type or a reason. */
+        readonly PmDashboard: {
+            readonly flags: readonly components["schemas"]["PmFlag"][];
+            readonly kpis: {
+                readonly availableHours: components["schemas"]["Hours"];
+                readonly loggedHours: components["schemas"]["Hours"];
+                readonly notSubmittedCount: number;
+                /** @description Timesheet steps waiting for the caller. */
+                readonly pendingApprovals: number;
+                /** @description Projects covered that are not closed. */
+                readonly projectCount: number;
+                /** @description Projects at or above their warn-at percentage of the estimate. */
+                readonly projectsAtWarn: number;
+                /** @description People whose week is submitted or approved. */
+                readonly submittedCount: number;
+                /** @description People assigned that week to the projects covered. */
+                readonly teamSize: number;
+                /** @description Logged over available hours of the people who submitted; null when nobody did. */
+                readonly teamUtilisationPercent: number | null;
+            };
+            /** @description Hours approved on the projects covered in the month the week starts in. */
+            readonly month: {
+                readonly approvedHours: components["schemas"]["Hours"];
+                /** @description Only days on billable assignments. */
+                readonly billableHours: components["schemas"]["Hours"];
+                /** Format: date */
+                readonly start: string;
+            };
+            readonly people: readonly components["schemas"]["PmPerson"][];
+            readonly projects: readonly components["schemas"]["PmProject"][];
+            /** @description The caller's timesheet approvals waiting, oldest first (at most 20). */
+            readonly queue: readonly components["schemas"]["PmApproval"][];
+            readonly settings: components["schemas"]["ProjectSettings"];
+            /** @description The six weeks to the week asked for, oldest first; hours on the projects covered. */
+            readonly trend: readonly {
+                readonly approvedHours: components["schemas"]["Hours"];
+                readonly pendingHours: components["schemas"]["Hours"];
+                readonly submittedHours: components["schemas"]["Hours"];
+                /** Format: date */
+                readonly weekStart: string;
+            }[];
+            readonly week: {
+                /**
+                 * Format: date
+                 * @description The Sunday.
+                 */
+                readonly end: string;
+                /** @description True once the week is over in the company's time zone. */
+                readonly ended: boolean;
+                /** @description The ISO week, as 2026-W48. */
+                readonly isoWeek: string;
+                /**
+                 * Format: date
+                 * @description The Monday.
+                 */
+                readonly start: string;
+            };
+        };
+        readonly PmFlag: {
+            readonly days: number | null;
+            /** Format: uuid */
+            readonly employeeId: string | null;
+            /** @enum {string} */
+            readonly kind: "missing_timesheet" | "under_utilised" | "over_utilised" | "budget" | "approval_waiting";
+            /** @description The person's or the project's name. */
+            readonly name: string;
+            readonly percent: number | null;
+            /** Format: uuid */
+            readonly projectId: string | null;
+            /** Format: uuid */
+            readonly requestId: string | null;
+        };
+        readonly PmPerson: {
+            readonly availableHours: components["schemas"]["Hours"];
+            readonly employee: components["schemas"]["PersonRef"];
+            /**
+             * Format: double
+             * @description Approved leave on working days that week.
+             */
+            readonly leaveDays: number;
+            /** @description The week's hours on every project once submitted or approved; null otherwise. */
+            readonly loggedHours: components["schemas"]["Hours"] | null;
+            readonly timesheetStatus: components["schemas"]["TimesheetWeekStatus"];
+            readonly utilisationPercent: number | null;
+        };
+        readonly PmProject: {
+            readonly approvedHours: components["schemas"]["Hours"];
+            readonly atWarn: boolean;
+            readonly client: {
+                readonly code: string;
+                /** Format: uuid */
+                readonly id: string;
+                readonly name: string;
+            };
+            readonly code: string;
+            /** Format: date */
+            readonly endDate: string | null;
+            readonly estimatedHours: components["schemas"]["Hours"] | null;
+            /** Format: uuid */
+            readonly id: string;
+            readonly monthApprovedHours: components["schemas"]["Hours"];
+            readonly name: string;
+            readonly status: components["schemas"]["ProjectStatus"];
+            /** @description Approved hours as a percentage of the estimate; null without one. */
+            readonly usedPercent: number | null;
+            readonly warnAtPercent: components["schemas"]["WarnAtPercent"];
+        };
         readonly Position: {
             readonly branch: components["schemas"]["Ref"];
             readonly department: components["schemas"]["Ref"];
@@ -8410,6 +8574,38 @@ export type components = {
             readonly data: readonly components["schemas"]["ProjectRateLine"][];
             /** Format: date */
             readonly onDate: string;
+        };
+        /** @description A company's project settings (IMP-131): the working week and a leave day in hours, the utilisation bands and how many days an approval may wait before the dashboard flags it. While the company has saved none, the provisional defaults with their source (version "0"). */
+        readonly ProjectSettings: {
+            /** @description An approval waiting longer than this many days is flagged (1 to 30). */
+            readonly approvalWaitDays: number;
+            /** @description True while the company has saved none (the provisional defaults). */
+            readonly isDefault: boolean;
+            /**
+             * Format: double
+             * @description The hours an approved leave day takes from the week, in half hours (0.5 to 24).
+             */
+            readonly leaveDayHours: number;
+            /** @description Utilisation above this is flagged (101 to 300). */
+            readonly overUtilisationPercent: number;
+            readonly source: string;
+            /** @description Utilisation below this is flagged (1 to 99). */
+            readonly underUtilisationPercent: number;
+            readonly version: components["schemas"]["Version"];
+            /**
+             * Format: double
+             * @description Working hours in a week, in half hours (1 to 100).
+             */
+            readonly weeklyHours: number;
+        };
+        readonly ProjectSettingsInput: {
+            readonly approvalWaitDays: number;
+            /** Format: double */
+            readonly leaveDayHours: number;
+            readonly overUtilisationPercent: number;
+            readonly underUtilisationPercent: number;
+            /** Format: double */
+            readonly weeklyHours: number;
         };
         /**
          * @description Approved by the owner on 2026-12-05.
@@ -9436,6 +9632,11 @@ export type components = {
             readonly data: readonly components["schemas"]["TimesheetWeekSummary"][];
             readonly page: components["schemas"]["PageInfo"];
         };
+        /**
+         * @description The person's timesheet for the week; none when they have not started one.
+         * @enum {string}
+         */
+        readonly TimesheetWeekStatus: "none" | "draft" | "submitted" | "approved" | "rejected";
         readonly TimesheetWeekSummary: {
             readonly actualHours: number;
             readonly employee: components["schemas"]["PersonRef"];
@@ -27485,6 +27686,134 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getPmDashboard: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description An ISO week, as 2026-W48. */
+                readonly week?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The dashboard. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "week": {
+                     *         "isoWeek": "2026-W48",
+                     *         "start": "2026-11-23",
+                     *         "end": "2026-11-29",
+                     *         "ended": true
+                     *       },
+                     *       "settings": {
+                     *         "weeklyHours": 40,
+                     *         "leaveDayHours": 8,
+                     *         "underUtilisationPercent": 60,
+                     *         "overUtilisationPercent": 110,
+                     *         "approvalWaitDays": 2,
+                     *         "isDefault": true,
+                     *         "source": "Provisional default (IMP-131, owner directive 2026-12-13)",
+                     *         "version": "\"0\""
+                     *       },
+                     *       "kpis": {
+                     *         "teamSize": 1,
+                     *         "projectCount": 1,
+                     *         "submittedCount": 1,
+                     *         "notSubmittedCount": 0,
+                     *         "teamUtilisationPercent": 104,
+                     *         "loggedHours": "41.50",
+                     *         "availableHours": "40.00",
+                     *         "pendingApprovals": 1,
+                     *         "projectsAtWarn": 1
+                     *       },
+                     *       "people": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "timesheetStatus": "submitted",
+                     *           "loggedHours": "41.50",
+                     *           "availableHours": "40.00",
+                     *           "leaveDays": 0,
+                     *           "utilisationPercent": 104
+                     *         }
+                     *       ],
+                     *       "flags": [
+                     *         {
+                     *           "kind": "budget",
+                     *           "name": "P",
+                     *           "employeeId": null,
+                     *           "projectId": "00000000-0000-7000-8000-0000000000a8",
+                     *           "requestId": null,
+                     *           "percent": 88,
+                     *           "days": null
+                     *         }
+                     *       ],
+                     *       "trend": [
+                     *         {
+                     *           "weekStart": "2026-11-23",
+                     *           "submittedHours": "41.50",
+                     *           "approvedHours": "0.00",
+                     *           "pendingHours": "41.50"
+                     *         }
+                     *       ],
+                     *       "projects": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a8",
+                     *           "code": "P1",
+                     *           "name": "P",
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Client one"
+                     *           },
+                     *           "status": "active",
+                     *           "approvedHours": "1410.00",
+                     *           "estimatedHours": "1600.00",
+                     *           "warnAtPercent": 80,
+                     *           "usedPercent": 88,
+                     *           "atWarn": true,
+                     *           "endDate": null,
+                     *           "monthApprovedHours": "286.00"
+                     *         }
+                     *       ],
+                     *       "month": {
+                     *         "start": "2026-11-01",
+                     *         "approvedHours": "286.00",
+                     *         "billableHours": "286.00"
+                     *       },
+                     *       "queue": [
+                     *         {
+                     *           "requestId": "00000000-0000-7000-8000-0000000000b1",
+                     *           "requestedBy": "Asha A",
+                     *           "weekStart": "2026-11-23",
+                     *           "hours": "41.50",
+                     *           "submittedAt": "2026-11-30T09:00:00Z",
+                     *           "waitingDays": 2
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["PmDashboard"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getProjectHours: {
         readonly parameters: {
             readonly query: {
@@ -27527,6 +27856,101 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getProjectSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeklyHours": 40,
+                     *       "leaveDayHours": 8,
+                     *       "underUtilisationPercent": 60,
+                     *       "overUtilisationPercent": 110,
+                     *       "approvalWaitDays": 2,
+                     *       "isDefault": true,
+                     *       "source": "Provisional default (IMP-131, owner directive 2026-12-13)",
+                     *       "version": "\"0\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProjectSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateProjectSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "weeklyHours": 40,
+                 *       "leaveDayHours": 8,
+                 *       "underUtilisationPercent": 60,
+                 *       "overUtilisationPercent": 110,
+                 *       "approvalWaitDays": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ProjectSettingsInput"];
+            };
+        };
+        readonly responses: {
+            /** @description Saved. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "weeklyHours": 40,
+                     *       "leaveDayHours": 8,
+                     *       "underUtilisationPercent": 60,
+                     *       "overUtilisationPercent": 110,
+                     *       "approvalWaitDays": 2,
+                     *       "isDefault": false,
+                     *       "source": "Company setting",
+                     *       "version": "\"1\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ProjectSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

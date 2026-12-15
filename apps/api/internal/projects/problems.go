@@ -21,5 +21,8 @@ func (x problem) VisitListAssignmentsWithoutRateResponse(w http.ResponseWriter) 
 	return x.Write(w)
 }
 
-func (p problem) VisitListAssignmentsResponse(w http.ResponseWriter) error { return p.Write(w) }
-func (p problem) VisitGetProjectHoursResponse(w http.ResponseWriter) error { return p.Write(w) }
+func (p problem) VisitListAssignmentsResponse(w http.ResponseWriter) error       { return p.Write(w) }
+func (p problem) VisitGetProjectHoursResponse(w http.ResponseWriter) error       { return p.Write(w) }
+func (p problem) VisitGetPmDashboardResponse(w http.ResponseWriter) error        { return p.Write(w) }
+func (p problem) VisitGetProjectSettingsResponse(w http.ResponseWriter) error    { return p.Write(w) }
+func (p problem) VisitUpdateProjectSettingsResponse(w http.ResponseWriter) error { return p.Write(w) }

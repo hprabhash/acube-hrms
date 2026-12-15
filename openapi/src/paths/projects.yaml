@@ -125,7 +125,12 @@ _masterManage: &masterManage
   permission: projects.master.manage
   scopes: [project, all]
   resourceCheck: With project scope, only projects the caller manages; clients need all scope to create or change.
+_settingsWrite: &settingsWrite
+  permission: projects.master.manage
+  scopes: [all]
+  resourceCheck: The caller's organization's project settings; a branch-limited grant is refused.
 _assignView: &assignView
+
   permission: projects.assignments.view
   scopes: [team, project, all]
   resourceCheck: Assignments of direct reports (team), of projects the caller manages (project), or all.
@@ -627,3 +632,153 @@ project-hours:
                   approvedHours: "120.00"
                   pendingHours: "8.00"
       "422": *r422
+
+pm-dashboard:
+  get:
+    operationId: getPmDashboard
+    tags: [Projects]
+    summary: Project manager dashboard
+    description: >-
+      A week on the projects the caller covers (IMP-131, PRJ-005): the people assigned that week
+      with their timesheet status, the hours of a submitted or approved week, their available
+      hours (the working week less approved leave) and utilisation; flags for a missing
+      timesheet after the week ended, utilisation outside the bands, a project at its warn
+      level and an approval waiting too long; a six-week approval trend; hours against budget;
+      and the caller's own timesheet approvals. The week defaults to the last complete one; it
+      may be the current week or up to 52 weeks before it (422 /week). Hours, statuses and dates
+      only.
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: week
+        in: query
+        schema:
+          type: string
+          pattern: '^\d{4}-W\d{2}$'
+        description: An ISO week, as 2026-W48.
+    responses:
+      <<: *guarded
+      "200":
+        description: The dashboard.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/PmDashboard"
+            example:
+              week: { isoWeek: 2026-W48, start: "2026-11-23", end: "2026-11-29", ended: true }
+              settings: &projectSettings
+                weeklyHours: 40
+                leaveDayHours: 8
+                underUtilisationPercent: 60
+                overUtilisationPercent: 110
+                approvalWaitDays: 2
+                isDefault: true
+                source: Provisional default (IMP-131, owner directive 2026-12-13)
+                version: '"0"'
+              kpis:
+                teamSize: 1
+                projectCount: 1
+                submittedCount: 1
+                notSubmittedCount: 0
+                teamUtilisationPercent: 104
+                loggedHours: "41.50"
+                availableHours: "40.00"
+                pendingApprovals: 1
+                projectsAtWarn: 1
+              people:
+                - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+                  timesheetStatus: submitted
+                  loggedHours: "41.50"
+                  availableHours: "40.00"
+                  leaveDays: 0
+                  utilisationPercent: 104
+              flags:
+                - { kind: budget, name: P, employeeId: null, projectId: 00000000-0000-7000-8000-0000000000a8, requestId: null, percent: 88, days: null }
+              trend:
+                - { weekStart: "2026-11-23", submittedHours: "41.50", approvedHours: "0.00", pendingHours: "41.50" }
+              projects:
+                - id: 00000000-0000-7000-8000-0000000000a8
+                  code: P1
+                  name: P
+                  client: { id: 00000000-0000-7000-8000-0000000000a7, code: CL1, name: Client one }
+                  status: active
+                  approvedHours: "1410.00"
+                  estimatedHours: "1600.00"
+                  warnAtPercent: 80
+                  usedPercent: 88
+                  atWarn: true
+                  endDate: null
+                  monthApprovedHours: "286.00"
+              month: { start: "2026-11-01", approvedHours: "286.00", billableHours: "286.00" }
+              queue:
+                - { requestId: 00000000-0000-7000-8000-0000000000b1, requestedBy: Asha A, weekStart: "2026-11-23", hours: "41.50", submittedAt: "2026-11-30T09:00:00Z", waitingDays: 2 }
+      "422": *r422
+
+project-settings:
+  get:
+    operationId: getProjectSettings
+    tags: [Projects]
+    summary: Project settings
+    description: >-
+      The working week, the leave day, the utilisation bands and the approval wait used by the
+      project manager dashboard (IMP-131); the provisional defaults with their source while the
+      company has saved none (version "0").
+    x-acube-authorization: *masterView
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/ProjectSettings"
+            example: *projectSettings
+  put:
+    operationId: updateProjectSettings
+    tags: [Projects]
+    summary: Save project settings
+    description: >-
+      A working week of 1 to 100 hours and a leave day of 0.5 to 24 hours, both in half hours (422
+      /weeklyHours, /leaveDayHours); bands under 1 to 99% and over 101 to 300% (422
+      /underUtilisationPercent, /overUtilisationPercent); an approval wait of 1 to 30 days (422
+      /approvalWaitDays). If-Match is the settings' version ("0" for the defaults). For
+      all-branch holders of projects.master.manage.
+    security: *unsafe
+    x-acube-authorization: *settingsWrite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: project.settings_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/projects.yaml#/ProjectSettingsInput"
+          example:
+            weeklyHours: 40
+            leaveDayHours: 8
+            underUtilisationPercent: 60
+            overUtilisationPercent: 110
+            approvalWaitDays: 2
+    responses:
+      <<: *guarded
+      "200":
+        description: Saved.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/projects.yaml#/ProjectSettings"
+            example: { <<: *projectSettings, isDefault: false, source: Company setting, version: '"1"' }
+      "412": *r412
+      "422": *r422
+      "428": *r428

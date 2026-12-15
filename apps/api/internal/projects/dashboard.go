@@ -1,0 +1,459 @@
+package projects
+
+// The project manager dashboard (IMP-131; PRJ-005, X-22) and the project settings it uses.
+// A week on the projects the caller covers (projects.master.view or .manage: all scope, or the
+// projects they manage): the people assigned that week, their utilisation against the working
+// week less approved leave, flags, a six-week approval trend, hours against budget and the
+// caller's own timesheet approvals. The people and hours come from definer functions
+// (migration 00064) that apply the project scope; nothing names an entry or a leave reason.
+
+import (
+	"context"
+	"errors"
+	"math"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/db"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/platform/httpx"
+)
+
+// settingsSource names where the defaults come from: provisional, until the owner decides. The
+// values are held once, in app.project_policy (40 h a week, 8 h a leave day, under 60%, over
+// 110%, an approval waiting over 2 days).
+const settingsSource = "Provisional default (IMP-131, owner directive 2026-12-13)"
+
+const (
+	trendWeeks    = 6
+	weeksBack     = 52
+	queueLimit    = 20
+	timesheetType = "timesheet.week"
+)
+
+// policy is the company's settings or the provisional defaults (version 0).
+type policy struct {
+	weekly, leaveDay  float64
+	under, over, wait int
+	version           int
+}
+
+func loadPolicy(ctx context.Context, tx db.Tx, tenant string) (policy, error) {
+	var p policy
+	err := tx.QueryRow(ctx, `SELECT weekly_hours::float8, leave_day_hours::float8, under_percent, over_percent, approval_wait_days, version
+		FROM app.project_policy($1)`, tenant).Scan(&p.weekly, &p.leaveDay, &p.under, &p.over, &p.wait, &p.version)
+	return p, err
+}
+
+func (p policy) settings() api.ProjectSettings {
+	out := api.ProjectSettings{WeeklyHours: p.weekly, LeaveDayHours: p.leaveDay, UnderUtilisationPercent: p.under, OverUtilisationPercent: p.over,
+		ApprovalWaitDays: p.wait, IsDefault: p.version == 0, Source: "Company setting", Version: versionTag(p.version)}
+	if out.IsDefault {
+		out.Source = settingsSource
+	}
+	return out
+}
+
+func versionTag(v int) string { return `"` + strconv.Itoa(v) + `"` }
+
+// parseSettingsVersion reads an If-Match written by versionTag ("0" for the defaults); a
+// malformed one is stale (412).
+func parseSettingsVersion(ifMatch string) (int, error) {
+	n, err := strconv.Atoi(strings.Trim(strings.TrimPrefix(strings.TrimSpace(ifMatch), "W/"), `"`))
+	if err != nil || n < 0 {
+		return 0, module.Refuse(httpx.StaleVersion())
+	}
+	return n, nil
+}
+
+// GetProjectSettings answers holders of projects.master.view.
+func (h *Handlers) GetProjectSettings(ctx context.Context, _ api.GetProjectSettingsRequestObject) (api.GetProjectSettingsResponseObject, error) {
+	var out api.ProjectSettings
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, masterView); err != nil {
+			return err
+		}
+		p, err := loadPolicy(ctx, tx, b.TenantID)
+		out = p.settings()
+		return err
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetProjectSettings200JSONResponse{Body: out, Headers: api.GetProjectSettings200ResponseHeaders{ETag: module.Ptr(out.Version)}}, nil
+}
+
+// halfHours: a value in half hours from lo to hi.
+func halfHours(v, lo, hi float64) bool { return v >= lo && v <= hi && v*2 == math.Trunc(v*2) }
+
+// checkProjectSettings answers 422 on the first field in error.
+func checkProjectSettings(in api.ProjectSettingsInput) error {
+	switch {
+	case !halfHours(in.WeeklyHours, 1, 100):
+		return module.Invalid("/weeklyHours", "range", "Enter 1 to 100 hours, in half hours.")
+	case !halfHours(in.LeaveDayHours, 0.5, 24):
+		return module.Invalid("/leaveDayHours", "range", "Enter 0.5 to 24 hours, in half hours.")
+	case in.UnderUtilisationPercent < 1 || in.UnderUtilisationPercent > 99:
+		return module.Invalid("/underUtilisationPercent", "range", "Choose from 1 to 99.")
+	case in.OverUtilisationPercent < 101 || in.OverUtilisationPercent > 300:
+		return module.Invalid("/overUtilisationPercent", "range", "Choose from 101 to 300.")
+	case in.ApprovalWaitDays < 1 || in.ApprovalWaitDays > 30:
+		return module.Invalid("/approvalWaitDays", "range", "Choose from 1 to 30.")
+	}
+	return nil
+}
+
+// UpdateProjectSettings is for all-branch holders of projects.master.manage.
+func (h *Handlers) UpdateProjectSettings(ctx context.Context, req api.UpdateProjectSettingsRequestObject) (api.UpdateProjectSettingsResponseObject, error) {
+	if req.Body == nil {
+		return nil, errors.New("projects: no body")
+	}
+	in := *req.Body
+	var out api.ProjectSettings
+	err := h.Write(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := needAll(ctx, tx, masterManage); err != nil {
+			return err
+		}
+		want, err := parseSettingsVersion(req.Params.IfMatch)
+		if err != nil {
+			return err
+		}
+		var version int
+		err = tx.QueryRow(ctx, `SELECT version FROM project_settings FOR NO KEY UPDATE`).Scan(&version)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if version != want {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		if err := checkProjectSettings(in); err != nil {
+			return err
+		}
+		// The write itself checks the version (Codex IMP-131, High): from the defaults it inserts
+		// only if no row exists, so a racing first save waits on the key and then writes nothing;
+		// otherwise it updates only the version read. Nothing written is stale (412).
+		q := `UPDATE project_settings SET weekly_hours = $2, leave_day_hours = $3, under_percent = $4, over_percent = $5, approval_wait_days = $6
+			WHERE tenant_id = $1 AND version = $7`
+		if want == 0 {
+			q = `INSERT INTO project_settings (tenant_id, weekly_hours, leave_day_hours, under_percent, over_percent, approval_wait_days)
+				SELECT $1, $2, $3, $4, $5, $6 WHERE $7::int = 0
+				ON CONFLICT (tenant_id) DO NOTHING`
+		}
+		tag, err := tx.Exec(ctx, q, b.TenantID, in.WeeklyHours, in.LeaveDayHours, in.UnderUtilisationPercent, in.OverUtilisationPercent, in.ApprovalWaitDays, want)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return module.Refuse(httpx.StaleVersion())
+		}
+		p, err := loadPolicy(ctx, tx, b.TenantID)
+		if err != nil {
+			return err
+		}
+		out = p.settings()
+		return audit(ctx, tx, b, "project.settings_updated", "project_settings", "")
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.UpdateProjectSettings200JSONResponse{Body: out, Headers: api.UpdateProjectSettings200ResponseHeaders{ETag: module.Ptr(out.Version)}}, nil
+}
+
+var isoWeekRE = regexp.MustCompile(`^(\d{4})-W(\d{2})$`)
+
+// mondayOfISOWeek is the Monday of an ISO week such as 2026-W48, or false when there is none.
+func mondayOfISOWeek(s string) (time.Time, bool) {
+	m := isoWeekRE.FindStringSubmatch(s)
+	if m == nil {
+		return time.Time{}, false
+	}
+	y, _ := strconv.Atoi(m[1])
+	n, _ := strconv.Atoi(m[2])
+	jan4 := time.Date(y, time.January, 4, 0, 0, 0, 0, time.UTC)
+	monday := jan4.AddDate(0, 0, -int((jan4.Weekday()+6)%7)+7*(n-1))
+	if yy, nn := monday.ISOWeek(); yy != y || nn != n {
+		return time.Time{}, false
+	}
+	return monday, true
+}
+
+func isoWeekOf(d time.Time) string {
+	y, w := d.ISOWeek()
+	return strconv.Itoa(y) + "-W" + pad(w)
+}
+
+func pad(n int) string {
+	if n < 10 {
+		return "0" + strconv.Itoa(n)
+	}
+	return strconv.Itoa(n)
+}
+
+func hours(v float64) api.Hours { return strconv.FormatFloat(math.Round(v*100)/100, 'f', 2, 64) }
+
+func percentOf(part, whole float64) int { return int(math.Round(part * 100 / whole)) }
+
+func date(t time.Time) openapi_types.Date { return openapi_types.Date{Time: t} }
+
+// GetPmDashboard answers holders of projects.master.view, for the projects they cover.
+func (h *Handlers) GetPmDashboard(ctx context.Context, req api.GetPmDashboardRequestObject) (api.GetPmDashboardResponseObject, error) {
+	out := api.PmDashboard{People: []api.PmPerson{}, Flags: []api.PmFlag{}, Projects: []api.PmProject{}, Queue: []api.PmApproval{}}
+	err := h.Read(ctx, func(ctx context.Context, tx db.Tx, b db.Binding) error {
+		if err := module.Need(ctx, tx, masterView); err != nil {
+			return err
+		}
+		var today time.Time
+		if err := tx.QueryRow(ctx, `SELECT (now() AT TIME ZONE t.timezone)::date FROM tenants t WHERE t.id = $1`, b.TenantID).Scan(&today); err != nil {
+			return err
+		}
+		thisWeek := today.AddDate(0, 0, -int((today.Weekday()+6)%7))
+		w := thisWeek.AddDate(0, 0, -7)
+		if req.Params.Week != nil {
+			var ok bool
+			if w, ok = mondayOfISOWeek(*req.Params.Week); !ok || w.After(thisWeek) || w.Before(thisWeek.AddDate(0, 0, -7*weeksBack)) {
+				return module.Invalid("/week", "out_of_range", "Choose this week or one of the 52 weeks before it, as 2026-W48.")
+			}
+		}
+		sunday := w.AddDate(0, 0, 6)
+		out.Week.IsoWeek, out.Week.Start, out.Week.End, out.Week.Ended = isoWeekOf(w), date(w), date(sunday), sunday.Before(today)
+		p, err := loadPolicy(ctx, tx, b.TenantID)
+		if err != nil {
+			return err
+		}
+		out.Settings = p.settings()
+		if err := teamWeek(ctx, tx, &out, p, w); err != nil {
+			return err
+		}
+		if err := projectsWeek(ctx, tx, &out, w); err != nil {
+			return err
+		}
+		if err := trend(ctx, tx, &out, w); err != nil {
+			return err
+		}
+		if err := approvalQueue(ctx, tx, &out, b, today); err != nil {
+			return err
+		}
+		flags(&out, p)
+		return nil
+	})
+	if pr, ok, err := answer(ctx, err); ok || err != nil {
+		return pr, err
+	}
+	return api.GetPmDashboard200JSONResponse{Body: out}, nil
+}
+
+// teamWeek fills the people and the team KPIs from app.pm_team_week. Available hours are the
+// working week less approved leave days at the leave day's hours, never below zero; utilisation
+// is shown only for a submitted or approved week with hours available.
+func teamWeek(ctx context.Context, tx db.Tx, out *api.PmDashboard, p policy, w time.Time) error {
+	rows, err := tx.Query(ctx, `SELECT employee_id, employee_code, display_name, week_status, logged_hours::float8, leave_days::float8
+		FROM app.pm_team_week($1) ORDER BY display_name, employee_code`, w)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var logged, available float64
+	for rows.Next() {
+		var r api.PmPerson
+		var status string
+		var hrs *float64
+		if err := rows.Scan(&r.Employee.Id, &r.Employee.EmployeeCode, &r.Employee.DisplayName, &status, &hrs, &r.LeaveDays); err != nil {
+			return err
+		}
+		r.TimesheetStatus = api.TimesheetWeekStatus(status)
+		avail := math.Max(0, p.weekly-r.LeaveDays*p.leaveDay)
+		r.AvailableHours = hours(avail)
+		if hrs != nil {
+			r.LoggedHours = module.Ptr(hours(*hrs))
+			out.Kpis.SubmittedCount++
+			logged += *hrs
+			available += avail
+			if avail > 0 {
+				r.UtilisationPercent = module.Ptr(percentOf(*hrs, avail))
+			}
+		} else {
+			out.Kpis.NotSubmittedCount++
+		}
+		out.People = append(out.People, r)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	out.Kpis.TeamSize = len(out.People)
+	out.Kpis.LoggedHours, out.Kpis.AvailableHours = hours(logged), hours(available)
+	if available > 0 {
+		out.Kpis.TeamUtilisationPercent = module.Ptr(percentOf(logged, available))
+	}
+	return nil
+}
+
+// projectsWeek fills the covered projects that are not closed, with their hours against budget
+// to date and in the month the week starts in.
+func projectsWeek(ctx context.Context, tx db.Tx, out *api.PmDashboard, w time.Time) error {
+	monthStart := time.Date(w.Year(), w.Month(), 1, 0, 0, 0, 0, time.UTC)
+	monthEnd := monthStart.AddDate(0, 1, -1)
+	out.Month.Start = date(monthStart)
+	var approved, billable float64
+	if err := tx.QueryRow(ctx, `SELECT coalesce(sum(approved_hours), 0)::float8, coalesce(sum(billable_hours), 0)::float8 FROM app.project_hours_between($1, $2)`,
+		monthStart, monthEnd).Scan(&approved, &billable); err != nil {
+		return err
+	}
+	out.Month.ApprovedHours, out.Month.BillableHours = hours(approved), hours(billable)
+	rows, err := tx.Query(ctx, `SELECT p.id, p.code, p.name, c.id, c.code, c.name, p.status, coalesce(t.approved_hours, 0)::float8, p.estimated_hours::float8,
+		p.warn_at_percent, p.end_date, coalesce(m.approved_hours, 0)::float8
+		FROM projects p JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id
+		LEFT JOIN app.project_hour_totals() t ON t.project_id = p.id
+		LEFT JOIN app.project_hours_between($1, $2) m ON m.project_id = p.id
+		WHERE p.status <> 'closed'
+		  AND (app.bound_user_covers_project('`+masterView+`', p.manager_employee_id) OR app.bound_user_covers_project('`+masterManage+`', p.manager_employee_id))
+		ORDER BY p.name, p.code`, monthStart, monthEnd)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.PmProject
+		var status string
+		var approvedHours, month float64
+		var estimate *float64
+		var end *time.Time
+		if err := rows.Scan(&r.Id, &r.Code, &r.Name, &r.Client.Id, &r.Client.Code, &r.Client.Name, &status, &approvedHours, &estimate, &r.WarnAtPercent, &end, &month); err != nil {
+			return err
+		}
+		r.Status, r.ApprovedHours, r.MonthApprovedHours, r.EndDate = api.ProjectStatus(status), hours(approvedHours), hours(month), apiDate(end)
+		if estimate != nil {
+			r.EstimatedHours = module.Ptr(hours(*estimate))
+			if *estimate > 0 {
+				used := percentOf(approvedHours, *estimate)
+				r.UsedPercent, r.AtWarn = &used, used >= int(r.WarnAtPercent)
+			}
+		}
+		if r.AtWarn {
+			out.Kpis.ProjectsAtWarn++
+		}
+		out.Projects = append(out.Projects, r)
+	}
+	out.Kpis.ProjectCount = len(out.Projects)
+	return rows.Err()
+}
+
+// trend fills the six weeks to w: submitted (pending plus approved), approved and pending hours
+// on the covered projects.
+func trend(ctx context.Context, tx db.Tx, out *api.PmDashboard, w time.Time) error {
+	from := w.AddDate(0, 0, -7*(trendWeeks-1))
+	byWeek := map[string][2]float64{}
+	rows, err := tx.Query(ctx, `SELECT period_start, sum(approved_hours)::float8, sum(pending_hours)::float8
+		FROM app.project_hour_series('week', $1, $2) GROUP BY period_start`, from, w.AddDate(0, 0, 6))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var start time.Time
+		var a, pnd float64
+		if err := rows.Scan(&start, &a, &pnd); err != nil {
+			return err
+		}
+		byWeek[start.Format(time.DateOnly)] = [2]float64{a, pnd}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i := 0; i < trendWeeks; i++ {
+		d := from.AddDate(0, 0, 7*i)
+		v := byWeek[d.Format(time.DateOnly)]
+		out.Trend = append(out.Trend, struct {
+			ApprovedHours  api.Hours          `json:"approvedHours"`
+			PendingHours   api.Hours          `json:"pendingHours"`
+			SubmittedHours api.Hours          `json:"submittedHours"`
+			WeekStart      openapi_types.Date `json:"weekStart"`
+		}{ApprovedHours: hours(v[0]), PendingHours: hours(v[1]), SubmittedHours: hours(v[0] + v[1]), WeekStart: date(d)})
+	}
+	return nil
+}
+
+// approvalQueue fills the caller's pending timesheet steps, oldest first, read under the
+// caller's own row security (as the approvals inbox): the week and its hours when the caller may
+// read the week, else null.
+func approvalQueue(ctx context.Context, tx db.Tx, out *api.PmDashboard, b db.Binding, today time.Time) error {
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM approval_requests r
+		WHERE r.status = 'pending' AND r.request_type = $2 AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
+		      AND s.approver_user_id = $1 AND s.status = 'pending')`, b.UserID, timesheetType).Scan(&out.Kpis.PendingApprovals); err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `SELECT r.id, u.display_name, w.week_start,
+		  (SELECT sum(e.actual_hours) FROM timesheet_entries e WHERE e.tenant_id = w.tenant_id AND e.week_id = w.id)::float8, r.submitted_at,
+		  floor(extract(epoch FROM now() - r.submitted_at) / 86400)::int
+		FROM approval_requests r
+		JOIN users u ON u.tenant_id = r.tenant_id AND u.id = r.requested_by_user_id
+		LEFT JOIN timesheet_weeks w ON w.tenant_id = r.tenant_id AND w.id = r.subject_id
+		WHERE r.status = 'pending' AND r.request_type = $2 AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = r.id
+		      AND s.approver_user_id = $1 AND s.status = 'pending')
+		ORDER BY r.submitted_at, r.id LIMIT $3`, b.UserID, timesheetType, queueLimit)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r api.PmApproval
+		var week *time.Time
+		var hrs *float64
+		if err := rows.Scan(&r.RequestId, &r.RequestedBy, &week, &hrs, &r.SubmittedAt, &r.WaitingDays); err != nil {
+			return err
+		}
+		r.WeekStart = apiDate(week)
+		if hrs != nil {
+			r.Hours = module.Ptr(hours(*hrs))
+		}
+		out.Queue = append(out.Queue, r)
+	}
+	return rows.Err()
+}
+
+var flagOrder = map[api.PmFlagKind]int{"missing_timesheet": 0, "over_utilised": 1, "under_utilised": 2, "budget": 3, "approval_waiting": 4}
+
+// flags derives the "needs your attention" list from the week: a timesheet not submitted once
+// the week is over (for someone with hours available), utilisation outside the bands, a project
+// at its warn level, and an approval waiting longer than the settings allow. Sorted by kind,
+// then by name.
+func flags(out *api.PmDashboard, p policy) {
+	for _, r := range out.People {
+		id := r.Employee.Id
+		switch {
+		case r.LoggedHours == nil:
+			if out.Week.Ended && r.AvailableHours != hours(0) {
+				out.Flags = append(out.Flags, api.PmFlag{Kind: "missing_timesheet", Name: r.Employee.DisplayName, EmployeeId: &id})
+			}
+		case r.UtilisationPercent != nil && *r.UtilisationPercent > p.over:
+			out.Flags = append(out.Flags, api.PmFlag{Kind: "over_utilised", Name: r.Employee.DisplayName, EmployeeId: &id, Percent: r.UtilisationPercent})
+		case r.UtilisationPercent != nil && *r.UtilisationPercent < p.under:
+			out.Flags = append(out.Flags, api.PmFlag{Kind: "under_utilised", Name: r.Employee.DisplayName, EmployeeId: &id, Percent: r.UtilisationPercent})
+		}
+	}
+	for _, pr := range out.Projects {
+		if pr.AtWarn {
+			id := pr.Id
+			out.Flags = append(out.Flags, api.PmFlag{Kind: "budget", Name: pr.Name, ProjectId: &id, Percent: pr.UsedPercent})
+		}
+	}
+	for _, q := range out.Queue {
+		if q.WaitingDays > p.wait {
+			id, days := q.RequestId, q.WaitingDays
+			out.Flags = append(out.Flags, api.PmFlag{Kind: "approval_waiting", Name: q.RequestedBy, RequestId: &id, Days: &days})
+		}
+	}
+	sort.SliceStable(out.Flags, func(i, j int) bool {
+		a, b := out.Flags[i], out.Flags[j]
+		if flagOrder[a.Kind] != flagOrder[b.Kind] {
+			return flagOrder[a.Kind] < flagOrder[b.Kind]
+		}
+		return a.Name < b.Name
+	})
+}
