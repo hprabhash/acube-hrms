@@ -110,6 +110,26 @@ describe("AnnouncementFeed", () => {
     expect(screen.getAllByRole("button", { expanded: true })).toHaveLength(1);
   });
 
+  it("opens the linked post when the link's hash arrives after the first render (client navigation)", async () => {
+    const { api, calls } = fake();
+    show(api);
+    // Next's client navigation updates the URL after the new page first renders.
+    window.location.hash = "#announcement-f3";
+    const post = await screen.findByRole("article", { name: "Coimbatore office: power maintenance" });
+    await waitFor(() => expect(within(post).getByRole("button", { name: "Coimbatore office: power maintenance" }).getAttribute("aria-expanded")).toBe("true"));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/announcements/f3/read"]));
+  });
+
+  it("opens a post when a link changes the hash on the open page", async () => {
+    const { api, calls } = fake();
+    show(api);
+    const first = await screen.findByRole("article", { name: "2027 holiday calendar is out" });
+    window.location.hash = "#announcement-f1";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await waitFor(() => expect(within(first).getByRole("button", { name: "2027 holiday calendar is out" }).getAttribute("aria-expanded")).toBe("true"));
+    await waitFor(() => expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual(["/announcements/f1/read"]));
+  });
+
   it("loads, fails with a retry, and says when there is nothing", async () => {
     let fail = true;
     show(fake((c) => (c.url === "/announcements" && fail ? [500, { status: 500 }] : undefined)).api);

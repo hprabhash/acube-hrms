@@ -30,7 +30,14 @@ export function AnnouncementFeed({ api, timeZone, now }: { api: ApiClient; timeZ
   const [readNow, setReadNow] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
   const pending = useRef(new Set<string>());
-  const target = useRef(linked());
+  // The post a link asks for. Read again once the feed is in, because a client navigation
+  // updates the URL after the page first renders, and whenever a link changes the hash.
+  const [target, setTarget] = useState<string | null>(linked);
+  useEffect(() => {
+    const follow = () => setTarget(linked());
+    window.addEventListener("hashchange", follow);
+    return () => window.removeEventListener("hashchange", follow);
+  }, []);
 
   async function record(p: FeedPost) {
     if (p.read || pending.current.has(p.id)) return;
@@ -49,15 +56,17 @@ export function AnnouncementFeed({ api, timeZone, now }: { api: ApiClient; timeZ
 
   // A linked post: scroll to it and record the read once the feed is in.
   useEffect(() => {
-    if (state.kind !== "ok" || !target.current) return;
-    const id = target.current;
-    target.current = null;
+    if (state.kind !== "ok") return;
+    const id = target ?? linked();
+    if (!id) return;
+    setTarget(null);
     const p = state.data.data.find((x) => x.id === id);
     if (!p) return;
+    setOpen((s) => (s.has(id) ? s : new Set(s).add(id)));
     document.getElementById(`announcement-${id}`)?.scrollIntoView?.({ block: "start" });
     void record(p);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the feed arrives
-  }, [state]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the feed arrives or a link names a post
+  }, [state, target]);
 
   function toggle(p: FeedPost) {
     const opening = !open.has(p.id);
