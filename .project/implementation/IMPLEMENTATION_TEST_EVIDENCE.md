@@ -1461,3 +1461,9 @@ Built by a subagent, RED first: `ACUBE_MIGRATE_TO=54 db/scripts/test.sh` failed 
 | DB | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED |
 | Go template | `go-test-template.sh` | ready (version 55) |
 | Go | `go test -tags integration -p 1 ./internal/exits/ ./internal/authn/ ./internal/approvals/` | exits ok; authn ok; approvals has no tests |
+
+## IMP-119: uploads and employee documents API (2026-12-15)
+
+Built RED first by a subagent: `81_uploads.sql` failed with 42883 before 00057 existed; `TestAnUploadIsCheckedScannedAndDownloaded` got 200 for an unattached file before the fix and 404 after. After the cherry-pick and again after the fix, the subagent ran one at a time: DB (`test.sh`, migrated to 57), template (version 57), dictionary generate and `--check`, Python unittest, permission and audit checks, `bundle.sh`, `go generate`, `check.sh`, gofmt, vet, `go test -tags integration -p 1 ./...` (54 packages ok) and web `tsc`. One background `test.sh` was killed for low memory; its superseding run passed.
+
+Real-API journeys after the merge (my run, `-c playwright.real-api.config.ts --workers=1`): announcements and help desk, 4 passed (desktop-light, mobile-dark); onboarding passed earlier, 2 of 2. The announcements journey first failed on a real bug (a linked post did not open after client navigation), fixed RED first in `2ae7ea5`.

@@ -3813,3 +3813,15 @@ A subagent built this unit under the spec; I reviewed it and reran the checks. T
   - pay in the settlement only what the monthly run did not (the run may prorate `on_notice` people to `exit_date`);
   - use the stored shortfall, waiver and consent;
   - un-reserve the `settlements` path segment.
+
+## IMP-119 as built: uploads and employee documents API (2026-12-15)
+
+Built by a subagent in a worktree and cherry-picked (`56dee6e`); the Codex High finding was fixed RED first in `7d826d7`. Catalogue fingerprint: `341 c219c102aad6b5f03f39a0c204f653cf`.
+
+- **Migration 00056** adds the document status columns, the consistency checks, `employees.documents.view` and `.manage`, and the RLS that lets an employee read and upload their own documents (`pending_review`) and HR upload (`verified`), verify or reject with a note. Nobody verifies their own document. Aadhaar is not a document type (BR-DATA-002 open).
+- **Policy** (`apps/api/internal/files/policy.go`, A20): 10 MiB; PDF, PNG, JPEG; signature sniffed; upload URL 15 minutes, download URL 5 minutes; purpose `employee_document` only, later units add theirs.
+- **Scanning** runs synchronously on complete. `scanfake` flags EICAR in development and tests. Production refuses to start without a real scanner or S3 (KL-28, D8 provider choice open).
+- **Local storage** is served at `/api/storage/local` for development and the browser tests only.
+- **Downloads (Codex High, fixed by 00057).** `app.bound_user_downloads_file` allows a link only for a ready file attached to a record the caller may read. An unattached file answers 404, to its uploader too; the `files_select` policy is unchanged so the uploader can still complete and attach it.
+- **Not done:** the Idempotency-Key is not stored (Codex Low, KL-70, IMP-123); no Codex re-review of the 00057 fix was run.
+- **Demo data:** `seed_documents.go`, fictional documents in each state; no real IDs.

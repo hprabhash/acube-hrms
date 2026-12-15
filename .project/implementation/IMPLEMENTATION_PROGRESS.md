@@ -277,3 +277,4 @@
 - IMP-128: KL-110 closed (counts follow item visibility), sheet focus helper, seed origin fix. Next: IMP-118 commit (help desk screens), then IMP-124 exits.
 - IMP-118: help desk screens. Held: three real-API journeys (announcements, onboarding, help desk), to run after IMP-124.
 - IMP-124: exits API and database (migration 00055) with cancel, private fields and AUTH-013. Next: IMP-119 integration (uploads, from its worktree commit b3cf8ca), real-API journeys, IMP-125 settlement run, IMP-126 screens.
+- IMP-119: uploads and employee documents API (migrations 00056, 00057; download only when attached, Codex High). Real-API journeys for announcements, onboarding and help desk committed; deep-link fix. Next: IMP-125 settlement run, IMP-126 exit screens, IMP-120 upload screens.
