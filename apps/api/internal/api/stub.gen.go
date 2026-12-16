@@ -556,6 +556,14 @@ func (Unserved) CloseLeaveYear(context.Context, CloseLeaveYearRequestObject) (Cl
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetLoanSettings(context.Context, GetLoanSettingsRequestObject) (GetLoanSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateLoanSettings(context.Context, UpdateLoanSettingsRequestObject) (UpdateLoanSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListMasterLists(context.Context, ListMasterListsRequestObject) (ListMasterListsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

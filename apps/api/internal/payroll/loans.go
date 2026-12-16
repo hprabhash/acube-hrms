@@ -1,8 +1,9 @@
 package payroll
 
-// Loans and advances (IMP-108, LOAN-001, LOAN-002; BR-LOAN-001 open): an employee requests a
-// salary advance or a personal loan within the rule in force (package loanplan, provisional
-// defaults with their source); payroll (salary managers) approves or rejects it, never their
+// Loans and advances (IMP-108, LOAN-001, LOAN-002; BR-LOAN-001): an employee requests a salary
+// advance or a personal loan within the company's loan settings in force (IMP-164, loansettings.go:
+// owner decision 2026-12-16 item 12, advances only by default, personal loans off and switchable;
+// arithmetic in package loanplan); payroll (salary managers) approves or rejects it, never their
 // own, and may mark an active loan to be settled in the next regular run. Regular runs recover
 // it after tax, never below zero net pay (payrun). Recovered and outstanding amounts count
 // recoveries in approved or paid runs. The cheap-loan perquisite is not computed (KL-105).
@@ -114,18 +115,20 @@ func (x *loanRow) open() bool {
 	return x.stored == "pending" || (x.stored == "approved" && x.recovered < x.plan.Total)
 }
 
-// loanContext is the rule in force and the company's today.
+// loanContext is the rule a new request follows (the company's loan settings, IMP-164) and the
+// company's today.
 func loanContext(ctx context.Context, tx db.Tx) (loanplan.Rule, time.Time, error) {
 	today, err := leave.BusinessDate(ctx, tx)
 	if err != nil {
 		return loanplan.Rule{}, today, err
 	}
-	r, err := loanplan.RuleOn(today)
+	r, err := loanRule(ctx, tx, today)
 	return r, today, err
 }
 
 func apiRule(r loanplan.Rule) api.LoanRule {
 	return api.LoanRule{
+		Version: r.SettingsVersion, AdvanceNetPercent: r.AdvanceNetPercent,
 		EffectiveFrom: openapi_types.Date{Time: r.EffectiveFrom}, Source: r.Source.Ref,
 		AdvanceMonths: api.MonthRange{Min: r.AdvanceMinMonths, Max: r.AdvanceMaxMonths},
 		LoanMonths:    api.MonthRange{Min: r.LoanMinMonths, Max: r.LoanMaxMonths},
@@ -192,19 +195,25 @@ func (w borrower) openOf(k loanplan.Kind) bool {
 
 func reasonOf(r api.LoanProductReason) *api.LoanProductReason { return &r }
 
+// products says which products the company offers (IMP-164) and whether the caller can ask for
+// each now.
 func (w borrower) products(r loanplan.Rule) (api.LoanProduct, api.LoanProduct) {
-	adv := api.LoanProduct{Limit: "0.00", Available: true}
+	adv := api.LoanProduct{Limit: "0.00", Available: true, Offered: r.Offered(loanplan.Advance)}
 	switch {
+	case !adv.Offered:
+		adv.Available, adv.Reason = false, reasonOf(api.LoanProductReasonOff)
 	case w.net == nil:
 		adv.Available, adv.Reason = false, reasonOf(api.LoanProductReasonNoPay)
 	case w.openOf(loanplan.Advance):
 		adv.Available, adv.Reason = false, reasonOf(api.LoanProductReasonOpen)
 	}
 	if w.net != nil {
-		adv.Limit = w.net.String()
+		adv.Limit = r.AdvanceLimit(*w.net).String()
 	}
-	loan := api.LoanProduct{Limit: r.LoanLimit.String(), Available: true}
+	loan := api.LoanProduct{Limit: r.LoanLimit.String(), Available: true, Offered: r.Offered(loanplan.Loan)}
 	switch {
+	case !loan.Offered:
+		loan.Available, loan.Reason = false, reasonOf(api.LoanProductReasonOff)
 	case w.service < r.LoanMinServiceYears*12:
 		loan.Available, loan.Reason = false, reasonOf(api.LoanProductReasonService)
 	case w.openOf(loanplan.Loan):
@@ -248,6 +257,8 @@ func planOf(rule loanplan.Rule, kind api.LoanKind, principal string, months int)
 	}
 	plan, err := rule.Plan(loanplan.Kind(kind), p, months)
 	switch {
+	case errors.Is(err, loanplan.ErrOff):
+		return plan, productOff(loanplan.Kind(kind))
 	case errors.Is(err, loanplan.ErrTenure):
 		lo, hi, _ := rule.Tenure(loanplan.Kind(kind))
 		return plan, module.Invalid("/months", "range", fmt.Sprintf("Choose %d to %d months.", lo, hi))
@@ -354,8 +365,12 @@ func (h *Handlers) RequestMyLoan(ctx context.Context, req api.RequestMyLoanReque
 			if w.net == nil {
 				return module.Conflict("not_eligible", "An advance needs a paid payslip first.")
 			}
-			if plan.Principal > *w.net {
-				return module.Invalid("/principal", "limit", "Advances are limited to one month's net pay ("+money(*w.net)+").")
+			if limit := rule.AdvanceLimit(*w.net); plan.Principal > limit {
+				share := "one month's net pay"
+				if rule.AdvanceNetPercent != 100 {
+					share = fmt.Sprintf("%d%% of a month's net pay", rule.AdvanceNetPercent)
+				}
+				return module.Invalid("/principal", "limit", "Advances are limited to "+share+" ("+money(limit)+").")
 			}
 		case loanplan.Loan:
 			if w.service < rule.LoanMinServiceYears*12 {
@@ -379,6 +394,10 @@ func (h *Handlers) RequestMyLoan(ctx context.Context, req api.RequestMyLoanReque
 		out = x.finish()
 		return audit(ctx, tx, b, "loan.requested", "loan", id.String())
 	})
+	// The database refuses a product switched off since the rule was read (ACB13, 00077).
+	if db.SQLState(err) == "ACB13" {
+		err = productOff(loanplan.Kind(in.Kind))
+	}
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
 		return pr, err
 	}

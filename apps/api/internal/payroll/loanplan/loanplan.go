@@ -22,9 +22,13 @@ const (
 	Loan    Kind = "loan"    // a personal loan
 )
 
-// Rule is one version of the loan policy.
+// Rule is one version of the loan policy: since IMP-164 a company's settings (FromSettings); the
+// coded rule below is IMP-108's, kept for its perquisite threshold and its arithmetic tests.
 type Rule struct {
 	statutory.Version
+	SettingsVersion                    int   // the loans settings version (0 for the coded rule)
+	Offer                              Offer // the products requests may ask for
+	AdvanceNetPercent                  int   // an advance is limited to this share of net pay
 	AdvanceMinMonths, AdvanceMaxMonths int
 	LoanMinMonths, LoanMaxMonths       int
 	LoanLimit                          Paise
@@ -43,7 +47,9 @@ var rules = []Rule{{
 			Tag: statutory.TagKnown,
 		},
 	},
-	AdvanceMinMonths: 2, AdvanceMaxMonths: 6,
+	Offer:             Offer{Advance: true, Loan: true},
+	AdvanceNetPercent: 100,
+	AdvanceMinMonths:  2, AdvanceMaxMonths: 6,
 	LoanMinMonths: 2, LoanMaxMonths: 24,
 	LoanLimit:           statutory.Rupees(300000),
 	LoanMinServiceYears: 1,
@@ -93,12 +99,16 @@ func (r Rule) Tenure(k Kind) (int, int, error) {
 	return 0, 0, ErrKind
 }
 
-// Plan works out the instalments of a request. The advance's limit (one month's net pay) is
-// the caller's to check; the loan's limit is checked here.
+// Plan works out the instalments of a request. A product the rule does not offer is ErrOff. The
+// advance's limit (a share of net pay, AdvanceLimit) is the caller's to check; the loan's limit is
+// checked here.
 func (r Rule) Plan(k Kind, principal Paise, months int) (Plan, error) {
 	lo, hi, err := r.Tenure(k)
 	if err != nil {
 		return Plan{}, err
+	}
+	if !r.Offered(k) {
+		return Plan{}, ErrOff
 	}
 	if principal <= 0 {
 		return Plan{}, ErrAmount

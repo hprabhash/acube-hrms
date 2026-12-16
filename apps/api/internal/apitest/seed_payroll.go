@@ -245,8 +245,9 @@ func seedDemoDeclarations(e *Env, asha, priya, lakshmi Session) {
 
 // seedDemoLoans makes fictional loans through the API once November is paid (IMP-109): Priya's
 // salary advance, which Asha approves, so it is recovered from the month of approval; Lakshmi's
-// advance, which Asha rejects with a reason; and Lakshmi's personal-loan request, waiting for
-// payroll. Amounts follow the provisional rule (BR-LOAN-001 open).
+// advance, which Asha rejects with a reason; and Lakshmi's second advance request, waiting for
+// payroll. Amounts follow the company's loan settings (IMP-164: advances only, personal loans off
+// by owner decision 2026-12-16 item 12; BR-LOAN-001 provisional).
 func seedDemoLoans(e *Env, asha, priya, lakshmi Session) {
 	e.T.Helper()
 	ask := func(who Session, body map[string]any) string {
@@ -260,7 +261,7 @@ func seedDemoLoans(e *Env, asha, priya, lakshmi Session) {
 	decide(ask(priya, map[string]any{"kind": "advance", "principal": "25000.00", "months": 3, "purpose": "Medical expense"}), "approve", nil)
 	decide(ask(lakshmi, map[string]any{"kind": "advance", "principal": "15000.00", "months": 2, "purpose": "Festival shopping"}), "reject",
 		map[string]any{"reason": "An advance is for urgent needs; the festival bonus run covers this."})
-	ask(lakshmi, map[string]any{"kind": "loan", "principal": "120000.00", "months": 24, "purpose": "Home repairs"})
+	ask(lakshmi, map[string]any{"kind": "advance", "principal": "15000.00", "months": 4, "purpose": "Home repairs"})
 }
 
 // demoClaim submits a fictional reimbursement claim through the API (IMP-111) and returns its id.

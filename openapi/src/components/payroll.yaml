@@ -1827,10 +1827,17 @@ Loan:
 LoanRule:
   type: object
   description: The loan policy in force, a provisional default with its source (BR-LOAN-001 open).
-  required: [effectiveFrom, source, advanceMonths, loanMonths, loanLimit, loanMinServiceYears, interestFreeUpTo, annualRateBp,
+  required: [version, effectiveFrom, source, advanceNetPercent, advanceMonths, loanMonths, loanLimit, loanMinServiceYears, interestFreeUpTo, annualRateBp,
     shareGuidelinePct, perquisiteThreshold]
   properties:
+    version:
+      type: integer
+      minimum: 0
+      description: The loans settings version a request made now follows (IMP-164).
     effectiveFrom: { type: string, format: date }
+    advanceNetPercent:
+      type: integer
+      description: An advance is limited to this percentage of the latest paid net pay (100 is one month's net pay; IMP-164).
     source: { type: string }
     advanceMonths: { $ref: "#/MonthRange" }
     loanMonths: { $ref: "#/MonthRange" }
@@ -1848,16 +1855,19 @@ MonthRange:
     max: { type: integer }
 LoanProduct:
   type: object
-  required: [limit, available, reason]
+  required: [limit, available, offered, reason]
   properties:
     limit:
       $ref: "#/Rupees"
     available:
       type: boolean
+    offered:
+      type: boolean
+      description: Whether the company offers the product (IMP-164 loan settings; personal loans are off by default).
     reason:
       type: [string, "null"]
-      enum: [no_pay, service, open, null]
-      description: Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+      enum: [no_pay, service, open, "off", null]
+      description: Why it cannot be requested now; off (the company does not offer it), no_pay (no paid payslip), service (under the service needed), open (one already open).
 MyLoans:
   type: object
   required: [rule, netPay, serviceMonths, advance, loan, loans]

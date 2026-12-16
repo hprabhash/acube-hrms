@@ -11823,8 +11823,10 @@ paths:
                 $ref: "#/components/schemas/MyLoans"
               example:
                 rule:
-                  effectiveFrom: "2026-04-01"
-                  source: "Provisional default (owner directive 2026-12-12, BR-LOAN-001 open): illustrative values of the design Loans.dc.html"
+                  version: 1
+                  effectiveFrom: "2026-12-16"
+                  source: Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)
+                  advanceNetPercent: 100
                   advanceMonths:
                     min: 2
                     max: 6
@@ -11842,11 +11844,13 @@ paths:
                 advance:
                   limit: "46800.00"
                   available: false
+                  offered: true
                   reason: open
                 loan:
                   limit: "300000.00"
                   available: false
-                  reason: service
+                  offered: false
+                  reason: "off"
                 loans:
                   - id: 00000000-0000-7000-8000-00000000c001
                     number: LN-2026-001
@@ -11881,7 +11885,7 @@ paths:
       tags:
         - Payroll
       summary: Request an advance or a loan
-      description: Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid payslip); a loan is at most the limit (422 /principal) and needs the service (409 not_eligible); one advance and one loan open at a time (409 loan_open).
+      description: Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid payslip); a loan is at most the limit (422 /principal) and needs the service (409 not_eligible); one advance and one loan open at a time (409 loan_open). A product the company does not offer (its loan settings, IMP-164; personal loans are off by default) is 409 product_off; the request records the settings version it was made under.
       security:
         - session: []
           csrfToken: []
@@ -11957,7 +11961,7 @@ paths:
       tags:
         - Payroll
       summary: Plan a loan
-      description: The monthly deduction, interest and months of an advance or loan (principal in rupees), as the rule in force works them out, and the share of the caller's net pay.
+      description: The monthly deduction, interest and months of an advance or loan (principal in rupees), as the company's loan settings in force work them out, and the share of the caller's net pay. A product the company does not offer is 409 product_off.
       x-acube-authorization:
         permission: self
         scopes:
@@ -18195,6 +18199,143 @@ paths:
           $ref: "#/components/responses/Conflict"
         "422":
           $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /loan-settings:
+    get:
+      operationId: getLoanSettings
+      tags:
+        - Payroll
+      summary: Loan and advance settings
+      description: "Which products employees may request and their values (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001 provisional defaults: salary advances only, personal loans off), with the source of the values in force. A change applies to requests made after it."
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only. payroll.salary.manage and payroll.salary.view also read; only payroll.settings.manage changes them.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanSettings"
+              example:
+                advancesEnabled: true
+                advanceNetPercent: 100
+                advanceMonths:
+                  min: 2
+                  max: 6
+                personalLoansEnabled: false
+                loanLimit: "300000.00"
+                loanMinServiceYears: 1
+                loanMonths:
+                  min: 2
+                  max: 24
+                interestFreeUpTo: "20000.00"
+                annualRateBp: 600
+                shareGuidelinePct: 40
+                source: Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)
+                version: '"2026-12-16T05:00:00.000000Z"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateLoanSettings
+      tags:
+        - Payroll
+      summary: Change the loan and advance settings
+      description: A new version of the loans area (IMP-152), for requests made from now on; loans already requested keep their terms, and a pending one can still be decided after its product is switched off. A locked area is 409 setting_locked. Tenures run 1 to 60 months, the shortest first; limits are whole rupees.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: payroll.settings.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only; a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: loan.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoanSettingsPut"
+            example:
+              advancesEnabled: true
+              advanceNetPercent: 100
+              advanceMonths:
+                min: 2
+                max: 6
+              personalLoansEnabled: true
+              loanLimit: "300000.00"
+              loanMinServiceYears: 1
+              loanMonths:
+                min: 2
+                max: 24
+              interestFreeUpTo: "20000.00"
+              annualRateBp: 600
+              shareGuidelinePct: 40
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoanSettings"
+              example:
+                advancesEnabled: true
+                advanceNetPercent: 100
+                advanceMonths:
+                  min: 2
+                  max: 6
+                personalLoansEnabled: false
+                loanLimit: "300000.00"
+                loanMinServiceYears: 1
+                loanMonths:
+                  min: 2
+                  max: 24
+                interestFreeUpTo: "20000.00"
+                annualRateBp: 600
+                shareGuidelinePct: 40
+                source: Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)
+                version: '"2026-12-16T05:00:00.000000Z"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -27944,6 +28085,7 @@ components:
         - leave_policy
         - approvals
         - timesheets
+        - loans
       description: A policy settings area; each is one existing settings store and the tables its lock covers.
     PolicySettingLock:
       type: object
@@ -33403,8 +33545,10 @@ components:
       type: object
       description: The loan policy in force, a provisional default with its source (BR-LOAN-001 open).
       required:
+        - version
         - effectiveFrom
         - source
+        - advanceNetPercent
         - advanceMonths
         - loanMonths
         - loanLimit
@@ -33414,9 +33558,16 @@ components:
         - shareGuidelinePct
         - perquisiteThreshold
       properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The loans settings version a request made now follows (IMP-164).
         effectiveFrom:
           type: string
           format: date
+        advanceNetPercent:
+          type: integer
+          description: An advance is limited to this percentage of the latest paid net pay (100 is one month's net pay; IMP-164).
         source:
           type: string
         advanceMonths:
@@ -33440,12 +33591,16 @@ components:
       required:
         - limit
         - available
+        - offered
         - reason
       properties:
         limit:
           $ref: "#/components/schemas/Rupees"
         available:
           type: boolean
+        offered:
+          type: boolean
+          description: Whether the company offers the product (IMP-164 loan settings; personal loans are off by default).
         reason:
           type:
             - string
@@ -33454,8 +33609,9 @@ components:
             - no_pay
             - service
             - open
+            - "off"
             - null
-          description: Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+          description: Why it cannot be requested now; off (the company does not offer it), no_pay (no paid payslip), service (under the service needed), open (one already open).
     LoanKind:
       type: string
       enum:
@@ -36535,6 +36691,121 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PayrollLoan"
+    LoanSettings:
+      type: object
+      description: "The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under."
+      required:
+        - advancesEnabled
+        - advanceNetPercent
+        - advanceMonths
+        - personalLoansEnabled
+        - loanLimit
+        - loanMinServiceYears
+        - loanMonths
+        - interestFreeUpTo
+        - annualRateBp
+        - shareGuidelinePct
+        - source
+        - version
+      properties:
+        advancesEnabled:
+          type: boolean
+          description: Whether employees may request a salary advance.
+        advanceNetPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: An advance is limited to this percentage of the net pay of the latest paid monthly payslip (100 is one month's net pay, the owner's answer and the most allowed). Advances are interest-free.
+        advanceMonths:
+          $ref: "#/components/schemas/MonthRange"
+        personalLoansEnabled:
+          type: boolean
+          description: Whether employees may request a personal loan (off by default).
+        loanLimit:
+          $ref: "#/components/schemas/Rupees"
+        loanMinServiceYears:
+          type: integer
+          minimum: 0
+          maximum: 40
+        loanMonths:
+          $ref: "#/components/schemas/MonthRange"
+        interestFreeUpTo:
+          $ref: "#/components/schemas/Rupees"
+        annualRateBp:
+          type: integer
+          minimum: 0
+          maximum: 3600
+          description: Yearly interest on the whole principal of a personal loan above interestFreeUpTo, in basis points (600 is 6%).
+        shareGuidelinePct:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: An instalment above this share of net pay is flagged on the page, never refused.
+        source:
+          type: string
+          description: The source of the values in force (the latest version's, else the owner's default).
+        version:
+          type: string
+          description: The ETag value for If-Match.
+    MonthRangePut:
+      type: object
+      additionalProperties: false
+      description: The fewest and most months a product is recovered over (1 to 60; min not above max).
+      required:
+        - min
+        - max
+      properties:
+        min:
+          type: integer
+          minimum: 1
+          maximum: 60
+        max:
+          type: integer
+          minimum: 1
+          maximum: 60
+    LoanSettingsPut:
+      type: object
+      additionalProperties: false
+      required:
+        - advancesEnabled
+        - advanceNetPercent
+        - advanceMonths
+        - personalLoansEnabled
+        - loanLimit
+        - loanMinServiceYears
+        - loanMonths
+        - interestFreeUpTo
+        - annualRateBp
+        - shareGuidelinePct
+      properties:
+        advancesEnabled:
+          type: boolean
+        advanceNetPercent:
+          type: integer
+          minimum: 1
+          maximum: 100
+        advanceMonths:
+          $ref: "#/components/schemas/MonthRangePut"
+        personalLoansEnabled:
+          type: boolean
+        loanLimit:
+          $ref: "#/components/schemas/Rupees"
+        loanMinServiceYears:
+          type: integer
+          minimum: 0
+          maximum: 40
+        loanMonths:
+          $ref: "#/components/schemas/MonthRangePut"
+        interestFreeUpTo:
+          $ref: "#/components/schemas/Rupees"
+        annualRateBp:
+          type: integer
+          minimum: 0
+          maximum: 3600
+        shareGuidelinePct:
+          type: integer
+          minimum: 1
+          maximum: 100
     PayrollEmployee:
       type: object
       required:

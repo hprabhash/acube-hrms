@@ -20,13 +20,14 @@ type loanBody struct {
 	DecisionReason                         *string
 }
 type loanProduct struct {
-	Limit     string
-	Available bool
-	Reason    *string
+	Limit              string
+	Available, Offered bool
+	Reason             *string
 }
 type myLoans struct {
 	Rule struct {
 		LoanLimit, Source string
+		Version           int
 		AdvanceMonths     struct{ Min, Max int }
 	}
 	NetPay        *string
@@ -66,6 +67,11 @@ func TestLoans(t *testing.T) {
 	request := func(s apitest.Session, kind, principal string, months int) *httptest.ResponseRecorder {
 		return e.Do(http.MethodPost, "/api/v1/me/loans", s, map[string]any{"kind": kind, "principal": principal, "months": months, "purpose": "Medical expense"})
 	}
+
+	// IMP-164: personal loans are off by default (owner decision 2026-12-16 item 12); this test covers
+	// them switched on (the owner's write, so no settings change is audited). TestLoanSettings covers
+	// the switch.
+	e.Exec(`UPDATE loan_settings SET personal_loans_enabled = true WHERE tenant_id = $1`, apitest.TenantA)
 
 	// Before any approved payslip: no advance; Asha joined in January 2026, so no loan yet.
 	m := me()

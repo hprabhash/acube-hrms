@@ -2354,6 +2354,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/loan-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Loan and advance settings
+         * @description Which products employees may request and their values (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001 provisional defaults: salary advances only, personal loans off), with the source of the values in force. A change applies to requests made after it.
+         */
+        readonly get: operations["getLoanSettings"];
+        /**
+         * Change the loan and advance settings
+         * @description A new version of the loans area (IMP-152), for requests made from now on; loans already requested keep their terms, and a pending one can still be decided after its product is switched off. A locked area is 409 setting_locked. Tenures run 1 to 60 months, the shortest first; limits are whole rupees.
+         */
+        readonly put: operations["updateLoanSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/master-lists": {
         readonly parameters: {
             readonly query?: never;
@@ -3067,7 +3091,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Request an advance or a loan
-         * @description Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid payslip); a loan is at most the limit (422 /principal) and needs the service (409 not_eligible); one advance and one loan open at a time (409 loan_open).
+         * @description Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid payslip); a loan is at most the limit (422 /principal) and needs the service (409 not_eligible); one advance and one loan open at a time (409 loan_open). A product the company does not offer (its loan settings, IMP-164; personal loans are off by default) is 409 product_off; the request records the settings version it was made under.
          */
         readonly post: operations["requestMyLoan"];
         readonly delete?: never;
@@ -3107,7 +3131,7 @@ export type paths = {
         };
         /**
          * Plan a loan
-         * @description The monthly deduction, interest and months of an advance or loan (principal in rupees), as the rule in force works them out, and the share of the caller's net pay.
+         * @description The monthly deduction, interest and months of an advance or loan (principal in rupees), as the company's loan settings in force work them out, and the share of the caller's net pay. A product the company does not offer is 409 product_off.
          */
         readonly get: operations["quoteMyLoan"];
         readonly put?: never;
@@ -8696,11 +8720,13 @@ export type components = {
         readonly LoanProduct: {
             readonly available: boolean;
             readonly limit: components["schemas"]["Rupees"];
+            /** @description Whether the company offers the product (IMP-164 loan settings; personal loans are off by default). */
+            readonly offered: boolean;
             /**
-             * @description Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+             * @description Why it cannot be requested now; off (the company does not offer it), no_pay (no paid payslip), service (under the service needed), open (one already open).
              * @enum {string|null}
              */
-            readonly reason: "no_pay" | "service" | "open" | null;
+            readonly reason: "no_pay" | "service" | "open" | "off" | null;
         };
         readonly LoanQuote: {
             readonly annualRateBp: number;
@@ -8728,6 +8754,8 @@ export type components = {
         /** @description The loan policy in force, a provisional default with its source (BR-LOAN-001 open). */
         readonly LoanRule: {
             readonly advanceMonths: components["schemas"]["MonthRange"];
+            /** @description An advance is limited to this percentage of the latest paid net pay (100 is one month's net pay; IMP-164). */
+            readonly advanceNetPercent: number;
             readonly annualRateBp: number;
             /** Format: date */
             readonly effectiveFrom: string;
@@ -8738,6 +8766,42 @@ export type components = {
             readonly perquisiteThreshold: components["schemas"]["Rupees"];
             readonly shareGuidelinePct: number;
             readonly source: string;
+            /** @description The loans settings version a request made now follows (IMP-164). */
+            readonly version: number;
+        };
+        /** @description The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under. */
+        readonly LoanSettings: {
+            readonly advanceMonths: components["schemas"]["MonthRange"];
+            /** @description An advance is limited to this percentage of the net pay of the latest paid monthly payslip (100 is one month's net pay, the owner's answer and the most allowed). Advances are interest-free. */
+            readonly advanceNetPercent: number;
+            /** @description Whether employees may request a salary advance. */
+            readonly advancesEnabled: boolean;
+            /** @description Yearly interest on the whole principal of a personal loan above interestFreeUpTo, in basis points (600 is 6%). */
+            readonly annualRateBp: number;
+            readonly interestFreeUpTo: components["schemas"]["Rupees"];
+            readonly loanLimit: components["schemas"]["Rupees"];
+            readonly loanMinServiceYears: number;
+            readonly loanMonths: components["schemas"]["MonthRange"];
+            /** @description Whether employees may request a personal loan (off by default). */
+            readonly personalLoansEnabled: boolean;
+            /** @description An instalment above this share of net pay is flagged on the page, never refused. */
+            readonly shareGuidelinePct: number;
+            /** @description The source of the values in force (the latest version's, else the owner's default). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly LoanSettingsPut: {
+            readonly advanceMonths: components["schemas"]["MonthRangePut"];
+            readonly advanceNetPercent: number;
+            readonly advancesEnabled: boolean;
+            readonly annualRateBp: number;
+            readonly interestFreeUpTo: components["schemas"]["Rupees"];
+            readonly loanLimit: components["schemas"]["Rupees"];
+            readonly loanMinServiceYears: number;
+            readonly loanMonths: components["schemas"]["MonthRangePut"];
+            readonly personalLoansEnabled: boolean;
+            readonly shareGuidelinePct: number;
         };
         /**
          * @description Pending payroll's decision; active while being recovered; closed once recovered in approved runs.
@@ -8865,6 +8929,11 @@ export type components = {
             readonly currency: string;
         };
         readonly MonthRange: {
+            readonly max: number;
+            readonly min: number;
+        };
+        /** @description The fewest and most months a product is recovered over (1 to 60; min not above max). */
+        readonly MonthRangePut: {
             readonly max: number;
             readonly min: number;
         };
@@ -10175,7 +10244,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -21117,6 +21186,133 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getLoanSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "advancesEnabled": true,
+                     *       "advanceNetPercent": 100,
+                     *       "advanceMonths": {
+                     *         "min": 2,
+                     *         "max": 6
+                     *       },
+                     *       "personalLoansEnabled": false,
+                     *       "loanLimit": "300000.00",
+                     *       "loanMinServiceYears": 1,
+                     *       "loanMonths": {
+                     *         "min": 2,
+                     *         "max": 24
+                     *       },
+                     *       "interestFreeUpTo": "20000.00",
+                     *       "annualRateBp": 600,
+                     *       "shareGuidelinePct": 40,
+                     *       "source": "Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)",
+                     *       "version": "\"2026-12-16T05:00:00.000000Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LoanSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLoanSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "advancesEnabled": true,
+                 *       "advanceNetPercent": 100,
+                 *       "advanceMonths": {
+                 *         "min": 2,
+                 *         "max": 6
+                 *       },
+                 *       "personalLoansEnabled": true,
+                 *       "loanLimit": "300000.00",
+                 *       "loanMinServiceYears": 1,
+                 *       "loanMonths": {
+                 *         "min": 2,
+                 *         "max": 24
+                 *       },
+                 *       "interestFreeUpTo": "20000.00",
+                 *       "annualRateBp": 600,
+                 *       "shareGuidelinePct": 40
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LoanSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "advancesEnabled": true,
+                     *       "advanceNetPercent": 100,
+                     *       "advanceMonths": {
+                     *         "min": 2,
+                     *         "max": 6
+                     *       },
+                     *       "personalLoansEnabled": false,
+                     *       "loanLimit": "300000.00",
+                     *       "loanMinServiceYears": 1,
+                     *       "loanMonths": {
+                     *         "min": 2,
+                     *         "max": 24
+                     *       },
+                     *       "interestFreeUpTo": "20000.00",
+                     *       "annualRateBp": 600,
+                     *       "shareGuidelinePct": 40,
+                     *       "source": "Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)",
+                     *       "version": "\"2026-12-16T05:00:00.000000Z\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LoanSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listMasterLists: {
         readonly parameters: {
             readonly query?: never;
@@ -23486,8 +23682,10 @@ export interface operations {
                     /**
                      * @example {
                      *       "rule": {
-                     *         "effectiveFrom": "2026-04-01",
-                     *         "source": "Provisional default (owner directive 2026-12-12, BR-LOAN-001 open): illustrative values of the design Loans.dc.html",
+                     *         "version": 1,
+                     *         "effectiveFrom": "2026-12-16",
+                     *         "source": "Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)",
+                     *         "advanceNetPercent": 100,
                      *         "advanceMonths": {
                      *           "min": 2,
                      *           "max": 6
@@ -23508,12 +23706,14 @@ export interface operations {
                      *       "advance": {
                      *         "limit": "46800.00",
                      *         "available": false,
+                     *         "offered": true,
                      *         "reason": "open"
                      *       },
                      *       "loan": {
                      *         "limit": "300000.00",
                      *         "available": false,
-                     *         "reason": "service"
+                     *         "offered": false,
+                     *         "reason": "off"
                      *       },
                      *       "loans": [
                      *         {

@@ -477,6 +477,8 @@ paths:
     $ref: paths/loans.yaml#/payroll-loan-reject
   /payroll/loans/{loanId}/settle:
     $ref: paths/loans.yaml#/payroll-loan-settle
+  /loan-settings:
+    $ref: paths/loans.yaml#/loan-settings
   /payroll/employees:
     $ref: paths/payroll.yaml#/employees
   /payroll/runs:

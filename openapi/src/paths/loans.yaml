@@ -111,8 +111,10 @@ me-loans:
               $ref: "../components/payroll.yaml#/MyLoans"
             example:
               rule:
-                effectiveFrom: "2026-04-01"
-                source: "Provisional default (owner directive 2026-12-12, BR-LOAN-001 open): illustrative values of the design Loans.dc.html"
+                version: 1
+                effectiveFrom: "2026-12-16"
+                source: Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)
+                advanceNetPercent: 100
                 advanceMonths: { min: 2, max: 6 }
                 loanMonths: { min: 2, max: 24 }
                 loanLimit: "300000.00"
@@ -123,8 +125,8 @@ me-loans:
                 perquisiteThreshold: "20000.00"
               netPay: "46800.00"
               serviceMonths: 11
-              advance: { limit: "46800.00", available: false, reason: open }
-              loan: { limit: "300000.00", available: false, reason: service }
+              advance: { limit: "46800.00", available: false, offered: true, reason: open }
+              loan: { limit: "300000.00", available: false, offered: false, reason: "off" }
               loans: [*loan]
       "409": *r409
   post:
@@ -135,7 +137,9 @@ me-loans:
       Requests it for payroll's approval. The tenure is within the rule (422 /months); an advance
       is at most the latest paid net pay (422 /principal; 409 not_eligible without a paid
       payslip); a loan is at most the limit (422 /principal) and needs the service (409
-      not_eligible); one advance and one loan open at a time (409 loan_open).
+      not_eligible); one advance and one loan open at a time (409 loan_open). A product the company
+      does not offer (its loan settings, IMP-164; personal loans are off by default) is 409
+      product_off; the request records the settings version it was made under.
     security: *unsafe
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write
@@ -168,7 +172,7 @@ me-loan-quote:
     operationId: quoteMyLoan
     tags: [Payroll]
     summary: Plan a loan
-    description: The monthly deduction, interest and months of an advance or loan (principal in rupees), as the rule in force works them out, and the share of the caller's net pay.
+    description: The monthly deduction, interest and months of an advance or loan (principal in rupees), as the company's loan settings in force work them out, and the share of the caller's net pay. A product the company does not offer is 409 product_off.
     x-acube-authorization: *own
     x-acube-rate-limit: standard-read
     x-acube-sensitivity: sensitive
@@ -445,3 +449,109 @@ me-gratuity-estimate:
               yearsCounted: 5, needYears: 5, eligible: true, formula: "205529.00", payable: "205529.00", capped: false }
       "409": *r409
       "422": *r422
+
+# IMP-164: the loan and advance settings (owner decision 2026-12-16 item 12, BR-LOAN-001).
+_settingsRead: &settingsRead
+  permission: payroll.settings.manage
+  scopes: [all]
+  resourceCheck: >-
+    All-branch grants only. payroll.salary.manage and payroll.salary.view also read; only
+    payroll.settings.manage changes them.
+_settingsWrite: &settingsWrite
+  permission: payroll.settings.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only; a branch-limited grant is refused (403).
+_loanSettings: &loanSettings
+  advancesEnabled: true
+  advanceNetPercent: 100
+  advanceMonths: { min: 2, max: 6 }
+  personalLoansEnabled: false
+  loanLimit: "300000.00"
+  loanMinServiceYears: 1
+  loanMonths: { min: 2, max: 24 }
+  interestFreeUpTo: "20000.00"
+  annualRateBp: 600
+  shareGuidelinePct: 40
+  source: Owner decision 2026-12-16 (item 12); provisional default (BR-LOAN-001)
+  version: '"2026-12-16T05:00:00.000000Z"'
+
+loan-settings:
+  get:
+    operationId: getLoanSettings
+    tags: [Payroll]
+    summary: Loan and advance settings
+    description: >-
+      Which products employees may request and their values (IMP-164; owner decision 2026-12-16
+      item 12, BR-LOAN-001 provisional defaults: salary advances only, personal loans off), with
+      the source of the values in force. A change applies to requests made after it.
+    x-acube-authorization: *settingsRead
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          ETag:
+            $ref: "../components/common.yaml#/headers/ETag"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/loan-settings.yaml#/LoanSettings"
+            example: *loanSettings
+  put:
+    operationId: updateLoanSettings
+    tags: [Payroll]
+    summary: Change the loan and advance settings
+    description: >-
+      A new version of the loans area (IMP-152), for requests made from now on; loans already
+      requested keep their terms, and a pending one can still be decided after its product is
+      switched off. A locked area is 409 setting_locked. Tenures run 1 to 60 months, the shortest
+      first; limits are whole rupees.
+    security: *unsafe
+    x-acube-authorization: *settingsWrite
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: loan.settings_updated
+    parameters:
+      - $ref: "../components/common.yaml#/parameters/IfMatch"
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/loan-settings.yaml#/LoanSettingsPut"
+          example:
+            advancesEnabled: true
+            advanceNetPercent: 100
+            advanceMonths: { min: 2, max: 6 }
+            personalLoansEnabled: true
+            loanLimit: "300000.00"
+            loanMinServiceYears: 1
+            loanMonths: { min: 2, max: 24 }
+            interestFreeUpTo: "20000.00"
+            annualRateBp: 600
+            shareGuidelinePct: 40
+    responses:
+      <<: *guarded
+      "200":
+        description: The settings.
+        headers:
+          X-Request-Id:
+            $ref: "../components/common.yaml#/headers/RequestId"
+          ETag:
+            $ref: "../components/common.yaml#/headers/ETag"
+        content:
+          application/json:
+            schema:
+              $ref: "../components/loan-settings.yaml#/LoanSettings"
+            example: *loanSettings
+      "409": *r409
+      "412":
+        $ref: "../components/common.yaml#/responses/PreconditionFailed"
+      "422": *r422
+      "428":
+        $ref: "../components/common.yaml#/responses/PreconditionRequired"

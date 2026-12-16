@@ -492,7 +492,8 @@ func TestSeedDemoPayroll(t *testing.T) {
 		t.Fatalf("December is stale: %v", stale)
 	}
 	// IMP-109: fictional loans made before December was computed. Priya's advance is being
-	// recovered, Lakshmi's loan request waits for payroll, and her advance was rejected.
+	// recovered, Lakshmi's second advance request waits for payroll (personal loans are off by
+	// default, IMP-164), and her first advance was rejected.
 	type loan struct{ Number, Kind, Status, StartPeriod string }
 	loans := apitest.JSON[struct {
 		Counts   struct{ Active, Pending int }
@@ -507,7 +508,7 @@ func TestSeedDemoPayroll(t *testing.T) {
 	}
 	lakshmi := e.SignIn("lakshmi.sundaram@acubetech.example")
 	mine := apitest.JSON[struct{ Loans []loan }](t, e.Do(http.MethodGet, "/api/v1/me/loans", lakshmi, nil), 200).Loans
-	if len(mine) != 2 || mine[0].Status != "pending" || mine[0].Kind != "loan" || mine[1].Status != "rejected" {
+	if len(mine) != 2 || mine[0].Status != "pending" || mine[0].Kind != "advance" || mine[1].Status != "rejected" {
 		t.Fatalf("Lakshmi's loans: %+v", mine)
 	}
 	// Recovered in December when the demo is made in December 2026, the month it is approved.

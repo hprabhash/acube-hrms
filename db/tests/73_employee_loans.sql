@@ -4,6 +4,10 @@
 -- their own; the terms never change; nothing is deleted. Recoveries are written with a run's
 -- lines, for an approved loan of the line's employee, and never changed. Red first: before
 -- 00048 none of this exists. Synthetic data.
+-- 00077 (IMP-164): personal loans are a company setting, off by default (owner decision 2026-12-16 item 12),
+-- and a request's rate is the settings' (6% above Rs 20,000). This file tests 00048's rules, so it switches
+-- personal loans on first, gives the two borrowers a paid payslip (an advance needs one) and requests loans
+-- above Rs 20,000 at 600 basis points; 101_loan_settings.sql tests the settings.
 \i db/tests/_assertions.sql
 
 \set A '''00000000-0000-7000-8000-00000000000a'''
@@ -29,6 +33,15 @@ INSERT INTO user_roles (id, tenant_id, user_id, role_id, all_branches, granted_b
 INSERT INTO sessions (tenant_id, user_id, token_hash, idle_expires_at, absolute_expires_at) VALUES
   (:A, :uPay, sha256(convert_to(repeat('8', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours'),
   (:A, :uView, sha256(convert_to(repeat('9', 64), 'UTF8')), now() + interval '1 hour', now() + interval '2 hours');
+UPDATE loan_settings SET personal_loans_enabled = true WHERE tenant_id = :A;
+-- An advance needs a paid payslip (00077): a paid July run with Asha's and Pay Person's lines (fixture data).
+INSERT INTO payroll_runs (id, tenant_id, period, pay_date, status, computed_at, computed_by, approved_at, approved_by, disbursed_at, disbursed_by) VALUES
+  ('00000000-0000-7000-8000-0000000013c1', :A, '2026-07-01', '2026-07-31', 'disbursed', now(), :uPay, now(), :uView, now(), :uPay);
+SET session_replication_role = replica;
+INSERT INTO payroll_run_lines (tenant_id, run_id, employee_id, salary_id, period_days, paid_days, gross, taxable, deductions, net) VALUES
+  (:A, '00000000-0000-7000-8000-0000000013c1', :asha, '00000000-0000-7000-8000-0000000013c2', 31, 31, 100000, 100000, 3200, 96800),
+  (:A, '00000000-0000-7000-8000-0000000013c1', :payEmp, '00000000-0000-7000-8000-0000000013c3', 31, 31, 50000, 50000, 1800, 48200);
+SET session_replication_role = origin;
 
 CREATE FUNCTION pg_temp.as_app(tok text, query text) RETURNS text LANGUAGE plpgsql AS $$
 DECLARE v text;
@@ -47,6 +60,7 @@ $$;
 \set pay '''8888888888888888888888888888888888888888888888888888888888888888'''
 \set view '''9999999999999999999999999999999999999999999999999999999999999999'''
 \set request '$q$INSERT INTO employee_loans (tenant_id, employee_id, kind, principal, months, annual_rate_bp, instalment, total_repayable, purpose, rule_from) VALUES (''00000000-0000-7000-8000-00000000000a'', %L, %L, %s, %s, 0, %s, %s, ''Medical expense'', ''2026-04-01'') RETURNING number$q$'
+\set request_at '$q$INSERT INTO employee_loans (tenant_id, employee_id, kind, principal, months, annual_rate_bp, instalment, total_repayable, purpose, rule_from) VALUES (''00000000-0000-7000-8000-00000000000a'', %L, %L, %s, %s, %s, %s, %s, ''Medical expense'', ''2026-04-01'') RETURNING number$q$'
 
 -- Requests: one's own, pending, numbered per company and year.
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request, :asha, 'advance', 30000, 3, 10000, 30000)),
@@ -55,7 +69,7 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request, :payEmp, 'ad
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format(:request, :asha, 'advance', 30000, 3, 10000, 30000)), 'error 42501', 'payroll does not request for someone');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request, :asha, 'advance', 0, 3, 10000, 30000)), 'error 23514', 'more than zero');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request, :asha, 'car', 1000, 3, 334, 1000)), 'error 23514', 'a known kind');
-SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request, :asha, 'loan', 50000, 12, 4200, 49000)), 'error 23514', 'never repays less than the principal');
+SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request_at, :asha, 'loan', 50000, 12, 600, 4200, 49000)), 'error 23514', 'never repays less than the principal');
 SELECT pg_temp.assert_eq((SELECT requested_by::text || ' ' || status FROM employee_loans WHERE employee_id = :asha),
   '00000000-0000-7000-8000-0000000000a1 pending', 'the requester is the caller, pending');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, $q$UPDATE employee_loans SET principal = 90000 RETURNING 'x'$q$), 'error 42501', 'the terms are not the app''s to change');
@@ -81,7 +95,7 @@ SELECT pg_temp.assert_eq((SELECT (settle_requested_by = :uPay AND settle_request
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, $q$UPDATE employee_loans SET settle_reason = NULL RETURNING 'x'$q$), 'error 55000', 'and it stays marked');
 
 -- Cancelling a pending request; payroll's own.
-SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request, :asha, 'loan', 100000, 12, 8607, 103280)),
+SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:request_at, :asha, 'loan', 100000, 12, 600, 8607, 103280)),
   'LN-' || extract(year FROM now())::text || '-002', 'a loan request');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, $q$UPDATE employee_loans SET status = 'cancelled' WHERE status = 'pending' RETURNING status$q$), 'cancelled', 'cancelled while pending');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format(:request, :payEmp, 'advance', 10000, 2, 5000, 10000)),
@@ -95,7 +109,7 @@ SELECT pg_temp.assert_eq(has_table_privilege('acube_app', 'public.payroll_run_lo
 SELECT pg_temp.assert_eq(has_table_privilege('acube_app', 'public.payroll_run_loan_recoveries', 'DELETE')::text, 'false', 'removed only with their line');
 SELECT pg_temp.assert_eq((SELECT confdeltype FROM pg_constraint WHERE conrelid = 'public.payroll_run_loan_recoveries'::regclass AND confrelid = 'public.payroll_run_lines'::regclass)::text,
   'c', 'a recomputed line takes its recoveries with it');
-SELECT pg_temp.assert_eq((SELECT count(*)::text FROM app.application_audit_actions WHERE action LIKE 'loan.%'), '6', 'six audit actions');
+SELECT pg_temp.assert_eq((SELECT count(*)::text FROM app.application_audit_actions WHERE action LIKE 'loan.%'), '7', 'seven audit actions (00077: loan.settings_updated)');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:view, format($q$SELECT recoveries || ' ' || recovered || ' ' || coalesce(last_period::text, '-') FROM app.employee_loan_recovered(%L)$q$,
   (SELECT id FROM employee_loans WHERE employee_id = :asha AND status = 'approved'))), '0 0 -', 'a run viewer is told nothing of a loan');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format($q$SELECT recoveries || ' ' || recovered FROM app.employee_loan_recovered(%L)$q$,

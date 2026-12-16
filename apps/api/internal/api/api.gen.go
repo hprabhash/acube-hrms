@@ -1669,6 +1669,7 @@ func (e LoanKind) Valid() bool {
 const (
 	LoanProductReasonLessThannil LoanProductReason = "<nil>"
 	LoanProductReasonNoPay       LoanProductReason = "no_pay"
+	LoanProductReasonOff         LoanProductReason = "off"
 	LoanProductReasonOpen        LoanProductReason = "open"
 	LoanProductReasonService     LoanProductReason = "service"
 )
@@ -1679,6 +1680,8 @@ func (e LoanProductReason) Valid() bool {
 	case LoanProductReasonLessThannil:
 		return true
 	case LoanProductReasonNoPay:
+		return true
+	case LoanProductReasonOff:
 		return true
 	case LoanProductReasonOpen:
 		return true
@@ -2492,6 +2495,7 @@ const (
 	PolicySettingAreaHelpdesk      PolicySettingArea = "helpdesk"
 	PolicySettingAreaLeave         PolicySettingArea = "leave"
 	PolicySettingAreaLeavePolicy   PolicySettingArea = "leave_policy"
+	PolicySettingAreaLoans         PolicySettingArea = "loans"
 	PolicySettingAreaNotifications PolicySettingArea = "notifications"
 	PolicySettingAreaOnboarding    PolicySettingArea = "onboarding"
 	PolicySettingAreaOrganization  PolicySettingArea = "organization"
@@ -2514,6 +2518,8 @@ func (e PolicySettingArea) Valid() bool {
 	case PolicySettingAreaLeave:
 		return true
 	case PolicySettingAreaLeavePolicy:
+		return true
+	case PolicySettingAreaLoans:
 		return true
 	case PolicySettingAreaNotifications:
 		return true
@@ -6661,11 +6667,14 @@ type LoanProduct struct {
 	// Limit Indian rupees as a decimal string, like "40000.00".
 	Limit Rupees `json:"limit"`
 
-	// Reason Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+	// Offered Whether the company offers the product (IMP-164 loan settings; personal loans are off by default).
+	Offered bool `json:"offered"`
+
+	// Reason Why it cannot be requested now; off (the company does not offer it), no_pay (no paid payslip), service (under the service needed), open (one already open).
 	Reason *LoanProductReason `json:"reason"`
 }
 
-// LoanProductReason Why it cannot be requested now; no_pay (no paid payslip), service (under the service needed), open (one already open).
+// LoanProductReason Why it cannot be requested now; off (the company does not offer it), no_pay (no paid payslip), service (under the service needed), open (one already open).
 type LoanProductReason string
 
 // LoanQuote defines model for LoanQuote.
@@ -6714,9 +6723,12 @@ type LoanRequest struct {
 
 // LoanRule The loan policy in force, a provisional default with its source (BR-LOAN-001 open).
 type LoanRule struct {
-	AdvanceMonths MonthRange         `json:"advanceMonths"`
-	AnnualRateBp  int                `json:"annualRateBp"`
-	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
+	AdvanceMonths MonthRange `json:"advanceMonths"`
+
+	// AdvanceNetPercent An advance is limited to this percentage of the latest paid net pay (100 is one month's net pay; IMP-164).
+	AdvanceNetPercent int                `json:"advanceNetPercent"`
+	AnnualRateBp      int                `json:"annualRateBp"`
+	EffectiveFrom     openapi_types.Date `json:"effectiveFrom"`
 
 	// InterestFreeUpTo Indian rupees as a decimal string, like "40000.00".
 	InterestFreeUpTo Rupees `json:"interestFreeUpTo"`
@@ -6730,6 +6742,64 @@ type LoanRule struct {
 	PerquisiteThreshold Rupees `json:"perquisiteThreshold"`
 	ShareGuidelinePct   int    `json:"shareGuidelinePct"`
 	Source              string `json:"source"`
+
+	// Version The loans settings version a request made now follows (IMP-164).
+	Version int `json:"version"`
+}
+
+// LoanSettings The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): provisional defaults salary advances on (up to 100% of one month's net pay, interest-free, 2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched on. A change applies to requests made after it; a loan keeps the terms it was requested under.
+type LoanSettings struct {
+	AdvanceMonths MonthRange `json:"advanceMonths"`
+
+	// AdvanceNetPercent An advance is limited to this percentage of the net pay of the latest paid monthly payslip (100 is one month's net pay, the owner's answer and the most allowed). Advances are interest-free.
+	AdvanceNetPercent int `json:"advanceNetPercent"`
+
+	// AdvancesEnabled Whether employees may request a salary advance.
+	AdvancesEnabled bool `json:"advancesEnabled"`
+
+	// AnnualRateBp Yearly interest on the whole principal of a personal loan above interestFreeUpTo, in basis points (600 is 6%).
+	AnnualRateBp int `json:"annualRateBp"`
+
+	// InterestFreeUpTo Indian rupees as a decimal string, like "40000.00".
+	InterestFreeUpTo Rupees `json:"interestFreeUpTo"`
+
+	// LoanLimit Indian rupees as a decimal string, like "40000.00".
+	LoanLimit           Rupees     `json:"loanLimit"`
+	LoanMinServiceYears int        `json:"loanMinServiceYears"`
+	LoanMonths          MonthRange `json:"loanMonths"`
+
+	// PersonalLoansEnabled Whether employees may request a personal loan (off by default).
+	PersonalLoansEnabled bool `json:"personalLoansEnabled"`
+
+	// ShareGuidelinePct An instalment above this share of net pay is flagged on the page, never refused.
+	ShareGuidelinePct int `json:"shareGuidelinePct"`
+
+	// Source The source of the values in force (the latest version's, else the owner's default).
+	Source string `json:"source"`
+
+	// Version The ETag value for If-Match.
+	Version string `json:"version"`
+}
+
+// LoanSettingsPut defines model for LoanSettingsPut.
+type LoanSettingsPut struct {
+	// AdvanceMonths The fewest and most months a product is recovered over (1 to 60; min not above max).
+	AdvanceMonths     MonthRangePut `json:"advanceMonths"`
+	AdvanceNetPercent int           `json:"advanceNetPercent"`
+	AdvancesEnabled   bool          `json:"advancesEnabled"`
+	AnnualRateBp      int           `json:"annualRateBp"`
+
+	// InterestFreeUpTo Indian rupees as a decimal string, like "40000.00".
+	InterestFreeUpTo Rupees `json:"interestFreeUpTo"`
+
+	// LoanLimit Indian rupees as a decimal string, like "40000.00".
+	LoanLimit           Rupees `json:"loanLimit"`
+	LoanMinServiceYears int    `json:"loanMinServiceYears"`
+
+	// LoanMonths The fewest and most months a product is recovered over (1 to 60; min not above max).
+	LoanMonths           MonthRangePut `json:"loanMonths"`
+	PersonalLoansEnabled bool          `json:"personalLoansEnabled"`
+	ShareGuidelinePct    int           `json:"shareGuidelinePct"`
 }
 
 // LoanStatus Pending payroll's decision; active while being recovered; closed once recovered in approved runs.
@@ -6887,6 +6957,12 @@ type Money struct {
 
 // MonthRange defines model for MonthRange.
 type MonthRange struct {
+	Max int `json:"max"`
+	Min int `json:"min"`
+}
+
+// MonthRangePut The fewest and most months a product is recovered over (1 to 60; min not above max).
+type MonthRangePut struct {
 	Max int `json:"max"`
 	Min int `json:"min"`
 }
@@ -11638,6 +11714,12 @@ type UpdateLeaveSettingsParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateLoanSettingsParams defines parameters for UpdateLoanSettings.
+type UpdateLoanSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListMasterValuesParams defines parameters for ListMasterValues.
 type ListMasterValuesParams struct {
 	// Status active lists the values offered for new records; inactive the hidden ones.
@@ -12443,6 +12525,9 @@ type UpdateLeaveSettingsJSONRequestBody = LeaveSettingsUpdate
 // CloseLeaveYearJSONRequestBody defines body for CloseLeaveYear for application/json ContentType.
 type CloseLeaveYearJSONRequestBody = LeaveYearClosingCreate
 
+// UpdateLoanSettingsJSONRequestBody defines body for UpdateLoanSettings for application/json ContentType.
+type UpdateLoanSettingsJSONRequestBody = LoanSettingsPut
+
 // CreateMasterValueJSONRequestBody defines body for CreateMasterValue for application/json ContentType.
 type CreateMasterValueJSONRequestBody = MasterValueCreate
 
@@ -13194,6 +13279,12 @@ type ServerInterface interface {
 	// CloseLeaveYear Preview or close a leave year
 	// (POST /leave/year-closings)
 	CloseLeaveYear(w http.ResponseWriter, r *http.Request)
+	// GetLoanSettings Loan and advance settings
+	// (GET /loan-settings)
+	GetLoanSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateLoanSettings Change the loan and advance settings
+	// (PUT /loan-settings)
+	UpdateLoanSettings(w http.ResponseWriter, r *http.Request, params UpdateLoanSettingsParams)
 	// ListMasterLists Master lists
 	// (GET /master-lists)
 	ListMasterLists(w http.ResponseWriter, r *http.Request)
@@ -14708,6 +14799,18 @@ func (_ Unimplemented) ListLeaveYearClosings(w http.ResponseWriter, r *http.Requ
 // CloseLeaveYear Preview or close a leave year
 // (POST /leave/year-closings)
 func (_ Unimplemented) CloseLeaveYear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetLoanSettings Loan and advance settings
+// (GET /loan-settings)
+func (_ Unimplemented) GetLoanSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLoanSettings Change the loan and advance settings
+// (PUT /loan-settings)
+func (_ Unimplemented) UpdateLoanSettings(w http.ResponseWriter, r *http.Request, params UpdateLoanSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -21000,6 +21103,65 @@ func (siw *ServerInterfaceWrapper) CloseLeaveYear(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CloseLeaveYear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLoanSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetLoanSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLoanSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLoanSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLoanSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateLoanSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLoanSettings(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28977,6 +29139,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/loans/{loanId}/settle", wrapper.SettlePayrollLoan)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/loan-settings", wrapper.GetLoanSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/loan-settings", wrapper.UpdateLoanSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/employees", wrapper.ListPayrollEmployees)
@@ -58840,6 +59008,460 @@ type CloseLeaveYeardefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CloseLeaveYeardefaultApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoanSettingsRequestObject struct {
+}
+
+type GetLoanSettingsResponseObject interface {
+	VisitGetLoanSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetLoanSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetLoanSettings200JSONResponse struct {
+	Body    LoanSettings
+	Headers GetLoanSettings200ResponseHeaders
+}
+
+func (response GetLoanSettings200JSONResponse) VisitGetLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoanSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetLoanSettings401ApplicationProblemPlusJSONResponse) VisitGetLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoanSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetLoanSettings403ApplicationProblemPlusJSONResponse) VisitGetLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoanSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetLoanSettings429ApplicationProblemPlusJSONResponse) VisitGetLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLoanSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetLoanSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettingsRequestObject struct {
+	Params UpdateLoanSettingsParams
+	Body   *UpdateLoanSettingsJSONRequestBody
+}
+
+type UpdateLoanSettingsResponseObject interface {
+	VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateLoanSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateLoanSettings200JSONResponse struct {
+	Body    LoanSettings
+	Headers UpdateLoanSettings200ResponseHeaders
+}
+
+func (response UpdateLoanSettings200JSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings401ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings403ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings409ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings412ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings422ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings428ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLoanSettings429ApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLoanSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateLoanSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateLoanSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -105331,6 +105953,12 @@ type StrictServerInterface interface {
 	// CloseLeaveYear Preview or close a leave year
 	// (POST /leave/year-closings)
 	CloseLeaveYear(ctx context.Context, request CloseLeaveYearRequestObject) (CloseLeaveYearResponseObject, error)
+	// GetLoanSettings Loan and advance settings
+	// (GET /loan-settings)
+	GetLoanSettings(ctx context.Context, request GetLoanSettingsRequestObject) (GetLoanSettingsResponseObject, error)
+	// UpdateLoanSettings Change the loan and advance settings
+	// (PUT /loan-settings)
+	UpdateLoanSettings(ctx context.Context, request UpdateLoanSettingsRequestObject) (UpdateLoanSettingsResponseObject, error)
 	// ListMasterLists Master lists
 	// (GET /master-lists)
 	ListMasterLists(ctx context.Context, request ListMasterListsRequestObject) (ListMasterListsResponseObject, error)
@@ -110041,6 +110669,63 @@ func (sh *strictHandler) CloseLeaveYear(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CloseLeaveYearResponseObject); ok {
 		if err := validResponse.VisitCloseLeaveYearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetLoanSettings operation middleware
+func (sh *strictHandler) GetLoanSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetLoanSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLoanSettings(ctx, request.(GetLoanSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLoanSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLoanSettingsResponseObject); ok {
+		if err := validResponse.VisitGetLoanSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLoanSettings operation middleware
+func (sh *strictHandler) UpdateLoanSettings(w http.ResponseWriter, r *http.Request, params UpdateLoanSettingsParams) {
+	var request UpdateLoanSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateLoanSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLoanSettings(ctx, request.(UpdateLoanSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLoanSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLoanSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateLoanSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,0 +1,100 @@
+# Loan and advance settings (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001): which
+# products employees may request and their values, a payroll setting in the policy settings
+# framework (area loans, IMP-152). Provisional defaults; no compliance is claimed.
+LoanSettings:
+  type: object
+  description: >-
+    The loan and advance policy (IMP-164; owner decision 2026-12-16 item 12, BR-LOAN-001):
+    provisional defaults salary advances on (up to 100% of one month's net pay, interest-free,
+    2 to 6 months) and personal loans off, with IMP-108's values kept for when they are switched
+    on. A change applies to requests made after it; a loan keeps the terms it was requested under.
+  required: [advancesEnabled, advanceNetPercent, advanceMonths, personalLoansEnabled, loanLimit, loanMinServiceYears, loanMonths,
+             interestFreeUpTo, annualRateBp, shareGuidelinePct, source, version]
+  properties:
+    advancesEnabled:
+      type: boolean
+      description: Whether employees may request a salary advance.
+    advanceNetPercent:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: An advance is limited to this percentage of the net pay of the latest paid monthly payslip (100 is one month's net pay, the owner's answer and the most allowed). Advances are interest-free.
+    advanceMonths:
+      $ref: "./payroll.yaml#/MonthRange"
+    personalLoansEnabled:
+      type: boolean
+      description: Whether employees may request a personal loan (off by default).
+    loanLimit:
+      $ref: "./payroll.yaml#/Rupees"
+    loanMinServiceYears:
+      type: integer
+      minimum: 0
+      maximum: 40
+    loanMonths:
+      $ref: "./payroll.yaml#/MonthRange"
+    interestFreeUpTo:
+      $ref: "./payroll.yaml#/Rupees"
+    annualRateBp:
+      type: integer
+      minimum: 0
+      maximum: 3600
+      description: Yearly interest on the whole principal of a personal loan above interestFreeUpTo, in basis points (600 is 6%).
+    shareGuidelinePct:
+      type: integer
+      minimum: 1
+      maximum: 100
+      description: An instalment above this share of net pay is flagged on the page, never refused.
+    source:
+      type: string
+      description: The source of the values in force (the latest version's, else the owner's default).
+    version:
+      type: string
+      description: The ETag value for If-Match.
+LoanSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [advancesEnabled, advanceNetPercent, advanceMonths, personalLoansEnabled, loanLimit, loanMinServiceYears, loanMonths,
+             interestFreeUpTo, annualRateBp, shareGuidelinePct]
+  properties:
+    advancesEnabled:
+      type: boolean
+    advanceNetPercent:
+      type: integer
+      minimum: 1
+      maximum: 100
+    advanceMonths:
+      $ref: "#/MonthRangePut"
+    personalLoansEnabled:
+      type: boolean
+    loanLimit:
+      $ref: "./payroll.yaml#/Rupees"
+    loanMinServiceYears:
+      type: integer
+      minimum: 0
+      maximum: 40
+    loanMonths:
+      $ref: "#/MonthRangePut"
+    interestFreeUpTo:
+      $ref: "./payroll.yaml#/Rupees"
+    annualRateBp:
+      type: integer
+      minimum: 0
+      maximum: 3600
+    shareGuidelinePct:
+      type: integer
+      minimum: 1
+      maximum: 100
+MonthRangePut:
+  type: object
+  additionalProperties: false
+  description: The fewest and most months a product is recovered over (1 to 60; min not above max).
+  required: [min, max]
+  properties:
+    min:
+      type: integer
+      minimum: 1
+      maximum: 60
+    max:
+      type: integer
+      minimum: 1
+      maximum: 60
