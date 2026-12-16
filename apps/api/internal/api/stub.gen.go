@@ -184,6 +184,14 @@ func (Unserved) RevealChangeRequest(context.Context, RevealChangeRequestRequestO
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetClaimSettings(context.Context, GetClaimSettingsRequestObject) (GetClaimSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateClaimSettings(context.Context, UpdateClaimSettingsRequestObject) (UpdateClaimSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListClients(context.Context, ListClientsRequestObject) (ListClientsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

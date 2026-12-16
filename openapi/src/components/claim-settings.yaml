@@ -1,0 +1,62 @@
+# Reimbursement settings (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001): the bill
+# threshold, the manager-first rule and whether tax-free benefit types may be claimed, a payroll
+# setting in the policy settings framework (area claims, IMP-152, with the claim types). Provisional
+# defaults; no compliance is claimed.
+ClaimSettings:
+  type: object
+  description: >-
+    The reimbursement policy (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001): provisional
+    defaults a bill upload above Rs 500, every claim to the manager then payroll, tax-free benefit
+    types off until the CA sets them. A change applies from changesApplyFrom (today, or the day after
+    the last approved payroll month); a claim keeps the version it was submitted under.
+  required: [billThreshold, managerFirst, benefitTypesEnabled, source, effectiveFrom, changesApplyFrom, version]
+  properties:
+    billThreshold:
+      $ref: "./payroll.yaml#/Rupees"
+    managerFirst:
+      type: boolean
+      description: Every claim goes to the claimant's approver first, then payroll; off, only types with a manager step do.
+    benefitTypesEnabled:
+      type: boolean
+      description: Whether tax-free benefit types may be claimed (off until the CA sets them).
+    source:
+      type: string
+      description: The source of the latest values (the latest version's, else the owner's default).
+    effectiveFrom:
+      type: [string, "null"]
+      format: date
+      description: The day the latest values apply from; null for the values from the start.
+    changesApplyFrom:
+      type: string
+      format: date
+      description: The day a change made now would apply from.
+    version:
+      type: string
+      description: The ETag value for If-Match.
+ClaimSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [billThreshold, managerFirst, benefitTypesEnabled]
+  properties:
+    billThreshold:
+      $ref: "./payroll.yaml#/Rupees"
+    managerFirst:
+      type: boolean
+    benefitTypesEnabled:
+      type: boolean
+ClaimRules:
+  type: object
+  description: The reimbursement settings a new claim follows today (IMP-166), with their version and source.
+  required: [billThreshold, managerFirst, benefitTypesEnabled, version, source]
+  properties:
+    billThreshold:
+      $ref: "./payroll.yaml#/Rupees"
+    managerFirst:
+      type: boolean
+    benefitTypesEnabled:
+      type: boolean
+    version:
+      type: integer
+      minimum: 0
+    source:
+      type: string

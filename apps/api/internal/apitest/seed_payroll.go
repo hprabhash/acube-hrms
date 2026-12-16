@@ -265,10 +265,13 @@ func seedDemoLoans(e *Env, asha, priya, lakshmi Session) {
 }
 
 // demoClaim submits a fictional reimbursement claim through the API (IMP-111) and returns its id.
-func demoClaim(e *Env, who Session, typeID, date, value, purpose string, bill bool) string {
+// Under the owner's claim settings (IMP-166: a bill upload above Rs 500) each demo claim carries a
+// sample bill, uploaded and scanned like any other.
+func demoClaim(e *Env, who Session, typeID, date, value, purpose, bill string) string {
 	e.T.Helper()
+	file := e.UploadFor(who, "claim_bill", bill+".pdf", "application/pdf", SamplePDF(bill+" (sample)"))
 	return JSON[struct{ ID string }](e.T, e.Do(http.MethodPost, "/api/v1/me/reimbursements", who, map[string]any{
-		"typeId": typeID, "expenseDate": date, "value": value, "purpose": purpose, "billKept": bill,
+		"typeId": typeID, "expenseDate": date, "value": value, "purpose": purpose, "billKept": true, "billFileIds": []string{file},
 	}, "Idempotency-Key", "demo-claim-"+typeID+"-"+date+"-"+value), 201).ID
 }
 
@@ -283,40 +286,50 @@ func demoClaimTypes(e *Env, s Session) map[string]string {
 	return byCode
 }
 
-// demoDecideClaim decides, as the approver, the manager step of the claim with this id.
-func demoDecideClaim(e *Env, approver Session, claimID string, body map[string]any) {
+// demoDecideClaim decides, as whichever of approvers holds it, the manager step of the claim with
+// this id.
+func demoDecideClaim(e *Env, approvers []Session, claimID string, body map[string]any) {
 	e.T.Helper()
-	team := JSON[struct {
-		Claims []struct {
-			Claim    struct{ ID string }
-			Approval struct{ RequestID, StepID string }
-		}
-	}](e.T, e.Do(http.MethodGet, "/api/v1/team/reimbursements", approver, nil), 200).Claims
-	for _, c := range team {
-		if c.Claim.ID == claimID {
-			Status(e.T, e.Do(http.MethodPost, "/api/v1/approvals/requests/"+c.Approval.RequestID+"/steps/"+c.Approval.StepID+"/decision", approver, body), 200, "demo claims: decide")
-			return
+	for _, approver := range approvers {
+		team := JSON[struct {
+			Claims []struct {
+				Claim    struct{ ID string }
+				Approval struct {
+					RequestID, StepID string
+					Pending           bool
+				}
+			}
+		}](e.T, e.Do(http.MethodGet, "/api/v1/team/reimbursements", approver, nil), 200).Claims
+		for _, c := range team {
+			if c.Claim.ID == claimID && c.Approval.Pending {
+				Status(e.T, e.Do(http.MethodPost, "/api/v1/approvals/requests/"+c.Approval.RequestID+"/steps/"+c.Approval.StepID+"/decision", approver, body), 200, "demo claims: decide")
+				return
+			}
 		}
 	}
-	e.T.Fatalf("demo claims: claim %s is not in the approver's team list", claimID)
+	e.T.Fatalf("demo claims: claim %s is not waiting in an approver's team list", claimID)
 }
 
-// seedDemoPaidClaim (IMP-113) adds the suggested claim types (provisional defaults, BR-CLM-001
-// open) and Asha's phone bill for November, which Priya verifies before November is computed,
-// so the November run pays it. The expense dates are fixed in November 2026, as the runs are.
+// seedDemoPaidClaim (IMP-113) adds the suggested claim types (the owner's six business types of
+// 2026-12-16, IMP-166; provisional defaults) and Asha's phone bill for November, which Priya, her
+// approver, approves and then verifies as payroll before November is computed, so the November run
+// pays it. The expense dates are fixed in November 2026, as the runs are.
 func seedDemoPaidClaim(e *Env, asha, priya Session) {
 	e.T.Helper()
 	Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/claim-types/suggested", asha, nil), 200, "demo claims: suggested types")
 	types := demoClaimTypes(e, asha)
-	phone := demoClaim(e, asha, types["PHONE"], "2026-11-05", "999.00", "Postpaid mobile, October bill", true)
+	phone := demoClaim(e, asha, types["INTERNET"], "2026-11-05", "999.00", "Postpaid mobile for client calls, October bill", "Mobile bill October")
+	demoDecideClaim(e, []Session{priya}, phone, map[string]any{"decision": "approve"})
 	Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/reimbursements/"+phone+"/verify", priya, nil), 200, "demo claims: Priya verifies Asha's phone bill")
 }
 
 // seedDemoClaims (IMP-113) makes fictional claims in every other state before December is
-// computed, so December is not stale: Asha's hotel stay approved by Priya and waiting for payroll;
-// Arjun's conveyance waiting for Asha, his fallback approver; Meena's client travel approved by
-// Asha and verified, so December pays it; Farhan's meals rejected by Asha with a reason;
-// Lakshmi's book claim withdrawn and her phone bill rejected by payroll with a reason.
+// computed, so December is not stale. Every claim goes to the claimant's approver first, then
+// payroll (IMP-166): Asha's hotel stay approved by Priya and waiting for payroll; Arjun's
+// conveyance waiting for Asha, his fallback approver; Meena's client travel approved by Asha and
+// verified, so December pays it; Farhan's client dinner rejected by Asha with a reason; Lakshmi's
+// book claim withdrawn and her broadband bill approved by her approver, then rejected by payroll
+// with a reason.
 func seedDemoClaims(e *Env, asha, priya, lakshmi Session) {
 	e.T.Helper()
 	types := demoClaimTypes(e, asha)
@@ -324,16 +337,17 @@ func seedDemoClaims(e *Env, asha, priya, lakshmi Session) {
 	meena := e.SignIn("meena.krishnan@acubetech.example")
 	farhan := e.SignIn("farhan.ahmed@acubetech.example")
 
-	hotel := demoClaim(e, asha, types["HOTEL"], "2026-11-18", "8900.00", "Two nights in Bengaluru for the customer portal workshop", true)
-	demoDecideClaim(e, priya, hotel, map[string]any{"decision": "approve"})
-	demoClaim(e, arjun, types["CONVEY"], "2026-11-24", "740.00", "Cabs to the client office, three days of user acceptance testing", true)
-	travel := demoClaim(e, meena, types["TRAVEL"], "2026-11-12", "6840.00", "Train from Coimbatore to Chennai and back for the quarterly planning", true)
-	demoDecideClaim(e, asha, travel, map[string]any{"decision": "approve"})
+	hotel := demoClaim(e, asha, types["TRAVEL"], "2026-11-18", "8900.00", "Two nights in Bengaluru for the customer portal workshop", "Hotel invoice")
+	demoDecideClaim(e, []Session{priya}, hotel, map[string]any{"decision": "approve"})
+	demoClaim(e, arjun, types["CONVEY"], "2026-11-24", "740.00", "Cabs to the client office, three days of user acceptance testing", "Cab receipts")
+	travel := demoClaim(e, meena, types["TRAVEL"], "2026-11-12", "6840.00", "Train from Coimbatore to Chennai and back for the quarterly planning", "Train tickets")
+	demoDecideClaim(e, []Session{asha}, travel, map[string]any{"decision": "approve"})
 	Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/reimbursements/"+travel+"/verify", asha, nil), 200, "demo claims: Asha verifies Meena's travel")
-	meals := demoClaim(e, farhan, types["MEALS"], "2026-11-20", "2400.00", "Team dinner after the release", false)
-	demoDecideClaim(e, asha, meals, map[string]any{"decision": "reject", "comment": "A team dinner is not a business meal; ask HR about the team budget."})
-	books := demoClaim(e, lakshmi, types["BOOKS"], "2026-11-08", "1450.00", "A book on payroll accounting", true)
+	meals := demoClaim(e, farhan, types["FOOD"], "2026-11-20", "2400.00", "Team dinner after the release", "Restaurant bill")
+	demoDecideClaim(e, []Session{asha}, meals, map[string]any{"decision": "reject", "comment": "A team dinner is not a business meal; ask HR about the team budget."})
+	books := demoClaim(e, lakshmi, types["OTHER"], "2026-11-08", "1450.00", "A book on payroll accounting", "Book invoice")
 	Status(e.T, e.Do(http.MethodPost, "/api/v1/me/reimbursements/"+books+"/withdraw", lakshmi, nil), 200, "demo claims: Lakshmi withdraws")
-	phone := demoClaim(e, lakshmi, types["PHONE"], "2026-11-15", "1000.00", "Broadband, November bill", true)
+	phone := demoClaim(e, lakshmi, types["INTERNET"], "2026-11-15", "1000.00", "Broadband for remote work, November bill", "Broadband bill November")
+	demoDecideClaim(e, []Session{asha, priya}, phone, map[string]any{"decision": "approve"})
 	Status(e.T, e.Do(http.MethodPost, "/api/v1/payroll/reimbursements/"+phone+"/reject", asha, map[string]any{"reason": "The bill is in another person's name; attach one in yours."}), 200, "demo claims: Asha rejects Lakshmi's phone bill")
 }

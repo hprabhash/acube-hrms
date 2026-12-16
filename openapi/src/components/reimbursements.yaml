@@ -80,10 +80,18 @@ ClaimInput:
     value: { $ref: "payroll.yaml#/Rupees" }
     purpose: { type: string, minLength: 3, maxLength: 300 }
     projectId: { type: string, format: uuid }
-    billKept: { type: boolean, description: "The employee keeps the bill (uploads are not built, KL-106)." }
+    billKept: { type: boolean, description: "The employee keeps the bill. Enough at or below the company's bill threshold; above it a bill is uploaded (IMP-166)." }
+    billFileIds:
+      type: array
+      maxItems: 5
+      uniqueItems: true
+      items: { type: string, format: uuid }
+      description: >-
+        The claimant's own ready claim_bill uploads (IMP-166). Required above the company's bill
+        threshold (422 /billFileIds bill_required); each file belongs to one claim.
 Claim:
   type: object
-  required: [id, number, type, expenseDate, value, purpose, project, billKept, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt, paidPeriod]
+  required: [id, number, type, expenseDate, value, purpose, project, billKept, bills, status, approver, submittedAt, managerDecidedAt, verifiedAt, rejectedAt, rejectReason, withdrawnAt, paidPeriod]
   properties:
     id: { type: string, format: uuid }
     number: { type: string }
@@ -105,6 +113,10 @@ Claim:
         id: { type: string, format: uuid }
         name: { type: string }
     billKept: { type: boolean }
+    bills:
+      type: array
+      description: The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others.
+      items: { $ref: "./files.yaml#/FileInfo" }
     status: { $ref: "#/ClaimStatus" }
     approver:
       type: [string, "null"]
@@ -121,8 +133,9 @@ Claim:
       description: The month of the paid payroll run that paid a verified claim (IMP-112); null until then.
 MyReimbursements:
   type: object
-  required: [taxYear, approver, types, claims, totals]
+  required: [taxYear, approver, rules, types, claims, totals]
   properties:
+    rules: { $ref: "./claim-settings.yaml#/ClaimRules" }
     taxYear:
       type: object
       required: [start, end]
@@ -133,6 +146,7 @@ MyReimbursements:
       type: [string, "null"]
       description: Who approves the caller's claims with a manager step; null sends them straight to payroll.
     types:
+      description: The active types the caller may claim (benefit types only while the company has them on, IMP-166).
       type: array
       items:
         type: object

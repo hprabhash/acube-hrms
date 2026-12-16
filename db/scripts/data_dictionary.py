@@ -29,7 +29,7 @@ GROUPS = [
      "payroll_bank_advice_payments"),
     ("Tax declarations", "tax_declaration_windows tax_declarations tax_declaration_submissions tax_declaration_changes tax_proofs tax_proof_files tax_proof_events"),
     ("Loans and advances", "loan_settings employee_loans payroll_run_loan_recoveries"),
-    ("Reimbursements", "claim_types reimbursement_claims payroll_run_claim_payments"),
+    ("Reimbursements", "claim_settings claim_types reimbursement_claims reimbursement_claim_files payroll_run_claim_payments"),
     ("Approvals and projects", "approval_requests approval_steps approval_settings approval_delegations approval_step_events clients projects project_assignments project_assignment_rates project_settings"),
     ("Announcements", "announcements announcement_reads"),
     ("Onboarding", "onboardings onboarding_offers onboarding_checklist_templates onboarding_items onboarding_settings"),
@@ -58,7 +58,7 @@ _PERSONAL = (
 )
 _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
-    "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings assets payroll_settings "
+    "holiday_calendars holidays roles role_permissions leave_types leave_settings leave_policy_settings approval_settings timesheet_settings loan_settings claim_settings assets payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
     "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates project_settings master_values master_value_labels grades shifts attendance_settings"
 )
@@ -76,6 +76,7 @@ DATA_CLASS.update({
     "files": "Personal (contents may be Sensitive)",
     "employee_documents": "Personal (contents may be Sensitive)",
     "tax_proof_files": "Personal (contents may be Sensitive)",
+    "reimbursement_claim_files": "Personal (contents may be Sensitive)",
 })
 KIND = {"p": "Primary key", "u": "Unique", "f": "Foreign key", "x": "Exclusion", "c": "Check"}
 EXTRACTS = ("tables", "columns", "constraints", "indexes", "policies", "triggers", "grants", "functions")

@@ -85,9 +85,10 @@ func (h *Handlers) log() *slog.Logger {
 // mayUpload is the purpose's permission. employee_document: employees.documents.manage, or an
 // employee record of the caller's own (an employee uploads their own documents). tax_proof: an
 // employee record of the caller's own (only the employee proves their declaration, IMP-137).
+// claim_bill: an employee record of the caller's own (only the claimant attaches bills, IMP-166).
 func mayUpload(ctx context.Context, tx db.Tx, b db.Binding, purpose string) error {
 	switch purpose {
-	case "employee_document", "tax_proof":
+	case "employee_document", "tax_proof", "claim_bill":
 		if purpose == "employee_document" {
 			ok, err := db.HasPermission(ctx, tx, documentsManage)
 			if err != nil || ok {

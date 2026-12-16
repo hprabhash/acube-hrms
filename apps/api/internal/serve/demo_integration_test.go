@@ -536,6 +536,7 @@ func TestSeedDemoPayroll(t *testing.T) {
 	// (December is not stale, checked above): Asha's phone bill paid by November, her hotel stay
 	// approved by Priya, Arjun's conveyance waiting for Asha, Meena's travel verified, Farhan's
 	// meals rejected by his approver, Lakshmi's book claim withdrawn and her phone bill rejected.
+	// IMP-166: the owner's types, each claim with an uploaded bill, the manager first.
 	type claim struct {
 		Number, Status, Approver string
 		PaidPeriod               *string
@@ -561,8 +562,8 @@ func TestSeedDemoPayroll(t *testing.T) {
 		states[c.Employee.Code+" "+c.Claim.Type.Code] = s
 	}
 	want := map[string]string{
-		"ATS-000001 PHONE": "verified:2026-11", "ATS-000001 HOTEL": "approved", "ATS-000103 CONVEY": "submitted", "ATS-000104 TRAVEL": "verified",
-		"ATS-000109 MEALS": "rejected", "ATS-000108 BOOKS": "withdrawn", "ATS-000108 PHONE": "rejected",
+		"ATS-000001 INTERNET": "verified:2026-11", "ATS-000001 TRAVEL": "approved", "ATS-000103 CONVEY": "submitted", "ATS-000104 TRAVEL": "verified",
+		"ATS-000109 FOOD": "rejected", "ATS-000108 OTHER": "withdrawn", "ATS-000108 INTERNET": "rejected",
 	}
 	if len(states) != len(want) || all.ToVerify != 1 {
 		t.Fatalf("demo claims: %v, %d to verify", states, all.ToVerify)

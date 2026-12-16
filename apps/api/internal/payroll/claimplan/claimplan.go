@@ -115,7 +115,7 @@ var suggested = []Suggested{{
 		{Code: "OTHER", Name: "Other business expense", Group: Business, Period: NoLimit, LimitNote: "Actuals",
 			Proof: "Bill or receipt", ManagerStep: true, Tax: Exempt},
 	},
-}}
+}, ownerSet20261216} // IMP-166: the owner's six types from 2026-12-16 (suggested_2026_12_16.go).
 
 // SuggestedOn is the suggested set in force on a day.
 func SuggestedOn(on time.Time) (Suggested, error) {

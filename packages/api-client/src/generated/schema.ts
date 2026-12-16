@@ -829,6 +829,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/claim-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Reimbursement settings
+         * @description The bill threshold above which a claim needs an uploaded bill, whether every claim goes to the manager first, and whether tax-free benefit types may be claimed (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001 provisional defaults: Rs 500, on, off), with the source of the values in force. A change applies to claims submitted after it.
+         */
+        readonly get: operations["getClaimSettings"];
+        /**
+         * Change the reimbursement settings
+         * @description A new version of the claims area (IMP-152, which also covers the claim types), for claims submitted from changesApplyFrom: today, or the day after the last approved payroll month. Claims already submitted keep their terms. A locked area is 409 setting_locked. The threshold runs ₹0 to ₹10,00,000 (422 /billThreshold).
+         */
+        readonly put: operations["updateClaimSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/clients": {
         readonly parameters: {
             readonly query?: never;
@@ -3429,7 +3453,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Claim a reimbursement
-         * @description Claims an active type (422 /typeId). The expense date is not in the future nor before the previous tax year (422 /expenseDate); the value is more than zero and at most ₹10,00,000 (422 /value); a type that needs a bill refuses a claim without one (422 /billKept bill_required); a tax-free benefit stays within what is left of the tax year's limit (422 /value over_limit); a project is one the caller is assigned to (422 /projectId). A type with a manager step goes to the caller's approver in the approvals inbox; otherwise, or without an approver, straight to payroll.
+         * @description Claims an active type (422 /typeId). The expense date is not in the future nor before the previous tax year (422 /expenseDate); the value is more than zero and at most ₹10,00,000 (422 /value); a type that needs a bill refuses a claim without one (422 /billKept bill_required); a tax-free benefit stays within what is left of the tax year's limit (422 /value over_limit); a project is one the caller is assigned to (422 /projectId). Under the company's claim settings (IMP-166): a claim above the bill threshold needs an uploaded bill, the caller's own ready claim_bill files not on another claim (422 /billFileIds); a tax-free benefit type is refused while benefit types are off (422 /typeId benefit_off). With every claim to the manager first (the default), or a type with a manager step, the claim goes to the caller's approver in the approvals inbox; otherwise, or without an approver, straight to payroll. The claim keeps the settings version it was submitted under.
          */
         readonly post: operations["submitMyReimbursement"];
         readonly delete?: never;
@@ -7281,6 +7305,8 @@ export type components = {
             /** @description The name of who holds the manager step; null without one. */
             readonly approver: string | null;
             readonly billKept: boolean;
+            /** @description The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others. */
+            readonly bills: readonly components["schemas"]["FileInfo"][];
             /** Format: date */
             readonly expenseDate: string;
             /** Format: uuid */
@@ -7321,7 +7347,9 @@ export type components = {
          */
         readonly ClaimGroup: "benefit" | "business";
         readonly ClaimInput: {
-            /** @description The employee keeps the bill (uploads are not built, KL-106). */
+            /** @description The claimant's own ready claim_bill uploads (IMP-166). Required above the company's bill threshold (422 /billFileIds bill_required); each file belongs to one claim. */
+            readonly billFileIds?: readonly string[];
+            /** @description The employee keeps the bill. Enough at or below the company's bill threshold; above it a bill is uploaded (IMP-166). */
             readonly billKept: boolean;
             /** Format: date */
             readonly expenseDate: string;
@@ -7337,6 +7365,41 @@ export type components = {
          * @enum {string}
          */
         readonly ClaimPeriod: "month" | "year" | "none";
+        /** @description The reimbursement settings a new claim follows today (IMP-166), with their version and source. */
+        readonly ClaimRules: {
+            readonly benefitTypesEnabled: boolean;
+            readonly billThreshold: components["schemas"]["Rupees"];
+            readonly managerFirst: boolean;
+            readonly source: string;
+            readonly version: number;
+        };
+        /** @description The reimbursement policy (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001): provisional defaults a bill upload above Rs 500, every claim to the manager then payroll, tax-free benefit types off until the CA sets them. A change applies from changesApplyFrom (today, or the day after the last approved payroll month); a claim keeps the version it was submitted under. */
+        readonly ClaimSettings: {
+            /** @description Whether tax-free benefit types may be claimed (off until the CA sets them). */
+            readonly benefitTypesEnabled: boolean;
+            readonly billThreshold: components["schemas"]["Rupees"];
+            /**
+             * Format: date
+             * @description The day a change made now would apply from.
+             */
+            readonly changesApplyFrom: string;
+            /**
+             * Format: date
+             * @description The day the latest values apply from; null for the values from the start.
+             */
+            readonly effectiveFrom: string | null;
+            /** @description Every claim goes to the claimant's approver first, then payroll; off, only types with a manager step do. */
+            readonly managerFirst: boolean;
+            /** @description The source of the latest values (the latest version's, else the owner's default). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+        };
+        readonly ClaimSettingsPut: {
+            readonly benefitTypesEnabled: boolean;
+            readonly billThreshold: components["schemas"]["Rupees"];
+            readonly managerFirst: boolean;
+        };
         /**
          * @description submitted waits for the approver; approved waits for payroll; verified is paid with the next regular run (IMP-112).
          * @enum {string}
@@ -8144,10 +8207,10 @@ export type components = {
             readonly status: "pending" | "ready" | "rejected" | "deleted";
         };
         /**
-         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each). Later units add their own purposes (`ticket_attachment`, `claim_bill`).
+         * @description What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each). A later unit adds `ticket_attachment`.
          * @enum {string}
          */
-        readonly FilePurpose: "employee_document" | "tax_proof";
+        readonly FilePurpose: "employee_document" | "tax_proof" | "claim_bill";
         /**
          * @description Optional; used where a state's professional tax has a women's table (IMP-097).
          * @enum {string}
@@ -9083,6 +9146,7 @@ export type components = {
             /** @description Who approves the caller's claims with a manager step; null sends them straight to payroll. */
             readonly approver: string | null;
             readonly claims: readonly components["schemas"]["Claim"][];
+            readonly rules: components["schemas"]["ClaimRules"];
             readonly taxYear: {
                 /** Format: date */
                 readonly end: string;
@@ -9098,6 +9162,7 @@ export type components = {
                 readonly waiting: components["schemas"]["Rupees"];
                 readonly waitingClaims: number;
             };
+            /** @description The active types the caller may claim (benefit types only while the company has them on, IMP-166). */
             readonly types: readonly {
                 readonly left: components["schemas"]["NullableRupees"];
                 readonly type: components["schemas"]["ClaimType"];
@@ -10263,7 +10328,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets" | "loans" | "claims";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -14730,6 +14795,98 @@ export interface operations {
             readonly 404: components["responses"]["NotFound"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getClaimSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "billThreshold": "500.00",
+                     *       "managerFirst": true,
+                     *       "benefitTypesEnabled": false,
+                     *       "source": "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)",
+                     *       "effectiveFrom": null,
+                     *       "changesApplyFrom": "2026-12-17",
+                     *       "version": "\"1781654400000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateClaimSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "billThreshold": "1000.00",
+                 *       "managerFirst": true,
+                 *       "benefitTypesEnabled": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["ClaimSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "billThreshold": "500.00",
+                     *       "managerFirst": true,
+                     *       "benefitTypesEnabled": false,
+                     *       "source": "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)",
+                     *       "effectiveFrom": null,
+                     *       "changesApplyFrom": "2026-12-17",
+                     *       "version": "\"1781654400000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["ClaimSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -24720,6 +24877,13 @@ export interface operations {
                      *         "end": "2027-03-31"
                      *       },
                      *       "approver": "Karthik Raman",
+                     *       "rules": {
+                     *         "billThreshold": "500.00",
+                     *         "managerFirst": true,
+                     *         "benefitTypesEnabled": false,
+                     *         "version": 1,
+                     *         "source": "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)"
+                     *       },
                      *       "types": [
                      *         {
                      *           "type": {
@@ -24759,6 +24923,17 @@ export interface operations {
                      *           "purpose": "2 nights, Bengaluru · client workshop",
                      *           "project": null,
                      *           "billKept": true,
+                     *           "bills": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-00000000f101",
+                     *               "purpose": "claim_bill",
+                     *               "originalName": "Hotel invoice.pdf",
+                     *               "contentType": "application/pdf",
+                     *               "sizeBytes": 184320,
+                     *               "status": "ready",
+                     *               "createdAt": "2026-11-22T09:28:00Z"
+                     *             }
+                     *           ],
                      *           "status": "submitted",
                      *           "approver": "Karthik Raman",
                      *           "submittedAt": "2026-11-22T09:30:00Z",
@@ -24807,7 +24982,10 @@ export interface operations {
                  *       "expenseDate": "2026-11-21",
                  *       "value": "8900.00",
                  *       "purpose": "2 nights, Bengaluru · client workshop",
-                 *       "billKept": true
+                 *       "billKept": true,
+                 *       "billFileIds": [
+                 *         "00000000-0000-7000-8000-00000000f101"
+                 *       ]
                  *     }
                  */
                 readonly "application/json": components["schemas"]["ClaimInput"];
@@ -24838,6 +25016,17 @@ export interface operations {
                      *       "purpose": "2 nights, Bengaluru · client workshop",
                      *       "project": null,
                      *       "billKept": true,
+                     *       "bills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f101",
+                     *           "purpose": "claim_bill",
+                     *           "originalName": "Hotel invoice.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 184320,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-11-22T09:28:00Z"
+                     *         }
+                     *       ],
                      *       "status": "submitted",
                      *       "approver": "Karthik Raman",
                      *       "submittedAt": "2026-11-22T09:30:00Z",
@@ -24892,6 +25081,17 @@ export interface operations {
                      *       "purpose": "2 nights, Bengaluru · client workshop",
                      *       "project": null,
                      *       "billKept": true,
+                     *       "bills": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000f101",
+                     *           "purpose": "claim_bill",
+                     *           "originalName": "Hotel invoice.pdf",
+                     *           "contentType": "application/pdf",
+                     *           "sizeBytes": 184320,
+                     *           "status": "ready",
+                     *           "createdAt": "2026-11-22T09:28:00Z"
+                     *         }
+                     *       ],
                      *       "status": "withdrawn",
                      *       "approver": "Karthik Raman",
                      *       "submittedAt": "2026-11-22T09:30:00Z",
@@ -27723,6 +27923,17 @@ export interface operations {
                      *             "purpose": "2 nights, Bengaluru · client workshop",
                      *             "project": null,
                      *             "billKept": true,
+                     *             "bills": [
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000f101",
+                     *                 "purpose": "claim_bill",
+                     *                 "originalName": "Hotel invoice.pdf",
+                     *                 "contentType": "application/pdf",
+                     *                 "sizeBytes": 184320,
+                     *                 "status": "ready",
+                     *                 "createdAt": "2026-11-22T09:28:00Z"
+                     *               }
+                     *             ],
                      *             "status": "submitted",
                      *             "approver": "Karthik Raman",
                      *             "submittedAt": "2026-11-22T09:30:00Z",
@@ -27794,6 +28005,17 @@ export interface operations {
                      *         "purpose": "2 nights, Bengaluru · client workshop",
                      *         "project": null,
                      *         "billKept": true,
+                     *         "bills": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000f101",
+                     *             "purpose": "claim_bill",
+                     *             "originalName": "Hotel invoice.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 184320,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-11-22T09:28:00Z"
+                     *           }
+                     *         ],
                      *         "status": "submitted",
                      *         "approver": "Karthik Raman",
                      *         "submittedAt": "2026-11-22T09:30:00Z",
@@ -27857,6 +28079,17 @@ export interface operations {
                      *         "purpose": "2 nights, Bengaluru · client workshop",
                      *         "project": null,
                      *         "billKept": true,
+                     *         "bills": [
+                     *           {
+                     *             "id": "00000000-0000-7000-8000-00000000f101",
+                     *             "purpose": "claim_bill",
+                     *             "originalName": "Hotel invoice.pdf",
+                     *             "contentType": "application/pdf",
+                     *             "sizeBytes": 184320,
+                     *             "status": "ready",
+                     *             "createdAt": "2026-11-22T09:28:00Z"
+                     *           }
+                     *         ],
                      *         "status": "submitted",
                      *         "approver": "Karthik Raman",
                      *         "submittedAt": "2026-11-22T09:30:00Z",
@@ -34815,6 +35048,17 @@ export interface operations {
                      *             "purpose": "2 nights, Bengaluru · client workshop",
                      *             "project": null,
                      *             "billKept": true,
+                     *             "bills": [
+                     *               {
+                     *                 "id": "00000000-0000-7000-8000-00000000f101",
+                     *                 "purpose": "claim_bill",
+                     *                 "originalName": "Hotel invoice.pdf",
+                     *                 "contentType": "application/pdf",
+                     *                 "sizeBytes": 184320,
+                     *                 "status": "ready",
+                     *                 "createdAt": "2026-11-22T09:28:00Z"
+                     *               }
+                     *             ],
                      *             "status": "submitted",
                      *             "approver": "Karthik Raman",
                      *             "submittedAt": "2026-11-22T09:30:00Z",

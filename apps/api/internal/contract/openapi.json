@@ -17806,6 +17806,13 @@
           "end": "2027-03-31"
          },
          "approver": "Karthik Raman",
+         "rules": {
+          "billThreshold": "500.00",
+          "managerFirst": true,
+          "benefitTypesEnabled": false,
+          "version": 1,
+          "source": "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)"
+         },
          "types": [
           {
            "type": {
@@ -17845,6 +17852,17 @@
            "purpose": "2 nights, Bengaluru · client workshop",
            "project": null,
            "billKept": true,
+           "bills": [
+            {
+             "id": "00000000-0000-7000-8000-00000000f101",
+             "purpose": "claim_bill",
+             "originalName": "Hotel invoice.pdf",
+             "contentType": "application/pdf",
+             "sizeBytes": 184320,
+             "status": "ready",
+             "createdAt": "2026-11-22T09:28:00Z"
+            }
+           ],
            "status": "submitted",
            "approver": "Karthik Raman",
            "submittedAt": "2026-11-22T09:30:00Z",
@@ -17888,7 +17906,7 @@
      "Payroll"
     ],
     "summary": "Claim a reimbursement",
-    "description": "Claims an active type (422 /typeId). The expense date is not in the future nor before the previous tax year (422 /expenseDate); the value is more than zero and at most ₹10,00,000 (422 /value); a type that needs a bill refuses a claim without one (422 /billKept bill_required); a tax-free benefit stays within what is left of the tax year's limit (422 /value over_limit); a project is one the caller is assigned to (422 /projectId). A type with a manager step goes to the caller's approver in the approvals inbox; otherwise, or without an approver, straight to payroll.",
+    "description": "Claims an active type (422 /typeId). The expense date is not in the future nor before the previous tax year (422 /expenseDate); the value is more than zero and at most ₹10,00,000 (422 /value); a type that needs a bill refuses a claim without one (422 /billKept bill_required); a tax-free benefit stays within what is left of the tax year's limit (422 /value over_limit); a project is one the caller is assigned to (422 /projectId). Under the company's claim settings (IMP-166): a claim above the bill threshold needs an uploaded bill, the caller's own ready claim_bill files not on another claim (422 /billFileIds); a tax-free benefit type is refused while benefit types are off (422 /typeId benefit_off). With every claim to the manager first (the default), or a type with a manager step, the claim goes to the caller's approver in the approvals inbox; otherwise, or without an approver, straight to payroll. The claim keeps the settings version it was submitted under.",
     "security": [
      {
       "session": [],
@@ -17922,7 +17940,10 @@
         "expenseDate": "2026-11-21",
         "value": "8900.00",
         "purpose": "2 nights, Bengaluru · client workshop",
-        "billKept": true
+        "billKept": true,
+        "billFileIds": [
+         "00000000-0000-7000-8000-00000000f101"
+        ]
        }
       }
      }
@@ -17960,6 +17981,17 @@
          "purpose": "2 nights, Bengaluru · client workshop",
          "project": null,
          "billKept": true,
+         "bills": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f101",
+           "purpose": "claim_bill",
+           "originalName": "Hotel invoice.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 184320,
+           "status": "ready",
+           "createdAt": "2026-11-22T09:28:00Z"
+          }
+         ],
          "status": "submitted",
          "approver": "Karthik Raman",
          "submittedAt": "2026-11-22T09:30:00Z",
@@ -18053,6 +18085,17 @@
          "purpose": "2 nights, Bengaluru · client workshop",
          "project": null,
          "billKept": true,
+         "bills": [
+          {
+           "id": "00000000-0000-7000-8000-00000000f101",
+           "purpose": "claim_bill",
+           "originalName": "Hotel invoice.pdf",
+           "contentType": "application/pdf",
+           "sizeBytes": 184320,
+           "status": "ready",
+           "createdAt": "2026-11-22T09:28:00Z"
+          }
+         ],
          "status": "withdrawn",
          "approver": "Karthik Raman",
          "submittedAt": "2026-11-22T09:30:00Z",
@@ -18139,6 +18182,17 @@
             "purpose": "2 nights, Bengaluru · client workshop",
             "project": null,
             "billKept": true,
+            "bills": [
+             {
+              "id": "00000000-0000-7000-8000-00000000f101",
+              "purpose": "claim_bill",
+              "originalName": "Hotel invoice.pdf",
+              "contentType": "application/pdf",
+              "sizeBytes": 184320,
+              "status": "ready",
+              "createdAt": "2026-11-22T09:28:00Z"
+             }
+            ],
             "status": "submitted",
             "approver": "Karthik Raman",
             "submittedAt": "2026-11-22T09:30:00Z",
@@ -18240,6 +18294,17 @@
             "purpose": "2 nights, Bengaluru · client workshop",
             "project": null,
             "billKept": true,
+            "bills": [
+             {
+              "id": "00000000-0000-7000-8000-00000000f101",
+              "purpose": "claim_bill",
+              "originalName": "Hotel invoice.pdf",
+              "contentType": "application/pdf",
+              "sizeBytes": 184320,
+              "status": "ready",
+              "createdAt": "2026-11-22T09:28:00Z"
+             }
+            ],
             "status": "submitted",
             "approver": "Karthik Raman",
             "submittedAt": "2026-11-22T09:30:00Z",
@@ -18339,6 +18404,17 @@
           "purpose": "2 nights, Bengaluru · client workshop",
           "project": null,
           "billKept": true,
+          "bills": [
+           {
+            "id": "00000000-0000-7000-8000-00000000f101",
+            "purpose": "claim_bill",
+            "originalName": "Hotel invoice.pdf",
+            "contentType": "application/pdf",
+            "sizeBytes": 184320,
+            "status": "ready",
+            "createdAt": "2026-11-22T09:28:00Z"
+           }
+          ],
           "status": "submitted",
           "approver": "Karthik Raman",
           "submittedAt": "2026-11-22T09:30:00Z",
@@ -18455,6 +18531,17 @@
           "purpose": "2 nights, Bengaluru · client workshop",
           "project": null,
           "billKept": true,
+          "bills": [
+           {
+            "id": "00000000-0000-7000-8000-00000000f101",
+            "purpose": "claim_bill",
+            "originalName": "Hotel invoice.pdf",
+            "contentType": "application/pdf",
+            "sizeBytes": 184320,
+            "status": "ready",
+            "createdAt": "2026-11-22T09:28:00Z"
+           }
+          ],
           "status": "submitted",
           "approver": "Karthik Raman",
           "submittedAt": "2026-11-22T09:30:00Z",
@@ -18876,6 +18963,164 @@
      },
      "403": {
       "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/claim-settings": {
+   "get": {
+    "operationId": "getClaimSettings",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Reimbursement settings",
+    "description": "The bill threshold above which a claim needs an uploaded bill, whether every claim goes to the manager first, and whether tax-free benefit types may be claimed (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001 provisional defaults: Rs 500, on, off), with the source of the values in force. A change applies to claims submitted after it.",
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only. payroll.salary.manage and payroll.salary.view also read; only payroll.settings.manage changes them."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClaimSettings"
+        },
+        "example": {
+         "billThreshold": "500.00",
+         "managerFirst": true,
+         "benefitTypesEnabled": false,
+         "source": "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)",
+         "effectiveFrom": null,
+         "changesApplyFrom": "2026-12-17",
+         "version": "\"1781654400000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   },
+   "put": {
+    "operationId": "updateClaimSettings",
+    "tags": [
+     "Payroll"
+    ],
+    "summary": "Change the reimbursement settings",
+    "description": "A new version of the claims area (IMP-152, which also covers the claim types), for claims submitted from changesApplyFrom: today, or the day after the last approved payroll month. Claims already submitted keep their terms. A locked area is 409 setting_locked. The threshold runs ₹0 to ₹10,00,000 (422 /billThreshold).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "payroll.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "claim.settings_updated",
+    "parameters": [
+     {
+      "$ref": "#/components/parameters/IfMatch"
+     }
+    ],
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ClaimSettingsPut"
+       },
+       "example": {
+        "billThreshold": "1000.00",
+        "managerFirst": true,
+        "benefitTypesEnabled": false
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The settings.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       },
+       "ETag": {
+        "$ref": "#/components/headers/ETag"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClaimSettings"
+        },
+        "example": {
+         "billThreshold": "500.00",
+         "managerFirst": true,
+         "benefitTypesEnabled": false,
+         "source": "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)",
+         "effectiveFrom": null,
+         "changesApplyFrom": "2026-12-17",
+         "version": "\"1781654400000000\""
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "412": {
+      "$ref": "#/components/responses/PreconditionFailed"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "428": {
+      "$ref": "#/components/responses/PreconditionRequired"
      },
      "429": {
       "$ref": "#/components/responses/TooManyRequests"
@@ -40215,7 +40460,8 @@
      "leave_policy",
      "approvals",
      "timesheets",
-     "loans"
+     "loans",
+     "claims"
     ],
     "description": "A policy settings area; each is one existing settings store and the tables its lock covers."
    },
@@ -41821,9 +42067,10 @@
     "type": "string",
     "enum": [
      "employee_document",
-     "tax_proof"
+     "tax_proof",
+     "claim_bill"
     ],
-    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each). Later units add their own purposes (`ticket_attachment`, `claim_bill`)."
+    "description": "What the file is for; decides the permission needed and the limits (A20). tax_proof since IMP-137 (a tax proof's files: up to five per proof, 10 MB each); claim_bill since IMP-166 (a reimbursement claim's bills, uploaded by the claimant: up to five per claim, 10 MB each). A later unit adds `ticket_attachment`."
    },
    "FileInfo": {
     "type": "object",
@@ -48396,6 +48643,35 @@
      }
     }
    },
+   "ClaimRules": {
+    "type": "object",
+    "description": "The reimbursement settings a new claim follows today (IMP-166), with their version and source.",
+    "required": [
+     "billThreshold",
+     "managerFirst",
+     "benefitTypesEnabled",
+     "version",
+     "source"
+    ],
+    "properties": {
+     "billThreshold": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "managerFirst": {
+      "type": "boolean"
+     },
+     "benefitTypesEnabled": {
+      "type": "boolean"
+     },
+     "version": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
    "ClaimGroup": {
     "type": "string",
     "enum": [
@@ -48539,6 +48815,7 @@
      "purpose",
      "project",
      "billKept",
+     "bills",
      "status",
      "approver",
      "submittedAt",
@@ -48613,6 +48890,13 @@
      "billKept": {
       "type": "boolean"
      },
+     "bills": {
+      "type": "array",
+      "description": "The bills uploaded with the claim (IMP-166), read by the claimant, the claim's approver and salary readers; empty for others.",
+      "items": {
+       "$ref": "#/components/schemas/FileInfo"
+      }
+     },
      "status": {
       "$ref": "#/components/schemas/ClaimStatus"
      },
@@ -48676,11 +48960,15 @@
     "required": [
      "taxYear",
      "approver",
+     "rules",
      "types",
      "claims",
      "totals"
     ],
     "properties": {
+     "rules": {
+      "$ref": "#/components/schemas/ClaimRules"
+     },
      "taxYear": {
       "type": "object",
       "required": [
@@ -48706,6 +48994,7 @@
       "description": "Who approves the caller's claims with a manager step; null sends them straight to payroll."
      },
      "types": {
+      "description": "The active types the caller may claim (benefit types only while the company has them on, IMP-166).",
       "type": "array",
       "items": {
        "type": "object",
@@ -48804,7 +49093,17 @@
      },
      "billKept": {
       "type": "boolean",
-      "description": "The employee keeps the bill (uploads are not built, KL-106)."
+      "description": "The employee keeps the bill. Enough at or below the company's bill threshold; above it a bill is uploaded (IMP-166)."
+     },
+     "billFileIds": {
+      "type": "array",
+      "maxItems": 5,
+      "uniqueItems": true,
+      "items": {
+       "type": "string",
+       "format": "uuid"
+      },
+      "description": "The claimant's own ready claim_bill uploads (IMP-166). Required above the company's bill threshold (422 /billFileIds bill_required); each file belongs to one claim."
      }
     }
    },
@@ -49084,6 +49383,73 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 999
+     }
+    }
+   },
+   "ClaimSettings": {
+    "type": "object",
+    "description": "The reimbursement policy (IMP-166; owner decision 2026-12-16 item 13, BR-CLM-001): provisional defaults a bill upload above Rs 500, every claim to the manager then payroll, tax-free benefit types off until the CA sets them. A change applies from changesApplyFrom (today, or the day after the last approved payroll month); a claim keeps the version it was submitted under.",
+    "required": [
+     "billThreshold",
+     "managerFirst",
+     "benefitTypesEnabled",
+     "source",
+     "effectiveFrom",
+     "changesApplyFrom",
+     "version"
+    ],
+    "properties": {
+     "billThreshold": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "managerFirst": {
+      "type": "boolean",
+      "description": "Every claim goes to the claimant's approver first, then payroll; off, only types with a manager step do."
+     },
+     "benefitTypesEnabled": {
+      "type": "boolean",
+      "description": "Whether tax-free benefit types may be claimed (off until the CA sets them)."
+     },
+     "source": {
+      "type": "string",
+      "description": "The source of the latest values (the latest version's, else the owner's default)."
+     },
+     "effectiveFrom": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The day the latest values apply from; null for the values from the start."
+     },
+     "changesApplyFrom": {
+      "type": "string",
+      "format": "date",
+      "description": "The day a change made now would apply from."
+     },
+     "version": {
+      "type": "string",
+      "description": "The ETag value for If-Match."
+     }
+    }
+   },
+   "ClaimSettingsPut": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "billThreshold",
+     "managerFirst",
+     "benefitTypesEnabled"
+    ],
+    "properties": {
+     "billThreshold": {
+      "$ref": "#/components/schemas/Rupees"
+     },
+     "managerFirst": {
+      "type": "boolean"
+     },
+     "benefitTypesEnabled": {
+      "type": "boolean"
      }
     }
    },

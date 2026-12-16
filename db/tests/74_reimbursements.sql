@@ -71,6 +71,15 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:set, $q$UPDATE claim_types SET limit_am
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, $q$UPDATE claim_types SET active = true RETURNING 'x'$q$), 'ok', 'an employee changes nothing (no row is theirs to change)');
 SELECT pg_temp.assert_fails($q$DELETE FROM claim_types$q$, 'P0001', 'types are never deleted');
 UPDATE claim_types SET active = true;
+-- 00079 (IMP-166): this file tests the IMP-111 rules, so the company's claim settings are set out of
+-- their way (no bill upload threshold in reach, benefit types on, the type decides the manager step);
+-- db/tests/102_claim_settings.sql tests the settings.
+UPDATE claim_settings SET bill_threshold = 1000000, benefit_types_enabled = true, manager_first = false;
+-- 00079 also holds a claim's approval request to the claimant's approver, so uMgr is Asha's (the
+-- HR fallback: leave.manage for all branches) while the requests below are filed by hand.
+INSERT INTO roles (id, tenant_id, key, name, is_system, requires_two_step) VALUES ('00000000-0000-7000-8000-0000000014d3', :A, 'claim_mgr_test', 'Claim approver test', false, false);
+INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES (:A, '00000000-0000-7000-8000-0000000014d3', 'leave.manage', 'use');
+INSERT INTO user_roles (id, tenant_id, user_id, role_id, all_branches, granted_by) VALUES ('00000000-0000-7000-8000-0000000014e3', :A, :uMgr, '00000000-0000-7000-8000-0000000014d3', true, :uPay);
 
 -- Claims. HOTEL goes to the manager (an approval request with one step for uMgr); FUEL to payroll.
 INSERT INTO approval_requests (id, tenant_id, request_type, subject_id, requested_by_user_id) VALUES
@@ -133,12 +142,12 @@ SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, format(:claim, '00000000-0000-7000
 SELECT pg_temp.assert_eq(pg_temp.as_app(:pay, $q$UPDATE reimbursement_claims SET status = 'verified' WHERE number LIKE '%-005' RETURNING 'x'$q$), 'error 55000', 'is not theirs to verify');
 SELECT pg_temp.assert_fails($q$DELETE FROM reimbursement_claims$q$, 'P0001', 'claims are never deleted');
 
--- Without an approver a manager-step claim goes straight to payroll (-003 and -005 above had
--- requests filed by hand); once the claimant has one, it cannot skip them.
+-- Without an approver a manager-step claim goes straight to payroll; once the claimant has one, it
+-- cannot skip them.
+DELETE FROM user_roles WHERE id = '00000000-0000-7000-8000-0000000014e3';
+SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format('SELECT (app.leave_approver(%L) IS NULL)::text', :asha)), 'true', 'Asha has no approver');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:claim, '00000000-0000-7000-8000-0000000014fa', :asha, 'HOTEL', 400, 'NULL')),
   :year || '-006 approved', 'no approver: straight to payroll');
-INSERT INTO roles (id, tenant_id, key, name, is_system, requires_two_step) VALUES ('00000000-0000-7000-8000-0000000014d3', :A, 'claim_mgr_test', 'Claim approver test', false, false);
-INSERT INTO role_permissions (tenant_id, role_id, permission_code, grant_kind) VALUES (:A, '00000000-0000-7000-8000-0000000014d3', 'leave.manage', 'use');
 INSERT INTO user_roles (id, tenant_id, user_id, role_id, all_branches, granted_by) VALUES ('00000000-0000-7000-8000-0000000014e3', :A, :uMgr, '00000000-0000-7000-8000-0000000014d3', true, :uPay);
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format('SELECT (app.leave_approver(%L) IS NOT NULL)::text', :asha)), 'true', 'Asha now has an approver');
 SELECT pg_temp.assert_eq(pg_temp.as_app(:asha_tok, format(:claim, '00000000-0000-7000-8000-0000000014f9', :asha, 'HOTEL', 500, 'NULL')), 'error 23514', 'a type with a manager step does not skip the approver');

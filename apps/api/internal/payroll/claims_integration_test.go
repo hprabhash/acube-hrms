@@ -22,8 +22,23 @@ func TestClaimsPaidWithSalary(t *testing.T) {
 	e := k.e
 	a := e.SignIn("Asha@tenant-a.example")
 
-	types := apitest.JSON[struct{ Data []struct{ ID, Code string } }](t,
-		e.Do(http.MethodPost, "/api/v1/payroll/claim-types/suggested", k.pay, nil, "Idempotency-Key", "s1"), 200).Data
+	// The tax treatments under test are the IMP-111 benefit types, added as the company's own (the
+	// suggested set is the owner's business types since 2026-12-16), with the company's claim
+	// settings (IMP-166) out of the way: benefit types on, no bill upload in reach, the type decides
+	// the manager step.
+	type claimType struct{ ID, Code string }
+	var types []claimType
+	for _, ty := range []map[string]any{
+		{"code": "FUEL", "name": "Fuel & vehicle upkeep", "limit": "1600.00", "period": "month", "taxTreatment": "exempt"},
+		{"code": "BOOKS", "name": "Books & learning", "limit": "6000.00", "period": "year", "taxTreatment": "taxable"},
+		{"code": "LTA", "name": "Leave travel (LTA)", "limit": "30000.00", "period": "year", "taxTreatment": "old_regime"},
+	} {
+		ty["group"], ty["limitNote"], ty["proof"], ty["billRequired"], ty["managerStep"], ty["active"], ty["sortOrder"] = "benefit", "", "Bills", true, false, true, 1
+		types = append(types, apitest.JSON[claimType](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types", k.pay, ty, "Idempotency-Key", "t-"+ty["code"].(string)), 201))
+	}
+	cs := apitest.JSON[struct{ Version string }](t, e.Do(http.MethodGet, "/api/v1/claim-settings", k.pay, nil), 200)
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/claim-settings", k.pay, map[string]any{"billThreshold": "1000000.00", "managerFirst": false,
+		"benefitTypesEnabled": true}, "If-Match", cs.Version), 200, "the claim settings out of the way")
 	typeID := func(code string) string {
 		for _, x := range types {
 			if x.Code == code {

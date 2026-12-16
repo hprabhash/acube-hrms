@@ -24,3 +24,9 @@ GET /employees/{employeeId}/documents added the new `tax_proof` enum value to th
 POST /employees/{employeeId}/documents added the new `tax_proof` enum value to the `file/purpose` response property for the response status `201`
 POST /files/uploads added the new `tax_proof` enum value to the `file/purpose` response property for the response status `201`
 POST /files/{fileId}/complete added the new `tax_proof` enum value to the `purpose` response property for the response status `200`
+
+# IMP-166: FilePurpose gains `claim_bill` (a reimbursement claim's bills through the shared upload flow, owner decision 2026-12-16 item 13: a bill upload above Rs 500; the files policy named it from IMP-119). Approved as an owner-level default under the owner's directive of 2026-12-13 ("go with recommended defaults", owner-level decisions included), as for IMP-137's tax_proof; no external clients exist.
+GET /employees/{employeeId}/documents added the new `claim_bill` enum value to the `data/items/file/purpose` response property for the response status `200`
+POST /employees/{employeeId}/documents added the new `claim_bill` enum value to the `file/purpose` response property for the response status `201`
+POST /files/uploads added the new `claim_bill` enum value to the `file/purpose` response property for the response status `201`
+POST /files/{fileId}/complete added the new `claim_bill` enum value to the `purpose` response property for the response status `200`

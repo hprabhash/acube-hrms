@@ -40,7 +40,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00073 (IMP-156): attendance.flag_decided.
   'attendance.correction_cancelled,attendance.correction_requested,attendance.flag_decided,attendance.night_consent_recorded,attendance.night_consent_revoked,attendance.night_safeguards_confirmed,attendance.punched,attendance.settings_updated,audit.export_started,auth.oidc_sign_in_succeeded,'
   'auth.session_revoked,auth.sign_in_succeeded,auth.signed_out,auth.totp_enrolment_started,auth.trusted_device_revoked,'
-  'auth.two_step_succeeded,branch.default_shift_set,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
+  -- 00079 (IMP-166): claim.settings_updated.
+  'auth.two_step_succeeded,branch.default_shift_set,claim.settings_updated,claim_type.created,claim_type.suggested_added,claim_type.updated,client.created,client.updated,department.created,department.updated,'
   'designation.created,designation.updated,employee.bank_account_added,employee.bank_accounts_viewed,employee.bank_change_approved,employee.bank_change_cancelled,employee.bank_change_rejected,employee.bank_change_requested,employee.change_request_revealed,employee.document_attached,employee.document_rejected,employee.document_verified,employee.pan_change_approved,employee.pan_change_cancelled,employee.pan_change_rejected,employee.pan_change_requested,employee.pan_revealed,employee.pan_set,employee.pt_exemption_set,'
   'employee_salary.created,employee_salary.viewed,'
   -- 00055 (IMP-124) and 00058 (IMP-125): the exit names.

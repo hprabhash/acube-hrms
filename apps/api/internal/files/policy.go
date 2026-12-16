@@ -35,8 +35,9 @@ type Policy struct {
 // MiB is 2^20 bytes.
 const MiB = 1 << 20
 
-// Policies, by purpose: employee_document (IMP-119) and tax_proof (IMP-137: up to five files per
-// proof, 10 MB each, the A20 types). ticket_attachment (KL-109) and claim_bill are added by their units.
+// Policies, by purpose: employee_document (IMP-119), tax_proof (IMP-137: up to five files per
+// proof, 10 MB each, the A20 types) and claim_bill (IMP-166: a reimbursement claim's bills, up to five
+// a claim, the same limits). ticket_attachment (KL-109) is added by its unit.
 var Policies = map[string]Policy{
 	"employee_document": {
 		MaxBytes:    10 * MiB,
@@ -47,6 +48,14 @@ var Policies = map[string]Policy{
 		PerRecord:   1,
 	},
 	"tax_proof": {
+		MaxBytes:    10 * MiB,
+		Types:       map[string][]string{PDF: {".pdf"}, PNG: {".png"}, JPEG: {".jpg", ".jpeg"}},
+		UploadTTL:   15 * time.Minute,
+		DownloadTTL: 5 * time.Minute,
+		Hint:        "PDF, PNG or JPG, up to 10 MB",
+		PerRecord:   5,
+	},
+	"claim_bill": {
 		MaxBytes:    10 * MiB,
 		Types:       map[string][]string{PDF: {".pdf"}, PNG: {".png"}, JPEG: {".jpg", ".jpeg"}},
 		UploadTTL:   15 * time.Minute,

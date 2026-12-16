@@ -389,6 +389,8 @@ paths:
     $ref: paths/reimbursements.yaml#/payroll-claim-type
   /payroll/claim-types/suggested:
     $ref: paths/reimbursements.yaml#/payroll-claim-types-suggested
+  /claim-settings:
+    $ref: paths/reimbursements.yaml#/claim-settings
   /announcements:
     $ref: paths/announcements.yaml#/feed
   /announcements/{announcementId}/read:

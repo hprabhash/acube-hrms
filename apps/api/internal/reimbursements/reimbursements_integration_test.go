@@ -79,7 +79,7 @@ func TestReimbursements(t *testing.T) {
 	a := e.SignIn("asha@tenant-a.example")
 
 	// Types: none until payroll adds them; the suggested set once, from its source.
-	if got := apitest.JSON[types](t, e.Do(http.MethodGet, "/api/v1/payroll/claim-types", p, nil), 200); len(got.Data) != 0 || got.Suggested.Missing != 10 || got.Suggested.Source == "" {
+	if got := apitest.JSON[types](t, e.Do(http.MethodGet, "/api/v1/payroll/claim-types", p, nil), 200); len(got.Data) != 0 || got.Suggested.Missing != 6 || got.Suggested.Source == "" {
 		t.Fatalf("a new company: %+v", got)
 	}
 	apitest.Status(t, e.Do(http.MethodGet, "/api/v1/payroll/claim-types", a, nil), 403, "an employee does not manage types")
@@ -91,16 +91,32 @@ func TestReimbursements(t *testing.T) {
 		t.Errorf("no team claims: %s", w.Body)
 	}
 	added := apitest.JSON[types](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types/suggested", p, nil), 200)
-	if len(added.Data) != 10 || added.Suggested.Missing != 0 {
+	// The owner's six types since 2026-12-16 (IMP-166).
+	if len(added.Data) != 6 || added.Suggested.Missing != 0 {
 		t.Fatalf("suggested: %+v", added)
 	}
 	byCode := map[string]claimType{}
 	for _, ty := range added.Data {
 		byCode[ty.Code] = ty
 	}
-	if again := apitest.JSON[types](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types/suggested", p, nil), 200); len(again.Data) != 10 {
+	if again := apitest.JSON[types](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types/suggested", p, nil), 200); len(again.Data) != 6 {
 		t.Fatalf("adding again adds nothing: %d", len(again.Data))
 	}
+	// This test keeps to the IMP-111 rules: the earlier suggested FUEL, PHONE and HOTEL are added as
+	// the company's own, and the company's claim settings (IMP-166; TestClaimSettings) are set out of
+	// the way: no bill upload threshold in reach, benefit types on, the type decides the manager step.
+	for _, ty := range []map[string]any{
+		{"code": "FUEL", "name": "Fuel & vehicle upkeep", "group": "benefit", "limit": "1600.00", "period": "month", "billRequired": true, "managerStep": false},
+		{"code": "PHONE", "name": "Phone & internet", "group": "benefit", "limit": "1000.00", "period": "month", "billRequired": true, "managerStep": false},
+		{"code": "HOTEL", "name": "Hotel stay", "group": "business", "limit": nil, "period": "none", "billRequired": false, "managerStep": true},
+	} {
+		ty["limitNote"], ty["proof"], ty["taxTreatment"], ty["active"], ty["sortOrder"] = "", "Bills", "exempt", true, 15
+		c := apitest.JSON[claimType](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types", p, ty, "Idempotency-Key", "own-"+ty["code"].(string)), 201)
+		byCode[c.Code] = c
+	}
+	cs := apitest.JSON[struct{ Version string }](t, e.Do(http.MethodGet, "/api/v1/claim-settings", p, nil), 200)
+	apitest.Status(t, e.Do(http.MethodPut, "/api/v1/claim-settings", p, map[string]any{"billThreshold": "1000000.00", "managerFirst": false,
+		"benefitTypesEnabled": true}, "If-Match", cs.Version), 200, "the claim settings out of the way")
 	gift := map[string]any{"code": "GIFT", "name": "Festival gift", "group": "benefit", "limit": "5000.00", "period": "year", "limitNote": "",
 		"proof": "Invoice", "billRequired": true, "managerStep": false, "taxTreatment": "taxable", "active": true, "sortOrder": 20}
 	g := apitest.JSON[claimType](t, e.Do(http.MethodPost, "/api/v1/payroll/claim-types", p, gift, "Idempotency-Key", "t1"), 201)
@@ -135,7 +151,7 @@ func TestReimbursements(t *testing.T) {
 
 	// The employee's view: active types with the year's limit, the approver (HR, the fallback).
 	m := apitest.JSON[mine](t, e.Do(http.MethodGet, "/api/v1/me/reimbursements", a, nil), 200)
-	if len(m.Types) != 10 || m.Approver == nil || *m.Approver != "HR person" || m.TaxYear.Start != "2026-04-01" || m.TaxYear.End != "2027-03-31" {
+	if len(m.Types) != 9 || m.Approver == nil || *m.Approver != "HR person" || m.TaxYear.Start != "2026-04-01" || m.TaxYear.End != "2027-03-31" {
 		t.Fatalf("mine: %+v", m)
 	}
 	for _, x := range m.Types {
@@ -259,7 +275,7 @@ func TestReimbursements(t *testing.T) {
 		t.Fatalf("another company: %+v", got)
 	}
 	apitest.Status(t, e.Do(http.MethodPost, "/api/v1/payroll/reimbursements/"+fuel.ID+"/verify", ob, nil), 404, "nor decides it")
-	if e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('reimbursement.submitted', 'reimbursement.verified', 'reimbursement.rejected', 'reimbursement.withdrawn', 'claim_type.suggested_added', 'claim_type.created', 'claim_type.updated')`) != 12 {
+	if e.Count(`SELECT count(*) FROM audit_events WHERE action IN ('reimbursement.submitted', 'reimbursement.verified', 'reimbursement.rejected', 'reimbursement.withdrawn', 'claim_type.suggested_added', 'claim_type.created', 'claim_type.updated')`) != 15 {
 		t.Fatal("decisions are audited")
 	}
 	// IMP-135: the approver hears of each business claim; payroll of each claim that reaches it

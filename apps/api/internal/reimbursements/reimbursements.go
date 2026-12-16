@@ -2,7 +2,9 @@
 // types, an employee's claims within the provisional rules of package claimplan, the manager step
 // through the approvals inbox (request type reimbursement.claim), and payroll's verification.
 // Types, limits, the approval chain and tax treatment are provisional defaults (BR-CLM-001 and
-// BR-APR-001 open); bills are declared, not uploaded (KL-106). Payment with salary is IMP-112.
+// BR-APR-001 open). Payment with salary is IMP-112. The company's claim settings (IMP-166, settings.go;
+// owner decision 2026-12-16 item 13): a bill upload above a threshold, every claim to the manager
+// first, tax-free benefit types off until switched on.
 package reimbursements
 
 import (
@@ -18,6 +20,7 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/hprabhash/acube-hrms/apps/api/internal/api"
+	"github.com/hprabhash/acube-hrms/apps/api/internal/files"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/leave"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/module"
 	"github.com/hprabhash/acube-hrms/apps/api/internal/payroll"
@@ -64,10 +67,14 @@ func (x problem) VisitCreateClaimTypeResponse(w http.ResponseWriter) error      
 func (x problem) VisitUpdateClaimTypeResponse(w http.ResponseWriter) error        { return x.Write(w) }
 func (x problem) VisitAddSuggestedClaimTypesResponse(w http.ResponseWriter) error { return x.Write(w) }
 
-// answer maps a guard's 55000 (the claim moved on) to 409 not_pending.
+// answer maps a guard's 55000 (the claim moved on) to 409 not_pending, and the settings guard's
+// ACB13 (benefit types switched off since the rules were read, migration 00079) to 422 benefit_off.
 func answer(ctx context.Context, err error) (problem, bool, error) {
-	if db.SQLState(err) == "55000" {
+	switch db.SQLState(err) {
+	case "55000":
 		err = module.Conflict("not_pending", "This claim has been decided or withdrawn since.")
+	case "ACB13":
+		err = errBenefitOff()
 	}
 	p, ok, err := module.Respond(ctx, err)
 	return problem{p}, ok, err
@@ -384,12 +391,45 @@ type claimRow struct {
 	request  *openapi_types.UUID
 }
 
-func scanClaims(rows pgx.Rows) ([]claimRow, error) {
+// scanClaims reads claims with their bills (those the caller may read: the claimant, the claim's
+// approver and salary readers, by row security).
+func scanClaims(ctx context.Context, tx db.Tx, rows pgx.Rows) ([]claimRow, error) {
+	list, err := scanClaimRows(rows)
+	if err != nil || len(list) == 0 {
+		return list, err
+	}
+	ids := make([]openapi_types.UUID, len(list))
+	at := make(map[openapi_types.UUID]int, len(list))
+	for i, r := range list {
+		ids[i], at[r.claim.Id] = r.claim.Id, i
+	}
+	frows, err := tx.Query(ctx, `SELECT x.claim_id, `+files.InfoColumns+` FROM reimbursement_claim_files x
+		JOIN files f ON f.tenant_id = x.tenant_id AND f.id = x.file_id
+		WHERE x.claim_id = ANY($1) ORDER BY x.created_at, f.id`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer frows.Close()
+	for frows.Next() {
+		var claim openapi_types.UUID
+		f, err := files.ScanInfo(frows, &claim)
+		if err != nil {
+			return nil, err
+		}
+		if i, ok := at[claim]; ok {
+			list[i].claim.Bills = append(list[i].claim.Bills, f)
+		}
+	}
+	return list, frows.Err()
+}
+
+func scanClaimRows(rows pgx.Rows) ([]claimRow, error) {
 	defer rows.Close()
 	out := []claimRow{}
 	for rows.Next() {
 		var r claimRow
 		c := &r.claim
+		c.Bills = []api.FileInfo{}
 		var group, status string
 		var projectID *openapi_types.UUID
 		var projectName *string
@@ -415,7 +455,7 @@ func readClaim(ctx context.Context, tx db.Tx, id openapi_types.UUID) (claimRow, 
 	if err != nil {
 		return claimRow{}, err
 	}
-	list, err := scanClaims(rows)
+	list, err := scanClaims(ctx, tx, rows)
 	if err != nil {
 		return claimRow{}, err
 	}
@@ -454,6 +494,11 @@ func (h *Handlers) GetMyReimbursements(ctx context.Context, _ api.GetMyReimburse
 		if err := tx.QueryRow(ctx, `SELECT u.display_name FROM users u WHERE u.id = app.leave_approver($1)`, me).Scan(&out.Approver); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		rules, err := claimRules(ctx, tx)
+		if err != nil {
+			return err
+		}
+		out.Rules = rulesAnswer(rules)
 		types, err := readTypes(ctx, tx, true)
 		if err != nil {
 			return err
@@ -462,6 +507,10 @@ func (h *Handlers) GetMyReimbursements(ctx context.Context, _ api.GetMyReimburse
 			pt, err := planType(t)
 			if err != nil {
 				return err
+			}
+			// A tax-free benefit type is not offered while the company has them off (IMP-166).
+			if !rules.Offers(pt) {
+				continue
 			}
 			u, err := used(ctx, tx, me, t.Id, start)
 			if err != nil {
@@ -477,7 +526,7 @@ func (h *Handlers) GetMyReimbursements(ctx context.Context, _ api.GetMyReimburse
 		if err != nil {
 			return err
 		}
-		list, err := scanClaims(rows)
+		list, err := scanClaims(ctx, tx, rows)
 		if err != nil {
 			return err
 		}
@@ -559,15 +608,34 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 		if err != nil {
 			return err
 		}
+		// The company's claim settings in force today (IMP-166); the database checks the claim
+		// against the same version.
+		rules, err := claimRules(ctx, tx)
+		if err != nil {
+			return err
+		}
+		var bills []openapi_types.UUID
+		if in.BillFileIds != nil {
+			bills = *in.BillFileIds
+		}
 		var over *claimplan.OverLimit
-		switch err := claimplan.Check(pt, value, u, in.BillKept); {
+		switch err := claimplan.CheckClaim(rules, pt, value, u, in.BillKept, len(bills)); {
+		case errors.Is(err, claimplan.ErrBenefitOff):
+			return errBenefitOff()
+		case errors.Is(err, claimplan.ErrTooManyBills):
+			return module.Invalid("/billFileIds", "too_many", fmt.Sprintf("Attach at most %d bills to a claim.", claimplan.MaxBills))
 		case errors.Is(err, claimplan.ErrAmount):
 			return module.Invalid("/value", "range", "Enter an amount more than zero and at most ₹10,00,000.")
 		case errors.Is(err, claimplan.ErrBill):
 			return module.Invalid("/billKept", "bill_required", t.Name+" needs a bill.")
 		case errors.As(err, &over):
 			return module.Invalid("/value", "over_limit", fmt.Sprintf("Only ₹%s of your %s limit is left this year.", over.Left, t.Name))
+		case errors.Is(err, claimplan.ErrBillUpload):
+			return module.Invalid("/billFileIds", "bill_required", fmt.Sprintf("Upload the bill: a claim above ₹%s needs one.", rules.BillThreshold))
 		case err != nil:
+			return err
+		}
+		if err := usableBills(ctx, tx, b, bills); err != nil {
 			return err
 		}
 		if in.ProjectId != nil {
@@ -585,7 +653,9 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 			return err
 		}
 		var request *openapi_types.UUID
-		if t.ManagerStep {
+		// Every claim goes to the manager first while the company has it so (IMP-166, the default);
+		// otherwise the type decides (IMP-111).
+		if rules.ManagerStep(pt) {
 			var approver *openapi_types.UUID
 			if err := tx.QueryRow(ctx, `SELECT app.leave_approver($1)`, me).Scan(&approver); err != nil {
 				return err
@@ -602,6 +672,13 @@ func (h *Handlers) SubmitMyReimbursement(ctx context.Context, req api.SubmitMyRe
 					return err
 				}
 				request = &apr
+			}
+		}
+		// The bills go in first; their claim reference is checked at commit (migration 00079).
+		for _, f := range bills {
+			if _, err := tx.Exec(ctx, `INSERT INTO reimbursement_claim_files (tenant_id, claim_id, employee_id, file_id) VALUES ($1, $2, $3, $4)`,
+				b.TenantID, id, me, f); err != nil {
+				return err
 			}
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO reimbursement_claims (id, tenant_id, employee_id, claim_type_id, expense_date, amount, purpose,
@@ -712,7 +789,7 @@ func (h *Handlers) ListTeamReimbursements(ctx context.Context, _ api.ListTeamRei
 		if err != nil {
 			return err
 		}
-		list, err := scanClaims(rows)
+		list, err := scanClaims(ctx, tx, rows)
 		if err != nil {
 			return err
 		}
@@ -765,7 +842,7 @@ func (h *Handlers) ListPayrollReimbursements(ctx context.Context, req api.ListPa
 		if err != nil {
 			return err
 		}
-		list, err := scanClaims(rows)
+		list, err := scanClaims(ctx, tx, rows)
 		if err != nil {
 			return err
 		}
