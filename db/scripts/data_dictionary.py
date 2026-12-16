@@ -19,7 +19,7 @@ GROUPS = [
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
      "second_admin_requests account_action_requests recovery_restrictions clearance_attempts idempotency_keys"),
     ("People", "employees employee_positions employee_bank_accounts employee_tax_ids employee_pt_exemptions files employee_documents employee_change_requests"),
-    ("Attendance and timesheets", "attendance_punches attendance_corrections shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries"),
+    ("Attendance and timesheets", "attendance_punches attendance_corrections attendance_flags shifts attendance_settings employee_shift_assignments night_consents timesheet_weeks timesheet_entries"),
     ("Leave", "leave_types leave_settings leave_requests leave_adjustments leave_policy_settings leave_refusals leave_year_closings "
      "leave_year_closing_lines work_from_home_requests"),
     ("Assets", "assets asset_requests asset_custody"),
@@ -52,7 +52,7 @@ _PERSONAL = (
     "notification_deliveries notification_preferences platform_sessions platform_audit_events trusted_devices password_reset_tokens "
     "email_verification_tokens two_step_challenges authentication_events oidc_sign_in_flows account_action_requests "
     "recovery_restrictions clearance_attempts second_admin_requests role_change_requests role_grant_requests "
-    "attendance_punches attendance_corrections employee_shift_assignments night_consents timesheet_weeks timesheet_entries leave_requests leave_adjustments "
+    "attendance_punches attendance_corrections attendance_flags employee_shift_assignments night_consents timesheet_weeks timesheet_entries leave_requests leave_adjustments "
     "leave_refusals leave_year_closing_lines work_from_home_requests asset_requests asset_custody approval_requests approval_steps project_assignments user_roles user_role_branches payroll_run_unlocks tax_declaration_changes "
     "announcement_reads onboardings onboarding_items helpdesk_tickets helpdesk_messages helpdesk_ticket_events exit_cases exit_clearance_items"
 )

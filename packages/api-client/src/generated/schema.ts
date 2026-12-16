@@ -278,8 +278,8 @@ export type paths = {
          */
         readonly get: operations["getAttendanceSettings"];
         /**
-         * Change the grace minutes
-         * @description The minutes after a shift's start before a check-in is marked late. A late mark is recorded only; it never becomes leave or loss of pay.
+         * Change the attendance rules
+         * @description The minutes after a shift's start before a check-in is marked late (recorded only; never leave or loss of pay), and the flags for HR (IMP-156): the half-day threshold and whether "Absent?" days are flagged. A change applies from today, or the day after the last approved payroll month, as a new version of the attendance area; a locked area is 409 setting_locked.
          */
         readonly put: operations["updateAttendanceSettings"];
         readonly post?: never;
@@ -345,6 +345,48 @@ export type paths = {
         readonly get: operations["getAttendanceCorrection"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/flags": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Half days and absences flagged for HR
+         * @description HR's queue (IMP-156; owner decision 2026-12-16 item 3; BR-ATT-001 provisional defaults): past working days of the shift, not holidays, weekly offs, leave or work from home, with fewer minutes worked than the half-day threshold in force that day (`half_day`), or with no punches and no leave while "Absent?" flags are on (`absent`). A day with a pending correction waits for it. Listing brings the open flags of the employees the caller's attendance.manage grant covers up to date for the dates asked (default: the first of last month to yesterday; at most 62 days); days in an approved payroll month are frozen and left as they are. Newest day first.
+         */
+        readonly get: operations["listAttendanceFlags"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/attendance/flags/{flagId}/decision": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly flagId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Confirm a flag as loss of pay, or dismiss it
+         * @description HR's decision with a reason (IMP-156). Nothing is automatic: only `confirm_lop` makes the day loss of pay (an absence a whole day, a half day half), read by payroll as unpaid leave is. A decision can be changed while the day's payroll month is open; once it is approved the flag is frozen (409 period_closed). A day that has changed since it was flagged (leave, work from home, a correction) cannot be confirmed (409 flag_outdated); nobody decides their own flag (403).
+         */
+        readonly post: operations["decideAttendanceFlag"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6663,9 +6705,11 @@ export type components = {
             readonly date: string;
             /** Format: date-time */
             readonly firstIn: string | null;
+            /** @description The day's flag for HR (IMP-156; owner decision 2026-12-16 item 3): a half day or "Absent?" on a past working day of the shift, or HR's decision on it. Null when the day is not flagged. Never automatic: only HR's confirmation makes a flag loss of pay. */
+            readonly flag: components["schemas"]["DayFlag"] | null;
             readonly holiday: string | null;
             /**
-             * @description What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No absent or half-day status (BR-ATT-001 open); a late mark is in `marks` (IMP-146).
+             * @description What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
              * @enum {string}
              */
             readonly kind: "worked" | "weekly_off" | "holiday" | "leave" | "no_record" | "upcoming";
@@ -6682,6 +6726,48 @@ export type components = {
             /** @description An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked). */
             readonly workFromHome: boolean;
         };
+        readonly AttendanceFlag: {
+            /** Format: date-time */
+            readonly decidedAt: string | null;
+            /** @description The name of the person who decided. */
+            readonly decidedBy: string | null;
+            readonly employee: components["schemas"]["PersonRef"];
+            /** @description The day's payroll month is approved; the flag can no longer be decided. */
+            readonly frozen: boolean;
+            /** Format: uuid */
+            readonly id: string;
+            readonly kind: components["schemas"]["AttendanceFlagKind"];
+            readonly reason: string | null;
+            readonly status: components["schemas"]["AttendanceFlagStatus"];
+            /** Format: date */
+            readonly workDate: string;
+            /** @description The minutes worked on the day (0 for an absence). */
+            readonly workedMinutes: number;
+        };
+        readonly AttendanceFlagDecision: {
+            /** @enum {string} */
+            readonly decision: "confirm_lop" | "dismiss";
+            readonly reason: string;
+        };
+        /**
+         * @description `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+         * @enum {string}
+         */
+        readonly AttendanceFlagKind: "half_day" | "absent";
+        readonly AttendanceFlagPage: {
+            /**
+             * Format: date
+             * @description The last day of the latest approved payroll month; flags up to it are frozen.
+             */
+            readonly closedThrough: string | null;
+            readonly data: readonly components["schemas"]["AttendanceFlag"][];
+            readonly page: components["schemas"]["PageInfo"];
+        };
+        /**
+         * @description open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not.
+         * @enum {string}
+         */
+        readonly AttendanceFlagStatus: "open" | "confirmed_lop" | "dismissed";
         readonly AttendanceMonth: {
             readonly data: readonly components["schemas"]["AttendanceDay"][];
             /** @description Days of the month marked late (IMP-146). Recorded only; never leave or loss of pay. */
@@ -6706,14 +6792,24 @@ export type components = {
             readonly people: number;
         };
         readonly AttendanceSettings: {
+            /** @description A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic. */
+            readonly absentFlagEnabled: boolean;
             /** @description Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only. */
             readonly graceMinutes: number;
+            /** @description A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off. */
+            readonly halfDayMinutes: number;
             readonly rules: readonly components["schemas"]["StateRule"][];
             readonly safeguards: components["schemas"]["NightSafeguards"];
+            /** @description The source of the values in force (the attendance area's latest version, IMP-152). */
+            readonly source: string;
             readonly version: components["schemas"]["Version"];
         };
         readonly AttendanceSettingsPut: {
+            /** @description Left out, unchanged. */
+            readonly absentFlagEnabled?: boolean;
             readonly graceMinutes: number;
+            /** @description Left out, unchanged. */
+            readonly halfDayMinutes?: number;
         };
         /**
          * @description Everyone in the company, one branch, or one department (the employee's current position).
@@ -7155,6 +7251,15 @@ export type components = {
                 /** @enum {string} */
                 readonly reason: "weekly_off" | "holiday";
             }[];
+        };
+        readonly DayFlag: {
+            /**
+             * Format: uuid
+             * @description The flag's ID once HR's queue has listed it; null before.
+             */
+            readonly id: string | null;
+            readonly kind: components["schemas"]["AttendanceFlagKind"];
+            readonly status: components["schemas"]["AttendanceFlagStatus"];
         };
         /**
          * @description late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.
@@ -12641,6 +12746,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "graceMinutes": 15,
+                     *       "halfDayMinutes": 270,
+                     *       "absentFlagEnabled": true,
+                     *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
                      *           "transport",
@@ -12687,7 +12795,9 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "graceMinutes": 10
+                 *       "graceMinutes": 10,
+                 *       "halfDayMinutes": 240,
+                 *       "absentFlagEnabled": true
                  *     }
                  */
                 readonly "application/json": components["schemas"]["AttendanceSettingsPut"];
@@ -12705,6 +12815,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "graceMinutes": 15,
+                     *       "halfDayMinutes": 270,
+                     *       "absentFlagEnabled": true,
+                     *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
                      *           "transport",
@@ -12779,6 +12892,9 @@ export interface operations {
                     /**
                      * @example {
                      *       "graceMinutes": 15,
+                     *       "halfDayMinutes": 270,
+                     *       "absentFlagEnabled": true,
+                     *       "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
                      *       "safeguards": {
                      *         "items": [
                      *           "transport",
@@ -12913,6 +13029,127 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listAttendanceFlags: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description Opaque cursor from `page.nextCursor`. */
+                readonly cursor?: components["parameters"]["Cursor"];
+                readonly employeeId?: string;
+                readonly from?: string;
+                readonly kind?: components["schemas"]["AttendanceFlagKind"];
+                /** @description Page size. */
+                readonly limit?: components["parameters"]["Limit"];
+                readonly status?: components["schemas"]["AttendanceFlagStatus"];
+                readonly to?: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Flags. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f8",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "workDate": "2026-12-09",
+                     *           "kind": "half_day",
+                     *           "workedMinutes": 195,
+                     *           "status": "open",
+                     *           "decidedBy": null,
+                     *           "decidedAt": null,
+                     *           "reason": null,
+                     *           "frozen": false
+                     *         }
+                     *       ],
+                     *       "page": {
+                     *         "limit": 25,
+                     *         "nextCursor": null
+                     *       },
+                     *       "closedThrough": "2026-11-30"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceFlagPage"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly decideAttendanceFlag: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly flagId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "decision": "confirm_lop",
+                 *       "reason": "No call and no leave applied"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["AttendanceFlagDecision"];
+            };
+        };
+        readonly responses: {
+            /** @description The flag after the decision. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f8",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "workDate": "2026-12-09",
+                     *       "kind": "half_day",
+                     *       "workedMinutes": 195,
+                     *       "status": "confirmed_lop",
+                     *       "decidedBy": "HR person",
+                     *       "decidedAt": "2026-12-10T05:00:00Z",
+                     *       "reason": "No call and no leave applied",
+                     *       "frozen": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["AttendanceFlag"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -14705,7 +14942,8 @@ export interface operations {
                      *             "endTime": "18:00"
                      *           },
                      *           "marks": [],
-                     *           "workFromHome": false
+                     *           "workFromHome": false,
+                     *           "flag": null
                      *         }
                      *       ]
                      *     }
@@ -21301,7 +21539,8 @@ export interface operations {
                      *             "endTime": "18:00"
                      *           },
                      *           "marks": [],
-                     *           "workFromHome": false
+                     *           "workFromHome": false,
+                     *           "flag": null
                      *         }
                      *       ]
                      *     }

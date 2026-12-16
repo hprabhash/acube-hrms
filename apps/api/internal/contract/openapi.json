@@ -10099,7 +10099,8 @@
             "endTime": "18:00"
            },
            "marks": [],
-           "workFromHome": false
+           "workFromHome": false,
+           "flag": null
           }
          ]
         }
@@ -10571,6 +10572,236 @@
     }
    }
   },
+  "/attendance/flags": {
+   "get": {
+    "operationId": "listAttendanceFlags",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Half days and absences flagged for HR",
+    "description": "HR's queue (IMP-156; owner decision 2026-12-16 item 3; BR-ATT-001 provisional defaults): past working days of the shift, not holidays, weekly offs, leave or work from home, with fewer minutes worked than the half-day threshold in force that day (`half_day`), or with no punches and no leave while \"Absent?\" flags are on (`absent`). A day with a pending correction waits for it. Listing brings the open flags of the employees the caller's attendance.manage grant covers up to date for the dates asked (default: the first of last month to yesterday; at most 62 days); days in an approved payroll month are frozen and left as they are. Newest day first.",
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "Employees the grant covers."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "none",
+    "parameters": [
+     {
+      "name": "from",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "to",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "date"
+      }
+     },
+     {
+      "name": "status",
+      "in": "query",
+      "schema": {
+       "$ref": "#/components/schemas/AttendanceFlagStatus"
+      }
+     },
+     {
+      "name": "kind",
+      "in": "query",
+      "schema": {
+       "$ref": "#/components/schemas/AttendanceFlagKind"
+      }
+     },
+     {
+      "name": "employeeId",
+      "in": "query",
+      "schema": {
+       "type": "string",
+       "format": "uuid"
+      }
+     },
+     {
+      "$ref": "#/components/parameters/Cursor"
+     },
+     {
+      "$ref": "#/components/parameters/Limit"
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Flags.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceFlagPage"
+        },
+        "example": {
+         "data": [
+          {
+           "id": "00000000-0000-7000-8000-0000000000f8",
+           "employee": {
+            "id": "00000000-0000-7000-8000-0000000000a5",
+            "employeeCode": "ATS-000001",
+            "displayName": "Asha A"
+           },
+           "workDate": "2026-12-09",
+           "kind": "half_day",
+           "workedMinutes": 195,
+           "status": "open",
+           "decidedBy": null,
+           "decidedAt": null,
+           "reason": null,
+           "frozen": false
+          }
+         ],
+         "page": {
+          "limit": 25,
+          "nextCursor": null
+         },
+         "closedThrough": "2026-11-30"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/attendance/flags/{flagId}/decision": {
+   "parameters": [
+    {
+     "name": "flagId",
+     "in": "path",
+     "required": true,
+     "schema": {
+      "type": "string",
+      "format": "uuid"
+     }
+    }
+   ],
+   "post": {
+    "operationId": "decideAttendanceFlag",
+    "tags": [
+     "Attendance"
+    ],
+    "summary": "Confirm a flag as loss of pay, or dismiss it",
+    "description": "HR's decision with a reason (IMP-156). Nothing is automatic: only `confirm_lop` makes the day loss of pay (an absence a whole day, a half day half), read by payroll as unpaid leave is. A decision can be changed while the day's payroll month is open; once it is approved the flag is frozen (409 period_closed). A day that has changed since it was flagged (leave, work from home, a correction) cannot be confirmed (409 flag_outdated); nobody decides their own flag (403).",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "attendance.manage",
+     "scopes": [
+      "branch",
+      "all"
+     ],
+     "resourceCheck": "The grant covers the employee and the caller is not the employee; otherwise 404 or 403."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "personal",
+    "x-acube-audit": "attendance.flag_decided",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AttendanceFlagDecision"
+       },
+       "example": {
+        "decision": "confirm_lop",
+        "reason": "No call and no leave applied"
+       }
+      }
+     }
+    },
+    "responses": {
+     "200": {
+      "description": "The flag after the decision.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttendanceFlag"
+        },
+        "example": {
+         "id": "00000000-0000-7000-8000-0000000000f8",
+         "employee": {
+          "id": "00000000-0000-7000-8000-0000000000a5",
+          "employeeCode": "ATS-000001",
+          "displayName": "Asha A"
+         },
+         "workDate": "2026-12-09",
+         "kind": "half_day",
+         "workedMinutes": 195,
+         "status": "confirmed_lop",
+         "decidedBy": "HR person",
+         "decidedAt": "2026-12-10T05:00:00Z",
+         "reason": "No call and no leave applied",
+         "frozen": false
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "422": {
+      "$ref": "#/components/responses/UnprocessableContent"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/employees/{employeeId}/attendance/days": {
    "parameters": [
     {
@@ -10654,7 +10885,8 @@
             "endTime": "18:00"
            },
            "marks": [],
-           "workFromHome": false
+           "workFromHome": false,
+           "flag": null
           }
          ]
         }
@@ -34443,6 +34675,9 @@
         },
         "example": {
          "graceMinutes": 15,
+         "halfDayMinutes": 270,
+         "absentFlagEnabled": true,
+         "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
            "transport",
@@ -34487,8 +34722,8 @@
     "tags": [
      "Attendance"
     ],
-    "summary": "Change the grace minutes",
-    "description": "The minutes after a shift's start before a check-in is marked late. A late mark is recorded only; it never becomes leave or loss of pay.",
+    "summary": "Change the attendance rules",
+    "description": "The minutes after a shift's start before a check-in is marked late (recorded only; never leave or loss of pay), and the flags for HR (IMP-156): the half-day threshold and whether \"Absent?\" days are flagged. A change applies from today, or the day after the last approved payroll month, as a new version of the attendance area; a locked area is 409 setting_locked.",
     "security": [
      {
       "session": [],
@@ -34518,7 +34753,9 @@
         "$ref": "#/components/schemas/AttendanceSettingsPut"
        },
        "example": {
-        "graceMinutes": 10
+        "graceMinutes": 10,
+        "halfDayMinutes": 240,
+        "absentFlagEnabled": true
        }
       }
      }
@@ -34541,6 +34778,9 @@
         },
         "example": {
          "graceMinutes": 15,
+         "halfDayMinutes": 270,
+         "absentFlagEnabled": true,
+         "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
            "transport",
@@ -34657,6 +34897,9 @@
         },
         "example": {
          "graceMinutes": 15,
+         "halfDayMinutes": 270,
+         "absentFlagEnabled": true,
+         "source": "Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)",
          "safeguards": {
           "items": [
            "transport",
@@ -42040,6 +42283,47 @@
     ],
     "description": "late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay."
    },
+   "AttendanceFlagKind": {
+    "type": "string",
+    "enum": [
+     "half_day",
+     "absent"
+    ],
+    "description": "`half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day (\"Absent?\")."
+   },
+   "AttendanceFlagStatus": {
+    "type": "string",
+    "enum": [
+     "open",
+     "confirmed_lop",
+     "dismissed"
+    ],
+    "description": "open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not."
+   },
+   "DayFlag": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "status"
+    ],
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "uuid",
+      "description": "The flag's ID once HR's queue has listed it; null before."
+     },
+     "kind": {
+      "$ref": "#/components/schemas/AttendanceFlagKind"
+     },
+     "status": {
+      "$ref": "#/components/schemas/AttendanceFlagStatus"
+     }
+    }
+   },
    "AttendanceDay": {
     "type": "object",
     "required": [
@@ -42054,7 +42338,8 @@
      "correction",
      "shift",
      "marks",
-     "workFromHome"
+     "workFromHome",
+     "flag"
     ],
     "properties": {
      "date": {
@@ -42071,7 +42356,7 @@
        "no_record",
        "upcoming"
       ],
-      "description": "What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No absent or half-day status (BR-ATT-001 open); a late mark is in `marks` (IMP-146)."
+      "description": "What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146)."
      },
      "punches": {
       "type": "array",
@@ -42142,6 +42427,17 @@
       "items": {
        "$ref": "#/components/schemas/DayMark"
       }
+     },
+     "flag": {
+      "description": "The day's flag for HR (IMP-156; owner decision 2026-12-16 item 3): a half day or \"Absent?\" on a past working day of the shift, or HR's decision on it. Null when the day is not flagged. Never automatic: only HR's confirmation makes a flag loss of pay.",
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/DayFlag"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     }
    },
@@ -42278,6 +42574,118 @@
      "reason": {
       "type": "string",
       "minLength": 1,
+      "maxLength": 500
+     }
+    }
+   },
+   "AttendanceFlag": {
+    "type": "object",
+    "required": [
+     "id",
+     "employee",
+     "workDate",
+     "kind",
+     "workedMinutes",
+     "status",
+     "decidedBy",
+     "decidedAt",
+     "reason",
+     "frozen"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "format": "uuid"
+     },
+     "employee": {
+      "$ref": "#/components/schemas/PersonRef"
+     },
+     "workDate": {
+      "type": "string",
+      "format": "date"
+     },
+     "kind": {
+      "$ref": "#/components/schemas/AttendanceFlagKind"
+     },
+     "workedMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The minutes worked on the day (0 for an absence)."
+     },
+     "status": {
+      "$ref": "#/components/schemas/AttendanceFlagStatus"
+     },
+     "decidedBy": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "description": "The name of the person who decided."
+     },
+     "decidedAt": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date-time"
+     },
+     "reason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "frozen": {
+      "type": "boolean",
+      "description": "The day's payroll month is approved; the flag can no longer be decided."
+     }
+    }
+   },
+   "AttendanceFlagPage": {
+    "type": "object",
+    "required": [
+     "data",
+     "page",
+     "closedThrough"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/AttendanceFlag"
+      }
+     },
+     "page": {
+      "$ref": "#/components/schemas/PageInfo"
+     },
+     "closedThrough": {
+      "type": [
+       "string",
+       "null"
+      ],
+      "format": "date",
+      "description": "The last day of the latest approved payroll month; flags up to it are frozen."
+     }
+    }
+   },
+   "AttendanceFlagDecision": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "decision",
+     "reason"
+    ],
+    "properties": {
+     "decision": {
+      "type": "string",
+      "enum": [
+       "confirm_lop",
+       "dismiss"
+      ]
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3,
       "maxLength": 500
      }
     }
@@ -54443,6 +54851,9 @@
     "type": "object",
     "required": [
      "graceMinutes",
+     "halfDayMinutes",
+     "absentFlagEnabled",
+     "source",
      "safeguards",
      "rules",
      "version"
@@ -54451,6 +54862,20 @@
      "graceMinutes": {
       "type": "integer",
       "description": "Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only."
+     },
+     "halfDayMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 720,
+      "description": "A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off."
+     },
+     "absentFlagEnabled": {
+      "type": "boolean",
+      "description": "A working day with no punches and no leave is flagged \"Absent?\" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic."
+     },
+     "source": {
+      "type": "string",
+      "description": "The source of the values in force (the attendance area's latest version, IMP-152)."
      },
      "safeguards": {
       "$ref": "#/components/schemas/NightSafeguards"
@@ -54477,6 +54902,16 @@
       "type": "integer",
       "minimum": 0,
       "maximum": 120
+     },
+     "halfDayMinutes": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 720,
+      "description": "Left out, unchanged."
+     },
+     "absentFlagEnabled": {
+      "type": "boolean",
+      "description": "Left out, unchanged."
      }
     }
    },

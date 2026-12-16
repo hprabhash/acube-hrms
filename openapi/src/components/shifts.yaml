@@ -262,11 +262,22 @@ NightSafeguardsPut:
         $ref: "#/SafeguardItem"
 AttendanceSettings:
   type: object
-  required: [graceMinutes, safeguards, rules, version]
+  required: [graceMinutes, halfDayMinutes, absentFlagEnabled, source, safeguards, rules, version]
   properties:
     graceMinutes:
       type: integer
       description: Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only.
+    halfDayMinutes:
+      type: integer
+      minimum: 0
+      maximum: 720
+      description: A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off.
+    absentFlagEnabled:
+      type: boolean
+      description: A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic.
+    source:
+      type: string
+      description: The source of the values in force (the attendance area's latest version, IMP-152).
     safeguards:
       $ref: "#/NightSafeguards"
     rules:
@@ -284,6 +295,14 @@ AttendanceSettingsPut:
       type: integer
       minimum: 0
       maximum: 120
+    halfDayMinutes:
+      type: integer
+      minimum: 0
+      maximum: 720
+      description: Left out, unchanged.
+    absentFlagEnabled:
+      type: boolean
+      description: Left out, unchanged.
 NightConsentRecord:
   type: object
   required: [id, givenOn, revokedOn]

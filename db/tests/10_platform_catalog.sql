@@ -430,7 +430,9 @@ SELECT pg_temp.assert_eq(
   -- month and the days carried in), leave_entitlement (definer, EXECUTE for acube_app: to the employee, their manager and leave
   -- readers covering them) and attendance_wfh_days (definer, EXECUTE for acube_app: approved work-from-home days, own or covered).
   -- app.settlement_earned_leave and app.policy_closed_through_of were replaced in place. The count rose by exactly these five (417 to 422).
-  '422 5896009f533db0a3c0c3f9feb38a45c2', 'app function catalogue fingerprint');
+  -- 00073 (IMP-156, 2026-12-16): +1. attendance_flag_period_guard (definer trigger, owner only: an approved payroll month freezes its
+  -- flags, ACB12, after the payroll-leave lock). app.payroll_unpaid_leave was replaced in place (confirmed flags). 422 to 423.
+  '423 b4bcd8a16a07c40cf8906ea62b4b9487', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

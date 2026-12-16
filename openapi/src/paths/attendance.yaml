@@ -91,6 +91,7 @@ _day: &day
   shift: { id: 00000000-0000-7000-8000-00000000e921, name: General, startTime: "09:00", endTime: "18:00" }
   marks: []
   workFromHome: false
+  flag: null
 _correction: &correction
   id: 00000000-0000-7000-8000-0000000000f6
   employee:
@@ -378,3 +379,123 @@ attendance-correction:
               $ref: "../components/attendance.yaml#/Correction"
             example: *correction
       "404": *r404
+
+_flag: &flag
+  id: 00000000-0000-7000-8000-0000000000f8
+  employee:
+    { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+  workDate: "2026-12-09"
+  kind: half_day
+  workedMinutes: 195
+  status: open
+  decidedBy: null
+  decidedAt: null
+  reason: null
+  frozen: false
+
+attendance-flags:
+  get:
+    operationId: listAttendanceFlags
+    tags: [Attendance]
+    summary: Half days and absences flagged for HR
+    description: >-
+      HR's queue (IMP-156; owner decision 2026-12-16 item 3; BR-ATT-001 provisional defaults):
+      past working days of the shift, not holidays, weekly offs, leave or work from home, with
+      fewer minutes worked than the half-day threshold in force that day (`half_day`), or with no
+      punches and no leave while "Absent?" flags are on (`absent`). A day with a pending
+      correction waits for it. Listing brings the open flags of the employees the caller's
+      attendance.manage grant covers up to date for the dates asked (default: the first of last
+      month to yesterday; at most 62 days); days in an approved payroll month are frozen and left
+      as they are. Newest day first.
+    x-acube-authorization:
+      permission: attendance.manage
+      scopes: [branch, all]
+      resourceCheck: Employees the grant covers.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    parameters:
+      - name: from
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        schema:
+          type: string
+          format: date
+      - name: status
+        in: query
+        schema:
+          $ref: "../components/attendance.yaml#/AttendanceFlagStatus"
+      - name: kind
+        in: query
+        schema:
+          $ref: "../components/attendance.yaml#/AttendanceFlagKind"
+      - name: employeeId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - *cursor
+      - *limit
+    responses:
+      <<: *guarded
+      "200":
+        description: Flags.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/AttendanceFlagPage"
+            example: { data: [*flag], page: { limit: 25, nextCursor: null }, closedThrough: "2026-11-30" }
+      "422": *r422
+
+attendance-flag-decision:
+  parameters:
+    - name: flagId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: decideAttendanceFlag
+    tags: [Attendance]
+    summary: Confirm a flag as loss of pay, or dismiss it
+    description: >-
+      HR's decision with a reason (IMP-156). Nothing is automatic: only `confirm_lop` makes the
+      day loss of pay (an absence a whole day, a half day half), read by payroll as unpaid leave
+      is. A decision can be changed while the day's payroll month is open; once it is approved
+      the flag is frozen (409 period_closed). A day that has changed since it was flagged
+      (leave, work from home, a correction) cannot be confirmed (409 flag_outdated); nobody
+      decides their own flag (403).
+    security: *unsafe
+    x-acube-authorization:
+      permission: attendance.manage
+      scopes: [branch, all]
+      resourceCheck: The grant covers the employee and the caller is not the employee; otherwise 404 or 403.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: attendance.flag_decided
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/attendance.yaml#/AttendanceFlagDecision"
+          example: { decision: confirm_lop, reason: No call and no leave applied }
+    responses:
+      <<: *guarded
+      "200":
+        description: The flag after the decision.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/attendance.yaml#/AttendanceFlag"
+            example: { <<: *flag, status: confirmed_lop, decidedBy: HR person, decidedAt: "2026-12-10T05:00:00Z", reason: No call and no leave applied }
+      "404": *r404
+      "409": *r409
+      "422": *r422

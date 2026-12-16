@@ -648,9 +648,13 @@ func readSettings(ctx context.Context, tx db.Tx) (api.AttendanceSettings, time.T
 	var s api.AttendanceSettings
 	var v time.Time
 	var items []string
-	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.safeguards, a.safeguards_confirmed_at,
-		(SELECT u.display_name FROM users u WHERE u.id = a.safeguards_confirmed_by), a.updated_at
-		FROM attendance_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.GraceMinutes, &items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v)
+	// The source is the latest version's (IMP-152), else the area's default.
+	err := tx.QueryRow(ctx, `SELECT a.grace_minutes, a.half_day_minutes, a.absent_flag_enabled, a.safeguards, a.safeguards_confirmed_at,
+		(SELECT u.display_name FROM users u WHERE u.id = a.safeguards_confirmed_by), a.updated_at,
+		coalesce((SELECT v.source FROM policy_setting_versions v WHERE v.area = 'attendance' ORDER BY v.version DESC LIMIT 1),
+			(SELECT p.default_source FROM app.policy_setting_areas p WHERE p.key = 'attendance'))
+		FROM attendance_settings a WHERE a.tenant_id = app.current_tenant_id()`).Scan(&s.GraceMinutes, &s.HalfDayMinutes, &s.AbsentFlagEnabled,
+		&items, &s.Safeguards.ConfirmedAt, &s.Safeguards.ConfirmedBy, &v, &s.Source)
 	if err != nil {
 		return s, v, err
 	}
@@ -701,11 +705,17 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		if err != nil {
 			return err
 		}
-		g := req.Body.GraceMinutes
+		g, half, absent := req.Body.GraceMinutes, req.Body.HalfDayMinutes, req.Body.AbsentFlagEnabled
 		if g < 0 || g > 120 {
 			return module.Invalid("/graceMinutes", "out_of_range", "Give 0 to 120 minutes.")
 		}
-		tag, err := tx.Exec(ctx, `UPDATE attendance_settings SET grace_minutes = $2 WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g)
+		// IMP-156: the half-day threshold (0 turns half-day flags off) and the "Absent?" flag; left
+		// out, unchanged.
+		if half != nil && (*half < 0 || *half > 720) {
+			return module.Invalid("/halfDayMinutes", "out_of_range", "Give 0 to 720 minutes (0 turns half-day flags off).")
+		}
+		tag, err := tx.Exec(ctx, `UPDATE attendance_settings SET grace_minutes = $2, half_day_minutes = coalesce($3, half_day_minutes),
+			absent_flag_enabled = coalesce($4, absent_flag_enabled) WHERE tenant_id = app.current_tenant_id() AND updated_at = $1`, version, g, half, absent)
 		if err != nil {
 			return err
 		}
@@ -715,7 +725,14 @@ func (h *Handlers) UpdateAttendanceSettings(ctx context.Context, req api.UpdateA
 		if s, v, err = readSettings(ctx, tx); err != nil {
 			return err
 		}
-		return auditDetails(ctx, tx, b, "attendance.settings_updated", "attendance_settings", b.TenantID, map[string]string{"graceMinutes": fmt.Sprint(g)})
+		details := map[string]string{"graceMinutes": fmt.Sprint(g)}
+		if half != nil {
+			details["halfDayMinutes"] = fmt.Sprint(*half)
+		}
+		if absent != nil {
+			details["absentFlagEnabled"] = fmt.Sprint(*absent)
+		}
+		return auditDetails(ctx, tx, b, "attendance.settings_updated", "attendance_settings", b.TenantID, details)
 	})
 	if p, ok, err := answer(ctx, err); ok || err != nil {
 		return p, err

@@ -84,6 +84,14 @@ func (Unserved) GetAttendanceCorrection(context.Context, GetAttendanceCorrection
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListAttendanceFlags(context.Context, ListAttendanceFlagsRequestObject) (ListAttendanceFlagsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) DecideAttendanceFlag(context.Context, DecideAttendanceFlagRequestObject) (DecideAttendanceFlagResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListAuditEvents(context.Context, ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error) {
 	return nil, ErrNotImplemented
 }

@@ -1,10 +1,11 @@
 // Package attendance serves web check-in and check-out, a month of attendance days, and
-// attendance corrections (S9; IMP-067) on provisional rules: no location, devices, shifts,
-// grace period, late marks or half-day threshold (BR-ATT-001, BR-DATA-001 open), so a day
-// shows its punches, its hours and only facts (weekly off, holiday, approved leave). A
-// correction goes to the same approver as leave (app.leave_approver) and is settled through
-// the approvals package (Settle). The database enforces who reads and writes what
-// (migration 00025).
+// attendance corrections (S9; IMP-067) with no location or devices (BR-DATA-001), so a day
+// shows its punches, its hours and its facts (weekly off, holiday, approved leave, work from
+// home). Shifts, the grace period and late marks (recorded only) came with IMP-146; the
+// half-day and "Absent?" flags for HR with IMP-156 (flags.go): never automatic, only HR's
+// confirmation makes a day loss of pay (BR-ATT-001 provisional defaults). A correction goes to
+// the same approver as leave (app.leave_approver) and is settled through the approvals package
+// (Settle). The database enforces who reads and writes what (migrations 00025, 00068, 00073).
 package attendance
 
 import (
@@ -171,30 +172,67 @@ type leaveDay struct {
 	full bool
 }
 
-// readMonth is a month of days. withLimit adds the over_daily_limit mark, for the employee's
-// manager and attendance readers only (IMP-146).
+// flagWant is a day the rules flag for HR (IMP-156): its kind and the minutes worked.
+type flagWant struct {
+	kind   api.AttendanceFlagKind
+	worked int
+}
+
+// readMonth is a month of days with their flags for HR. withLimit adds the over_daily_limit
+// mark, for the employee's manager and attendance readers only (IMP-146).
 func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first time.Time, withLimit bool) (api.AttendanceMonth, error) {
+	out, wants, err := monthDays(ctx, tx, employee, first, withLimit)
+	if err != nil {
+		return out, err
+	}
+	stored, err := storedFlags(ctx, tx, employee, first, first.AddDate(0, 1, -1))
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Data {
+		k := out.Data[i].Date.Format(time.DateOnly)
+		f, ok := stored[k]
+		w, wanted := wants[k]
+		out.Data[i].Flag = dayFlagOf(f, ok, w, wanted)
+	}
+	return out, nil
+}
+
+// monthDays is a month of days, and the days the rules flag for HR (IMP-156): past working days
+// of the shift while employed, not holidays, weekly offs, leave (a half day too) or work from
+// home, and without a correction waiting: no punches and no approved correction is "Absent?"
+// (when on); fewer minutes worked than the threshold in force that day is a half day (unless 0).
+func monthDays(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first time.Time, withLimit bool) (api.AttendanceMonth, map[string]flagWant, error) {
 	out := api.AttendanceMonth{Month: first.Format("2006-01"), Data: []api.AttendanceDay{}}
+	wants := map[string]flagWant{}
 	last := first.AddDate(0, 1, -1)
 	cal, err := leave.ReadCalendar(ctx, tx, employee, first, last)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	zone, err := companyZone(ctx, tx)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	shifts, err := readShiftDays(ctx, tx, employee, first, last)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
-	grace, err := graceMinutes(ctx, tx)
+	rules, err := attendanceRules(ctx, tx)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	punches, err := readPunches(ctx, tx, employee, first, last)
 	if err != nil {
-		return out, err
+		return out, nil, err
+	}
+	var joined time.Time
+	var exited *time.Time
+	if err := tx.QueryRow(ctx, `SELECT joining_date, exit_date FROM employees WHERE id = $1`, employee).Scan(&joined, &exited); err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return out, nil, module.NotFound()
+		}
+		return out, nil, err
 	}
 	type fix struct {
 		in, out time.Time
@@ -206,14 +244,14 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		FROM attendance_corrections c JOIN tenants t ON t.id = c.tenant_id
 		WHERE c.employee_id = $1 AND c.work_date BETWEEN $2 AND $3 AND c.status IN ('pending', 'approved') ORDER BY c.created_at`, employee, first, last)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	for rows.Next() {
 		var d, in, o time.Time
 		var status string
 		if err := rows.Scan(&d, &status, &in, &o); err != nil {
 			rows.Close()
-			return out, err
+			return out, nil, err
 		}
 		k := d.Format(time.DateOnly)
 		if fixes[k] == nil {
@@ -227,20 +265,20 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return out, err
+		return out, nil, err
 	}
 	leaves := map[string]leaveDay{}
 	// Through a definer reader, so attendance readers without a leave code see leave days too.
 	rows, err = tx.Query(ctx, `SELECT start_date, end_date, start_half, end_half, name FROM app.attendance_leave_days($1, $2, $3)`, employee, first, last)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	for rows.Next() {
 		var s, e time.Time
 		var sh, eh, name string
 		if err := rows.Scan(&s, &e, &sh, &eh, &name); err != nil {
 			rows.Close()
-			return out, err
+			return out, nil, err
 		}
 		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
 			half := (d.Equal(s) && sh == "second_half") || (d.Equal(e) && eh == "first_half")
@@ -249,19 +287,19 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return out, err
+		return out, nil, err
 	}
 	// Approved work from home (IMP-154, item 21): a working day counts as present.
 	wfh := map[string]bool{}
 	rows, err = tx.Query(ctx, `SELECT start_date, end_date FROM app.attendance_wfh_days($1, $2, $3)`, employee, first, last)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	for rows.Next() {
 		var s, e time.Time
 		if err := rows.Scan(&s, &e); err != nil {
 			rows.Close()
-			return out, err
+			return out, nil, err
 		}
 		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
 			wfh[d.Format(time.DateOnly)] = true
@@ -269,11 +307,11 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
-		return out, err
+		return out, nil, err
 	}
 	today, err := leave.BusinessDate(ctx, tx)
 	if err != nil {
-		return out, err
+		return out, nil, err
 	}
 	for d := first; !d.After(last); d = d.AddDate(0, 0, 1) {
 		k := d.Format(time.DateOnly)
@@ -312,7 +350,7 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 			day.Shift = &api.DayShift{Id: s.id, Name: s.name, StartTime: minutesClock(s.start), EndTime: minutesClock(s.end)}
 			// Late: the first check-in after the start (a flexi shift's core start) plus the grace,
 			// on a working day of the shift that is not a holiday. Recorded only (BR-ATT-001).
-			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(grace.on(d)) {
+			if day.FirstIn != nil && day.Holiday == nil && minutesInto(*day.FirstIn, d, zone) > s.lateAfter(rules.on(d).grace) {
 				day.Marks = append(day.Marks, api.Late)
 				out.LateDays++
 			}
@@ -342,9 +380,22 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		default:
 			day.Kind = api.AttendanceDayKindNoRecord
 		}
+		// Flags for HR (IMP-156): never automatic, only a question; a half-day leave counts as leave.
+		employed := !d.Before(joined) && (exited == nil || !d.After(*exited))
+		if s := shifts[k]; s != nil && s.works(d) && d.Before(today) && employed && day.Holiday == nil && !off && !onLeave && !wfh[k] &&
+			!(fixes[k] != nil && fixes[k].pending) {
+			r := rules.on(d)
+			worked := len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok)
+			switch {
+			case !worked && r.absent:
+				wants[k] = flagWant{kind: api.Absent}
+			case worked && r.halfDay > 0 && day.WorkedMinutes < r.halfDay:
+				wants[k] = flagWant{kind: api.HalfDay, worked: day.WorkedMinutes}
+			}
+		}
 		out.Data = append(out.Data, day)
 	}
-	return out, nil
+	return out, wants, nil
 }
 
 func (h *Handlers) ListMyAttendanceDays(ctx context.Context, req api.ListMyAttendanceDaysRequestObject) (api.ListMyAttendanceDaysResponseObject, error) {

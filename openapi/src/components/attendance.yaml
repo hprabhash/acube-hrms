@@ -1,7 +1,7 @@
 # Attendance (ATT; S9, IMP-067). Provisional: web check-in and check-out only, with no
-# location (BR-DATA-001) and no device punches (ATT-006); no shifts, grace period, late marks
-# or half-day threshold (BR-ATT-001), so a day shows its punches and hours, and only facts:
-# weekly off, holiday, leave. Corrections are decided through the approvals operations
+# location (BR-DATA-001) and no device punches (ATT-006). Shifts, the grace and late marks
+# (IMP-146) and half-day and "Absent?" flags for HR (IMP-156) follow BR-ATT-001's provisional
+# defaults; a day shows its punches and hours, and facts: weekly off, holiday, leave. Corrections are decided through the approvals operations
 # (requestType `attendance.correction`).
 LocalTime:
   type: string
@@ -49,7 +49,7 @@ Today:
         $ref: "#/Punch"
 AttendanceDay:
   type: object
-  required: [date, kind, punches, firstIn, lastOut, workedMinutes, leave, holiday, correction, shift, marks, workFromHome]
+  required: [date, kind, punches, firstIn, lastOut, workedMinutes, leave, holiday, correction, shift, marks, workFromHome, flag]
   properties:
     date:
       type: string
@@ -60,8 +60,8 @@ AttendanceDay:
       description: >-
         What the day was: `worked` has punches or an approved correction; `weekly_off`,
         `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day
-        without punches; `upcoming` is today or later without punches. No absent or half-day
-        status (BR-ATT-001 open); a late mark is in `marks` (IMP-146).
+        without punches; `upcoming` is today or later without punches. A half day or an absence
+        is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
     punches:
       type: array
       items:
@@ -98,6 +98,93 @@ AttendanceDay:
       type: array
       items:
         $ref: "./shifts.yaml#/DayMark"
+    flag:
+      description: >-
+        The day's flag for HR (IMP-156; owner decision 2026-12-16 item 3): a half day or "Absent?"
+        on a past working day of the shift, or HR's decision on it. Null when the day is not
+        flagged. Never automatic: only HR's confirmation makes a flag loss of pay.
+      oneOf:
+        - $ref: "#/DayFlag"
+        - type: "null"
+DayFlag:
+  type: object
+  required: [id, kind, status]
+  properties:
+    id:
+      type: [string, "null"]
+      format: uuid
+      description: The flag's ID once HR's queue has listed it; null before.
+    kind:
+      $ref: "#/AttendanceFlagKind"
+    status:
+      $ref: "#/AttendanceFlagStatus"
+AttendanceFlagKind:
+  type: string
+  enum: [half_day, absent]
+  description: >-
+    `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m);
+    `absent`: no punches and no leave on a working day ("Absent?").
+AttendanceFlagStatus:
+  type: string
+  enum: [open, confirmed_lop, dismissed]
+  description: "open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not."
+AttendanceFlag:
+  type: object
+  required: [id, employee, workDate, kind, workedMinutes, status, decidedBy, decidedAt, reason, frozen]
+  properties:
+    id:
+      type: string
+      format: uuid
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    workDate:
+      type: string
+      format: date
+    kind:
+      $ref: "#/AttendanceFlagKind"
+    workedMinutes:
+      type: integer
+      minimum: 0
+      description: The minutes worked on the day (0 for an absence).
+    status:
+      $ref: "#/AttendanceFlagStatus"
+    decidedBy:
+      type: [string, "null"]
+      description: The name of the person who decided.
+    decidedAt:
+      type: [string, "null"]
+      format: date-time
+    reason:
+      type: [string, "null"]
+    frozen:
+      type: boolean
+      description: The day's payroll month is approved; the flag can no longer be decided.
+AttendanceFlagPage:
+  type: object
+  required: [data, page, closedThrough]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/AttendanceFlag"
+    page:
+      $ref: "./common.yaml#/schemas/PageInfo"
+    closedThrough:
+      type: [string, "null"]
+      format: date
+      description: The last day of the latest approved payroll month; flags up to it are frozen.
+AttendanceFlagDecision:
+  type: object
+  additionalProperties: false
+  required: [decision, reason]
+  properties:
+    decision:
+      type: string
+      enum: [confirm_lop, dismiss]
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500
 DayCorrection:
   type: string
   enum: [pending, approved]

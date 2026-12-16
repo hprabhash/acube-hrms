@@ -81,46 +81,75 @@ func companyZone(ctx context.Context, tx db.Tx) (*time.Location, error) {
 	return time.LoadLocation(tz)
 }
 
-// graceVersion is the grace minutes of one version of the attendance settings, from its date
-// (nil: from the start).
-type graceVersion struct {
+// Defaults of the flags for HR when a version predates them (IMP-156; owner decision 2026-12-16
+// item 3, provisional, BR-ATT-001): a half day under 4 h 30 m worked, and "Absent?" flagged.
+const (
+	defaultHalfDayMinutes = 270
+	defaultAbsentFlag     = true
+)
+
+// dayRules are the attendance rules in force on a day.
+type dayRules struct {
+	grace, halfDay int
+	absent         bool
+}
+
+// ruleVersion is one version of the attendance settings, from its date (nil: from the start);
+// a key the version does not hold keeps the value before it.
+type ruleVersion struct {
 	from    *time.Time
-	minutes int
+	grace   *int
+	halfDay *int
+	absent  *bool
 }
 
-// graceOn gives the grace minutes in force on each day (IMP-152): the highest version of the
-// attendance settings dated on or before it, so a change never rewrites a past day's late mark.
-// Without versions it is the current setting.
-type graceOn struct {
-	versions []graceVersion
-	current  int
+// rulesOn gives the rules in force on each day (IMP-152, IMP-156): for each value, the highest
+// version of the attendance settings dated on or before the day that holds it, so a change never
+// rewrites a past day's late mark or flag. Without versions they are the current settings.
+type rulesOn struct {
+	versions []ruleVersion
+	current  dayRules
 }
 
-func (g graceOn) on(d time.Time) int {
-	m := g.current
+func (g rulesOn) on(d time.Time) dayRules {
+	if len(g.versions) == 0 {
+		return g.current
+	}
+	r := dayRules{grace: g.current.grace, halfDay: defaultHalfDayMinutes, absent: defaultAbsentFlag}
 	for _, v := range g.versions {
-		if v.from == nil || !v.from.After(d) {
-			m = v.minutes
+		if v.from != nil && v.from.After(d) {
+			continue
+		}
+		if v.grace != nil {
+			r.grace = *v.grace
+		}
+		if v.halfDay != nil {
+			r.halfDay = *v.halfDay
+		}
+		if v.absent != nil {
+			r.absent = *v.absent
 		}
 	}
-	return m
+	return r
 }
 
-func graceMinutes(ctx context.Context, tx db.Tx) (graceOn, error) {
-	var g graceOn
-	if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT grace_minutes FROM attendance_settings WHERE tenant_id = app.current_tenant_id()), 15)`).Scan(&g.current); err != nil {
+func attendanceRules(ctx context.Context, tx db.Tx) (rulesOn, error) {
+	var g rulesOn
+	if err := tx.QueryRow(ctx, `SELECT coalesce(s.grace_minutes, 15), coalesce(s.half_day_minutes, $1), coalesce(s.absent_flag_enabled, $2)
+		FROM (SELECT 1) one LEFT JOIN attendance_settings s ON s.tenant_id = app.current_tenant_id()`, defaultHalfDayMinutes, defaultAbsentFlag).
+		Scan(&g.current.grace, &g.current.halfDay, &g.current.absent); err != nil {
 		return g, err
 	}
-	// Versions in order, each with a grace: the last dated on or before a day wins.
-	rows, err := tx.Query(ctx, `SELECT effective_from, (value->>'grace_minutes')::int FROM policy_setting_versions
-		WHERE tenant_id = app.current_tenant_id() AND area = 'attendance' AND value ? 'grace_minutes' ORDER BY version`)
+	// Versions in order: the last dated on or before a day wins, value by value.
+	rows, err := tx.Query(ctx, `SELECT effective_from, (value->>'grace_minutes')::int, (value->>'half_day_minutes')::int, (value->>'absent_flag_enabled')::boolean
+		FROM policy_setting_versions WHERE tenant_id = app.current_tenant_id() AND area = 'attendance' ORDER BY version`)
 	if err != nil {
 		return g, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var v graceVersion
-		if err := rows.Scan(&v.from, &v.minutes); err != nil {
+		var v ruleVersion
+		if err := rows.Scan(&v.from, &v.grace, &v.halfDay, &v.absent); err != nil {
 			return g, err
 		}
 		g.versions = append(g.versions, v)

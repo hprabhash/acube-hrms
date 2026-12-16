@@ -69,7 +69,8 @@ func Invalid(pointer, code, message string) error {
 // Translate turns the database's refusals into problems: a function's ACB04 is 404 (a row
 // outside the company looks absent; permission is checked first with Need), ACB06 is 412,
 // 22023 is 422, a duplicate is 409, a row-level security refusal is 403, and a write to a policy
-// settings area an org admin has locked (ACB11, IMP-152) is 409 setting_locked.
+// settings area an org admin has locked (ACB11, IMP-152) is 409 setting_locked, and a change to an attendance
+// flag in an approved payroll month (ACB12, IMP-156) is 409 period_closed.
 func Translate(err error) error {
 	switch db.SQLState(err) {
 	case "":
@@ -88,6 +89,8 @@ func Translate(err error) error {
 		return authn.Refuse(httpx.Forbidden())
 	case db.StateSettingLocked:
 		return Conflict("setting_locked", "This setting is locked by an org admin. Ask an org admin to unlock it.")
+	case db.StatePeriodClosed:
+		return Conflict("period_closed", "The payroll for this month is approved: its attendance flags can no longer change")
 	}
 	return err
 }

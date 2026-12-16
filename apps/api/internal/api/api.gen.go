@@ -405,6 +405,63 @@ func (e AttendanceDayKind) Valid() bool {
 	}
 }
 
+// Defines values for AttendanceFlagDecisionDecision.
+const (
+	ConfirmLop AttendanceFlagDecisionDecision = "confirm_lop"
+	Dismiss    AttendanceFlagDecisionDecision = "dismiss"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceFlagDecisionDecision enum.
+func (e AttendanceFlagDecisionDecision) Valid() bool {
+	switch e {
+	case ConfirmLop:
+		return true
+	case Dismiss:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttendanceFlagKind.
+const (
+	Absent  AttendanceFlagKind = "absent"
+	HalfDay AttendanceFlagKind = "half_day"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceFlagKind enum.
+func (e AttendanceFlagKind) Valid() bool {
+	switch e {
+	case Absent:
+		return true
+	case HalfDay:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttendanceFlagStatus.
+const (
+	AttendanceFlagStatusConfirmedLop AttendanceFlagStatus = "confirmed_lop"
+	AttendanceFlagStatusDismissed    AttendanceFlagStatus = "dismissed"
+	AttendanceFlagStatusOpen         AttendanceFlagStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the AttendanceFlagStatus enum.
+func (e AttendanceFlagStatus) Valid() bool {
+	switch e {
+	case AttendanceFlagStatusConfirmedLop:
+		return true
+	case AttendanceFlagStatusDismissed:
+		return true
+	case AttendanceFlagStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AudienceKind.
 const (
 	AudienceKindAll        AudienceKind = "all"
@@ -4146,9 +4203,12 @@ type AttendanceDay struct {
 	Correction *DayCorrection     `json:"correction"`
 	Date       openapi_types.Date `json:"date"`
 	FirstIn    *time.Time         `json:"firstIn"`
-	Holiday    *string            `json:"holiday"`
 
-	// Kind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No absent or half-day status (BR-ATT-001 open); a late mark is in `marks` (IMP-146).
+	// Flag The day's flag for HR (IMP-156; owner decision 2026-12-16 item 3): a half day or "Absent?" on a past working day of the shift, or HR's decision on it. Null when the day is not flagged. Never automatic: only HR's confirmation makes a flag loss of pay.
+	Flag    *DayFlag `json:"flag"`
+	Holiday *string  `json:"holiday"`
+
+	// Kind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
 	Kind    AttendanceDayKind `json:"kind"`
 	LastOut *time.Time        `json:"lastOut"`
 
@@ -4167,8 +4227,57 @@ type AttendanceDay struct {
 	WorkedMinutes int `json:"workedMinutes"`
 }
 
-// AttendanceDayKind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. No absent or half-day status (BR-ATT-001 open); a late mark is in `marks` (IMP-146).
+// AttendanceDayKind What the day was: `worked` has punches or an approved correction; `weekly_off`, `holiday` and `leave` (approved, full day) are facts; `no_record` is a past working day without punches; `upcoming` is today or later without punches. A half day or an absence is a question for HR in `flag` (IMP-156), never a kind; a late mark is in `marks` (IMP-146).
 type AttendanceDayKind string
+
+// AttendanceFlag defines model for AttendanceFlag.
+type AttendanceFlag struct {
+	DecidedAt *time.Time `json:"decidedAt"`
+
+	// DecidedBy The name of the person who decided.
+	DecidedBy *string `json:"decidedBy"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+
+	// Frozen The day's payroll month is approved; the flag can no longer be decided.
+	Frozen bool               `json:"frozen"`
+	Id     openapi_types.UUID `json:"id"`
+
+	// Kind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+	Kind   AttendanceFlagKind `json:"kind"`
+	Reason *string            `json:"reason"`
+
+	// Status open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not.
+	Status   AttendanceFlagStatus `json:"status"`
+	WorkDate openapi_types.Date   `json:"workDate"`
+
+	// WorkedMinutes The minutes worked on the day (0 for an absence).
+	WorkedMinutes int `json:"workedMinutes"`
+}
+
+// AttendanceFlagDecision defines model for AttendanceFlagDecision.
+type AttendanceFlagDecision struct {
+	Decision AttendanceFlagDecisionDecision `json:"decision"`
+	Reason   string                         `json:"reason"`
+}
+
+// AttendanceFlagDecisionDecision defines model for AttendanceFlagDecision.Decision.
+type AttendanceFlagDecisionDecision string
+
+// AttendanceFlagKind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+type AttendanceFlagKind string
+
+// AttendanceFlagPage defines model for AttendanceFlagPage.
+type AttendanceFlagPage struct {
+	// ClosedThrough The last day of the latest approved payroll month; flags up to it are frozen.
+	ClosedThrough *openapi_types.Date `json:"closedThrough"`
+	Data          []AttendanceFlag    `json:"data"`
+	Page          PageInfo            `json:"page"`
+}
+
+// AttendanceFlagStatus open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not.
+type AttendanceFlagStatus string
 
 // AttendanceMonth defines model for AttendanceMonth.
 type AttendanceMonth struct {
@@ -4203,10 +4312,19 @@ type AttendanceReportRow struct {
 
 // AttendanceSettings defines model for AttendanceSettings.
 type AttendanceSettings struct {
+	// AbsentFlagEnabled A working day with no punches and no leave is flagged "Absent?" for HR to confirm as loss of pay (IMP-156). Provisional default on; never automatic.
+	AbsentFlagEnabled bool `json:"absentFlagEnabled"`
+
 	// GraceMinutes Minutes after a shift's start (a flexi shift's core start) before a check-in is marked late. Provisional default 15 (BR-ATT-001); a late mark is recorded only.
-	GraceMinutes int             `json:"graceMinutes"`
-	Rules        []StateRule     `json:"rules"`
-	Safeguards   NightSafeguards `json:"safeguards"`
+	GraceMinutes int `json:"graceMinutes"`
+
+	// HalfDayMinutes A working day with fewer minutes worked is flagged as a half day for HR (IMP-156). Provisional default 270 (4 h 30 m, owner decision 2026-12-16 item 3); 0 turns the flag off.
+	HalfDayMinutes int             `json:"halfDayMinutes"`
+	Rules          []StateRule     `json:"rules"`
+	Safeguards     NightSafeguards `json:"safeguards"`
+
+	// Source The source of the values in force (the attendance area's latest version, IMP-152).
+	Source string `json:"source"`
 
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
@@ -4214,7 +4332,12 @@ type AttendanceSettings struct {
 
 // AttendanceSettingsPut defines model for AttendanceSettingsPut.
 type AttendanceSettingsPut struct {
-	GraceMinutes int `json:"graceMinutes"`
+	// AbsentFlagEnabled Left out, unchanged.
+	AbsentFlagEnabled *bool `json:"absentFlagEnabled,omitempty"`
+	GraceMinutes      int   `json:"graceMinutes"`
+
+	// HalfDayMinutes Left out, unchanged.
+	HalfDayMinutes *int `json:"halfDayMinutes,omitempty"`
 }
 
 // AudienceKind Everyone in the company, one branch, or one department (the employee's current position).
@@ -4767,6 +4890,18 @@ type DayCount struct {
 
 // DayCountExcludedReason defines model for DayCount.Excluded.Reason.
 type DayCountExcludedReason string
+
+// DayFlag defines model for DayFlag.
+type DayFlag struct {
+	// Id The flag's ID once HR's queue has listed it; null before.
+	Id *openapi_types.UUID `json:"id"`
+
+	// Kind `half_day`: fewer minutes worked than the half-day threshold (provisional default 270, 4 h 30 m); `absent`: no punches and no leave on a working day ("Absent?").
+	Kind AttendanceFlagKind `json:"kind"`
+
+	// Status open waits for HR; confirmed_lop is loss of pay, read by payroll as unpaid leave is (an absence a whole day, a half day half); dismissed is not.
+	Status AttendanceFlagStatus `json:"status"`
+}
 
 // DayMark late, the day's first check-in after the shift's start (a flexi shift's core start) plus the grace; over_daily_limit, more hours than the state's daily cap (HR view only). Recorded only: never leave or pay.
 type DayMark string
@@ -10676,6 +10811,21 @@ type ListAttendanceCorrectionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListAttendanceFlagsParams defines parameters for ListAttendanceFlags.
+type ListAttendanceFlagsParams struct {
+	From       *openapi_types.Date   `form:"from,omitempty" json:"from,omitempty"`
+	To         *openapi_types.Date   `form:"to,omitempty" json:"to,omitempty"`
+	Status     *AttendanceFlagStatus `form:"status,omitempty" json:"status,omitempty"`
+	Kind       *AttendanceFlagKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	EmployeeId *openapi_types.UUID   `form:"employeeId,omitempty" json:"employeeId,omitempty"`
+
+	// Cursor Opaque cursor from `page.nextCursor`.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Page size.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListAuditEventsParams defines parameters for ListAuditEvents.
 type ListAuditEventsParams struct {
 	From        *time.Time          `form:"from,omitempty" json:"from,omitempty"`
@@ -11646,6 +11796,9 @@ type UpdateAttendanceSettingsJSONRequestBody = AttendanceSettingsPut
 // ConfirmNightSafeguardsJSONRequestBody defines body for ConfirmNightSafeguards for application/json ContentType.
 type ConfirmNightSafeguardsJSONRequestBody = NightSafeguardsPut
 
+// DecideAttendanceFlagJSONRequestBody defines body for DecideAttendanceFlag for application/json ContentType.
+type DecideAttendanceFlagJSONRequestBody = AttendanceFlagDecision
+
 // StartAuditExportJSONRequestBody defines body for StartAuditExport for application/json ContentType.
 type StartAuditExportJSONRequestBody = AuditExportRequest
 
@@ -12181,7 +12334,7 @@ type ServerInterface interface {
 	// GetAttendanceSettings Attendance settings
 	// (GET /attendance-settings)
 	GetAttendanceSettings(w http.ResponseWriter, r *http.Request)
-	// UpdateAttendanceSettings Change the grace minutes
+	// UpdateAttendanceSettings Change the attendance rules
 	// (PUT /attendance-settings)
 	UpdateAttendanceSettings(w http.ResponseWriter, r *http.Request, params UpdateAttendanceSettingsParams)
 	// ConfirmNightSafeguards Confirm the night safeguards
@@ -12193,6 +12346,12 @@ type ServerInterface interface {
 	// GetAttendanceCorrection An attendance correction
 	// (GET /attendance/corrections/{correctionId})
 	GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID)
+	// ListAttendanceFlags Half days and absences flagged for HR
+	// (GET /attendance/flags)
+	ListAttendanceFlags(w http.ResponseWriter, r *http.Request, params ListAttendanceFlagsParams)
+	// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
+	// (POST /attendance/flags/{flagId}/decision)
+	DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(w http.ResponseWriter, r *http.Request, params ListAuditEventsParams)
@@ -13296,7 +13455,7 @@ func (_ Unimplemented) GetAttendanceSettings(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateAttendanceSettings Change the grace minutes
+// UpdateAttendanceSettings Change the attendance rules
 // (PUT /attendance-settings)
 func (_ Unimplemented) UpdateAttendanceSettings(w http.ResponseWriter, r *http.Request, params UpdateAttendanceSettingsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -13317,6 +13476,18 @@ func (_ Unimplemented) ListAttendanceCorrections(w http.ResponseWriter, r *http.
 // GetAttendanceCorrection An attendance correction
 // (GET /attendance/corrections/{correctionId})
 func (_ Unimplemented) GetAttendanceCorrection(w http.ResponseWriter, r *http.Request, correctionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAttendanceFlags Half days and absences flagged for HR
+// (GET /attendance/flags)
+func (_ Unimplemented) ListAttendanceFlags(w http.ResponseWriter, r *http.Request, params ListAttendanceFlagsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
+// (POST /attendance/flags/{flagId}/decision)
+func (_ Unimplemented) DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -16093,6 +16264,143 @@ func (siw *ServerInterfaceWrapper) GetAttendanceCorrection(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAttendanceCorrection(w, r, correctionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAttendanceFlags operation middleware
+func (siw *ServerInterfaceWrapper) ListAttendanceFlags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAttendanceFlagsParams
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "employeeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "employeeId", r.URL.Query(), &params.EmployeeId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "employeeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "employeeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAttendanceFlags(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideAttendanceFlag operation middleware
+func (siw *ServerInterfaceWrapper) DecideAttendanceFlag(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "flagId" -------------
+	var flagId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "flagId", chi.URLParam(r, "flagId"), &flagId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "flagId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideAttendanceFlag(w, r, flagId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27405,6 +27713,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/attendance/corrections/{correctionId}", wrapper.GetAttendanceCorrection)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/attendance/flags", wrapper.ListAttendanceFlags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/attendance/flags/{flagId}/decision", wrapper.DecideAttendanceFlag)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/employees/{employeeId}/attendance/days", wrapper.ListEmployeeAttendanceDays)
 	})
 	r.Group(func(r chi.Router) {
@@ -32057,6 +32371,441 @@ type GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAttendanceCorrectiondefaultApplicationProblemPlusJSONResponse) VisitGetAttendanceCorrectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceFlagsRequestObject struct {
+	Params ListAttendanceFlagsParams
+}
+
+type ListAttendanceFlagsResponseObject interface {
+	VisitListAttendanceFlagsResponse(w http.ResponseWriter) error
+}
+
+type ListAttendanceFlags200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListAttendanceFlags200JSONResponse struct {
+	Body    AttendanceFlagPage
+	Headers ListAttendanceFlags200ResponseHeaders
+}
+
+func (response ListAttendanceFlags200JSONResponse) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceFlags401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceFlags401ApplicationProblemPlusJSONResponse) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceFlags403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceFlags403ApplicationProblemPlusJSONResponse) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceFlags422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceFlags422ApplicationProblemPlusJSONResponse) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceFlags429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAttendanceFlags429ApplicationProblemPlusJSONResponse) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAttendanceFlagsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListAttendanceFlagsdefaultApplicationProblemPlusJSONResponse) VisitListAttendanceFlagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlagRequestObject struct {
+	FlagId openapi_types.UUID `json:"flagId"`
+	Body   *DecideAttendanceFlagJSONRequestBody
+}
+
+type DecideAttendanceFlagResponseObject interface {
+	VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error
+}
+
+type DecideAttendanceFlag200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type DecideAttendanceFlag200JSONResponse struct {
+	Body    AttendanceFlag
+	Headers DecideAttendanceFlag200ResponseHeaders
+}
+
+func (response DecideAttendanceFlag200JSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlag401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DecideAttendanceFlag401ApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlag403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DecideAttendanceFlag403ApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlag404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DecideAttendanceFlag404ApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlag409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DecideAttendanceFlag409ApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlag422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response DecideAttendanceFlag422ApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlag429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DecideAttendanceFlag429ApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DecideAttendanceFlagdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response DecideAttendanceFlagdefaultApplicationProblemPlusJSONResponse) VisitDecideAttendanceFlagResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -101180,7 +101929,7 @@ type StrictServerInterface interface {
 	// GetAttendanceSettings Attendance settings
 	// (GET /attendance-settings)
 	GetAttendanceSettings(ctx context.Context, request GetAttendanceSettingsRequestObject) (GetAttendanceSettingsResponseObject, error)
-	// UpdateAttendanceSettings Change the grace minutes
+	// UpdateAttendanceSettings Change the attendance rules
 	// (PUT /attendance-settings)
 	UpdateAttendanceSettings(ctx context.Context, request UpdateAttendanceSettingsRequestObject) (UpdateAttendanceSettingsResponseObject, error)
 	// ConfirmNightSafeguards Confirm the night safeguards
@@ -101192,6 +101941,12 @@ type StrictServerInterface interface {
 	// GetAttendanceCorrection An attendance correction
 	// (GET /attendance/corrections/{correctionId})
 	GetAttendanceCorrection(ctx context.Context, request GetAttendanceCorrectionRequestObject) (GetAttendanceCorrectionResponseObject, error)
+	// ListAttendanceFlags Half days and absences flagged for HR
+	// (GET /attendance/flags)
+	ListAttendanceFlags(ctx context.Context, request ListAttendanceFlagsRequestObject) (ListAttendanceFlagsResponseObject, error)
+	// DecideAttendanceFlag Confirm a flag as loss of pay, or dismiss it
+	// (POST /attendance/flags/{flagId}/decision)
+	DecideAttendanceFlag(ctx context.Context, request DecideAttendanceFlagRequestObject) (DecideAttendanceFlagResponseObject, error)
 	// ListAuditEvents Audit log
 	// (GET /audit-events)
 	ListAuditEvents(ctx context.Context, request ListAuditEventsRequestObject) (ListAuditEventsResponseObject, error)
@@ -102782,6 +103537,65 @@ func (sh *strictHandler) GetAttendanceCorrection(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAttendanceCorrectionResponseObject); ok {
 		if err := validResponse.VisitGetAttendanceCorrectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAttendanceFlags operation middleware
+func (sh *strictHandler) ListAttendanceFlags(w http.ResponseWriter, r *http.Request, params ListAttendanceFlagsParams) {
+	var request ListAttendanceFlagsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAttendanceFlags(ctx, request.(ListAttendanceFlagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAttendanceFlags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAttendanceFlagsResponseObject); ok {
+		if err := validResponse.VisitListAttendanceFlagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DecideAttendanceFlag operation middleware
+func (sh *strictHandler) DecideAttendanceFlag(w http.ResponseWriter, r *http.Request, flagId openapi_types.UUID) {
+	var request DecideAttendanceFlagRequestObject
+
+	request.FlagId = flagId
+
+	var body DecideAttendanceFlagJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DecideAttendanceFlag(ctx, request.(DecideAttendanceFlagRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DecideAttendanceFlag")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DecideAttendanceFlagResponseObject); ok {
+		if err := validResponse.VisitDecideAttendanceFlagResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -123,6 +123,9 @@ _assignment: &assignment
   createdAt: "2026-12-16T05:00:00Z"
 _settings: &settings
   graceMinutes: 15
+  halfDayMinutes: 270
+  absentFlagEnabled: true
+  source: Owner decision 2026-12-16 (items 2, 3); provisional default (BR-ATT-001)
   safeguards:
     items: [transport, gps]
     complete: false
@@ -375,8 +378,12 @@ attendance-settings:
   put:
     operationId: updateAttendanceSettings
     tags: [Attendance]
-    summary: Change the grace minutes
-    description: The minutes after a shift's start before a check-in is marked late. A late mark is recorded only; it never becomes leave or loss of pay.
+    summary: Change the attendance rules
+    description: >-
+      The minutes after a shift's start before a check-in is marked late (recorded only; never leave or
+      loss of pay), and the flags for HR (IMP-156): the half-day threshold and whether "Absent?" days
+      are flagged. A change applies from today, or the day after the last approved payroll month, as a
+      new version of the attendance area; a locked area is 409 setting_locked.
     security: *unsafe
     x-acube-authorization: *manageAll
     x-acube-rate-limit: standard-write
@@ -392,6 +399,8 @@ attendance-settings:
             $ref: "../components/shifts.yaml#/AttendanceSettingsPut"
           example:
             graceMinutes: 10
+            halfDayMinutes: 240
+            absentFlagEnabled: true
     responses:
       <<: *guarded
       "409": *r409
