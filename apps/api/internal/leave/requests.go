@@ -130,23 +130,39 @@ func dayCount(n int, ex []excluded) api.DayCount {
 
 type balance struct {
 	t                        api.LeaveTypeRef
-	allowance                *int
+	allowance                *int // the days given in the year so far, carried-in days included
+	carried                  int
 	adjusted, taken, pending int
 	status                   string
 }
 
-// balances computes every leave type's balance for an employee in a year, in half days:
-// allowance (the type's days a year, none if unlimited) plus adjustments, less approved and
-// pending requests. Inactive types appear only if the year has activity on them.
+// balances computes every regular and unpaid leave type's balance for an employee in a year, in
+// half days (IMP-154): the entitlement up to today (monthly accrual from the joining month, or the
+// yearly days; the whole year for a past year) with the days carried in from the previous year's
+// close, plus adjustments, less approved and pending requests. A special kind is limited per
+// request, not by year, and is left out. Inactive types appear only if the year has activity.
 func balances(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year int) ([]balance, error) {
+	todayDate, err := businessDate(ctx, tx)
+	if err != nil {
+		return nil, err
+	}
+	asOf := todayDate
+	if first := time.Date(year, 1, 1, 0, 0, 0, 0, time.UTC); asOf.Before(first) {
+		asOf = first
+	} else if last := time.Date(year, 12, 31, 0, 0, 0, 0, time.UTC); asOf.After(last) {
+		asOf = last
+	}
 	rows, err := tx.Query(ctx, `
-		SELECT t.id, t.code, t.name, t.paid, t.status, (t.annual_days * 2)::int,
+		SELECT t.id, t.code, t.name, t.paid, t.status, (app.leave_entitlement($1, t.id, $2, $3) * 2)::int,
+		       coalesce((SELECT sum((l.carried + l.refused_carried) * 2) FROM leave_year_closing_lines l
+		                  JOIN leave_year_closings c ON c.tenant_id = l.tenant_id AND c.id = l.closing_id
+		                 WHERE c.year = $2 - 1 AND l.employee_id = $1 AND l.leave_type_id = t.id), 0)::int,
 		       coalesce((SELECT sum(a.days * 2) FROM leave_adjustments a WHERE a.employee_id = $1 AND a.leave_type_id = t.id AND a.year = $2), 0)::int,
 		       coalesce((SELECT sum(r.days * 2) FROM leave_requests r WHERE r.employee_id = $1 AND r.leave_type_id = t.id
 		                 AND extract(year FROM r.start_date) = $2 AND r.status = 'approved'), 0)::int,
 		       coalesce((SELECT sum(r.days * 2) FROM leave_requests r WHERE r.employee_id = $1 AND r.leave_type_id = t.id
 		                 AND extract(year FROM r.start_date) = $2 AND r.status = 'pending'), 0)::int
-		  FROM leave_types t ORDER BY t.code`, employee, year)
+		  FROM leave_types t WHERE t.kind IN ('regular', 'unpaid') ORDER BY t.code`, employee, year, asOf)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +170,7 @@ func balances(ctx context.Context, tx db.Tx, employee openapi_types.UUID, year i
 	var out []balance
 	for rows.Next() {
 		var x balance
-		if err := rows.Scan(&x.t.Id, &x.t.Code, &x.t.Name, &x.t.Paid, &x.status, &x.allowance, &x.adjusted, &x.taken, &x.pending); err != nil {
+		if err := rows.Scan(&x.t.Id, &x.t.Code, &x.t.Name, &x.t.Paid, &x.status, &x.allowance, &x.carried, &x.adjusted, &x.taken, &x.pending); err != nil {
 			return nil, err
 		}
 		if x.status != "active" && x.adjusted == 0 && x.taken == 0 && x.pending == 0 {
@@ -175,9 +191,10 @@ func (x balance) available() *int {
 func balanceList(bs []balance, year int) api.LeaveBalanceList {
 	out := api.LeaveBalanceList{Year: year, Data: []api.LeaveBalance{}}
 	for _, x := range bs {
-		lb := api.LeaveBalance{LeaveType: x.t, Year: year, Adjusted: daysText(x.adjusted), Taken: daysText(x.taken), Pending: daysText(x.pending)}
+		lb := api.LeaveBalance{LeaveType: x.t, Year: year, CarriedForward: daysText(x.carried), Adjusted: daysText(x.adjusted), Taken: daysText(x.taken),
+			Pending: daysText(x.pending)}
 		if x.allowance != nil {
-			lb.Allowance = module.Ptr(daysText(*x.allowance))
+			lb.Allowance = module.Ptr(daysText(*x.allowance - x.carried))
 		}
 		if a := x.available(); a != nil {
 			lb.Available = module.Ptr(daysText(*a))
@@ -434,9 +451,6 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 		}
 		sh, eh := halvesOrFull(in.StartHalf, in.EndHalf)
 		start, end := in.StartDate.Time, in.EndDate.Time
-		if err := checkRange(start, end, sh, eh); err != nil {
-			return err
-		}
 		var reason *string
 		if in.Reason != nil {
 			if s := strings.TrimSpace(*in.Reason); s != "" {
@@ -446,21 +460,37 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 				reason = &s
 			}
 		}
-		var paid bool
-		var allowance *int
-		err = tx.QueryRow(ctx, `SELECT paid, (annual_days * 2)::int FROM leave_types WHERE id = $1 AND status = 'active'`, in.LeaveTypeId).Scan(&paid, &allowance)
+		var kind api.LeaveKind
+		err = tx.QueryRow(ctx, `SELECT kind FROM leave_types WHERE id = $1 AND status = 'active'`, in.LeaveTypeId).Scan(&kind)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.Invalid("/leaveTypeId", "invalid", "Choose an active leave type.")
 		}
 		if err != nil {
 			return err
 		}
-		n, _, err := countDays(ctx, tx, me, start, end, sh, eh)
-		if err != nil {
-			return err
+		if kind != api.LeaveKindMaternity && (in.MaternityCase != nil || in.SurvivingChildren != nil || in.ExpectedDeliveryDate != nil) {
+			return module.Invalid("/maternityCase", "invalid", "The maternity details apply to maternity leave only.")
 		}
-		if n == 0 {
-			return module.Invalid("/startDate", "no_working_days", "These dates have no working days to take as leave.")
+		var n int
+		if calendarKind(kind) {
+			// Weeks and months of special leave run on calendar days and may cross 31 December (IMP-154).
+			if end.Before(start) || !end.Before(start.AddDate(0, 0, 366)) {
+				return module.Invalid("/endDate", "invalid", "Choose an end date on or after the start date, within a year of it.")
+			}
+			if sh != api.StartHalfFull || eh != api.EndHalfFull {
+				return module.Invalid("/startHalf", "invalid", "This leave is taken in whole days.")
+			}
+			n = 2 * (int(end.Sub(start).Hours()/24+0.5) + 1)
+		} else {
+			if err := checkRange(start, end, sh, eh); err != nil {
+				return err
+			}
+			if n, _, err = countDays(ctx, tx, me, start, end, sh, eh); err != nil {
+				return err
+			}
+			if n == 0 {
+				return module.Invalid("/startDate", "no_working_days", "These dates have no working days to take as leave.")
+			}
 		}
 		var overlap bool
 		// Overlap in half-day slots: a day d holds slots 2d (morning) and 2d+1 (afternoon).
@@ -473,7 +503,11 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 		if overlap {
 			return module.Conflict("overlapping_leave", "You already have leave requested or approved on these dates")
 		}
-		if allowance != nil {
+		if special(kind) {
+			if err := checkSpecial(ctx, tx, me, kind, in, n); err != nil {
+				return err
+			}
+		} else {
 			bs, err := balances(ctx, tx, me, start.Year())
 			if err != nil {
 				return err
@@ -481,7 +515,7 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 			for _, x := range bs {
 				if x.t.Id == in.LeaveTypeId {
 					if a := x.available(); a != nil && *a < n {
-						return module.Conflict("insufficient_balance", fmt.Sprintf("Only %s days are available", daysText(*a)))
+						return module.Conflict("insufficient_balance", insufficientText(ctx, tx, *a))
 					}
 				}
 			}
@@ -505,9 +539,18 @@ func (h *Handlers) ApplyForLeave(ctx context.Context, req api.ApplyForLeaveReque
 			b.TenantID, apr, *approver); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO leave_requests (id, tenant_id, employee_id, leave_type_id, start_date, end_date, start_half, end_half, days, reason, approval_request_id)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric / 2, $10, $11)`,
-			id, b.TenantID, me, in.LeaveTypeId, start, end, string(sh), string(eh), n, reason, apr); err != nil {
+		var edd *time.Time
+		if in.ExpectedDeliveryDate != nil {
+			edd = &in.ExpectedDeliveryDate.Time
+		}
+		var mcase *string
+		if in.MaternityCase != nil {
+			mcase = module.Ptr(string(*in.MaternityCase))
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO leave_requests (id, tenant_id, employee_id, leave_type_id, start_date, end_date, start_half, end_half, days, reason,
+			approval_request_id, maternity_case, surviving_children, expected_delivery_date)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::numeric / 2, $10, $11, $12, $13, $14)`,
+			id, b.TenantID, me, in.LeaveTypeId, start, end, string(sh), string(eh), n, reason, apr, mcase, in.SurvivingChildren, edd); err != nil {
 			return err
 		}
 		if err := module.Notify(ctx, tx, module.Notice{Type: "leave.requested", Users: []string{approver.String()}, Email: true}); err != nil {

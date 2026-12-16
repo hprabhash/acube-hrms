@@ -47,13 +47,14 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00067 (IMP-144): grade.created and grade.updated.
   'grade.created,grade.updated,helpdesk.question_asked,helpdesk.reply_added,helpdesk.settings_updated,helpdesk.ticket_assigned,helpdesk.ticket_closed,helpdesk.ticket_raised,helpdesk.ticket_reopened,helpdesk.ticket_resolved,helpdesk.ticket_taken_over,'
   'holiday.added,holiday_calendar.created,holiday_calendar.published,'
-  'leave.balance_adjusted,leave.cancelled,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,' ||
+  -- 00072 (IMP-154): leave.policy_updated, leave.year_closed, wfh.cancelled and wfh.requested.
+  'leave.balance_adjusted,leave.cancelled,leave.policy_updated,leave.requested,leave.settings_updated,leave.type_created,leave.type_updated,leave.year_closed,' ||
   'loan.approved,loan.cancelled,loan.list_viewed,loan.rejected,loan.requested,loan.settlement_set,'
   'notification.preferences_updated,notification.settings_updated,onboarding.advanced,onboarding.created,onboarding.item_done,onboarding.item_undone,onboarding.item_verified,onboarding.offer_viewed,onboarding.reminded,onboarding.settings_updated,onboarding.updated,onboarding.withdrawn,organization.list_value_added,organization.list_value_hidden,organization.list_value_renamed,organization.list_value_shown,organization.list_values_suggested_added,organization.settings_updated,payroll_report.department_cost_viewed,payroll_report.gratuity_viewed,payroll_report.salary_structure_viewed,payroll_report.tax_declarations_viewed,payroll_report.year_to_date_viewed,payroll_run.approved,payroll_run.bank_advice_exported,payroll_run.computed,payroll_run.created,payroll_run.disbursed,payroll_run.hold_released,payroll_run.inputs_changed,payroll_run.register_viewed,payroll_run.unlock_declined,payroll_run.unlock_requested,payroll_run.unlocked,payroll_run.variance_viewed,payroll_run.viewed,payroll_settings.updated,project.assignment_created,project.assignment_updated,'
   -- 00064 (IMP-131): project.settings_updated. 00065 (IMP-140): project.planner_settings_updated.
   'project.billing_rate_set,project.created,project.planner_settings_updated,project.settings_updated,project.updated,reimbursement.list_viewed,reimbursement.rejected,reimbursement.submitted,reimbursement.verified,reimbursement.withdrawn,salary_component.created,salary_component.updated,'
   'salary_structure.created,salary_structure.updated,settlement.computed,settlement.statement_downloaded,settlement.viewed,shift.assigned,shift.created,shift.updated,tax_declaration.changed_by_payroll,tax_declaration.saved,tax_declaration.submitted,tax_declaration.viewed,tax_declaration_window.set,tax_proof.info_requested,tax_proof.rejected,tax_proof.submitted,tax_proof.undone,tax_proof.verified,tax_proof.viewed,timesheet.entry_added,timesheet.entry_deleted,timesheet.entry_updated,' ||
-  'timesheet.week_copied,timesheet.week_submitted',
+  'timesheet.week_copied,timesheet.week_submitted,wfh.cancelled,wfh.requested',
   'application event names (contract-derived allowlist)');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions a JOIN app.database_audit_actions d USING (action)), 0::bigint, 'a name both allowed and reserved');
 -- Every name a database function writes is reserved, and no function still writes an old name.

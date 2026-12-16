@@ -1386,6 +1386,117 @@ func (e InvitationSummaryMethods) Valid() bool {
 	}
 }
 
+// Defines values for LeaveAccrual.
+const (
+	LeaveAccrualMonthly       LeaveAccrual = "monthly"
+	LeaveAccrualNone          LeaveAccrual = "none"
+	LeaveAccrualYearlyUpfront LeaveAccrual = "yearly_upfront"
+)
+
+// Valid indicates whether the value is a known member of the LeaveAccrual enum.
+func (e LeaveAccrual) Valid() bool {
+	switch e {
+	case LeaveAccrualMonthly:
+		return true
+	case LeaveAccrualNone:
+		return true
+	case LeaveAccrualYearlyUpfront:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LeaveKind.
+const (
+	LeaveKindBereavement      LeaveKind = "bereavement"
+	LeaveKindMaternity        LeaveKind = "maternity"
+	LeaveKindMiscarriage      LeaveKind = "miscarriage"
+	LeaveKindPaternity        LeaveKind = "paternity"
+	LeaveKindPregnancyIllness LeaveKind = "pregnancy_illness"
+	LeaveKindRegular          LeaveKind = "regular"
+	LeaveKindTubectomy        LeaveKind = "tubectomy"
+	LeaveKindUnpaid           LeaveKind = "unpaid"
+)
+
+// Valid indicates whether the value is a known member of the LeaveKind enum.
+func (e LeaveKind) Valid() bool {
+	switch e {
+	case LeaveKindBereavement:
+		return true
+	case LeaveKindMaternity:
+		return true
+	case LeaveKindMiscarriage:
+		return true
+	case LeaveKindPaternity:
+		return true
+	case LeaveKindPregnancyIllness:
+		return true
+	case LeaveKindRegular:
+		return true
+	case LeaveKindTubectomy:
+		return true
+	case LeaveKindUnpaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LeaveLaw.
+const (
+	KarnatakaShopsAct LeaveLaw = "karnataka_shops_act"
+	OshCode           LeaveLaw = "osh_code"
+)
+
+// Valid indicates whether the value is a known member of the LeaveLaw enum.
+func (e LeaveLaw) Valid() bool {
+	switch e {
+	case KarnatakaShopsAct:
+		return true
+	case OshCode:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LeavePolicyEncashmentRate.
+const (
+	LeavePolicyEncashmentRateGross26      LeavePolicyEncashmentRate = "gross_26"
+	LeavePolicyEncashmentRateHigherOfBoth LeavePolicyEncashmentRate = "higher_of_both"
+)
+
+// Valid indicates whether the value is a known member of the LeavePolicyEncashmentRate enum.
+func (e LeavePolicyEncashmentRate) Valid() bool {
+	switch e {
+	case LeavePolicyEncashmentRateGross26:
+		return true
+	case LeavePolicyEncashmentRateHigherOfBoth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LeavePolicyValuesEncashmentRate.
+const (
+	LeavePolicyValuesEncashmentRateGross26      LeavePolicyValuesEncashmentRate = "gross_26"
+	LeavePolicyValuesEncashmentRateHigherOfBoth LeavePolicyValuesEncashmentRate = "higher_of_both"
+)
+
+// Valid indicates whether the value is a known member of the LeavePolicyValuesEncashmentRate enum.
+func (e LeavePolicyValuesEncashmentRate) Valid() bool {
+	switch e {
+	case LeavePolicyValuesEncashmentRateGross26:
+		return true
+	case LeavePolicyValuesEncashmentRateHigherOfBoth:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LeaveRequestStatus.
 const (
 	LeaveRequestStatusApproved  LeaveRequestStatus = "approved"
@@ -1563,6 +1674,27 @@ func (e MasterListKey) Valid() bool {
 	case SeparationTypes:
 		return true
 	case VisaTypes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MaternityCase.
+const (
+	Adoption      MaternityCase = "adoption"
+	Birth         MaternityCase = "birth"
+	Commissioning MaternityCase = "commissioning"
+)
+
+// Valid indicates whether the value is a known member of the MaternityCase enum.
+func (e MaternityCase) Valid() bool {
+	switch e {
+	case Adoption:
+		return true
+	case Birth:
+		return true
+	case Commissioning:
 		return true
 	default:
 		return false
@@ -2238,6 +2370,7 @@ const (
 	PolicySettingAreaExits         PolicySettingArea = "exits"
 	PolicySettingAreaHelpdesk      PolicySettingArea = "helpdesk"
 	PolicySettingAreaLeave         PolicySettingArea = "leave"
+	PolicySettingAreaLeavePolicy   PolicySettingArea = "leave_policy"
 	PolicySettingAreaNotifications PolicySettingArea = "notifications"
 	PolicySettingAreaOnboarding    PolicySettingArea = "onboarding"
 	PolicySettingAreaOrganization  PolicySettingArea = "organization"
@@ -2255,6 +2388,8 @@ func (e PolicySettingArea) Valid() bool {
 	case PolicySettingAreaHelpdesk:
 		return true
 	case PolicySettingAreaLeave:
+		return true
+	case PolicySettingAreaLeavePolicy:
 		return true
 	case PolicySettingAreaNotifications:
 		return true
@@ -4025,6 +4160,9 @@ type AttendanceDay struct {
 	// Shift The day's scheduled shift (IMP-146), from the employee's assignment or their branch's default; null when none. A shift crossing midnight keeps its punches on its start date.
 	Shift *DayShift `json:"shift"`
 
+	// WorkFromHome An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked).
+	WorkFromHome bool `json:"workFromHome"`
+
 	// WorkedMinutes Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches.
 	WorkedMinutes int `json:"workedMinutes"`
 }
@@ -5737,6 +5875,9 @@ type InvitationSummary struct {
 // InvitationSummaryMethods defines model for InvitationSummary.Methods.
 type InvitationSummaryMethods string
 
+// LeaveAccrual `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
+type LeaveAccrual string
+
 // LeaveAdjustment defines model for LeaveAdjustment.
 type LeaveAdjustment struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -5769,12 +5910,15 @@ type LeaveBalance struct {
 	// Adjusted A positive or negative count of days in halves, as a string.
 	Adjusted SignedDays `json:"adjusted"`
 
-	// Allowance The type's yearly days; null when unlimited.
+	// Allowance The days the type gives in the year so far: its yearly days, or the months accrued up to today (the whole year for a past year); null when unlimited or a special kind (IMP-154).
 	Allowance *Days `json:"allowance"`
 
-	// Available Allowance plus adjustments, less taken and pending; null when unlimited.
-	Available *SignedDays  `json:"available"`
-	LeaveType LeaveTypeRef `json:"leaveType"`
+	// Available Allowance and days carried forward plus adjustments, less taken and pending; null when unlimited.
+	Available *SignedDays `json:"available"`
+
+	// CarriedForward Days carried in from the previous year's close, refused days included (IMP-154, F2).
+	CarriedForward Days         `json:"carriedForward"`
+	LeaveType      LeaveTypeRef `json:"leaveType"`
 
 	// Pending A count of days in halves, as a string (for example `"1.5"`).
 	Pending Days `json:"pending"`
@@ -5788,6 +5932,118 @@ type LeaveBalance struct {
 type LeaveBalanceList struct {
 	Data []LeaveBalance `json:"data"`
 	Year int            `json:"year"`
+}
+
+// LeaveKind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+type LeaveKind string
+
+// LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
+type LeaveLaw string
+
+// LeavePolicy The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version.
+type LeavePolicy struct {
+	// BelowMinimum Values below the chosen leave law's minimum, shown, never refused or raised (IMP-154).
+	BelowMinimum []LeavePolicyWarning `json:"belowMinimum"`
+
+	// BereavementDays Working days.
+	BereavementDays int `json:"bereavementDays"`
+
+	// CarryForwardCapOsh A count of days in halves, as a string (for example `"1.5"`).
+	CarryForwardCapOsh Days `json:"carryForwardCapOsh"`
+
+	// CarryForwardCapShopsAct A count of days in halves, as a string (for example `"1.5"`).
+	CarryForwardCapShopsAct Days `json:"carryForwardCapShopsAct"`
+
+	// EncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+	EncashmentRate LeavePolicyEncashmentRate `json:"encashmentRate"`
+
+	// LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
+	LeaveLaw LeaveLaw `json:"leaveLaw"`
+
+	// MaternityEligibilityDays Days worked in the 12 months before the expected delivery that maternity leave needs.
+	MaternityEligibilityDays int `json:"maternityEligibilityDays"`
+	MaternityWeeks           int `json:"maternityWeeks"`
+
+	// MaternityWeeksAdoption For adopting and commissioning mothers.
+	MaternityWeeksAdoption          int `json:"maternityWeeksAdoption"`
+	MaternityWeeksTwoOrMoreChildren int `json:"maternityWeeksTwoOrMoreChildren"`
+
+	// MedicalBonus The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162).
+	MedicalBonus     string `json:"medicalBonus"`
+	MiscarriageWeeks int    `json:"miscarriageWeeks"`
+
+	// PaternityDays Working days.
+	PaternityDays          int `json:"paternityDays"`
+	PregnancyIllnessMonths int `json:"pregnancyIllnessMonths"`
+
+	// SickLeaveCode The leave type whose balance is paid when someone is discharged while on it (F2).
+	SickLeaveCode       string `json:"sickLeaveCode"`
+	SickPaidOnDischarge bool   `json:"sickPaidOnDischarge"`
+
+	// Source Where the values come from (the owner's decision, or a company setting).
+	Source         string `json:"source"`
+	TubectomyWeeks int    `json:"tubectomyWeeks"`
+
+	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
+	Version Version `json:"version"`
+
+	// WfhMonthlyCap Work-from-home days a month an employee may request; null for no cap (item 21).
+	WfhMonthlyCap *int `json:"wfhMonthlyCap"`
+}
+
+// LeavePolicyEncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+type LeavePolicyEncashmentRate string
+
+// LeavePolicyValues defines model for LeavePolicyValues.
+type LeavePolicyValues struct {
+	// BereavementDays Working days.
+	BereavementDays int `json:"bereavementDays"`
+
+	// CarryForwardCapOsh A count of days in halves, as a string (for example `"1.5"`).
+	CarryForwardCapOsh Days `json:"carryForwardCapOsh"`
+
+	// CarryForwardCapShopsAct A count of days in halves, as a string (for example `"1.5"`).
+	CarryForwardCapShopsAct Days `json:"carryForwardCapShopsAct"`
+
+	// EncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+	EncashmentRate LeavePolicyValuesEncashmentRate `json:"encashmentRate"`
+
+	// LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
+	LeaveLaw LeaveLaw `json:"leaveLaw"`
+
+	// MaternityEligibilityDays Days worked in the 12 months before the expected delivery that maternity leave needs.
+	MaternityEligibilityDays int `json:"maternityEligibilityDays"`
+	MaternityWeeks           int `json:"maternityWeeks"`
+
+	// MaternityWeeksAdoption For adopting and commissioning mothers.
+	MaternityWeeksAdoption          int `json:"maternityWeeksAdoption"`
+	MaternityWeeksTwoOrMoreChildren int `json:"maternityWeeksTwoOrMoreChildren"`
+
+	// MedicalBonus The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162).
+	MedicalBonus     string `json:"medicalBonus"`
+	MiscarriageWeeks int    `json:"miscarriageWeeks"`
+
+	// PaternityDays Working days.
+	PaternityDays          int `json:"paternityDays"`
+	PregnancyIllnessMonths int `json:"pregnancyIllnessMonths"`
+
+	// SickLeaveCode The leave type whose balance is paid when someone is discharged while on it (F2).
+	SickLeaveCode       string `json:"sickLeaveCode"`
+	SickPaidOnDischarge bool   `json:"sickPaidOnDischarge"`
+	TubectomyWeeks      int    `json:"tubectomyWeeks"`
+
+	// WfhMonthlyCap Work-from-home days a month an employee may request; null for no cap (item 21).
+	WfhMonthlyCap *int `json:"wfhMonthlyCap"`
+}
+
+// LeavePolicyValuesEncashmentRate F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+type LeavePolicyValuesEncashmentRate string
+
+// LeavePolicyWarning defines model for LeavePolicyWarning.
+type LeavePolicyWarning struct {
+	Field   string `json:"field"`
+	Minimum string `json:"minimum"`
+	Source  string `json:"source"`
 }
 
 // LeaveReport defines model for LeaveReport.
@@ -5844,13 +6100,22 @@ type LeaveRequestCreate struct {
 	EndDate openapi_types.Date `json:"endDate"`
 
 	// EndHalf `first_half`: the last day ends at the midday break.
-	EndHalf     *EndHalf           `json:"endHalf,omitempty"`
-	LeaveTypeId openapi_types.UUID `json:"leaveTypeId"`
-	Reason      *string            `json:"reason,omitempty"`
-	StartDate   openapi_types.Date `json:"startDate"`
+	EndHalf *EndHalf `json:"endHalf,omitempty"`
+
+	// ExpectedDeliveryDate For a maternity birth, the expected delivery date (the eligibility days are counted in the 12 months before it).
+	ExpectedDeliveryDate *openapi_types.Date `json:"expectedDeliveryDate,omitempty"`
+	LeaveTypeId          openapi_types.UUID  `json:"leaveTypeId"`
+
+	// MaternityCase F3 (IMP-154). Required for a maternity leave type.
+	MaternityCase *MaternityCase     `json:"maternityCase,omitempty"`
+	Reason        *string            `json:"reason,omitempty"`
+	StartDate     openapi_types.Date `json:"startDate"`
 
 	// StartHalf `second_half`: the first day starts after the midday break.
 	StartHalf *StartHalf `json:"startHalf,omitempty"`
+
+	// SurvivingChildren For a maternity birth, the employee's surviving children (two or more gives the shorter maternity weeks).
+	SurvivingChildren *int `json:"survivingChildren,omitempty"`
 }
 
 // LeaveRequestPage defines model for LeaveRequestPage.
@@ -5878,13 +6143,31 @@ type LeaveSettingsUpdate struct {
 
 // LeaveType defines model for LeaveType.
 type LeaveType struct {
+	// Accrual `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
+	Accrual LeaveAccrual `json:"accrual"`
+
+	// AccrualPerMonth Days credited each month when the accrual is monthly; otherwise null.
+	AccrualPerMonth *Days `json:"accrualPerMonth"`
+
 	// AnnualDays Days allowed each policy year. Null means no limit, which only an unpaid type may have.
-	AnnualDays *Days              `json:"annualDays"`
-	Code       string             `json:"code"`
-	Id         openapi_types.UUID `json:"id"`
-	Name       string             `json:"name"`
-	Paid       bool               `json:"paid"`
-	Status     ActiveStatus       `json:"status"`
+	AnnualDays *Days `json:"annualDays"`
+
+	// CarryForwardCap The most days carried into the next year; null takes the leave law's cap (45 Shops Act, 30 OSH Code by default).
+	CarryForwardCap *Days  `json:"carryForwardCap"`
+	Code            string `json:"code"`
+
+	// EncashOnExit The balance is paid on exit (earned leave).
+	EncashOnExit bool               `json:"encashOnExit"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+	Kind LeaveKind `json:"kind"`
+
+	// LapseAtYearEnd The year's remaining balance lapses (no carry-forward).
+	LapseAtYearEnd bool         `json:"lapseAtYearEnd"`
+	Name           string       `json:"name"`
+	Paid           bool         `json:"paid"`
+	Status         ActiveStatus `json:"status"`
 
 	// Version The record's current version, the same value as its `ETag`. Send it as `If-Match` to change the record, so a screen can edit a row straight from a list.
 	Version Version `json:"version"`
@@ -5892,10 +6175,19 @@ type LeaveType struct {
 
 // LeaveTypeCreate defines model for LeaveTypeCreate.
 type LeaveTypeCreate struct {
-	AnnualDays *Days  `json:"annualDays"`
-	Code       string `json:"code"`
-	Name       string `json:"name"`
-	Paid       bool   `json:"paid"`
+	// Accrual `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
+	Accrual         *LeaveAccrual `json:"accrual,omitempty"`
+	AccrualPerMonth *Days         `json:"accrualPerMonth"`
+	AnnualDays      *Days         `json:"annualDays"`
+	CarryForwardCap *Days         `json:"carryForwardCap"`
+	Code            string        `json:"code"`
+	EncashOnExit    *bool         `json:"encashOnExit,omitempty"`
+
+	// Kind `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+	Kind           *LeaveKind `json:"kind,omitempty"`
+	LapseAtYearEnd *bool      `json:"lapseAtYearEnd,omitempty"`
+	Name           string     `json:"name"`
+	Paid           bool       `json:"paid"`
 }
 
 // LeaveTypeList defines model for LeaveTypeList.
@@ -5903,11 +6195,17 @@ type LeaveTypeList struct {
 	Data []LeaveType `json:"data"`
 }
 
-// LeaveTypePatch The code and whether the type is paid never change.
+// LeaveTypePatch The code, the kind and whether the type is paid never change.
 type LeaveTypePatch struct {
-	AnnualDays *Days         `json:"annualDays"`
-	Name       *string       `json:"name,omitempty"`
-	Status     *ActiveStatus `json:"status,omitempty"`
+	// Accrual `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
+	Accrual         *LeaveAccrual `json:"accrual,omitempty"`
+	AccrualPerMonth *Days         `json:"accrualPerMonth"`
+	AnnualDays      *Days         `json:"annualDays"`
+	CarryForwardCap *Days         `json:"carryForwardCap"`
+	EncashOnExit    *bool         `json:"encashOnExit,omitempty"`
+	LapseAtYearEnd  *bool         `json:"lapseAtYearEnd,omitempty"`
+	Name            *string       `json:"name,omitempty"`
+	Status          *ActiveStatus `json:"status,omitempty"`
 }
 
 // LeaveTypeRef defines model for LeaveTypeRef.
@@ -5916,6 +6214,60 @@ type LeaveTypeRef struct {
 	Id   openapi_types.UUID `json:"id"`
 	Name string             `json:"name"`
 	Paid bool               `json:"paid"`
+}
+
+// LeaveYearClosing defines model for LeaveYearClosing.
+type LeaveYearClosing struct {
+	// Closed False for a preview.
+	Closed   bool       `json:"closed"`
+	ClosedAt *time.Time `json:"closedAt"`
+	ClosedBy *string    `json:"closedBy"`
+
+	// LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
+	LeaveLaw LeaveLaw               `json:"leaveLaw"`
+	Lines    []LeaveYearClosingLine `json:"lines"`
+	Year     int                    `json:"year"`
+}
+
+// LeaveYearClosingCreate defines model for LeaveYearClosingCreate.
+type LeaveYearClosingCreate struct {
+	// Confirm False previews the close; true records it.
+	Confirm bool `json:"confirm"`
+	Year    int  `json:"year"`
+}
+
+// LeaveYearClosingLine defines model for LeaveYearClosingLine.
+type LeaveYearClosingLine struct {
+	// Balance A positive or negative count of days in halves, as a string.
+	Balance SignedDays `json:"balance"`
+
+	// Carried A count of days in halves, as a string (for example `"1.5"`).
+	Carried Days `json:"carried"`
+
+	// Employee A reference to an employee, with display fields only.
+	Employee PersonRef `json:"employee"`
+
+	// Encashed A count of days in halves, as a string (for example `"1.5"`).
+	Encashed Days `json:"encashed"`
+
+	// Lapsed A count of days in halves, as a string (for example `"1.5"`).
+	Lapsed    Days         `json:"lapsed"`
+	LeaveType LeaveTypeRef `json:"leaveType"`
+
+	// RefusedCarried A count of days in halves, as a string (for example `"1.5"`).
+	RefusedCarried Days `json:"refusedCarried"`
+}
+
+// LeaveYearClosingList defines model for LeaveYearClosingList.
+type LeaveYearClosingList struct {
+	Data []struct {
+		ClosedAt time.Time `json:"closedAt"`
+		ClosedBy string    `json:"closedBy"`
+
+		// LeaveLaw F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
+		LeaveLaw LeaveLaw `json:"leaveLaw"`
+		Year     int      `json:"year"`
+	} `json:"data"`
 }
 
 // LineCalc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
@@ -6180,6 +6532,9 @@ type MasterValues struct {
 	// Suggested An editable list's suggested values; null for a fixed list.
 	Suggested *MasterSuggestions `json:"suggested"`
 }
+
+// MaternityCase F3 (IMP-154). Required for a maternity leave type.
+type MaternityCase string
 
 // MissingRate defines model for MissingRate.
 type MissingRate struct {
@@ -10154,6 +10509,36 @@ type WeekStart = openapi_types.Date
 // Weekday ISO weekday, 1 is Monday and 7 is Sunday.
 type Weekday = int
 
+// WorkFromHomeCreate defines model for WorkFromHomeCreate.
+type WorkFromHomeCreate struct {
+	EndDate   openapi_types.Date `json:"endDate"`
+	Reason    string             `json:"reason"`
+	StartDate openapi_types.Date `json:"startDate"`
+}
+
+// WorkFromHomeList defines model for WorkFromHomeList.
+type WorkFromHomeList struct {
+	Data []WorkFromHomeRequest `json:"data"`
+
+	// MonthlyCap The company's monthly cap, or null for none.
+	MonthlyCap *int `json:"monthlyCap"`
+}
+
+// WorkFromHomeRequest defines model for WorkFromHomeRequest.
+type WorkFromHomeRequest struct {
+	ApprovalRequestId *openapi_types.UUID `json:"approvalRequestId"`
+	CreatedAt         time.Time           `json:"createdAt"`
+
+	// Days Working days in the range (weekly offs and holidays are not counted).
+	Days            int                `json:"days"`
+	DecisionComment *string            `json:"decisionComment"`
+	EndDate         openapi_types.Date `json:"endDate"`
+	Id              openapi_types.UUID `json:"id"`
+	Reason          string             `json:"reason"`
+	StartDate       openapi_types.Date `json:"startDate"`
+	Status          LeaveRequestStatus `json:"status"`
+}
+
 // YearToDateMonth defines model for YearToDateMonth.
 type YearToDateMonth struct {
 	// Deductions Indian rupees as a decimal string, like "40000.00".
@@ -10611,6 +10996,12 @@ type UpdateLeaveTypeParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateLeavePolicyParams defines parameters for UpdateLeavePolicy.
+type UpdateLeavePolicyParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListLeaveRequestsParams defines parameters for ListLeaveRequests.
 type ListLeaveRequestsParams struct {
 	Team       *bool               `form:"team,omitempty" json:"team,omitempty"`
@@ -10862,6 +11253,12 @@ type ListMyTimesheetWeeksParams struct {
 
 // AddTimesheetEntryParams defines parameters for AddTimesheetEntry.
 type AddTimesheetEntryParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// RequestWorkFromHomeParams defines parameters for RequestWorkFromHome.
+type RequestWorkFromHomeParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
@@ -11402,8 +11799,14 @@ type CreateLeaveTypeJSONRequestBody = LeaveTypeCreate
 // UpdateLeaveTypeJSONRequestBody defines body for UpdateLeaveType for application/json ContentType.
 type UpdateLeaveTypeJSONRequestBody = LeaveTypePatch
 
+// UpdateLeavePolicyJSONRequestBody defines body for UpdateLeavePolicy for application/json ContentType.
+type UpdateLeavePolicyJSONRequestBody = LeavePolicyValues
+
 // UpdateLeaveSettingsJSONRequestBody defines body for UpdateLeaveSettings for application/json ContentType.
 type UpdateLeaveSettingsJSONRequestBody = LeaveSettingsUpdate
+
+// CloseLeaveYearJSONRequestBody defines body for CloseLeaveYear for application/json ContentType.
+type CloseLeaveYearJSONRequestBody = LeaveYearClosingCreate
 
 // CreateMasterValueJSONRequestBody defines body for CreateMasterValue for application/json ContentType.
 type CreateMasterValueJSONRequestBody = MasterValueCreate
@@ -11476,6 +11879,9 @@ type RemoveTotpJSONRequestBody = ReauthRequest
 
 // ConfirmTotpEnrolmentJSONRequestBody defines body for ConfirmTotpEnrolment for application/json ContentType.
 type ConfirmTotpEnrolmentJSONRequestBody = TotpConfirmRequest
+
+// RequestWorkFromHomeJSONRequestBody defines body for RequestWorkFromHome for application/json ContentType.
+type RequestWorkFromHomeJSONRequestBody = WorkFromHomeCreate
 
 // UpdateNotificationSettingsJSONRequestBody defines body for UpdateNotificationSettings for application/json ContentType.
 type UpdateNotificationSettingsJSONRequestBody = NotificationSettingsUpdate
@@ -12102,6 +12508,12 @@ type ServerInterface interface {
 	// UpdateLeaveType Change a leave type
 	// (PATCH /leave-types/{leaveTypeId})
 	UpdateLeaveType(w http.ResponseWriter, r *http.Request, leaveTypeId openapi_types.UUID, params UpdateLeaveTypeParams)
+	// GetLeavePolicy Leave policy
+	// (GET /leave/policy)
+	GetLeavePolicy(w http.ResponseWriter, r *http.Request)
+	// UpdateLeavePolicy Change the leave policy
+	// (PUT /leave/policy)
+	UpdateLeavePolicy(w http.ResponseWriter, r *http.Request, params UpdateLeavePolicyParams)
 	// ListLeaveRequests Leave requests
 	// (GET /leave/requests)
 	ListLeaveRequests(w http.ResponseWriter, r *http.Request, params ListLeaveRequestsParams)
@@ -12114,6 +12526,15 @@ type ServerInterface interface {
 	// UpdateLeaveSettings Change leave settings
 	// (PUT /leave/settings)
 	UpdateLeaveSettings(w http.ResponseWriter, r *http.Request, params UpdateLeaveSettingsParams)
+	// GetWorkFromHome A work-from-home request
+	// (GET /leave/work-from-home/{requestId})
+	GetWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
+	// ListLeaveYearClosings Closed leave years
+	// (GET /leave/year-closings)
+	ListLeaveYearClosings(w http.ResponseWriter, r *http.Request)
+	// CloseLeaveYear Preview or close a leave year
+	// (POST /leave/year-closings)
+	CloseLeaveYear(w http.ResponseWriter, r *http.Request)
 	// ListMasterLists Master lists
 	// (GET /master-lists)
 	ListMasterLists(w http.ResponseWriter, r *http.Request)
@@ -12366,6 +12787,15 @@ type ServerInterface interface {
 	// ConfirmTotpEnrolment Confirm authenticator enrolment
 	// (POST /me/two-step/totp/confirm)
 	ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request)
+	// ListMyWorkFromHome My work-from-home requests
+	// (GET /me/work-from-home)
+	ListMyWorkFromHome(w http.ResponseWriter, r *http.Request)
+	// RequestWorkFromHome Request work from home
+	// (POST /me/work-from-home)
+	RequestWorkFromHome(w http.ResponseWriter, r *http.Request, params RequestWorkFromHomeParams)
+	// CancelMyWorkFromHome Cancel my work-from-home request
+	// (POST /me/work-from-home/{requestId}/cancel)
+	CancelMyWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID)
 	// GetNotificationSettings Notification email settings
 	// (GET /notification-settings)
 	GetNotificationSettings(w http.ResponseWriter, r *http.Request)
@@ -13520,6 +13950,18 @@ func (_ Unimplemented) UpdateLeaveType(w http.ResponseWriter, r *http.Request, l
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetLeavePolicy Leave policy
+// (GET /leave/policy)
+func (_ Unimplemented) GetLeavePolicy(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateLeavePolicy Change the leave policy
+// (PUT /leave/policy)
+func (_ Unimplemented) UpdateLeavePolicy(w http.ResponseWriter, r *http.Request, params UpdateLeavePolicyParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListLeaveRequests Leave requests
 // (GET /leave/requests)
 func (_ Unimplemented) ListLeaveRequests(w http.ResponseWriter, r *http.Request, params ListLeaveRequestsParams) {
@@ -13541,6 +13983,24 @@ func (_ Unimplemented) GetLeaveSettings(w http.ResponseWriter, r *http.Request) 
 // UpdateLeaveSettings Change leave settings
 // (PUT /leave/settings)
 func (_ Unimplemented) UpdateLeaveSettings(w http.ResponseWriter, r *http.Request, params UpdateLeaveSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetWorkFromHome A work-from-home request
+// (GET /leave/work-from-home/{requestId})
+func (_ Unimplemented) GetWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListLeaveYearClosings Closed leave years
+// (GET /leave/year-closings)
+func (_ Unimplemented) ListLeaveYearClosings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CloseLeaveYear Preview or close a leave year
+// (POST /leave/year-closings)
+func (_ Unimplemented) CloseLeaveYear(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14045,6 +14505,24 @@ func (_ Unimplemented) StartTotpEnrolment(w http.ResponseWriter, r *http.Request
 // ConfirmTotpEnrolment Confirm authenticator enrolment
 // (POST /me/two-step/totp/confirm)
 func (_ Unimplemented) ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyWorkFromHome My work-from-home requests
+// (GET /me/work-from-home)
+func (_ Unimplemented) ListMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RequestWorkFromHome Request work from home
+// (POST /me/work-from-home)
+func (_ Unimplemented) RequestWorkFromHome(w http.ResponseWriter, r *http.Request, params RequestWorkFromHomeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelMyWorkFromHome Cancel my work-from-home request
+// (POST /me/work-from-home/{requestId}/cancel)
+func (_ Unimplemented) CancelMyWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -19271,6 +19749,65 @@ func (siw *ServerInterfaceWrapper) UpdateLeaveType(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetLeavePolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetLeavePolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLeavePolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateLeavePolicy operation middleware
+func (siw *ServerInterfaceWrapper) UpdateLeavePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateLeavePolicyParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateLeavePolicy(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLeaveRequests operation middleware
 func (siw *ServerInterfaceWrapper) ListLeaveRequests(w http.ResponseWriter, r *http.Request) {
 
@@ -19458,6 +19995,60 @@ func (siw *ServerInterfaceWrapper) UpdateLeaveSettings(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateLeaveSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkFromHome operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkFromHome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkFromHome(w, r, requestId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLeaveYearClosings operation middleware
+func (siw *ServerInterfaceWrapper) ListLeaveYearClosings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLeaveYearClosings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CloseLeaveYear operation middleware
+func (siw *ServerInterfaceWrapper) CloseLeaveYear(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CloseLeaveYear(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21904,6 +22495,87 @@ func (siw *ServerInterfaceWrapper) ConfirmTotpEnrolment(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ConfirmTotpEnrolment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyWorkFromHome operation middleware
+func (siw *ServerInterfaceWrapper) ListMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyWorkFromHome(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestWorkFromHome operation middleware
+func (siw *ServerInterfaceWrapper) RequestWorkFromHome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RequestWorkFromHomeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestWorkFromHome(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelMyWorkFromHome operation middleware
+func (siw *ServerInterfaceWrapper) CancelMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "requestId" -------------
+	var requestId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "requestId", chi.URLParam(r, "requestId"), &requestId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelMyWorkFromHome(w, r, requestId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26644,6 +27316,30 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/leave/settings", wrapper.UpdateLeaveSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/leave/policy", wrapper.GetLeavePolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/leave/policy", wrapper.UpdateLeavePolicy)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/leave/year-closings", wrapper.ListLeaveYearClosings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/leave/year-closings", wrapper.CloseLeaveYear)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/me/work-from-home", wrapper.ListMyWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/work-from-home", wrapper.RequestWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/me/work-from-home/{requestId}/cancel", wrapper.CancelMyWorkFromHome)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/leave/work-from-home/{requestId}", wrapper.GetWorkFromHome)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/leave-types", wrapper.ListLeaveTypes)
@@ -54250,6 +54946,460 @@ func (response UpdateLeaveTypedefaultApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type GetLeavePolicyRequestObject struct {
+}
+
+type GetLeavePolicyResponseObject interface {
+	VisitGetLeavePolicyResponse(w http.ResponseWriter) error
+}
+
+type GetLeavePolicy200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetLeavePolicy200JSONResponse struct {
+	Body    LeavePolicy
+	Headers GetLeavePolicy200ResponseHeaders
+}
+
+func (response GetLeavePolicy200JSONResponse) VisitGetLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLeavePolicy401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetLeavePolicy401ApplicationProblemPlusJSONResponse) VisitGetLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLeavePolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetLeavePolicy403ApplicationProblemPlusJSONResponse) VisitGetLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLeavePolicy429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetLeavePolicy429ApplicationProblemPlusJSONResponse) VisitGetLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLeavePolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetLeavePolicydefaultApplicationProblemPlusJSONResponse) VisitGetLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicyRequestObject struct {
+	Params UpdateLeavePolicyParams
+	Body   *UpdateLeavePolicyJSONRequestBody
+}
+
+type UpdateLeavePolicyResponseObject interface {
+	VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error
+}
+
+type UpdateLeavePolicy200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateLeavePolicy200JSONResponse struct {
+	Body    LeavePolicy
+	Headers UpdateLeavePolicy200ResponseHeaders
+}
+
+func (response UpdateLeavePolicy200JSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy401ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy403ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy409ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy412ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy422ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy428ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicy429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateLeavePolicy429ApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateLeavePolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateLeavePolicydefaultApplicationProblemPlusJSONResponse) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListLeaveRequestsRequestObject struct {
 	Params ListLeaveRequestsParams
 }
@@ -55043,6 +56193,556 @@ type UpdateLeaveSettingsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateLeaveSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateLeaveSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkFromHomeRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type GetWorkFromHomeResponseObject interface {
+	VisitGetWorkFromHomeResponse(w http.ResponseWriter) error
+}
+
+type GetWorkFromHome200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type GetWorkFromHome200JSONResponse struct {
+	Body    WorkFromHomeRequest
+	Headers GetWorkFromHome200ResponseHeaders
+}
+
+func (response GetWorkFromHome200JSONResponse) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkFromHome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkFromHome401ApplicationProblemPlusJSONResponse) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkFromHome404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkFromHome404ApplicationProblemPlusJSONResponse) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkFromHome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkFromHome429ApplicationProblemPlusJSONResponse) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkFromHomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetWorkFromHomedefaultApplicationProblemPlusJSONResponse) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveYearClosingsRequestObject struct {
+}
+
+type ListLeaveYearClosingsResponseObject interface {
+	VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error
+}
+
+type ListLeaveYearClosings200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListLeaveYearClosings200JSONResponse struct {
+	Body    LeaveYearClosingList
+	Headers ListLeaveYearClosings200ResponseHeaders
+}
+
+func (response ListLeaveYearClosings200JSONResponse) VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveYearClosings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveYearClosings401ApplicationProblemPlusJSONResponse) VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveYearClosings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveYearClosings403ApplicationProblemPlusJSONResponse) VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveYearClosings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListLeaveYearClosings429ApplicationProblemPlusJSONResponse) VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLeaveYearClosingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListLeaveYearClosingsdefaultApplicationProblemPlusJSONResponse) VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYearRequestObject struct {
+	Body *CloseLeaveYearJSONRequestBody
+}
+
+type CloseLeaveYearResponseObject interface {
+	VisitCloseLeaveYearResponse(w http.ResponseWriter) error
+}
+
+type CloseLeaveYear200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CloseLeaveYear200JSONResponse struct {
+	Body    LeaveYearClosing
+	Headers CloseLeaveYear200ResponseHeaders
+}
+
+func (response CloseLeaveYear200JSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYear401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CloseLeaveYear401ApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYear403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CloseLeaveYear403ApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYear409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CloseLeaveYear409ApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYear422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response CloseLeaveYear422ApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYear429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CloseLeaveYear429ApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CloseLeaveYeardefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CloseLeaveYeardefaultApplicationProblemPlusJSONResponse) VisitCloseLeaveYearResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -70606,6 +72306,532 @@ type ConfirmTotpEnrolmentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ConfirmTotpEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitConfirmTotpEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyWorkFromHomeRequestObject struct {
+}
+
+type ListMyWorkFromHomeResponseObject interface {
+	VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error
+}
+
+type ListMyWorkFromHome200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListMyWorkFromHome200JSONResponse struct {
+	Body    WorkFromHomeList
+	Headers ListMyWorkFromHome200ResponseHeaders
+}
+
+func (response ListMyWorkFromHome200JSONResponse) VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyWorkFromHome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyWorkFromHome401ApplicationProblemPlusJSONResponse) VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyWorkFromHome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyWorkFromHome429ApplicationProblemPlusJSONResponse) VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyWorkFromHomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListMyWorkFromHomedefaultApplicationProblemPlusJSONResponse) VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestWorkFromHomeRequestObject struct {
+	Params RequestWorkFromHomeParams
+	Body   *RequestWorkFromHomeJSONRequestBody
+}
+
+type RequestWorkFromHomeResponseObject interface {
+	VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error
+}
+
+type RequestWorkFromHome201ResponseHeaders struct {
+	XRequestId *string
+}
+
+type RequestWorkFromHome201JSONResponse struct {
+	Body    WorkFromHomeRequest
+	Headers RequestWorkFromHome201ResponseHeaders
+}
+
+func (response RequestWorkFromHome201JSONResponse) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestWorkFromHome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestWorkFromHome401ApplicationProblemPlusJSONResponse) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestWorkFromHome409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RequestWorkFromHome409ApplicationProblemPlusJSONResponse) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestWorkFromHome422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response RequestWorkFromHome422ApplicationProblemPlusJSONResponse) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestWorkFromHome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RequestWorkFromHome429ApplicationProblemPlusJSONResponse) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestWorkFromHomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response RequestWorkFromHomedefaultApplicationProblemPlusJSONResponse) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyWorkFromHomeRequestObject struct {
+	RequestId openapi_types.UUID `json:"requestId"`
+}
+
+type CancelMyWorkFromHomeResponseObject interface {
+	VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error
+}
+
+type CancelMyWorkFromHome200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type CancelMyWorkFromHome200JSONResponse struct {
+	Body    WorkFromHomeRequest
+	Headers CancelMyWorkFromHome200ResponseHeaders
+}
+
+func (response CancelMyWorkFromHome200JSONResponse) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyWorkFromHome401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyWorkFromHome401ApplicationProblemPlusJSONResponse) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyWorkFromHome404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyWorkFromHome404ApplicationProblemPlusJSONResponse) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyWorkFromHome409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyWorkFromHome409ApplicationProblemPlusJSONResponse) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyWorkFromHome429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CancelMyWorkFromHome429ApplicationProblemPlusJSONResponse) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelMyWorkFromHomedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CancelMyWorkFromHomedefaultApplicationProblemPlusJSONResponse) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -99281,6 +101507,12 @@ type StrictServerInterface interface {
 	// UpdateLeaveType Change a leave type
 	// (PATCH /leave-types/{leaveTypeId})
 	UpdateLeaveType(ctx context.Context, request UpdateLeaveTypeRequestObject) (UpdateLeaveTypeResponseObject, error)
+	// GetLeavePolicy Leave policy
+	// (GET /leave/policy)
+	GetLeavePolicy(ctx context.Context, request GetLeavePolicyRequestObject) (GetLeavePolicyResponseObject, error)
+	// UpdateLeavePolicy Change the leave policy
+	// (PUT /leave/policy)
+	UpdateLeavePolicy(ctx context.Context, request UpdateLeavePolicyRequestObject) (UpdateLeavePolicyResponseObject, error)
 	// ListLeaveRequests Leave requests
 	// (GET /leave/requests)
 	ListLeaveRequests(ctx context.Context, request ListLeaveRequestsRequestObject) (ListLeaveRequestsResponseObject, error)
@@ -99293,6 +101525,15 @@ type StrictServerInterface interface {
 	// UpdateLeaveSettings Change leave settings
 	// (PUT /leave/settings)
 	UpdateLeaveSettings(ctx context.Context, request UpdateLeaveSettingsRequestObject) (UpdateLeaveSettingsResponseObject, error)
+	// GetWorkFromHome A work-from-home request
+	// (GET /leave/work-from-home/{requestId})
+	GetWorkFromHome(ctx context.Context, request GetWorkFromHomeRequestObject) (GetWorkFromHomeResponseObject, error)
+	// ListLeaveYearClosings Closed leave years
+	// (GET /leave/year-closings)
+	ListLeaveYearClosings(ctx context.Context, request ListLeaveYearClosingsRequestObject) (ListLeaveYearClosingsResponseObject, error)
+	// CloseLeaveYear Preview or close a leave year
+	// (POST /leave/year-closings)
+	CloseLeaveYear(ctx context.Context, request CloseLeaveYearRequestObject) (CloseLeaveYearResponseObject, error)
 	// ListMasterLists Master lists
 	// (GET /master-lists)
 	ListMasterLists(ctx context.Context, request ListMasterListsRequestObject) (ListMasterListsResponseObject, error)
@@ -99545,6 +101786,15 @@ type StrictServerInterface interface {
 	// ConfirmTotpEnrolment Confirm authenticator enrolment
 	// (POST /me/two-step/totp/confirm)
 	ConfirmTotpEnrolment(ctx context.Context, request ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error)
+	// ListMyWorkFromHome My work-from-home requests
+	// (GET /me/work-from-home)
+	ListMyWorkFromHome(ctx context.Context, request ListMyWorkFromHomeRequestObject) (ListMyWorkFromHomeResponseObject, error)
+	// RequestWorkFromHome Request work from home
+	// (POST /me/work-from-home)
+	RequestWorkFromHome(ctx context.Context, request RequestWorkFromHomeRequestObject) (RequestWorkFromHomeResponseObject, error)
+	// CancelMyWorkFromHome Cancel my work-from-home request
+	// (POST /me/work-from-home/{requestId}/cancel)
+	CancelMyWorkFromHome(ctx context.Context, request CancelMyWorkFromHomeRequestObject) (CancelMyWorkFromHomeResponseObject, error)
 	// GetNotificationSettings Notification email settings
 	// (GET /notification-settings)
 	GetNotificationSettings(ctx context.Context, request GetNotificationSettingsRequestObject) (GetNotificationSettingsResponseObject, error)
@@ -103614,6 +105864,63 @@ func (sh *strictHandler) UpdateLeaveType(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// GetLeavePolicy operation middleware
+func (sh *strictHandler) GetLeavePolicy(w http.ResponseWriter, r *http.Request) {
+	var request GetLeavePolicyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetLeavePolicy(ctx, request.(GetLeavePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetLeavePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetLeavePolicyResponseObject); ok {
+		if err := validResponse.VisitGetLeavePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateLeavePolicy operation middleware
+func (sh *strictHandler) UpdateLeavePolicy(w http.ResponseWriter, r *http.Request, params UpdateLeavePolicyParams) {
+	var request UpdateLeavePolicyRequestObject
+
+	request.Params = params
+
+	var body UpdateLeavePolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateLeavePolicy(ctx, request.(UpdateLeavePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateLeavePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateLeavePolicyResponseObject); ok {
+		if err := validResponse.VisitUpdateLeavePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListLeaveRequests operation middleware
 func (sh *strictHandler) ListLeaveRequests(w http.ResponseWriter, r *http.Request, params ListLeaveRequestsParams) {
 	var request ListLeaveRequestsRequestObject
@@ -103716,6 +106023,87 @@ func (sh *strictHandler) UpdateLeaveSettings(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLeaveSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateLeaveSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkFromHome operation middleware
+func (sh *strictHandler) GetWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request GetWorkFromHomeRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWorkFromHome(ctx, request.(GetWorkFromHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkFromHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkFromHomeResponseObject); ok {
+		if err := validResponse.VisitGetWorkFromHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLeaveYearClosings operation middleware
+func (sh *strictHandler) ListLeaveYearClosings(w http.ResponseWriter, r *http.Request) {
+	var request ListLeaveYearClosingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLeaveYearClosings(ctx, request.(ListLeaveYearClosingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLeaveYearClosings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLeaveYearClosingsResponseObject); ok {
+		if err := validResponse.VisitListLeaveYearClosingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CloseLeaveYear operation middleware
+func (sh *strictHandler) CloseLeaveYear(w http.ResponseWriter, r *http.Request) {
+	var request CloseLeaveYearRequestObject
+
+	var body CloseLeaveYearJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CloseLeaveYear(ctx, request.(CloseLeaveYearRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CloseLeaveYear")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CloseLeaveYearResponseObject); ok {
+		if err := validResponse.VisitCloseLeaveYearResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -106014,6 +108402,89 @@ func (sh *strictHandler) ConfirmTotpEnrolment(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ConfirmTotpEnrolmentResponseObject); ok {
 		if err := validResponse.VisitConfirmTotpEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyWorkFromHome operation middleware
+func (sh *strictHandler) ListMyWorkFromHome(w http.ResponseWriter, r *http.Request) {
+	var request ListMyWorkFromHomeRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyWorkFromHome(ctx, request.(ListMyWorkFromHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyWorkFromHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyWorkFromHomeResponseObject); ok {
+		if err := validResponse.VisitListMyWorkFromHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestWorkFromHome operation middleware
+func (sh *strictHandler) RequestWorkFromHome(w http.ResponseWriter, r *http.Request, params RequestWorkFromHomeParams) {
+	var request RequestWorkFromHomeRequestObject
+
+	request.Params = params
+
+	var body RequestWorkFromHomeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestWorkFromHome(ctx, request.(RequestWorkFromHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestWorkFromHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestWorkFromHomeResponseObject); ok {
+		if err := validResponse.VisitRequestWorkFromHomeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelMyWorkFromHome operation middleware
+func (sh *strictHandler) CancelMyWorkFromHome(w http.ResponseWriter, r *http.Request, requestId openapi_types.UUID) {
+	var request CancelMyWorkFromHomeRequestObject
+
+	request.RequestId = requestId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelMyWorkFromHome(ctx, request.(CancelMyWorkFromHomeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelMyWorkFromHome")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelMyWorkFromHomeResponseObject); ok {
+		if err := validResponse.VisitCancelMyWorkFromHomeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

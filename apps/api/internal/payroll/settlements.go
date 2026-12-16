@@ -227,6 +227,12 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		}
 	}
 
+	// The leave policy (IMP-154, F2): the encashment rate, and sick leave paid on discharge.
+	prevEarnings, prevWorked, sickDue, err := leavePolicyInputs(ctx, tx, w, sepType, &s)
+	if err != nil {
+		return nil, err
+	}
+
 	// The company's working calendar, for the due date.
 	var offs []int16
 	var holidays []time.Time
@@ -269,6 +275,7 @@ func workOut(ctx context.Context, tx db.Tx, run openapi_types.UUID, in *entries)
 		Payroll: ps, Salary: e.Salary, LOPTenths: e.LOPTenths, LOPDays: e.LOPDays, Arrears: e.Arrears, Born: e.Born, Female: e.Female,
 		PTClass: e.PTClass, PTHalfGross: e.YTD.HalfGross, Notice: notice, RecoveryConsent: consent, EarnedLeave: w.earnedLeave,
 		SixDayWeek: len(offs) <= 1, Claims: claims, Loans: loans, WorkingDay: working,
+		PrevEarnings: prevEarnings, PrevDaysWorked: prevWorked, SickLeave: sickDue,
 	}
 	if monthPaid != nil {
 		input.MonthPaid = &monthPaid.line

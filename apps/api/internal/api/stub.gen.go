@@ -504,6 +504,14 @@ func (Unserved) UpdateLeaveType(context.Context, UpdateLeaveTypeRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetLeavePolicy(context.Context, GetLeavePolicyRequestObject) (GetLeavePolicyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateLeavePolicy(context.Context, UpdateLeavePolicyRequestObject) (UpdateLeavePolicyResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListLeaveRequests(context.Context, ListLeaveRequestsRequestObject) (ListLeaveRequestsResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -517,6 +525,18 @@ func (Unserved) GetLeaveSettings(context.Context, GetLeaveSettingsRequestObject)
 }
 
 func (Unserved) UpdateLeaveSettings(context.Context, UpdateLeaveSettingsRequestObject) (UpdateLeaveSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetWorkFromHome(context.Context, GetWorkFromHomeRequestObject) (GetWorkFromHomeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListLeaveYearClosings(context.Context, ListLeaveYearClosingsRequestObject) (ListLeaveYearClosingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CloseLeaveYear(context.Context, CloseLeaveYearRequestObject) (CloseLeaveYearResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
@@ -853,6 +873,18 @@ func (Unserved) StartTotpEnrolment(context.Context, StartTotpEnrolmentRequestObj
 }
 
 func (Unserved) ConfirmTotpEnrolment(context.Context, ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMyWorkFromHome(context.Context, ListMyWorkFromHomeRequestObject) (ListMyWorkFromHomeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) RequestWorkFromHome(context.Context, RequestWorkFromHomeRequestObject) (RequestWorkFromHomeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CancelMyWorkFromHome(context.Context, CancelMyWorkFromHomeRequestObject) (CancelMyWorkFromHomeResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

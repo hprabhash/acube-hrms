@@ -199,6 +199,8 @@ func lockSubject(ctx context.Context, tx db.Tx, reqType string, id openapi_types
 	switch reqType {
 	case leave.RequestType:
 		return leave.Lock(ctx, tx, id)
+	case leave.WFHRequestType:
+		return leave.LockWFH(ctx, tx, id)
 	case attendance.RequestType:
 		return attendance.Lock(ctx, tx, id)
 	case timesheets.RequestType:
@@ -221,6 +223,8 @@ func settleSubject(ctx context.Context, tx db.Tx, b db.Binding, reqType string, 
 		return exits.Settle(ctx, tx, b, id, approve, lwd)
 	case leave.RequestType:
 		return leave.Settle(ctx, tx, id, approve, comment)
+	case leave.WFHRequestType:
+		return leave.SettleWFH(ctx, tx, id, approve, comment)
 	case attendance.RequestType:
 		return attendance.Settle(ctx, tx, id, approve, comment)
 	case timesheets.RequestType:

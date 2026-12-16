@@ -49,7 +49,7 @@ Today:
         $ref: "#/Punch"
 AttendanceDay:
   type: object
-  required: [date, kind, punches, firstIn, lastOut, workedMinutes, leave, holiday, correction, shift, marks]
+  required: [date, kind, punches, firstIn, lastOut, workedMinutes, leave, holiday, correction, shift, marks, workFromHome]
   properties:
     date:
       type: string
@@ -79,6 +79,9 @@ AttendanceDay:
     leave:
       type: [string, "null"]
       description: The name of approved leave on the day, if any (a half day too).
+    workFromHome:
+      type: boolean
+      description: An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked).
     holiday:
       type: [string, "null"]
     correction:

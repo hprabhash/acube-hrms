@@ -2152,6 +2152,30 @@ export type paths = {
         readonly patch: operations["updateLeaveType"];
         readonly trace?: never;
     };
+    readonly "/leave/policy": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Leave policy
+         * @description The company's leave policy (IMP-154): the leave law, carry-forward caps, encashment rate, special leave quantities and the work-from-home cap, with their source and any value below the chosen leave law's minimum. Provisional defaults; statutory values are flagged for the CA or legal adviser.
+         */
+        readonly get: operations["getLeavePolicy"];
+        /**
+         * Change the leave policy
+         * @description Replaces the policy. A change takes effect from today, or from the day after the last closed leave year or approved payroll month (IMP-152). 409 setting_locked while an org admin has locked it.
+         */
+        readonly put: operations["updateLeavePolicy"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/leave/requests": {
         readonly parameters: {
             readonly query?: never;
@@ -2212,6 +2236,52 @@ export type paths = {
          */
         readonly put: operations["updateLeaveSettings"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/leave/work-from-home/{requestId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A work-from-home request
+         * @description Item 21 (IMP-155). Visible to the employee, the approvers of its request, and leave.view holders in scope, so an approver never decides it unseen.
+         */
+        readonly get: operations["getWorkFromHome"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/leave/year-closings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Closed leave years
+         * @description Newest first.
+         */
+        readonly get: operations["listLeaveYearClosings"];
+        readonly put?: never;
+        /**
+         * Preview or close a leave year
+         * @description F2 (IMP-154). For each employee and carry-forward leave type, the year's balance carries forward up to the cap (the type's, or the leave law's), the days applied for and refused that year carry beyond it, and the rest lapses under the Karnataka Shops Act or is encashed under the OSH Code; a lapsing type's balance lapses. `confirm: false` previews; `confirm: true` records it once (409 already_closed), only for a year that has ended (409 year_not_ended), after every earlier closed year, with no pending leave in the year (409 pending_leave) and no balance below zero (409 negative_balance; HR adjusts it first).
+         */
+        readonly post: operations["closeLeaveYear"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -2819,7 +2889,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Apply for leave
-         * @description Counts the days without weekly offs and holidays, refuses a range that overlaps another pending or approved request (409 overlapping_leave) or exceeds the balance (409 insufficient_balance, except unlimited types), and sends the request to the reporting manager for approval (IMP-066). With no approver available it is a 409 no_approver.
+         * @description Counts the days without weekly offs and holidays, refuses a range that overlaps another pending or approved request (409 overlapping_leave) or exceeds the balance (409 insufficient_balance, except unlimited types; the message names the unpaid type to apply for instead), and sends the request to the reporting manager for approval (IMP-066). With no approver available it is a 409 no_approver. A special kind (IMP-154) is limited per event by the leave policy, the event's pending and approved requests together (a birth's by its expected delivery date; otherwise those of the same type starting within the quantity's span, 30 days for working-day kinds) (409 over_entitlement): maternity, miscarriage, tubectomy and pregnancy illness count calendar days and may cross 31 December; maternity needs its case (422), and a birth its expected delivery date and enough days worked in the 12 months before it (409 maternity_not_eligible).
          */
         readonly post: operations["applyForLeave"];
         readonly delete?: never;
@@ -3669,6 +3739,52 @@ export type paths = {
          * @description Confirms the authenticator with a current code and returns recovery codes once.
          */
         readonly post: operations["confirmTotpEnrolment"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/work-from-home": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * My work-from-home requests
+         * @description Newest first, the last 100 (item 21).
+         */
+        readonly get: operations["listMyWorkFromHome"];
+        readonly put?: never;
+        /**
+         * Request work from home
+         * @description Item 21 (IMP-154). Counts the working days in the range (weekly offs and holidays are not counted; 422 no_working_days), refuses a range within one calendar month that overlaps another pending or approved request or leave (409 overlapping_request) or goes over the company's monthly cap (409 wfh_cap_reached), and sends it to the leave approver (approval request type `wfh.request`). An approved day counts as present.
+         */
+        readonly post: operations["requestWorkFromHome"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/me/work-from-home/{requestId}/cancel": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel my work-from-home request
+         * @description A pending request, or an approved one that has not started; anything else is a 409 not_cancellable.
+         */
+        readonly post: operations["cancelMyWorkFromHome"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6563,6 +6679,8 @@ export type components = {
             readonly shift: components["schemas"]["DayShift"] | null;
             /** @description Minutes between each check-in and the check-out after it; an approved correction replaces the day's punches. */
             readonly workedMinutes: number;
+            /** @description An approved work-from-home day (IMP-154, item 21); on a working day without punches it counts as present (kind worked). */
+            readonly workFromHome: boolean;
         };
         readonly AttendanceMonth: {
             readonly data: readonly components["schemas"]["AttendanceDay"][];
@@ -7916,6 +8034,11 @@ export type components = {
             readonly methods: readonly ("password" | "google")[];
             readonly organizationName: string;
         };
+        /**
+         * @description `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`: annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
+         * @enum {string}
+         */
+        readonly LeaveAccrual: "monthly" | "yearly_upfront" | "none";
         readonly LeaveAdjustment: {
             /** Format: date-time */
             readonly createdAt: string;
@@ -7939,10 +8062,12 @@ export type components = {
         };
         readonly LeaveBalance: {
             readonly adjusted: components["schemas"]["SignedDays"];
-            /** @description The type's yearly days; null when unlimited. */
+            /** @description The days the type gives in the year so far: its yearly days, or the months accrued up to today (the whole year for a past year); null when unlimited or a special kind (IMP-154). */
             readonly allowance: components["schemas"]["Days"] | null;
-            /** @description Allowance plus adjustments, less taken and pending; null when unlimited. */
+            /** @description Allowance and days carried forward plus adjustments, less taken and pending; null when unlimited. */
             readonly available: components["schemas"]["SignedDays"] | null;
+            /** @description Days carried in from the previous year's close, refused days included (IMP-154, F2). */
+            readonly carriedForward: components["schemas"]["Days"];
             readonly leaveType: components["schemas"]["LeaveTypeRef"];
             readonly pending: components["schemas"]["Days"];
             readonly taken: components["schemas"]["Days"];
@@ -7951,6 +8076,87 @@ export type components = {
         readonly LeaveBalanceList: {
             readonly data: readonly components["schemas"]["LeaveBalance"][];
             readonly year: number;
+        };
+        /**
+         * @description `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their quantity per event from the leave policy (IMP-154).
+         * @enum {string}
+         */
+        readonly LeaveKind: "regular" | "unpaid" | "maternity" | "paternity" | "bereavement" | "miscarriage" | "tubectomy" | "pregnancy_illness";
+        /**
+         * @description F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA or legal adviser.
+         * @enum {string}
+         */
+        readonly LeaveLaw: "karnataka_shops_act" | "osh_code";
+        /** @description The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version. */
+        readonly LeavePolicy: {
+            /** @description Values below the chosen leave law's minimum, shown, never refused or raised (IMP-154). */
+            readonly belowMinimum: readonly components["schemas"]["LeavePolicyWarning"][];
+            /** @description Working days. */
+            readonly bereavementDays: number;
+            readonly carryForwardCapOsh: components["schemas"]["Days"];
+            readonly carryForwardCapShopsAct: components["schemas"]["Days"];
+            /**
+             * @description F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+             * @enum {string}
+             */
+            readonly encashmentRate: "higher_of_both" | "gross_26";
+            readonly leaveLaw: components["schemas"]["LeaveLaw"];
+            /** @description Days worked in the 12 months before the expected delivery that maternity leave needs. */
+            readonly maternityEligibilityDays: number;
+            readonly maternityWeeks: number;
+            /** @description For adopting and commissioning mothers. */
+            readonly maternityWeeksAdoption: number;
+            readonly maternityWeeksTwoOrMoreChildren: number;
+            /** @description The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162). */
+            readonly medicalBonus: string;
+            readonly miscarriageWeeks: number;
+            /** @description Working days. */
+            readonly paternityDays: number;
+            readonly pregnancyIllnessMonths: number;
+            /** @description The leave type whose balance is paid when someone is discharged while on it (F2). */
+            readonly sickLeaveCode: string;
+            readonly sickPaidOnDischarge: boolean;
+            /** @description Where the values come from (the owner's decision, or a company setting). */
+            readonly source: string;
+            readonly tubectomyWeeks: number;
+            readonly version: components["schemas"]["Version"];
+            /** @description Work-from-home days a month an employee may request; null for no cap (item 21). */
+            readonly wfhMonthlyCap: number | null;
+        };
+        readonly LeavePolicyValues: {
+            /** @description Working days. */
+            readonly bereavementDays: number;
+            readonly carryForwardCapOsh: components["schemas"]["Days"];
+            readonly carryForwardCapShopsAct: components["schemas"]["Days"];
+            /**
+             * @description F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+             * @enum {string}
+             */
+            readonly encashmentRate: "higher_of_both" | "gross_26";
+            readonly leaveLaw: components["schemas"]["LeaveLaw"];
+            /** @description Days worked in the 12 months before the expected delivery that maternity leave needs. */
+            readonly maternityEligibilityDays: number;
+            readonly maternityWeeks: number;
+            /** @description For adopting and commissioning mothers. */
+            readonly maternityWeeksAdoption: number;
+            readonly maternityWeeksTwoOrMoreChildren: number;
+            /** @description The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162). */
+            readonly medicalBonus: string;
+            readonly miscarriageWeeks: number;
+            /** @description Working days. */
+            readonly paternityDays: number;
+            readonly pregnancyIllnessMonths: number;
+            /** @description The leave type whose balance is paid when someone is discharged while on it (F2). */
+            readonly sickLeaveCode: string;
+            readonly sickPaidOnDischarge: boolean;
+            readonly tubectomyWeeks: number;
+            /** @description Work-from-home days a month an employee may request; null for no cap (item 21). */
+            readonly wfhMonthlyCap: number | null;
+        };
+        readonly LeavePolicyWarning: {
+            readonly field: string;
+            readonly minimum: string;
+            readonly source: string;
         };
         readonly LeaveReport: {
             /** Format: date */
@@ -7994,12 +8200,20 @@ export type components = {
             /** Format: date */
             readonly endDate: string;
             readonly endHalf?: components["schemas"]["EndHalf"];
+            /**
+             * Format: date
+             * @description For a maternity birth, the expected delivery date (the eligibility days are counted in the 12 months before it).
+             */
+            readonly expectedDeliveryDate?: string;
             /** Format: uuid */
             readonly leaveTypeId: string;
+            readonly maternityCase?: components["schemas"]["MaternityCase"];
             readonly reason?: string;
             /** Format: date */
             readonly startDate: string;
             readonly startHalf?: components["schemas"]["StartHalf"];
+            /** @description For a maternity birth, the employee's surviving children (two or more gives the shorter maternity weeks). */
+            readonly survivingChildren?: number;
         };
         readonly LeaveRequestPage: {
             readonly data: readonly components["schemas"]["LeaveRequest"][];
@@ -8016,28 +8230,49 @@ export type components = {
             readonly weeklyOffDays: readonly components["schemas"]["Weekday"][];
         };
         readonly LeaveType: {
+            readonly accrual: components["schemas"]["LeaveAccrual"];
+            /** @description Days credited each month when the accrual is monthly; otherwise null. */
+            readonly accrualPerMonth: components["schemas"]["Days"] | null;
             /** @description Days allowed each policy year. Null means no limit, which only an unpaid type may have. */
             readonly annualDays: components["schemas"]["Days"] | null;
+            /** @description The most days carried into the next year; null takes the leave law's cap (45 Shops Act, 30 OSH Code by default). */
+            readonly carryForwardCap: components["schemas"]["Days"] | null;
             readonly code: string;
+            /** @description The balance is paid on exit (earned leave). */
+            readonly encashOnExit: boolean;
             /** Format: uuid */
             readonly id: string;
+            readonly kind: components["schemas"]["LeaveKind"];
+            /** @description The year's remaining balance lapses (no carry-forward). */
+            readonly lapseAtYearEnd: boolean;
             readonly name: string;
             readonly paid: boolean;
             readonly status: components["schemas"]["ActiveStatus"];
             readonly version: components["schemas"]["Version"];
         };
         readonly LeaveTypeCreate: {
+            readonly accrual?: components["schemas"]["LeaveAccrual"];
+            readonly accrualPerMonth?: components["schemas"]["Days"] | null;
             readonly annualDays?: components["schemas"]["Days"] | null;
+            readonly carryForwardCap?: components["schemas"]["Days"] | null;
             readonly code: string;
+            readonly encashOnExit?: boolean;
+            readonly kind?: components["schemas"]["LeaveKind"];
+            readonly lapseAtYearEnd?: boolean;
             readonly name: string;
             readonly paid: boolean;
         };
         readonly LeaveTypeList: {
             readonly data: readonly components["schemas"]["LeaveType"][];
         };
-        /** @description The code and whether the type is paid never change. */
+        /** @description The code, the kind and whether the type is paid never change. */
         readonly LeaveTypePatch: {
+            readonly accrual?: components["schemas"]["LeaveAccrual"];
+            readonly accrualPerMonth?: components["schemas"]["Days"] | null;
             readonly annualDays?: components["schemas"]["Days"] | null;
+            readonly carryForwardCap?: components["schemas"]["Days"] | null;
+            readonly encashOnExit?: boolean;
+            readonly lapseAtYearEnd?: boolean;
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
@@ -8047,6 +8282,39 @@ export type components = {
             readonly id: string;
             readonly name: string;
             readonly paid: boolean;
+        };
+        readonly LeaveYearClosing: {
+            /** @description False for a preview. */
+            readonly closed: boolean;
+            /** Format: date-time */
+            readonly closedAt: string | null;
+            readonly closedBy: string | null;
+            readonly leaveLaw: components["schemas"]["LeaveLaw"];
+            readonly lines: readonly components["schemas"]["LeaveYearClosingLine"][];
+            readonly year: number;
+        };
+        readonly LeaveYearClosingCreate: {
+            /** @description False previews the close; true records it. */
+            readonly confirm: boolean;
+            readonly year: number;
+        };
+        readonly LeaveYearClosingLine: {
+            readonly balance: components["schemas"]["SignedDays"];
+            readonly carried: components["schemas"]["Days"];
+            readonly employee: components["schemas"]["PersonRef"];
+            readonly encashed: components["schemas"]["Days"];
+            readonly lapsed: components["schemas"]["Days"];
+            readonly leaveType: components["schemas"]["LeaveTypeRef"];
+            readonly refusedCarried: components["schemas"]["Days"];
+        };
+        readonly LeaveYearClosingList: {
+            readonly data: readonly {
+                /** Format: date-time */
+                readonly closedAt: string;
+                readonly closedBy: string;
+                readonly leaveLaw: components["schemas"]["LeaveLaw"];
+                readonly year: number;
+            }[];
         };
         /**
          * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
@@ -8236,6 +8504,11 @@ export type components = {
             /** @description An editable list's suggested values; null for a fixed list. */
             readonly suggested: components["schemas"]["MasterSuggestions"] | null;
         };
+        /**
+         * @description F3 (IMP-154). Required for a maternity leave type.
+         * @enum {string}
+         */
+        readonly MaternityCase: "birth" | "adoption" | "commissioning";
         readonly MissingRate: {
             /** Format: uuid */
             readonly assignmentId: string;
@@ -9523,7 +9796,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -11169,6 +11442,35 @@ export type components = {
          * @description The Monday that starts the week.
          */
         readonly WeekStart: string;
+        readonly WorkFromHomeCreate: {
+            /** Format: date */
+            readonly endDate: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+        };
+        readonly WorkFromHomeList: {
+            readonly data: readonly components["schemas"]["WorkFromHomeRequest"][];
+            /** @description The company's monthly cap, or null for none. */
+            readonly monthlyCap: number | null;
+        };
+        readonly WorkFromHomeRequest: {
+            /** Format: uuid */
+            readonly approvalRequestId: string | null;
+            /** Format: date-time */
+            readonly createdAt: string;
+            /** @description Working days in the range (weekly offs and holidays are not counted). */
+            readonly days: number;
+            readonly decisionComment: string | null;
+            /** Format: date */
+            readonly endDate: string;
+            /** Format: uuid */
+            readonly id: string;
+            readonly reason: string;
+            /** Format: date */
+            readonly startDate: string;
+            readonly status: components["schemas"]["LeaveRequestStatus"];
+        };
         readonly YearToDateMonth: {
             readonly deductions: components["schemas"]["Rupees"];
             readonly gross: components["schemas"]["Rupees"];
@@ -14402,7 +14704,8 @@ export interface operations {
                      *             "startTime": "09:00",
                      *             "endTime": "18:00"
                      *           },
-                     *           "marks": []
+                     *           "marks": [],
+                     *           "workFromHome": false
                      *         }
                      *       ]
                      *     }
@@ -14966,6 +15269,7 @@ export interface operations {
                      *           },
                      *           "year": 2026,
                      *           "allowance": "12",
+                     *           "carriedForward": "0",
                      *           "adjusted": "1",
                      *           "taken": "3",
                      *           "pending": "0",
@@ -19451,7 +19755,13 @@ export interface operations {
                      *           "paid": true,
                      *           "annualDays": "12",
                      *           "status": "active",
-                     *           "version": "\"1777593600000000\""
+                     *           "version": "\"1777593600000000\"",
+                     *           "kind": "regular",
+                     *           "accrual": "yearly_upfront",
+                     *           "accrualPerMonth": null,
+                     *           "carryForwardCap": null,
+                     *           "lapseAtYearEnd": true,
+                     *           "encashOnExit": false
                      *         }
                      *       ]
                      *     }
@@ -19505,7 +19815,13 @@ export interface operations {
                      *       "paid": true,
                      *       "annualDays": "12",
                      *       "status": "active",
-                     *       "version": "\"1777593600000000\""
+                     *       "version": "\"1777593600000000\"",
+                     *       "kind": "regular",
+                     *       "accrual": "yearly_upfront",
+                     *       "accrualPerMonth": null,
+                     *       "carryForwardCap": null,
+                     *       "lapseAtYearEnd": true,
+                     *       "encashOnExit": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveType"];
@@ -19558,7 +19874,13 @@ export interface operations {
                      *       "paid": true,
                      *       "annualDays": "12",
                      *       "status": "active",
-                     *       "version": "\"1777593600000000\""
+                     *       "version": "\"1777593600000000\"",
+                     *       "kind": "regular",
+                     *       "accrual": "yearly_upfront",
+                     *       "accrualPerMonth": null,
+                     *       "carryForwardCap": null,
+                     *       "lapseAtYearEnd": true,
+                     *       "encashOnExit": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["LeaveType"];
@@ -19567,6 +19889,138 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getLeavePolicy: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The policy. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "leaveLaw": "karnataka_shops_act",
+                     *       "carryForwardCapShopsAct": "45",
+                     *       "carryForwardCapOsh": "30",
+                     *       "encashmentRate": "higher_of_both",
+                     *       "sickLeaveCode": "SL",
+                     *       "sickPaidOnDischarge": true,
+                     *       "maternityWeeks": 26,
+                     *       "maternityWeeksTwoOrMoreChildren": 12,
+                     *       "maternityWeeksAdoption": 12,
+                     *       "maternityEligibilityDays": 80,
+                     *       "miscarriageWeeks": 6,
+                     *       "tubectomyWeeks": 2,
+                     *       "pregnancyIllnessMonths": 1,
+                     *       "paternityDays": 5,
+                     *       "bereavementDays": 3,
+                     *       "medicalBonus": "3500.00",
+                     *       "wfhMonthlyCap": null,
+                     *       "source": "Owner decision 2026-12-16",
+                     *       "belowMinimum": [],
+                     *       "version": "\"1777593600000000\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateLeavePolicy: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "leaveLaw": "karnataka_shops_act",
+                 *       "carryForwardCapShopsAct": "45",
+                 *       "carryForwardCapOsh": "30",
+                 *       "encashmentRate": "higher_of_both",
+                 *       "sickLeaveCode": "SL",
+                 *       "sickPaidOnDischarge": true,
+                 *       "maternityWeeks": 26,
+                 *       "maternityWeeksTwoOrMoreChildren": 12,
+                 *       "maternityWeeksAdoption": 12,
+                 *       "maternityEligibilityDays": 80,
+                 *       "miscarriageWeeks": 6,
+                 *       "tubectomyWeeks": 2,
+                 *       "pregnancyIllnessMonths": 1,
+                 *       "paternityDays": 5,
+                 *       "bereavementDays": 3,
+                 *       "medicalBonus": "3500.00",
+                 *       "wfhMonthlyCap": null
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeavePolicyValues"];
+            };
+        };
+        readonly responses: {
+            /** @description The policy after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "leaveLaw": "karnataka_shops_act",
+                     *       "carryForwardCapShopsAct": "45",
+                     *       "carryForwardCapOsh": "30",
+                     *       "encashmentRate": "higher_of_both",
+                     *       "sickLeaveCode": "SL",
+                     *       "sickPaidOnDischarge": true,
+                     *       "maternityWeeks": 26,
+                     *       "maternityWeeksTwoOrMoreChildren": 12,
+                     *       "maternityWeeksAdoption": 12,
+                     *       "maternityEligibilityDays": 80,
+                     *       "miscarriageWeeks": 6,
+                     *       "tubectomyWeeks": 2,
+                     *       "pregnancyIllnessMonths": 1,
+                     *       "paternityDays": 5,
+                     *       "bereavementDays": 3,
+                     *       "medicalBonus": "3500.00",
+                     *       "wfhMonthlyCap": null,
+                     *       "source": "Company setting",
+                     *       "belowMinimum": [],
+                     *       "version": "\"1777593600000001\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeavePolicy"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
@@ -19785,6 +20239,149 @@ export interface operations {
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getWorkFromHome: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f6",
+                     *       "startDate": "2026-12-18",
+                     *       "endDate": "2026-12-18",
+                     *       "days": 1,
+                     *       "reason": "Plumber visit",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["WorkFromHomeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listLeaveYearClosings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Closed years. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "year": 2025,
+                     *           "leaveLaw": "karnataka_shops_act",
+                     *           "closedAt": "2026-01-02T05:00:00Z",
+                     *           "closedBy": "Asha A"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveYearClosingList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly closeLeaveYear: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "year": 2025,
+                 *       "confirm": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["LeaveYearClosingCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description The close, previewed or recorded. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "year": 2025,
+                     *       "leaveLaw": "karnataka_shops_act",
+                     *       "closed": false,
+                     *       "closedAt": null,
+                     *       "closedBy": null,
+                     *       "lines": [
+                     *         {
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "employeeCode": "ATS-000001",
+                     *             "displayName": "Asha A"
+                     *           },
+                     *           "leaveType": {
+                     *             "id": "00000000-0000-7000-8000-0000000000f5",
+                     *             "code": "EL",
+                     *             "name": "Earned leave",
+                     *             "paid": true
+                     *           },
+                     *           "balance": "50",
+                     *           "carried": "45",
+                     *           "refusedCarried": "2",
+                     *           "lapsed": "3",
+                     *           "encashed": "0"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["LeaveYearClosing"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -20703,7 +21300,8 @@ export interface operations {
                      *             "startTime": "09:00",
                      *             "endTime": "18:00"
                      *           },
-                     *           "marks": []
+                     *           "marks": [],
+                     *           "workFromHome": false
                      *         }
                      *       ]
                      *     }
@@ -21727,6 +22325,7 @@ export interface operations {
                      *           },
                      *           "year": 2026,
                      *           "allowance": "12",
+                     *           "carriedForward": "0",
                      *           "adjusted": "0",
                      *           "taken": "3",
                      *           "pending": "1.5",
@@ -24668,6 +25267,142 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMyWorkFromHome: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Requests and the company's monthly cap. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f6",
+                     *           "startDate": "2026-12-18",
+                     *           "endDate": "2026-12-18",
+                     *           "days": 1,
+                     *           "reason": "Plumber visit",
+                     *           "status": "pending",
+                     *           "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *           "decisionComment": null,
+                     *           "createdAt": "2026-12-16T05:00:00Z"
+                     *         }
+                     *       ],
+                     *       "monthlyCap": null
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["WorkFromHomeList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly requestWorkFromHome: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "startDate": "2026-12-18",
+                 *       "endDate": "2026-12-18",
+                 *       "reason": "Plumber visit"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["WorkFromHomeCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Requested. */
+            readonly 201: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f6",
+                     *       "startDate": "2026-12-18",
+                     *       "endDate": "2026-12-18",
+                     *       "days": 1,
+                     *       "reason": "Plumber visit",
+                     *       "status": "pending",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["WorkFromHomeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly cancelMyWorkFromHome: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly requestId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The request after cancelling. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f6",
+                     *       "startDate": "2026-12-18",
+                     *       "endDate": "2026-12-18",
+                     *       "days": 1,
+                     *       "reason": "Plumber visit",
+                     *       "status": "cancelled",
+                     *       "approvalRequestId": "00000000-0000-7000-8000-0000000000f7",
+                     *       "decisionComment": null,
+                     *       "createdAt": "2026-12-16T05:00:00Z"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["WorkFromHomeRequest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

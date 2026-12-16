@@ -236,21 +236,102 @@ func (h *Handlers) UpdateLeaveSettings(ctx context.Context, req api.UpdateLeaveS
 
 // ---- Leave types ----
 
-const typeCols = `id, code, name, paid, annual_days::text, status, updated_at`
+var errNoBody = errors.New("leave: no body")
+
+const typeCols = `id, code, name, paid, annual_days::text, status, updated_at, kind, accrual, accrual_per_month::text, carry_forward_cap::text,
+	lapse_at_year_end, encash_on_exit`
 
 func scanType(row pgx.Row) (api.LeaveType, time.Time, error) {
 	var t api.LeaveType
 	var v time.Time
-	var annual *string
-	var status string
-	err := row.Scan(&t.Id, &t.Code, &t.Name, &t.Paid, &annual, &status, &v)
-	if annual != nil {
-		if h, ok := halvesOf(*annual); ok {
-			t.AnnualDays = module.Ptr(daysText(h))
+	var annual, perMonth, cpt *string
+	var status, kind, accrual string
+	err := row.Scan(&t.Id, &t.Code, &t.Name, &t.Paid, &annual, &status, &v, &kind, &accrual, &perMonth, &cpt, &t.LapseAtYearEnd, &t.EncashOnExit)
+	days := func(s *string) *string {
+		if s == nil {
+			return nil
+		}
+		if h, ok := halvesOf(*s); ok {
+			return module.Ptr(daysText(h))
+		}
+		return nil
+	}
+	t.AnnualDays, t.AccrualPerMonth, t.CarryForwardCap = days(annual), days(perMonth), days(cpt)
+	t.Status, t.Version = api.ActiveStatus(status), module.ETag(v)
+	t.Kind, t.Accrual = api.LeaveKind(kind), api.LeaveAccrual(accrual)
+	return t, v, err
+}
+
+// special reports a kind whose quantity per request comes from the leave policy (IMP-154).
+func special(k api.LeaveKind) bool { return k != api.LeaveKindRegular && k != api.LeaveKindUnpaid }
+
+// typeRule is a leave type's allowance rule (IMP-154), checked before it is written.
+type typeRule struct {
+	kind              api.LeaveKind
+	paid              bool
+	accrual           api.LeaveAccrual
+	annual, perMonth  *string
+	cpt               *string
+	lapse, encashExit bool
+}
+
+func (r typeRule) check() error {
+	switch r.kind {
+	case api.LeaveKindRegular, api.LeaveKindUnpaid, api.LeaveKindMaternity, api.LeaveKindPaternity, api.LeaveKindBereavement,
+		api.LeaveKindMiscarriage, api.LeaveKindTubectomy, api.LeaveKindPregnancyIllness:
+	default:
+		return module.Invalid("/kind", "invalid", "Choose the kind of leave.")
+	}
+	if r.kind == api.LeaveKindUnpaid && r.paid {
+		return module.Invalid("/kind", "invalid", "Unpaid leave cannot be paid.")
+	}
+	switch r.accrual {
+	case api.LeaveAccrualMonthly, api.LeaveAccrualYearlyUpfront, api.LeaveAccrualNone:
+	default:
+		return module.Invalid("/accrual", "invalid", "Choose monthly, yearly up front or none.")
+	}
+	if special(r.kind) {
+		if r.accrual != api.LeaveAccrualNone || r.annual != nil {
+			return module.Invalid("/annualDays", "invalid", "A special leave takes its days per request from the leave policy; leave the yearly days and accrual empty.")
 		}
 	}
-	t.Status, t.Version = api.ActiveStatus(status), module.ETag(v)
-	return t, v, err
+	if r.accrual == api.LeaveAccrualMonthly {
+		if r.perMonth == nil {
+			return module.Invalid("/accrualPerMonth", "required", "Enter the days credited each month.")
+		}
+		if h, _ := halvesOf(*r.perMonth); h <= 0 || h > 62 {
+			return module.Invalid("/accrualPerMonth", "invalid", "Enter whole or half days a month, up to 31.")
+		}
+	} else if r.perMonth != nil {
+		return module.Invalid("/accrualPerMonth", "invalid", "Days a month apply to monthly accrual only.")
+	}
+	if r.accrual == api.LeaveAccrualYearlyUpfront && r.paid && r.kind == api.LeaveKindRegular && r.annual == nil {
+		return module.Invalid("/annualDays", "required", "A paid leave type needs its days a year; only unpaid leave may be unlimited.")
+	}
+	if r.accrual == api.LeaveAccrualNone && r.kind == api.LeaveKindRegular && r.paid {
+		return module.Invalid("/accrual", "invalid", "A paid regular leave type needs monthly or yearly days.")
+	}
+	if r.accrual == api.LeaveAccrualNone && r.annual != nil {
+		return module.Invalid("/annualDays", "invalid", "Without accrual there are no yearly days; leave them empty.")
+	}
+	if r.cpt != nil {
+		if h, ok := halvesOf(*r.cpt); !ok || h < 0 || h > 730 {
+			return module.Invalid("/carryForwardCap", "invalid", "Enter whole or half days, up to 365.")
+		}
+	}
+	return nil
+}
+
+// daysOf checks an optional day count in halves up to 365.
+func daysOf(d *string, ptr string) (*string, error) {
+	if d == nil {
+		return nil, nil
+	}
+	h, ok := halvesOf(*d)
+	if !ok || h < 0 || h > 730 {
+		return nil, module.Invalid(ptr, "invalid", "Enter whole or half days, up to 365.")
+	}
+	return module.Ptr(daysText(h)), nil
 }
 
 func checkName(s string) (string, error) {
@@ -259,21 +340,6 @@ func checkName(s string) (string, error) {
 		return "", module.Invalid("/name", "invalid", "Enter a name of up to 100 characters.")
 	}
 	return n, nil
-}
-
-// annualOf checks a yearly allowance: whole or half days up to 365; null only when unpaid.
-func annualOf(d *string, paid bool) (*string, error) {
-	if d == nil {
-		if paid {
-			return nil, module.Invalid("/annualDays", "required", "A paid leave type needs its days a year; only unpaid leave may be unlimited.")
-		}
-		return nil, nil
-	}
-	h, ok := halvesOf(*d)
-	if !ok || h < 0 || h > 730 {
-		return nil, module.Invalid("/annualDays", "invalid", "Enter whole or half days, up to 365.")
-	}
-	return module.Ptr(daysText(h)), nil
 }
 
 func (h *Handlers) ListLeaveTypes(ctx context.Context, _ api.ListLeaveTypesRequestObject) (api.ListLeaveTypesResponseObject, error) {
@@ -317,12 +383,46 @@ func (h *Handlers) CreateLeaveType(ctx context.Context, req api.CreateLeaveTypeR
 		if err != nil {
 			return err
 		}
-		annual, err := annualOf(req.Body.AnnualDays, req.Body.Paid)
-		if err != nil {
+		in := req.Body
+		r := typeRule{kind: api.LeaveKindRegular, paid: in.Paid, lapse: true}
+		if !in.Paid {
+			r.kind = api.LeaveKindUnpaid
+		}
+		if in.Kind != nil {
+			r.kind = *in.Kind
+		}
+		if r.annual, err = daysOf(in.AnnualDays, "/annualDays"); err != nil {
 			return err
 		}
-		t, v, err = scanType(tx.QueryRow(ctx, `INSERT INTO leave_types (tenant_id, code, name, paid, annual_days)
-			VALUES ($1, $2, $3, $4, $5::numeric) RETURNING `+typeCols, b.TenantID, code, name, req.Body.Paid, annual))
+		if r.perMonth, err = daysOf(in.AccrualPerMonth, "/accrualPerMonth"); err != nil {
+			return err
+		}
+		if r.cpt, err = daysOf(in.CarryForwardCap, "/carryForwardCap"); err != nil {
+			return err
+		}
+		switch {
+		case in.Accrual != nil:
+			r.accrual = *in.Accrual
+		case special(r.kind) || (r.annual == nil && r.perMonth == nil && !in.Paid):
+			r.accrual = api.LeaveAccrualNone
+		case r.perMonth != nil:
+			r.accrual = api.LeaveAccrualMonthly
+		default:
+			r.accrual = api.LeaveAccrualYearlyUpfront
+		}
+		if in.LapseAtYearEnd != nil {
+			r.lapse = *in.LapseAtYearEnd
+		}
+		if in.EncashOnExit != nil {
+			r.encashExit = *in.EncashOnExit
+		}
+		if err := r.check(); err != nil {
+			return err
+		}
+		t, v, err = scanType(tx.QueryRow(ctx, `INSERT INTO leave_types (tenant_id, code, name, paid, annual_days, kind, accrual, accrual_per_month,
+			carry_forward_cap, lapse_at_year_end, encash_on_exit)
+			VALUES ($1, $2, $3, $4, $5::numeric, $6, $7, $8::numeric, $9::numeric, $10, $11) RETURNING `+typeCols,
+			b.TenantID, code, name, in.Paid, r.annual, string(r.kind), string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit))
 		if err != nil {
 			if db.SQLState(err) == db.StateUnique {
 				return module.Conflict("duplicate_code", "Another leave type already uses this code")
@@ -381,15 +481,40 @@ func (h *Handlers) UpdateLeaveType(ctx context.Context, req api.UpdateLeaveTypeR
 			}
 		}
 		if httpx.BodyHas(ctx, "annualDays") {
-			if annual, err = annualOf(req.Body.AnnualDays, cur.Paid); err != nil {
+			if annual, err = daysOf(req.Body.AnnualDays, "/annualDays"); err != nil {
 				return err
 			}
 		}
 		if req.Body.Status != nil {
 			status = string(*req.Body.Status)
 		}
-		// Fewer days a year never takes anyone's balance below zero (review CL-S10-1 #5).
-		if annual != nil && (cur.AnnualDays == nil || *annual != *cur.AnnualDays) {
+		r := typeRule{kind: cur.Kind, paid: cur.Paid, accrual: cur.Accrual, annual: annual, perMonth: cur.AccrualPerMonth, cpt: cur.CarryForwardCap,
+			lapse: cur.LapseAtYearEnd, encashExit: cur.EncashOnExit}
+		if req.Body.Accrual != nil {
+			r.accrual = *req.Body.Accrual
+		}
+		if httpx.BodyHas(ctx, "accrualPerMonth") {
+			if r.perMonth, err = daysOf(req.Body.AccrualPerMonth, "/accrualPerMonth"); err != nil {
+				return err
+			}
+		}
+		if httpx.BodyHas(ctx, "carryForwardCap") {
+			if r.cpt, err = daysOf(req.Body.CarryForwardCap, "/carryForwardCap"); err != nil {
+				return err
+			}
+		}
+		if req.Body.LapseAtYearEnd != nil {
+			r.lapse = *req.Body.LapseAtYearEnd
+		}
+		if req.Body.EncashOnExit != nil {
+			r.encashExit = *req.Body.EncashOnExit
+		}
+		if err := r.check(); err != nil {
+			return err
+		}
+		// Fewer days a year never takes anyone's balance below zero (review CL-S10-1 #5). A
+		// monthly rate change applies from the next month only (IMP-154), so it is not checked.
+		if r.accrual == api.LeaveAccrualYearlyUpfront && annual != nil && (cur.AnnualDays == nil || *annual != *cur.AnnualDays) {
 			h, _ := halvesOf(*annual)
 			var below bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM (
@@ -403,8 +528,9 @@ func (h *Handlers) UpdateLeaveType(ctx context.Context, req api.UpdateLeaveTypeR
 				return module.Conflict("balance_below_zero", "Someone has already used or requested more than this; their balance would go below zero")
 			}
 		}
-		t, v, err = scanType(tx.QueryRow(ctx, `UPDATE leave_types SET name = $2, annual_days = $3::numeric, status = $4 WHERE id = $1 RETURNING `+typeCols,
-			req.LeaveTypeId, name, annual, status))
+		t, v, err = scanType(tx.QueryRow(ctx, `UPDATE leave_types SET name = $2, annual_days = $3::numeric, status = $4, accrual = $5,
+			accrual_per_month = $6::numeric, carry_forward_cap = $7::numeric, lapse_at_year_end = $8, encash_on_exit = $9 WHERE id = $1 RETURNING `+typeCols,
+			req.LeaveTypeId, name, annual, status, string(r.accrual), r.perMonth, r.cpt, r.lapse, r.encashExit))
 		if err != nil {
 			return err
 		}

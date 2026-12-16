@@ -51,7 +51,8 @@ func TestPolicySettingsList(t *testing.T) {
 	e.User(apitest.TenantA, "pol152p@tenant-a.example", "Pooja Person")
 
 	all := policySettings(t, e, e.SignIn("pol152a@tenant-a.example"))
-	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects"}
+	// IMP-154 adds the leave policy (statutory, a leave-year period, screen Leave policy › Policy).
+	want := []string{"organization", "notifications", "attendance", "leave", "payroll", "exits", "onboarding", "helpdesk", "projects", "leave_policy"}
 	if len(all) != len(want) {
 		t.Fatalf("an org admin sees %d areas, want %d: %+v", len(all), len(want), all)
 	}
@@ -63,6 +64,9 @@ func TestPolicySettingsList(t *testing.T) {
 	}
 	if !all["organization"].CanEdit || !all["helpdesk"].CanEdit || all["attendance"].CanEdit || all["payroll"].CanEdit {
 		t.Fatalf("canEdit follows the owning permission: %+v", all)
+	}
+	if lp := all["leave_policy"]; !lp.Statutory || lp.ScreenPath == nil || *lp.ScreenPath != "/hr/leave?tab=policy" {
+		t.Fatalf("leave policy: %+v", lp)
 	}
 	if !all["payroll"].Statutory || all["attendance"].Statutory {
 		t.Fatalf("statutory: %+v %+v", all["payroll"], all["attendance"])

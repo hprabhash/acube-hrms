@@ -232,9 +232,10 @@ func TestTheMiddlewareHandsOnTheValidatedValue(t *testing.T) {
 func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	c := load(t)
 	// IMP-142: createMyChangeRequest is the 41st tenant create; IMP-144: createMasterValue and
-	// createGrade the 42nd and 43rd; IMP-146: createShift and assignShift the 44th and 45th.
-	if len(c.idempotent) != 46 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 46 (45 tenant creates and createTenant)", len(c.idempotent))
+	// createGrade the 42nd and 43rd; IMP-146: createShift and assignShift the 44th and 45th;
+	// IMP-154: requestWorkFromHome the 46th.
+	if len(c.idempotent) != 47 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 47 (46 tenant creates and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string

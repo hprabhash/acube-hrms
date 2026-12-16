@@ -65,6 +65,8 @@ var separationTypes = []string{Resignation, Termination, Retirement, EndOfContra
 const (
 	EncashWholeBalance   = "whole_balance"   // the whole earned-leave balance
 	EncashStatutoryFloor = "statutory_floor" // only the days the law forces, given by the caller
+	EncashHigherOfBoth   = "higher_of_both"  // IMP-154 (F2): the higher of fixed gross ÷ the divisor and the previous month's daily average
+	EncashGross26        = "gross_26"        // fixed gross ÷ the divisor only
 	CapBaseCodeWages     = "code_wages"      // s.2(y) wages paid in the settlement
 	CapBaseWageLines     = "wage_lines"      // the gross of the wage lines
 	DueFromLWD           = "lwd"             // the settlement due date runs from the LWD
@@ -76,6 +78,7 @@ const (
 	CodeArrears           = payrun.ArrearsCode
 	CodeNoticePay         = "NOTICE_PAY"
 	CodeLeaveEncashment   = "LEAVE_ENCASHMENT"
+	CodeSickLeavePay      = "SICK_LEAVE_PAY"
 	CodeGratuity          = "GRATUITY"
 	CodeGratuityReview    = "GRATUITY_REVIEW"
 	CodeClaims            = "CLAIMS"
@@ -111,6 +114,7 @@ type Settings struct {
 	NoticeInLieuIsWage       Value[bool]         // notice pay in lieu is a wage line (not set off against, in the wage-lines cap base)
 	EncashmentDivisor        Value[int64]        // leave encashment per day = fixed gross ÷ this
 	EncashmentMode           Value[string]       // EncashWholeBalance or EncashStatutoryFloor
+	EncashmentRate           Value[string]       // EncashHigherOfBoth or EncashGross26 (IMP-154, F2)
 	DeductionCapBP           Value[statutory.BP] // deductions from wages at most this share of the cap base
 	CapBase                  Value[string]       // CapBaseCodeWages or CapBaseWageLines
 	StatutoryInsideCap       Value[bool]         // PF, ESI, PT, LWF and TDS use up the cap first
@@ -151,6 +155,8 @@ func DefaultSettings() Settings {
 		EncashmentDivisor: Value[int64]{26, brExt + research + "8.4: monthly fixed gross ÷ 26; point 9.5"},
 		EncashmentMode: Value[string]{EncashWholeBalance, brExt + research + "8.4: whole earned-leave balance on every separation; " +
 			"conflicts with handbook 7.11, owner decision required (point 9.5)"},
+		EncashmentRate: Value[string]{EncashHigherOfBoth, "Owner decision 2026-12-16 (F2): the higher of fixed gross ÷ 26 and the statutory daily " +
+			"average of the previous month's earnings (Karnataka S&CE s.16, as read in KARNATAKA_POLICY_RESEARCH_2026-12-16); provisional, legal adviser to confirm"},
 		DeductionCapBP: Value[statutory.BP]{5000, brExt + "Code on Wages s.18(3), Wages (Central) Rules r.13; " + research + "section 7 and 8.5"},
 		CapBase:        Value[string]{CapBaseCodeWages, brExt + research + "8.5: the cap base is s.2(y) wages paid in the settlement; FAQ Q37 open (point 9.9)"},
 		StatutoryInsideCap: Value[bool]{true, brExt + research + "8.5 ordering under the cap: statutory deductions first, then advances and loans; " +
@@ -191,6 +197,8 @@ func (s Settings) validate() error {
 		return bad("deduction cap")
 	case s.EncashmentMode.Value != EncashWholeBalance && s.EncashmentMode.Value != EncashStatutoryFloor:
 		return bad("encashment mode")
+	case s.EncashmentRate.Value != EncashHigherOfBoth && s.EncashmentRate.Value != EncashGross26:
+		return bad("encashment rate")
 	case s.CapBase.Value != CapBaseCodeWages && s.CapBase.Value != CapBaseWageLines:
 		return bad("cap base")
 	case s.DueTrigger.Value != DueFromLWD && s.DueTrigger.Value != DueFromAcceptance:
@@ -257,6 +265,14 @@ type Input struct {
 
 	EarnedLeave Hundredths  // the earned-leave balance at the LWD
 	FloorLeave  *Hundredths // the days the law forces to be paid, for EncashStatutoryFloor
+
+	// The previous month's earnings and the days worked in it, for the statutory daily average
+	// (IMP-154, F2); PrevDaysWorked 0 when unknown, and then only fixed gross ÷ the divisor applies.
+	PrevEarnings   Paise
+	PrevDaysWorked Hundredths
+	// SickLeave is the sick leave due to someone the employer discharges while on sick leave
+	// (IMP-154, F2; Karnataka S&CE s.15(5)), paid at the encashment rate; the caller decides it.
+	SickLeave Hundredths
 
 	FixedTerm bool // a fixed-term employee: gratuity's shorter minimum service
 	// Days actually worked in the 12 calendar months before the exit, as attendance shows them
@@ -510,10 +526,29 @@ func Compute(rules *statutory.Rules, in Input, s Settings) (Result, error) {
 	if s.EncashmentMode.Value == EncashStatutoryFloor {
 		encashDays = min(encashDays, *in.FloorLeave)
 	}
-	if enc := perDay(res.FixedGross, int64(encashDays), s.EncashmentDivisor.Value*100); enc > 0 {
+	// The rate (IMP-154, F2): fixed gross ÷ the divisor, or the previous month's daily average
+	// when that is higher and the setting asks for the higher of both.
+	atRate := func(d Hundredths, what string) (Paise, string) {
+		amt := perDay(res.FixedGross, int64(d), s.EncashmentDivisor.Value*100)
+		basis := fmt.Sprintf("Fixed gross %s ÷ %d × %s days of %s", res.FixedGross, s.EncashmentDivisor.Value, days(d), what)
+		if s.EncashmentRate.Value == EncashHigherOfBoth && in.PrevDaysWorked > 0 {
+			if avg := perDay(in.PrevEarnings, int64(d), int64(in.PrevDaysWorked)); avg > amt {
+				amt = avg
+				basis = fmt.Sprintf("Previous month's earnings %s ÷ %s days worked × %s days of %s (higher than fixed gross ÷ %d)",
+					in.PrevEarnings, days(in.PrevDaysWorked), days(d), what, s.EncashmentDivisor.Value)
+			}
+		}
+		return amt, basis
+	}
+	if enc, basis := atRate(encashDays, "earned leave"); enc > 0 {
 		res.Lines = append(res.Lines, Line{Code: CodeLeaveEncashment, Label: "Leave encashment", Kind: Earning, Amount: enc,
-			Basis: fmt.Sprintf("Fixed gross %s ÷ %d × %s days of earned leave (%s)", res.FixedGross, s.EncashmentDivisor.Value, days(encashDays), s.EncashmentMode.Value)})
+			Basis: basis + " (" + s.EncashmentMode.Value + ")"})
 		pool += enc
+	}
+	if sick, basis := atRate(in.SickLeave, "sick leave due"); in.SickLeave > 0 && sick > 0 {
+		res.Lines = append(res.Lines, Line{Code: CodeSickLeavePay, Label: "Sick leave due on discharge", Kind: Earning, Amount: sick,
+			Basis: basis + ": discharged while on sick leave (Karnataka S&CE s.15(5); owner decision 2026-12-16, F2)"})
+		pool += sick
 	}
 	grat, err := gratuityAmount(rules, in, s)
 	if err != nil {
@@ -656,7 +691,7 @@ func TaxableIncome(r Result, s Settings, componentTaxable map[string]bool, claim
 			continue
 		}
 		switch l.Code {
-		case CodeArrears, CodeNoticePay:
+		case CodeArrears, CodeNoticePay, CodeSickLeavePay:
 			t += l.Amount
 		case CodeLeaveEncashment:
 			t += max(0, l.Amount-s.TaxExemptLeaveEncashment.Value)

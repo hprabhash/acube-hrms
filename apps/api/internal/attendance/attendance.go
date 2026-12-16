@@ -251,6 +251,26 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	// Approved work from home (IMP-154, item 21): a working day counts as present.
+	wfh := map[string]bool{}
+	rows, err = tx.Query(ctx, `SELECT start_date, end_date FROM app.attendance_wfh_days($1, $2, $3)`, employee, first, last)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var s, e time.Time
+		if err := rows.Scan(&s, &e); err != nil {
+			rows.Close()
+			return out, err
+		}
+		for d := s; !d.After(e); d = d.AddDate(0, 0, 1) {
+			wfh[d.Format(time.DateOnly)] = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
 	today, err := leave.BusinessDate(ctx, tx)
 	if err != nil {
 		return out, err
@@ -305,8 +325,11 @@ func readMonth(ctx context.Context, tx db.Tx, employee openapi_types.UUID, first
 		if onLeave && day.Holiday == nil && !off {
 			day.Leave = module.Ptr(l.name)
 		}
+		day.WorkFromHome = wfh[k] && day.Holiday == nil && !off
 		switch {
 		case len(day.Punches) > 0 || (fixes[k] != nil && fixes[k].ok):
+			day.Kind = api.AttendanceDayKindWorked
+		case day.WorkFromHome && !(day.Leave != nil && l.full):
 			day.Kind = api.AttendanceDayKindWorked
 		case day.Holiday != nil:
 			day.Kind = api.AttendanceDayKindHoliday

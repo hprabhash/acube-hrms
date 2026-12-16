@@ -90,6 +90,7 @@ _day: &day
   correction: null
   shift: { id: 00000000-0000-7000-8000-00000000e921, name: General, startTime: "09:00", endTime: "18:00" }
   marks: []
+  workFromHome: false
 _correction: &correction
   id: 00000000-0000-7000-8000-0000000000f6
   employee:

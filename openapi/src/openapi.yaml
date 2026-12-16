@@ -211,6 +211,16 @@ paths:
     $ref: paths/approvals.yaml#/approval-step-decision
   /leave/settings:
     $ref: paths/leave.yaml#/leave-settings
+  /leave/policy:
+    $ref: paths/leave.yaml#/leave-policy
+  /leave/year-closings:
+    $ref: paths/leave.yaml#/leave-year-closings
+  /me/work-from-home:
+    $ref: paths/leave.yaml#/me-work-from-home
+  /me/work-from-home/{requestId}/cancel:
+    $ref: paths/leave.yaml#/me-work-from-home-cancel
+  /leave/work-from-home/{requestId}:
+    $ref: paths/leave.yaml#/leave-work-from-home
   /leave-types:
     $ref: paths/leave.yaml#/leave-types
   /leave-types/{leaveTypeId}:

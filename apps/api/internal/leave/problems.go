@@ -20,3 +20,13 @@ func (x problem) VisitListEmployeeLeaveBalancesResponse(w http.ResponseWriter) e
 }
 func (x problem) VisitListLeaveAdjustmentsResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitAdjustLeaveBalanceResponse(w http.ResponseWriter) error   { return x.Write(w) }
+
+// IMP-154: the leave policy, the year's close and work from home.
+func (x problem) VisitGetLeavePolicyResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitUpdateLeavePolicyResponse(w http.ResponseWriter) error     { return x.Write(w) }
+func (x problem) VisitListLeaveYearClosingsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitCloseLeaveYearResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitListMyWorkFromHomeResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitRequestWorkFromHomeResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitCancelMyWorkFromHomeResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitGetWorkFromHomeResponse(w http.ResponseWriter) error       { return x.Write(w) }

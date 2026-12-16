@@ -121,7 +121,9 @@ func TestSettlementRun(t *testing.T) {
 	if l := lineOf(st.Lines, "BASIC"); l.Value != "26667.00" || !l.Wage {
 		t.Fatalf("basic: %+v", l)
 	}
-	if l := lineOf(st.Lines, "LEAVE_ENCASHMENT"); l.Value != "38462.00" || l.Wage {
+	// IMP-154 (owner decision 2026-12-16, F2): the higher of fixed gross ÷ 26 (38,462) and the
+	// previous month's daily average: October's approved run paid 1,00,000 over 22 working days.
+	if l := lineOf(st.Lines, "LEAVE_ENCASHMENT"); l.Value != "45455.00" || l.Wage || !strings.Contains(l.Basis, "Previous month's earnings 100000.00") {
 		t.Fatalf("leave encashment: %+v", l)
 	}
 	if st.ShortfallDays != 10 || st.ShortfallValue != "33333.00" {

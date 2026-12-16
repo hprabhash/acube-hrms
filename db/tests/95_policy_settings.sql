@@ -69,7 +69,8 @@ $$;
 
 -- 1. The catalogue: one area per existing store, read-only to acube_app.
 SELECT pg_temp.assert_eq((SELECT string_agg(key, ',' ORDER BY sort_order) FROM app.policy_setting_areas),
-  'organization,notifications,attendance,leave,payroll,exits,onboarding,helpdesk,projects', 'nine areas over the existing stores');
+  -- 00072 (IMP-154) adds leave_policy, the tenth.
+  'organization,notifications,attendance,leave,payroll,exits,onboarding,helpdesk,projects,leave_policy', 'nine areas over the existing stores, and the leave policy');
 SELECT pg_temp.assert_eq((SELECT owner_permission || ' ' || period_kind || ' ' || statutory::text || ' ' || array_to_string(lock_tables, ',')
   FROM app.policy_setting_areas WHERE key = 'attendance'), 'attendance.manage payroll_month false attendance_settings,shifts', 'attendance: owner, period, the tables a lock covers');
 SELECT pg_temp.assert_eq((SELECT statutory FROM app.policy_setting_areas WHERE key = 'payroll'), true, 'payroll holds statutory values');

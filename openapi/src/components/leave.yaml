@@ -1,7 +1,8 @@
-# Leave (LVE; S10, IMP-066). Provisional: leave types and their yearly allowances are the
-# company's own settings, not built-in rules; the policy year is January to December and a
-# balance never goes below zero except for unpaid types (design leave.md). BR-LVE-001 and
-# BR-LVE-002 stay open: accrual, carry-forward, notice, certificates and statutory leave are
+# Leave (LVE; S10, IMP-066; the leave policy IMP-154). Leave types, their accrual and
+# carry-forward, and the leave policy are the company's own settings with the owner's answers of
+# 2026-12-16 (items 4, 5, 21, 30; F1 to F3) as provisional defaults; the policy year is January to
+# December and a balance never goes below zero except for unlimited unpaid types. Statutory values
+# are flagged for the CA or legal adviser; no compliance is claimed. Notice and certificates are
 # not modelled.
 Days:
   type: string
@@ -53,9 +54,21 @@ LeaveTypeRef:
       type: string
     paid:
       type: boolean
+LeaveKind:
+  type: string
+  enum: [regular, unpaid, maternity, paternity, bereavement, miscarriage, tubectomy, pregnancy_illness]
+  description: >-
+    `regular` has a yearly allowance; `unpaid` is leave without pay; the special kinds take their
+    quantity per event from the leave policy (IMP-154).
+LeaveAccrual:
+  type: string
+  enum: [monthly, yearly_upfront, none]
+  description: >-
+    `monthly`: accrualPerMonth on the first day of each month from the joining month; `yearly_upfront`:
+    annualDays in January; `none`: no yearly allowance (unlimited unpaid leave, or a special kind).
 LeaveType:
   type: object
-  required: [id, code, name, paid, annualDays, status, version]
+  required: [id, code, name, paid, annualDays, status, version, kind, accrual, accrualPerMonth, carryForwardCap, lapseAtYearEnd, encashOnExit]
   properties:
     id:
       type: string
@@ -78,6 +91,26 @@ LeaveType:
       $ref: "./common.yaml#/schemas/ActiveStatus"
     version:
       $ref: "./common.yaml#/schemas/Version"
+    kind:
+      $ref: "#/LeaveKind"
+    accrual:
+      $ref: "#/LeaveAccrual"
+    accrualPerMonth:
+      description: Days credited each month when the accrual is monthly; otherwise null.
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    carryForwardCap:
+      description: The most days carried into the next year; null takes the leave law's cap (45 Shops Act, 30 OSH Code by default).
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    lapseAtYearEnd:
+      type: boolean
+      description: The year's remaining balance lapses (no carry-forward).
+    encashOnExit:
+      type: boolean
+      description: The balance is paid on exit (earned leave).
 LeaveTypeList:
   type: object
   required: [data]
@@ -104,11 +137,27 @@ LeaveTypeCreate:
       oneOf:
         - $ref: "#/Days"
         - type: "null"
+    kind:
+      $ref: "#/LeaveKind"
+    accrual:
+      $ref: "#/LeaveAccrual"
+    accrualPerMonth:
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    carryForwardCap:
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    lapseAtYearEnd:
+      type: boolean
+    encashOnExit:
+      type: boolean
 LeaveTypePatch:
   type: object
   additionalProperties: false
   minProperties: 1
-  description: The code and whether the type is paid never change.
+  description: The code, the kind and whether the type is paid never change.
   properties:
     name:
       type: string
@@ -120,19 +169,38 @@ LeaveTypePatch:
         - type: "null"
     status:
       $ref: "./common.yaml#/schemas/ActiveStatus"
+    accrual:
+      $ref: "#/LeaveAccrual"
+    accrualPerMonth:
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    carryForwardCap:
+      oneOf:
+        - $ref: "#/Days"
+        - type: "null"
+    lapseAtYearEnd:
+      type: boolean
+    encashOnExit:
+      type: boolean
 LeaveBalance:
   type: object
-  required: [leaveType, year, allowance, adjusted, taken, pending, available]
+  required: [leaveType, year, allowance, carriedForward, adjusted, taken, pending, available]
   properties:
     leaveType:
       $ref: "#/LeaveTypeRef"
     year:
       type: integer
     allowance:
-      description: The type's yearly days; null when unlimited.
+      description: >-
+        The days the type gives in the year so far: its yearly days, or the months accrued up to today
+        (the whole year for a past year); null when unlimited or a special kind (IMP-154).
       oneOf:
         - $ref: "#/Days"
         - type: "null"
+    carriedForward:
+      description: Days carried in from the previous year's close, refused days included (IMP-154, F2).
+      $ref: "#/Days"
     adjusted:
       $ref: "#/SignedDays"
     taken:
@@ -140,7 +208,7 @@ LeaveBalance:
     pending:
       $ref: "#/Days"
     available:
-      description: Allowance plus adjustments, less taken and pending; null when unlimited.
+      description: Allowance and days carried forward plus adjustments, less taken and pending; null when unlimited.
       oneOf:
         - $ref: "#/SignedDays"
         - type: "null"
@@ -256,6 +324,21 @@ LeaveRequestCreate:
     reason:
       type: string
       maxLength: 1000
+    maternityCase:
+      $ref: "#/MaternityCase"
+    survivingChildren:
+      type: integer
+      minimum: 0
+      maximum: 20
+      description: For a maternity birth, the employee's surviving children (two or more gives the shorter maternity weeks).
+    expectedDeliveryDate:
+      type: string
+      format: date
+      description: For a maternity birth, the expected delivery date (the eligibility days are counted in the 12 months before it).
+MaternityCase:
+  type: string
+  enum: [birth, adoption, commissioning]
+  description: F3 (IMP-154). Required for a maternity leave type.
 LeaveAdjustment:
   type: object
   required: [id, leaveType, year, days, reason, createdBy, createdAt]
@@ -298,6 +381,238 @@ LeaveAdjustmentCreate:
       maximum: 2100
     days:
       $ref: "#/SignedDays"
+    reason:
+      type: string
+      minLength: 1
+      maxLength: 500
+LeaveLaw:
+  type: string
+  enum: [karnataka_shops_act, osh_code]
+  description: >-
+    F1 (owner decision 2026-12-16): the rule set for carry-forward and the year's close. Karnataka
+    Shops Act (default): days above the cap lapse; OSH Code: they are encashed. Flagged for the CA
+    or legal adviser.
+LeavePolicyValues:
+  type: object
+  additionalProperties: false
+  required:
+    [leaveLaw, carryForwardCapShopsAct, carryForwardCapOsh, encashmentRate, sickLeaveCode, sickPaidOnDischarge, maternityWeeks,
+     maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks, tubectomyWeeks,
+     pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, wfhMonthlyCap]
+  properties: &leavePolicyProps
+    leaveLaw:
+      $ref: "#/LeaveLaw"
+    carryForwardCapShopsAct:
+      $ref: "#/Days"
+    carryForwardCapOsh:
+      $ref: "#/Days"
+    encashmentRate:
+      type: string
+      enum: [higher_of_both, gross_26]
+      description: F2. Earned leave encashed on exit at the higher of fixed gross / 26 and the previous month's daily average earnings, or at gross / 26 only.
+    sickLeaveCode:
+      type: string
+      pattern: "^[A-Z][A-Z0-9_]{0,9}$"
+      description: The leave type whose balance is paid when someone is discharged while on it (F2).
+    sickPaidOnDischarge:
+      type: boolean
+    maternityWeeks:
+      type: integer
+      minimum: 0
+      maximum: 52
+    maternityWeeksTwoOrMoreChildren:
+      type: integer
+      minimum: 0
+      maximum: 52
+    maternityWeeksAdoption:
+      type: integer
+      minimum: 0
+      maximum: 52
+      description: For adopting and commissioning mothers.
+    maternityEligibilityDays:
+      type: integer
+      minimum: 0
+      maximum: 365
+      description: Days worked in the 12 months before the expected delivery that maternity leave needs.
+    miscarriageWeeks:
+      type: integer
+      minimum: 0
+      maximum: 52
+    tubectomyWeeks:
+      type: integer
+      minimum: 0
+      maximum: 52
+    pregnancyIllnessMonths:
+      type: integer
+      minimum: 0
+      maximum: 12
+    paternityDays:
+      type: integer
+      minimum: 0
+      maximum: 60
+      description: Working days.
+    bereavementDays:
+      type: integer
+      minimum: 0
+      maximum: 60
+      description: Working days.
+    medicalBonus:
+      type: string
+      pattern: '^\d{1,7}(\.\d{1,2})?$'
+      description: The maternity medical bonus in rupees, paid as a payroll earning (payroll unit IMP-162).
+    wfhMonthlyCap:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 31
+      description: Work-from-home days a month an employee may request; null for no cap (item 21).
+LeavePolicyWarning:
+  type: object
+  required: [field, minimum, source]
+  properties:
+    field:
+      type: string
+    minimum:
+      type: string
+    source:
+      type: string
+LeavePolicy:
+  type: object
+  description: The policy's values (as LeavePolicyValues) with their source, the values below the leave law's minimum and the version.
+  required:
+    [leaveLaw, carryForwardCapShopsAct, carryForwardCapOsh, encashmentRate, sickLeaveCode, sickPaidOnDischarge, maternityWeeks,
+     maternityWeeksTwoOrMoreChildren, maternityWeeksAdoption, maternityEligibilityDays, miscarriageWeeks, tubectomyWeeks,
+     pregnancyIllnessMonths, paternityDays, bereavementDays, medicalBonus, wfhMonthlyCap, source, belowMinimum, version]
+  properties:
+    <<: *leavePolicyProps
+    source:
+      type: string
+      description: Where the values come from (the owner's decision, or a company setting).
+    belowMinimum:
+      type: array
+      description: Values below the chosen leave law's minimum, shown, never refused or raised (IMP-154).
+      items:
+        $ref: "#/LeavePolicyWarning"
+    version:
+      $ref: "./common.yaml#/schemas/Version"
+LeaveYearClosingLine:
+  type: object
+  required: [employee, leaveType, balance, carried, refusedCarried, lapsed, encashed]
+  properties:
+    employee:
+      $ref: "./common.yaml#/schemas/PersonRef"
+    leaveType:
+      $ref: "#/LeaveTypeRef"
+    balance:
+      $ref: "#/SignedDays"
+    carried:
+      $ref: "#/Days"
+    refusedCarried:
+      $ref: "#/Days"
+    lapsed:
+      $ref: "#/Days"
+    encashed:
+      $ref: "#/Days"
+LeaveYearClosing:
+  type: object
+  required: [year, leaveLaw, closed, closedAt, closedBy, lines]
+  properties:
+    year:
+      type: integer
+    leaveLaw:
+      $ref: "#/LeaveLaw"
+    closed:
+      type: boolean
+      description: False for a preview.
+    closedAt:
+      type: [string, "null"]
+      format: date-time
+    closedBy:
+      type: [string, "null"]
+    lines:
+      type: array
+      items:
+        $ref: "#/LeaveYearClosingLine"
+LeaveYearClosingCreate:
+  type: object
+  additionalProperties: false
+  required: [year, confirm]
+  properties:
+    year:
+      type: integer
+      minimum: 2000
+      maximum: 2100
+    confirm:
+      type: boolean
+      description: False previews the close; true records it.
+LeaveYearClosingList:
+  type: object
+  required: [data]
+  properties:
+    data:
+      type: array
+      items:
+        type: object
+        required: [year, leaveLaw, closedAt, closedBy]
+        properties:
+          year:
+            type: integer
+          leaveLaw:
+            $ref: "#/LeaveLaw"
+          closedAt:
+            type: string
+            format: date-time
+          closedBy:
+            type: string
+WorkFromHomeRequest:
+  type: object
+  required: [id, startDate, endDate, days, reason, status, approvalRequestId, decisionComment, createdAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
+    days:
+      type: integer
+      description: Working days in the range (weekly offs and holidays are not counted).
+    reason:
+      type: string
+    status:
+      $ref: "#/LeaveRequestStatus"
+    approvalRequestId:
+      type: [string, "null"]
+      format: uuid
+    decisionComment:
+      type: [string, "null"]
+    createdAt:
+      type: string
+      format: date-time
+WorkFromHomeList:
+  type: object
+  required: [data, monthlyCap]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/WorkFromHomeRequest"
+    monthlyCap:
+      type: [integer, "null"]
+      description: The company's monthly cap, or null for none.
+WorkFromHomeCreate:
+  type: object
+  additionalProperties: false
+  required: [startDate, endDate, reason]
+  properties:
+    startDate:
+      type: string
+      format: date
+    endDate:
+      type: string
+      format: date
     reason:
       type: string
       minLength: 1

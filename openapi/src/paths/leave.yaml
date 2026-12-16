@@ -89,6 +89,40 @@ _typeA: &typeA
   annualDays: "12"
   status: active
   version: '"1777593600000000"'
+  kind: regular
+  accrual: yearly_upfront
+  accrualPerMonth: null
+  carryForwardCap: null
+  lapseAtYearEnd: true
+  encashOnExit: false
+_policyValues: &policyValues
+  leaveLaw: karnataka_shops_act
+  carryForwardCapShopsAct: "45"
+  carryForwardCapOsh: "30"
+  encashmentRate: higher_of_both
+  sickLeaveCode: SL
+  sickPaidOnDischarge: true
+  maternityWeeks: 26
+  maternityWeeksTwoOrMoreChildren: 12
+  maternityWeeksAdoption: 12
+  maternityEligibilityDays: 80
+  miscarriageWeeks: 6
+  tubectomyWeeks: 2
+  pregnancyIllnessMonths: 1
+  paternityDays: 5
+  bereavementDays: 3
+  medicalBonus: "3500.00"
+  wfhMonthlyCap: null
+_wfhA: &wfhA
+  id: 00000000-0000-7000-8000-0000000000f6
+  startDate: "2026-12-18"
+  endDate: "2026-12-18"
+  days: 1
+  reason: Plumber visit
+  status: pending
+  approvalRequestId: 00000000-0000-7000-8000-0000000000f7
+  decisionComment: null
+  createdAt: "2026-12-16T05:00:00Z"
 _typeRef: &typeRef
   { id: 00000000-0000-7000-8000-0000000000f1, code: CL, name: Casual leave, paid: true }
 _requestA: &requestA
@@ -287,7 +321,7 @@ me-leave-balances:
             example:
               year: 2026
               data:
-                - { leaveType: *typeRef, year: 2026, allowance: "12", adjusted: "0", taken: "3", pending: "1.5", available: "7.5" }
+                - { leaveType: *typeRef, year: 2026, allowance: "12", carriedForward: "0", adjusted: "0", taken: "3", pending: "1.5", available: "7.5" }
       "422": *r422
 
 me-leave-day-count:
@@ -348,8 +382,15 @@ me-leave-requests:
     description: >-
       Counts the days without weekly offs and holidays, refuses a range that overlaps another
       pending or approved request (409 overlapping_leave) or exceeds the balance (409
-      insufficient_balance, except unlimited types), and sends the request to the reporting
-      manager for approval (IMP-066). With no approver available it is a 409 no_approver.
+      insufficient_balance, except unlimited types; the message names the unpaid type to apply
+      for instead), and sends the request to the reporting manager for approval (IMP-066). With
+      no approver available it is a 409 no_approver. A special kind (IMP-154) is limited per
+      event by the leave policy, the event's pending and approved requests together (a birth's by
+      its expected delivery date; otherwise those of the same type starting within the quantity's
+      span, 30 days for working-day kinds) (409 over_entitlement): maternity, miscarriage, tubectomy and
+      pregnancy illness count calendar days and may cross 31 December; maternity needs its case
+      (422), and a birth its expected delivery date and enough days worked in the 12 months before
+      it (409 maternity_not_eligible).
     security: *unsafe
     x-acube-authorization: *own
     x-acube-rate-limit: standard-write
@@ -509,7 +550,7 @@ employee-leave-balances:
             example:
               year: 2026
               data:
-                - { leaveType: *typeRef, year: 2026, allowance: "12", adjusted: "1", taken: "3", pending: "0", available: "10" }
+                - { leaveType: *typeRef, year: 2026, allowance: "12", carriedForward: "0", adjusted: "1", taken: "3", pending: "0", available: "10" }
       "404": *r404
       "422": *r422
 
@@ -593,3 +634,262 @@ employee-leave-adjustments:
       "404": *r404
       "409": *r409
       "422": *r422
+
+leave-policy:
+  get:
+    operationId: getLeavePolicy
+    tags: [Leave]
+    summary: Leave policy
+    description: >-
+      The company's leave policy (IMP-154): the leave law, carry-forward caps, encashment rate,
+      special leave quantities and the work-from-home cap, with their source and any value below
+      the chosen leave law's minimum. Provisional defaults; statutory values are flagged for the CA
+      or legal adviser.
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [branch, all]
+      resourceCheck: Company-wide settings of the caller's organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The policy.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeavePolicy"
+            example: { <<: *policyValues, source: "Owner decision 2026-12-16", belowMinimum: [], version: '"1777593600000000"' }
+  put:
+    operationId: updateLeavePolicy
+    tags: [Leave]
+    summary: Change the leave policy
+    description: >-
+      Replaces the policy. A change takes effect from today, or from the day after the last closed
+      leave year or approved payroll month (IMP-152). 409 setting_locked while an org admin has
+      locked it.
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: leave.policy_updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeavePolicyValues"
+          example: *policyValues
+    responses:
+      <<: *guarded
+      "409": *r409
+      "200":
+        description: The policy after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeavePolicy"
+            example: { <<: *policyValues, source: "Company setting", belowMinimum: [], version: '"1777593600000001"' }
+      "412": *r412
+      "422": *r422
+      "428": *r428
+
+leave-year-closings:
+  get:
+    operationId: listLeaveYearClosings
+    tags: [Leave]
+    summary: Closed leave years
+    description: Newest first.
+    x-acube-authorization:
+      permission: leave.view
+      scopes: [branch, all]
+      resourceCheck: Company-wide records of the caller's organization.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: Closed years.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveYearClosingList"
+            example: { data: [{ year: 2025, leaveLaw: karnataka_shops_act, closedAt: "2026-01-02T05:00:00Z", closedBy: Asha A }] }
+  post:
+    operationId: closeLeaveYear
+    tags: [Leave]
+    summary: Preview or close a leave year
+    description: >-
+      F2 (IMP-154). For each employee and carry-forward leave type, the year's balance carries
+      forward up to the cap (the type's, or the leave law's), the days applied for and refused that
+      year carry beyond it, and the rest lapses under the Karnataka Shops Act or is encashed under
+      the OSH Code; a lapsing type's balance lapses. `confirm: false` previews; `confirm: true`
+      records it once (409 already_closed), only for a year that has ended (409 year_not_ended),
+      after every earlier closed year, with no pending leave in the year (409 pending_leave) and no
+      balance below zero (409 negative_balance; HR adjusts it first).
+    security: *unsafe
+    x-acube-authorization: *manageAll
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: leave.year_closed
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/LeaveYearClosingCreate"
+          example: { year: 2025, confirm: false }
+    responses:
+      <<: *guarded
+      "200":
+        description: The close, previewed or recorded.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/LeaveYearClosing"
+            example:
+              year: 2025
+              leaveLaw: karnataka_shops_act
+              closed: false
+              closedAt: null
+              closedBy: null
+              lines:
+                - employee: { id: 00000000-0000-7000-8000-0000000000a5, employeeCode: ATS-000001, displayName: Asha A }
+                  leaveType: { id: 00000000-0000-7000-8000-0000000000f5, code: EL, name: Earned leave, paid: true }
+                  balance: "50"
+                  carried: "45"
+                  refusedCarried: "2"
+                  lapsed: "3"
+                  encashed: "0"
+      "409": *r409
+      "422": *r422
+
+me-work-from-home:
+  get:
+    operationId: listMyWorkFromHome
+    tags: [Leave]
+    summary: My work-from-home requests
+    description: Newest first, the last 100 (item 21).
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: Requests and the company's monthly cap.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/WorkFromHomeList"
+            example: { data: [*wfhA], monthlyCap: null }
+  post:
+    operationId: requestWorkFromHome
+    tags: [Leave]
+    summary: Request work from home
+    description: >-
+      Item 21 (IMP-154). Counts the working days in the range (weekly offs and holidays are not
+      counted; 422 no_working_days), refuses a range within one calendar month that overlaps
+      another pending or approved request or leave (409 overlapping_request) or goes over the
+      company's monthly cap (409 wfh_cap_reached), and sends it to the leave approver (approval
+      request type `wfh.request`). An approved day counts as present.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: wfh.requested
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/leave.yaml#/WorkFromHomeCreate"
+          example: { startDate: "2026-12-18", endDate: "2026-12-18", reason: Plumber visit }
+    responses:
+      <<: *self
+      "201":
+        description: Requested.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/WorkFromHomeRequest"
+            example: *wfhA
+      "409": *r409
+      "422": *r422
+
+me-work-from-home-cancel:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  post:
+    operationId: cancelMyWorkFromHome
+    tags: [Leave]
+    summary: Cancel my work-from-home request
+    description: A pending request, or an approved one that has not started; anything else is a 409 not_cancellable.
+    security: *unsafe
+    x-acube-authorization: *own
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: personal
+    x-acube-audit: wfh.cancelled
+    responses:
+      <<: *self
+      "200":
+        description: The request after cancelling.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/WorkFromHomeRequest"
+            example: { <<: *wfhA, status: cancelled }
+      "404": *r404
+      "409": *r409
+
+leave-work-from-home:
+  parameters:
+    - name: requestId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getWorkFromHome
+    tags: [Leave]
+    summary: A work-from-home request
+    description: >-
+      Item 21 (IMP-155). Visible to the employee, the approvers of its request, and leave.view
+      holders in scope, so an approver never decides it unseen.
+    x-acube-authorization:
+      permission: self
+      scopes: [own, team, branch, all]
+      resourceCheck: The caller's own request, one they approve, or one within their leave.view grant; otherwise 404.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: personal
+    x-acube-audit: none
+    responses:
+      <<: *self
+      "200":
+        description: The request.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/leave.yaml#/WorkFromHomeRequest"
+            example: *wfhA
+      "404": *r404
