@@ -2306,3 +2306,26 @@ Evidence: `.project/implementation/evidence/loan-settings/` (screenshots from th
 | Mock e2e + axe | `payroll-setup-pages`, `pay-cycle`, `payroll-pages`, `shell` (`--workers=2`, six projects) | 114 passed and 12 skipped (viewport-specific shell checks), before and after the Codex fixes |
 | Real API | `real-api/payroll.spec.ts`, `salary-template.spec.ts`, `settlements.spec.ts` in one run (`--workers=1`) | 6 passed (desktop-light, mobile-dark). Run as three separate invocations, settlements failed ("Payroll settings are not saved yet"): it depends on payroll.spec in the same run (KL-113), as recorded before. After the Codex fixes, the one run again: 6 passed. |
 | Codex | `codex exec -s read-only` | 1 High, 2 Medium and 1 Low: the High (line sum in the database), one Medium (the solver when no gross fits with ESI) and the Low (the switch's hint) fixed; one Medium not a defect (recorded salaries keep their stored lines), now tested; see IMP-189/190 as built |
+
+## IMP-166 and IMP-167: Reimbursement settings and bill uploads (2026-12-17)
+
+**Test-first:**
+- **Database:** `102_claim_settings.sql` was written before 00079. Run with `ACUBE_MIGRATE_TO=78`, it failed (relation `claim_settings` does not exist); every other file passed. The Codex fix (a claim's approval request must name the claimant's approver) ran red first: the misrouted claim was accepted (`submitted false 3`), then refused after the guard change.
+- **Go unit:** `claimplan/settings_test.go` ran red first (the suggested set had 10 types, not 6; then a compile failure for `CheckClaim`).
+- **Go integration:** `TestClaimSettings` and the adapted `TestReimbursements`, `TestClaimsPaidWithSalary` and `TestSeedDemoPayroll` were first run with the handlers (**not red first**). The IMP-111/112 tests set the company's claim settings out of the way through `PUT /claim-settings`; no assertion was weakened.
+- **Web:** `claim-settings.test.tsx` and the four new `reimbursements.test.tsx` cases were first run with the screens (**not red first**).
+- **Fixtures changed:** `74_reimbursements.sql` sets the claim settings out of the IMP-111 rules' way and makes its hand-filed requests' manager Asha's approver (the HR fallback), removing the grant for its "no approver" check.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | After the Codex fix: all 103 files passed, with Down migrations, the two-connection checks and concurrency; fingerprint `454 9347b2c5152bbb8158692abf4820bb44` (was 449). Iteration runs of single files are not counted. |
+| Go template | `go-test-template.sh` | ready, version 79 (rebuilt after the Codex fix) |
+| Data dictionary | generate, `--check`; `test_data_dictionary` (unittest) | written; current (again after the Codex fix); 10 tests OK |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | The breaking-change check reported the new `claim_bill` file purpose on four operations; recorded in `openapi/approved-breaking-changes.txt` (as IMP-137's `tax_proof`); then every contract check passed (371 operations). |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. Every package passed (68 packages one at a time: 55 with tests, 13 without). After the Codex fix, `reimbursements`, `payroll`, `serve`, `reports` and `approvals` (every package that submits claims) passed again. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 138 files, 1375 tests passed; tsc and lint clean; build passed. After the contrast fix: the two claim files (30 tests), lint and build again. |
+| Mock e2e + axe | `claim-settings`, `payroll-pages`, `shell` (`--workers=2`, six projects) | 93 passed, 12 skipped (viewport-specific shell checks), 3 failed: axe colour contrast on the settings page's link in the three dark projects (`text-ac-primary`). Fixed with the link token `text-ac-link`; `claim-settings` again: 12 passed. |
+| Real API | `real-api/payroll.spec.ts` with `policy-settings.spec.ts`; `documents.spec.ts` with `tax-proofs.spec.ts` | 4 passed (the claim now uploads a bill above Rs 500 under the owner's Travel type); 4 passed (the shared upload flow) |
+| Codex | `codex exec -s read-only` | 2 Medium: one fixed (the manager step could be redirected through a self-filed approval request), one not a defect (the suggested types' exempt treatment is IMP-111's recorded provisional default, KL-106); see IMP-166/167 as built |
+
+Evidence: `.project/implementation/evidence/claim-settings/` (screenshots from the mock e2e, not committed by this unit).

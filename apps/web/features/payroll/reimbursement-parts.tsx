@@ -4,16 +4,20 @@
 // L2181-2186), the record sheet (L1430-1585) with its timeline, the claims table in the kit's
 // table pattern (L1064-1361: search, status segment, "Showing n of N") and the reason dialog.
 // Every figure, name and date comes from the API. A rejection always carries a reason (IMP-111),
-// so "Reject" asks for one, which the design does not.
+// so "Reject" asks for one, which the design does not. IMP-167: the record sheet lists the bills uploaded
+// with a claim (IMP-166), each downloadable through a short-lived link.
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronUp, CircleAlert, Receipt, Search, TriangleAlert } from "lucide-react";
-import type { Schemas } from "@acube/api-client";
+import { ChevronDown, ChevronUp, CircleAlert, Download, Receipt, Search, TriangleAlert } from "lucide-react";
+import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, FormDialog, inputClass, TextField } from "@/components/app/kit";
 import { RadioGroup } from "@/components/app/radio-group";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Fail, type Result } from "@/lib/api-result";
 import { cn } from "@/lib/utils";
+import { downloadLink } from "@/features/files/documents-client";
+import { FileChip, isWebUrl } from "@/features/files/file-parts";
+import { formatSize } from "@/features/files/upload";
 import type { Claim } from "./payroll-client";
 import { money, monthName, shortMonth } from "./payroll-logic";
 
@@ -387,12 +391,15 @@ function Kv({ k, v }: { k: string; v: ReactNode }) {
 }
 
 export function ClaimSheet({
+  api,
   row,
   position,
   onMove,
   onClose,
   actions,
 }: {
+  /** Downloads the claim's bills; without it they are listed only. */
+  api?: ApiClient;
   row: ClaimRow;
   position: { index: number; total: number };
   onMove: (by: -1 | 1) => void;
@@ -407,6 +414,19 @@ export function ClaimSheet({
     if (e.key === "ArrowDown" && position.index < position.total - 1) (e.preventDefault(), onMove(1));
   }
   const paidIn = c.paidPeriod ? `${shortMonth(c.paidPeriod)} payroll` : "—";
+  const [fetching, setFetching] = useState<string | null>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
+  async function download(fileId: string) {
+    if (!api) return;
+    setFileProblem(null);
+    setFetching(fileId);
+    const r = await downloadLink(api, fileId);
+    setFetching(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok" && isWebUrl(r.data.url)) return void window.open(r.data.url, "_blank", "noopener");
+    setFileProblem(r.kind === "ok" || r.kind === "not_found" ? "This bill can't be downloaded. Refresh the page." : failMessage(r));
+  }
+  const bills = c.bills ?? [];
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent onKeyDown={keys} className={cn(drawerClass, "sm:max-w-[480px]")}>
@@ -445,7 +465,7 @@ export function ClaimSheet({
               <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-ac-warning" />
               <span className="grid gap-0.5">
                 <b className="font-semibold text-ac-fg">Bill missing</b>
-                <span className="text-ac-fg-2">No bill or receipt was declared for this claim. Payroll decides whether it can be paid.</span>
+                <span className="text-ac-fg-2">No bill or receipt was declared or uploaded for this claim. Payroll decides whether it can be paid.</span>
               </span>
             </div>
           )}
@@ -458,11 +478,32 @@ export function ClaimSheet({
               <Kv k="Expense date" v={day(c.expenseDate)} />
               <Kv k="Purpose" v={c.purpose} />
               <Kv k="Client project" v={c.project?.name ?? "Not billable"} />
-              <Kv k="Bill" v={c.billKept ? "Kept by the employee" : "Not declared"} />
+              <Kv k="Bill" v={bills.length ? plural(bills.length, "bill") + " uploaded" : c.billKept ? "Kept by the employee" : "Not declared"} />
               <Kv k="Approver" v={c.approver ?? "Not needed"} />
               <Kv k="Paid in" v={paidIn} />
             </dl>
           </section>
+          {bills.length > 0 && (
+            <section aria-labelledby="claim-bills-h" className="grid gap-2">
+              <h3 id="claim-bills-h" className="text-[13px] font-semibold text-ac-fg">
+                Bills
+              </h3>
+              {bills.map((f) => (
+                <FileChip key={f.id} name={f.originalName} detail={formatSize(f.sizeBytes)}>
+                  {api && (
+                    <button type="button" aria-label={`Download ${f.originalName}`} className={cn(buttonClass, "h-7 px-2")} disabled={fetching !== null} onClick={() => void download(f.id)}>
+                      <Download aria-hidden="true" className="size-3.5" />
+                    </button>
+                  )}
+                </FileChip>
+              ))}
+              {fileProblem && (
+                <p role="alert" className="text-[12px] text-ac-error">
+                  {fileProblem}
+                </p>
+              )}
+            </section>
+          )}
           <section aria-labelledby="claim-steps-h" className="grid gap-1.5">
             <h3 id="claim-steps-h" className="text-[13px] font-semibold text-ac-fg">
               Timeline

@@ -6,8 +6,9 @@
 // the design's KPI offsets, "Next credit" and "15 Mar" dates, and the manager KPIs other than
 // "Waiting for you". Project additions: the Withdrawn status (withdrawal keeps the claim), the "no
 // claims yet" empty state, a reason for every rejection, and the team tabs only for someone who
-// approves claims. Bills are declared, not uploaded (KL-106), so there is no "Upload bill".
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
+// approves claims. IMP-167 (owner decision 2026-12-16 item 13): a claim above the company's bill
+// threshold carries uploaded bills (scanned, the claimant's own); at or below it the bill is declared.
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Check, Plus } from "lucide-react";
 import type { ApiClient, Schemas } from "@acube/api-client";
 import { buttonClass, cardClass, EmptyState, ErrorState, inputClass, LoadingRows, PageHeader, primaryClass } from "@/components/app/kit";
@@ -16,11 +17,14 @@ import { Switch } from "@/components/ui/switch";
 import { RadioGroup } from "@/components/app/radio-group";
 import { goToSignIn } from "@/components/app/use-load";
 import { failMessage, type Result } from "@/lib/api-result";
+import { FileChip, FileDropZone } from "@/features/files/file-parts";
+import { UPLOAD_HINT, uploadFile, type UploadStage } from "@/features/files/upload";
 import { cn } from "@/lib/utils";
 import { listMyAssignments } from "@/features/projects/projects-client";
 import { Kpi, Kpis } from "./payroll-reports";
 import { decideClaim, myReimbursements, submitClaim, teamReimbursements, withdrawClaim, type Claim, type ClaimType } from "./payroll-client";
 import { money, paise, rupees } from "./payroll-logic";
+import { needsUpload } from "./claim-settings-client";
 import {
   ClaimSheet,
   ClaimsTable,
@@ -62,7 +66,7 @@ function useRead<T>(read: () => Promise<Result<T>>, version: number): Load<T> {
   return state;
 }
 
-export function MyReimbursements({ api }: { api: ApiClient }) {
+export function MyReimbursements({ api, putFetch }: { api: ApiClient; putFetch?: typeof fetch }) {
   const [mineVersion, setMineVersion] = useState(0);
   const [teamVersion, setTeamVersion] = useState(0);
   // The API sends null for an empty list in these two (Go nil slices), so read null as empty.
@@ -167,6 +171,7 @@ export function MyReimbursements({ api }: { api: ApiClient }) {
         <ClaimForm
           api={api}
           mine={d}
+          putFetch={putFetch}
           projects={projects.kind === "ok" ? projects.data : []}
           typeId={form.typeId}
           onClose={() => setForm(null)}
@@ -252,6 +257,7 @@ function MinePane({
       />
       {sheet.row && sheet.opened && (
         <ClaimSheet
+          api={api}
           row={sheet.row}
           position={{ index: sheet.opened.index, total: sheet.opened.list.length }}
           onMove={sheet.move}
@@ -383,6 +389,7 @@ function TeamPane({
       />
       {sheet.row && sheet.opened && (
         <ClaimSheet
+          api={api}
           row={sheet.row}
           position={{ index: sheet.opened.index, total: sheet.opened.list.length }}
           onMove={sheet.move}
@@ -421,9 +428,10 @@ const localToday = () => {
 };
 
 /** The client's checks, mirroring the API's (IMP-111): required fields, a bill where the type
- * needs one, and what is left of a tax-free benefit's year. */
+ * needs one, and what is left of a tax-free benefit's year; IMP-167: an uploaded bill above the
+ * company's threshold (bills: the uploads ready to send). */
 export function claimErrors(
-  v: { type: ClaimType | null; left: string | null; date: string; amount: string; purpose: string; bill: boolean },
+  v: { type: ClaimType | null; left: string | null; date: string; amount: string; purpose: string; bill: boolean; bills?: number; threshold?: string },
   taxYear: { start: string; end: string },
 ): Partial<Record<Field, string>> {
   const e: Partial<Record<Field, string>> = {};
@@ -438,13 +446,21 @@ export function claimErrors(
   const purpose = v.purpose.trim();
   if (!purpose) e.purpose = "What was it for? is required.";
   else if (purpose.length < 3) e.purpose = "Say what it was for, in 3 to 300 characters.";
-  if (v.type?.billRequired && !v.bill) e.bill = `${v.type.name} needs a bill.`;
+  const bills = v.bills ?? 0;
+  if (v.threshold !== undefined && !e.amount && bills === 0 && needsUpload(amount, v.threshold))
+    e.bill = `Upload the bill: a claim above ${money(v.threshold)} needs one.`;
+  else if (v.type?.billRequired && !v.bill && bills === 0) e.bill = `${v.type.name} needs a bill.`;
   return e;
 }
+
+const MAX_BILLS = 5;
+type Chosen = { key: number; file: File; stage: UploadStage | "ready" | "failed"; id?: string; message?: string; pendingId?: string };
+const STAGE_WORDS: Record<UploadStage, string> = { uploading: "Uploading…", checking: "Checking the file…" };
 
 function ClaimForm({
   api,
   mine,
+  putFetch,
   projects,
   typeId: preset,
   onClose,
@@ -452,6 +468,7 @@ function ClaimForm({
 }: {
   api: ApiClient;
   mine: Mine;
+  putFetch?: typeof fetch;
   projects: Project[];
   typeId: string | null;
   onClose: () => void;
@@ -467,12 +484,40 @@ function ClaimForm({
   const [server, setServer] = useState<Partial<Record<Field, string>>>({});
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const ids = { date: useId(), amount: useId(), purpose: useId(), bill: useId(), err: useId() };
+  const [files, setFiles] = useState<Chosen[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
+  const seq = useRef(0);
+  const ids = { date: useId(), amount: useId(), purpose: useId(), bill: useId(), err: useId(), hint: useId() };
   const item = mine.types.find((t) => t.type.id === typeId) ?? null;
   const type = item?.type ?? null;
-  const errors = claimErrors({ type, left: item?.left ?? null, date, amount, purpose, bill }, mine.taxYear);
+  const rules = mine.rules;
+  const ready = files.filter((f) => f.stage === "ready" && f.id);
+  const working = files.some((f) => f.stage === "uploading" || f.stage === "checking");
+  const upload = needsUpload(amount, rules.billThreshold);
+  const errors = claimErrors({ type, left: item?.left ?? null, date, amount, purpose, bill, bills: ready.length, threshold: rules.billThreshold }, mine.taxYear);
   const shown: Partial<Record<Field, string>> = { ...(tried ? errors : {}), ...server };
-  const who = !type ? "Choose a claim type to see who decides." : type.managerStep && mine.approver ? `Goes to ${mine.approver}, then payroll` : "Goes to payroll";
+  const who = !type
+    ? "Choose a claim type to see who decides."
+    : (rules.managerFirst || type.managerStep) && mine.approver
+      ? `Goes to ${mine.approver}, then payroll`
+      : "Goes to payroll";
+
+  const patch = (key: number, x: Partial<Chosen>) => setFiles((fs) => fs.map((f) => (f.key === key ? { ...f, ...x } : f)));
+  async function run(key: number, file: File, resume?: string) {
+    const up = await uploadFile(api, file, { purpose: "claim_bill", fetch: putFetch, resume, onStage: (stage) => patch(key, { stage }) });
+    if (up.kind === "signed_out") return goToSignIn();
+    if (up.kind === "failed") patch(key, { stage: "failed", message: up.message, pendingId: up.pendingFileId });
+    else patch(key, { stage: "ready", id: up.file.id, message: undefined, pendingId: undefined });
+  }
+  function add(chosen: File[]) {
+    setNotice(null);
+    setServer((s) => ({ ...s, bill: undefined }));
+    const take = chosen.slice(0, Math.max(0, MAX_BILLS - files.length));
+    if (chosen.length > take.length) setNotice("Add up to five bills to a claim; remove one to add another.");
+    const added = take.map((file) => ({ key: ++seq.current, file, stage: "uploading" as const }));
+    setFiles((fs) => [...fs, ...added]);
+    for (const a of added) void run(a.key, a.file);
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -480,6 +525,7 @@ function ClaimForm({
     setTried(true);
     setServer({});
     setProblem(null);
+    if (working) return setProblem("Wait for the bills to finish uploading.");
     if (Object.keys(errors).length || !type) return;
     setBusy(true);
     const r = await submitClaim(api, {
@@ -488,7 +534,8 @@ function ClaimForm({
       value: normalise(amount),
       purpose: purpose.trim(),
       ...(projectId ? { projectId } : {}),
-      billKept: bill,
+      billKept: bill || ready.length > 0,
+      ...(ready.length ? { billFileIds: ready.map((f) => f.id!) } : {}),
     });
     setBusy(false);
     if (r.kind === "ok") return onDone(r.data);
@@ -496,7 +543,8 @@ function ClaimForm({
     if (r.kind === "invalid") {
       const f = r.fields;
       const out: Partial<Record<Field, string>> = {};
-      if (f.typeId) out.type = "Choose an active claim type.";
+      if (f.typeId === "benefit_off") out.type = "Tax-free benefit claims are off in your company. Choose another type.";
+      else if (f.typeId) out.type = "Choose an active claim type.";
       if (f.expenseDate) out.date = "The expense date cannot be in the future or before last tax year.";
       if (f.value === "over_limit")
         out.amount = item?.left ? `Only ${money(item.left)} of your ${type.name} limit is left this year.` : `This is more than is left of your ${type.name} limit this year.`;
@@ -504,6 +552,8 @@ function ClaimForm({
       else if (f.value) out.amount = "Enter an amount more than zero and at most ₹10,00,000.";
       if (f.purpose) out.purpose = "Say what it was for, in 3 to 300 characters.";
       if (f.billKept) out.bill = `${type.name} needs a bill.`;
+      if (f.billFileIds === "bill_required") out.bill = `Upload the bill: a claim above ${money(rules.billThreshold)} needs one.`;
+      else if (f.billFileIds) out.bill = "Attach bills you uploaded for this claim, once they have finished uploading.";
       if (f.projectId) out.project = "Choose a project you are assigned to.";
       if (Object.keys(out).length) return setServer(out);
     }
@@ -624,13 +674,45 @@ function ClaimForm({
               </div>
             )}
             <div className="grid gap-1.5 sm:col-span-2">
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-ac-border px-3 py-2.5">
-                <label htmlFor={ids.bill} className="grid gap-0.5">
-                  <span className="text-[13px] font-semibold text-ac-fg">I have the bill or receipt</span>
-                  <span className="text-[12px] text-ac-muted">{type ? `Proof needed: ${type.proof}` : "Keep it until payroll has verified the claim."}</span>
-                </label>
-                <Switch id={ids.bill} checked={bill} onCheckedChange={setBill} aria-label="I have the bill or receipt" aria-describedby={described("bill")} />
-              </div>
+              <FileDropZone
+                layout="row"
+                multiple
+                title={upload ? "Upload the bill (required)" : "Upload the bill"}
+                sub={`Required above ${money(rules.billThreshold)}${type ? ` · Proof needed: ${type.proof}` : ""}`}
+                hint={`${UPLOAD_HINT} · up to five files`}
+                hintId={ids.hint}
+                invalid={!!shown.bill}
+                errorId={shown.bill ? `${ids.err}-bill` : undefined}
+                disabled={busy || files.length >= MAX_BILLS}
+                onFiles={add}
+              />
+              {files.map((f) => (
+                <FileChip
+                  key={f.key}
+                  name={f.file.name}
+                  detail={f.stage === "ready" ? "Ready to submit" : f.stage === "failed" ? f.message : STAGE_WORDS[f.stage]}
+                  tone={f.stage === "ready" ? "success" : f.stage === "failed" ? "error" : "muted"}
+                  removeLabel={`Remove ${f.file.name}`}
+                  disabled={busy || f.stage === "uploading" || f.stage === "checking"}
+                  onRemove={() => (setNotice(null), setFiles((fs) => fs.filter((x) => x.key !== f.key)))}
+                >
+                  {f.stage === "failed" && f.pendingId && (
+                    <button type="button" className={cn(buttonClass, "h-7 px-2 text-[12px]")} onClick={() => (patch(f.key, { stage: "checking" }), void run(f.key, f.file, f.pendingId))}>
+                      Try again
+                    </button>
+                  )}
+                </FileChip>
+              ))}
+              {notice && <p className="text-[12px] text-ac-warning">{notice}</p>}
+              {!upload && ready.length === 0 && (
+                <div className="flex items-center justify-between gap-3 rounded-lg border border-ac-border px-3 py-2.5">
+                  <label htmlFor={ids.bill} className="grid gap-0.5">
+                    <span className="text-[13px] font-semibold text-ac-fg">I have the bill or receipt</span>
+                    <span className="text-[12px] text-ac-muted">Keep it until payroll has verified the claim.</span>
+                  </label>
+                  <Switch id={ids.bill} checked={bill} onCheckedChange={setBill} aria-label="I have the bill or receipt" aria-describedby={described("bill")} />
+                </div>
+              )}
               {err("bill")}
             </div>
           </div>

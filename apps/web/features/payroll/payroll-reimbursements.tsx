@@ -162,6 +162,7 @@ export function PayrollReimbursements({
       </TabPane>
       {sheet.row && sheet.opened && (
         <ClaimSheet
+          api={api}
           row={sheet.row}
           position={{ index: sheet.opened.index, total: sheet.opened.list.length }}
           onMove={sheet.move}

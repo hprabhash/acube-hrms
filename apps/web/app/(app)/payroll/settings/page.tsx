@@ -19,9 +19,14 @@ export default async function PayrollSettingsPage() {
           description="Pay schedule, statutory deductions, the default tax regime and salary components. Changes apply from the next computed run. Statutory values are provisional defaults until the owner approves them."
           actions={
             can("payroll.settings.manage", "payroll.salary.view", "payroll.salary.manage") ? (
-              <Link className={buttonClass} href="/payroll/settings/loans">
-                Loans and advances
-              </Link>
+              <>
+                <Link className={buttonClass} href="/payroll/settings/loans">
+                  Loans and advances
+                </Link>
+                <Link className={buttonClass} href="/payroll/settings/reimbursements">
+                  Reimbursements
+                </Link>
+              </>
             ) : undefined
           }
         />

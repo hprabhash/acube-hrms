@@ -274,8 +274,12 @@ const CLAIM = (over) => ({
   id: id(1811), number: "RC-2026-011", type: typeRef(CLAIM_TYPES[4]), expenseDate: "2026-11-24", value: "6840.00",
   purpose: "Train and cab from Chennai to Bengaluru and back for the fleet tracking workshop with the client's operations team",
   project: { id: id(953), name: "Fleet tracking app" }, billKept: true, status: "submitted", approver: "Priya Venkatesh", submittedAt: "2026-11-25T05:30:00Z",
-  managerDecidedAt: null, verifiedAt: null, rejectedAt: null, rejectReason: null, withdrawnAt: null, paidPeriod: null, ...over,
+  managerDecidedAt: null, verifiedAt: null, rejectedAt: null, rejectReason: null, withdrawnAt: null, paidPeriod: null,
+  bills: [],
+  ...over,
 });
+// IMP-166: a bill uploaded with a claim.
+const CLAIM_BILL = { id: id(1816), purpose: "claim_bill", originalName: "Train and cab receipts, Chennai to Bengaluru, November 2026.pdf", contentType: "application/pdf", sizeBytes: 284672, status: "ready", createdAt: "2026-11-25T05:28:00Z" };
 const PAY_PEOPLE = [
   { id: id(1761), code: "ATS-000041", name: "Venkataraghavan Srinivasaraghavan Iyengar" },
   { id: id(1762), code: "ATS-000052", name: "Ravi Shankar" },
@@ -2364,6 +2368,8 @@ Object.assign(LISTS, {
   "/api/v1/me/reimbursements": {
     taxYear: { start: "2026-04-01", end: "2027-03-31" },
     approver: "Priya Venkatesh",
+    // IMP-166: the company has turned tax-free benefits on; bills are uploaded above Rs 500.
+    rules: { billThreshold: "500.00", managerFirst: true, benefitTypesEnabled: true, version: 2, source: "Company setting" },
     types: [
       { type: CLAIM_TYPES[0], yearLimit: "19200.00", used: "12800.00", left: "6400.00" },
       { type: CLAIM_TYPES[1], yearLimit: "12000.00", used: "11000.00", left: "1000.00" },
@@ -2373,7 +2379,7 @@ Object.assign(LISTS, {
       { type: CLAIM_TYPES[5], yearLimit: null, used: "0.00", left: null },
     ],
     claims: [
-      CLAIM(),
+      CLAIM({ bills: [CLAIM_BILL] }),
       CLAIM({ id: id(1812), number: "RC-2026-010", type: typeRef(CLAIM_TYPES[1]), expenseDate: "2026-11-10", value: "1000.00", purpose: "Broadband, October bill", project: null, status: "approved", approver: null }),
       CLAIM({ id: id(1813), number: "RC-2026-008", type: typeRef(CLAIM_TYPES[0]), expenseDate: "2026-11-02", value: "1600.00", purpose: "Fuel, three bills", project: null, status: "verified", approver: null, verifiedAt: "2026-11-20T05:30:00Z", paidPeriod: "2026-11" }),
       CLAIM({
@@ -2528,6 +2534,17 @@ Object.assign(LISTS, {
   },
   // IMP-165: Payroll › Settings › Loans and advances (e2e/loan-settings.spec.ts), the owner's
   // defaults: advances only, personal loans off with their values kept.
+  // IMP-167: Payroll › Settings › Reimbursements (e2e/claim-settings.spec.ts), the owner's defaults:
+  // a bill upload above Rs 500, every claim to the manager first, tax-free benefits off.
+  "/api/v1/claim-settings": {
+    billThreshold: "500.00",
+    managerFirst: true,
+    benefitTypesEnabled: false,
+    source: "Owner decision 2026-12-16 (item 13); provisional default (BR-CLM-001)",
+    effectiveFrom: null,
+    changesApplyFrom: "2026-12-17",
+    version: '"1"',
+  },
   "/api/v1/loan-settings": {
     advancesEnabled: true,
     advanceNetPercent: 100,

@@ -4,7 +4,7 @@
 // decided through the approvals inbox.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { routedApi, type Call } from "@/lib/fake-api";
 import { axeViolations } from "@/test/axe";
 import { MyReimbursements } from "./reimbursements";
@@ -62,6 +62,7 @@ const claim = (over: Record<string, unknown> = {}) => ({
   rejectReason: null,
   withdrawnAt: null,
   paidPeriod: null,
+  bills: [],
   ...over,
 });
 const CLAIMS = [
@@ -82,9 +83,14 @@ const CLAIMS = [
   claim({ id: "c5", number: "RC-2026-005", value: "700.00", purpose: "Cab booked twice", status: "withdrawn", withdrawnAt: "2026-11-23T05:30:00Z" }),
   claim({ id: "c6", number: "RC-2026-006", value: "3100.00", purpose: "One night in Coimbatore", billKept: false, status: "approved", managerDecidedAt: "2026-11-25T05:30:00Z", project: { id: "p1", name: "Customer portal rebuild" } }),
 ];
+// The IMP-113 tests run with the company's claim settings (IMP-166) out of the way: no bill upload
+// in reach, the type decides the manager step, benefit types on. The upload tests set the owner's.
+const OUT_OF_THE_WAY = { billThreshold: "1000000.00", managerFirst: false, benefitTypesEnabled: true, version: 2, source: "Company setting" };
+const OWNER = { billThreshold: "500.00", managerFirst: true, benefitTypesEnabled: false, version: 1, source: "Owner decision 2026-12-16 (item 13)" };
 const mine = (over: Record<string, unknown> = {}) => ({
   taxYear: { start: "2026-04-01", end: "2027-03-31" },
   approver: "Priya Venkatesh",
+  rules: OUT_OF_THE_WAY,
   types: [
     { type: FUEL, yearLimit: "19200.00", used: "12800.00", left: "6400.00" },
     { type: BOOKS, yearLimit: "6000.00", used: "5600.00", left: "400.00" },
@@ -427,6 +433,94 @@ describe("MyReimbursements", () => {
 
     await user.click(within(tabs).getByRole("tab", { name: "My claims" }));
     expect(await screen.findByRole("table", { name: "Your claims" })).toBeTruthy();
+  });
+
+  // IMP-167 (owner decision 2026-12-16 item 13): a bill upload above the company's threshold, the
+  // manager first, tax-free benefit types off.
+  describe("under the owner's claim settings", () => {
+    const bill = (id: string, name: string) => ({ id, purpose: "claim_bill", originalName: name, contentType: "application/pdf", sizeBytes: 48_211, status: "ready", createdAt: "2026-12-10T05:30:00Z" });
+    const uploads: Over = (c) => {
+      if (c.url === "/files/uploads") {
+        const name = (c.body as { originalName: string; purpose: string }).originalName;
+        return [201, { file: { ...bill("f9", name), status: "pending" }, upload: { method: "PUT", url: "http://web.test/s", headers: {}, expiresAt: "2026-12-15T06:15:00Z" } }];
+      }
+      if (c.url === "/files/f9/complete") return [200, bill("f9", "Hotel invoice.pdf")];
+      return undefined;
+    };
+    const stored = (async () => new Response(null, { status: 200 })) as unknown as typeof fetch;
+    async function fill(user: ReturnType<typeof userEvent.setup>, amount: string) {
+      await user.click(await screen.findByRole("button", { name: "New claim" }));
+      const form = await screen.findByRole("dialog", { name: "New reimbursement claim" });
+      await user.click(within(form).getByRole("radio", { name: "Hotel stay" }));
+      await user.type(within(form).getByLabelText(/^Expense date/), "2026-12-02");
+      await user.type(within(form).getByLabelText(/^Amount/), amount);
+      await user.type(within(form).getByLabelText(/^What was it for\?/), "Hotel near the client office");
+      return form;
+    }
+
+    it("sends a claim of exactly ₹500 without an upload, and every claim goes to the manager first", async () => {
+      const user = userEvent.setup();
+      const f = setup(mine({ rules: OWNER }));
+      render(<MyReimbursements api={f.api} />);
+      const form = await fill(user, "500");
+      await user.click(within(form).getByRole("radio", { name: "Fuel & vehicle upkeep" }));
+      expect(within(form).getByText("Goes to Priya Venkatesh, then payroll")).toBeTruthy();
+      await user.click(within(form).getByRole("radio", { name: "Hotel stay" }));
+      expect(within(form).getByText(/Required above ₹500/)).toBeTruthy();
+      await user.click(within(form).getByRole("button", { name: "Submit claim" }));
+      await waitFor(() => expect(f.calls.some((c) => c.method === "POST" && c.url === "/me/reimbursements")).toBe(true));
+      expect(f.calls.find((c) => c.method === "POST" && c.url === "/me/reimbursements")!.body).toEqual({
+        typeId: "t-hotel", expenseDate: "2026-12-02", value: "500.00", purpose: "Hotel near the client office", billKept: true,
+      });
+    });
+
+    it("asks for an uploaded bill above ₹500, then sends it with the claim", async () => {
+      const user = userEvent.setup();
+      const f = setup(mine({ rules: OWNER }), uploads);
+      render(<MyReimbursements api={f.api} putFetch={stored} />);
+      const form = await fill(user, "500.01");
+      expect(within(form).queryByRole("switch", { name: "I have the bill or receipt" })).toBeNull();
+      await user.click(within(form).getByRole("button", { name: "Submit claim" }));
+      expect(await within(form).findByText("Upload the bill: a claim above ₹500 needs one.")).toBeTruthy();
+      expect(f.calls.some((c) => c.method === "POST" && c.url === "/me/reimbursements")).toBe(false);
+      await user.upload(within(form).getByLabelText(/Upload the bill \(required\)/), new File(["%PDF"], "Hotel invoice.pdf", { type: "application/pdf" }));
+      expect(await within(form).findByText("Ready to submit")).toBeTruthy();
+      expect(f.calls.find((c) => c.url === "/files/uploads")!.body).toMatchObject({ purpose: "claim_bill", originalName: "Hotel invoice.pdf" });
+      await user.click(within(form).getByRole("button", { name: "Submit claim" }));
+      await waitFor(() => expect(f.calls.some((c) => c.method === "POST" && c.url === "/me/reimbursements")).toBe(true));
+      expect(f.calls.find((c) => c.method === "POST" && c.url === "/me/reimbursements")!.body).toEqual({
+        typeId: "t-hotel", expenseDate: "2026-12-02", value: "500.01", purpose: "Hotel near the client office", billKept: true, billFileIds: ["f9"],
+      });
+    });
+
+    it("puts the API's bill and benefit refusals on their fields", async () => {
+      const user = userEvent.setup();
+      const f = setup(mine({ rules: OWNER }), (c) =>
+        c.method === "POST" && c.url === "/me/reimbursements"
+          ? [422, { type: "about:blank", title: "Invalid", status: 422, errors: [{ pointer: "/typeId", code: "benefit_off", detail: "x" }, { pointer: "/billFileIds", code: "bill_required", detail: "x" }] }]
+          : undefined,
+      );
+      render(<MyReimbursements api={f.api} />);
+      const form = await fill(user, "400");
+      await user.click(within(form).getByRole("button", { name: "Submit claim" }));
+      expect(await within(form).findByText("Tax-free benefit claims are off in your company. Choose another type.")).toBeTruthy();
+      expect(within(form).getByText("Upload the bill: a claim above ₹500 needs one.")).toBeTruthy();
+    });
+
+    it("lists a claim's bills on its record and downloads one", async () => {
+      const user = userEvent.setup();
+      const open = vi.spyOn(window, "open").mockImplementation(() => null);
+      const f = setup(mine({ claims: [claim({ bills: [bill("b1", "Hotel invoice.pdf")] })] }), (c) =>
+        c.url === "/files/b1/download-link" ? [200, { url: "http://web.test/api/storage/local?k=b1", expiresAt: "2026-12-15T06:05:00Z" }] : undefined,
+      );
+      render(<MyReimbursements api={f.api} />);
+      await user.click(await screen.findByRole("button", { name: "Open RC-2026-001" }));
+      const sheet = await screen.findByRole("dialog", { name: "Hotel stay" });
+      expect(within(sheet).getByText("1 bill uploaded")).toBeTruthy();
+      await user.click(within(sheet).getByRole("button", { name: "Download Hotel invoice.pdf" }));
+      await waitFor(() => expect(open).toHaveBeenCalledWith("http://web.test/api/storage/local?k=b1", "_blank", "noopener"));
+      open.mockRestore();
+    });
   });
 
   it("has no accessibility violations", async () => {

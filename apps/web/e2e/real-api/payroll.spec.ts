@@ -348,21 +348,29 @@ test("payroll is set up, run, approved by someone else, paid and read as a paysl
   // Reimbursements (IMP-111..113): payroll adds the suggested claim types; Kavin claims client
   // travel from a few days ago; his approver (the organisation administrator, the fallback with
   // no reporting manager) approves it in Team claims; payroll verifies it for the next salary.
+  // IMP-166/167 (owner decision 2026-12-16 item 13): the owner's types; above Rs 500 the bill is
+  // uploaded (scanned, Kavin's own) with the claim.
   await pay.goto("/payroll/reimbursements");
   await main.getByRole("tab", { name: "Policy" }).click({ timeout: 15_000 });
   await main.getByRole("button", { name: /^Add suggested types/ }).click({ timeout: 15_000 });
   await expect(main.getByRole("status")).toContainText("Suggested types added", { timeout: 15_000 });
-  await expect(main.getByRole("table", { name: "Business expenses" })).toContainText("Client travel");
+  await expect(main.getByRole("table", { name: "Business expenses" })).toContainText("Client entertainment");
   await kavin.goto("/reimbursements");
   await km.getByRole("button", { name: "New claim" }).click({ timeout: 15_000 });
   const claimForm = kavin.getByRole("dialog", { name: "New reimbursement claim" });
-  await claimForm.getByRole("radio", { name: "Client travel" }).click();
+  await claimForm.getByRole("radio", { name: "Travel", exact: true }).click();
   await expect(claimForm.getByText(/^Goes to .+, then payroll$/)).toBeVisible();
   const spent = new Date(Date.now() - 3 * 86_400_000);
   const spentOn = `${spent.getFullYear()}-${String(spent.getMonth() + 1).padStart(2, "0")}-${String(spent.getDate()).padStart(2, "0")}`;
   await claimForm.getByLabel(/^Expense date/).fill(spentOn);
   await claimForm.getByLabel(/^Amount/).fill("1250");
   await claimForm.getByLabel(/^What was it for\?/).fill("Cab to the client office for the sprint review");
+  await claimForm.getByRole("button", { name: "Submit claim" }).click();
+  await expect(claimForm.getByText("Upload the bill: a claim above ₹500 needs one.")).toBeVisible();
+  await claimForm
+    .getByLabel(/Upload the bill \(required\)/)
+    .setInputFiles({ name: `cab-receipts-${Date.now()}.pdf`, mimeType: "application/pdf", buffer: Buffer.from(`%PDF-1.4\n% Fictional sample data: cab receipts\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n`) });
+  await expect(claimForm.getByText("Ready to submit")).toBeVisible({ timeout: 15_000 });
   await claimForm.getByRole("button", { name: "Submit claim" }).click();
   await expect(km.getByRole("status")).toContainText("Claim submitted · ₹1,250", { timeout: 15_000 });
   await expect(km.getByRole("table", { name: "Your claims" })).toContainText("Submitted");
