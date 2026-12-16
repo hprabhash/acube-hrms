@@ -156,6 +156,14 @@ function documents(reviewer) {
 }
 
 const LISTS = {
+  // IMP-149: the caller's Google link (the subject is never sent).
+  "/api/v1/me/google-identity": {
+    linked: true,
+    emailAtLink: "divya.natarajan@ats.example",
+    linkedAt: "2026-12-10T05:30:00Z",
+    available: true,
+    hasPassword: true,
+  },
   "/api/v1/me/sessions": {
     data: [
       {
@@ -3153,6 +3161,11 @@ createServer((req, res) => {
   if (req.method === "GET" && req.url === "/healthz") return res.end("ok");
   const ppath = (req.url ?? "").split("?")[0];
   if (ppath.startsWith("/api/v1/platform/")) return platformAnswer(req, res, ppath);
+  // IMP-149: this server offers Google sign-in (a test provider in the real-API journeys).
+  if (req.method === "GET" && req.url === "/api/v1/auth/sign-in-methods") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ google: true }));
+  }
   // Any token is a live invitation here (16-03-c1 layout checks only).
   if (req.method === "POST" && req.url === "/api/v1/auth/invitations/inspect") {
     res.writeHead(200, { "content-type": "application/json" });
@@ -3162,7 +3175,7 @@ createServer((req, res) => {
         email: "meena.krishnan.subramaniam@ats.example",
         displayName: "Meena Krishnan",
         expiresAt: "2026-12-18T08:30:00Z",
-        methods: ["password"],
+        methods: ["password", "google"],
       }),
     );
   }

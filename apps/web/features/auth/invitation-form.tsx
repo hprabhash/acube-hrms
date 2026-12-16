@@ -1,13 +1,14 @@
 "use client";
 // Accept invitation (16-03-c1): the company, email and expiry from the checked link, then the
 // first password. Activating signs the person in. Any unusable link (invalid, expired, used,
-// company suspended) gets one message with no detail (security-and-access.md §8). Google
-// acceptance appears when Google sign-in exists (KL-67).
+// company suspended) gets one message with no detail (security-and-access.md §8). "Accept with
+// Google" appears when the invitation offers it (IMP-149, KL-67): the server set the invitation
+// cookie when the link was checked, and the Google email must be the invitation's.
 import { useRef, useState, type FormEvent } from "react";
 import { formatDateTime } from "@/features/security/format";
 import type { AcceptOutcome, Invitation } from "./invitation-client";
 import { UserPlus } from "lucide-react";
-import { FormTile, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
+import { FormTile, GoogleLink, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 import { FAILED, limitedProblem, RULE_TEXT } from "./password-reset-forms";
 
 /** The summary has no time zone; IST is the product default (IMP-058). */
@@ -122,6 +123,12 @@ export function AcceptInvitationForm({
       <SubmitButton busy={busy} busyLabel="Activating…">
         Activate account
       </SubmitButton>
+      {invitation.methods.includes("google") && (
+        <div className="grid gap-2">
+          <GoogleLink intent="accept_invitation">Accept with Google</GoogleLink>
+          <p className="text-[12px] text-ac-muted">Use the Google account for {invitation.email}. Its email must be verified.</p>
+        </div>
+      )}
     </form>
   );
 }

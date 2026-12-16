@@ -49,6 +49,13 @@ function actions(overrides: Partial<SecurityActions> = {}): Mocked {
     confirmTotp: vi.fn(async () => ({ kind: "enabled" as const, codes: ["code-aaaa-1111", "code-bbbb-2222"] })),
     regenerateCodes: vi.fn(async () => ({ kind: "codes" as const, codes: ["new-cccc-3333"] })),
     removeTotp: vi.fn(async () => ({ kind: "done" as const })),
+    // IMP-149: the Google card (google-section.test.tsx covers it); here Google is not available.
+    getGoogle: vi.fn(async () => ({
+      kind: "ok" as const,
+      identity: { linked: false, emailAtLink: null, linkedAt: null, available: false, hasPassword: true },
+    })),
+    startLink: vi.fn(async () => ({ kind: "error" as const })),
+    unlink: vi.fn(async () => ({ kind: "error" as const })),
     ...overrides,
   } as Mocked;
 }
@@ -61,6 +68,7 @@ function setup(a: Mocked = actions(), twoStepEnabled = false) {
       actions={a}
       timeZone="Asia/Kolkata"
       twoStepEnabled={twoStepEnabled}
+      onRedirect={() => {}}
       onDone={onDone}
       onSignedOut={onSignedOut}
     />,

@@ -226,3 +226,28 @@ export function useFocusAfter(busy: boolean) {
 
 export const linkClass =
   "rounded-sm text-[13px] font-medium text-ac-link underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ac-ring/50";
+
+/**
+ * "Continue with Google" and similar (IMP-149): a full-page link to the API's Google start, so
+ * the state cookie is set on the same navigation. "or" above it separates it from the form.
+ */
+export function GoogleLink({ intent, children }: { intent: "sign_in" | "accept_invitation"; children: ReactNode }) {
+  return (
+    <div className="grid gap-[14px]">
+      <div className="flex items-center gap-3 text-[12px] text-ac-muted" aria-hidden="true">
+        <span className="h-px flex-1 bg-ac-border" />
+        or
+        <span className="h-px flex-1 bg-ac-border" />
+      </div>
+      <a
+        href={`/api/v1/auth/oidc/google/authorize?intent=${intent}`}
+        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-ac-border bg-ac-card text-[14px] font-semibold text-ac-fg transition-colors hover:bg-ac-hover focus-visible:ring-2 focus-visible:ring-ac-primary focus-visible:ring-offset-2 focus-visible:outline-none motion-reduce:transition-none"
+      >
+        <span aria-hidden="true" className="grid size-5 place-items-center rounded-full border border-ac-border text-[11px] font-bold">
+          G
+        </span>
+        {children}
+      </a>
+    </div>
+  );
+}

@@ -163,3 +163,32 @@ describe("SignInForm", () => {
     expect(screen.getByLabelText("Email or employee ID")).toBeTruthy();
   });
 });
+
+describe("SignInForm with Google (IMP-149; AUTH-002)", () => {
+  it("offers Google only when the server does", async () => {
+    const { container, rerender } = render(<SignInForm actions={actions({ kind: "invalid" })} onSignedIn={() => {}} />);
+    expect(screen.queryByRole("link", { name: "Continue with Google" })).toBeNull();
+    rerender(<SignInForm actions={actions({ kind: "invalid" })} onSignedIn={() => {}} google />);
+    const link = screen.getByRole("link", { name: "Continue with Google" });
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/oidc/google/authorize?intent=sign_in");
+    expect(screen.queryByText(/Microsoft|Single sign-on/)).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("shows one generic message when Google sign-in did not work", () => {
+    render(<SignInForm actions={actions({ kind: "invalid" })} onSignedIn={() => {}} google problem="google" />);
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Couldn't sign you in with Google");
+    expect(alert.textContent).not.toMatch(/not linked|no account|domain/i);
+  });
+
+  it("continues with two-step after Google", async () => {
+    const user = userEvent.setup();
+    const a = actions({ kind: "invalid" });
+    render(<SignInForm actions={a} onSignedIn={() => {}} google twoStepFirst />);
+    expect(screen.getByRole("heading", { name: "Two-step verification" })).toBeTruthy();
+    await user.type(screen.getByLabelText("Authenticator code"), "123456");
+    await user.click(screen.getByRole("button", { name: "Verify" }));
+    expect(a.verifyTwoStep).toHaveBeenCalledWith({ method: "totp", code: "123456", trustDevice: false });
+  });
+});

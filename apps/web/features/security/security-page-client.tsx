@@ -18,6 +18,7 @@ import {
   revokeMySession,
   startTotp,
 } from "./security-client";
+import { getMyGoogleIdentity, startGoogleLink, unlinkGoogle } from "./google-client";
 import { SecuritySettings, type SecurityActions, type SecurityDone } from "./security-settings";
 
 export function SecurityPageClient({
@@ -25,11 +26,13 @@ export function SecurityPageClient({
   timeZone,
   twoStepEnabled,
   notice,
+  googleReturned,
 }: {
   csrfToken: string;
   timeZone: string;
   twoStepEnabled: boolean;
   notice?: string;
+  googleReturned?: "linked" | "error";
 }) {
   const actions = useMemo<SecurityActions>(() => {
     const api = createApiClient({ getCsrfToken: () => csrfToken });
@@ -43,6 +46,9 @@ export function SecurityPageClient({
       confirmTotp: (otp) => confirmTotp(api, otp),
       regenerateCodes: () => regenerateRecoveryCodes(api),
       removeTotp: (reauth) => removeTotp(api, reauth),
+      getGoogle: () => getMyGoogleIdentity(api),
+      startLink: (reauth) => startGoogleLink(api, reauth),
+      unlink: (reauth) => unlinkGoogle(api, reauth),
     };
   }, [csrfToken]);
 
@@ -57,6 +63,8 @@ export function SecurityPageClient({
       timeZone={timeZone}
       twoStepEnabled={twoStepEnabled}
       notice={notice}
+      googleReturned={googleReturned}
+      onRedirect={(url) => window.location.assign(url)}
       onDone={(done: SecurityDone) => window.location.assign(`/me/profile/security?done=${done}`)}
       onSignedOut={goToSignIn}
     />

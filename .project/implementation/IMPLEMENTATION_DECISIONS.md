@@ -5088,3 +5088,47 @@ The authn handlers, the signer's two Google methods and the database layer were 
   - `14_employee_changes.sql` and `16_audit_events.sql` list `auth.identity_unlinked` among the database's names;
   - `84_notifications.sql` lists the two new mandatory types.
 - **Codex review (read-only, with the 15-point OIDC and account-linking threat checklist):** no Critical, High or Medium findings; every checklist item holds, with evidence. One Low: there was no test for a callback after the flow expired. Valid, fixed: `TestAnExpiredGoogleFlowIsRefused` now backdates a flow and confirms the generic redirect, no session and the flow gone. It passed at once, because the consume query already refused expired flows.
+
+---
+
+## IMP-149 as built: Google sign-in, screens (2026-12-16)
+
+Built to the IMP-148 and IMP-149 spec, on the IMP-148 API (commit `9cdf4b0`).
+
+**RED first.** Before the screens existed, `npx vitest run features/auth features/security` failed with 2 suites unresolved (`google-client.test.ts`, `google-section.test.tsx`) and 4 failing tests (sign-in and invitation forms). The mock e2e spec `google-pages.spec.ts` and the real-API journey `real-api/google.spec.ts` were written after the screens, so they are not RED-first. The journey passed on its first run.
+
+- **Sign-in (`/sign-in`):**
+  - "Continue with Google" appears below the password form, after an "or" divider, only when `GET /auth/sign-in-methods` says Google is offered. Any failure of that call counts as "off".
+  - The link is a plain navigation to `/api/v1/auth/oidc/google/authorize?intent=sign_in`.
+  - A failed Google sign-in comes back as `?error=google` and shows one generic notice: "Couldn't sign you in with Google". It never says whether the account exists.
+  - `?step=two-step` opens the two-step step after a Google sign-in, offering the authenticator code and a recovery code.
+  - Both query values are read as fixed enums, then removed from the address bar.
+- **Invitation (`/invitation`):** "Accept with Google" appears when the server lists `google` among the invitation's methods. The line under it reads "Use the Google account for {email}. Its email must be verified." The server set the sealed invitation cookie when the link was checked (KL-67, closed).
+- **My profile › Security, Google account card** (`google-section.tsx`):
+  - The status pill reads "Linked", "Not linked" or "Not available".
+  - When linked, the card shows the account email at link time and "Linked on". The Google subject is never shown.
+  - "Link Google account" and "Unlink" each open a re-authentication form: current password, or a 6-digit authenticator code when two-step is on. Wrong credentials show on the field.
+  - "Continue to Google" follows the server's `redirectUrl` only when it is https, or http on a loopback host.
+  - On return, `?google=linked` or `?google=error` shows "Google account linked" or "That Google account couldn't be linked".
+  - Unlinking shows the page notice "Google account unlinked. Your other sessions were signed out."
+  - "Unlink" is not offered without a password: the card says "Google is your only way to sign in, so it stays linked" and how to set a password.
+  - Not available: "Google sign-in is not set up for your company".
+  - The shared pieces of the security page moved to `features/security/parts.tsx` unchanged.
+- **Mock API and evidence:**
+  - `e2e/mock-api.mjs` offers Google on the sign-in and invitation pages, and a linked account for the security page.
+  - `google-pages.spec.ts` checks the three screens at every size and theme with axe, and writes `evidence/google/`.
+- **Real-API journey (`real-api/google.spec.ts`).** It runs against the local test provider; no real Google is used. Each run invites its own fictional accounts (KL-115).
+  - The first account accepts an invitation with Google, using the email in capitals: case is ignored. Google then stays linked as the only method. It signs out and signs back in with Google.
+  - The second account activates with a password. It links Google from Profile; a wrong password is refused first.
+  - An unlinked Google account then gets the generic error. The linked one signs in with Google and unlinks with the password.
+- **`docs/development/LOCAL_DEMO.md`** records the demo's Google sign-in (the test provider) and the operator's steps for real Google:
+  - create the OAuth web client;
+  - register `{origin}/api/v1/auth/oidc/google/callback`;
+  - set the three `ACUBE_OIDC_GOOGLE_*` values.
+
+  No credential is written anywhere.
+- **Deviations and defaults (IMP-074):**
+  - The design draws Google as a "Google Workspace" card with "Connect" on the Integrations page (`Integrations.dc.html` L2254). Here Google is a sign-in method on the sign-in, invitation and security screens; the company switch lives on the Integrations page (IMP-151).
+  - After a Google sign-in that needs two-step, the web offers the authenticator code and a recovery code. These are the methods a person with two-step on has.
+  - The demo and browser-test servers offer Google through the test provider, so Google shows as available there.
+- **Codex review** (read-only, 10-point checklist): no findings; every item holds.

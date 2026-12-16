@@ -6,6 +6,7 @@ const NOTICES: Record<SecurityDone, string> = {
   password: "Password changed. Your other sessions were signed out.",
   "two-step-on": "Two-step verification is on.",
   "two-step-off": "Two-step verification is off.",
+  "google-off": "Google account unlinked. Your other sessions were signed out.",
 };
 
 export function doneNotice(done: string | undefined): string | undefined {

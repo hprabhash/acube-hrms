@@ -16,7 +16,7 @@ export default async function SecurityPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const session = await signedInSession();
-  const { done } = await searchParams;
+  const { done, google } = await searchParams;
   return (
     <>
       <AppHeader title="Security" />
@@ -27,6 +27,7 @@ export default async function SecurityPage({
           timeZone={session.organization.timezone}
           twoStepEnabled={session.twoStepEnabled}
           notice={doneNotice(typeof done === "string" ? done : undefined)}
+          googleReturned={google === "linked" || google === "error" ? google : undefined}
         />
       </main>
     </>

@@ -1,7 +1,8 @@
 "use client";
 // Sign in (16-01) and the two-step step that may follow (16-02, 2-step part).
 // Refusals are generic and never say whether an account exists (BR-AUTH-004).
-// Google sign-in is not offered yet: the API does not serve it (IMP-054).
+// Google appears only when the server offers it (IMP-149); a failed Google sign-in returns here
+// with one generic message, and a Google sign-in that needs two-step continues at that step.
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { KeyRound, Lock, LogIn, Mail } from "lucide-react";
@@ -9,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { SignInOutcome, TwoStepMethod, TwoStepOutcome } from "./auth-client";
-import { Field, FormTile, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
+import { Field, FormTile, GoogleLink, linkClass, Notice, PasswordField, SubmitButton, useFocusAfter } from "./form-parts";
 
 export interface SignInActions {
   signIn(input: { identifier: string; password: string; keepSignedIn: boolean }): Promise<SignInOutcome>;
@@ -32,12 +33,38 @@ function problemFor(o: { kind: string; minutes?: number }, invalid: string): Pro
   }
 }
 
-export function SignInForm({ actions, onSignedIn }: { actions: SignInActions; onSignedIn: () => void }) {
-  const [step, setStep] = useState<{ kind: "credentials" } | { kind: "two_step"; methods: TwoStepMethod[] }>({
-    kind: "credentials",
-  });
+const GOOGLE_FAILED: Problem = {
+  title: "Couldn't sign you in with Google",
+  detail: "Sign in with your password, or ask your HR team to check Google sign-in for your account.",
+};
+
+export function SignInForm({
+  actions,
+  onSignedIn,
+  google = false,
+  problem,
+  twoStepFirst = false,
+}: {
+  actions: SignInActions;
+  onSignedIn: () => void;
+  /** The server offers Google sign-in. */
+  google?: boolean;
+  /** A failure carried back in the address, such as a Google sign-in that did not work. */
+  problem?: "google";
+  /** Google signed in and two-step comes next. */
+  twoStepFirst?: boolean;
+}) {
+  const [step, setStep] = useState<{ kind: "credentials" } | { kind: "two_step"; methods: TwoStepMethod[] }>(
+    twoStepFirst ? { kind: "two_step", methods: ["totp", "recovery_code"] } : { kind: "credentials" },
+  );
   return step.kind === "credentials" ? (
-    <Credentials actions={actions} onSignedIn={onSignedIn} onTwoStep={(methods) => setStep({ kind: "two_step", methods })} />
+    <Credentials
+      actions={actions}
+      google={google}
+      initialProblem={problem === "google" ? GOOGLE_FAILED : null}
+      onSignedIn={onSignedIn}
+      onTwoStep={(methods) => setStep({ kind: "two_step", methods })}
+    />
   ) : (
     <TwoStep actions={actions} methods={step.methods} onSignedIn={onSignedIn} onBack={() => setStep({ kind: "credentials" })} />
   );
@@ -45,10 +72,14 @@ export function SignInForm({ actions, onSignedIn }: { actions: SignInActions; on
 
 function Credentials({
   actions,
+  google,
+  initialProblem,
   onSignedIn,
   onTwoStep,
 }: {
   actions: SignInActions;
+  google: boolean;
+  initialProblem: Problem;
   onSignedIn: () => void;
   onTwoStep: (methods: TwoStepMethod[]) => void;
 }) {
@@ -56,7 +87,7 @@ function Credentials({
   const [password, setPassword] = useState("");
   const [keep, setKeep] = useState(false);
   const [errors, setErrors] = useState<{ identifier?: string; password?: string }>({});
-  const [problem, setProblem] = useState<Problem>(null);
+  const [problem, setProblem] = useState<Problem>(initialProblem);
   const [busy, setBusy] = useState(false);
   const identifierRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -140,6 +171,7 @@ function Credentials({
       <SubmitButton busy={busy} busyLabel="Signing in…">
         Sign in
       </SubmitButton>
+      {google && <GoogleLink intent="sign_in">Continue with Google</GoogleLink>}
     </form>
   );
 }

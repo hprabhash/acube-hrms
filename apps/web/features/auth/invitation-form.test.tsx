@@ -1,5 +1,5 @@
 // The accept-invitation screen (16-03-c1): who the invitation is for, the first password, and
-// one generic message for any unusable link. No Google button until Google sign-in exists.
+// one generic message for any unusable link. "Accept with Google" only when the invitation offers it.
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -87,5 +87,22 @@ describe("AcceptInvitationForm without an invitation", () => {
     expect(screen.getByText("This invitation link can't be used")).toBeTruthy();
     expect(screen.getByText(/Ask your HR team to send a new invitation/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("AcceptInvitationForm with Google (IMP-149; KL-67)", () => {
+  it("offers Google when the invitation allows it", async () => {
+    const { container } = render(
+      <AcceptInvitationForm token={"t".repeat(20)} invitation={{ ...INV, methods: ["password", "google"] }} accept={vi.fn()} onDone={vi.fn()} />,
+    );
+    const link = screen.getByRole("link", { name: "Accept with Google" });
+    expect(link.getAttribute("href")).toBe("/api/v1/auth/oidc/google/authorize?intent=accept_invitation");
+    expect(screen.getByText(/Use the Google account for chitra@tenant-a.example/)).toBeTruthy();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("offers no Google link when the invitation does not allow it", () => {
+    render(<AcceptInvitationForm token={"t".repeat(20)} invitation={INV} accept={vi.fn()} onDone={vi.fn()} />);
+    expect(screen.queryByRole("link", { name: "Accept with Google" })).toBeNull();
   });
 });

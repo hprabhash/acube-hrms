@@ -100,7 +100,23 @@ Press **Ctrl+C** to stop. The API then drops its database, so the next run start
   - Overview: counts per company (employees, active users, the last sign-in day, open requests), never a person's name or email; Companies: create one (its first admin's invitation is printed in the terminal), suspend or reactivate with a reason, re-issue a pending first admin's invitation; Audit log: the platform's own events. Kestrel Labs waits for its first admin; Banyan Retail is suspended.
   - A tenant session is never valid in the platform zone, nor the reverse.
 
+- **Google sign-in** (IMP-148). The demo uses a local test sign-in provider, never Google: "Continue with Google" opens a page titled "Test sign-in provider", where you type any email. Link one first from My profile › Security (it asks for your password), then sign out and sign in with Google using the same email. An email that is not linked gets the generic error; nothing is ever created from an email or a domain.
+
 The demo data is synthetic. The 2026 holiday dates are illustrative, not a government notification. Menu items appear only for screens that are built.
+
+### Real Google sign-in (an operator action)
+
+Google sign-in stays off until the operator configures it. Nothing is committed: the values live in the deployment's secret store.
+
+1. In Google Cloud, create an OAuth client of type "Web application" and its consent screen.
+2. Register the exact redirect URI: the public origin followed by `/api/v1/auth/oidc/google/callback` (for example `https://hrms.example/api/v1/auth/oidc/google/callback`).
+3. Set all three variables for the API (see `.env.example`):
+   - `ACUBE_OIDC_GOOGLE_CLIENT_ID`;
+   - `ACUBE_OIDC_GOOGLE_CLIENT_SECRET`;
+   - `ACUBE_OIDC_GOOGLE_REDIRECT_URL`, which must be `ACUBE_PUBLIC_ORIGIN` followed by the callback path above.
+
+   Setting only some of them stops the API at startup. `ACUBE_OIDC_GOOGLE_ISSUER_OVERRIDE` points the API at a test provider for development only; production refuses it.
+4. Each company can turn Google sign-in off in Settings (`googleSignInAllowed`, on by default).
 
 ## How it works
 

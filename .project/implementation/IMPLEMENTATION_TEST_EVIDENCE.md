@@ -2016,3 +2016,28 @@ The tests cover:
   - an invitation is accepted with Google, and its refusals hold (wrong email, unverified email, no cookie);
   - linking from Profile and its refusals; unlinking.
 - **Config:** all three values or none; the redirect must be the callback; the override is refused in production and plain http is allowed on loopback only. **Org:** `TestGoogleSignInSwitch` (an all-branch manager only).
+
+### IMP-149: Google sign-in screens (2026-12-16)
+
+RED first for the component tests: `npx vitest run features/auth features/security` failed with 2 suites unresolved (`google-client.test.ts`, `google-section.test.tsx`) and 4 failing tests in `sign-in-form.test.tsx` and `invitation-form.test.tsx`; then 15 files, 185 tests passed. The mock e2e spec and the real-API journey were written after the screens (not RED-first); the journey passed on its first run. The existing `security-settings.test.tsx` fixture gained the Google actions (its tests failed with `actions.getGoogle is not a function` until then); `done-notice.test.ts` gained the unlink notice.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web types and lint | `npx tsc --noEmit -p .`; `npm run lint` | clean; clean |
+| Web unit | `npx vitest run` | 124 files, 1242 tests passed |
+| Web build | `pnpm build` | built |
+| Mock e2e | `npx playwright test e2e/google-pages.spec.ts` | 18 passed (3 screens x 6 sizes and themes, axe clean) |
+| Mock e2e, re-run for the changed mock | `e2e/auth-pages.spec.ts`, `e2e/security-page.spec.ts` | 48 passed |
+| Real-API journey | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/google.spec.ts` | 4 passed (2 journeys x desktop-light and mobile-dark) |
+| Codex | `codex exec -s read-only`, 10-point checklist | no findings; all 10 items hold |
+
+The tests cover:
+- **Sign-in:** Google offered only when the server says so; the generic error; the two-step step after Google.
+- **Invitation:** Accept with Google only when offered, with the email line.
+- **Security card:** linked, not linked and not available; link and unlink with re-authentication; a wrong password or code on the field; "Unlink" never offered without a password; the return notices.
+- **Client:** a redirect followed only when it is https or loopback http; every failure of sign-in-methods counts as off.
+- **Real API, against the local test provider:**
+  - an invitation is accepted with Google (email in capitals), then the person signs in with Google;
+  - another person links Google from Profile after a refused wrong password;
+  - an unlinked Google account gets the generic error;
+  - the linked person signs in with Google and unlinks.
