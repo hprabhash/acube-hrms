@@ -52,3 +52,6 @@ F4. EPF ceiling (amends 6): verify S.O. 5109(E) from an official source; if conf
 F5. Form 16 and ECR (amends 25): produce a "Form 130 Part B/C draft" (Income-tax Rules 2026 rule 215) for the CA to reconcile with the portal's version, marked draft. ECR NCP days = half days rounded up to whole days; amounts exact; rounding rule configurable.
 F6. Aadhaar (supersedes 19): store only the last 4 digits, plus the Aadhaar card as a restricted uploaded document if needed; capture consent and the purpose notice. No Aadhaar Data Vault; UAN carries PF linking.
 F7. Retention (amends 18): default keep indefinitely, but build retention settings per data category (off by default) and an HR tool to erase an ex-employee's non-statutory data on request; the Aadhaar last 4 digits and card are deleted at exit + 1 year. Legal adviser to confirm.
+## Later answers (2026-12-17)
+
+- **L1. Inputs after the payroll cutoff (KL-138):** flag only. Inputs recorded after the 25th (loss-of-pay confirmations, salary revisions, approved claims, loan changes) are listed on the run's review as built in IMP-162; HR decides by hand whether to include them or leave them to the next month. No automatic deferral. Recommended option chosen.
