@@ -1,0 +1,248 @@
+// Shifts & rules and an employee's shift (IMP-147, ATT-004; BR-ATT-001 provisional defaults).
+// Fictional data.
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { routedApi, type Call, type Reply } from "@/lib/fake-api";
+import { axeViolations } from "@/test/axe";
+import { EmployeeAttendance } from "./employee-attendance";
+import { EmployeeShift, ShiftsAndRules } from "./shifts";
+
+const SRC = "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17";
+const rules = [
+  { stateCode: "IN-KA", name: "Karnataka", dailyCapMinutes: 540, nightStart: "19:00", nightEnd: "06:00", source: SRC },
+  { stateCode: "IN-TN", name: "Tamil Nadu", dailyCapMinutes: 480, nightStart: "20:00", nightEnd: "06:00", source: SRC },
+  { stateCode: "*", name: "State not set", dailyCapMinutes: 480, nightStart: "19:00", nightEnd: "07:00", source: SRC },
+];
+const general = {
+  id: "s1",
+  name: "General",
+  kind: "fixed",
+  startTime: "09:00",
+  endTime: "18:00",
+  breakMinutes: 60,
+  weekdays: [1, 2, 3, 4, 5],
+  coreStart: null,
+  coreEnd: null,
+  netMinutes: 480,
+  crossesMidnight: false,
+  active: true,
+  source: "Provisional default (BR-ATT-001)",
+  branches: [{ id: "b1", name: "Chennai head office" }],
+  version: '"1"',
+};
+const us = { ...general, id: "s2", name: "US support", startTime: "18:30", endTime: "03:30", crossesMidnight: true, source: null, branches: [], version: '"2"' };
+const settings = (items: string[] = [], confirmedBy: string | null = null) => ({
+  graceMinutes: 15,
+  safeguards: {
+    items,
+    complete: items.length === 8 && confirmedBy !== null,
+    confirmedAt: confirmedBy ? "2026-12-15T05:00:00Z" : null,
+    confirmedBy,
+    rule: "Women may work in the state's night hours only with their written consent and these safeguards in place (OSH Code s.43). Recorded, not judged.",
+  },
+  rules,
+  version: '"3"',
+});
+
+function server(opts: { onWrite?: (c: Call) => Reply | undefined } = {}) {
+  let shifts = [general, us];
+  let st = settings();
+  return routedApi((c) => {
+    const special = opts.onWrite?.(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/shifts") return [200, { data: shifts, rules }];
+    if (c.method === "GET" && c.url === "/attendance-settings") return [200, st];
+    if (c.method === "GET" && c.url === "/branches") return [200, { data: [{ id: "b1", code: "HO", name: "Chennai head office", city: "Chennai", state: "Tamil Nadu", stateCode: "IN-TN", defaultShiftId: "s1", status: "active", version: '"4"' }], page: { nextCursor: null } }];
+    if (c.method === "POST" && c.url === "/shifts") {
+      const s = { ...general, ...(c.body as object), id: "s3", source: null, branches: [], version: '"9"' };
+      shifts = [...shifts, s];
+      return [201, s];
+    }
+    if (c.method === "PUT" && c.url === "/attendance-settings/night-safeguards") {
+      st = settings((c.body as { items: string[] }).items, "Hema HR");
+      return [200, st];
+    }
+    if (c.method === "PUT" && c.url === "/attendance-settings") {
+      st = { ...st, graceMinutes: (c.body as { graceMinutes: number }).graceMinutes };
+      return [200, st];
+    }
+    return [500];
+  });
+}
+
+describe("ShiftsAndRules", () => {
+  it("lists the shifts, the rules, the state limits with sources and the safeguards", async () => {
+    const { api } = server();
+    const { container } = render(<ShiftsAndRules api={api} canManage={false} />);
+    const shifts = await screen.findByRole("region", { name: "Shifts" });
+    expect(within(shifts).getByText("General")).toBeTruthy();
+    expect(within(shifts).getAllByText(/Mon–Fri · 60 min break/)).toHaveLength(2);
+    expect(within(shifts).getByText("09:00–18:00")).toBeTruthy();
+    expect(within(shifts).getByText("18:30–03:30 (next day)")).toBeTruthy();
+    expect(within(shifts).getByText(/Chennai head office/)).toBeTruthy();
+    expect(within(shifts).getByText(/Provisional default \(BR-ATT-001\)/)).toBeTruthy();
+    const rulesCard = screen.getByRole("region", { name: "Attendance rules" });
+    expect(within(rulesCard).getByText("Late mark")).toBeTruthy();
+    expect(within(rulesCard).getByText(/After a 15-minute grace · recorded only/)).toBeTruthy();
+    expect(within(rulesCard).getByText(/Not applied \(BR-ATT-001 open\)/)).toBeTruthy();
+    expect(within(rulesCard).getByText(/Not used \(BR-DATA-001\)/)).toBeTruthy();
+    expect(within(rulesCard).getByText(/Not built \(ATT-007\)/)).toBeTruthy();
+    const limits = screen.getByRole("table", { name: /State limits/ });
+    expect(within(limits).getByRole("row", { name: /Karnataka 9h 00m 19:00–06:00/ })).toBeTruthy();
+    expect(within(limits).getByRole("row", { name: /State not set 8h 00m 19:00–07:00/ })).toBeTruthy();
+    expect(within(limits).getAllByText(SRC).length).toBe(3);
+    const guards = screen.getByRole("region", { name: "Night-work safeguards" });
+    expect(within(guards).getByText(/Not complete/)).toBeTruthy();
+    expect(within(guards).getByText(/OSH Code s\.43/)).toBeTruthy();
+    // Read-only: no controls.
+    expect(screen.queryByRole("button", { name: /Add shift/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit General/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Confirm safeguards/ })).toBeNull();
+    expect(within(guards).getByRole("checkbox", { name: "Transport to and from home" })).toHaveProperty("disabled", true);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("does not read the branches without the structure view, and says where each shift is used (Codex IMP-147)", async () => {
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage canSeeBranches={false} />);
+    await screen.findByRole("region", { name: "Shifts" });
+    expect(screen.queryByRole("region", { name: "Branch shifts" })).toBeNull();
+    expect(screen.getByText(/Each shift names the branches it is the default for/)).toBeTruthy();
+    expect(calls.some((c) => c.url === "/branches")).toBe(false);
+  });
+
+  it("shows a failed branch list with a retry, not nothing", async () => {
+    const { api } = server({ onWrite: (c) => (c.method === "GET" && c.url === "/branches" ? [500] : undefined) });
+    render(<ShiftsAndRules api={api} canManage canSeeBranches />);
+    const region = await screen.findByRole("region", { name: "Branch shifts" });
+    expect(await within(region).findByRole("button", { name: /Try again/ })).toBeTruthy();
+  });
+
+  it("adds a shift, and shows the spread-over refusal on the end time", async () => {
+    const user = userEvent.setup();
+    let posted: unknown = null;
+    const { api } = server({
+      onWrite: (c) => {
+        if (c.method === "POST" && c.url === "/shifts" && (c.body as { name: string }).name === "Too long")
+          return [422, { type: "/problems/validation-failed", title: "Some fields need attention", status: 422, code: "validation_failed", errors: [{ pointer: "/endTime", code: "spread_over", message: "A shift may span at most 12 hours." }] }];
+        if (c.method === "POST" && c.url === "/shifts") posted = c.body;
+        return undefined;
+      },
+    });
+    render(<ShiftsAndRules api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Add shift" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add shift" });
+    await user.type(within(dialog).getByLabelText("Name"), "Too long");
+    await user.type(within(dialog).getByLabelText("Start"), "08:00");
+    await user.type(within(dialog).getByLabelText("End"), "21:00");
+    await user.click(within(dialog).getByRole("button", { name: "Add shift" }));
+    expect(await within(dialog).findByText(/at most 12 hours from start to end/)).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText("Name"));
+    await user.type(within(dialog).getByLabelText("Name"), "Early");
+    await user.click(within(dialog).getByRole("button", { name: "Add shift" }));
+    expect(await screen.findByText("Early")).toBeTruthy();
+    expect(posted).toMatchObject({ name: "Early", kind: "fixed", startTime: "08:00", endTime: "21:00", weekdays: [1, 2, 3, 4, 5] });
+  });
+
+  it("confirms the safeguards checked", async () => {
+    const user = userEvent.setup();
+    let put: unknown = null;
+    const { api } = server({
+      onWrite: (c) => {
+        if (c.method === "PUT" && c.url === "/attendance-settings/night-safeguards") put = c.body;
+        return undefined;
+      },
+    });
+    render(<ShiftsAndRules api={api} canManage />);
+    const guards = await screen.findByRole("region", { name: "Night-work safeguards" });
+    await user.click(within(guards).getByRole("checkbox", { name: "Transport to and from home" }));
+    await user.click(within(guards).getByRole("checkbox", { name: "GPS tracking of the transport" }));
+    await user.click(within(guards).getByRole("button", { name: "Confirm safeguards" }));
+    expect(await within(guards).findByText(/Confirmed by Hema HR/)).toBeTruthy();
+    expect(put).toEqual({ items: ["transport", "gps"] });
+  });
+
+  it("changes the grace minutes", async () => {
+    const user = userEvent.setup();
+    const { api, calls } = server();
+    render(<ShiftsAndRules api={api} canManage />);
+    await user.click(await screen.findByRole("button", { name: "Change grace" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change the grace minutes" });
+    await user.clear(within(dialog).getByLabelText("Grace minutes"));
+    await user.type(within(dialog).getByLabelText("Grace minutes"), "10");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/After a 10-minute grace · recorded only/)).toBeTruthy();
+    const put = calls.find((c) => c.method === "PUT" && c.url === "/attendance-settings");
+    expect(put?.body).toEqual({ graceMinutes: 10 });
+    expect(put?.headers.get("If-Match")).toBe('"3"');
+  });
+});
+
+const assignments = {
+  data: [{ id: "a1", shift: { id: "s1", name: "General", kind: "fixed", startTime: "09:00", endTime: "18:00" }, effectiveFrom: "2026-11-01", effectiveTo: null, createdAt: "2026-11-01T05:00:00Z" }],
+  current: { id: "s1", name: "General", kind: "fixed", startTime: "09:00", endTime: "18:00" },
+  currentFrom: "assignment",
+};
+
+function employeeServer(opts: { onWrite?: (c: Call) => Reply | undefined } = {}) {
+  let consent = { inForce: false, history: [] as { id: string; givenOn: string; revokedOn: string | null }[] };
+  return routedApi((c) => {
+    const special = opts.onWrite?.(c);
+    if (special) return special;
+    if (c.method === "GET" && c.url === "/employees/e1/shift-assignments") return [200, assignments];
+    if (c.method === "GET" && c.url === "/employees/e1/night-consent") return [200, consent];
+    if (c.method === "GET" && c.url === "/shifts") return [200, { data: [general, us], rules }];
+    if (c.method === "POST" && c.url === "/employees/e1/night-consent") {
+      consent = { inForce: true, history: [{ id: "c1", givenOn: (c.body as { date: string }).date, revokedOn: null }] };
+      return [200, consent];
+    }
+    return [500];
+  });
+}
+
+describe("EmployeeShift", () => {
+  it("shows today's shift, where it comes from, and the history", async () => {
+    const { api } = employeeServer();
+    const { container } = render(<EmployeeShift api={api} employeeId="e1" today="2026-12-16" canManage={false} />);
+    const card = await screen.findByRole("region", { name: "Shift" });
+    expect(within(card).getByText(/General · 09:00–18:00/)).toBeTruthy();
+    expect(within(card).getByText(/Assigned to this person/)).toBeTruthy();
+    expect(within(card).getByRole("row", { name: /General 1 Nov 2026 Open-ended/ })).toBeTruthy();
+    expect(within(card).getByText(/Night-work consent: not recorded/)).toBeTruthy();
+    expect(within(card).queryByRole("button", { name: "Change shift" })).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
+  it("explains the night-work refusal, and records consent", async () => {
+    const user = userEvent.setup();
+    const { api } = employeeServer({
+      onWrite: (c) =>
+        c.method === "POST" && c.url === "/employees/e1/shift-assignments"
+          ? [409, { type: "/problems/conflict", title: "Night hours", status: 409, code: "night_safeguards_missing" }]
+          : undefined,
+    });
+    render(<EmployeeShift api={api} employeeId="e1" today="2026-12-16" canManage />);
+    await user.click(await screen.findByRole("button", { name: "Change shift" }));
+    const dialog = await screen.findByRole("dialog", { name: "Change shift" });
+    await user.selectOptions(within(dialog).getByLabelText("Shift"), "s2");
+    await user.click(within(dialog).getByRole("button", { name: "Change shift" }));
+    expect(await within(dialog).findByText(/night hours.*safeguards.*written consent/i)).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Record consent" }));
+    const c = await screen.findByRole("dialog", { name: "Record night-work consent" });
+    await user.click(within(c).getByRole("button", { name: "Record consent" }));
+    expect(await screen.findByText(/Night-work consent: in force since 16 Dec 2026/)).toBeTruthy();
+  });
+});
+
+describe("EmployeeAttendance with the shift", () => {
+  it("shows the shift card above the month, with Change shift for managers", async () => {
+    const { api } = employeeServer({
+      onWrite: (c) => (c.method === "GET" && c.url === "/employees/e1/attendance/days" ? [200, { data: [], lateDays: 0 }] : undefined),
+    });
+    render(<EmployeeAttendance api={api} employeeId="e1" today="2026-12-16" timeZone="Asia/Kolkata" canManage />);
+    const card = await screen.findByRole("region", { name: "Shift" });
+    expect(within(card).getByRole("button", { name: "Change shift" })).toBeTruthy();
+  });
+});

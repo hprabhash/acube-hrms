@@ -9,7 +9,7 @@ import { axeViolations } from "@/test/axe";
 import { ApprovalsInbox } from "@/features/leave/approvals";
 import { clock, daysBefore, type AttendanceDay, hours, monthName, shiftMonth } from "./attendance-client";
 import { AttendanceCorrections } from "./corrections";
-import { dayWords } from "./month-view";
+import { DayPanel, dayWords, MonthCalendar, MonthStats } from "./month-view";
 import { MyAttendance } from "./my-attendance";
 
 const TZ = "Asia/Kolkata";
@@ -244,5 +244,35 @@ describe("dayWords", () => {
     const open = day("2026-12-08", { kind: "worked", punches: [punch("p9", "2026-12-08T03:30:00Z", "in")], firstIn: "2026-12-08T03:30:00Z" }) as AttendanceDay;
     expect(dayWords(open, "2026-12-10")).toBe("No check-out");
     expect(dayWords({ ...open, date: "2026-12-10" }, "2026-12-10")).toBe("Checked in");
+  });
+});
+
+// IMP-147: the late mark on the calendar and in the day, the day's shift, and the month's late days.
+describe("late marks and shifts", () => {
+  const shift = { id: "s1", name: "General", startTime: "09:00", endTime: "18:00" };
+  const late = day("2026-12-08", {
+    kind: "worked",
+    punches: [punch("p1", "2026-12-08T03:50:00Z", "in"), punch("p2", "2026-12-08T12:30:00Z", "out")],
+    firstIn: "2026-12-08T03:50:00Z",
+    lastOut: "2026-12-08T12:30:00Z",
+    workedMinutes: 520,
+    shift,
+    marks: ["late", "over_daily_limit"],
+  }) as AttendanceDay;
+  it("marks a late day on the calendar, in words", () => {
+    render(<MonthCalendar month="2026-12" days={[late]} selected={null} today="2026-12-16" timeZone="Asia/Kolkata" onSelect={() => {}} onMonth={() => {}} />);
+    expect(screen.getByRole("button", { name: /Tuesday, 8 December.*Late/ })).toBeTruthy();
+  });
+  it("shows the day's shift and its marks", () => {
+    render(<DayPanel day={late} today="2026-12-16" timeZone="Asia/Kolkata" />);
+    expect(screen.getByText(/Late · Over the daily limit/)).toBeTruthy();
+    expect(screen.getByText("Shift")).toBeTruthy();
+    expect(screen.getByText("General · 09:00–18:00")).toBeTruthy();
+  });
+  it("counts the late days, recorded only", () => {
+    render(<MonthStats days={[late, day("2026-12-09", { kind: "worked", workedMinutes: 480, marks: [] }) as AttendanceDay]} />);
+    const stats = screen.getByRole("list", { name: "This month" });
+    expect(within(stats).getByText("Late marks")).toBeTruthy();
+    expect(within(stats).getByText("Recorded only, never leave or pay")).toBeTruthy();
   });
 });

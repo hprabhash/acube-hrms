@@ -98,3 +98,33 @@ export function correctionProblem(r: Fail): { field?: Field; message: string } |
   }
   return null;
 }
+
+// ---- Shifts and attendance policy (IMP-147; BR-ATT-001 provisional defaults) ----
+
+export type ShiftList = Schemas["ShiftList"];
+export type AttendanceSettings = Schemas["AttendanceSettings"];
+export type ShiftAssignments = Schemas["ShiftAssignments"];
+export type NightConsent = Schemas["NightConsent"];
+
+export const listShifts = (api: ApiClient) => call<ShiftList>(() => api.GET("/shifts"));
+export const createShift = (api: ApiClient, body: Schemas["ShiftCreate"]) =>
+  call<Schemas["Shift"]>(() => api.POST("/shifts", { params: { header: { "Idempotency-Key": crypto.randomUUID() } }, body }));
+export const updateShift = (api: ApiClient, id: string, version: string, body: Schemas["ShiftPatch"]) =>
+  call<Schemas["Shift"]>(() => api.PATCH("/shifts/{shiftId}", { params: { path: { shiftId: id }, header: { "If-Match": version } }, body }));
+export const setBranchShift = (api: ApiClient, branchId: string, shiftId: string | null) =>
+  call<Schemas["Branch"]>(() => api.PUT("/branches/{branchId}/default-shift", { params: { path: { branchId } }, body: { shiftId } }));
+export const getAttendanceSettings = (api: ApiClient) => call<AttendanceSettings>(() => api.GET("/attendance-settings"));
+export const updateGrace = (api: ApiClient, version: string, graceMinutes: number) =>
+  call<AttendanceSettings>(() => api.PUT("/attendance-settings", { params: { header: { "If-Match": version } }, body: { graceMinutes } }));
+export const confirmSafeguards = (api: ApiClient, items: Schemas["SafeguardItem"][]) =>
+  call<AttendanceSettings>(() => api.PUT("/attendance-settings/night-safeguards", { body: { items } }));
+export const listShiftAssignments = (api: ApiClient, employeeId: string) =>
+  call<ShiftAssignments>(() => api.GET("/employees/{employeeId}/shift-assignments", { params: { path: { employeeId } } }));
+export const assignShift = (api: ApiClient, employeeId: string, body: Schemas["ShiftAssignmentCreate"]) =>
+  call<Schemas["ShiftAssignment"]>(() =>
+    api.POST("/employees/{employeeId}/shift-assignments", { params: { path: { employeeId }, header: { "Idempotency-Key": crypto.randomUUID() } }, body }),
+  );
+export const getNightConsent = (api: ApiClient, employeeId: string) =>
+  call<NightConsent>(() => api.GET("/employees/{employeeId}/night-consent", { params: { path: { employeeId } } }));
+export const recordNightConsent = (api: ApiClient, employeeId: string, body: Schemas["NightConsentCreate"]) =>
+  call<NightConsent>(() => api.POST("/employees/{employeeId}/night-consent", { params: { path: { employeeId } }, body }));

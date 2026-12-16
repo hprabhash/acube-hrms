@@ -23,6 +23,7 @@ export function ProfileScreen({
   canViewLeave = false,
   canManageLeave = false,
   canViewAttendance = false,
+  canManageAttendance = false,
   canViewDocuments = false,
   canManageDocuments = false,
   canManageExits = false,
@@ -40,6 +41,8 @@ export function ProfileScreen({
   canViewLeave?: boolean;
   canManageLeave?: boolean;
   canViewAttendance?: boolean;
+  /** attendance.manage: change the shift and record night-work consent (IMP-147). */
+  canManageAttendance?: boolean;
   canViewDocuments?: boolean;
   canManageDocuments?: boolean;
   /** exits.manage: the Separation tab with HR's "Initiate separation" (IMP-126). */
@@ -58,7 +61,7 @@ export function ProfileScreen({
           ? (p) => <EmployeeLeave api={api} employeeId={p.id} name={p.name} year={year} canManage={canManageLeave} />
           : undefined
       }
-      attendance={canViewAttendance ? (p) => <EmployeeAttendance api={api} employeeId={p.id} today={today} timeZone={timeZone} /> : undefined}
+      attendance={canViewAttendance ? (p) => <EmployeeAttendance api={api} employeeId={p.id} today={today} timeZone={timeZone} canManage={canManageAttendance} /> : undefined}
       documents={
         canViewDocuments || canManageDocuments
           ? (p) => <DocumentsPanel api={api} scope={{ kind: "employee", employeeId: p.id }} canUpload={canManageDocuments} timeZone={timeZone} />
@@ -69,8 +72,8 @@ export function ProfileScreen({
   );
 }
 
-export function MyOverviewScreen({ csrfToken }: { csrfToken: string }) {
-  return <MyOverview api={useApi(csrfToken)} />;
+export function MyOverviewScreen({ csrfToken, today }: { csrfToken: string; today?: string }) {
+  return <MyOverview api={useApi(csrfToken)} today={today} />;
 }
 
 export function MyBankScreen({ csrfToken }: { csrfToken: string }) {

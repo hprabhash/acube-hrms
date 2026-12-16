@@ -1910,3 +1910,60 @@ The tests cover:
 - `TestLateMarksLeaveLossOfPayUnchanged` (payroll): three late days, and the November run's loss of pay is empty.
 
 Not run for this unit: Playwright and the web builds (the screens are IMP-147).
+
+### IMP-147: shifts and attendance policy screens (2026-12-16)
+
+Test-first. Before any screen code was written, `npx vitest run features/attendance/` failed as expected:
+- `shifts-logic.test.ts` and `shifts.test.tsx` could not resolve `./shifts-logic` or `./shifts`;
+- the three new month-view tests failed (Late on the calendar, the day's shift and marks, the Late marks stat).
+
+The integration tests were RED before their code:
+- the profile's Shift fact and the Shift card on the employee record (2 failed);
+- the branch drawer's state limits and Default shift (1 failed).
+
+The Codex fixes were also RED first: 3 failed (branch list gated on the structure view, a failed list with a retry, and shift-then-details with the returned version), then green. A fourth test (a retry after the details fail sends the details only, with the new version) was added with the fix.
+
+Test corrections, none weakening a check:
+- both mock shifts share the sub-line "Mon–Fri · 60 min break", so the test expects two;
+- the e2e locators use exact names, because "Shifts" also matched "Branch shifts" and "Start" also matched "Core start";
+- the no-access assertion follows the page's new subject ("attendance", not "attendance corrections").
+
+A saved branch with no shift change still sends PATCH, as the existing stale-version test expects. The first draft skipped it, and that test caught it.
+
+Other fixes on the way:
+- The narrow layout overflowed (`elements past the viewport edge`) with a long shift name in the branch select. The row now wraps and the select is full-width on phones.
+- The seeded employee first reused `tara@`, which the help desk journey already uses (`users_email_key`). The employee is now Ishaan I.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Web unit | `npx vitest run` (apps/web) | 122 files, 1219 tests passed |
+| Web types | `npx tsc --noEmit -p .` | clean |
+| Web lint | `npm run lint` | clean (0 warnings) |
+| Web build | `pnpm build` | built |
+| Mock e2e (axe, overflow) | `npx playwright test e2e/attendance-pages.spec.ts e2e/organisation-pages.spec.ts` (E2E_SKIP_BUILD, ports 3157/3257) | 108 passed (after the Codex fixes and rebuild); before them, `e2e/organisation-pages.spec.ts e2e/employees-pages.spec.ts e2e/profile-changes-pages.spec.ts` 144 passed |
+| Real-API journeys | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/shifts.spec.ts e2e/real-api/attendance.spec.ts e2e/real-api/organisation.spec.ts` | attendance and organisation passed. `shifts.spec` failed only on the ambiguous "Start" label, then 2 passed (desktop-light, mobile-dark) on rerun. The run was at 09:27 IST, so the late branch ran. |
+| Go seed | `gofmt -l`; `go vet -tags integration ./internal/apitest`; `go test -tags integration -run "TestBrowserSeedAdministersAccess\|TestSeedBrowserLeaverSettles" ./internal/serve ./internal/apitest` | clean; ok |
+| Codex | `codex exec -s read-only` | two Medium, both valid and fixed test-first; no High or Low |
+
+The tests cover:
+- `shifts-logic.test.ts`: the week labels, the fixed, night and flexi sub-lines and times, and the form body for create, flexi and edit (no kind, the active flag).
+- `shifts.test.tsx`:
+  - read-only lists: shifts with branches and source, the four rules, the state limits with sources, and the disabled safeguards (axe);
+  - add with the spread-over refusal on its field;
+  - confirm safeguards;
+  - change grace with If-Match;
+  - no branch read without the structure view, and a failed branch list with a retry;
+  - the employee's Shift card: source, history, no controls for readers (axe); the night 409 explained; consent recorded;
+  - the card above the month for managers.
+- `attendance.test.tsx`: the Late tag in the calendar button's name, the day's marks and shift, and the Late marks stat.
+- `my-profile.test.tsx`: Work location and today's shift.
+- `structure.test.tsx`:
+  - state limits and shift on the cards; a shift-only save sends PUT and no PATCH;
+  - shift first, then details with the returned version, and a refused shift saves nothing;
+  - a retry after the details fail.
+- `attendance-pages.spec.ts`: Shifts & rules, the shift form, the employee's Shift card and Late marks, and my attendance's Late day, at every size and theme with axe.
+- `real-api/shifts.spec.ts`: the journey (KL-115 accounts of its own).
+
+Not run for this unit:
+- the full Go, database and contract suites, because the unit changes no API, migration or contract; only the seed changed, and the tests that use it ran;
+- the whole real-API suite (KL-115).

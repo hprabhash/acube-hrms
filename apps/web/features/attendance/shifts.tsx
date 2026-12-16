@@ -1,0 +1,555 @@
+"use client";
+// Shifts & rules (IMP-147, ATT-004; BR-ATT-001 provisional defaults, decisions L196): the
+// company's shifts, the attendance rules, the state limits with their sources, the branches'
+// shifts and the women's night-work safeguards; and an employee's shift with its history and
+// night-work consent. The API refuses what the defaults do not allow; the words here say why.
+import { useEffect, useState } from "react";
+import type { ApiClient, Schemas } from "@acube/api-client";
+import { Plus } from "lucide-react";
+import { EmptyState, ErrorState, LoadingRows, StatusPill, buttonClass, cardClass, primaryClass } from "@/components/app/kit";
+import { useLoad } from "@/components/app/use-load";
+import { failMessage, type Result } from "@/lib/api-result";
+import { cn } from "@/lib/utils";
+import { listBranches } from "@/features/organization/org-client";
+import { RecordEditor, type FieldSpec, type Values } from "@/features/organization/record-editor";
+import {
+  assignShift,
+  confirmSafeguards,
+  createShift,
+  getAttendanceSettings,
+  getNightConsent,
+  hours,
+  listShiftAssignments,
+  listShifts,
+  recordNightConsent,
+  setBranchShift,
+  shortDay,
+  updateGrace,
+  updateShift,
+} from "./attendance-client";
+import { SAFEGUARD_ITEMS, WEEK_OPTIONS, safeguardLabel, shiftBody, shiftSub, shiftTime, type SafeguardItem, type Shift } from "./shifts-logic";
+
+const sectionClass = cn(cardClass, "grid content-start gap-3 p-5 min-w-0");
+const rowClass = "flex items-center gap-3 border-t border-ac-border py-3 text-[13px] first:border-t-0 first:pt-0";
+const smallButton = cn(buttonClass, "h-8 px-3 text-[12px]");
+
+const SHIFT_INVALID: Record<string, Record<string, string>> = {
+  endTime: {
+    spread_over: "A shift may span at most 12 hours from start to end (provisional default, BR-ATT-001).",
+    invalid: "The end must differ from the start.",
+  },
+  startTime: { daily_cap: "This shift is longer than the daily limit of a state where it is used (provisional default, BR-ATT-001)." },
+  breakMinutes: { invalid: "The break must be shorter than the shift." },
+  coreStart: { required: "A flexi shift needs its core hours." },
+  coreEnd: { invalid: "The core hours must end after they start." },
+  netHours: { required: "A flexi shift needs its hours a day.", invalid: "The hours a day cannot be more than the shift's span." },
+  weekdays: { required: "Choose the days the shift works." },
+};
+
+/** The API names the flexi hours netMinutes; the form asks for hours. */
+async function onForm<T>(r: Promise<Result<T>>): Promise<Result<T>> {
+  const x = await r;
+  if (x.kind !== "invalid" || !("netMinutes" in x.fields)) return x;
+  const { netMinutes, ...rest } = x.fields;
+  return { kind: "invalid", fields: { ...rest, netHours: netMinutes! } };
+}
+
+function Heading({ id, title, action }: { id: string; title: string; action?: React.ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 id={id} className="flex-1 text-[15px] font-semibold text-ac-fg">
+        {title}
+      </h2>
+      {action}
+    </div>
+  );
+}
+
+/**
+ * canSeeBranches (organization.structure.view): the branches are listed with their shift; without
+ * it they are not read, and each shift still names the branches it is the default for.
+ */
+export function ShiftsAndRules({ api, canManage, canSeeBranches = true }: { api: ApiClient; canManage: boolean; canSeeBranches?: boolean }) {
+  const [shifts, reloadShifts] = useLoad(() => listShifts(api), [api]);
+  const [settings, reloadSettings] = useLoad(() => getAttendanceSettings(api), [api]);
+  const [editing, setEditing] = useState<{ mode: "add" } | { mode: "edit"; shift: Shift } | null>(null);
+  const [grace, setGrace] = useState(false);
+  if (shifts.kind === "loading" || settings.kind === "loading") return <LoadingRows label="Loading shifts and rules" />;
+  if (shifts.kind !== "ok") return <ErrorState message={failMessage(shifts)} onRetry={reloadShifts} />;
+  if (settings.kind !== "ok") return <ErrorState message={failMessage(settings)} onRetry={reloadSettings} />;
+  const st = settings.data;
+  const list = shifts.data.data;
+  const edit = editing?.mode === "edit" ? editing.shift : null;
+  const fields: FieldSpec[] = [
+    { name: "name", label: "Name", required: true, maxLength: 60 },
+    {
+      name: "kind",
+      label: "Kind",
+      kind: "select",
+      createOnly: true,
+      options: [
+        { value: "fixed", label: "Fixed hours" },
+        { value: "flexi", label: "Flexi, with core hours" },
+      ],
+    },
+    { name: "startTime", label: "Start", required: true, inputType: "time" },
+    { name: "endTime", label: "End", required: true, inputType: "time", hint: "An end before the start is the next day." },
+    { name: "breakMinutes", label: "Break (minutes)", inputType: "number" },
+    { name: "weekdays", label: "Week", kind: "select", options: WEEK_OPTIONS },
+    { name: "coreStart", label: "Core start", inputType: "time", hint: "Flexi shifts only." },
+    { name: "coreEnd", label: "Core end", inputType: "time", hint: "Flexi shifts only." },
+    { name: "netHours", label: "Hours a day", inputType: "number", hint: "Flexi shifts only, such as 8." },
+    ...(edit
+      ? [
+          {
+            name: "status",
+            label: "Status",
+            kind: "select" as const,
+            options: [
+              { value: "active", label: "Active" },
+              { value: "inactive", label: "Inactive: kept where used, not assigned anew" },
+            ],
+          },
+        ]
+      : []),
+  ];
+  const initial: Values = edit
+    ? {
+        name: edit.name,
+        kind: edit.kind,
+        startTime: edit.startTime,
+        endTime: edit.endTime,
+        breakMinutes: String(edit.breakMinutes),
+        weekdays: [...edit.weekdays].sort().join(","),
+        coreStart: edit.coreStart ?? "",
+        coreEnd: edit.coreEnd ?? "",
+        netHours: edit.kind === "flexi" ? String(edit.netMinutes / 60) : "",
+        status: edit.active ? "active" : "inactive",
+      }
+    : { name: "", kind: "fixed", startTime: "", endTime: "", breakMinutes: "60", weekdays: "1,2,3,4,5", coreStart: "", coreEnd: "", netHours: "" };
+  return (
+    <div className="grid gap-5">
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <section aria-labelledby="shifts-h" className={sectionClass}>
+          <Heading
+            id="shifts-h"
+            title="Shifts"
+            action={
+              canManage && (
+                <button type="button" className={primaryClass} onClick={() => setEditing({ mode: "add" })}>
+                  <Plus aria-hidden="true" className="size-4" />
+                  Add shift
+                </button>
+              )
+            }
+          />
+          {list.length === 0 ? (
+            <EmptyState title="No shifts yet">Add the company&apos;s shifts, such as General 09:00 to 18:00.</EmptyState>
+          ) : (
+            <ul className="grid">
+              {list.map((s) => (
+                <li key={s.id} className={rowClass}>
+                  <span className="grid min-w-0 flex-1 gap-0.5">
+                    <span className="flex items-center gap-2 font-semibold text-ac-fg">
+                      {s.name}
+                      {!s.active && <StatusPill status="inactive" />}
+                    </span>
+                    <span className="text-[12px] text-ac-muted">
+                      {shiftSub(s)}
+                      {s.branches.length > 0 && ` · Default for ${s.branches.map((b) => b.name).join(", ")}`}
+                      {s.source && ` · ${s.source}`}
+                    </span>
+                  </span>
+                  <span className="font-semibold text-ac-fg tabular-nums">{shiftTime(s)}</span>
+                  {canManage && (
+                    <button type="button" className={smallButton} aria-label={`Edit ${s.name}`} onClick={() => setEditing({ mode: "edit", shift: s })}>
+                      Edit
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="rules-h" className={sectionClass}>
+          <Heading id="rules-h" title="Attendance rules" />
+          <ul className="grid">
+            <li className={rowClass}>
+              <span className="grid flex-1 gap-0.5">
+                <span className="font-semibold text-ac-fg">Late mark</span>
+                <span className="text-[12px] text-ac-muted">After a {st.graceMinutes}-minute grace · recorded only, never leave or pay</span>
+              </span>
+              <span className="font-semibold text-ac-fg">{st.graceMinutes} min</span>
+              {canManage && (
+                <button type="button" className={smallButton} onClick={() => setGrace(true)}>
+                  Change grace
+                </button>
+              )}
+            </li>
+            {(
+              [
+                ["Half day", "Not applied (BR-ATT-001 open)"],
+                ["Geofence", "Not used (BR-DATA-001)"],
+                ["Work from home", "Not built (ATT-007)"],
+              ] as const
+            ).map(([k, sub]) => (
+              <li key={k} className={rowClass}>
+                <span className="grid flex-1 gap-0.5">
+                  <span className="font-semibold text-ac-fg">{k}</span>
+                  <span className="text-[12px] text-ac-muted">{sub}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <StateLimits rules={st.rules} />
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        {canSeeBranches ? (
+          <BranchShifts api={api} shifts={list} canManage={canManage} onChanged={reloadShifts} />
+        ) : (
+          <p className={cn(sectionClass, "text-[13px] text-ac-muted")}>
+            Each shift names the branches it is the default for. Branches are listed here for people who can see the organisation.
+          </p>
+        )}
+        <Safeguards key={st.version} api={api} settings={st} canManage={canManage} onSaved={reloadSettings} />
+      </div>
+      <RecordEditor<Shift>
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+        title={edit ? `Edit ${edit.name}` : "Add shift"}
+        submitLabel={edit ? "Save" : "Add shift"}
+        fields={fields}
+        initial={initial}
+        editing={edit !== null}
+        conflictField="name"
+        check={(v) => ({
+          coreStart: v.kind === "flexi" && (!v.coreStart || !v.coreEnd) ? "A flexi shift needs its core hours." : undefined,
+          netHours: v.kind === "flexi" && !(Number(v.netHours) > 0) ? "A flexi shift needs its hours a day." : undefined,
+        })}
+        invalidMessages={SHIFT_INVALID}
+        save={(v) => onForm(edit ? updateShift(api, edit.id, edit.version, shiftBody({ ...v, kind: edit.kind }, true)) : createShift(api, shiftBody(v, false) as Schemas["ShiftCreate"]))}
+        onSaved={reloadShifts}
+      />
+      <RecordEditor<Schemas["AttendanceSettings"]>
+        open={grace}
+        onOpenChange={setGrace}
+        title="Change the grace minutes"
+        submitLabel="Save"
+        fields={[{ name: "graceMinutes", label: "Grace minutes", required: true, inputType: "number", hint: "0 to 120. Provisional default 15 (BR-ATT-001)." }]}
+        initial={{ graceMinutes: String(st.graceMinutes) }}
+        editing
+        conflictField="graceMinutes"
+        check={(v) => ({ graceMinutes: /^\d+$/.test(v.graceMinutes ?? "") && Number(v.graceMinutes) <= 120 ? undefined : "Give 0 to 120 minutes." })}
+        invalidMessages={{ graceMinutes: { out_of_range: "Give 0 to 120 minutes." } }}
+        save={(v) => updateGrace(api, st.version, Number(v.graceMinutes))}
+        onSaved={reloadSettings}
+      />
+    </div>
+  );
+}
+
+function StateLimits({ rules }: { rules: readonly Schemas["StateRule"][] }) {
+  return (
+    <section aria-labelledby="limits-h" className={sectionClass}>
+      <Heading id="limits-h" title="State limits" />
+      <p className="text-[13px] text-ac-muted">
+        The most a shift may be worked in a day, and the hours in which women&apos;s night work needs consent and safeguards, by the branch&apos;s state. Shifts may
+        span at most 12 hours. These are provisional defaults; the owner changes them in a new version.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <caption className="sr-only">State limits (provisional defaults, BR-ATT-001)</caption>
+          <thead className="text-[12px] text-ac-muted">
+            <tr>
+              <th scope="col" className="py-2 pr-4 font-medium">State</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Daily limit</th>
+              <th scope="col" className="py-2 pr-4 font-medium">Night hours</th>
+              <th scope="col" className="py-2 font-medium">Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rules.map((r) => (
+              <tr key={r.stateCode} className="border-t border-ac-border">
+                <th scope="row" className="py-2 pr-4 font-semibold text-ac-fg">{r.name}</th>
+                <td className="py-2 pr-4 tabular-nums">{hours(r.dailyCapMinutes)}</td>
+                <td className="py-2 pr-4 tabular-nums">
+                  {r.nightStart}–{r.nightEnd}
+                </td>
+                <td className="py-2 text-[12px] text-ac-muted">{r.source}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function BranchShifts({ api, shifts, canManage, onChanged }: { api: ApiClient; shifts: readonly Shift[]; canManage: boolean; onChanged: () => void }) {
+  const [branches, reload] = useLoad(() => listBranches(api), [api]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const active = shifts.filter((s) => s.active);
+  return (
+    <section aria-labelledby="branch-shifts-h" className={sectionClass}>
+      <Heading id="branch-shifts-h" title="Branch shifts" />
+      {branches.kind === "loading" ? (
+        <LoadingRows rows={2} label="Loading branches" />
+      ) : branches.kind !== "ok" ? (
+        <ErrorState message={failMessage(branches)} onRetry={reload} />
+      ) : (
+        <>
+      <p className="text-[13px] text-ac-muted">The shift of a branch&apos;s people who have none of their own. Without one, nobody there is marked late.</p>
+      {problem && (
+        <p role="alert" className="text-[13px] text-ac-error">
+          {problem}
+        </p>
+      )}
+      <ul className="grid">
+        {branches.data
+          .filter((b) => b.status === "active")
+          .map((b) => (
+            <li key={b.id} className={cn(rowClass, "flex-wrap")}>
+              <span className="grid min-w-0 flex-1 basis-48 gap-0.5">
+                <span className="font-semibold text-ac-fg">{b.name}</span>
+                <span className="text-[12px] text-ac-muted">{b.state ? `${b.state}${b.stateCode ? "" : " · state limits not set: company values"}` : "State not set: company values"}</span>
+              </span>
+              <label className="sr-only" htmlFor={`bs-${b.id}`}>
+                Shift for {b.name}
+              </label>
+              <select
+                id={`bs-${b.id}`}
+                className="h-8 w-full min-w-0 truncate rounded-md border border-ac-border-strong bg-ac-card px-2 text-[13px] text-ac-fg disabled:opacity-70 sm:w-56"
+                disabled={!canManage}
+                value={b.defaultShiftId ?? ""}
+                onChange={async (e) => {
+                  setProblem(null);
+                  const r = await setBranchShift(api, b.id, e.target.value || null);
+                  if (r.kind === "ok") {
+                    reload();
+                    onChanged();
+                  } else
+                    setProblem(
+                      r.kind === "invalid" && r.fields.shiftId === "daily_cap"
+                        ? `That shift is longer than the daily limit for ${b.state ?? "this branch"} (provisional default, BR-ATT-001).`
+                        : failMessage(r),
+                    );
+                }}
+              >
+                <option value="">No shift</option>
+                {active.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({shiftTime(s)})
+                  </option>
+                ))}
+              </select>
+            </li>
+          ))}
+      </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+function Safeguards({ api, settings, canManage, onSaved }: { api: ApiClient; settings: Schemas["AttendanceSettings"]; canManage: boolean; onSaved: () => void }) {
+  const g = settings.safeguards;
+  const [checked, setChecked] = useState<Set<SafeguardItem>>(() => new Set(g.items));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  return (
+    <section aria-labelledby="guards-h" className={sectionClass}>
+      <Heading id="guards-h" title="Night-work safeguards" />
+      <p className="text-[13px] text-ac-muted">{g.rule}</p>
+      <p className="text-[13px] font-semibold text-ac-fg">
+        {g.complete ? "Complete" : "Not complete"}
+        {g.confirmedBy && g.confirmedAt ? (
+          <span className="block font-normal text-ac-muted">
+            Confirmed by {g.confirmedBy} on {shortDay(g.confirmedAt.slice(0, 10))}
+          </span>
+        ) : (
+          <span className="block font-normal text-ac-muted">Not confirmed yet</span>
+        )}
+      </p>
+      <fieldset className="grid gap-2">
+        <legend className="sr-only">Safeguards in place</legend>
+        {SAFEGUARD_ITEMS.map((k) => (
+          <label key={k} className="flex items-center gap-2 text-[13px] text-ac-fg">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--ac-primary)]"
+              disabled={!canManage}
+              checked={checked.has(k)}
+              onChange={(e) => {
+                const next = new Set(checked);
+                if (e.target.checked) next.add(k);
+                else next.delete(k);
+                setChecked(next);
+              }}
+            />
+            {safeguardLabel(k)}
+          </label>
+        ))}
+      </fieldset>
+      {problem && (
+        <p role="alert" className="text-[13px] text-ac-error">
+          {problem}
+        </p>
+      )}
+      {canManage && (
+        <button
+          type="button"
+          className={cn(primaryClass, "justify-self-start")}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setProblem(null);
+            const r = await confirmSafeguards(api, SAFEGUARD_ITEMS.filter((k) => checked.has(k)));
+            setBusy(false);
+            if (r.kind === "ok") onSaved();
+            else setProblem(failMessage(r));
+          }}
+        >
+          Confirm safeguards
+        </button>
+      )}
+    </section>
+  );
+}
+
+// ---- An employee's shift ----
+
+const FROM_WORDS: Record<Schemas["ShiftAssignments"]["currentFrom"], string> = {
+  assignment: "Assigned to this person",
+  branch: "The branch's shift",
+  none: "No shift: no late marks",
+};
+
+export function EmployeeShift({ api, employeeId, today, canManage }: { api: ApiClient; employeeId: string; today: string; canManage: boolean }) {
+  const [assignments, reload] = useLoad(() => listShiftAssignments(api, employeeId), [api, employeeId]);
+  const [consent, reloadConsent] = useLoad(() => getNightConsent(api, employeeId), [api, employeeId]);
+  const [shifts, setShifts] = useState<readonly Shift[]>([]);
+  const [changing, setChanging] = useState(false);
+  const [consenting, setConsenting] = useState(false);
+  useEffect(() => {
+    if (!canManage) return;
+    void listShifts(api).then((r) => r.kind === "ok" && setShifts(r.data.data));
+  }, [api, canManage]);
+  // A reporting manager without attendance rights reads the month only.
+  if (assignments.kind === "forbidden" || assignments.kind === "not_found") return null;
+  if (assignments.kind === "loading") return <LoadingRows rows={2} label="Loading the shift" />;
+  if (assignments.kind !== "ok") return <ErrorState message={failMessage(assignments)} onRetry={reload} />;
+  const a = assignments.data;
+  const c = consent.kind === "ok" ? consent.data : null;
+  const open = c?.history.find((h) => h.revokedOn === null) ?? null;
+  const last = c?.history[0] ?? null;
+  return (
+    <section aria-labelledby="emp-shift-h" className={sectionClass}>
+      <Heading
+        id="emp-shift-h"
+        title="Shift"
+        action={
+          canManage && (
+            <button type="button" className={smallButton} onClick={() => setChanging(true)}>
+              Change shift
+            </button>
+          )
+        }
+      />
+      <p className="text-[13px] text-ac-fg">
+        <span className="font-semibold">{a.current ? `${a.current.name} · ${a.current.startTime}–${a.current.endTime}` : "No shift"}</span>
+        <span className="block text-ac-muted">{FROM_WORDS[a.currentFrom]}</span>
+      </p>
+      {a.data.length > 0 && (
+        <table className="w-full text-left text-[13px]">
+          <caption className="sr-only">Shift history</caption>
+          <thead className="text-[12px] text-ac-muted">
+            <tr>
+              <th scope="col" className="py-1.5 pr-4 font-medium">Shift</th>
+              <th scope="col" className="py-1.5 pr-4 font-medium">From</th>
+              <th scope="col" className="py-1.5 font-medium">Until</th>
+            </tr>
+          </thead>
+          <tbody>
+            {a.data.map((x) => (
+              <tr key={x.id} className="border-t border-ac-border">
+                <td className="py-1.5 pr-4 text-ac-fg">{x.shift.name}</td>
+                <td className="py-1.5 pr-4 tabular-nums">{shortDay(x.effectiveFrom)}</td>
+                <td className="py-1.5 tabular-nums">{x.effectiveTo ? shortDay(x.effectiveTo) : "Open-ended"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="flex flex-wrap items-center gap-2 border-t border-ac-border pt-3 text-[13px]">
+        <span className="flex-1 text-ac-fg">
+          {open
+            ? `Night-work consent: in force since ${shortDay(open.givenOn)}`
+            : last?.revokedOn
+              ? `Night-work consent: revoked on ${shortDay(last.revokedOn)}`
+              : "Night-work consent: not recorded"}
+        </span>
+        {canManage && c && (
+          <button type="button" className={smallButton} onClick={() => setConsenting(true)}>
+            {open ? "Revoke consent" : "Record consent"}
+          </button>
+        )}
+      </div>
+      <RecordEditor<Schemas["ShiftAssignment"]>
+        open={changing}
+        onOpenChange={setChanging}
+        title="Change shift"
+        submitLabel="Change shift"
+        fields={[
+          { name: "shiftId", label: "Shift", kind: "select", required: true, options: [{ value: "", label: "Choose a shift" }, ...shifts.filter((s) => s.active).map((s) => ({ value: s.id, label: `${s.name} (${shiftTime(s)})` }))] },
+          { name: "effectiveFrom", label: "From", required: true, inputType: "date", hint: "The current shift ends the day before." },
+        ]}
+        initial={{ shiftId: "", effectiveFrom: today }}
+        editing={false}
+        conflictField="shiftId"
+        conflictMessages={{
+          night_safeguards_missing:
+            "This shift falls in the state's night hours: confirm the night safeguards (Attendance › Shifts & rules) and record the employee's written consent first.",
+        }}
+        invalidMessages={{
+          effectiveFrom: { overlap: "The current shift starts on or after this date. Choose a later date." },
+          shiftId: {
+            daily_cap: "This shift is longer than the daily limit of the employee's state (provisional default, BR-ATT-001).",
+            inactive: "This shift is inactive. Choose an active shift.",
+            not_found: "The shift no longer exists. Choose another.",
+          },
+        }}
+        save={(v) => assignShift(api, employeeId, { shiftId: v.shiftId ?? "", effectiveFrom: v.effectiveFrom ?? today })}
+        onSaved={reload}
+      />
+      <RecordEditor<Schemas["NightConsent"]>
+        open={consenting}
+        onOpenChange={setConsenting}
+        title={open ? "Revoke night-work consent" : "Record night-work consent"}
+        submitLabel={open ? "Revoke consent" : "Record consent"}
+        fields={[
+          {
+            name: "date",
+            label: open ? "Revoked on" : "Given on",
+            required: true,
+            inputType: "date",
+            hint: open ? "Night shifts in progress end on this date." : "The date of the employee's written consent.",
+          },
+        ]}
+        initial={{ date: today }}
+        editing={false}
+        conflictField="date"
+        conflictMessages={{
+          already_given: "Written consent is already recorded.",
+          not_given: "No written consent is in force.",
+          night_assignment_scheduled: "A night shift starts on or after this date. Change that shift first.",
+        }}
+        save={(v) => recordNightConsent(api, employeeId, { action: open ? "revoke" : "give", date: v.date ?? today })}
+        onSaved={() => {
+          reloadConsent();
+          reload();
+        }}
+      />
+    </section>
+  );
+}

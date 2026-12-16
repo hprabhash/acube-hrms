@@ -60,6 +60,96 @@ describe("BranchesPanel", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("shows the branch's state rules and shift, and sets the shift from the drawer (IMP-147)", async () => {
+    const user = userEvent.setup();
+    const shifts = {
+      data: [
+        { id: "s1", name: "General", kind: "fixed", startTime: "09:00", endTime: "18:00", breakMinutes: 60, weekdays: [1, 2, 3, 4, 5], coreStart: null, coreEnd: null, netMinutes: 480, crossesMidnight: false, active: true, source: null, branches: [], version: '"1"' },
+        { id: "s2", name: "Late", kind: "fixed", startTime: "11:00", endTime: "20:00", breakMinutes: 60, weekdays: [1, 2, 3, 4, 5], coreStart: null, coreEnd: null, netMinutes: 480, crossesMidnight: false, active: true, source: null, branches: [], version: '"1"' },
+      ],
+      rules: [],
+    };
+    let put: unknown = null;
+    const { api, calls } = store("/branches", [{ ...chennai, stateCode: "IN-TN", defaultShiftId: "s1" }, { ...blr, state: "Kerala", stateCode: null, defaultShiftId: null }], (c) => {
+      if (c.method === "GET" && c.url === "/shifts") return [200, shifts];
+      if (c.method === "PUT" && c.url === "/branches/b1/default-shift") {
+        put = c.body;
+        return [200, { ...chennai, stateCode: "IN-TN", defaultShiftId: "s2" }];
+      }
+      return undefined;
+    });
+    render(<BranchesPanel api={api} canManage canSetShift />);
+    const list = await screen.findByRole("list", { name: "Branches" });
+    const cards = within(list).getAllByRole("listitem");
+    expect(await within(cards[0]!).findByText("General · 09:00–18:00")).toBeTruthy();
+    expect(within(cards[0]!).getByText("Tamil Nadu limits")).toBeTruthy();
+    expect(within(cards[1]!).getByText("Not recognised: company values")).toBeTruthy();
+    expect(within(cards[1]!).getByText("No shift")).toBeTruthy();
+    await user.click(within(cards[0]!).getByRole("button", { name: /Edit branch/ }));
+    const dialog = screen.getByRole("dialog");
+    await user.selectOptions(within(dialog).getByLabelText("Default shift"), "s2");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(put).toEqual({ shiftId: "s2" }));
+    // Only the shift changed: the branch itself is not patched.
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+  });
+
+  it("sets the shift before the details, with the version it returns; a refused shift saves nothing (Codex IMP-147)", async () => {
+    const user = userEvent.setup();
+    const shifts = {
+      data: [{ id: "s2", name: "Long", kind: "fixed", startTime: "08:00", endTime: "19:00", breakMinutes: 60, weekdays: [1, 2, 3, 4, 5], coreStart: null, coreEnd: null, netMinutes: 600, crossesMidnight: false, active: true, source: null, branches: [], version: '"1"' }],
+      rules: [],
+    };
+    let refuse = true;
+    const { api, calls } = store("/branches", [{ ...chennai, stateCode: "IN-TN", defaultShiftId: null }], (c) => {
+      if (c.method === "GET" && c.url === "/shifts") return [200, shifts];
+      if (c.method === "PUT" && c.url === "/branches/b1/default-shift")
+        return refuse
+          ? [422, { type: "/problems/validation-failed", title: "Some fields need attention", status: 422, code: "validation_failed", errors: [{ pointer: "/shiftId", code: "daily_cap", message: "Too long." }] }]
+          : [200, { ...chennai, stateCode: "IN-TN", defaultShiftId: "s2", version: '"50"' }];
+      return undefined;
+    });
+    render(<BranchesPanel api={api} canManage canSetShift />);
+    await user.click(await screen.findByRole("button", { name: /Edit branch/ }));
+    const dialog = screen.getByRole("dialog");
+    await user.clear(within(dialog).getByLabelText("City"));
+    await user.type(within(dialog).getByLabelText("City"), "Guindy");
+    await user.selectOptions(within(dialog).getByLabelText("Default shift"), "s2");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    expect(await within(dialog).findByText(/longer than this state's daily limit/)).toBeTruthy();
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(0);
+    refuse = false;
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
+    const patch = calls.find((c) => c.method === "PATCH")!;
+    expect(patch.headers.get("If-Match")).toBe('"50"');
+    expect(patch.body).toMatchObject({ city: "Guindy" });
+  });
+
+  it("after the shift is set and the details fail, a retry sends the details only, with the new version", async () => {
+    const user = userEvent.setup();
+    const shifts = { data: [{ id: "s2", name: "Late", kind: "fixed", startTime: "11:00", endTime: "20:00", breakMinutes: 60, weekdays: [1, 2, 3, 4, 5], coreStart: null, coreEnd: null, netMinutes: 480, crossesMidnight: false, active: true, source: null, branches: [], version: '"1"' }], rules: [] };
+    let patches = 0;
+    const { api, calls } = store("/branches", [{ ...chennai, stateCode: "IN-TN", defaultShiftId: null }], (c) => {
+      if (c.method === "GET" && c.url === "/shifts") return [200, shifts];
+      if (c.method === "PUT" && c.url === "/branches/b1/default-shift") return [200, { ...chennai, stateCode: "IN-TN", defaultShiftId: "s2", version: '"50"' }];
+      if (c.method === "PATCH" && patches++ === 0) return [422, { type: "/problems/validation-failed", title: "Some fields need attention", status: 422, code: "validation_failed", errors: [{ pointer: "/city", code: "too_long", message: "Too long." }] }];
+      return undefined;
+    });
+    render(<BranchesPanel api={api} canManage canSetShift />);
+    await user.click(await screen.findByRole("button", { name: /Edit branch/ }));
+    const dialog = screen.getByRole("dialog");
+    await user.clear(within(dialog).getByLabelText("City"));
+    await user.type(within(dialog).getByLabelText("City"), "Guindy");
+    await user.selectOptions(within(dialog).getByLabelText("Default shift"), "s2");
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(patches).toBe(1));
+    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(patches).toBe(2));
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+    expect(calls.filter((c) => c.method === "PATCH")[1]!.headers.get("If-Match")).toBe('"50"');
+  });
+
   it("asks for required fields before calling the API", async () => {
     const user = userEvent.setup();
     const { api, calls } = store("/branches", []);

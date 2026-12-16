@@ -345,6 +345,8 @@ const branch = (n, code, name, city, state, status = "active") => ({
   name,
   city,
   state,
+  stateCode: { "Tamil Nadu": "IN-TN", Karnataka: "IN-KA" }[state] ?? null,
+  defaultShiftId: n <= 2 ? id(1501) : null,
   status,
   version: `"${n}"`,
 });
@@ -489,6 +491,52 @@ const LEAVE_BALANCES = [
     available: null,
   },
 ];
+// Shifts and attendance policy (IMP-147; BR-ATT-001 provisional defaults), worst-case names.
+const SHIFT_SRC = "Provisional default (BR-ATT-001): research 2026-12-15 items 3 and 17";
+const SHIFT_REF = { id: id(1501), name: "General", startTime: "09:00", endTime: "18:00" };
+const SHIFT = (n, name, kind, startTime, endTime, extra = {}) => ({
+  id: id(1500 + n),
+  name,
+  kind,
+  startTime,
+  endTime,
+  breakMinutes: 60,
+  weekdays: [1, 2, 3, 4, 5],
+  coreStart: null,
+  coreEnd: null,
+  netMinutes: 480,
+  crossesMidnight: endTime <= startTime,
+  active: true,
+  source: null,
+  branches: [],
+  version: `"${n}"`,
+  ...extra,
+});
+const SHIFTS = [
+  SHIFT(1, "General", "fixed", "09:00", "18:00", { source: "Provisional default (BR-ATT-001)", branches: [{ id: id(101), name: "Chennai head office" }, { id: id(102), name: "Coimbatore" }] }),
+  SHIFT(2, "Flexi", "flexi", "08:00", "20:00", { breakMinutes: 0, coreStart: "11:00", coreEnd: "16:00" }),
+  SHIFT(3, "US support for the North American enterprise customers", "fixed", "18:30", "03:30", { weekdays: [1, 2, 3, 4, 5, 6] }),
+  SHIFT(4, "Old early shift", "fixed", "07:00", "16:00", { active: false }),
+];
+const STATE_RULES = [
+  { stateCode: "IN-KA", name: "Karnataka", dailyCapMinutes: 540, nightStart: "19:00", nightEnd: "06:00", source: SHIFT_SRC },
+  { stateCode: "IN-MH", name: "Maharashtra", dailyCapMinutes: 600, nightStart: "21:30", nightEnd: "07:00", source: SHIFT_SRC },
+  { stateCode: "IN-TG", name: "Telangana", dailyCapMinutes: 600, nightStart: "20:30", nightEnd: "06:00", source: SHIFT_SRC },
+  { stateCode: "IN-TN", name: "Tamil Nadu", dailyCapMinutes: 480, nightStart: "20:00", nightEnd: "06:00", source: SHIFT_SRC },
+  { stateCode: "*", name: "State not set", dailyCapMinutes: 480, nightStart: "19:00", nightEnd: "07:00", source: SHIFT_SRC },
+];
+const ATT_SETTINGS = {
+  graceMinutes: 15,
+  safeguards: {
+    items: ["transport", "gps", "cctv"],
+    complete: false,
+    confirmedAt: "2026-12-15T05:00:00Z",
+    confirmedBy: "Lakshmi Sundaram from People Operations and Employee Experience",
+    rule: "Women may work in the state's night hours only with their written consent and these safeguards in place (OSH Code s.43). Recorded, not judged.",
+  },
+  rules: STATE_RULES,
+  version: '"3"',
+};
 // Attendance (S9): December 2026 with every kind of day, a long holiday name and leave name.
 const at = (d, hm) => new Date(`${d}T${hm}:00+05:30`).toISOString();
 const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
@@ -558,6 +606,9 @@ const ATT_DAYS = Array.from({ length: 31 }, (_, i) => {
     lastOut: ps[3].punchedAt,
     workedMinutes: 523,
     correction: i === 1 ? "approved" : null,
+    shift: SHIFT_REF,
+    // IMP-147: late marks, recorded only; one day also over the state's daily limit.
+    marks: i === 9 ? ["late"] : i === 10 ? ["late", "over_daily_limit"] : [],
   };
 });
 const ATT_TODAY = {
@@ -2318,10 +2369,26 @@ Object.assign(LISTS, {
   },
   // Attendance (S9).
   "/api/v1/me/attendance/today": ATT_TODAY,
-  "/api/v1/me/attendance/days": { month: "2026-12", data: ATT_DAYS },
+  "/api/v1/me/attendance/days": { month: "2026-12", data: ATT_DAYS, lateDays: 2 },
   [`/api/v1/employees/${id(802)}/attendance/days`]: {
     month: "2026-12",
     data: ATT_DAYS,
+    lateDays: 2,
+  },
+  // Shifts and attendance policy (IMP-147).
+  "/api/v1/shifts": { data: SHIFTS, rules: STATE_RULES },
+  "/api/v1/attendance-settings": ATT_SETTINGS,
+  [`/api/v1/employees/${id(802)}/shift-assignments`]: {
+    data: [
+      { id: id(1511), shift: SHIFT_REF, effectiveFrom: "2026-11-01", effectiveTo: null, createdAt: "2026-11-01T05:00:00Z" },
+      { id: id(1512), shift: { id: id(1503), name: SHIFTS[2].name, startTime: "18:30", endTime: "03:30" }, effectiveFrom: "2026-06-01", effectiveTo: "2026-10-31", createdAt: "2026-06-01T05:00:00Z" },
+    ],
+    current: SHIFT_REF,
+    currentFrom: "assignment",
+  },
+  [`/api/v1/employees/${id(802)}/night-consent`]: {
+    inForce: false,
+    history: [{ id: id(1521), givenOn: "2026-06-01", revokedOn: "2026-10-31" }],
   },
   "/api/v1/me/attendance/corrections": {
     data: CORRECTIONS,

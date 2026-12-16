@@ -485,7 +485,24 @@ func SeedBrowser(e *Env) {
 		// The documents journey (IMP-120): Hema HR opens an employee's record and reviews and
 		// uploads their documents.
 		e.Grant(hr, "employees.records.view", "employees.documents.view", "employees.documents.manage")
+		seedBrowserShifts(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "911", 1))
 	}
+}
+
+// seedBrowserShifts gives the shifts journey (IMP-147) an attendance manager for every branch
+// (shifts@..., "Sana Shifts"), who adds a shift and assigns it from the employee's record, and an
+// employee of their own at the head office with no punches and no gender recorded (ishaan@...,
+// "Ishaan I"), who checks in. Accounts of their own keep the shared ones under the sign-in limit (KL-115).
+func seedBrowserShifts(e *Env, tenant, adminEmail, fixture, code string) {
+	e.T.Helper()
+	at := func(name string) string { return strings.Replace(adminEmail, "orgadmin@", name+"@", 1) }
+	e.Grant(e.User(tenant, at("shifts"), "Sana Shifts"), "attendance.view", "attendance.manage", "employees.directory.view", "employees.records.view")
+	ishaan := e.User(tenant, at("ishaan"), "Ishaan I")
+	e.GrantRoleKey(ishaan, "employee")
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Ishaan', 'I', $4, '2026-01-05', 'active') RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, tenant, ishaan, code, at("ishaan"), fixture+"2", fixture+"3", fixture+"4")
 }
 
 // seedBrowserProfileChanges gives the profile changes journey (IMP-143) an employee of their own

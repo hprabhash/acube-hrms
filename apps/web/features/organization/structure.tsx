@@ -28,6 +28,7 @@ import {
   type Designation,
   type Grade,
 } from "./org-client";
+import { listShifts, setBranchShift } from "@/features/attendance/attendance-client";
 import { RecordEditor, optional, type FieldSpec, type Values } from "./record-editor";
 
 export type StructureTab = "branches" | "departments" | "designations" | "lists";
@@ -76,15 +77,44 @@ function Toolbar({ count, noun, canManage, onAdd }: { count: number; noun: strin
   );
 }
 
-export function BranchesPanel({ api, canManage }: { api: ApiClient; canManage: boolean }) {
+/** The state limits a branch's state gets (IMP-146): its state's, else the company values. */
+function stateRulesWords(b: Branch): string {
+  if (b.stateCode) return `${b.state} limits`;
+  return b.state ? "Not recognised: company values" : "Not set: company values";
+}
+
+/**
+ * Branches; IMP-147 adds each branch's state limits and shift, and with canSetShift
+ * (attendance.manage) the drawer's "Default shift". Without attendance rights the shifts are
+ * not read, so the shift row and field stay hidden.
+ */
+export function BranchesPanel({ api, canManage, canSetShift = false }: { api: ApiClient; canManage: boolean; canSetShift?: boolean }) {
   const [state, reload] = useLoad(() => listBranches(api), [api]);
+  const [shiftList] = useLoad(() => listShifts(api), [api]);
+  const shifts = shiftList.kind === "ok" ? shiftList.data.data : null;
+  const shiftName = (id: string | null) => {
+    const s = id ? shifts?.find((x) => x.id === id) : null;
+    return s ? `${s.name} · ${s.startTime}–${s.endTime}` : "No shift";
+  };
   const ed = useEditor<Branch>();
   const fields: FieldSpec[] = [
     { name: "code", label: "Code", required: true, maxLength: 20, upper: true, createOnly: true, hint: "Up to 20 capital letters, digits, - or _. Cannot change later." },
     { name: "name", label: "Name", required: true, maxLength: 200 },
     { name: "city", label: "City", maxLength: 100 },
-    { name: "state", label: "State", maxLength: 100, hint: "The state decides which state rules apply to the branch, such as Professional Tax." },
+    { name: "state", label: "State", maxLength: 100, hint: "The state decides which state rules apply to the branch, such as Professional Tax and the daily hours limit." },
     STATUS_FIELD,
+    ...(canSetShift && shifts
+      ? [
+          {
+            name: "defaultShiftId",
+            label: "Default shift",
+            kind: "select" as const,
+            createOnly: false,
+            options: [{ value: "", label: "No shift" }, ...shifts.filter((s) => s.active).map((s) => ({ value: s.id, label: `${s.name} (${s.startTime}–${s.endTime})` }))],
+            hint: "For people here without a shift of their own. Set it after the branch is added.",
+          },
+        ]
+      : []),
   ];
   if (state.kind === "loading") return <LoadingRows label="Loading branches" />;
   if (state.kind !== "ok") return <ErrorState message={failMessage(state)} onRetry={reload} />;
@@ -118,6 +148,16 @@ export function BranchesPanel({ api, canManage }: { api: ApiClient; canManage: b
                   <dt className="text-ac-muted">State</dt>
                   <dd className="text-right font-medium text-ac-fg">{b.state ?? "Not set"}</dd>
                 </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-ac-muted">State limits</dt>
+                  <dd className="text-right font-medium text-ac-fg">{stateRulesWords(b)}</dd>
+                </div>
+                {shifts && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-ac-muted">Shift</dt>
+                    <dd className="text-right font-medium text-ac-fg">{shiftName(b.defaultShiftId)}</dd>
+                  </div>
+                )}
               </dl>
               {canManage && (
                 <div className="flex justify-end border-t border-ac-border px-4 py-3">
@@ -136,20 +176,42 @@ export function BranchesPanel({ api, canManage }: { api: ApiClient; canManage: b
         onOpenChange={(o) => !o && ed.close()}
         title={editing ? `Edit ${row?.name}` : "Add branch"}
         submitLabel={editing ? "Save changes" : "Add branch"}
-        fields={editing ? fields : fields.filter((f) => f.name !== "status")}
+        fields={editing ? fields : fields.filter((f) => f.name !== "status" && f.name !== "defaultShiftId")}
         editing={editing}
         conflictField="code"
-        initial={row ? { code: row.code, name: row.name, city: row.city ?? "", state: row.state ?? "", status: row.status } : { code: "", name: "", city: "", state: "" }}
-        save={(v: Values) =>
+        initial={
           row
-            ? updateBranch(api, row.id, row.version, {
-                name: v.name!.trim(),
-                city: optional(v.city, true),
-                state: optional(v.state, true),
-                status: v.status as Branch["status"],
-              })
-            : createBranch(api, { code: v.code!.trim(), name: v.name!.trim(), city: optional(v.city, false) ?? undefined, state: optional(v.state, false) ?? undefined })
+            ? { code: row.code, name: row.name, city: row.city ?? "", state: row.state ?? "", status: row.status, defaultShiftId: row.defaultShiftId ?? "" }
+            : { code: "", name: "", city: "", state: "" }
         }
+        invalidMessages={{
+          defaultShiftId: {
+            daily_cap: "That shift is longer than this state's daily limit (provisional default, BR-ATT-001).",
+            inactive: "This shift is inactive. Choose an active shift.",
+            not_found: "The shift no longer exists. Choose another.",
+          },
+        }}
+        save={async (v: Values) => {
+          if (!row)
+            return createBranch(api, { code: v.code!.trim(), name: v.name!.trim(), city: optional(v.city, false) ?? undefined, state: optional(v.state, false) ?? undefined });
+          const details = { name: v.name!.trim(), city: optional(v.city, true), state: optional(v.state, true), status: v.status as Branch["status"] };
+          const changed = details.name !== row.name || details.city !== row.city || details.state !== row.state || details.status !== row.status;
+          const shift = v.defaultShiftId === undefined ? undefined : v.defaultShiftId || null;
+          const shiftChanged = shift !== undefined && shift !== (row.defaultShiftId ?? null);
+          if (!shiftChanged) return updateBranch(api, row.id, row.version, details);
+          // The shift first (a separate, audited action): a refusal lands on its field and saves
+          // nothing. The details follow with the version it returns; if they fail, the drawer moves
+          // to the saved branch, so a retry sends the details only, with the current version.
+          const r = await setBranchShift(api, row.id, shift);
+          if (r.kind === "invalid") return { kind: "invalid" as const, fields: { defaultShiftId: r.fields.shiftId ?? "invalid" } };
+          if (r.kind !== "ok" || !changed) return r;
+          const saved = await updateBranch(api, row.id, r.data.version, details);
+          if (saved.kind !== "ok") {
+            ed.change(r.data);
+            reload();
+          }
+          return saved;
+        }}
         onSaved={reload}
       />
     </div>

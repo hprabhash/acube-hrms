@@ -3,7 +3,7 @@
 // bank accounts, masked. They edit their own contact details at once, ask HR to change what HR
 // holds, and send bank account and PAN changes for approval (IMP-143; profile-changes.tsx).
 import { useState } from "react";
-import { CircleAlert, IdCard, Mail, UserRound } from "lucide-react";
+import { Building2, CircleAlert, Clock3, IdCard, Mail, UserRound } from "lucide-react";
 import type { ApiClient } from "@acube/api-client";
 import {
   EmptyState,
@@ -29,6 +29,7 @@ import {
   tdClass,
   thClass,
 } from "./employees";
+import { myMonth } from "@/features/attendance/attendance-client";
 import { listMyChangeRequests } from "./profile-changes-client";
 import {
   BankChangeDrawer,
@@ -72,8 +73,17 @@ function Notice({
   );
 }
 
-export function MyOverview({ api }: { api: ApiClient }) {
+/** Today's shift (IMP-147), from the person's own attendance month; "—" when none or out of reach. */
+function useTodayShift(api: ApiClient, today: string | undefined): string {
+  const [month] = useLoad(async () => (today ? myMonth(api, today.slice(0, 7)) : { kind: "not_found" as const }), [api, today]);
+  if (month.kind !== "ok") return "—";
+  const s = month.data.data.find((d) => d.date === today)?.shift;
+  return s ? `${s.name} · ${s.startTime}–${s.endTime}` : "No shift";
+}
+
+export function MyOverview({ api, today }: { api: ApiClient; today?: string }) {
   const [state, reload] = useLoad(() => getMyProfile(api), [api]);
+  const shift = useTodayShift(api, today);
   // The profile a contact edit answered with, with its new version, until the page reloads.
   const [saved, setSaved] = useState<{ data: MyProfile; etag?: string } | null>(
     null,
@@ -124,7 +134,7 @@ export function MyOverview({ api }: { api: ApiClient }) {
         </div>
         <ul
           aria-label="Key facts"
-          className="grid gap-4 border-t border-ac-border px-5 py-4 sm:grid-cols-3"
+          className="grid gap-4 border-t border-ac-border px-5 py-4 sm:grid-cols-3 lg:grid-cols-5"
         >
           <Fact icon={Mail} label="Work email" value={x.workEmail ?? "—"} />
           <Fact
@@ -133,6 +143,8 @@ export function MyOverview({ api }: { api: ApiClient }) {
             value={position?.reportingManager?.displayName ?? "—"}
           />
           <Fact icon={IdCard} label="Employee ID" value={x.employeeCode} />
+          <Fact icon={Building2} label="Work location" value={position?.branch.name ?? "—"} />
+          {today && <Fact icon={Clock3} label="Shift" value={shift} />}
         </ul>
       </section>
       <Notice message={message} problem={null} />

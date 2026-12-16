@@ -1,7 +1,8 @@
 "use client";
 // The month of attendance days (06-01; ATT-003): a calendar of days with their hours or what
-// the day was, the day's detail with punches, and the month's facts. No late, early or absent
-// marks and no shift: those rules are open (BR-ATT-001, IMP-067), so days show only facts.
+// the day was, the day's detail with punches, and the month's facts. IMP-147: the day's shift and its
+// marks (late; over the daily limit, HR view only), recorded only: never leave or pay. Half days and
+// absences stay open (BR-ATT-001).
 import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock3, LogIn, LogOut } from "lucide-react";
 import { buttonClass, cardClass } from "@/components/app/kit";
@@ -9,6 +10,13 @@ import { cn } from "@/lib/utils";
 import { clock, hours, longDate, monthName, shiftMonth, type AttendanceDay } from "./attendance-client";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const MARK_WORDS: Record<AttendanceDay["marks"][number], string> = { late: "Late", over_daily_limit: "Over the daily limit" };
+
+/** The day's marks in words: "Late · Over the daily limit". */
+export function markWords(d: AttendanceDay): string {
+  return d.marks.map((m) => MARK_WORDS[m]).join(" · ");
+}
 
 /** A check-in with nothing after it: still running today, missing on a past day. */
 function openWords(d: AttendanceDay, today: string): string {
@@ -117,6 +125,7 @@ export function MonthCalendar({
                       {d.lastOut ? `–${clock(d.lastOut, timeZone)}` : ""}
                     </span>
                   )}
+                  {d.marks.includes("late") && <span className="truncate"><span className="sr-only">, </span><span className="rounded bg-ac-warning-soft px-1 text-[11px] font-semibold text-ac-warning">Late</span></span>}
                   {d.correction === "pending" && <span className="sr-only text-ac-muted md:not-sr-only md:truncate">, correction pending</span>}
                 </button>
               </li>
@@ -155,6 +164,7 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
           {day.leave && day.kind !== "leave" ? ` · ${day.leave} (half day)` : ""}
           {day.correction === "approved" ? " · corrected" : day.correction === "pending" ? " · correction pending" : ""}
         </p>
+        {day.marks.length > 0 && <p className="justify-self-start rounded bg-ac-warning-soft px-2 py-0.5 text-[12px] font-semibold text-ac-warning">{markWords(day)}</p>}
       </div>
       {day.punches.length > 0 ? (
         <ol aria-label="Punches" className="grid gap-2">
@@ -174,6 +184,14 @@ export function DayPanel({ day, today, timeZone, action }: { day: AttendanceDay;
         <p className="text-[13px] text-ac-muted">No check-ins this day.</p>
       )}
       <dl className="grid gap-2 border-t border-ac-border pt-3 text-[13px]">
+        {day.shift && (
+          <div className="flex justify-between gap-3">
+            <dt className="text-ac-muted">Shift</dt>
+            <dd className="font-semibold text-ac-fg">
+              {day.shift.name} · {day.shift.startTime}–{day.shift.endTime}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between gap-3">
           <dt className="text-ac-muted">Worked</dt>
           <dd className="font-semibold text-ac-fg">{hours(day.workedMinutes)}</dd>
@@ -202,9 +220,10 @@ export function MonthStats({ days }: { days: readonly AttendanceDay[] }) {
     { label: "On leave", value: String(days.filter((d) => d.kind === "leave").length), note: "Approved full days of leave" },
     { label: "No record", value: String(days.filter((d) => d.kind === "no_record").length), note: "Past working days without a check-in" },
     { label: "Average day", value: timed.length ? hours(avg) : "–", note: "Check-in to check-out" },
+    { label: "Late marks", value: String(days.filter((d) => d.marks.includes("late")).length), note: "Recorded only, never leave or pay" },
   ];
   return (
-    <ul aria-label="This month" className={cn(cardClass, "grid divide-ac-border sm:grid-cols-2 sm:divide-x lg:grid-cols-4 max-sm:divide-y")}>
+    <ul aria-label="This month" className={cn(cardClass, "grid divide-ac-border sm:grid-cols-2 sm:divide-x lg:grid-cols-5 max-sm:divide-y")}>
       {stats.map((s) => (
         <li key={s.label} className="flex items-start gap-3 px-5 py-4">
           <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-ac-primary-soft text-ac-primary">

@@ -38,7 +38,7 @@ export default async function StructurePage({ searchParams }: { searchParams: Pr
             {tab === "chart" ? (
               <OrgChartScreen csrfToken={session.csrfToken} canOpenProfiles={can("employees.records.view")} />
             ) : (
-              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} />
+              <StructureScreen key={tab} csrfToken={session.csrfToken} tab={tab} canManage={can("organization.structure.manage")} canSetShift={can("attendance.manage")} />
             )}
           </>
         ) : (

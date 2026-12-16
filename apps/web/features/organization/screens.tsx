@@ -13,13 +13,13 @@ function useApi(csrfToken: string) {
   return useMemo(() => createApiClient({ getCsrfToken: () => csrfToken }), [csrfToken]);
 }
 
-export function StructureScreen({ csrfToken, tab, canManage }: { csrfToken: string; tab: StructureTab; canManage: boolean }) {
+export function StructureScreen({ csrfToken, tab, canManage, canSetShift = false }: { csrfToken: string; tab: StructureTab; canManage: boolean; canSetShift?: boolean }) {
   const api = useApi(csrfToken);
   if (tab === "departments") return <DepartmentsPanel api={api} canManage={canManage} />;
   // IMP-145: "Designations & grades" shows both; "Master data" the lists.
   if (tab === "designations") return <DesignationsAndGrades api={api} canManage={canManage} />;
   if (tab === "lists") return <MasterDataPanel api={api} canManage={canManage} />;
-  return <BranchesPanel api={api} canManage={canManage} />;
+  return <BranchesPanel api={api} canManage={canManage} canSetShift={canSetShift} />;
 }
 
 /** Organisation › Org chart (ORG-007): the reporting structure from the directory. */

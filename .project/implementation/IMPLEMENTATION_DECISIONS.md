@@ -4739,6 +4739,51 @@ Built to the IMP-146 and IMP-147 spec on the BR-ATT-001 provisional defaults (de
   - **Medium, kept as a conservative default:** "a consent revoked later still blocks an assignment starting before the revoke." A new night assignment needs consent in force when it is made. An assignment started before a recorded revoke date would run past it open-ended, so refusing is the safe reading; a new night assignment then needs a new consent.
   - **Medium, not valid for the API:** "DETAIL names the missing prerequisite." The handler never returns the database DETAIL. The 409 is one generic, gender-neutral problem, and a test checks that it contains no "female", "gender", "woman" or " her ".
 - **Not built:** KL-119 (new). KL-93 and KL-97 updated.
+
+## IMP-147 as built: shifts and attendance policy, screens (2026-12-16)
+
+- **Attendance › Shifts & rules** (`/hr/attendance?tab=shifts`; `features/attendance/shifts.tsx`, `shifts-logic.ts`). The page is now "Attendance" with the tabs Corrections | Shifts & rules (design `AttendanceAdmin.dc.html` L1347; the leave policy tab stays under Leave). Readers need attendance.view or attendance.manage; the controls need attendance.manage.
+  - **Shifts card:** each shift's name, sub-line and time, such as "Mon–Fri · 60 min break" and "09:00–18:00", or "(next day)" after midnight; for flexi, the core hours and "8h a day". The branches it is the default for and its source are shown. Add and Edit use the shared record editor. The API's refusals land on their fields: spread-over and daily limit (provisional default, BR-ATT-001), break, core hours, hours a day and duplicate name.
+  - **Attendance rules card:**
+    - "Late mark · After a 15-minute grace · recorded only, never leave or pay". The grace comes from the settings, and "Change grace" sends If-Match.
+    - "Half day · Not applied (BR-ATT-001 open)".
+    - "Geofence · Not used (BR-DATA-001)".
+    - "Work from home · Not built (ATT-007)".
+  - **State limits:** a read-only table of each state's daily limit and night hours, with its source, as the API gives them. The UI holds no rule values.
+  - **Branch shifts:** each active branch's shift, as a select for managers. It is shown only with organization.structure.view (Codex Medium). Without it, a note says that each shift names its branches. A failed load shows Try again.
+  - **Night-work safeguards:** the eight items as a checklist, with Complete or Not complete and who confirmed when. Managers use "Confirm safeguards". The rule text (OSH Code s.43) comes from the API, and the screen records only.
+- **Employee record › Attendance:** a "Shift" card above the month (`EmployeeShift`). It shows today's shift and where it comes from ("Assigned to this person", "The branch's shift" or "No shift: no late marks") and the history table (shift, from, until or "Open-ended"). The night-work consent line reads "in force since …", "revoked on …" or "not recorded". With attendance.manage it offers:
+  - "Change shift", from a date; the night-rule 409 is explained in gender-neutral words, and overlap, daily limit and inactive land on their fields;
+  - "Record consent" or "Revoke consent".
+
+  A reader without access sees no card (403 and 404 render nothing). The month itself is unchanged.
+- **Calendar and day (`month-view.tsx`):**
+  - a late day's cell carries a "Late" tag, which is also part of the button's name;
+  - the day panel shows the marks ("Late · Over the daily limit") and a "Shift" row (name and times);
+  - the month's stats gain "Late marks", noted "Recorded only, never leave or pay".
+- **My profile:** the key facts gain "Work location" (the branch) and "Shift" (today's, from the person's own month, `GET /me/attendance/days`). The profile page passes the business date.
+- **Branch drawer (Organisation › Branches):** each card shows "State limits", meaning its state's limits or "Not recognised / Not set: company values", and, when the shifts can be read, "Shift". With attendance.manage (`canSetShift`), the drawer has "Default shift".
+  - The shift is set first with `PUT /branches/{id}/default-shift`. A refusal lands on its field and saves nothing.
+  - The details follow with the version that PUT returns. If they fail, the drawer moves to the saved branch, so a retry sends the details only (Codex Medium).
+  - A save that changes only the shift does not PATCH the branch. Any other save still does, as before.
+- **Fixtures:** `e2e/mock-api.mjs` has four shifts with worst-case names, the state rules, settings, an employee's assignments and consent, `lateDays`, and `marks` on two days. Branches gain `stateCode` and `defaultShiftId`.
+- **Seed:** `apitest.seedBrowserShifts` adds Sana Shifts (shifts@…, with attendance.view and attendance.manage for all branches, plus the directory and records) and Ishaan I (ishaan@…, an employee at the head office with no punches and no gender recorded), each with their own account (KL-115).
+- **Real-API journey (`e2e/real-api/shifts.spec.ts`):**
+  - Sana adds "Early …", 00:30 to 08:30 every day, and assigns it from Ishaan's record.
+  - Ishaan checks in. After 00:45 company time the calendar shows one "Late" day and the day panel shows the shift and "Late". Before 00:46 the check is annotated as not late, by the rule.
+  - The month says "Recorded only, never leave or pay", and the profile shows the shift.
+  - That loss of pay is unchanged is proven at the API by `TestLateMarksLeaveLossOfPayUnchanged` (IMP-146). The journey has no payroll run.
+- **Deviations (IMP-074):**
+  - The design's dashboard shift ring is not built (optional, KL-97).
+  - The design's rule wording keeps its layout. The values come from the API, and "recorded only" is added because the design implies consequences that BR-ATT-001 has not adopted.
+  - The nav label "Attendance corrections" is unchanged; it opens the Corrections tab.
+  - The no-access text is now "attendance", and the e2e assertion was updated to match. The page now covers both tabs, so this does not weaken the check.
+- **Codex review (read-only):** two Mediums, both valid and fixed test-first.
+  1. The branch list needs organization.structure.view, and the card was silently hidden on failure.
+  2. The drawer's PATCH-then-PUT could leave stale state after a partial save.
+
+  No High or Low findings.
+
 ## IMP-146 and IMP-147: Shifts and attendance policy (ATT-004, ATT-003 marks; BR-ATT-001), spec (2026-12-16)
 
 **Sources.**

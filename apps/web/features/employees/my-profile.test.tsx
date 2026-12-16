@@ -46,6 +46,17 @@ describe("MyOverview", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("shows today's shift under the work location (IMP-147)", async () => {
+    const day = { date: "2026-12-16", kind: "upcoming", punches: [], firstIn: null, lastOut: null, workedMinutes: 0, holiday: null, leave: null, correction: null, marks: [], shift: { id: "s1", name: "General", startTime: "09:00", endTime: "18:00" } };
+    const { api } = routedApi((c) =>
+      c.url === "/me/profile" ? [200, profile] : c.url === "/me/attendance/days" && c.search === "?month=2026-12" ? [200, { data: [day], lateDays: 0 }] : [500],
+    );
+    render(<MyOverview api={api} today="2026-12-16" />);
+    const facts = await screen.findByRole("list", { name: "Key facts" });
+    expect(await within(facts).findByText("General · 09:00–18:00")).toBeTruthy();
+    expect(within(facts).getByText("Chennai head office")).toBeTruthy();
+  });
+
   it("says so when no employee record is linked", async () => {
     const { api } = routedApi(() => [200, { ...profile, employee: null }]);
     render(<MyOverview api={api} />);
