@@ -157,9 +157,11 @@ func TestSalaryStructureFromTemplate(t *testing.T) {
 	}
 	problem(t, e.Do(http.MethodPost, "/api/v1/payroll/salary-structures/from-template", pay, map[string]any{"name": "bengaluru TEMPLATE"}), 409, "name_taken")
 
-	// The structure previews like any other: the lines add up to the CTC it is given (the gross).
-	p := apitest.JSON[tplPreview](t, e.Do(http.MethodPost, "/api/v1/payroll/salary-preview", pay, map[string]any{"annualCtc": "600000.00", "structureId": r.Structure.ID}), 200)
-	if len(p.Lines) != 3 || p.Lines[0].Monthly != "25000.00" || p.Lines[1].Monthly != "12500.00" || p.Lines[2].Monthly != "12500.00" {
+	// Built while employer costs are inside CTC, the structure's CTC holds them (IMP-189): Rs 6,00,000
+	// from November 2026 reserves PF 2,767 and gratuity 1,109, and splits the gross left, 46,124.
+	p := apitest.JSON[tplPreview](t, e.Do(http.MethodPost, "/api/v1/payroll/salary-preview", pay,
+		map[string]any{"annualCtc": "600000.00", "structureId": r.Structure.ID, "effectiveFrom": "2026-11-01"}), 200)
+	if len(p.Lines) != 3 || p.Lines[0].Monthly != "23062.00" || p.Lines[1].Monthly != "11531.00" || p.Lines[2].Monthly != "11531.00" {
 		t.Fatalf("preview: %+v", p)
 	}
 

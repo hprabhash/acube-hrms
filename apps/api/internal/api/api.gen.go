@@ -714,6 +714,24 @@ func (e CorrectionStatus) Valid() bool {
 	}
 }
 
+// Defines values for CtcBasis.
+const (
+	Gross             CtcBasis = "gross"
+	WithEmployerCosts CtcBasis = "with_employer_costs"
+)
+
+// Valid indicates whether the value is a known member of the CtcBasis enum.
+func (e CtcBasis) Valid() bool {
+	switch e {
+	case Gross:
+		return true
+	case WithEmployerCosts:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DayCorrection.
 const (
 	DayCorrectionApproved DayCorrection = "approved"
@@ -5059,6 +5077,9 @@ type CorrectionPage struct {
 // CorrectionStatus defines model for CorrectionStatus.
 type CorrectionStatus string
 
+// CtcBasis What an annual CTC recorded on a structure stands for (IMP-189; owner decision 2026-12-16 item 7): gross (split whole into earnings; every structure before IMP-189) or with_employer_costs (the employer's PF, ESI where it applies and the gratuity provision are reserved first, and the gross is the rest). Fixed once the structure exists.
+type CtcBasis string
+
 // CurrentDetails What is on file now, masked (the approver's "old" side).
 type CurrentDetails struct {
 	PanMasked      *string `json:"panMasked"`
@@ -5482,16 +5503,34 @@ type EmployeePtExemptionWrite struct {
 // EmployeeSalary defines model for EmployeeSalary.
 type EmployeeSalary struct {
 	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
-	AnnualCtc     Rupees             `json:"annualCtc"`
-	CreatedAt     time.Time          `json:"createdAt"`
+	AnnualCtc Rupees    `json:"annualCtc"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// CtcBasis What an annual CTC recorded on a structure stands for (IMP-189; owner decision 2026-12-16 item 7): gross (split whole into earnings; every structure before IMP-189) or with_employer_costs (the employer's PF, ESI where it applies and the gratuity provision are reserved first, and the gross is the rest). Fixed once the structure exists.
+	CtcBasis      CtcBasis           `json:"ctcBasis"`
 	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
-	Id            openapi_types.UUID `json:"id"`
-	Lines         []SalaryLine       `json:"lines"`
+
+	// EmployerEsi The employer's ESI the CTC reserves a month, when the gross is covered; else zero. Provisional.
+	EmployerEsi Rupees `json:"employerEsi"`
+
+	// EmployerPf The employer's PF (EPF and EPS) the CTC reserves a month; zero on the gross basis. Provisional.
+	EmployerPf Rupees `json:"employerPf"`
+
+	// Gratuity The gratuity provision the CTC reserves a month; zero on the gross basis. Provisional.
+	Gratuity Rupees             `json:"gratuity"`
+	Id       openapi_types.UUID `json:"id"`
+	Lines    []SalaryLine       `json:"lines"`
 
 	// MonthlyCtc Indian rupees as a decimal string, like "40000.00".
 	MonthlyCtc Rupees `json:"monthlyCtc"`
-	Reason     string `json:"reason"`
-	Structure  struct {
+
+	// MonthlyGross What the lines add up to. On the gross basis, the monthly CTC.
+	MonthlyGross Rupees `json:"monthlyGross"`
+	Reason       string `json:"reason"`
+
+	// Rounding The part of the monthly CTC left over by rounding each line to the rupee (a few rupees); never paid.
+	Rounding  Rupees `json:"rounding"`
+	Structure struct {
 		Id   openapi_types.UUID `json:"id"`
 		Name string             `json:"name"`
 	} `json:"structure"`
@@ -6603,7 +6642,7 @@ type LeaveYearClosingList struct {
 	} `json:"data"`
 }
 
-// LineCalc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
+// LineCalc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
 type LineCalc string
 
 // Loan defines model for Loan.
@@ -8185,10 +8224,13 @@ type PayrollRunVariancePrevious struct {
 
 // PayrollSettings defines model for PayrollSettings.
 type PayrollSettings struct {
-	// CtcIncludesEmployerCosts Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7).
-	CtcIncludesEmployerCosts bool      `json:"ctcIncludesEmployerCosts"`
-	DefaultRegime            TaxRegime `json:"defaultRegime"`
-	EsiEnabled               bool      `json:"esiEnabled"`
+	// CtcIncludesEmployerCosts Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7). A structure built from the template while this is on records the with_employer_costs basis (IMP-189).
+	CtcIncludesEmployerCosts bool `json:"ctcIncludesEmployerCosts"`
+
+	// CtcIncludesEmployerEsi Whether a CTC that holds the employer's costs also reserves the employer's ESI (3.25% while the gross is within the ESI ceiling) when ESI is deducted (IMP-189). On by default: an agent default to confirm. Provisional.
+	CtcIncludesEmployerEsi bool      `json:"ctcIncludesEmployerEsi"`
+	DefaultRegime          TaxRegime `json:"defaultRegime"`
+	EsiEnabled             bool      `json:"esiEnabled"`
 
 	// GratuityPercent The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional.
 	GratuityPercent Percent2 `json:"gratuityPercent"`
@@ -8233,6 +8275,7 @@ type PayrollSettings struct {
 // PayrollSettingsWrite defines model for PayrollSettingsWrite.
 type PayrollSettingsWrite struct {
 	CtcIncludesEmployerCosts *bool     `json:"ctcIncludesEmployerCosts,omitempty"`
+	CtcIncludesEmployerEsi   *bool     `json:"ctcIncludesEmployerEsi,omitempty"`
 	DefaultRegime            TaxRegime `json:"defaultRegime"`
 	EsiEnabled               bool      `json:"esiEnabled"`
 
@@ -9388,23 +9431,47 @@ type SalaryLine struct {
 // SalaryPreview defines model for SalaryPreview.
 type SalaryPreview struct {
 	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
-	AnnualCtc Rupees       `json:"annualCtc"`
-	Lines     []SalaryLine `json:"lines"`
+	AnnualCtc Rupees `json:"annualCtc"`
+
+	// CtcBasis What an annual CTC recorded on a structure stands for (IMP-189; owner decision 2026-12-16 item 7): gross (split whole into earnings; every structure before IMP-189) or with_employer_costs (the employer's PF, ESI where it applies and the gratuity provision are reserved first, and the gross is the rest). Fixed once the structure exists.
+	CtcBasis CtcBasis `json:"ctcBasis"`
+
+	// EmployerEsi The employer's ESI the CTC reserves a month, when the gross is covered; else zero. Provisional.
+	EmployerEsi Rupees `json:"employerEsi"`
+
+	// EmployerPf The employer's PF (EPF and EPS) the CTC reserves a month; zero on the gross basis. Provisional.
+	EmployerPf Rupees `json:"employerPf"`
+
+	// Gratuity The gratuity provision the CTC reserves a month; zero on the gross basis. Provisional.
+	Gratuity Rupees       `json:"gratuity"`
+	Lines    []SalaryLine `json:"lines"`
 
 	// MonthlyCtc Indian rupees as a decimal string, like "40000.00".
 	MonthlyCtc Rupees `json:"monthlyCtc"`
+
+	// MonthlyGross What the lines add up to. On the gross basis, the monthly CTC.
+	MonthlyGross Rupees `json:"monthlyGross"`
+
+	// Rounding The part of the monthly CTC left over by rounding each line to the rupee (a few rupees); never paid.
+	Rounding Rupees `json:"rounding"`
 }
 
 // SalaryPreviewRequest defines model for SalaryPreviewRequest.
 type SalaryPreviewRequest struct {
 	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
-	AnnualCtc   Rupees             `json:"annualCtc"`
-	StructureId openapi_types.UUID `json:"structureId"`
+	AnnualCtc Rupees `json:"annualCtc"`
+
+	// EffectiveFrom Optional; the date whose statutory values (the PF wage ceiling, ESI) apply. Today when not given.
+	EffectiveFrom *openapi_types.Date `json:"effectiveFrom,omitempty"`
+	StructureId   openapi_types.UUID  `json:"structureId"`
 }
 
 // SalaryStructure defines model for SalaryStructure.
 type SalaryStructure struct {
-	Active      bool               `json:"active"`
+	Active bool `json:"active"`
+
+	// CtcBasis What an annual CTC recorded on a structure stands for (IMP-189; owner decision 2026-12-16 item 7): gross (split whole into earnings; every structure before IMP-189) or with_employer_costs (the employer's PF, ESI where it applies and the gratuity provision are reserved first, and the gross is the rest). Fixed once the structure exists.
+	CtcBasis    CtcBasis           `json:"ctcBasis"`
 	Description *string            `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
 	Lines       []StructureLine    `json:"lines"`
@@ -9438,8 +9505,11 @@ type SalaryStructureRow struct {
 
 // SalaryStructureWrite defines model for SalaryStructureWrite.
 type SalaryStructureWrite struct {
-	Active      bool    `json:"active"`
-	Description *string `json:"description"`
+	Active bool `json:"active"`
+
+	// CtcBasis Optional. On creation, gross unless given. With with_employer_costs the structure needs a BASIC line that is not a percentage of Basic and a balance line. On replacement a different basis is 422 fixed.
+	CtcBasis    *CtcBasis `json:"ctcBasis,omitempty"`
+	Description *string   `json:"description"`
 
 	// Lines In order. Earnings only.
 	Lines []StructureLineWrite `json:"lines"`
@@ -9465,6 +9535,9 @@ type SalaryTemplateBreakdown struct {
 
 	// Basic Indian rupees as a decimal string, like "40000.00".
 	Basic Rupees `json:"basic"`
+
+	// EmployerEsi The employer's ESI when the company counts it in CTC and the gross is within the ESI ceiling (IMP-189).
+	EmployerEsi Rupees `json:"employerEsi"`
 
 	// EmployerPf Indian rupees as a decimal string, like "40000.00".
 	EmployerPf Rupees `json:"employerPf"`
@@ -9987,7 +10060,7 @@ type StatutoryDueCode string
 
 // StructureLine defines model for StructureLine.
 type StructureLine struct {
-	// Calc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
+	// Calc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
 	Calc        LineCalc           `json:"calc"`
 	Code        string             `json:"code"`
 	ComponentId openapi_types.UUID `json:"componentId"`
@@ -9997,7 +10070,7 @@ type StructureLine struct {
 
 // StructureLineWrite defines model for StructureLineWrite.
 type StructureLineWrite struct {
-	// Calc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
+	// Calc fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
 	Calc        LineCalc           `json:"calc"`
 	ComponentId openapi_types.UUID `json:"componentId"`
 

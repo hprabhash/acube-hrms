@@ -1,7 +1,7 @@
 // Package structure splits an annual CTC into monthly component amounts by a salary
-// structure (PAY-003 "CTC preview"; IMP-078). Provisional: BR-PAY-002 is open, so the CTC
-// is taken as the sum of the structure's earnings; employer contributions (PF, ESI) are
-// shown beside it by the run, not carved out of it.
+// structure (PAY-003 "CTC preview"; IMP-078). Split takes the amount as the gross. A structure
+// whose CTC holds the employer's costs reserves them first and splits the gross left (IMP-189,
+// GrossFromCTC in ctc.go).
 package structure
 
 import (

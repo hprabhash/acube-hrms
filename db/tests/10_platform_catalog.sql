@@ -461,7 +461,11 @@ SELECT pg_temp.assert_eq(
   -- employee_loan_settings_guard (definer trigger, owner only: a request's settings version; a product that is off, a tenure,
   -- limit or rate outside the settings refused). Verified: without the four, the fingerprint equals the previous value
   -- 444 475b683ce97d3de2d58562a5b599dc47. 444 to 448.
-  '448 2bcbb30bcb18289cca8fbccdf67a2531', 'app function catalogue fingerprint');
+  -- 00078 (IMP-189, 2026-12-17): +1. check_salary_gross_lines (definer trigger, search_path pinned, owner only: on the
+  -- with_employer_costs basis a salary's lines add up to its monthly gross, as deferred constraint triggers on employee_salaries
+  -- and employee_salary_lines; the Codex High finding on IMP-189). Verified: without it, the fingerprint equals the previous
+  -- value 448 2bcbb30bcb18289cca8fbccdf67a2531. 448 to 449.
+  '449 ec62571bc7620835709556fddd89b158', 'app function catalogue fingerprint');
 -- P12 for every definer function, statically: no definer function names a public or app
 -- relation without its schema, so a pg_temp object can never shadow one of its references.
 SELECT pg_temp.assert_eq(

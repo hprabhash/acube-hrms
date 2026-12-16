@@ -26,7 +26,7 @@ func TestTemplateSplitsGross(t *testing.T) {
 		{"a changed percentage", Template{BasicBP: 4000, HRABP: 5000}, 50000, 20000, 10000, 20000},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			b, err := FromGross(c.tpl, rupees(c.gross), Costs{})
+			b, err := FromGross(c.tpl, rupees(c.gross), nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -43,7 +43,7 @@ func TestTemplateSplitsGross(t *testing.T) {
 func TestTemplateRoundsEachLineToTheRupee(t *testing.T) {
 	// Gross Rs 33,333: Basic 16,666.50 rounds half up to 16,667; HRA 40% of 16,667 = 6,666.80 to 6,667;
 	// Special takes the rest exactly.
-	b, err := FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(33333), Costs{})
+	b, err := FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(33333), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestTemplateNeverLeavesANegativeBalance(t *testing.T) {
 		if err := tpl.Check(); !errors.Is(err, ErrTemplateOverGross) {
 			t.Fatalf("%+v: want over gross, got %v", tpl, err)
 		}
-		if _, err := FromGross(tpl, rupees(50000), Costs{}); !errors.Is(err, ErrTemplateOverGross) {
+		if _, err := FromGross(tpl, rupees(50000), nil); !errors.Is(err, ErrTemplateOverGross) {
 			t.Fatalf("%+v: FromGross should refuse, got %v", tpl, err)
 		}
 	}
@@ -71,13 +71,13 @@ func TestTemplateNeverLeavesANegativeBalance(t *testing.T) {
 func TestTemplateAddsEmployerCostsInsideCTC(t *testing.T) {
 	rules := statutory.Defaults()
 	on := time.Date(2026, time.November, 1, 0, 0, 0, 0, time.UTC)
-	pf := func(basic, excluded statutory.Paise) (statutory.Paise, error) {
-		r, err := rules.PF(statutory.CodeWages(basic, excluded, 5000), on)
-		return r.EmployerEPF + r.EPS, err
+	costs := func(amounts []Amount, _ statutory.Paise, _ bool) (statutory.Paise, statutory.Paise, error) {
+		r, err := rules.PF(statutory.CodeWages(amounts[0].Monthly, amounts[1].Monthly+amounts[2].Monthly, 5000), on)
+		return r.EmployerEPF + r.EPS, 0, err
 	}
 	// Gross Rs 50,000: Basic 25,000; PF wages capped at the ceiling in force on the day; gratuity
 	// 4.81% of Basic = 1,202.50, rounded to 1,203.
-	b, err := FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(50000), Costs{Include: true, GratuityBP: 481, PF: pf})
+	b, err := FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(50000), &Reserve{GratuityBP: 481, Costs: costs})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,12 +92,12 @@ func TestTemplateAddsEmployerCostsInsideCTC(t *testing.T) {
 		t.Fatalf("gratuity %s ctc %s", b.Gratuity, b.CTC)
 	}
 	// Excluded from CTC: gross only.
-	b, err = FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(50000), Costs{Include: false, GratuityBP: 481, PF: pf})
+	b, err = FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(50000), nil)
 	if err != nil || b.CTC != b.Gross || b.EmployerPF != 0 || b.Gratuity != 0 {
 		t.Fatalf("without employer costs: %+v %v", b, err)
 	}
 	// PF off: no employer PF, gratuity still provided for.
-	b, err = FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(50000), Costs{Include: true, GratuityBP: 481})
+	b, err = FromGross(Template{BasicBP: 5000, HRABP: 4000}, rupees(50000), &Reserve{GratuityBP: 481})
 	if err != nil || b.EmployerPF != 0 || b.CTC != b.Gross+rupees(1203) {
 		t.Fatalf("PF off: %+v %v", b, err)
 	}

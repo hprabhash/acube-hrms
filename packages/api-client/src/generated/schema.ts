@@ -7484,6 +7484,11 @@ export type components = {
         };
         /** @enum {string} */
         readonly CorrectionStatus: "pending" | "approved" | "rejected" | "cancelled";
+        /**
+         * @description What an annual CTC recorded on a structure stands for (IMP-189; owner decision 2026-12-16 item 7): gross (split whole into earnings; every structure before IMP-189) or with_employer_costs (the employer's PF, ESI where it applies and the gratuity provision are reserved first, and the gross is the rest). Fixed once the structure exists.
+         * @enum {string}
+         */
+        readonly CtcBasis: "gross" | "with_employer_costs";
         /** @description What is on file now, masked (the approver's "old" side). */
         readonly CurrentDetails: {
             readonly panMasked: string | null;
@@ -7819,13 +7824,24 @@ export type components = {
             readonly annualCtc: components["schemas"]["Rupees"];
             /** Format: date-time */
             readonly createdAt: string;
+            readonly ctcBasis: components["schemas"]["CtcBasis"];
             /** Format: date */
             readonly effectiveFrom: string;
+            /** @description The employer's ESI the CTC reserves a month, when the gross is covered; else zero. Provisional. */
+            readonly employerEsi: components["schemas"]["Rupees"];
+            /** @description The employer's PF (EPF and EPS) the CTC reserves a month; zero on the gross basis. Provisional. */
+            readonly employerPf: components["schemas"]["Rupees"];
+            /** @description The gratuity provision the CTC reserves a month; zero on the gross basis. Provisional. */
+            readonly gratuity: components["schemas"]["Rupees"];
             /** Format: uuid */
             readonly id: string;
             readonly lines: readonly components["schemas"]["SalaryLine"][];
             readonly monthlyCtc: components["schemas"]["Rupees"];
+            /** @description What the lines add up to. On the gross basis, the monthly CTC. */
+            readonly monthlyGross: components["schemas"]["Rupees"];
             readonly reason: string;
+            /** @description The part of the monthly CTC left over by rounding each line to the rupee (a few rupees); never paid. */
+            readonly rounding: components["schemas"]["Rupees"];
             readonly structure: {
                 /** Format: uuid */
                 readonly id: string;
@@ -8677,7 +8693,7 @@ export type components = {
             }[];
         };
         /**
-         * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly CTC; percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
+         * @description fixed: a monthly amount in rupees; percent_ctc: a percentage of the monthly amount the structure splits (the gross: on the gross basis the CTC itself, on the with_employer_costs basis what is left of the CTC after the employer's costs; IMP-189); percent_basic: a percentage of the BASIC line; balance: what is left (one per structure).
          * @enum {string}
          */
         readonly LineCalc: "fixed" | "percent_ctc" | "percent_basic" | "balance";
@@ -9812,8 +9828,10 @@ export type components = {
             readonly period: string;
         };
         readonly PayrollSettings: {
-            /** @description Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7). */
+            /** @description Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7). A structure built from the template while this is on records the with_employer_costs basis (IMP-189). */
             readonly ctcIncludesEmployerCosts: boolean;
+            /** @description Whether a CTC that holds the employer's costs also reserves the employer's ESI (3.25% while the gross is within the ESI ceiling) when ESI is deducted (IMP-189). On by default: an agent default to confirm. Provisional. */
+            readonly ctcIncludesEmployerEsi: boolean;
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
             /** @description The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional. */
@@ -9845,6 +9863,7 @@ export type components = {
         };
         readonly PayrollSettingsWrite: {
             readonly ctcIncludesEmployerCosts?: boolean;
+            readonly ctcIncludesEmployerEsi?: boolean;
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
             readonly gratuityPercent?: components["schemas"]["Percent-2"];
@@ -10754,16 +10773,33 @@ export type components = {
         };
         readonly SalaryPreview: {
             readonly annualCtc: components["schemas"]["Rupees"];
+            readonly ctcBasis: components["schemas"]["CtcBasis"];
+            /** @description The employer's ESI the CTC reserves a month, when the gross is covered; else zero. Provisional. */
+            readonly employerEsi: components["schemas"]["Rupees"];
+            /** @description The employer's PF (EPF and EPS) the CTC reserves a month; zero on the gross basis. Provisional. */
+            readonly employerPf: components["schemas"]["Rupees"];
+            /** @description The gratuity provision the CTC reserves a month; zero on the gross basis. Provisional. */
+            readonly gratuity: components["schemas"]["Rupees"];
             readonly lines: readonly components["schemas"]["SalaryLine"][];
             readonly monthlyCtc: components["schemas"]["Rupees"];
+            /** @description What the lines add up to. On the gross basis, the monthly CTC. */
+            readonly monthlyGross: components["schemas"]["Rupees"];
+            /** @description The part of the monthly CTC left over by rounding each line to the rupee (a few rupees); never paid. */
+            readonly rounding: components["schemas"]["Rupees"];
         };
         readonly SalaryPreviewRequest: {
             readonly annualCtc: components["schemas"]["Rupees"];
+            /**
+             * Format: date
+             * @description Optional; the date whose statutory values (the PF wage ceiling, ESI) apply. Today when not given.
+             */
+            readonly effectiveFrom?: string;
             /** Format: uuid */
             readonly structureId: string;
         };
         readonly SalaryStructure: {
             readonly active: boolean;
+            readonly ctcBasis: components["schemas"]["CtcBasis"];
             readonly description: string | null;
             /** Format: uuid */
             readonly id: string;
@@ -10791,6 +10827,8 @@ export type components = {
         };
         readonly SalaryStructureWrite: {
             readonly active: boolean;
+            /** @description Optional. On creation, gross unless given. With with_employer_costs the structure needs a BASIC line that is not a percentage of Basic and a balance line. On replacement a different basis is 422 fixed. */
+            readonly ctcBasis?: components["schemas"]["CtcBasis"];
             readonly description: string | null;
             /** @description In order. Earnings only. */
             readonly lines: readonly components["schemas"]["StructureLineWrite"][];
@@ -10806,6 +10844,8 @@ export type components = {
         readonly SalaryTemplateBreakdown: {
             readonly annualCtc: components["schemas"]["Rupees"];
             readonly basic: components["schemas"]["Rupees"];
+            /** @description The employer's ESI when the company counts it in CTC and the gross is within the ESI ceiling (IMP-189). */
+            readonly employerEsi: components["schemas"]["Rupees"];
             readonly employerPf: components["schemas"]["Rupees"];
             readonly gratuity: components["schemas"]["Rupees"];
             readonly hra: components["schemas"]["Rupees"];
@@ -16528,6 +16568,12 @@ export interface operations {
                      *           "effectiveFrom": "2026-04-01",
                      *           "annualCtc": "1200000.00",
                      *           "monthlyCtc": "100000.00",
+                     *           "ctcBasis": "gross",
+                     *           "monthlyGross": "100000.00",
+                     *           "employerPf": "0.00",
+                     *           "employerEsi": "0.00",
+                     *           "gratuity": "0.00",
+                     *           "rounding": "0.00",
                      *           "structure": {
                      *             "id": "00000000-0000-7000-8000-000000000e30",
                      *             "name": "Standard"
@@ -16609,6 +16655,12 @@ export interface operations {
                      *       "effectiveFrom": "2026-04-01",
                      *       "annualCtc": "1200000.00",
                      *       "monthlyCtc": "100000.00",
+                     *       "ctcBasis": "gross",
+                     *       "monthlyGross": "100000.00",
+                     *       "employerPf": "0.00",
+                     *       "employerEsi": "0.00",
+                     *       "gratuity": "0.00",
+                     *       "rounding": "0.00",
                      *       "structure": {
                      *         "id": "00000000-0000-7000-8000-000000000e30",
                      *         "name": "Standard"
@@ -24885,6 +24937,12 @@ export interface operations {
                      *           "effectiveFrom": "2026-04-01",
                      *           "annualCtc": "1200000.00",
                      *           "monthlyCtc": "100000.00",
+                     *           "ctcBasis": "gross",
+                     *           "monthlyGross": "100000.00",
+                     *           "employerPf": "0.00",
+                     *           "employerEsi": "0.00",
+                     *           "gratuity": "0.00",
+                     *           "rounding": "0.00",
                      *           "structure": {
                      *             "id": "00000000-0000-7000-8000-000000000e30",
                      *             "name": "Standard"
@@ -30170,6 +30228,12 @@ export interface operations {
                      * @example {
                      *       "annualCtc": "1200000.00",
                      *       "monthlyCtc": "100000.00",
+                     *       "ctcBasis": "gross",
+                     *       "monthlyGross": "100000.00",
+                     *       "employerPf": "0.00",
+                     *       "employerEsi": "0.00",
+                     *       "gratuity": "0.00",
+                     *       "rounding": "0.00",
                      *       "lines": [
                      *         {
                      *           "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -30227,6 +30291,7 @@ export interface operations {
                      *           "name": "Standard",
                      *           "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
                      *           "active": true,
+                     *           "ctcBasis": "gross",
                      *           "lines": [
                      *             {
                      *               "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -30318,6 +30383,7 @@ export interface operations {
                      *       "name": "Standard",
                      *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
                      *       "active": true,
+                     *       "ctcBasis": "gross",
                      *       "lines": [
                      *         {
                      *           "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -30378,6 +30444,7 @@ export interface operations {
                      *       "name": "Standard",
                      *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
                      *       "active": true,
+                     *       "ctcBasis": "gross",
                      *       "lines": [
                      *         {
                      *           "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -30465,6 +30532,7 @@ export interface operations {
                      *       "name": "Standard",
                      *       "description": "Basic 40% of CTC, HRA half of basic, the rest special allowance",
                      *       "active": true,
+                     *       "ctcBasis": "gross",
                      *       "lines": [
                      *         {
                      *           "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -30540,6 +30608,7 @@ export interface operations {
                      *         "name": "Bengaluru template",
                      *         "description": "From the template: Basic 50.00% of gross, HRA 50.00% of Basic, Special allowance the balance.",
                      *         "active": true,
+                     *         "ctcBasis": "with_employer_costs",
                      *         "lines": [
                      *           {
                      *             "componentId": "00000000-0000-7000-8000-000000000e20",
@@ -30575,6 +30644,7 @@ export interface operations {
                      *         "hra": "12500.00",
                      *         "special": "12500.00",
                      *         "employerPf": "1800.00",
+                     *         "employerEsi": "0.00",
                      *         "gratuity": "1203.00",
                      *         "monthlyCtc": "53003.00",
                      *         "annualCtc": "636036.00"
@@ -30625,6 +30695,7 @@ export interface operations {
                      *       "templateHraMetroPercent": "50.00",
                      *       "hraMetro": true,
                      *       "ctcIncludesEmployerCosts": true,
+                     *       "ctcIncludesEmployerEsi": true,
                      *       "gratuityPercent": "4.81",
                      *       "maternityMedicalBonus": "3500.00",
                      *       "updatedAt": "2026-12-12T05:30:00Z"
@@ -30665,6 +30736,7 @@ export interface operations {
                  *       "templateHraMetroPercent": "50.00",
                  *       "hraMetro": true,
                  *       "ctcIncludesEmployerCosts": true,
+                 *       "ctcIncludesEmployerEsi": true,
                  *       "gratuityPercent": "4.81",
                  *       "maternityMedicalBonus": "3500.00"
                  *     }
@@ -30697,6 +30769,7 @@ export interface operations {
                      *       "templateHraMetroPercent": "50.00",
                      *       "hraMetro": true,
                      *       "ctcIncludesEmployerCosts": true,
+                     *       "ctcIncludesEmployerEsi": true,
                      *       "gratuityPercent": "4.81",
                      *       "maternityMedicalBonus": "3500.00",
                      *       "updatedAt": "2026-12-12T05:30:00Z"

@@ -133,6 +133,7 @@ _settingsEx: &settingsEx
   templateHraMetroPercent: "50.00"
   hraMetro: true
   ctcIncludesEmployerCosts: true
+  ctcIncludesEmployerEsi: true
   gratuityPercent: "4.81"
   maternityMedicalBonus: "3500.00"
 _component: &component
@@ -148,6 +149,7 @@ _structure: &structure
   name: Standard
   description: Basic 40% of CTC, HRA half of basic, the rest special allowance
   active: true
+  ctcBasis: gross
   lines:
     - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, calc: percent_ctc, value: "40.00" }
     - { componentId: 00000000-0000-7000-8000-000000000e21, code: HRA, name: House rent allowance, calc: percent_basic, value: "50.00" }
@@ -169,6 +171,12 @@ _salary: &salary
   effectiveFrom: "2026-04-01"
   annualCtc: "1200000.00"
   monthlyCtc: "100000.00"
+  ctcBasis: gross
+  monthlyGross: "100000.00"
+  employerPf: "0.00"
+  employerEsi: "0.00"
+  gratuity: "0.00"
+  rounding: "0.00"
   structure: { id: 00000000-0000-7000-8000-000000000e30, name: Standard }
   reason: Annual revision
   lines: *lines
@@ -407,12 +415,13 @@ structures-from-template:
                 name: Bengaluru template
                 description: "From the template: Basic 50.00% of gross, HRA 50.00% of Basic, Special allowance the balance."
                 active: true
+                ctcBasis: with_employer_costs
                 lines:
                   - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, calc: percent_ctc, value: "50.00" }
                   - { componentId: 00000000-0000-7000-8000-000000000e21, code: HRA, name: House rent allowance, calc: percent_basic, value: "50.00" }
                   - { componentId: 00000000-0000-7000-8000-000000000e22, code: SPECIAL, name: Special allowance, calc: balance, value: null }
               template: { basicPercent: "50.00", hraPercent: "50.00", metro: true }
-              breakdown: { monthlyGross: "50000.00", basic: "25000.00", hra: "12500.00", special: "12500.00", employerPf: "1800.00", gratuity: "1203.00", monthlyCtc: "53003.00", annualCtc: "636036.00" }
+              breakdown: { monthlyGross: "50000.00", basic: "25000.00", hra: "12500.00", special: "12500.00", employerPf: "1800.00", employerEsi: "0.00", gratuity: "1203.00", monthlyCtc: "53003.00", annualCtc: "636036.00" }
       "409": *r409
       "422": *r422
 
@@ -502,7 +511,7 @@ preview:
           application/json:
             schema:
               $ref: "../components/payroll.yaml#/SalaryPreview"
-            example: { annualCtc: "1200000.00", monthlyCtc: "100000.00", lines: *lines }
+            example: { annualCtc: "1200000.00", monthlyCtc: "100000.00", ctcBasis: gross, monthlyGross: "100000.00", employerPf: "0.00", employerEsi: "0.00", gratuity: "0.00", rounding: "0.00", lines: *lines }
       "404": *r404
       "422": *r422
 

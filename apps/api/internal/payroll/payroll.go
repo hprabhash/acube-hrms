@@ -120,10 +120,10 @@ func readSettings(ctx context.Context, tx db.Tx) (api.PayrollSettings, error) {
 	var pt, lwf *string
 	err := tx.QueryRow(ctx, `SELECT pay_day, payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime, updated_at,
 		pay_date_rule, input_cutoff_day, rounding, template_basic_percent::text, template_hra_percent::text, template_hra_metro_percent::text,
-		hra_metro, ctc_includes_employer_costs, gratuity_percent::text, maternity_medical_bonus::text FROM payroll_settings`).
+		hra_metro, ctc_includes_employer_costs, ctc_includes_employer_esi, gratuity_percent::text, maternity_medical_bonus::text FROM payroll_settings`).
 		Scan(&s.PayDay, &basis, &s.PfEnabled, &s.EsiEnabled, &pt, &lwf, &regime, &s.UpdatedAt,
 			&rule, &s.InputCutoffDay, &rounding, &s.TemplateBasicPercent, &s.TemplateHraPercent, &s.TemplateHraMetroPercent,
-			&s.HraMetro, &s.CtcIncludesEmployerCosts, &s.GratuityPercent, &s.MaternityMedicalBonus)
+			&s.HraMetro, &s.CtcIncludesEmployerCosts, &s.CtcIncludesEmployerEsi, &s.GratuityPercent, &s.MaternityMedicalBonus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, nil
 	}
@@ -180,9 +180,10 @@ func (h *Handlers) ReplacePayrollSettings(ctx context.Context, req api.ReplacePa
 		}
 		if _, err := tx.Exec(ctx, `UPDATE payroll_settings SET pay_date_rule = $1, input_cutoff_day = $2, rounding = $3,
 			template_basic_percent = $4::numeric, template_hra_percent = $5::numeric, template_hra_metro_percent = $6::numeric,
-			hra_metro = $7, ctc_includes_employer_costs = $8, gratuity_percent = $9::numeric, maternity_medical_bonus = $10::numeric`,
+			hra_metro = $7, ctc_includes_employer_costs = $8, gratuity_percent = $9::numeric, maternity_medical_bonus = $10::numeric,
+			ctc_includes_employer_esi = $11`,
 			string(c.PayDateRule), c.InputCutoffDay, string(c.Rounding), c.TemplateBasicPercent, c.TemplateHraPercent, c.TemplateHraMetroPercent,
-			c.HraMetro, c.CtcIncludesEmployerCosts, c.GratuityPercent, c.MaternityMedicalBonus); err != nil {
+			c.HraMetro, c.CtcIncludesEmployerCosts, c.GratuityPercent, c.MaternityMedicalBonus, c.CtcIncludesEmployerEsi); err != nil {
 			return err
 		}
 		if out, err = readSettings(ctx, tx); err != nil {
@@ -310,7 +311,7 @@ func (h *Handlers) ReplaceSalaryComponent(ctx context.Context, req api.ReplaceSa
 // ---- Structures ----
 
 func readStructures(ctx context.Context, tx db.Tx, id *openapi_types.UUID) ([]api.SalaryStructure, error) {
-	rows, err := tx.Query(ctx, `SELECT s.id, s.name, s.description, s.active FROM salary_structures s
+	rows, err := tx.Query(ctx, `SELECT s.id, s.name, s.description, s.active, s.ctc_basis FROM salary_structures s
 		WHERE $1::uuid IS NULL OR s.id = $1 ORDER BY s.active DESC, s.name`, id)
 	if err != nil {
 		return nil, err
@@ -319,7 +320,7 @@ func readStructures(ctx context.Context, tx db.Tx, id *openapi_types.UUID) ([]ap
 	index := map[openapi_types.UUID]int{}
 	for rows.Next() {
 		var s api.SalaryStructure
-		if err := rows.Scan(&s.Id, &s.Name, &s.Description, &s.Active); err != nil {
+		if err := rows.Scan(&s.Id, &s.Name, &s.Description, &s.Active, &s.CtcBasis); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -404,8 +405,10 @@ type checkedLine struct {
 	value     *string
 }
 
-// checkLines applies the structure rules and returns the lines to store.
-func checkLines(ctx context.Context, tx db.Tx, lines []api.StructureLineWrite) ([]checkedLine, error) {
+// checkLines applies the structure rules and returns the lines to store. A structure whose CTC holds
+// the employer's costs (IMP-189) also needs a BASIC line that is not a percentage of Basic (the
+// gratuity provision is on it) and a balance line (the gross is solved for, so the lines must follow it).
+func checkLines(ctx context.Context, tx db.Tx, lines []api.StructureLineWrite, basis api.CtcBasis) ([]checkedLine, error) {
 	seen := map[openapi_types.UUID]bool{}
 	balances := 0
 	basic, needsBasic := false, false
@@ -460,6 +463,14 @@ func checkLines(ctx context.Context, tx db.Tx, lines []api.StructureLineWrite) (
 	if needsBasic && !basic {
 		return nil, module.Invalid("/lines", "no_basic", "A percentage of basic needs a BASIC line that is not itself a percentage of basic.")
 	}
+	if basis == api.WithEmployerCosts {
+		if !basic {
+			return nil, module.Invalid("/lines", "no_basic", "A CTC that holds the employer's costs needs a BASIC line that is not itself a percentage of basic: the gratuity provision is on it.")
+		}
+		if balances == 0 {
+			return nil, module.Invalid("/lines", "needs_balance", "A CTC that holds the employer's costs needs a balance line to take the rest of the gross.")
+		}
+	}
 	return out, nil
 }
 
@@ -498,7 +509,14 @@ func (h *Handlers) CreateSalaryStructure(ctx context.Context, req api.CreateSala
 		if name == "" {
 			return module.Invalid("/name", "required", "Give the structure a name.")
 		}
-		lines, err := checkLines(ctx, tx, in.Lines)
+		basis := api.Gross
+		if in.CtcBasis != nil {
+			basis = *in.CtcBasis
+		}
+		if basis != api.Gross && basis != api.WithEmployerCosts {
+			return module.Invalid("/ctcBasis", "enum", "Choose the gross, or gross with the employer's costs.")
+		}
+		lines, err := checkLines(ctx, tx, in.Lines, basis)
 		if err != nil {
 			return err
 		}
@@ -509,8 +527,8 @@ func (h *Handlers) CreateSalaryStructure(ctx context.Context, req api.CreateSala
 			return err
 		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO salary_structures (tenant_id, name, description) VALUES ($1, $2, $3) RETURNING id`,
-			b.TenantID, name, in.Description).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO salary_structures (tenant_id, name, description, ctc_basis) VALUES ($1, $2, $3, $4) RETURNING id`,
+			b.TenantID, name, in.Description, string(basis)).Scan(&id); err != nil {
 			return err
 		}
 		if !in.Active {
@@ -543,8 +561,8 @@ func (h *Handlers) ReplaceSalaryStructure(ctx context.Context, req api.ReplaceSa
 		if err := needAll(ctx, tx, codeSalaryManage); err != nil {
 			return err
 		}
-		var one int
-		err := tx.QueryRow(ctx, `SELECT 1 FROM salary_structures WHERE id = $1 FOR UPDATE`, req.StructureId).Scan(&one)
+		var basis api.CtcBasis
+		err := tx.QueryRow(ctx, `SELECT ctc_basis FROM salary_structures WHERE id = $1 FOR UPDATE`, req.StructureId).Scan(&basis)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
 		}
@@ -555,7 +573,10 @@ func (h *Handlers) ReplaceSalaryStructure(ctx context.Context, req api.ReplaceSa
 		if name == "" {
 			return module.Invalid("/name", "required", "Give the structure a name.")
 		}
-		lines, err := checkLines(ctx, tx, in.Lines)
+		if in.CtcBasis != nil && *in.CtcBasis != basis {
+			return module.Invalid("/ctcBasis", "fixed", "A structure's CTC basis is fixed once it exists. Build a new structure for the other basis.")
+		}
+		lines, err := checkLines(ctx, tx, in.Lines, basis)
 		if err != nil {
 			return err
 		}
@@ -585,47 +606,69 @@ func (h *Handlers) ReplaceSalaryStructure(ctx context.Context, req api.ReplaceSa
 
 // ---- Splitting a CTC ----
 
-// split works out the monthly lines of a CTC by a stored structure.
-func split(ctx context.Context, tx db.Tx, structureID openapi_types.UUID, ctc string, requireActive bool) (statutory.Paise, []api.SalaryLine, error) {
+// splitCTC is a CTC split by a stored structure on its basis (IMP-189): on the gross basis the CTC
+// is the gross; on the with-employer-costs basis the employer's PF, ESI and gratuity provision are
+// reserved first and the gross is what is left.
+type splitCTC struct {
+	annual                           statutory.Paise
+	basis                            api.CtcBasis
+	lines                            []api.SalaryLine
+	gross, pf, esi, gratuity, rounds statutory.Paise
+}
+
+// split works out the monthly lines of a CTC by a stored structure, by the statutory values for the
+// month of the effective date when the CTC holds the employer's costs.
+func split(ctx context.Context, tx db.Tx, structureID openapi_types.UUID, ctc string, requireActive bool, on time.Time) (splitCTC, error) {
 	annual, err := ParseDecimal(ctc)
 	if err != nil || annual <= 0 {
-		return 0, nil, module.Invalid("/annualCtc", "format", "Give the annual CTC in rupees, above zero.")
+		return splitCTC{}, module.Invalid("/annualCtc", "format", "Give the annual CTC in rupees, above zero.")
 	}
 	s, err := readStructure(ctx, tx, structureID)
 	if err != nil {
 		if requireActive {
-			return 0, nil, module.Invalid("/structureId", "unknown", "Choose a structure from the list.")
+			return splitCTC{}, module.Invalid("/structureId", "unknown", "Choose a structure from the list.")
 		}
-		return 0, nil, err
+		return splitCTC{}, err
 	}
 	if requireActive && !s.Active {
-		return 0, nil, module.Invalid("/structureId", "inactive", "Choose an active structure.")
+		return splitCTC{}, module.Invalid("/structureId", "inactive", "Choose an active structure.")
 	}
 	lines := make([]structure.Line, len(s.Lines))
 	for i, l := range s.Lines {
 		lines[i] = structure.Line{Code: l.Code, Calc: structure.Calc(l.Calc)}
 		if l.Value != nil {
 			if lines[i].Value, err = ParseDecimal(*l.Value); err != nil {
-				return 0, nil, err
+				return splitCTC{}, err
 			}
 		}
 	}
-	amounts, err := structure.Split(statutory.Paise(annual), lines)
+	out := splitCTC{annual: statutory.Paise(annual), basis: s.CtcBasis}
+	var amounts []structure.Amount
+	if s.CtcBasis == api.WithEmployerCosts {
+		var d structure.Derived
+		d, err = deriveGross(ctx, tx, s, lines, statutory.Paise(annual), on)
+		amounts, out.gross, out.pf, out.esi, out.gratuity, out.rounds = d.Amounts, d.Gross, d.EmployerPF, d.EmployerESI, d.Gratuity, d.Rounding
+	} else {
+		amounts, err = structure.Split(statutory.Paise(annual), lines)
+		out.gross = structure.Monthly(statutory.Paise(annual))
+	}
 	switch {
 	case errors.Is(err, structure.ErrOverCTC):
-		return 0, nil, module.Invalid("/annualCtc", "over_ctc", "The structure's fixed amounts come to more than this CTC.")
+		return splitCTC{}, module.Invalid("/annualCtc", "over_ctc", "The structure's fixed amounts come to more than this CTC.")
+	case errors.Is(err, structure.ErrCTCTooSmall):
+		return splitCTC{}, module.Invalid("/annualCtc", "under_costs", "This CTC does not cover the employer's PF, ESI and gratuity and the structure's fixed amounts.")
 	case errors.Is(err, structure.ErrNoBalance):
-		return 0, nil, module.Invalid("/annualCtc", "no_balance", "The structure's lines do not add up to this CTC, and it has no balance line.")
+		return splitCTC{}, module.Invalid("/annualCtc", "no_balance", "The structure's lines do not add up to this CTC, and it has no balance line.")
 	case errors.Is(err, structure.ErrNoBasic):
-		return 0, nil, module.Invalid("/structureId", "no_basic", "The structure needs a BASIC line.")
+		return splitCTC{}, module.Invalid("/structureId", "no_basic", "The structure needs a BASIC line.")
 	case err != nil:
-		return 0, nil, err
+		return splitCTC{}, err
 	}
-	out := make([]api.SalaryLine, len(amounts))
+	out.lines = make([]api.SalaryLine, len(amounts))
 	for i, a := range amounts {
-		out[i] = api.SalaryLine{ComponentId: s.Lines[i].ComponentId, Code: a.Code, Name: s.Lines[i].Name, Monthly: a.Monthly.String()}
+		out.lines[i] = api.SalaryLine{ComponentId: s.Lines[i].ComponentId, Code: a.Code, Name: s.Lines[i].Name, Monthly: a.Monthly.String()}
 	}
-	return statutory.Paise(annual), out, nil
+	return out, nil
 }
 
 func (h *Handlers) PreviewSalary(ctx context.Context, req api.PreviewSalaryRequestObject) (api.PreviewSalaryResponseObject, error) {
@@ -637,11 +680,17 @@ func (h *Handlers) PreviewSalary(ctx context.Context, req api.PreviewSalaryReque
 		if err := needAll(ctx, tx, codeSalaryManage); err != nil {
 			return err
 		}
-		annual, lines, err := split(ctx, tx, req.Body.StructureId, req.Body.AnnualCtc, false)
+		on := time.Now().UTC()
+		if req.Body.EffectiveFrom != nil {
+			on = req.Body.EffectiveFrom.Time
+		}
+		x, err := split(ctx, tx, req.Body.StructureId, req.Body.AnnualCtc, false, on)
 		if err != nil {
 			return err
 		}
-		out = api.SalaryPreview{AnnualCtc: annual.String(), MonthlyCtc: structure.Monthly(annual).String(), Lines: lines}
+		out = api.SalaryPreview{AnnualCtc: x.annual.String(), MonthlyCtc: structure.Monthly(x.annual).String(), Lines: x.lines,
+			CtcBasis: x.basis, MonthlyGross: x.gross.String(), EmployerPf: x.pf.String(), EmployerEsi: x.esi.String(),
+			Gratuity: x.gratuity.String(), Rounding: x.rounds.String()}
 		return nil
 	})
 	if pr, ok, err := answer(ctx, err); ok || err != nil {
@@ -653,7 +702,8 @@ func (h *Handlers) PreviewSalary(ctx context.Context, req api.PreviewSalaryReque
 // ---- Salary revisions ----
 
 func readSalaries(ctx context.Context, tx db.Tx, employee openapi_types.UUID, only *openapi_types.UUID) ([]api.EmployeeSalary, error) {
-	rows, err := tx.Query(ctx, `SELECT s.id, s.effective_from, s.annual_ctc::text, st.id, st.name, s.reason, s.created_at
+	rows, err := tx.Query(ctx, `SELECT s.id, s.effective_from, s.annual_ctc::text, st.id, st.name, s.reason, s.created_at,
+		s.ctc_basis, s.monthly_gross::text, s.employer_pf::text, s.employer_esi::text, s.gratuity_provision::text, s.ctc_rounding::text
 		FROM employee_salaries s JOIN salary_structures st ON st.tenant_id = s.tenant_id AND st.id = s.structure_id
 		WHERE s.employee_id = $1 AND ($2::uuid IS NULL OR s.id = $2) ORDER BY s.effective_from DESC`, employee, only)
 	if err != nil {
@@ -664,7 +714,8 @@ func readSalaries(ctx context.Context, tx db.Tx, employee openapi_types.UUID, on
 	for rows.Next() {
 		var s api.EmployeeSalary
 		var from time.Time
-		if err := rows.Scan(&s.Id, &from, &s.AnnualCtc, &s.Structure.Id, &s.Structure.Name, &s.Reason, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.Id, &from, &s.AnnualCtc, &s.Structure.Id, &s.Structure.Name, &s.Reason, &s.CreatedAt,
+			&s.CtcBasis, &s.MonthlyGross, &s.EmployerPf, &s.EmployerEsi, &s.Gratuity, &s.Rounding); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -761,7 +812,7 @@ func (h *Handlers) CreateEmployeeSalary(ctx context.Context, req api.CreateEmplo
 		if in.EffectiveFrom.Before(joined) {
 			return module.Invalid("/effectiveFrom", "before_joining", "The date is on or after their joining date.")
 		}
-		annual, lines, err := split(ctx, tx, in.StructureId, in.AnnualCtc, true)
+		x, err := split(ctx, tx, in.StructureId, in.AnnualCtc, true, in.EffectiveFrom.Time)
 		if err != nil {
 			return err
 		}
@@ -777,12 +828,16 @@ func (h *Handlers) CreateEmployeeSalary(ctx context.Context, req api.CreateEmplo
 			return module.Conflict("revision_exists", "A revision from this date is already recorded. Choose another date.")
 		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO employee_salaries (tenant_id, employee_id, effective_from, annual_ctc, structure_id, reason)
-			VALUES ($1, $2, $3, $4::numeric, $5, $6) RETURNING id`,
-			b.TenantID, req.EmployeeId, in.EffectiveFrom.Time, annual.String(), in.StructureId, reason).Scan(&id); err != nil {
+		// The basis and the employer's costs are stored with the salary (00078): the database works out
+		// monthly_gross from them and keeps the basis the structure's.
+		if err := tx.QueryRow(ctx, `INSERT INTO employee_salaries (tenant_id, employee_id, effective_from, annual_ctc, structure_id, reason,
+			ctc_basis, employer_pf, employer_esi, gratuity_provision, ctc_rounding)
+			VALUES ($1, $2, $3, $4::numeric, $5, $6, $7, $8::numeric, $9::numeric, $10::numeric, $11::numeric) RETURNING id`,
+			b.TenantID, req.EmployeeId, in.EffectiveFrom.Time, x.annual.String(), in.StructureId, reason,
+			string(x.basis), x.pf.String(), x.esi.String(), x.gratuity.String(), x.rounds.String()).Scan(&id); err != nil {
 			return err
 		}
-		for _, l := range lines {
+		for _, l := range x.lines {
 			if _, err := tx.Exec(ctx, `INSERT INTO employee_salary_lines (tenant_id, salary_id, component_id, monthly_amount) VALUES ($1, $2, $3, $4::numeric)`,
 				b.TenantID, id, l.ComponentId, l.Monthly); err != nil {
 				return err

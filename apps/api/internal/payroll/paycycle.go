@@ -5,7 +5,8 @@ package payroll
 // policy settings framework (IMP-152): versioned, audited and lockable by an org admin, and an
 // approved run dates a change from the next month (migration 00076). Statutory and tax values are
 // provisional defaults with their sources until the CA confirms them; no compliance is claimed.
-// The input cutoff flags late inputs on the run; it does not move them to the next month.
+// The input cutoff flags late inputs on the run; it does not move them to the next month (KL-138).
+// Whether a structure's CTC holds the employer's costs is recorded on the structure (IMP-189, ctc.go).
 
 import (
 	"context"
@@ -30,7 +31,7 @@ func defaultSettings() api.PayrollSettings {
 		PayDay: 1, PayableDaysBasis: api.Calendar, DefaultRegime: api.TaxRegimeNew,
 		PayDateRule: api.PayOnLastWorkingDay, InputCutoffDay: 25, Rounding: api.RoundNearestRupee,
 		TemplateBasicPercent: "50.00", TemplateHraPercent: "40.00", TemplateHraMetroPercent: "50.00", HraMetro: true,
-		CtcIncludesEmployerCosts: true, GratuityPercent: "4.81", MaternityMedicalBonus: "3500.00",
+		CtcIncludesEmployerCosts: true, CtcIncludesEmployerEsi: true, GratuityPercent: "4.81", MaternityMedicalBonus: "3500.00",
 	}
 }
 
@@ -85,6 +86,9 @@ func mergeCycle(cur api.PayrollSettings, in api.PayrollSettingsWrite) (api.Payro
 	}
 	if in.CtcIncludesEmployerCosts != nil {
 		c.CtcIncludesEmployerCosts = *in.CtcIncludesEmployerCosts
+	}
+	if in.CtcIncludesEmployerEsi != nil {
+		c.CtcIncludesEmployerEsi = *in.CtcIncludesEmployerEsi
 	}
 	if in.GratuityPercent != nil {
 		c.GratuityPercent = *in.GratuityPercent
@@ -169,19 +173,20 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 			return module.Conflict("template_invalid", "The template's Basic and HRA come to more than the gross. Change them in Payroll settings.")
 		}
 		ids := map[string]openapi_types.UUID{}
-		rows, err := tx.Query(ctx, `SELECT code, id FROM salary_components WHERE code = ANY ($1) AND kind = 'earning' AND active`,
+		class := map[string]string{}
+		rows, err := tx.Query(ctx, `SELECT code, id, wage_class FROM salary_components WHERE code = ANY ($1) AND kind = 'earning' AND active`,
 			[]string{structure.BasicCode, structure.HRACode, structure.SpecialCode})
 		if err != nil {
 			return err
 		}
 		for rows.Next() {
-			var code string
+			var code, wc string
 			var id openapi_types.UUID
-			if err := rows.Scan(&code, &id); err != nil {
+			if err := rows.Scan(&code, &id, &wc); err != nil {
 				rows.Close()
 				return err
 			}
-			ids[code] = id
+			ids[code], class[code] = id, wc
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -201,13 +206,21 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 			description = module.Ptr(fmt.Sprintf("From the template: Basic %s%% of gross, HRA %s%% of Basic, Special allowance the balance.",
 				decimal(tpl.BasicBP), decimal(tpl.HRABP)))
 		}
+		// The structure records the basis the setting gives now (IMP-189); a later change of the
+		// setting leaves it as built.
+		basis := api.Gross
+		if s.CtcIncludesEmployerCosts {
+			basis = api.WithEmployerCosts
+		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO salary_structures (tenant_id, name, description) VALUES ($1, $2, $3) RETURNING id`,
-			b.TenantID, name, description).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO salary_structures (tenant_id, name, description, ctc_basis) VALUES ($1, $2, $3, $4) RETURNING id`,
+			b.TenantID, name, description, string(basis)).Scan(&id); err != nil {
 			return err
 		}
 		lines := make([]checkedLine, 0, 3)
+		classes := make([]string, 0, 3)
 		for _, l := range tpl.Lines() {
+			classes = append(classes, class[l.Code])
 			c := checkedLine{component: ids[l.Code], calc: string(l.Calc)}
 			if l.Calc != structure.Balance {
 				c.value = module.Ptr(decimal(l.Value))
@@ -222,7 +235,7 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 		}
 		out.Template = api.SalaryTemplate{BasicPercent: decimal(tpl.BasicBP), HraPercent: decimal(tpl.HRABP), Metro: s.HraMetro}
 		if gross > 0 {
-			bd, err := breakdown(s, tpl, statutory.Paise(gross))
+			bd, err := breakdown(s, tpl, classes, statutory.Paise(gross))
 			if err != nil {
 				return err
 			}
@@ -237,29 +250,26 @@ func (h *Handlers) CreateSalaryStructureFromTemplate(ctx context.Context, req ap
 		ETag: module.Ptr(fmt.Sprintf(`"%s"`, out.Structure.Id)), Location: module.Location("/payroll/salary-structures/%s", out.Structure.Id)}}, nil
 }
 
-// breakdown is a month's pay by the template with the employer's costs inside CTC: the employer's
-// PF (EPF and EPS, on PF wages after the Code on Wages test and the ceiling in force today) when the
-// company deducts PF, and the gratuity provision on Basic.
-func breakdown(s api.PayrollSettings, tpl structure.Template, gross statutory.Paise) (api.SalaryTemplateBreakdown, error) {
-	gratuity, err := percentBP(s.GratuityPercent, "/gratuityPercent")
-	if err != nil {
-		return api.SalaryTemplateBreakdown{}, err
-	}
-	costs := structure.Costs{Include: s.CtcIncludesEmployerCosts, GratuityBP: gratuity}
-	if s.PfEnabled {
-		rules, on := statutory.Defaults(), time.Now().UTC()
-		costs.PF = func(basic, excluded statutory.Paise) (statutory.Paise, error) {
-			r, err := rules.PF(statutory.CodeWages(basic, excluded, 5000), on)
-			return r.EmployerEPF + r.EPS, err
+// breakdown is a month's pay by the template and, when the company counts them inside CTC, the
+// employer's costs a salary on the structure would reserve this month (ctcReserve: PF when deducted,
+// ESI when deducted, counted and the gross is covered, and the gratuity provision on Basic).
+func breakdown(s api.PayrollSettings, tpl structure.Template, classes []string, gross statutory.Paise) (api.SalaryTemplateBreakdown, error) {
+	var r *structure.Reserve
+	if s.CtcIncludesEmployerCosts {
+		x, err := ctcReserve(s, classes, time.Now().UTC())
+		if err != nil {
+			return api.SalaryTemplateBreakdown{}, err
 		}
+		r = &x
 	}
-	bd, err := structure.FromGross(tpl, gross, costs)
+	bd, err := structure.FromGross(tpl, gross, r)
 	if err != nil {
 		return api.SalaryTemplateBreakdown{}, err
 	}
 	return api.SalaryTemplateBreakdown{
 		MonthlyGross: bd.Gross.String(), Basic: bd.Basic.String(), Hra: bd.HRA.String(), Special: bd.Special.String(),
-		EmployerPf: bd.EmployerPF.String(), Gratuity: bd.Gratuity.String(), MonthlyCtc: bd.CTC.String(), AnnualCtc: (bd.CTC * 12).String(),
+		EmployerPf: bd.EmployerPF.String(), EmployerEsi: bd.EmployerESI.String(), Gratuity: bd.Gratuity.String(),
+		MonthlyCtc: bd.CTC.String(), AnnualCtc: (bd.CTC * 12).String(),
 	}, nil
 }
 

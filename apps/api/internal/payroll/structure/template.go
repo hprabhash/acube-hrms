@@ -41,8 +41,9 @@ func (t Template) Check() error {
 	return nil
 }
 
-// Lines are the structure lines the template gives: BASIC a percentage of the CTC the structure
-// splits (the gross, in this product's structures), HRA a percentage of Basic, SPECIAL the balance.
+// Lines are the structure lines the template gives: BASIC a percentage of the gross the structure
+// splits (on a structure whose CTC holds the employer's costs, the gross left after them; IMP-189),
+// HRA a percentage of Basic, SPECIAL the balance.
 func (t Template) Lines() []Line {
 	return []Line{
 		{Code: BasicCode, Calc: PercentCTC, Value: t.BasicBP},
@@ -54,20 +55,16 @@ func (t Template) Lines() []Line {
 // Breakdown is one month's pay by the template, and the CTC with the employer's costs.
 type Breakdown struct {
 	Gross, Basic, HRA, Special statutory.Paise
-	EmployerPF, Gratuity       statutory.Paise // zero when CTC excludes the employer's costs
+	EmployerPF, EmployerESI    statutory.Paise // zero when CTC excludes the employer's costs
+	Gratuity                   statutory.Paise
 	CTC                        statutory.Paise // monthly
 }
 
-// Costs are the employer's costs a breakdown adds to gross when CTC includes them.
-type Costs struct {
-	Include    bool
-	GratuityBP int64                                                          // the gratuity provision, of Basic
-	PF         func(basic, excluded statutory.Paise) (statutory.Paise, error) // the employer's PF on the month's pay; nil when PF is off
-}
-
 // FromGross splits a monthly gross by the template, as a structure built from it would (each
-// line but the balance rounded half up to the rupee), and adds the employer's costs.
-func FromGross(t Template, monthlyGross statutory.Paise, c Costs) (Breakdown, error) {
+// line but the balance rounded half up to the rupee), and adds the employer's costs the reserve
+// gives (IMP-189: PF, ESI when the gross is covered, the gratuity provision). A nil reserve: CTC
+// excludes them, and is the gross.
+func FromGross(t Template, monthlyGross statutory.Paise, r *Reserve) (Breakdown, error) {
 	if err := t.Check(); err != nil {
 		return Breakdown{}, err
 	}
@@ -80,15 +77,12 @@ func FromGross(t Template, monthlyGross statutory.Paise, c Costs) (Breakdown, er
 	}
 	b := Breakdown{Gross: monthlyGross, Basic: amounts[0].Monthly, HRA: amounts[1].Monthly, Special: amounts[2].Monthly}
 	b.CTC = b.Gross
-	if !c.Include {
+	if r == nil {
 		return b, nil
 	}
-	b.Gratuity = roundRupee(int64(b.Basic) * c.GratuityBP / 10000)
-	if c.PF != nil {
-		if b.EmployerPF, err = c.PF(b.Basic, b.HRA+b.Special); err != nil {
-			return Breakdown{}, err
-		}
+	if b.EmployerPF, b.EmployerESI, b.Gratuity, err = r.CostsOn(amounts, b.Gross); err != nil {
+		return Breakdown{}, err
 	}
-	b.CTC += b.EmployerPF + b.Gratuity
+	b.CTC += b.EmployerPF + b.EmployerESI + b.Gratuity
 	return b, nil
 }
