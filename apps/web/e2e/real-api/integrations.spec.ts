@@ -33,6 +33,10 @@ test("the administrator sees the true states, turns Google sign-in off and on, a
   await expect(email).toContainText("Demo console", { timeout: 15_000 });
   await expect(email).toContainText(/Last 7 days: \d+ sent, \d+ waiting, \d+ failed, \d+ not sent/);
   await expect(main.getByRole("article", { name: "Slack" })).toContainText("Not available");
+  // IMP-153: the owner's first-release decision (item 20); TRACES keeps its reason.
+  await expect(main.getByRole("article", { name: "Slack" })).toContainText("Not in the first release");
+  await expect(main.getByRole("article", { name: "eSSL biometric devices" })).toContainText("Owner decision 2026-12-16 (item 20)");
+  await expect(main.getByRole("article", { name: "TRACES" })).toContainText("BR-INT-001");
   await expect(main).not.toContainText("Connected");
 
   const google = main.getByRole("article", { name: "Google sign-in" });

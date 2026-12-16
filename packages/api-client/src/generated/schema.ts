@@ -2095,7 +2095,7 @@ export type paths = {
         };
         /**
          * Integrations
-         * @description The fixed catalogue of integrations (IMP-150; ADM-001) and the true state of each: Google sign-in (available when the operator has set up the Google client and the company allows it, with the number of linked users), email delivery (the demo console or not set up, with the last 7 days' delivery counts), the generic bank advice (with whether the caller may open payroll runs), and those not available in this release, each with its reason and source (BR-INT-001). Nothing is ever shown as connected that is not.
+         * @description The fixed catalogue of integrations (IMP-150; ADM-001) and the true state of each: Google sign-in (available when the operator has set up the Google client and the company allows it, with the number of linked users), email delivery (the demo console or not set up, with the last 7 days' delivery counts), the generic bank advice (with whether the caller may open payroll runs), and those not available in this release, each with its reason and source (BR-INT-001; the owner's first-release decision of 2026-12-16, item 20, IMP-153). Nothing is ever shown as connected that is not.
          */
         readonly get: operations["listIntegrations"];
         readonly put?: never;
@@ -7876,10 +7876,10 @@ export type components = {
             readonly key: "google_sign_in" | "email_delivery" | "bank_advice" | "microsoft_sign_in" | "microsoft_teams" | "slack" | "essl_biometric" | "hdfc_salary_file" | "traces" | "jira_cloud";
             readonly name: string;
             /**
-             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way).
+             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
              * @enum {string}
              */
-            readonly reason: "in_use" | "operator_setup" | "company_off" | "console_demo" | "generic_export" | "deferred" | "blocked" | "not_planned";
+            readonly reason: "in_use" | "operator_setup" | "company_off" | "console_demo" | "generic_export" | "deferred" | "blocked" | "not_planned" | "not_in_first_release";
             /** @description The requirement or decision behind the status, such as AUTH-015 or BR-INT-001. */
             readonly source: string;
             /**
@@ -19404,6 +19404,14 @@ export interface operations {
                      *           "status": "not_available",
                      *           "reason": "deferred",
                      *           "source": "AUTH-015"
+                     *         },
+                     *         {
+                     *           "key": "essl_biometric",
+                     *           "name": "eSSL biometric devices",
+                     *           "category": "attendance",
+                     *           "status": "not_available",
+                     *           "reason": "not_in_first_release",
+                     *           "source": "Owner decision 2026-12-16 (item 20)"
                      *         }
                      *       ]
                      *     }

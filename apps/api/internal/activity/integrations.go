@@ -18,13 +18,17 @@ import (
 // deliveryDays is the window of the email card's counts.
 const deliveryDays = 7
 
+// firstRelease is the source of what the owner left out of the first release (IMP-153): eSSL,
+// the HDFC file, Teams and Slack. TRACES keeps BR-INT-001.
+const firstRelease = "Owner decision 2026-12-16 (item 20)"
+
 // unavailable lists what this release does not offer, with the reason and its source.
 var unavailable = []api.Integration{
 	{Key: api.IntegrationKeyMicrosoftSignIn, Name: "Microsoft 365 sign-in", Category: api.IntegrationCategorySignIn, Reason: api.Deferred, Source: "AUTH-015"},
-	{Key: api.IntegrationKeyMicrosoftTeams, Name: "Microsoft Teams", Category: api.IntegrationCategoryNotifications, Reason: api.Deferred, Source: "NOTIF-004"},
-	{Key: api.IntegrationKeySlack, Name: "Slack", Category: api.IntegrationCategoryNotifications, Reason: api.Deferred, Source: "NOTIF-004"},
-	{Key: api.IntegrationKeyEsslBiometric, Name: "eSSL biometric devices", Category: api.IntegrationCategoryAttendance, Reason: api.Blocked, Source: "BR-INT-001"},
-	{Key: api.IntegrationKeyHdfcSalaryFile, Name: "HDFC salary file", Category: api.IntegrationCategoryPayroll, Reason: api.Blocked, Source: "BR-INT-001"},
+	{Key: api.IntegrationKeyMicrosoftTeams, Name: "Microsoft Teams", Category: api.IntegrationCategoryNotifications, Reason: api.NotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeySlack, Name: "Slack", Category: api.IntegrationCategoryNotifications, Reason: api.NotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeyEsslBiometric, Name: "eSSL biometric devices", Category: api.IntegrationCategoryAttendance, Reason: api.NotInFirstRelease, Source: firstRelease},
+	{Key: api.IntegrationKeyHdfcSalaryFile, Name: "HDFC salary file", Category: api.IntegrationCategoryPayroll, Reason: api.NotInFirstRelease, Source: firstRelease},
 	{Key: api.IntegrationKeyTraces, Name: "TRACES", Category: api.IntegrationCategoryCompliance, Reason: api.Blocked, Source: "BR-INT-001"},
 	{Key: api.IntegrationKeyJiraCloud, Name: "Jira Cloud", Category: api.IntegrationCategoryWork, Reason: api.NotPlanned, Source: "TIME-002"},
 }

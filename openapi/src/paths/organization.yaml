@@ -759,7 +759,8 @@ integrations:
       with the number of linked users), email delivery (the demo console or not set up, with the
       last 7 days' delivery counts), the generic bank advice (with whether the caller may open
       payroll runs), and those not available in this release, each with its reason and source
-      (BR-INT-001). Nothing is ever shown as connected that is not.
+      (BR-INT-001; the owner's first-release decision of 2026-12-16, item 20, IMP-153). Nothing is
+      ever shown as connected that is not.
     x-acube-authorization:
       permission: organization.settings.manage
       scopes: [all]
@@ -815,6 +816,12 @@ integrations:
                   status: not_available
                   reason: deferred
                   source: AUTH-015
+                - key: essl_biometric
+                  name: eSSL biometric devices
+                  category: attendance
+                  status: not_available
+                  reason: not_in_first_release
+                  source: Owner decision 2026-12-16 (item 20)
 
 policy-settings:
   get:

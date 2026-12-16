@@ -5470,3 +5470,12 @@ Built to the IMP-152 spec, API and screens in one unit.
   - **Medium, covered tables not versioned:** shift, leave type and salary component changes were guarded but missing from the history.
     - Fixed with whole-area versions and the deferred trigger on every covered table.
     - Tests: `95_policy_settings.sql` (a shift rename and a new salary component each make a version) and the web history naming the rows (RED, then green).
+
+## IMP-153 as built: BR-INT-001 follow-up (2026-12-16)
+
+Built to the IMP-153 spec.
+
+- **Contract:** `Integration.reason` gains `not_in_first_release` (additive; described as the owner's first-release decision, item 20). The integrations example shows it.
+- **API:** the eSSL, HDFC salary file, Microsoft Teams and Slack entries carry `not_in_first_release` with the source "Owner decision 2026-12-16 (item 20)". TRACES keeps `blocked` with BR-INT-001. Microsoft 365 sign-in (`deferred`, AUTH-015) and Jira Cloud (`not_planned`, TIME-002) are unchanged.
+- **Email:** over SMTP is decided, but no SMTP sender is built yet (IMP-172/173). The card still reads "Demo console" or "Not set up", never connected.
+- **Web:** those four cards read "Not in the first release, by the owner's decision." with "Source: Owner decision 2026-12-16 (item 20)". The mock API and both e2e specs follow.

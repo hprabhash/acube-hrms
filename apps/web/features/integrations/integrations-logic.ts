@@ -1,6 +1,7 @@
 // What each integration card says (IMP-151; Integrations.dc.html L1179-1184, L2247-2254). Only
 // what is true: no sample "Connected" states, no "Configure", "Connect", "Upload" or "API keys"
-// (IMP-074; BR-INT-001 open). Every card that is not available names its reason and source.
+// (IMP-074; BR-INT-001; the owner's first-release decision, item 20, IMP-153). Every card that is not
+// available names its reason and source.
 import type { Integration } from "./integrations-client";
 
 type Key = Integration["key"];
@@ -47,6 +48,8 @@ const WHY: Partial<Record<Integration["reason"], string>> = {
   deferred: "Planned for a later release.",
   blocked: "Waiting for the owner's decision on which integrations come first.",
   not_planned: "Not planned: timesheets keep the Jira reference as plain text.",
+  // IMP-153 (owner decision 2026-12-16, item 20).
+  not_in_first_release: "Not in the first release, by the owner's decision.",
 };
 
 export type Card = {

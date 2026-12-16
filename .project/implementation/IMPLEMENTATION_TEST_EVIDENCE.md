@@ -2117,3 +2117,20 @@ Evidence: `.project/implementation/evidence/integrations/` (screenshots, not com
 | Codex | `codex exec -s read-only` | 2 Medium, no High or Low: both fixed (see IMP-152 as built) |
 
 Evidence: `.project/implementation/evidence/policy-settings/` (screenshots, not committed by this unit).
+
+## IMP-153: BR-INT-001 follow-up (2026-12-16)
+
+**Test-first:**
+- `TestIntegrationsCatalogue` failed before the change: "microsoft_teams: … Reason:deferred Source:NOTIF-004 …, want not_available not_in_first_release Owner decision 2026-12-16 (item 20)".
+- `integrations-page.test.tsx` "shows every integration in its true state" failed before the reason sentence and the fixtures changed.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Contract | `bash openapi/scripts/check.sh` | all checks pass; the enum value is additive |
+| Go | `gofmt`, `go vet`, `go test -tags integration -p 1 -count=1 ./...` | clean; 56 packages pass |
+| Web | vitest; `pnpm lint`; `pnpm check-types`; `pnpm build` | 127 files, 1263 tests pass; clean; build passes |
+| Mock e2e + axe | `integrations-page.spec.ts` (6 projects) | 18 passed |
+| Real API | `integrations.spec.ts` (desktop-light, mobile-dark) | 2 passed |
+| Codex | `codex exec -s read-only` | no findings at any severity |
+
+No database change (no migration); no new known limitation (email over SMTP is IMP-172/173, KL-28, KL-108).

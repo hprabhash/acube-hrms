@@ -40,10 +40,10 @@ describe("IntegrationsPage", () => {
     expect(within(card("Bank advice file")).getByText("Available")).toBeTruthy();
     for (const [name, source] of [
       ["Microsoft 365 sign-in", "AUTH-015"],
-      ["Microsoft Teams", "NOTIF-004"],
-      ["Slack", "NOTIF-004"],
-      ["eSSL biometric devices", "BR-INT-001"],
-      ["HDFC salary file", "BR-INT-001"],
+      ["Microsoft Teams", "Owner decision 2026-12-16 (item 20)"],
+      ["Slack", "Owner decision 2026-12-16 (item 20)"],
+      ["eSSL biometric devices", "Owner decision 2026-12-16 (item 20)"],
+      ["HDFC salary file", "Owner decision 2026-12-16 (item 20)"],
       ["TRACES", "BR-INT-001"],
       ["Jira Cloud", "TIME-002"],
     ] as [string, string][]) {
@@ -52,7 +52,10 @@ describe("IntegrationsPage", () => {
       expect(within(c).getByText(`Source: ${source}`)).toBeTruthy();
       expect(within(c).queryByRole("button")).toBeNull();
     }
-    expect(within(card("Microsoft Teams")).getByText(/Planned for a later release\./)).toBeTruthy();
+    // IMP-153 (item 20): not in the first release, by the owner's decision.
+    for (const name of ["Microsoft Teams", "Slack", "eSSL biometric devices", "HDFC salary file"])
+      expect(within(card(name)).getByText(/Not in the first release, by the owner's decision\./)).toBeTruthy();
+    expect(within(card("Microsoft 365 sign-in")).getByText(/Planned for a later release\./)).toBeTruthy();
     expect(within(card("TRACES")).getByText(/Waiting for the owner's decision/)).toBeTruthy();
     expect(within(card("Jira Cloud")).getByText(/plain text/)).toBeTruthy();
     expect(container.textContent).not.toMatch(/Connected|Configure|Connect\b|Upload|API keys/);

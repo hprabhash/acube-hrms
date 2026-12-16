@@ -1,10 +1,10 @@
 // Fictional integration catalogues for the component tests and the mock API (IMP-151).
 const notAvailable = [
   { key: "microsoft_sign_in", name: "Microsoft 365 sign-in", category: "sign_in", reason: "deferred", source: "AUTH-015" },
-  { key: "microsoft_teams", name: "Microsoft Teams", category: "notifications", reason: "deferred", source: "NOTIF-004" },
-  { key: "slack", name: "Slack", category: "notifications", reason: "deferred", source: "NOTIF-004" },
-  { key: "essl_biometric", name: "eSSL biometric devices", category: "attendance", reason: "blocked", source: "BR-INT-001" },
-  { key: "hdfc_salary_file", name: "HDFC salary file", category: "payroll", reason: "blocked", source: "BR-INT-001" },
+  { key: "microsoft_teams", name: "Microsoft Teams", category: "notifications", reason: "not_in_first_release", source: "Owner decision 2026-12-16 (item 20)" },
+  { key: "slack", name: "Slack", category: "notifications", reason: "not_in_first_release", source: "Owner decision 2026-12-16 (item 20)" },
+  { key: "essl_biometric", name: "eSSL biometric devices", category: "attendance", reason: "not_in_first_release", source: "Owner decision 2026-12-16 (item 20)" },
+  { key: "hdfc_salary_file", name: "HDFC salary file", category: "payroll", reason: "not_in_first_release", source: "Owner decision 2026-12-16 (item 20)" },
   { key: "traces", name: "TRACES", category: "compliance", reason: "blocked", source: "BR-INT-001" },
   { key: "jira_cloud", name: "Jira Cloud", category: "work", reason: "not_planned", source: "TIME-002" },
 ].map((x) => ({ ...x, status: "not_available" }));

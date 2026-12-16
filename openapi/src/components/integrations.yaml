@@ -30,13 +30,14 @@ Integration:
         the company switch) has not turned it on. not_available: not in this release, see reason.
     reason:
       type: string
-      enum: [in_use, operator_setup, company_off, console_demo, generic_export, deferred, blocked, not_planned]
+      enum: [in_use, operator_setup, company_off, console_demo, generic_export, deferred, blocked, not_planned, not_in_first_release]
       description: >-
         Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set
         it up), company_off (the company turned Google sign-in off), console_demo (email goes to the
         demo console, no provider is connected), generic_export (the generic bank advice file),
         deferred (a later release), blocked (waiting for an owner decision), not_planned (the
-        requirement chose another way).
+        requirement chose another way), not_in_first_release (the owner decided it is not in the
+        first release: owner decision 2026-12-16, item 20; IMP-153).
     source:
       type: string
       maxLength: 40

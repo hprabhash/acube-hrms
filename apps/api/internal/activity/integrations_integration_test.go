@@ -75,8 +75,11 @@ func TestIntegrationsCatalogue(t *testing.T) {
 	if b := got["bank_advice"]; b.Status != "available" || b.Reason != "generic_export" || b.Source != "PAY-011" || b.BankAdvice == nil || b.BankAdvice.Format != "generic" || b.BankAdvice.CanOpenRuns {
 		t.Fatalf("bank advice without payroll rights: %+v %+v", b, b.BankAdvice)
 	}
-	for k, want := range map[string]string{"microsoft_sign_in": "deferred AUTH-015", "microsoft_teams": "deferred NOTIF-004", "slack": "deferred NOTIF-004",
-		"essl_biometric": "blocked BR-INT-001", "hdfc_salary_file": "blocked BR-INT-001", "traces": "blocked BR-INT-001", "jira_cloud": "not_planned TIME-002"} {
+	// IMP-153: the owner decided the first release (2026-12-16, item 20): eSSL, the HDFC file and
+	// Teams/Slack are not in it; TRACES keeps its reason.
+	const first = "not_in_first_release Owner decision 2026-12-16 (item 20)"
+	for k, want := range map[string]string{"microsoft_sign_in": "deferred AUTH-015", "microsoft_teams": first, "slack": first,
+		"essl_biometric": first, "hdfc_salary_file": first, "traces": "blocked BR-INT-001", "jira_cloud": "not_planned TIME-002"} {
 		if i := got[k]; i.Status != "not_available" || i.Reason+" "+i.Source != want || i.Google != nil || i.Email != nil || i.BankAdvice != nil {
 			t.Fatalf("%s: %+v, want not_available %s", k, i, want)
 		}

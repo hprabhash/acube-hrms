@@ -1310,14 +1310,15 @@ func (e IntegrationKey) Valid() bool {
 
 // Defines values for IntegrationReason.
 const (
-	Blocked       IntegrationReason = "blocked"
-	CompanyOff    IntegrationReason = "company_off"
-	ConsoleDemo   IntegrationReason = "console_demo"
-	Deferred      IntegrationReason = "deferred"
-	GenericExport IntegrationReason = "generic_export"
-	InUse         IntegrationReason = "in_use"
-	NotPlanned    IntegrationReason = "not_planned"
-	OperatorSetup IntegrationReason = "operator_setup"
+	Blocked           IntegrationReason = "blocked"
+	CompanyOff        IntegrationReason = "company_off"
+	ConsoleDemo       IntegrationReason = "console_demo"
+	Deferred          IntegrationReason = "deferred"
+	GenericExport     IntegrationReason = "generic_export"
+	InUse             IntegrationReason = "in_use"
+	NotInFirstRelease IntegrationReason = "not_in_first_release"
+	NotPlanned        IntegrationReason = "not_planned"
+	OperatorSetup     IntegrationReason = "operator_setup"
 )
 
 // Valid indicates whether the value is a known member of the IntegrationReason enum.
@@ -1334,6 +1335,8 @@ func (e IntegrationReason) Valid() bool {
 	case GenericExport:
 		return true
 	case InUse:
+		return true
+	case NotInFirstRelease:
 		return true
 	case NotPlanned:
 		return true
@@ -5675,7 +5678,7 @@ type Integration struct {
 	Key        IntegrationKey         `json:"key"`
 	Name       string                 `json:"name"`
 
-	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way).
+	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
 	Reason IntegrationReason `json:"reason"`
 
 	// Source The requirement or decision behind the status, such as AUTH-015 or BR-INT-001.
@@ -5691,7 +5694,7 @@ type IntegrationCategory string
 // IntegrationKey defines model for Integration.Key.
 type IntegrationKey string
 
-// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way).
+// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way), not_in_first_release (the owner decided it is not in the first release: owner decision 2026-12-16, item 20; IMP-153).
 type IntegrationReason string
 
 // IntegrationStatus available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason.
