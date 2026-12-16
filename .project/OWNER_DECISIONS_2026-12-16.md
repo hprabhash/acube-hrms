@@ -34,3 +34,7 @@ Context from owner: Indian company based in Bangalore and Tamil Nadu.
 30. Leave encashment and negative balances (HR-012, LVE-004): EL encashed only at exit; carry-forward above 45 lapses at year end; balances never below zero (beyond the balance, leave is unpaid).
 
 Source: owner answers in the session of 2026-12-16, one question at a time, each with a recommended option. Statutory values stay provisional until the owner's CA or legal adviser confirms them; no compliance is claimed.
+
+## Owner directive: everything configurable in the UI (2026-12-16)
+
+Owner: "please make sure we need to provide options in the ui interface possible configurations". Every value above is a starting default, not a hard-coded rule. Each one (working week and shift times, grace, half-day threshold, leave types and quantities, accrual, carry-forward, encashment, special leave, WFH caps, PF base, salary-structure percentages, pay date and cutoff, tax windows and deadlines, notice periods and recovery, advance limits and whether personal loans are on, claim types, limits and bill threshold, approval reminder and escalation days, delegation, timesheet deadline, reminders, daily note threshold and Done %, holidays, policies, legal details, help desk queues and SLAs, onboarding checklist) must be editable on a settings screen by the role that owns it (HR, payroll or org admin), versioned and audited, with its source shown, and with the statutory values marked as provisional. Each new unit's spec must name its settings screen and its tests must cover changing the value.
