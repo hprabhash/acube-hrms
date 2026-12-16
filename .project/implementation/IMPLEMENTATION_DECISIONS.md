@@ -5222,16 +5222,16 @@ Built to the IMP-151 spec on the IMP-150 API.
 
 ---
 
-## Owner decisions of 2026-12-16: the build plan (IMP-152 to IMP-184), spec (2026-12-16)
+## Owner decisions of 2026-12-16: the build plan (IMP-152 to IMP-186), spec (2026-12-16)
 
-**Sources.** `.project/OWNER_DECISIONS_2026-12-16.md` (the 30 answers, "item N" below, and the two directives at its end); BUSINESS_RULE_DECISIONS "Owner decisions of 2026-12-16". The Karnataka check the owner asked for (item 4) is `.project/research/KARNATAKA_POLICY_RESEARCH_2026-12-16.md`, written by a separate research pass. It did not exist when these specs were written, so every Karnataka value below is the owner's answer, to be compared with that research before the unit that uses it is built; a shortfall is flagged on the settings screen, never silently raised or lowered.
+**Sources.** `.project/OWNER_DECISIONS_2026-12-16.md` (the 30 answers, "item N" below, and the two directives at its end); BUSINESS_RULE_DECISIONS "Owner decisions of 2026-12-16". The Karnataka check the owner asked for (item 4) is `.project/research/KARNATAKA_POLICY_RESEARCH_2026-12-16.md`, written by a separate research pass. It was committed after these specs were first written (d416af9); the owner then answered seven follow-ups ("F1" to "F7", section "Follow-up answers after the research" of the decisions file, 99a8e37), which supersede the earlier items where they differ and are folded into the specs below. Any remaining shortfall against the research is flagged on the settings screen, never silently raised or lowered.
 
 **Rules for every unit below.**
 1. **Settings, not code.** Every value is a company setting with the owner's answer as its starting default, kept through the IMP-152 framework: versioned, audited, its source shown ("Owner decision 2026-12-16 (item N)"), statutory values tagged "Provisional: CA to confirm" (or the legal adviser), no compliance claim.
 2. **Owning role and screen.** Each spec names the settings screen and the permission that edits it. An org admin can lock it with a reason; the owning role then sees it read-only.
 3. **Periods.** A value used by an approved or closed period (payroll run, settlement, leave year, tax year, approved timesheet week) is not rewritten: a change takes effect from the day after the last closed period, as a new version, and consumers that look at a past date read the version in force on that date.
 4. **Method.** RED first (database tests with `ACUBE_MIGRATE_TO`, Go integration tests, Vitest), then the gates of IMP-146 to IMP-151: migrations, data dictionary and `--check`, catalogue fingerprint, OpenAPI bundle, generate and check, `go test -tags integration -p 1 -count=1 ./...`, web Vitest, tsc, lint, build, mock e2e with axe, real-API journeys in small groups. A read-only Codex review per unit. Each unit's tests change the setting and prove the new value is used, and that a locked setting is refused (409 `setting_locked`).
-5. **Order** (one spec per unit pair; the IMP numbers are reserved in this order): IMP-152 framework; IMP-153 BR-INT-001 follow-up; IMP-154/155 leave policy; IMP-156/157 attendance half day and "Absent?"; IMP-158/159 approval reminders, escalation and delegation; IMP-160/161 timesheet deadline and rules; IMP-162/163 pay cycle and salary structure template; IMP-164/165 loans; IMP-166/167 claims; IMP-168/169 accessories stock; IMP-170/171 Aadhaar; IMP-172/173 SMTP email and the mailer loop; IMP-174/175 company legal details; IMP-176/177 Policies page; IMP-178/179 statutory outputs; IMP-180/181 saved reports; IMP-182/183 appraisals; IMP-184 the real-API suite in one run (KL-115).
+5. **Order** (one spec per unit pair; the IMP numbers are reserved in this order): IMP-152 framework; IMP-153 BR-INT-001 follow-up; IMP-154/155 leave policy; IMP-156/157 attendance half day and "Absent?"; IMP-158/159 approval reminders, escalation and delegation; IMP-160/161 timesheet deadline and rules; IMP-162/163 pay cycle and salary structure template; IMP-164/165 loans; IMP-166/167 claims; IMP-168/169 accessories stock; IMP-170/171 Aadhaar last 4 digits (F6, in place of the encrypted full number); IMP-172/173 SMTP email and the mailer loop; IMP-174/175 company legal details; IMP-176/177 Policies page; IMP-178/179 statutory outputs; IMP-180/181 saved reports; IMP-182/183 appraisals; IMP-184 the real-API suite in one run (KL-115); IMP-185/186 retention settings and the erasure tool (F7).
 
 ### IMP-152: Policy settings framework (owner directives of 2026-12-16), spec
 
@@ -5292,15 +5292,15 @@ Later units add their own areas to the same catalogue (leave policy, timesheets,
 - **Tests (RED first):** the Go catalogue test and the Vitest page test expect the new reason and source and no `blocked` reason for these cards; mock e2e and the real-API journey read the new text.
 - **Settings:** none; the catalogue is a fixed list in code, not a policy value.
 
-### IMP-154 and IMP-155: Leave policy (items 4, 5, 21, 30; BR-LVE-001, BR-LVE-002; LVE-002 to LVE-004, HR-012, ATT-007), spec
+### IMP-154 and IMP-155: Leave policy (items 4, 5, 21, 30; F1 to F3; BR-LVE-001, BR-LVE-002, BR-EXT-001; LVE-002 to LVE-004, HR-012, ATT-007), spec
 
-- **Database:** `leave_types` gains `accrual` (`monthly`, `yearly_upfront`, `none`), `accrual_per_month`, `carry_forward_cap` (null = none), `lapse_at_year_end`, `encash_on_exit`, `kind` (`regular`, `maternity`, `paternity`, `bereavement`, `miscarriage`, `unpaid`) and per-kind rules: maternity 26 weeks, 12 weeks from the third child, 12 weeks for adopting or commissioning mothers; miscarriage 6 weeks; paternity 5 working days; bereavement 3 days; all on top of EL and sick. A `leave_year_closings` table records each year-end (carry-forward up to 45 days, the rest lapsing) with who and when; a closed leave year locks the area's values for it. Work from home is a request type (`work_from_home_requests`: dates, reason, the manager's decision), a WFH day counts as present, with an optional monthly cap (none by default).
-- **Defaults (area `leave_policy`):** EL 18 a year accrued 1.5 a month, carry-forward cap 45, encashed only on exit; sick/casual 12 a year credited in January, no carry-forward; unpaid unlimited; leave year January to December; balances never below zero (beyond the balance, leave is unpaid: the request is refused with the unpaid type offered). Each with its source; the maternity and other statutory values tagged provisional.
-- **Karnataka check:** before building, compare each value with the research file's Karnataka S&CE Act minimums; a value below a minimum is shown on the settings screen as "Below the Karnataka minimum (source)" and recorded in KL; the owner decides.
+- **Database:** `leave_types` gains `accrual` (`monthly`, `yearly_upfront`, `none`), `accrual_per_month`, `carry_forward_cap` (null = none), `lapse_at_year_end`, `encash_on_exit`, `kind` (`regular`, `maternity`, `paternity`, `bereavement`, `miscarriage`, `unpaid`) and per-kind rules (F3, every statutory maternity item): maternity 26 weeks, 12 weeks where there are two or more surviving children (not "from the third child"), 12 weeks for adopting or commissioning mothers, the 80-day eligibility check (days worked in the 12 months before the expected delivery); miscarriage 6 weeks; tubectomy 2 weeks; pregnancy illness up to 1 month; the medical bonus as a payroll earning (Rs 3,500 or the notified amount, IMP-162); the nursing-break note and the maternity benefits notice among the onboarding documents; the creche is noted, not built; paternity 5 working days; bereavement 3 days; all on top of EL and sick. A setting **"Leave law: Karnataka Shops Act / OSH Code"** (F1; default Karnataka Shops Act; flagged for the CA or legal adviser) chooses the rule set below. `leave_refusals` tracks EL days applied for and refused (F2). A `leave_year_closings` table records each year-end with who and when: the carry-forward cap is 45 under the Shops Act and 30 under OSH; refused days carry over beyond the cap; days above the cap lapse only under the Shops Act and are encashed under OSH (and, under OSH, year-end encashment on the employee's demand); a closed leave year locks the area's values for it. Work from home is a request type (`work_from_home_requests`: dates, reason, the manager's decision), a WFH day counts as present, with an optional monthly cap (none by default).
+- **Defaults (area `leave_policy`):** EL 18 a year accrued 1.5 a month, carry-forward cap 45 (30 under OSH), encashed on exit at the higher of gross/26 and the statutory daily average of the previous month's earnings (F2, used by the settlement); sick leave paid out when someone is discharged while on sick leave (F2); sick/casual 12 a year credited in January, no carry-forward; unpaid unlimited; leave year January to December; balances never below zero (beyond the balance, leave is unpaid: the request is refused with the unpaid type offered). Each with its source; the maternity and other statutory values tagged provisional.
+- **Karnataka check:** the research file and F1 to F3 settle the values above; any value the company later sets below a minimum of the chosen leave law is shown on the settings screen as "Below the minimum (source)", never refused silently or raised.
 - **API:** `GET/PUT /leave/policy` (If-Match), the leave type fields on the existing type operations, `POST /leave/year-closings` (preview and confirm), `GET/POST /me/work-from-home`, WFH decisions through the approvals inbox.
 - **Settings screen:** Leave › Policy (`leave.manage`): accrual, carry-forward, special leave quantities, WFH cap.
 - **Lock:** the org admin lock; a closed leave year (and an approved payroll month for unpaid leave) dates changes forward.
-- **Tests:** monthly accrual by month and joining date; January credit; year-end carry-forward and lapse; no negative balance; each special leave's quantity and its third-child and adoption variants; WFH counted as present and capped when a cap is set; changing a value changes the next accrual only; a locked area refused.
+- **Tests:** monthly accrual by month and joining date; January credit; year-end carry-forward and lapse under each leave law (45 and lapse; 30 and encash; refused days beyond the cap); the encashment rate (both bases); sick leave paid on discharge; the 80-day maternity check, tubectomy and pregnancy-illness leave; no negative balance; each special leave's quantity and its third-child and adoption variants; WFH counted as present and capped when a cap is set; changing a value changes the next accrual only; a locked area refused.
 
 ### IMP-156 and IMP-157: Attendance half day and "Absent?" flags (items 2, 3; BR-ATT-001; ATT-004), spec
 
@@ -5329,7 +5329,7 @@ Later units add their own areas to the same catalogue (leave policy, timesheets,
 
 ### IMP-162 and IMP-163: Pay cycle and salary structure template (items 7, 8; BR-PAY-002, BR-PAY-003), spec
 
-- **Database:** `payroll_settings` gains `pay_date_rule` (`last_working_day`, or a fixed day), `input_cutoff_day` (25) and `rounding` (`nearest_rupee` per component); `salary_structure_templates` (Basic 50% of monthly gross, HRA 40% of Basic, or 50% when the company marks its city a metro, Special allowance the balance; employer PF and gratuity inside CTC). HRA metro status for Bengaluru is a setting tagged "verify under the new tax rules" (item 7).
+- **Database:** `payroll_settings` gains `pay_date_rule` (`last_working_day`, or a fixed day), `input_cutoff_day` (25) and `rounding` (`nearest_rupee` per component); `salary_structure_templates` (Basic 50% of monthly gross, HRA 40% of Basic, or 50% when the company marks its city a metro, Special allowance the balance; employer PF and gratuity inside CTC). HRA metro status for Bengaluru is a setting tagged "verify under the new tax rules" (item 7). The EPF wage ceiling is a dated setting (F4): Rs 25,000 from 17 Sep 2026 (Rs 15,000 before) only if S.O. 5109(E) is verified from an official source when this unit is built; otherwise Rs 15,000 stays, flagged for the CA. The maternity medical bonus (F3) is an earning component with its amount as a setting.
 - **API:** the run's pay date from the rule (last working day by the company calendar); inputs (salary revisions, unpaid leave, claims, loans) dated after the cutoff go to the next month, flagged on the run; `POST /salary-structures/from-template` builds a structure from gross; `GET/PUT /payroll/settings` carries the new fields.
 - **Settings screen:** Payroll › Settings (`payroll.settings.manage`): pay date rule, cutoff, rounding, template percentages, metro switch.
 - **Lock:** area `payroll`, statutory tag; an approved run dates changes from the next month.
@@ -5359,13 +5359,13 @@ Later units add their own areas to the same catalogue (leave policy, timesheets,
 - **Lock:** area `assets` (categories); not period-based.
 - **Tests:** stock never below zero under concurrent issues; return restores stock; loss recorded with a note and no payroll effect; tenant isolation; lock.
 
-### IMP-170 and IMP-171: Aadhaar storage (item 19; BR-DATA-002), spec
+### IMP-170 and IMP-171: Aadhaar last 4 digits (F6, supersedes item 19; BR-DATA-002), spec
 
-- **Database:** `employee_tax_ids` (00039, which holds the sealed PAN) or a sibling table gains `aadhaar_ciphertext` (sealed as the PAN and bank accounts are) and `aadhaar_last4`; a Verhoeff check on entry; `app.reveal_aadhaar(employee, reason)` audits every reveal with its reason.
-- **API:** set by HR (the PAN's permission codes), shown masked (XXXX XXXX 1234), revealed with a reason; never in exports, logs, notifications or search; the employee sees their own masked.
-- **Settings:** none (a security rule, not a policy value).
-- **Tests:** stored sealed; masked everywhere; reveal needs the permission and a reason and is audited; Verhoeff refusal; another company cannot read it.
-
+- **Database:** `employee_tax_ids` (00039) or a sibling table gains only `aadhaar_last4` (4 digits), `aadhaar_consent_at`, the consent's notice version and who recorded it. The full number is never stored, sent or logged; no Aadhaar Data Vault. The card itself, if HR needs it, is a restricted employee document (a document type readable only by HR with the employee records permission, never by managers).
+- **Consent and notice:** before entry, the purpose notice (why the company asks, what it keeps: the last 4 digits and optionally the card; how long: until exit + 1 year, F7) is shown and the employee's or HR's recorded consent is required; the notice text is a setting with its version.
+- **API:** set by HR or by the employee on their own profile with consent; shown as "XXXX XXXX 1234"; never in exports, notifications or search. UAN carries PF linking.
+- **Deletion:** the last 4 digits and the card are deleted at exit + 1 year by the retention job (IMP-185).
+- **Tests:** only 4 digits accepted (a 12-digit input is refused, never truncated); consent required and recorded; masked everywhere; the card readable only by HR; another company cannot read it; deleted at exit + 1 year.
 ### IMP-172 and IMP-173: SMTP email sender and the mailer loop (item 20; KL-28, KL-108), spec
 
 - **Code:** a standard-library SMTP adapter (`providers/email/smtp`: STARTTLS or TLS required, auth, timeouts), passing the existing email provider contract suite against a local test SMTP server; the mailer loop (`mailer.Run`) started by the API process when configured (`ACUBE_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`, set at deploy time, never committed).
@@ -5392,14 +5392,14 @@ Later units add their own areas to the same catalogue (leave policy, timesheets,
 ### IMP-178 and IMP-179: Statutory outputs (item 25; PAY-009), spec
 
 - **Outputs**, each from an approved run and marked "Verify before filing", with its format source:
-  - the EPF ECR text file in the EPFO format;
+  - the EPF ECR text file in the EPFO format, with NCP days as half days rounded up to whole days and amounts exact (F5; the rounding a setting);
   - the ESI and Karnataka PT monthly registers (CSV);
-  - Form 16 Part B (PDF) per employee per tax year, with Part A from TRACES (not generated);
+  - a "Form 130 Part B/C draft" (Income-tax Rules 2026 rule 215; F5, in place of Form 16 Part B) per employee per tax year, marked "Draft", for the CA to reconcile with the version from the portal;
   - Form 24Q is prepared in the CA's utility, not here.
-- **API:** `POST /payroll/runs/{id}/ecr`, `/esi-register`, `/pt-register`; `POST /payroll/form16/{taxYear}` (payroll); audited; legal details from IMP-174 printed or "Not set".
+- **API:** `POST /payroll/runs/{id}/ecr`, `/esi-register`, `/pt-register`; `POST /payroll/form130-draft/{taxYear}` (payroll); audited; legal details from IMP-174 printed or "Not set".
 - **Settings:** the establishment codes come from IMP-174; format versions are settings with their source (EPFO's published format), tagged provisional.
 - **Lock:** outputs of an approved run use that run's values.
-- **Tests:** golden files from fictional runs; the PF wage cap at ₹15,000; ESI coverage at ₹21,000; PT ₹200 and ₹300 in February; "Verify before filing" on every output.
+- **Tests:** golden files from fictional runs; the PF wage cap from the dated ceiling setting (F4); NCP half days rounded up; ESI coverage at ₹21,000; PT ₹200 and ₹300 in February; "Verify before filing" on every output.
 
 ### IMP-180 and IMP-181: Saved reports (item 23; RPT-002), spec
 
@@ -5420,3 +5420,12 @@ Later units add their own areas to the same catalogue (leave policy, timesheets,
 - Each real-API journey signs in with its own seeded accounts (as IMP-146 and later units already do) and signs out at the end; `security.spec.ts` uses a fresh account so other journeys' sessions do not count.
 - The browser seed gains the accounts the older journeys share; the per-account sign-in limit is never reached in one run.
 - **Test:** the whole `e2e/real-api` suite passes in one invocation against one API and one database. KL-115 closes.
+
+### IMP-185 and IMP-186: Retention settings and the erasure tool (F7, amends item 18; BR-DATA-001; SEC-007, AUD-002), spec
+
+- **Default:** keep indefinitely (item 18). **Retention settings per data category** (attendance punches and locations, leave, timesheets, documents, helpdesk tickets, notifications, ex-employee personal details and others), each "Keep indefinitely" by default (off), with a period when turned on; area `retention` in the IMP-152 framework (org admin; versioned, lockable). Statutory records (payroll, tax, PF/ESI, settlements, audit) have no erase option and say why.
+- **Fixed rule:** the Aadhaar last 4 digits and card (IMP-170) are deleted at exit + 1 year, regardless of the settings.
+- **Erasure tool:** HR (a new permission, all branches) erases an ex-employee's non-statutory personal data on request: a preview of what is erased and what is kept and why, a reason, confirmation, an audit record without the erased values; irreversible.
+- **Job:** a daily retention job applies the turned-on periods and the Aadhaar rule, audited per run with counts.
+- **Tests:** nothing deleted while every setting is off; a turned-on period deletes only older rows of its category; statutory rows never deleted; the erasure preview and result; the Aadhaar rule; tenant isolation; audit.
+- **Not a compliance claim:** the legal adviser confirms the defaults (DPDP Act s.8(7) conflict recorded in BR-DATA-001).
