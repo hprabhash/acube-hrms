@@ -2,7 +2,8 @@
 // Asset inventory (11-03, 11-02; AST-001, AST-003, AST-004): every device with its status and
 // holder, search and filters, Add device; one device's page with its details, handovers and
 // returns, and Edit, Hand over and Record return for assets.manage holders. Provisional
-// rules (IMP-069): custody only; no recovery for loss or damage (AST-005, BR-AST-001).
+// rules (IMP-069): custody only; loss or damage is recorded with a note, never a deduction (AST-005,
+// BR-AST-001; owner decision 2026-12-16 item 16).
 import { useEffect, useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { ArrowLeft, CircleAlert, PencilLine, Plus, Search } from "lucide-react";
@@ -920,7 +921,9 @@ function ReturnDialog({
   const [errors, setErrors] = useState<{
     returnedOn?: string;
     nextStatus?: string;
+    note?: string;
   }>({});
+  const needsNote = condition === "lost" || condition === "damaged";
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -934,6 +937,7 @@ function ReturnDialog({
       e.returnedOn = "The return date is from the handover date to today.";
     if (condition === "lost" && nextStatus !== "retired")
       e.nextStatus = "A lost device is retired.";
+    if (needsNote && !note.trim()) e.note = NOTE_NEEDED;
     setErrors(e);
     setProblem(null);
     if (Object.keys(e).length) return;
@@ -951,7 +955,9 @@ function ReturnDialog({
       return setErrors(
         r.fields.nextStatus
           ? { nextStatus: "A lost device is retired." }
-          : {
+          : r.fields.note
+            ? { note: NOTE_NEEDED }
+            : {
               returnedOn: "The return date is from the handover date to today.",
             },
       );
@@ -967,7 +973,7 @@ function ReturnDialog({
       title={`Record the return of ${asset.tag}`}
       description={
         open
-          ? `Held by ${open.employee.displayName} since ${longDay(open.assignedOn)}. Recovery for loss or damage is not built: it waits for the asset policy.`
+          ? `Held by ${open.employee.displayName} since ${longDay(open.assignedOn)}. Loss or damage is recorded with a note and handled by HR case by case. Nothing is deducted from pay.`
           : undefined
       }
       submitLabel="Record return"
@@ -1010,14 +1016,18 @@ function ReturnDialog({
         onChange={(e) => setNextStatus(e.target.value as typeof nextStatus)}
       />
       <TextField
-        label="Note (optional)"
+        label={needsNote ? "Note: what happened" : "Note (optional)"}
         value={note}
         maxLength={1000}
+        required={needsNote}
+        error={errors.note}
         onChange={(e) => setNote(e.target.value)}
       />
     </FormDialog>
   );
 }
+
+const NOTE_NEEDED = "Say what happened: loss or damage is recorded with a note.";
 
 /** A small alert for pages that refuse (kept here so asset pages share wording). */
 export function AssetsProblem({ text }: { text: string }) {

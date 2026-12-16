@@ -15,7 +15,7 @@ export default async function MyAssetsPage() {
       <PageMain>
         <PageHeader
           title="My assets"
-          description="Devices the company has handed to you, and what you have asked IT for."
+          description="Devices and accessories the company has handed to you, and what you have asked IT for."
         />
         <MyAssetsScreen
           csrfToken={session.csrfToken}

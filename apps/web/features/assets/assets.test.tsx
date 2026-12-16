@@ -384,7 +384,7 @@ describe("AssetPage", () => {
     },
   ];
 
-  it("shows the device and its handovers, and records a return; a lost device must be retired", async () => {
+  it("shows the device and its handovers, and records a return; a lost device must be retired, and loss or damage needs a note", async () => {
     const { api, calls } = routedApi((c) =>
       c.url === "/assets/a1"
         ? [200, { ...laptop, custody }]
@@ -407,9 +407,8 @@ describe("AssetPage", () => {
     const dialog = await screen.findByRole("dialog", {
       name: "Record the return of LAP-0101",
     });
-    expect(dialog.textContent).toContain(
-      "Recovery for loss or damage is not built",
-    );
+    // AST-005 (owner decision 2026-12-16 item 16): recorded with a note, never a deduction.
+    expect(dialog.textContent).toContain("Nothing is deducted from pay.");
     await userEvent.selectOptions(
       within(dialog).getByLabelText(/^Condition/),
       "lost",
@@ -433,6 +432,19 @@ describe("AssetPage", () => {
     await userEvent.click(
       within(dialog).getByRole("button", { name: "Record return" }),
     );
+    expect(
+      within(dialog).getByText(
+        "Say what happened: loss or damage is recorded with a note.",
+      ),
+    ).toBeTruthy();
+    expect(calls.some((c) => c.url === "/assets/a1/return")).toBe(false);
+    await userEvent.type(
+      within(dialog).getByLabelText(/^Note: what happened/),
+      "Hinge cracked in transit",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Record return" }),
+    );
     expect((await screen.findByRole("status")).textContent).toContain(
       "Recorded the return of LAP-0101.",
     );
@@ -440,7 +452,7 @@ describe("AssetPage", () => {
       returnedOn: "2026-12-12",
       condition: "damaged",
       nextStatus: "in_repair",
-      note: null,
+      note: "Hinge cracked in transit",
     });
   });
 

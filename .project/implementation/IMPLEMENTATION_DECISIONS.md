@@ -5793,3 +5793,35 @@ This was built to the IMP-166/167 spec in two parts: the API and database (IMP-1
   - The claim types share the `claims` area's lock and versions; the period kind is `payroll_month`; a claim follows the version in force on the company's today when it is submitted, and keeps it.
   - Bills are read by the claimant, the approver and salary readers, not by run managers.
   - The contract's new `claim_bill` file purpose is an approved breaking change (as IMP-137's `tax_proof`), recorded in `openapi/approved-breaking-changes.txt`.
+
+## IMP-168 and IMP-169 as built: Accessories stock (2026-12-17)
+
+This was built to the IMP-168/169 spec in two parts: the API and database (IMP-168) and the screens (IMP-169). It follows the owner decision of 2026-12-16 (item 16; BR-AST-001): custody only; loss or damage recorded with notes and handled by HR case by case, never an automatic deduction; accessories as countable stock; consumables not tracked. The categories and the low-stock mark are provisional company settings with their source; nothing here touches payroll.
+
+- **Database (00080):**
+  - `asset_settings`, one row per company (a new company gets its own through a definer trigger on `tenants`): `low_stock_level` 2 (0 to 1,000; an accessory with this many or fewer in stock is marked low, never refused). It is the store row of the new IMP-152 area `assets` (sort 15, period kind `none`, owner `assets.manage`, screen `/assets/accessories/settings`), so a change is versioned and audited at once.
+  - `accessory_categories` (name 1 to 60 characters, unique per company whatever the case, shown or hidden, never deleted), seeded Mouse, Headset and Charger for every company. Both tables carry the version trigger and the lock guard (ACB11, 409 `setting_locked`), so an org admin's lock freezes the categories and the mark but not the stock.
+  - `accessory_items` (category, name unique in its category, `in_stock` 0 to 1,00,000, notes; never deleted). An invoker guard refuses a hidden category for a new accessory or a category change.
+  - `accessory_assignments` (item, employee, quantity 1 to 100, issued on and by; returned on and by, outcome `returned`, `damaged` or `lost`, note; never deleted). A definer guard opens an issue unreturned, sets who issued it and takes the stock in the same statement only while enough is in stock (`UPDATE ... WHERE in_stock >= quantity`, else 23514), so concurrent issues never take it below zero; a return keeps the issue's fields, closes once (never reopened or changed again), sets who recorded it and puts the quantity back only when the outcome is `returned`. Damaged or lost needs a note (check constraint).
+  - RLS: items and issues are read by all-branch asset readers and managers; an employee reads only their own issues and the items they hold. Writes need all-branch `assets.manage`, and nobody issues to or returns for themselves. Column grants limit what the application may write.
+  - Audit actions `accessory.created`, `accessory.updated`, `accessory.issued`, `accessory.returned`, `accessory.settings_updated`.
+- **API:**
+  - `GET /accessories` (with the low-stock mark), `POST /accessories` (idempotent; 409 `name_taken`, 422 hidden category), `GET /accessories/{itemId}` (with its issues, open first), `PUT /accessories/{itemId}` (If-Match; a changed count is audited with the old and new numbers).
+  - `POST /accessories/{itemId}/issue` (idempotent): a current employee, not oneself (422 `self`), not in the future or before joining, never more than in stock (409 `out_of_stock`, "Only N in stock."). The item row is locked first, so issues of one accessory are serialised; the database checks again.
+  - `POST /accessory-assignments/{assignmentId}/return`: from the issue date to today; 409 `already_returned`; 422 `/note` `required` for damaged or lost.
+  - `GET /me/accessories`: what the caller holds.
+  - `GET /accessory-settings` (asset readers, all branches) and `PUT /accessory-settings` (`assets.manage`, all branches; If-Match, 412/428; every existing category must be sent, hidden rather than removed, 422 `/categories` `missing`; names unique; renames may swap names in one save). `PolicySettingArea` gains `assets`.
+  - Devices (AST-005): `POST /assets/{assetId}/return` now needs a note when the device comes back damaged or is lost (422 `/note` `required`).
+- **Screens:**
+  - **Assets â€º Accessories** (`/assets/accessories`, in the menu under Operations for either asset code): the stock with category, in stock, issued and a status (In stock, Low stock, Out of stock), the low mark, Settings, and Add accessory for IT.
+  - **One accessory** (`/assets/accessories/{id}`): its counts and notes, Edit or correct stock, Issue (people picker from the directory, quantity, date; checked against the stock before sending), and who holds it with each return; Record return asks what came back and, for damaged or lost, what happened. The card says loss or damage is handled by HR case by case and nothing is deducted.
+  - **Assets â€º Accessories â€º Settings** (`/assets/accessories/settings`): the low-stock mark and the categories (rename, show or hide, add), with the Provisional mark, the source and the lock note; read-only under an org admin's lock and for asset readers. `assets.manage` (all branches) now also sees Admin â€º Policy settings.
+  - **My assets** lists the accessories the employee holds below the devices. The device return dialog asks for a note when damaged or lost, with the same wording.
+- **Deviations from the spec:** none in scope. The spec's "loss or damage recorded on asset or assignment with notes" is a required note on the return of either.
+- **Agent defaults (recorded, not invented rules):**
+  - The low-stock mark (2) is an agent default: the spec names stock levels but no threshold; it flags, it never refuses.
+  - A return closes the whole issue (no partial returns); damaged or lost does not go back in stock; IT corrects the count if a damaged one is repaired.
+  - No notifications on issue or return, and accessories are not part of exit clearance (KL-145).
+  - Accessories are managed by all-branch IT only, like the device inventory (KL-95).
+  - The lock covers the categories and the mark, not stock or issues (the spec: lock area `assets`, categories).
+- **Codex review:** one Medium, fixed: the settings source query now filters by the company as well as relying on RLS (not exploitable: `policy_setting_versions` is under the tenant policy). No High or Low findings.

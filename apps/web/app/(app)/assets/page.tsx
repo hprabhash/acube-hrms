@@ -15,7 +15,7 @@ export default async function AssetInventoryPage() {
       <PageMain>
         <PageHeader
           title="Asset inventory"
-          description="Company devices, who holds them and their warranty. Recovery for loss or damage, licences and maintenance wait for the asset policy."
+          description="Company devices, who holds them and their warranty. Loss or damage is recorded with a note and handled by HR case by case; nothing is deducted from pay. Licences and maintenance wait for the asset policy."
         />
         {can("assets.view", "assets.manage") ? (
           <AssetInventoryScreen

@@ -859,6 +859,11 @@ const asset = (n, tag, category, name, status, holder, over = {}) => ({
   updatedAt: "2026-12-01T08:00:00Z",
   ...over,
 });
+// IMP-169: accessories (e2e/accessories.spec.ts).
+const ACC_ITEM = "0198b000-0000-7000-8000-00000000f001";
+const ACC_MOUSE = "0198b000-0000-7000-8000-00000000c001";
+const ACC_HEADSET = "0198b000-0000-7000-8000-00000000c002";
+const ACC_CHARGER = "0198b000-0000-7000-8000-00000000c003";
 const ASSETS = [
   asset(
     1601,
@@ -2505,7 +2510,45 @@ Object.assign(LISTS, {
     data: ASSET_REQUESTS,
     page: { limit: 25, nextCursor: null },
   },
-  // Timesheets (S12): the week itself is answered by pattern below.
+  // IMP-169: Assets › Accessories (e2e/accessories.spec.ts): counted stock, one low and one out,
+  // a long name for the layout, who holds the mouse (one return lost with a note), the owner's
+  // categories (Charger hidden) and what the employee holds.
+  "/api/v1/accessories": {
+    lowStockLevel: 2,
+    data: [
+      { id: ACC_ITEM, name: "Logitech M185", category: { id: ACC_MOUSE, name: "Mouse" }, inStock: 2, issued: 3, lowStock: true, notes: null, version: '"7"' },
+      { id: "0198b000-0000-7000-8000-00000000f002", name: "Jabra Evolve2 30 SE USB-C stereo headset with noise-cancelling microphone", category: { id: ACC_HEADSET, name: "Headset" }, inStock: 14, issued: 1286, lowStock: false, notes: null, version: '"3"' },
+      { id: "0198b000-0000-7000-8000-00000000f003", name: "Ambrane 20W USB-C charger", category: { id: ACC_CHARGER, name: "Charger" }, inStock: 0, issued: 6, lowStock: true, notes: null, version: '"2"' },
+    ],
+  },
+  [`/api/v1/accessories/${ACC_ITEM}`]: {
+    id: ACC_ITEM, name: "Logitech M185", category: { id: ACC_MOUSE, name: "Mouse" }, inStock: 2, issued: 3, lowStock: true,
+    notes: "Bought in a box of 20, November 2026", version: '"7"',
+    assignments: [
+      { id: "0198b000-0000-7000-8000-00000000f101", employee: { id: id(5), employeeCode: "ATS-000005", displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" },
+        quantity: 2, issuedOn: "2026-12-01", issuedBy: "Karthik Raman", returnedOn: null, outcome: null, note: null, returnedBy: null },
+      { id: "0198b000-0000-7000-8000-00000000f102", employee: { id: id(6), employeeCode: "ATS-000006", displayName: "Asha Rao" },
+        quantity: 1, issuedOn: "2026-11-10", issuedBy: "Karthik Raman", returnedOn: null, outcome: null, note: null, returnedBy: null },
+      { id: "0198b000-0000-7000-8000-00000000f103", employee: { id: id(6), employeeCode: "ATS-000006", displayName: "Asha Rao" },
+        quantity: 1, issuedOn: "2026-10-02", issuedBy: "Karthik Raman", returnedOn: "2026-11-09", outcome: "lost",
+        note: "Left in a cab after the client visit; HR to decide case by case", returnedBy: "Karthik Raman" },
+    ],
+  },
+  "/api/v1/me/accessories": {
+    data: [
+      { assignmentId: "0198b000-0000-7000-8000-00000000f102", item: { id: ACC_ITEM, name: "Logitech M185", category: "Mouse" }, quantity: 1, issuedOn: "2026-11-10" },
+    ],
+  },
+  "/api/v1/accessory-settings": {
+    lowStockLevel: 2,
+    categories: [
+      { id: ACC_MOUSE, name: "Mouse", active: true, items: 1 },
+      { id: ACC_HEADSET, name: "Headset", active: true, items: 1 },
+      { id: ACC_CHARGER, name: "Charger", active: false, items: 1 },
+    ],
+    source: "Owner decision 2026-12-16 (item 16): accessories as countable stock; provisional default (BR-AST-001)",
+    version: '"1"',
+  },  // Timesheets (S12): the week itself is answered by pattern below.
   "/api/v1/me/timesheets": {
     data: TS_WEEKS.slice(0, 3),
     page: { limit: 6, nextCursor: null },

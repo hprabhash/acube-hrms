@@ -38,6 +38,7 @@ export type IconName =
   | "Megaphone"
   | "Newspaper"
   | "Package"
+  | "Mouse"
   | "RefreshCw"
   | "ChartColumn"
   | "Gauge"
@@ -447,6 +448,14 @@ export const MENU: MenuSection[] = [
         icon: "RefreshCw",
         anyOf: ["assets.view", "assets.manage"],
       },
+      {
+        // IMP-169: accessories kept as countable stock, with their settings.
+        id: "asset-accessories",
+        label: "Accessories",
+        href: "/assets/accessories",
+        icon: "Mouse",
+        anyOf: ["assets.view", "assets.manage"],
+      },
     ],
   },
   {
@@ -510,6 +519,7 @@ export const MENU: MenuSection[] = [
           "exits.manage",
           "onboarding.manage",
           "projects.master.manage",
+          "assets.manage",
         ],
         allBranches: true,
       },
@@ -572,6 +582,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/me/assets",
   "/assets",
   "/assets/requests",
+  "/assets/accessories",
   "/reports",
   "/hr",
   "/team/leave",

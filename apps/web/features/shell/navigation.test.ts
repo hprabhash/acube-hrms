@@ -67,6 +67,8 @@ describe("buildMenu", () => {
     ]);
     expect(shape(["attendance.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
     expect(shape(["payroll.settings.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
+    // IMP-168: IT owns the assets area (accessory categories).
+    expect(shape(["assets.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
     const items = MENU.flatMap((s) => s.items);
     expect(items.find((i) => i.id === "policy-settings")).toMatchObject({ label: "Policy settings", href: "/admin/policy-settings" });
     expect(ALL_ROUTES.has("/admin/policy-settings")).toBe(true);
@@ -109,14 +111,14 @@ describe("buildMenu", () => {
       "people",
       ["timesheet-weeks"],
     ]);
-    // Assets (S13): either asset code shows the inventory and requests under Operations.
+    // Assets (S13): either asset code shows the inventory, requests and accessories (IMP-169) under Operations.
     expect(shape(["assets.view"])).toContainEqual([
       "operations",
-      ["asset-inventory", "asset-requests"],
+      ["asset-inventory", "asset-requests", "asset-accessories"],
     ]);
     expect(shape(["assets.manage"])).toContainEqual([
       "operations",
-      ["asset-inventory", "asset-requests"],
+      ["asset-inventory", "asset-requests", "asset-accessories"],
     ]);
     // Reports (S14): reports.view shows Reports first under Insights.
     // The people overview (IMP-072) comes first under People for the same code.

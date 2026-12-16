@@ -2329,3 +2329,25 @@ Evidence: `.project/implementation/evidence/loan-settings/` (screenshots from th
 | Codex | `codex exec -s read-only` | 2 Medium: one fixed (the manager step could be redirected through a self-filed approval request), one not a defect (the suggested types' exempt treatment is IMP-111's recorded provisional default, KL-106); see IMP-166/167 as built |
 
 Evidence: `.project/implementation/evidence/claim-settings/` (screenshots from the mock e2e, not committed by this unit).
+
+## IMP-168 and IMP-169: Accessories stock (2026-12-17)
+
+**Test-first:**
+- **Database:** `104_accessories.sql` was written before 00080. Run with `ACUBE_MIGRATE_TO=79`, it failed (relation `accessory_categories` does not exist), as did the changed `16_audit_events.sql` and `95_policy_settings.sql`; every other file passed. Fixes while going green: the Down section drops the two accessory tables together (the items' read policy names the issues); the low-stock column was renamed `low_stock_level` (the `_at` suffix is for instants, `01_schema_rules`); `guard_accessory_item` joined the invoker list; three boolean texts in 104 were made explicit.
+- **Go integration:** `TestAccessorySettings`, `TestAccessoryStock` and `TestAccessoryConcurrentIssues` were first run with the handlers (**not red first**). The asset return's note rule was shown red: with the rule switched off, `TestCustody` failed (a lost device returned without a note was accepted, 200 instead of 422), then passed with it.
+- **Web:** `accessories.test.tsx` was first run with the screens (**not red first**); the changed `assets.test.tsx` case failed on the old wording first, then passed.
+- **Count tests moved:** `contract_test.go` 49 to 51 idempotent operations (createAccessory, issueAccessory); `policy_settings_integration_test.go` 14 to 15 areas; `navigation.test.ts` adds the Accessories item and `assets.manage` seeing Policy settings.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | All 104 files passed, with Down migrations, the two-connection checks and concurrency; fingerprint `457 808e684c5b2f06c7d49d94d01cab1ddc` (was 454; verified: without the three new functions it equals 454 9347b2c5152bbb8158692abf4820bb44). |
+| Go template | `go-test-template.sh` | ready, version 80 |
+| Data dictionary | generate, `--check`; `test_data_dictionary` (unittest) | written; current; 10 tests OK |
+| Contract | bundle, `go generate ./internal/api/`, `bash openapi/scripts/check.sh` | The first check flagged example IDs outside the registry; they were moved to new IDs recorded in `docs/api/EXAMPLES.md`. Then every contract check passed (380 operations). |
+| Go | `gofmt -l`, `go vet ./...` (with and without `integration`), `go test -tags integration -p 1 -count=1` per package | gofmt and vet clean. 68 packages one at a time: 54 passed and `contract` failed on its count (49 to 51, updated with the real number), then passed; 13 without tests. `assets` passed again after the Codex fix. |
+| Web | vitest, `tsc --noEmit -p .`, `pnpm lint`, `pnpm build` | 139 files, 1387 tests passed; tsc and lint clean; build passed. After the accessible-name fix: the asset files (27 tests) and the build again. |
+| Mock e2e + axe | `accessories`, `assets-pages`, `shell` (`--workers=2`, six projects) | First run: 66 passed, 12 skipped (viewport-specific shell checks), 6 failed: the accessories spec signed in as a persona without asset codes. With `e2e-admin`, axe found `label-content-name-mismatch` on the Record return buttons (their name did not start with the visible text); fixed ("Record return of 2 from â€¦"); then `accessories` and `assets-pages`: 36 passed. |
+| Real API | `real-api/accessories.spec.ts` with `real-api/assets.spec.ts` | 4 passed (add with stock, issue, the employee sees it, lost only with a note and not back in stock; the device flow unchanged) |
+| Codex | `codex exec -s read-only` | 1 Medium, fixed (the settings source query now filters by the company; RLS already did); no High or Low; see IMP-168/169 as built |
+
+Evidence: `.project/implementation/evidence/accessories/` (screenshots from the mock e2e, not committed by this unit).

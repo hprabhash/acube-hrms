@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { createApiClient } from "@acube/api-client";
 import { AssetRequests } from "./asset-requests";
 import { AssetInventory, AssetPage } from "./inventory";
+import { MyAccessories } from "./accessories";
 import { MyAssets } from "./my-assets";
 
 function useApi(csrfToken?: string) {
@@ -20,7 +21,14 @@ export function MyAssetsScreen({
   csrfToken: string;
   today: string;
 }) {
-  return <MyAssets api={useApi(csrfToken)} today={today} />;
+  const api = useApi(csrfToken);
+  // Devices first, then the accessories the person holds (IMP-169).
+  return (
+    <div className="grid gap-6">
+      <MyAssets api={api} today={today} />
+      <MyAccessories api={api} />
+    </div>
+  );
 }
 
 export function AssetInventoryScreen({
