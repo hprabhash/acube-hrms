@@ -56,7 +56,8 @@ SELECT pg_temp.assert_eq((SELECT string_agg(action, ',' ORDER BY action COLLATE 
   -- 00064 (IMP-131): project.settings_updated. 00065 (IMP-140): project.planner_settings_updated.
   'project.billing_rate_set,project.created,project.planner_settings_updated,project.settings_updated,project.updated,reimbursement.list_viewed,reimbursement.rejected,reimbursement.submitted,reimbursement.verified,reimbursement.withdrawn,salary_component.created,salary_component.updated,'
   'salary_structure.created,salary_structure.updated,settlement.computed,settlement.statement_downloaded,settlement.viewed,shift.assigned,shift.created,shift.updated,tax_declaration.changed_by_payroll,tax_declaration.saved,tax_declaration.submitted,tax_declaration.viewed,tax_declaration_window.set,tax_proof.info_requested,tax_proof.rejected,tax_proof.submitted,tax_proof.undone,tax_proof.verified,tax_proof.viewed,timesheet.entry_added,timesheet.entry_deleted,timesheet.entry_updated,' ||
-  'timesheet.week_copied,timesheet.week_submitted,wfh.cancelled,wfh.requested',
+  -- 00075 (IMP-160): timesheet.settings_updated and timesheet.week_reopened.
+  'timesheet.settings_updated,timesheet.week_copied,timesheet.week_reopened,timesheet.week_submitted,wfh.cancelled,wfh.requested',
   'application event names (contract-derived allowlist)');
 SELECT pg_temp.assert_eq((SELECT count(*) FROM app.application_audit_actions a JOIN app.database_audit_actions d USING (action)), 0::bigint, 'a name both allowed and reserved');
 -- Every name a database function writes is reserved, and no function still writes an old name.

@@ -33,7 +33,7 @@ tags:
   - name: Attendance
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Timesheets
-    description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
+    description: Own weekly timesheets on assigned projects, copy last week and submit, the views of managers and HR, reopening, and the deadline and rules (TIME; IMP-068; IMP-160, owner decision 2026-12-16 item 15).
   - name: Reports
     description: Headcount, joiners and leavers, leave, attendance and timesheet hours, computed on request (RPT-001; provisional rules, IMP-070).
   - name: Assets
@@ -7730,6 +7730,8 @@ paths:
                     estimatedHours: 40
                     entryCount: 9
                     submittedAt: "2026-12-05T12:00:00Z"
+                    late: false
+                    overdue: false
                 page:
                   limit: 25
                   nextCursor: null
@@ -7805,6 +7807,18 @@ paths:
                     title: Fix GST rounding on split-tender payments
                     estimatedHours: 3
                     actualHours: 3.5
+                    note: null
+                    donePercent: null
+                rules:
+                  version: 1
+                  deadlineAt: "2026-12-07T06:30:00Z"
+                  noteAboveHours: 9
+                  donePercentEnabled: false
+                  reopenEnabled: true
+                late: null
+                overdue: false
+                reopened: null
+                canReopen: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -7888,7 +7902,7 @@ paths:
       tags:
         - Timesheets
       summary: Add an entry
-      description: Saves an entry in the week (opening the week as a draft if needed). The day must be in the week, on a project the caller is assigned to that day (422 not_assigned), and keep the day's actual hours within the daily limit (422 over_daily_limit). A submitted or approved week is a 409 week_locked.
+      description: Saves an entry in the week (opening the week as a draft if needed). The day must be in the week, on a project the caller is assigned to that day (422 not_assigned), and keep the day's actual hours within the daily limit (422 over_daily_limit). A Done % is taken only while the week's rules show it (422 done_percent_off). A submitted or approved week is a 409 week_locked.
       security:
         - session: []
           csrfToken: []
@@ -7944,6 +7958,8 @@ paths:
                 title: Fix GST rounding on split-tender payments
                 estimatedHours: 3
                 actualHours: 3.5
+                note: null
+                donePercent: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -8021,6 +8037,18 @@ paths:
                     title: Fix GST rounding on split-tender payments
                     estimatedHours: 3
                     actualHours: 3.5
+                    note: null
+                    donePercent: null
+                rules:
+                  version: 1
+                  deadlineAt: "2026-12-07T06:30:00Z"
+                  noteAboveHours: 9
+                  donePercentEnabled: false
+                  reopenEnabled: true
+                late: null
+                overdue: false
+                reopened: null
+                canReopen: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -8047,7 +8075,7 @@ paths:
       tags:
         - Timesheets
       summary: Submit the week
-      description: "Sends a draft or rejected week with at least one entry (409 empty_week) to the approver: the same approver as leave (IMP-068; X-18 open). With nobody, 409 no_approver."
+      description: "Sends a draft or rejected week with at least one entry (409 empty_week) to the approver: the same approver as leave (IMP-068; X-18 open). With nobody, 409 no_approver. A day whose actual hours exceed the week's note threshold needs a note on one of its entries (422 /entries note_required). After the deadline the week still goes, flagged late (kept from the first submission)."
       security:
         - session: []
           csrfToken: []
@@ -8098,6 +8126,18 @@ paths:
                     title: Fix GST rounding on split-tender payments
                     estimatedHours: 3
                     actualHours: 3.5
+                    note: null
+                    donePercent: null
+                rules:
+                  version: 1
+                  deadlineAt: "2026-12-07T06:30:00Z"
+                  noteAboveHours: 9
+                  donePercentEnabled: false
+                  reopenEnabled: true
+                late: null
+                overdue: false
+                reopened: null
+                canReopen: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -8173,6 +8213,8 @@ paths:
                 title: Fix GST rounding on split-tender payments
                 estimatedHours: 3
                 actualHours: 3.5
+                note: null
+                donePercent: null
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
@@ -8221,14 +8263,14 @@ paths:
       tags:
         - Timesheets
       summary: Timesheet weeks
-      description: Saved weeks, newest first. With `team=true`, the caller's direct reports. Otherwise the weeks of employees within the caller's timesheets.view grant.
+      description: Saved weeks, newest first. With `team=true`, the caller's direct reports and the weeks whose approval step the caller is assigned or decided (so a week's approver can find it to reopen, IMP-160). Otherwise the weeks of employees within the caller's timesheets.view grant.
       x-acube-authorization:
         permission: timesheets.view
         scopes:
           - team
           - branch
           - all
-        resourceCheck: Direct reports with team=true; otherwise employees the grant covers.
+        resourceCheck: Direct reports and weeks the caller approves or decided with team=true; otherwise employees the grant covers.
       x-acube-rate-limit: standard-read
       x-acube-sensitivity: internal
       x-acube-audit: none
@@ -8266,6 +8308,8 @@ paths:
                     estimatedHours: 40
                     entryCount: 9
                     submittedAt: "2026-12-05T12:00:00Z"
+                    late: false
+                    overdue: false
                 page:
                   limit: 25
                   nextCursor: null
@@ -8343,10 +8387,254 @@ paths:
                     title: Fix GST rounding on split-tender payments
                     estimatedHours: 3
                     actualHours: 3.5
+                    note: null
+                    donePercent: null
+                rules:
+                  version: 1
+                  deadlineAt: "2026-12-07T06:30:00Z"
+                  noteAboveHours: 9
+                  donePercentEnabled: false
+                  reopenEnabled: true
+                late: null
+                overdue: false
+                reopened: null
+                canReopen: false
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /timesheets/weeks/{weekId}/reopen:
+    parameters:
+      - name: weekId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: reopenTimesheetWeek
+      tags:
+        - Timesheets
+      summary: Reopen an approved week
+      description: Returns an approved week to draft for the employee to correct, with a reason they see (IMP-160; owner decision 2026-12-16 item 15). Only the week's approver or whoever decided it, never the employee (403), while the week's rules allow reopening (409 reopen_off); a week not approved is 409 not_approved. Audited; the employee gets an in-app notice (no email).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: approvals.decide
+        scopes:
+          - team
+          - all
+        resourceCheck: The week's approver or whoever decided it; a week the caller cannot see is 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.week_reopened
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetReopen"
+            example:
+              reason: Monday belongs to the Claims project
+      responses:
+        "200":
+          description: The week, back in draft.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetWeek"
+              example:
+                id: 00000000-0000-7000-8000-0000000000f9
+                employee:
+                  id: 00000000-0000-7000-8000-0000000000a5
+                  employeeCode: ATS-000001
+                  displayName: Asha A
+                weekStart: "2026-11-30"
+                status: draft
+                approvalRequestId: null
+                decisionComment: null
+                submittedAt: null
+                updatedAt: "2026-12-01T08:01:00Z"
+                approver: Priya Venkatesh
+                dailyLimitHours: 12
+                entries:
+                  - id: 00000000-0000-7000-8000-0000000000f8
+                    workDate: "2026-12-01"
+                    project:
+                      id: 00000000-0000-7000-8000-0000000000a8
+                      code: P1
+                      name: POS Modernisation
+                    client:
+                      id: 00000000-0000-7000-8000-0000000000a7
+                      code: CL1
+                      name: Kaveri Retail
+                    jiraRef: KRT-1051
+                    title: Fix GST rounding on split-tender payments
+                    estimatedHours: 3
+                    actualHours: 3.5
+                    note: null
+                    donePercent: null
+                rules:
+                  version: 1
+                  deadlineAt: "2026-12-07T06:30:00Z"
+                  noteAboveHours: 9
+                  donePercentEnabled: false
+                  reopenEnabled: true
+                late: null
+                overdue: false
+                reopened:
+                  at: "2026-12-08T05:00:00Z"
+                  by: Priya Venkatesh
+                  reason: Monday belongs to the Claims project
+                canReopen: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /timesheet-settings:
+    get:
+      operationId: getTimesheetSettings
+      tags:
+        - Timesheets
+      summary: Timesheet deadline and rules
+      description: The deadline (a day of the following week and a time), the two reminders, the daily note threshold, whether approvers may reopen approved weeks and whether entries show Done % (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001 provisional defaults), with the source of the values in force and the Monday from which a change applies.
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: Company-wide settings for an org admin or HR (all-branch organization.settings.manage or leave.manage); a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetSettings"
+              example:
+                deadlineWeekday: 1
+                deadlineTime: "12:00"
+                weekReminderEnabled: true
+                weekReminderWeekday: 5
+                weekReminderTime: "16:00"
+                dueReminderEnabled: true
+                dueReminderWeekday: 1
+                dueReminderTime: "10:00"
+                noteAboveHours: 9
+                reopenEnabled: true
+                donePercentEnabled: false
+                source: Owner decision 2026-12-16 (item 15); provisional default (BR-TIM-001)
+                version: '"2026-12-16T05:00:00.000000Z"'
+                changesApplyFrom: "2026-12-21"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateTimesheetSettings
+      tags:
+        - Timesheets
+      summary: Change the timesheet rules
+      description: A new version of the timesheets area (IMP-152), for weeks starting on or after changesApplyFrom; a week already started keeps its rules. A locked area is 409 setting_locked. An enabled due reminder comes before the deadline (422 /dueReminderTime).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.settings.manage
+        scopes:
+          - all
+        resourceCheck: Company-wide settings for an org admin or HR (all-branch organization.settings.manage or leave.manage); a branch-limited grant is refused (403).
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: timesheet.settings_updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetSettingsPut"
+            example:
+              deadlineWeekday: 1
+              deadlineTime: "12:00"
+              weekReminderEnabled: true
+              weekReminderWeekday: 5
+              weekReminderTime: "17:00"
+              dueReminderEnabled: true
+              dueReminderWeekday: 1
+              dueReminderTime: "10:00"
+              noteAboveHours: 10
+              reopenEnabled: true
+              donePercentEnabled: true
+      responses:
+        "200":
+          description: The settings.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetSettings"
+              example:
+                deadlineWeekday: 1
+                deadlineTime: "12:00"
+                weekReminderEnabled: true
+                weekReminderWeekday: 5
+                weekReminderTime: "16:00"
+                dueReminderEnabled: true
+                dueReminderWeekday: 1
+                dueReminderTime: "10:00"
+                noteAboveHours: 9
+                reopenEnabled: true
+                donePercentEnabled: false
+                source: Owner decision 2026-12-16 (item 15); provisional default (BR-TIM-001)
+                version: '"2026-12-16T05:00:00.000000Z"'
+                changesApplyFrom: "2026-12-21"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -27464,6 +27752,7 @@ components:
         - projects
         - leave_policy
         - approvals
+        - timesheets
       description: A policy settings area; each is one existing settings store and the tables its lock covers.
     PolicySettingLock:
       type: object
@@ -30358,7 +30647,7 @@ components:
         - submitted
         - approved
         - rejected
-      description: draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
+      description: draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks change only when the approver reopens them to draft (IMP-160).
     TimesheetWeekSummary:
       type: object
       required:
@@ -30370,6 +30659,8 @@ components:
         - estimatedHours
         - entryCount
         - submittedAt
+        - late
+        - overdue
       properties:
         id:
           type: string
@@ -30391,6 +30682,14 @@ components:
             - string
             - "null"
           format: date-time
+        late:
+          type:
+            - boolean
+            - "null"
+          description: Whether the first submission came after the deadline; null until submitted.
+        overdue:
+          type: boolean
+          description: Not submitted and past its deadline.
     TimesheetWeekPage:
       type: object
       required:
@@ -30455,6 +30754,58 @@ components:
           $ref: "#/components/schemas/QuarterHours"
         actualHours:
           $ref: "#/components/schemas/QuarterHours"
+        note:
+          type:
+            - string
+            - "null"
+          description: Why the day ran long, or anything else (IMP-160).
+        donePercent:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 100
+          description: How much of the task is done; null while the week's rules hide Done %.
+    TimesheetRules:
+      type: object
+      description: The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under.
+      required:
+        - version
+        - deadlineAt
+        - noteAboveHours
+        - donePercentEnabled
+        - reopenEnabled
+      properties:
+        version:
+          type: integer
+          minimum: 0
+        deadlineAt:
+          type: string
+          format: date-time
+          description: When the week is due (company time); a later submission is flagged late, never blocked.
+        noteAboveHours:
+          type: number
+          description: A day whose actual hours exceed this needs a note before the week is submitted.
+        donePercentEnabled:
+          type: boolean
+        reopenEnabled:
+          type: boolean
+    TimesheetReopened:
+      type: object
+      description: The approver's last reopening of the week.
+      required:
+        - at
+        - by
+        - reason
+      properties:
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          description: Who reopened it, by display name.
+        reason:
+          type: string
     TimesheetWeek:
       type: object
       required:
@@ -30469,6 +30820,11 @@ components:
         - approver
         - dailyLimitHours
         - entries
+        - rules
+        - late
+        - overdue
+        - reopened
+        - canReopen
       properties:
         id:
           type:
@@ -30515,6 +30871,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TimesheetEntry"
+        rules:
+          $ref: "#/components/schemas/TimesheetRules"
+        late:
+          type:
+            - boolean
+            - "null"
+          description: Whether the first submission came after the deadline; null until submitted.
+        overdue:
+          type: boolean
+          description: Not submitted (draft or returned) and past its deadline.
+        reopened:
+          oneOf:
+            - $ref: "#/components/schemas/TimesheetReopened"
+            - type: "null"
+        canReopen:
+          type: boolean
+          description: Whether the caller may reopen the week now (its approver, an approved week, reopening on).
     TimesheetProject:
       type: object
       description: A project the employee is assigned to during the week, and the days it covers.
@@ -30576,6 +30949,134 @@ components:
           $ref: "#/components/schemas/QuarterHours"
         actualHours:
           $ref: "#/components/schemas/QuarterHours"
+        note:
+          type:
+            - string
+            - "null"
+          maxLength: 500
+          description: Optional; a blank note is no note. A day over the note threshold needs one on an entry before the week is submitted.
+        donePercent:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          maximum: 100
+          description: Only while the week's rules show Done % (otherwise 422 done_percent_off).
+    TimesheetReopen:
+      type: object
+      additionalProperties: false
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Why the approved week goes back to the employee; they see it.
+    WeekdayIso:
+      type: integer
+      minimum: 1
+      maximum: 7
+      description: ISO day of the week, 1 Monday to 7 Sunday.
+    ClockTime:
+      type: string
+      pattern: ^([01][0-9]|2[0-3]):[0-5][0-9]$
+      description: A company time of day, HH:MM.
+    TimesheetSettings:
+      type: object
+      description: "The timesheet deadline and rules (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001): provisional defaults due Monday 12:00 for the past week, reminders Friday 16:00 and Monday 10:00, a note for a day over 9 hours, reopening on, Done % off. A change applies to weeks starting on or after changesApplyFrom."
+      required:
+        - deadlineWeekday
+        - deadlineTime
+        - weekReminderEnabled
+        - weekReminderWeekday
+        - weekReminderTime
+        - dueReminderEnabled
+        - dueReminderWeekday
+        - dueReminderTime
+        - noteAboveHours
+        - reopenEnabled
+        - donePercentEnabled
+        - source
+        - version
+        - changesApplyFrom
+      properties:
+        deadlineWeekday:
+          $ref: "#/components/schemas/WeekdayIso"
+        deadlineTime:
+          $ref: "#/components/schemas/ClockTime"
+        weekReminderEnabled:
+          type: boolean
+        weekReminderWeekday:
+          $ref: "#/components/schemas/WeekdayIso"
+        weekReminderTime:
+          $ref: "#/components/schemas/ClockTime"
+        dueReminderEnabled:
+          type: boolean
+        dueReminderWeekday:
+          $ref: "#/components/schemas/WeekdayIso"
+        dueReminderTime:
+          $ref: "#/components/schemas/ClockTime"
+        noteAboveHours:
+          type: number
+          minimum: 1
+          maximum: 12
+          multipleOf: 0.25
+        reopenEnabled:
+          type: boolean
+        donePercentEnabled:
+          type: boolean
+        source:
+          type: string
+          description: The source of the values in force (the latest version's, else the owner's default).
+        version:
+          type: string
+          description: The ETag value for If-Match.
+        changesApplyFrom:
+          type: string
+          format: date
+          description: The Monday from which a change made now applies (weeks already started keep their rules).
+    TimesheetSettingsPut:
+      type: object
+      additionalProperties: false
+      required:
+        - deadlineWeekday
+        - deadlineTime
+        - weekReminderEnabled
+        - weekReminderWeekday
+        - weekReminderTime
+        - dueReminderEnabled
+        - dueReminderWeekday
+        - dueReminderTime
+        - noteAboveHours
+        - reopenEnabled
+        - donePercentEnabled
+      properties:
+        deadlineWeekday:
+          $ref: "#/components/schemas/WeekdayIso"
+        deadlineTime:
+          $ref: "#/components/schemas/ClockTime"
+        weekReminderEnabled:
+          type: boolean
+        weekReminderWeekday:
+          $ref: "#/components/schemas/WeekdayIso"
+        weekReminderTime:
+          $ref: "#/components/schemas/ClockTime"
+        dueReminderEnabled:
+          type: boolean
+        dueReminderWeekday:
+          $ref: "#/components/schemas/WeekdayIso"
+        dueReminderTime:
+          $ref: "#/components/schemas/ClockTime"
+        noteAboveHours:
+          type: number
+          minimum: 1
+          maximum: 12
+          multipleOf: 0.25
+        reopenEnabled:
+          type: boolean
+        donePercentEnabled:
+          type: boolean
     HeadcountRow:
       type: object
       additionalProperties: false
@@ -40197,8 +40698,8 @@ x-acube-reserved-modules:
     IMP-066): null
     requirements: LVE
     decision: BR-LVE-001; BR-APR-001
-  - module: "Timesheet policy: the 8-hour rule and extra-hours approval, submission deadlines, reopening approved weeks, Done % (weekly entry, submit and one-step approval are built on provisional rules, IMP-068)"
-    requirements: TIME-006; TIME-007
+  - module: "Timesheet policy: the handbook's 8-hour rule with extra-hours approval (the owner's item 15 keeps the 12-hour daily limit; the deadline, reminders, daily note, reopening and Done % are built as company settings, IMP-160)"
+    requirements: TIME-006 (part)
     decision: BR-TIM-001; BR-APR-001
   - module: Project income
     requirements: PRJ-008

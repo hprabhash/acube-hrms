@@ -111,6 +111,48 @@ func ApprovalReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (
 	return r, x, nil
 }
 
+// TimesheetReminderInterval is how often the timesheet reminder job runs (IMP-160). An operational
+// DEFAULT, short enough that a reminder lands within a quarter hour of the company's set time; the
+// days and times themselves are the companies' settings.
+const TimesheetReminderInterval = 15 * time.Minute
+
+// timesheetRemindersArgs is the timesheet reminder job (IMP-160), as the approval job: no company;
+// app.timesheet_reminders_run, granted to acube_worker alone, walks every active company and writes
+// each week's reminder once per person, as in-app notifications.
+type timesheetRemindersArgs struct{}
+
+func (timesheetRemindersArgs) Kind() string { return "timesheets.reminders" }
+
+func (timesheetRemindersArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: Maintenance, MaxAttempts: MaxAttempts}
+}
+
+type timesheetRemindersWorker struct {
+	river.WorkerDefaults[timesheetRemindersArgs]
+	pool *pgxpool.Pool
+	log  *slog.Logger
+}
+
+func (w *timesheetRemindersWorker) Work(ctx context.Context, _ *river.Job[timesheetRemindersArgs]) error {
+	wk, due, err := TimesheetReminders(ctx, w.pool, time.Now())
+	if err != nil {
+		return err
+	}
+	w.log.Info("timesheet reminders", "week", wk, "due", due)
+	return nil
+}
+
+// TimesheetReminders runs app.timesheet_reminders_run at now, as acube_worker, and returns how many
+// people were reminded of this week and of last week before its deadline. Running it again changes
+// nothing for the same weeks.
+func TimesheetReminders(ctx context.Context, pool *pgxpool.Pool, now time.Time) (int, int, error) {
+	var wk, due int
+	if err := pool.QueryRow(ctx, `SELECT week_reminders, due_reminders FROM app.timesheet_reminders_run($1)`, now).Scan(&wk, &due); err != nil {
+		return 0, 0, fmt.Errorf("jobs: timesheet reminders failed: %w", err)
+	}
+	return wk, due, nil
+}
+
 // NewWorkerClient builds the River client for the worker command, over an acube_worker pool.
 func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Handler) (*river.Client[pgx.Tx], error) {
 	cfg := BaseConfig(log)
@@ -120,6 +162,7 @@ func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Han
 	}
 	river.AddWorker(workers, &purgeWorker{pool: pool, log: log})
 	river.AddWorker(workers, &approvalRemindersWorker{pool: pool, log: log})
+	river.AddWorker(workers, &timesheetRemindersWorker{pool: pool, log: log})
 	cfg.Workers = workers
 	cfg.Queues = map[string]river.QueueConfig{
 		DefaultQueue: {MaxWorkers: DefaultConcurrency},
@@ -130,6 +173,8 @@ func NewWorkerClient(pool *pgxpool.Pool, log *slog.Logger, handlers ...queue.Han
 			func() (river.JobArgs, *river.InsertOpts) { return purgeArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 		river.NewPeriodicJob(river.PeriodicInterval(ApprovalReminderInterval),
 			func() (river.JobArgs, *river.InsertOpts) { return approvalRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
+		river.NewPeriodicJob(river.PeriodicInterval(TimesheetReminderInterval),
+			func() (river.JobArgs, *river.InsertOpts) { return timesheetRemindersArgs{}, nil }, &river.PeriodicJobOpts{RunOnStart: true}),
 	}
 	return river.NewClient(riverpgxv5.New(pool), cfg)
 }

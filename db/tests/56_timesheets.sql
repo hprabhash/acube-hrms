@@ -116,6 +116,8 @@ SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('a', 64), format($q$WITH u AS (
 SELECT pg_temp.do_as(repeat('a', 64), format($q$INSERT INTO approval_requests (tenant_id, request_type, subject_id, requested_by_user_id) VALUES (%L, 'timesheet.week', %L, %L) RETURNING id::text$q$, :A, :wk, :ashaU)) AS apr \gset
 \set apr '''':apr''''
 SELECT pg_temp.assert_eq(pg_temp.do_as(repeat('a', 64), format($q$INSERT INTO approval_steps (tenant_id, approval_request_id, step_number, approver_user_id) VALUES (%L, %L, 1, %L) RETURNING 'ok'$q$, :A, :apr, :uOther)), 'ok', 'Asha routes the week');
+-- 00075 (IMP-160, BR-TIM-001): Monday's 12 hours pass the 9-hour note threshold, so one entry carries a note.
+SELECT pg_temp.assert_eq(pg_temp.do_as(repeat('a', 64), $q$UPDATE timesheet_entries SET note = 'Release night' WHERE id = (SELECT id FROM timesheet_entries WHERE work_date = '2026-11-30' ORDER BY id LIMIT 1) RETURNING 'ok'$q$), 'ok', 'Asha notes the long Monday');
 SELECT pg_temp.assert_eq(pg_temp.do_as(repeat('a', 64), format($q$WITH u AS (UPDATE timesheet_weeks SET status = 'submitted', approval_request_id = %L, submitted_at = now() RETURNING 1) SELECT count(*)::text FROM u$q$, :apr)), '1', 'Asha submits it');
 SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('a', 64), $q$WITH u AS (UPDATE timesheet_weeks SET status = 'approved' RETURNING 1) SELECT count(*)::text FROM u$q$), 'error 42501', 'Asha never approves her own week');
 SELECT pg_temp.assert_eq(pg_temp.value_as(repeat('a', 64), pg_temp.entry('2026-12-01', :p1, '1')), 'error 23514', 'a submitted week takes no entries');

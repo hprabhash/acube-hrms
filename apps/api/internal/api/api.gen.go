@@ -2479,6 +2479,7 @@ const (
 	PolicySettingAreaOrganization  PolicySettingArea = "organization"
 	PolicySettingAreaPayroll       PolicySettingArea = "payroll"
 	PolicySettingAreaProjects      PolicySettingArea = "projects"
+	PolicySettingAreaTimesheets    PolicySettingArea = "timesheets"
 )
 
 // Valid indicates whether the value is a known member of the PolicySettingArea enum.
@@ -2505,6 +2506,8 @@ func (e PolicySettingArea) Valid() bool {
 	case PolicySettingAreaPayroll:
 		return true
 	case PolicySettingAreaProjects:
+		return true
+	case PolicySettingAreaTimesheets:
 		return true
 	default:
 		return false
@@ -4941,6 +4944,9 @@ type ClientPatch struct {
 	Name           *string       `json:"name,omitempty"`
 	Status         *ActiveStatus `json:"status,omitempty"`
 }
+
+// ClockTime A company time of day, HH:MM.
+type ClockTime = string
 
 // ComponentCode Unique in the company. BASIC is the line percent-of-basic lines refer to.
 type ComponentCode = string
@@ -10451,13 +10457,19 @@ type TimesheetEntry struct {
 	ActualHours QuarterHours `json:"actualHours"`
 	Client      NamedRef     `json:"client"`
 
+	// DonePercent How much of the task is done; null while the week's rules hide Done %.
+	DonePercent *int `json:"donePercent"`
+
 	// EstimatedHours Hours in quarter hours.
 	EstimatedHours QuarterHours       `json:"estimatedHours"`
 	Id             openapi_types.UUID `json:"id"`
 	JiraRef        *string            `json:"jiraRef"`
-	Project        NamedRef           `json:"project"`
-	Title          string             `json:"title"`
-	WorkDate       openapi_types.Date `json:"workDate"`
+
+	// Note Why the day ran long, or anything else (IMP-160).
+	Note     *string            `json:"note"`
+	Project  NamedRef           `json:"project"`
+	Title    string             `json:"title"`
+	WorkDate openapi_types.Date `json:"workDate"`
 }
 
 // TimesheetEntryWrite defines model for TimesheetEntryWrite.
@@ -10465,11 +10477,17 @@ type TimesheetEntryWrite struct {
 	// ActualHours Hours in quarter hours.
 	ActualHours QuarterHours `json:"actualHours"`
 
+	// DonePercent Only while the week's rules show Done % (otherwise 422 done_percent_off).
+	DonePercent *int `json:"donePercent"`
+
 	// EstimatedHours Hours in quarter hours.
 	EstimatedHours QuarterHours `json:"estimatedHours"`
 
 	// JiraRef Optional plain text, for example `KRT-1051`; stored in capitals. Never looked up.
-	JiraRef   *string            `json:"jiraRef"`
+	JiraRef *string `json:"jiraRef"`
+
+	// Note Optional; a blank note is no note. A day over the note threshold needs one on an entry before the week is submitted.
+	Note      *string            `json:"note"`
 	ProjectId openapi_types.UUID `json:"projectId"`
 	Title     string             `json:"title"`
 	WorkDate  openapi_types.Date `json:"workDate"`
@@ -10492,6 +10510,21 @@ type TimesheetProjectList struct {
 	Data []TimesheetProject `json:"data"`
 }
 
+// TimesheetReopen defines model for TimesheetReopen.
+type TimesheetReopen struct {
+	// Reason Why the approved week goes back to the employee; they see it.
+	Reason string `json:"reason"`
+}
+
+// TimesheetReopened The approver's last reopening of the week.
+type TimesheetReopened struct {
+	At time.Time `json:"at"`
+
+	// By Who reopened it, by display name.
+	By     string `json:"by"`
+	Reason string `json:"reason"`
+}
+
 // TimesheetReport defines model for TimesheetReport.
 type TimesheetReport struct {
 	From openapi_types.Date   `json:"from"`
@@ -10510,7 +10543,80 @@ type TimesheetReportRow struct {
 	Project       NamedRef `json:"project"`
 }
 
-// TimesheetStatus draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
+// TimesheetRules The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under.
+type TimesheetRules struct {
+	// DeadlineAt When the week is due (company time); a later submission is flagged late, never blocked.
+	DeadlineAt         time.Time `json:"deadlineAt"`
+	DonePercentEnabled bool      `json:"donePercentEnabled"`
+
+	// NoteAboveHours A day whose actual hours exceed this needs a note before the week is submitted.
+	NoteAboveHours float32 `json:"noteAboveHours"`
+	ReopenEnabled  bool    `json:"reopenEnabled"`
+	Version        int     `json:"version"`
+}
+
+// TimesheetSettings The timesheet deadline and rules (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001): provisional defaults due Monday 12:00 for the past week, reminders Friday 16:00 and Monday 10:00, a note for a day over 9 hours, reopening on, Done % off. A change applies to weeks starting on or after changesApplyFrom.
+type TimesheetSettings struct {
+	// ChangesApplyFrom The Monday from which a change made now applies (weeks already started keep their rules).
+	ChangesApplyFrom openapi_types.Date `json:"changesApplyFrom"`
+
+	// DeadlineTime A company time of day, HH:MM.
+	DeadlineTime ClockTime `json:"deadlineTime"`
+
+	// DeadlineWeekday ISO day of the week, 1 Monday to 7 Sunday.
+	DeadlineWeekday    WeekdayIso `json:"deadlineWeekday"`
+	DonePercentEnabled bool       `json:"donePercentEnabled"`
+	DueReminderEnabled bool       `json:"dueReminderEnabled"`
+
+	// DueReminderTime A company time of day, HH:MM.
+	DueReminderTime ClockTime `json:"dueReminderTime"`
+
+	// DueReminderWeekday ISO day of the week, 1 Monday to 7 Sunday.
+	DueReminderWeekday WeekdayIso `json:"dueReminderWeekday"`
+	NoteAboveHours     float32    `json:"noteAboveHours"`
+	ReopenEnabled      bool       `json:"reopenEnabled"`
+
+	// Source The source of the values in force (the latest version's, else the owner's default).
+	Source string `json:"source"`
+
+	// Version The ETag value for If-Match.
+	Version             string `json:"version"`
+	WeekReminderEnabled bool   `json:"weekReminderEnabled"`
+
+	// WeekReminderTime A company time of day, HH:MM.
+	WeekReminderTime ClockTime `json:"weekReminderTime"`
+
+	// WeekReminderWeekday ISO day of the week, 1 Monday to 7 Sunday.
+	WeekReminderWeekday WeekdayIso `json:"weekReminderWeekday"`
+}
+
+// TimesheetSettingsPut defines model for TimesheetSettingsPut.
+type TimesheetSettingsPut struct {
+	// DeadlineTime A company time of day, HH:MM.
+	DeadlineTime ClockTime `json:"deadlineTime"`
+
+	// DeadlineWeekday ISO day of the week, 1 Monday to 7 Sunday.
+	DeadlineWeekday    WeekdayIso `json:"deadlineWeekday"`
+	DonePercentEnabled bool       `json:"donePercentEnabled"`
+	DueReminderEnabled bool       `json:"dueReminderEnabled"`
+
+	// DueReminderTime A company time of day, HH:MM.
+	DueReminderTime ClockTime `json:"dueReminderTime"`
+
+	// DueReminderWeekday ISO day of the week, 1 Monday to 7 Sunday.
+	DueReminderWeekday  WeekdayIso `json:"dueReminderWeekday"`
+	NoteAboveHours      float32    `json:"noteAboveHours"`
+	ReopenEnabled       bool       `json:"reopenEnabled"`
+	WeekReminderEnabled bool       `json:"weekReminderEnabled"`
+
+	// WeekReminderTime A company time of day, HH:MM.
+	WeekReminderTime ClockTime `json:"weekReminderTime"`
+
+	// WeekReminderWeekday ISO day of the week, 1 Monday to 7 Sunday.
+	WeekReminderWeekday WeekdayIso `json:"weekReminderWeekday"`
+}
+
+// TimesheetStatus draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks change only when the approver reopens them to draft (IMP-160).
 type TimesheetStatus string
 
 // TimesheetWeek defines model for TimesheetWeek.
@@ -10519,6 +10625,9 @@ type TimesheetWeek struct {
 
 	// Approver Who decides the week, by display name; null when nobody can.
 	Approver *string `json:"approver"`
+
+	// CanReopen Whether the caller may reopen the week now (its approver, an approved week, reopening on).
+	CanReopen bool `json:"canReopen"`
 
 	// DailyLimitHours The most actual hours a day (12, provisional; BR-TIM-001).
 	DailyLimitHours float32 `json:"dailyLimitHours"`
@@ -10533,7 +10642,17 @@ type TimesheetWeek struct {
 	// Id Null until the first entry is saved.
 	Id *openapi_types.UUID `json:"id"`
 
-	// Status draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
+	// Late Whether the first submission came after the deadline; null until submitted.
+	Late *bool `json:"late"`
+
+	// Overdue Not submitted (draft or returned) and past its deadline.
+	Overdue  bool               `json:"overdue"`
+	Reopened *TimesheetReopened `json:"reopened"`
+
+	// Rules The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under.
+	Rules TimesheetRules `json:"rules"`
+
+	// Status draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks change only when the approver reopens them to draft (IMP-160).
 	Status      TimesheetStatus `json:"status"`
 	SubmittedAt *time.Time      `json:"submittedAt"`
 
@@ -10563,7 +10682,13 @@ type TimesheetWeekSummary struct {
 	EstimatedHours float32            `json:"estimatedHours"`
 	Id             openapi_types.UUID `json:"id"`
 
-	// Status draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
+	// Late Whether the first submission came after the deadline; null until submitted.
+	Late *bool `json:"late"`
+
+	// Overdue Not submitted and past its deadline.
+	Overdue bool `json:"overdue"`
+
+	// Status draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks change only when the approver reopens them to draft (IMP-160).
 	Status      TimesheetStatus `json:"status"`
 	SubmittedAt *time.Time      `json:"submittedAt"`
 
@@ -10772,6 +10897,9 @@ type WeekStart = openapi_types.Date
 
 // Weekday ISO weekday, 1 is Monday and 7 is Sunday.
 type Weekday = int
+
+// WeekdayIso ISO day of the week, 1 Monday to 7 Sunday.
+type WeekdayIso = int
 
 // WorkFromHomeCreate defines model for WorkFromHomeCreate.
 type WorkFromHomeCreate struct {
@@ -11878,6 +12006,12 @@ type UpdateShiftParams struct {
 	IfMatch IfMatch `json:"If-Match"`
 }
 
+// UpdateTimesheetSettingsParams defines parameters for UpdateTimesheetSettings.
+type UpdateTimesheetSettingsParams struct {
+	// IfMatch The `ETag` from the last read. A stale value returns 412; a missing value returns 428.
+	IfMatch IfMatch `json:"If-Match"`
+}
+
 // ListTimesheetWeeksParams defines parameters for ListTimesheetWeeks.
 type ListTimesheetWeeksParams struct {
 	Team   *bool            `form:"team,omitempty" json:"team,omitempty"`
@@ -12326,6 +12460,12 @@ type AddTicketMessageJSONRequestBody = TicketMessageInput
 
 // ResolveTicketJSONRequestBody defines body for ResolveTicket for application/json ContentType.
 type ResolveTicketJSONRequestBody = TicketResolveInput
+
+// UpdateTimesheetSettingsJSONRequestBody defines body for UpdateTimesheetSettings for application/json ContentType.
+type UpdateTimesheetSettingsJSONRequestBody = TimesheetSettingsPut
+
+// ReopenTimesheetWeekJSONRequestBody defines body for ReopenTimesheetWeek for application/json ContentType.
+type ReopenTimesheetWeekJSONRequestBody = TimesheetReopen
 
 // DisableUserJSONRequestBody defines body for DisableUser for application/json ContentType.
 type DisableUserJSONRequestBody = DisableUserRequest
@@ -13498,9 +13638,18 @@ type ServerInterface interface {
 	// ResolveTicket Resolve a ticket
 	// (POST /tickets/{ticketId}/resolve)
 	ResolveTicket(w http.ResponseWriter, r *http.Request, ticketId openapi_types.UUID)
+	// GetTimesheetSettings Timesheet deadline and rules
+	// (GET /timesheet-settings)
+	GetTimesheetSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateTimesheetSettings Change the timesheet rules
+	// (PUT /timesheet-settings)
+	UpdateTimesheetSettings(w http.ResponseWriter, r *http.Request, params UpdateTimesheetSettingsParams)
 	// ListTimesheetWeeks Timesheet weeks
 	// (GET /timesheets)
 	ListTimesheetWeeks(w http.ResponseWriter, r *http.Request, params ListTimesheetWeeksParams)
+	// ReopenTimesheetWeek Reopen an approved week
+	// (POST /timesheets/weeks/{weekId}/reopen)
+	ReopenTimesheetWeek(w http.ResponseWriter, r *http.Request, weekId openapi_types.UUID)
 	// GetTimesheetWeek A timesheet week
 	// (GET /timesheets/{weekId})
 	GetTimesheetWeek(w http.ResponseWriter, r *http.Request, weekId openapi_types.UUID)
@@ -15654,9 +15803,27 @@ func (_ Unimplemented) ResolveTicket(w http.ResponseWriter, r *http.Request, tic
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetTimesheetSettings Timesheet deadline and rules
+// (GET /timesheet-settings)
+func (_ Unimplemented) GetTimesheetSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateTimesheetSettings Change the timesheet rules
+// (PUT /timesheet-settings)
+func (_ Unimplemented) UpdateTimesheetSettings(w http.ResponseWriter, r *http.Request, params UpdateTimesheetSettingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListTimesheetWeeks Timesheet weeks
 // (GET /timesheets)
 func (_ Unimplemented) ListTimesheetWeeks(w http.ResponseWriter, r *http.Request, params ListTimesheetWeeksParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReopenTimesheetWeek Reopen an approved week
+// (POST /timesheets/weeks/{weekId}/reopen)
+func (_ Unimplemented) ReopenTimesheetWeek(w http.ResponseWriter, r *http.Request, weekId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -27228,6 +27395,65 @@ func (siw *ServerInterfaceWrapper) ResolveTicket(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetTimesheetSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetTimesheetSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTimesheetSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTimesheetSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTimesheetSettings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params UpdateTimesheetSettingsParams
+
+	headers := r.Header
+
+	// ------------- Required header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatch
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = IfMatch
+
+	} else {
+		err := fmt.Errorf("Header parameter If-Match is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "If-Match", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTimesheetSettings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTimesheetWeeks operation middleware
 func (siw *ServerInterfaceWrapper) ListTimesheetWeeks(w http.ResponseWriter, r *http.Request) {
 
@@ -27291,6 +27517,32 @@ func (siw *ServerInterfaceWrapper) ListTimesheetWeeks(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListTimesheetWeeks(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReopenTimesheetWeek operation middleware
+func (siw *ServerInterfaceWrapper) ReopenTimesheetWeek(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "weekId" -------------
+	var weekId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "weekId", chi.URLParam(r, "weekId"), &weekId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "weekId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReopenTimesheetWeek(w, r, weekId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -28123,6 +28375,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/timesheets/{weekId}", wrapper.GetTimesheetWeek)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/timesheets/weeks/{weekId}/reopen", wrapper.ReopenTimesheetWeek)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/timesheet-settings", wrapper.GetTimesheetSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/timesheet-settings", wrapper.UpdateTimesheetSettings)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/reports/headcount", wrapper.GetHeadcountReport)
@@ -101553,6 +101814,460 @@ func (response ResolveTicketdefaultApplicationProblemPlusJSONResponse) VisitReso
 	return err
 }
 
+type GetTimesheetSettingsRequestObject struct {
+}
+
+type GetTimesheetSettingsResponseObject interface {
+	VisitGetTimesheetSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetTimesheetSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type GetTimesheetSettings200JSONResponse struct {
+	Body    TimesheetSettings
+	Headers GetTimesheetSettings200ResponseHeaders
+}
+
+func (response GetTimesheetSettings200JSONResponse) VisitGetTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTimesheetSettings401ApplicationProblemPlusJSONResponse) VisitGetTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTimesheetSettings403ApplicationProblemPlusJSONResponse) VisitGetTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetTimesheetSettings429ApplicationProblemPlusJSONResponse) VisitGetTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTimesheetSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response GetTimesheetSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettingsRequestObject struct {
+	Params UpdateTimesheetSettingsParams
+	Body   *UpdateTimesheetSettingsJSONRequestBody
+}
+
+type UpdateTimesheetSettingsResponseObject interface {
+	VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error
+}
+
+type UpdateTimesheetSettings200ResponseHeaders struct {
+	ETag       *string
+	XRequestId *string
+}
+
+type UpdateTimesheetSettings200JSONResponse struct {
+	Body    TimesheetSettings
+	Headers UpdateTimesheetSettings200ResponseHeaders
+}
+
+func (response UpdateTimesheetSettings200JSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings401ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings403ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings409ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings412ApplicationProblemPlusJSONResponse struct {
+	PreconditionFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings412ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(412)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings422ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings428ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettings429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTimesheetSettings429ApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTimesheetSettingsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response UpdateTimesheetSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateTimesheetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTimesheetWeeksRequestObject struct {
 	Params ListTimesheetWeeksParams
 }
@@ -101725,6 +102440,249 @@ type ListTimesheetWeeksdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListTimesheetWeeksdefaultApplicationProblemPlusJSONResponse) VisitListTimesheetWeeksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeekRequestObject struct {
+	WeekId openapi_types.UUID `json:"weekId"`
+	Body   *ReopenTimesheetWeekJSONRequestBody
+}
+
+type ReopenTimesheetWeekResponseObject interface {
+	VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error
+}
+
+type ReopenTimesheetWeek200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ReopenTimesheetWeek200JSONResponse struct {
+	Body    TimesheetWeek
+	Headers ReopenTimesheetWeek200ResponseHeaders
+}
+
+func (response ReopenTimesheetWeek200JSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeek401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenTimesheetWeek401ApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeek403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenTimesheetWeek403ApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeek404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenTimesheetWeek404ApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeek409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenTimesheetWeek409ApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeek422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenTimesheetWeek422ApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeek429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReopenTimesheetWeek429ApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReopenTimesheetWeekdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ReopenTimesheetWeekdefaultApplicationProblemPlusJSONResponse) VisitReopenTimesheetWeekResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -104526,9 +105484,18 @@ type StrictServerInterface interface {
 	// ResolveTicket Resolve a ticket
 	// (POST /tickets/{ticketId}/resolve)
 	ResolveTicket(ctx context.Context, request ResolveTicketRequestObject) (ResolveTicketResponseObject, error)
+	// GetTimesheetSettings Timesheet deadline and rules
+	// (GET /timesheet-settings)
+	GetTimesheetSettings(ctx context.Context, request GetTimesheetSettingsRequestObject) (GetTimesheetSettingsResponseObject, error)
+	// UpdateTimesheetSettings Change the timesheet rules
+	// (PUT /timesheet-settings)
+	UpdateTimesheetSettings(ctx context.Context, request UpdateTimesheetSettingsRequestObject) (UpdateTimesheetSettingsResponseObject, error)
 	// ListTimesheetWeeks Timesheet weeks
 	// (GET /timesheets)
 	ListTimesheetWeeks(ctx context.Context, request ListTimesheetWeeksRequestObject) (ListTimesheetWeeksResponseObject, error)
+	// ReopenTimesheetWeek Reopen an approved week
+	// (POST /timesheets/weeks/{weekId}/reopen)
+	ReopenTimesheetWeek(ctx context.Context, request ReopenTimesheetWeekRequestObject) (ReopenTimesheetWeekResponseObject, error)
 	// GetTimesheetWeek A timesheet week
 	// (GET /timesheets/{weekId})
 	GetTimesheetWeek(ctx context.Context, request GetTimesheetWeekRequestObject) (GetTimesheetWeekResponseObject, error)
@@ -114647,6 +115614,63 @@ func (sh *strictHandler) ResolveTicket(w http.ResponseWriter, r *http.Request, t
 	}
 }
 
+// GetTimesheetSettings operation middleware
+func (sh *strictHandler) GetTimesheetSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetTimesheetSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTimesheetSettings(ctx, request.(GetTimesheetSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTimesheetSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTimesheetSettingsResponseObject); ok {
+		if err := validResponse.VisitGetTimesheetSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTimesheetSettings operation middleware
+func (sh *strictHandler) UpdateTimesheetSettings(w http.ResponseWriter, r *http.Request, params UpdateTimesheetSettingsParams) {
+	var request UpdateTimesheetSettingsRequestObject
+
+	request.Params = params
+
+	var body UpdateTimesheetSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTimesheetSettings(ctx, request.(UpdateTimesheetSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTimesheetSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTimesheetSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateTimesheetSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListTimesheetWeeks operation middleware
 func (sh *strictHandler) ListTimesheetWeeks(w http.ResponseWriter, r *http.Request, params ListTimesheetWeeksParams) {
 	var request ListTimesheetWeeksRequestObject
@@ -114666,6 +115690,39 @@ func (sh *strictHandler) ListTimesheetWeeks(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListTimesheetWeeksResponseObject); ok {
 		if err := validResponse.VisitListTimesheetWeeksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReopenTimesheetWeek operation middleware
+func (sh *strictHandler) ReopenTimesheetWeek(w http.ResponseWriter, r *http.Request, weekId openapi_types.UUID) {
+	var request ReopenTimesheetWeekRequestObject
+
+	request.WeekId = weekId
+
+	var body ReopenTimesheetWeekJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReopenTimesheetWeek(ctx, request.(ReopenTimesheetWeekRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReopenTimesheetWeek")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReopenTimesheetWeekResponseObject); ok {
+		if err := validResponse.VisitReopenTimesheetWeekResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

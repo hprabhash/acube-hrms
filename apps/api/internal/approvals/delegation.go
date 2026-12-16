@@ -39,14 +39,7 @@ func (x problem) VisitListApprovalDelegatesResponse(w http.ResponseWriter) error
 
 // needSettings refuses unless the caller is an org admin or HR (all-branch leave.manage).
 func needSettings(ctx context.Context, tx db.Tx) error {
-	var ok bool
-	if err := tx.QueryRow(ctx, `SELECT app.bound_user_all_scope('organization.settings.manage') OR app.bound_user_all_scope('leave.manage')`).Scan(&ok); err != nil {
-		return err
-	}
-	if !ok {
-		return module.Refuse(httpx.Forbidden())
-	}
-	return nil
+	return module.NeedAllBranches(ctx, tx, "organization.settings.manage", "leave.manage")
 }
 
 // needDecider refuses unless the caller decides approvals (or is the leave fallback approver).

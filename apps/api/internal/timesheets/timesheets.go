@@ -1,10 +1,11 @@
-// Package timesheets serves weekly timesheets (S12; IMP-068) on provisional rules: weeks run
-// Monday to Sunday; entries are hours against projects the employee is assigned to on the
-// day, with an optional plain-text Jira reference (TIME-002); a day holds at most 12 actual
-// hours (BR-TIM-001 open). The employee edits a draft or rejected week and submits it to
-// the same approver as leave (app.leave_approver; X-18 open), who decides it through the
-// approvals package (Lock, Settle). An approved week never changes. The database enforces
-// who reads and writes what (migration 00026); this package answers with words first.
+// Package timesheets serves weekly timesheets (S12; IMP-068; IMP-160): weeks run Monday to
+// Sunday; entries are hours against projects the employee is assigned to on the day, with an
+// optional plain-text Jira reference (TIME-002), a note and (when the company shows it) a Done %;
+// a day holds at most 12 actual hours. The employee edits a draft or rejected week and submits it
+// to the same approver as leave (app.leave_approver; X-18 open), who decides it through the
+// approvals package (Lock, Settle) and may reopen it. The deadline, reminders, daily note,
+// reopening and Done % are company settings (rules.go). The database enforces who reads and
+// writes what (migrations 00026, 00075); this package answers with words first.
 package timesheets
 
 import (
@@ -71,23 +72,27 @@ const displayName = `coalesce(nullif(btrim(e.preferred_name), ''), e.first_name 
 
 // ---- Reading a week ----
 
-const entryCols = `x.id, x.work_date, p.id, p.code, p.name, c.id, c.code, c.name, x.jira_ref, x.title, x.estimated_hours::float8, x.actual_hours::float8`
+const entryCols = `x.id, x.work_date, p.id, p.code, p.name, c.id, c.code, c.name, x.jira_ref, x.title, x.estimated_hours::float8, x.actual_hours::float8, x.note, x.done_percent`
 
 const entryFrom = ` FROM timesheet_entries x
 	JOIN projects p ON p.tenant_id = x.tenant_id AND p.id = x.project_id
 	JOIN clients c ON c.tenant_id = p.tenant_id AND c.id = p.client_id`
 
-func scanEntry(row pgx.Row) (api.TimesheetEntry, error) {
+// scanEntry reads an entry; its Done % only while the week's rules show it.
+func scanEntry(row pgx.Row, showDone bool) (api.TimesheetEntry, error) {
 	var e api.TimesheetEntry
 	var d time.Time
 	var est, act float64
 	err := row.Scan(&e.Id, &d, &e.Project.Id, &e.Project.Code, &e.Project.Name, &e.Client.Id, &e.Client.Code, &e.Client.Name,
-		&e.JiraRef, &e.Title, &est, &act)
+		&e.JiraRef, &e.Title, &est, &act, &e.Note, &e.DonePercent)
 	e.WorkDate, e.EstimatedHours, e.ActualHours = openapi_types.Date{Time: d}, float32(est), float32(act)
+	if !showDone {
+		e.DonePercent = nil
+	}
 	return e, err
 }
 
-func readEntries(ctx context.Context, tx db.Tx, week openapi_types.UUID) ([]api.TimesheetEntry, error) {
+func readEntries(ctx context.Context, tx db.Tx, week openapi_types.UUID, showDone bool) ([]api.TimesheetEntry, error) {
 	rows, err := tx.Query(ctx, `SELECT `+entryCols+entryFrom+` WHERE x.week_id = $1 ORDER BY x.work_date, x.created_at, x.id`, week)
 	if err != nil {
 		return nil, err
@@ -95,7 +100,7 @@ func readEntries(ctx context.Context, tx db.Tx, week openapi_types.UUID) ([]api.
 	defer rows.Close()
 	out := []api.TimesheetEntry{}
 	for rows.Next() {
-		e, err := scanEntry(rows)
+		e, err := scanEntry(rows, showDone)
 		if err != nil {
 			return nil, err
 		}
@@ -136,16 +141,23 @@ func approverName(ctx context.Context, tx db.Tx, employee openapi_types.UUID, ap
 	return &name, nil
 }
 
-// readWeek reads a saved week by ID (404 when the caller cannot see it).
+// readWeek reads a saved week by ID (404 when the caller cannot see it), with its rules, its late
+// and overdue flags, its last reopening and whether the caller may reopen it.
 func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.TimesheetWeek, error) {
 	w := api.TimesheetWeek{DailyLimitHours: DailyLimit}
 	var emp openapi_types.UUID
 	var ws time.Time
 	var status string
+	var version *int
+	var reopenedAt *time.Time
+	var reopenedBy, reopenReason *string
 	err := tx.QueryRow(ctx, `SELECT id, employee_id, week_start, status, approval_request_id, decision_comment, submitted_at,
-		greatest(updated_at, coalesce((SELECT max(x.updated_at) FROM timesheet_entries x WHERE x.week_id = w.id), updated_at))
+		greatest(updated_at, coalesce((SELECT max(x.updated_at) FROM timesheet_entries x WHERE x.week_id = w.id), updated_at)),
+		late, CASE WHEN status IN ('submitted', 'approved') THEN rules_version END, reopened_at,
+		(SELECT u.display_name FROM users u WHERE u.id = w.reopened_by), reopen_reason
 		FROM timesheet_weeks w WHERE id = $1`, id).
-		Scan(&w.Id, &emp, &ws, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.SubmittedAt, &w.UpdatedAt)
+		Scan(&w.Id, &emp, &ws, &status, &w.ApprovalRequestId, &w.DecisionComment, &w.SubmittedAt, &w.UpdatedAt,
+			&w.Late, &version, &reopenedAt, &reopenedBy, &reopenReason)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return w, module.NotFound()
 	}
@@ -153,11 +165,28 @@ func readWeek(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.Timeshe
 		return w, err
 	}
 	w.WeekStart, w.Status = openapi_types.Date{Time: ws}, api.TimesheetStatus(status)
+	if reopenedAt != nil && reopenReason != nil {
+		w.Reopened = &api.TimesheetReopened{At: reopenedAt.UTC(), Reason: *reopenReason}
+		if reopenedBy != nil {
+			w.Reopened.By = *reopenedBy
+		}
+	}
+	if w.Rules, err = rulesFor(ctx, tx, ws, version); err != nil {
+		return w, err
+	}
+	w.Overdue = editable(status) && time.Now().After(w.Rules.DeadlineAt)
 	if w.Employee, err = person(ctx, tx, emp); err != nil {
 		return w, err
 	}
-	if w.Entries, err = readEntries(ctx, tx, id); err != nil {
+	if w.Entries, err = readEntries(ctx, tx, id, w.Rules.DonePercentEnabled); err != nil {
 		return w, err
+	}
+	// The week's approver or whoever decided it, never the employee (app.reopen_timesheet_week).
+	if status == "approved" && w.Rules.ReopenEnabled && w.ApprovalRequestId != nil {
+		if err := tx.QueryRow(ctx, `SELECT NOT app.bound_user_is_employee($2) AND EXISTS (SELECT 1 FROM approval_steps s WHERE s.approval_request_id = $1
+			AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id()))`, *w.ApprovalRequestId, emp).Scan(&w.CanReopen); err != nil {
+			return w, err
+		}
 	}
 	w.Approver, err = approverName(ctx, tx, emp, w.ApprovalRequestId)
 	return w, err
@@ -187,6 +216,10 @@ func readMyWeek(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Ti
 		return readWeek(ctx, tx, *id)
 	}
 	w := api.TimesheetWeek{DailyLimitHours: DailyLimit, WeekStart: openapi_types.Date{Time: ws}, Status: api.TimesheetStatusDraft, Entries: []api.TimesheetEntry{}}
+	if w.Rules, err = rulesFor(ctx, tx, ws, nil); err != nil {
+		return w, err
+	}
+	w.Overdue = time.Now().After(w.Rules.DeadlineAt)
 	if w.Employee, err = person(ctx, tx, me); err != nil {
 		return w, err
 	}
@@ -298,7 +331,8 @@ func pageWeeks(ctx context.Context, tx db.Tx, where []string, args []any, cur *s
 	limit := limitOf(lim)
 	args = append(args, limit+1)
 	q := `SELECT w.id, e.id, e.employee_code, ` + displayName + `, w.week_start, w.status,
-		coalesce(s.actual, 0)::float8, coalesce(s.estimated, 0)::float8, coalesce(s.n, 0)::int, w.submitted_at
+		coalesce(s.actual, 0)::float8, coalesce(s.estimated, 0)::float8, coalesce(s.n, 0)::int, w.submitted_at, w.late,
+		w.status IN ('draft', 'rejected') AND now() > (app.timesheet_rules(w.week_start, NULL)->>'deadline_at')::timestamptz
 		FROM timesheet_weeks w JOIN employees e ON e.tenant_id = w.tenant_id AND e.id = w.employee_id
 		LEFT JOIN LATERAL (SELECT sum(x.actual_hours) actual, sum(x.estimated_hours) estimated, count(*) n FROM timesheet_entries x WHERE x.week_id = w.id) s ON true`
 	if len(where) > 0 {
@@ -315,7 +349,7 @@ func pageWeeks(ctx context.Context, tx db.Tx, where []string, args []any, cur *s
 		var ws time.Time
 		var status string
 		var act, est float64
-		if err := rows.Scan(&s.Id, &s.Employee.Id, &s.Employee.EmployeeCode, &s.Employee.DisplayName, &ws, &status, &act, &est, &s.EntryCount, &s.SubmittedAt); err != nil {
+		if err := rows.Scan(&s.Id, &s.Employee.Id, &s.Employee.EmployeeCode, &s.Employee.DisplayName, &ws, &status, &act, &est, &s.EntryCount, &s.SubmittedAt, &s.Late, &s.Overdue); err != nil {
 			return out, err
 		}
 		s.WeekStart, s.Status, s.ActualHours, s.EstimatedHours = openapi_types.Date{Time: ws}, api.TimesheetStatus(status), float32(act), float32(est)
@@ -357,7 +391,11 @@ func (h *Handlers) ListTimesheetWeeks(ctx context.Context, req api.ListTimesheet
 		var where []string
 		var args []any
 		if p.Team != nil && *p.Team {
-			where = append(where, "app.bound_user_manages_employee(w.employee_id)")
+			// Direct reports, and (IMP-160, after Codex) weeks the caller approves or decided, so an
+			// approver who is not the manager finds a week to reopen. Row security still applies.
+			where = append(where, `(app.bound_user_manages_employee(w.employee_id) OR (w.approval_request_id IS NOT NULL AND EXISTS (
+				SELECT 1 FROM approval_steps s WHERE s.approval_request_id = w.approval_request_id
+				AND (s.approver_user_id = app.current_user_id() OR s.decided_by_user_id = app.current_user_id()))))`)
 		} else {
 			if err := module.Need(ctx, tx, "timesheets.view"); err != nil {
 				return err
@@ -438,6 +476,10 @@ type entryIn struct {
 	title   string
 	est     float32
 	act     float32
+	note    *string
+	done    *int
+	// showDone is whether the week's rules show Done %.
+	showDone bool
 }
 
 // checkEntry validates an entry for the caller's week starting ws; except is the entry being
@@ -460,6 +502,18 @@ func checkEntry(ctx context.Context, tx db.Tx, me openapi_types.UUID, ws time.Ti
 	if err := quarter(in.ActualHours, "/actualHours"); err != nil {
 		return e, err
 	}
+	var err error
+	if e.note, err = cleanNote(in.Note); err != nil {
+		return e, err
+	}
+	r, err := weekRules(ctx, tx, me, ws)
+	if err != nil {
+		return e, err
+	}
+	if err := checkDone(in.DonePercent, r); err != nil {
+		return e, err
+	}
+	e.done, e.showDone = in.DonePercent, r.DonePercentEnabled
 	if e.date.Before(ws) || e.date.After(ws.AddDate(0, 0, 6)) {
 		return e, module.Invalid("/workDate", "invalid", "Choose a day in this week.")
 	}
@@ -488,8 +542,8 @@ func hoursText(h float64) string {
 	return strings.TrimSuffix(strings.TrimSuffix(fmt.Sprintf("%.2f", h), "0"), ".0") + " h"
 }
 
-func readEntry(ctx context.Context, tx db.Tx, id openapi_types.UUID) (api.TimesheetEntry, error) {
-	e, err := scanEntry(tx.QueryRow(ctx, `SELECT `+entryCols+entryFrom+` WHERE x.id = $1`, id))
+func readEntry(ctx context.Context, tx db.Tx, id openapi_types.UUID, showDone bool) (api.TimesheetEntry, error) {
+	e, err := scanEntry(tx.QueryRow(ctx, `SELECT `+entryCols+entryFrom+` WHERE x.id = $1`, id), showDone)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return e, module.NotFound()
 	}
@@ -528,11 +582,11 @@ func (h *Handlers) AddTimesheetEntry(ctx context.Context, req api.AddTimesheetEn
 			return err
 		}
 		var id openapi_types.UUID
-		if err := tx.QueryRow(ctx, `INSERT INTO timesheet_entries (tenant_id, week_id, employee_id, work_date, project_id, jira_ref, title, estimated_hours, actual_hours)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`, b.TenantID, week, me, e.date, e.project, e.jira, e.title, e.est, e.act).Scan(&id); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO timesheet_entries (tenant_id, week_id, employee_id, work_date, project_id, jira_ref, title, estimated_hours, actual_hours, note, done_percent)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`, b.TenantID, week, me, e.date, e.project, e.jira, e.title, e.est, e.act, e.note, e.done).Scan(&id); err != nil {
 			return err
 		}
-		if out, err = readEntry(ctx, tx, id); err != nil {
+		if out, err = readEntry(ctx, tx, id, e.showDone); err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "timesheet.entry_added", "timesheet_entry", id.String())
@@ -580,11 +634,13 @@ func (h *Handlers) ReplaceTimesheetEntry(ctx context.Context, req api.ReplaceTim
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE timesheet_entries SET work_date = $2, project_id = $3, jira_ref = $4, title = $5, estimated_hours = $6, actual_hours = $7 WHERE id = $1`,
-			req.EntryId, e.date, e.project, e.jira, e.title, e.est, e.act); err != nil {
+		// While the week hides Done %, a stored value is kept as it was.
+		if _, err := tx.Exec(ctx, `UPDATE timesheet_entries SET work_date = $2, project_id = $3, jira_ref = $4, title = $5, estimated_hours = $6, actual_hours = $7,
+			note = $8, done_percent = CASE WHEN $10::boolean THEN $9::smallint ELSE done_percent END WHERE id = $1`,
+			req.EntryId, e.date, e.project, e.jira, e.title, e.est, e.act, e.note, e.done, e.showDone); err != nil {
 			return err
 		}
-		if out, err = readEntry(ctx, tx, req.EntryId); err != nil {
+		if out, err = readEntry(ctx, tx, req.EntryId, e.showDone); err != nil {
 			return err
 		}
 		return audit(ctx, tx, b, "timesheet.entry_updated", "timesheet_entry", req.EntryId.String())
@@ -711,6 +767,13 @@ func (h *Handlers) SubmitTimesheetWeek(ctx context.Context, req api.SubmitTimesh
 		}
 		if !editable(status) {
 			return locked(status)
+		}
+		r, err := weekRules(ctx, tx, me, ws)
+		if err != nil {
+			return err
+		}
+		if err := checkNotes(ctx, tx, *id, r); err != nil {
+			return err
 		}
 		approver, err := leave.Approver(ctx, tx, me)
 		if err != nil {

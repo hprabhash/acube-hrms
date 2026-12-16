@@ -52,6 +52,19 @@ func Need(ctx context.Context, tx db.Tx, code string) error {
 	return nil
 }
 
+// NeedAllBranches refuses with 403 unless the bound user holds one of codes for all branches
+// (company-wide settings owned by an org admin or HR: IMP-158, IMP-160).
+func NeedAllBranches(ctx context.Context, tx db.Tx, codes ...string) error {
+	var ok bool
+	if err := tx.QueryRow(ctx, `SELECT coalesce(bool_or(app.bound_user_all_scope(c)), false) FROM unnest($1::text[]) c`, codes).Scan(&ok); err != nil {
+		return err
+	}
+	if !ok {
+		return authn.Refuse(httpx.Forbidden())
+	}
+	return nil
+}
+
 // Refuse answers with p.
 func Refuse(p httpx.Problem) error { return authn.Refuse(p) }
 

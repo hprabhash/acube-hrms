@@ -3716,7 +3716,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Add an entry
-         * @description Saves an entry in the week (opening the week as a draft if needed). The day must be in the week, on a project the caller is assigned to that day (422 not_assigned), and keep the day's actual hours within the daily limit (422 over_daily_limit). A submitted or approved week is a 409 week_locked.
+         * @description Saves an entry in the week (opening the week as a draft if needed). The day must be in the week, on a project the caller is assigned to that day (422 not_assigned), and keep the day's actual hours within the daily limit (422 over_daily_limit). A Done % is taken only while the week's rules show it (422 done_percent_off). A submitted or approved week is a 409 week_locked.
          */
         readonly post: operations["addTimesheetEntry"];
         readonly delete?: never;
@@ -3762,7 +3762,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Submit the week
-         * @description Sends a draft or rejected week with at least one entry (409 empty_week) to the approver: the same approver as leave (IMP-068; X-18 open). With nobody, 409 no_approver.
+         * @description Sends a draft or rejected week with at least one entry (409 empty_week) to the approver: the same approver as leave (IMP-068; X-18 open). With nobody, 409 no_approver. A day whose actual hours exceed the week's note threshold needs a note on one of its entries (422 /entries note_required). After the deadline the week still goes, flagged late (kept from the first submission).
          */
         readonly post: operations["submitTimesheetWeek"];
         readonly delete?: never;
@@ -6252,6 +6252,30 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/timesheet-settings": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Timesheet deadline and rules
+         * @description The deadline (a day of the following week and a time), the two reminders, the daily note threshold, whether approvers may reopen approved weeks and whether entries show Done % (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001 provisional defaults), with the source of the values in force and the Monday from which a change applies.
+         */
+        readonly get: operations["getTimesheetSettings"];
+        /**
+         * Change the timesheet rules
+         * @description A new version of the timesheets area (IMP-152), for weeks starting on or after changesApplyFrom; a week already started keeps its rules. A locked area is 409 setting_locked. An enabled due reminder comes before the deadline (422 /dueReminderTime).
+         */
+        readonly put: operations["updateTimesheetSettings"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/timesheets": {
         readonly parameters: {
             readonly query?: never;
@@ -6261,7 +6285,7 @@ export type paths = {
         };
         /**
          * Timesheet weeks
-         * @description Saved weeks, newest first. With `team=true`, the caller's direct reports. Otherwise the weeks of employees within the caller's timesheets.view grant.
+         * @description Saved weeks, newest first. With `team=true`, the caller's direct reports and the weeks whose approval step the caller is assigned or decided (so a week's approver can find it to reopen, IMP-160). Otherwise the weeks of employees within the caller's timesheets.view grant.
          */
         readonly get: operations["listTimesheetWeeks"];
         readonly put?: never;
@@ -6288,6 +6312,28 @@ export type paths = {
         readonly get: operations["getTimesheetWeek"];
         readonly put?: never;
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/timesheets/weeks/{weekId}/reopen": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly weekId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Reopen an approved week
+         * @description Returns an approved week to draft for the employee to correct, with a reason they see (IMP-160; owner decision 2026-12-16 item 15). Only the week's approver or whoever decided it, never the employee (403), while the week's rules allow reopening (409 reopen_off); a week not approved is 409 not_approved. Audited; the employee gets an in-app notice (no email).
+         */
+        readonly post: operations["reopenTimesheetWeek"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -7356,6 +7402,8 @@ export type components = {
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
+        /** @description A company time of day, HH:MM. */
+        readonly ClockTime: string;
         /** @description Unique in the company. BASIC is the line percent-of-basic lines refer to. */
         readonly ComponentCode: string;
         /** @enum {string} */
@@ -10064,7 +10112,7 @@ export type components = {
          * @description A policy settings area; each is one existing settings store and the tables its lock covers.
          * @enum {string}
          */
-        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals";
+        readonly PolicySettingArea: "organization" | "notifications" | "attendance" | "leave" | "payroll" | "exits" | "onboarding" | "helpdesk" | "projects" | "leave_policy" | "approvals" | "timesheets";
         readonly PolicySettingList: {
             readonly data: readonly components["schemas"]["PolicySetting"][];
         };
@@ -11433,10 +11481,14 @@ export type components = {
         readonly TimesheetEntry: {
             readonly actualHours: components["schemas"]["QuarterHours"];
             readonly client: components["schemas"]["NamedRef"];
+            /** @description How much of the task is done; null while the week's rules hide Done %. */
+            readonly donePercent?: number | null;
             readonly estimatedHours: components["schemas"]["QuarterHours"];
             /** Format: uuid */
             readonly id: string;
             readonly jiraRef: string | null;
+            /** @description Why the day ran long, or anything else (IMP-160). */
+            readonly note?: string | null;
             readonly project: components["schemas"]["NamedRef"];
             readonly title: string;
             /** Format: date */
@@ -11444,9 +11496,13 @@ export type components = {
         };
         readonly TimesheetEntryWrite: {
             readonly actualHours: components["schemas"]["QuarterHours"];
+            /** @description Only while the week's rules show Done % (otherwise 422 done_percent_off). */
+            readonly donePercent?: number | null;
             readonly estimatedHours: components["schemas"]["QuarterHours"];
             /** @description Optional plain text, for example `KRT-1051`; stored in capitals. Never looked up. */
             readonly jiraRef?: string | null;
+            /** @description Optional; a blank note is no note. A day over the note threshold needs one on an entry before the week is submitted. */
+            readonly note?: string | null;
             /** Format: uuid */
             readonly projectId: string;
             readonly title: string;
@@ -11471,6 +11527,18 @@ export type components = {
         readonly TimesheetProjectList: {
             readonly data: readonly components["schemas"]["TimesheetProject"][];
         };
+        readonly TimesheetReopen: {
+            /** @description Why the approved week goes back to the employee; they see it. */
+            readonly reason: string;
+        };
+        /** @description The approver's last reopening of the week. */
+        readonly TimesheetReopened: {
+            /** Format: date-time */
+            readonly at: string;
+            /** @description Who reopened it, by display name. */
+            readonly by: string;
+            readonly reason: string;
+        };
         readonly TimesheetReport: {
             /** Format: date */
             readonly from: string;
@@ -11486,8 +11554,57 @@ export type components = {
             readonly people: number;
             readonly project: components["schemas"]["NamedRef"];
         };
+        /** @description The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under. */
+        readonly TimesheetRules: {
+            /**
+             * Format: date-time
+             * @description When the week is due (company time); a later submission is flagged late, never blocked.
+             */
+            readonly deadlineAt: string;
+            readonly donePercentEnabled: boolean;
+            /** @description A day whose actual hours exceed this needs a note before the week is submitted. */
+            readonly noteAboveHours: number;
+            readonly reopenEnabled: boolean;
+            readonly version: number;
+        };
+        /** @description The timesheet deadline and rules (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001): provisional defaults due Monday 12:00 for the past week, reminders Friday 16:00 and Monday 10:00, a note for a day over 9 hours, reopening on, Done % off. A change applies to weeks starting on or after changesApplyFrom. */
+        readonly TimesheetSettings: {
+            /**
+             * Format: date
+             * @description The Monday from which a change made now applies (weeks already started keep their rules).
+             */
+            readonly changesApplyFrom: string;
+            readonly deadlineTime: components["schemas"]["ClockTime"];
+            readonly deadlineWeekday: components["schemas"]["WeekdayIso"];
+            readonly donePercentEnabled: boolean;
+            readonly dueReminderEnabled: boolean;
+            readonly dueReminderTime: components["schemas"]["ClockTime"];
+            readonly dueReminderWeekday: components["schemas"]["WeekdayIso"];
+            readonly noteAboveHours: number;
+            readonly reopenEnabled: boolean;
+            /** @description The source of the values in force (the latest version's, else the owner's default). */
+            readonly source: string;
+            /** @description The ETag value for If-Match. */
+            readonly version: string;
+            readonly weekReminderEnabled: boolean;
+            readonly weekReminderTime: components["schemas"]["ClockTime"];
+            readonly weekReminderWeekday: components["schemas"]["WeekdayIso"];
+        };
+        readonly TimesheetSettingsPut: {
+            readonly deadlineTime: components["schemas"]["ClockTime"];
+            readonly deadlineWeekday: components["schemas"]["WeekdayIso"];
+            readonly donePercentEnabled: boolean;
+            readonly dueReminderEnabled: boolean;
+            readonly dueReminderTime: components["schemas"]["ClockTime"];
+            readonly dueReminderWeekday: components["schemas"]["WeekdayIso"];
+            readonly noteAboveHours: number;
+            readonly reopenEnabled: boolean;
+            readonly weekReminderEnabled: boolean;
+            readonly weekReminderTime: components["schemas"]["ClockTime"];
+            readonly weekReminderWeekday: components["schemas"]["WeekdayIso"];
+        };
         /**
-         * @description draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks never change (reopening waits for BR-TIM-001).
+         * @description draft and rejected weeks are edited by the employee; submitted weeks wait for the approver; approved weeks change only when the approver reopens them to draft (IMP-160).
          * @enum {string}
          */
         readonly TimesheetStatus: "draft" | "submitted" | "approved" | "rejected";
@@ -11496,6 +11613,8 @@ export type components = {
             readonly approvalRequestId: string | null;
             /** @description Who decides the week, by display name; null when nobody can. */
             readonly approver: string | null;
+            /** @description Whether the caller may reopen the week now (its approver, an approved week, reopening on). */
+            readonly canReopen: boolean;
             /** @description The most actual hours a day (12, provisional; BR-TIM-001). */
             readonly dailyLimitHours: number;
             /** @description The reason, when the approver rejected the week. */
@@ -11507,6 +11626,12 @@ export type components = {
              * @description Null until the first entry is saved.
              */
             readonly id: string | null;
+            /** @description Whether the first submission came after the deadline; null until submitted. */
+            readonly late: boolean | null;
+            /** @description Not submitted (draft or returned) and past its deadline. */
+            readonly overdue: boolean;
+            readonly reopened: components["schemas"]["TimesheetReopened"] | null;
+            readonly rules: components["schemas"]["TimesheetRules"];
             readonly status: components["schemas"]["TimesheetStatus"];
             /** Format: date-time */
             readonly submittedAt: string | null;
@@ -11533,6 +11658,10 @@ export type components = {
             readonly estimatedHours: number;
             /** Format: uuid */
             readonly id: string;
+            /** @description Whether the first submission came after the deadline; null until submitted. */
+            readonly late: boolean | null;
+            /** @description Not submitted and past its deadline. */
+            readonly overdue: boolean;
             readonly status: components["schemas"]["TimesheetStatus"];
             /** Format: date-time */
             readonly submittedAt: string | null;
@@ -11705,6 +11834,8 @@ export type components = {
         readonly WarnAtPercent: number;
         /** @description ISO weekday, 1 is Monday and 7 is Sunday. */
         readonly Weekday: number;
+        /** @description ISO day of the week, 1 Monday to 7 Sunday. */
+        readonly WeekdayIso: number;
         /**
          * Format: date
          * @description The Monday that starts the week.
@@ -25329,7 +25460,9 @@ export interface operations {
                      *       "jiraRef": "KRT-1051",
                      *       "title": "Fix GST rounding on split-tender payments",
                      *       "estimatedHours": 3,
-                     *       "actualHours": 3.5
+                     *       "actualHours": 3.5,
+                     *       "note": null,
+                     *       "donePercent": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetEntry"];
@@ -25398,7 +25531,9 @@ export interface operations {
                      *           "actualHours": 41.5,
                      *           "estimatedHours": 40,
                      *           "entryCount": 9,
-                     *           "submittedAt": "2026-12-05T12:00:00Z"
+                     *           "submittedAt": "2026-12-05T12:00:00Z",
+                     *           "late": false,
+                     *           "overdue": false
                      *         }
                      *       ],
                      *       "page": {
@@ -25469,9 +25604,22 @@ export interface operations {
                      *           "jiraRef": "KRT-1051",
                      *           "title": "Fix GST rounding on split-tender payments",
                      *           "estimatedHours": 3,
-                     *           "actualHours": 3.5
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "donePercent": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "rules": {
+                     *         "version": 1,
+                     *         "deadlineAt": "2026-12-07T06:30:00Z",
+                     *         "noteAboveHours": 9,
+                     *         "donePercentEnabled": false,
+                     *         "reopenEnabled": true
+                     *       },
+                     *       "late": null,
+                     *       "overdue": false,
+                     *       "reopened": null,
+                     *       "canReopen": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -25537,9 +25685,22 @@ export interface operations {
                      *           "jiraRef": "KRT-1051",
                      *           "title": "Fix GST rounding on split-tender payments",
                      *           "estimatedHours": 3,
-                     *           "actualHours": 3.5
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "donePercent": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "rules": {
+                     *         "version": 1,
+                     *         "deadlineAt": "2026-12-07T06:30:00Z",
+                     *         "noteAboveHours": 9,
+                     *         "donePercentEnabled": false,
+                     *         "reopenEnabled": true
+                     *       },
+                     *       "late": null,
+                     *       "overdue": false,
+                     *       "reopened": null,
+                     *       "canReopen": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -25608,7 +25769,9 @@ export interface operations {
                      *       "jiraRef": "KRT-1051",
                      *       "title": "Fix GST rounding on split-tender payments",
                      *       "estimatedHours": 3,
-                     *       "actualHours": 3.5
+                     *       "actualHours": 3.5,
+                     *       "note": null,
+                     *       "donePercent": null
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetEntry"];
@@ -25724,9 +25887,22 @@ export interface operations {
                      *           "jiraRef": "KRT-1051",
                      *           "title": "Fix GST rounding on split-tender payments",
                      *           "estimatedHours": 3,
-                     *           "actualHours": 3.5
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "donePercent": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "rules": {
+                     *         "version": 1,
+                     *         "deadlineAt": "2026-12-07T06:30:00Z",
+                     *         "noteAboveHours": 9,
+                     *         "donePercentEnabled": false,
+                     *         "reopenEnabled": true
+                     *       },
+                     *       "late": null,
+                     *       "overdue": false,
+                     *       "reopened": null,
+                     *       "canReopen": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -35005,6 +35181,120 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly getTimesheetSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deadlineWeekday": 1,
+                     *       "deadlineTime": "12:00",
+                     *       "weekReminderEnabled": true,
+                     *       "weekReminderWeekday": 5,
+                     *       "weekReminderTime": "16:00",
+                     *       "dueReminderEnabled": true,
+                     *       "dueReminderWeekday": 1,
+                     *       "dueReminderTime": "10:00",
+                     *       "noteAboveHours": 9,
+                     *       "reopenEnabled": true,
+                     *       "donePercentEnabled": false,
+                     *       "source": "Owner decision 2026-12-16 (item 15); provisional default (BR-TIM-001)",
+                     *       "version": "\"2026-12-16T05:00:00.000000Z\"",
+                     *       "changesApplyFrom": "2026-12-21"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateTimesheetSettings: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "deadlineWeekday": 1,
+                 *       "deadlineTime": "12:00",
+                 *       "weekReminderEnabled": true,
+                 *       "weekReminderWeekday": 5,
+                 *       "weekReminderTime": "17:00",
+                 *       "dueReminderEnabled": true,
+                 *       "dueReminderWeekday": 1,
+                 *       "dueReminderTime": "10:00",
+                 *       "noteAboveHours": 10,
+                 *       "reopenEnabled": true,
+                 *       "donePercentEnabled": true
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TimesheetSettingsPut"];
+            };
+        };
+        readonly responses: {
+            /** @description The settings. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "deadlineWeekday": 1,
+                     *       "deadlineTime": "12:00",
+                     *       "weekReminderEnabled": true,
+                     *       "weekReminderWeekday": 5,
+                     *       "weekReminderTime": "16:00",
+                     *       "dueReminderEnabled": true,
+                     *       "dueReminderWeekday": 1,
+                     *       "dueReminderTime": "10:00",
+                     *       "noteAboveHours": 9,
+                     *       "reopenEnabled": true,
+                     *       "donePercentEnabled": false,
+                     *       "source": "Owner decision 2026-12-16 (item 15); provisional default (BR-TIM-001)",
+                     *       "version": "\"2026-12-16T05:00:00.000000Z\"",
+                     *       "changesApplyFrom": "2026-12-21"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetSettings"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listTimesheetWeeks: {
         readonly parameters: {
             readonly query?: {
@@ -35043,7 +35333,9 @@ export interface operations {
                      *           "actualHours": 41.5,
                      *           "estimatedHours": 40,
                      *           "entryCount": 9,
-                     *           "submittedAt": "2026-12-05T12:00:00Z"
+                     *           "submittedAt": "2026-12-05T12:00:00Z",
+                     *           "late": false,
+                     *           "overdue": false
                      *         }
                      *       ],
                      *       "page": {
@@ -35113,9 +35405,22 @@ export interface operations {
                      *           "jiraRef": "KRT-1051",
                      *           "title": "Fix GST rounding on split-tender payments",
                      *           "estimatedHours": 3,
-                     *           "actualHours": 3.5
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "donePercent": null
                      *         }
-                     *       ]
+                     *       ],
+                     *       "rules": {
+                     *         "version": 1,
+                     *         "deadlineAt": "2026-12-07T06:30:00Z",
+                     *         "noteAboveHours": 9,
+                     *         "donePercentEnabled": false,
+                     *         "reopenEnabled": true
+                     *       },
+                     *       "late": null,
+                     *       "overdue": false,
+                     *       "reopened": null,
+                     *       "canReopen": false
                      *     }
                      */
                     readonly "application/json": components["schemas"]["TimesheetWeek"];
@@ -35123,6 +35428,100 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly reopenTimesheetWeek: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly weekId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "reason": "Monday belongs to the Claims project"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["TimesheetReopen"];
+            };
+        };
+        readonly responses: {
+            /** @description The week, back in draft. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-0000000000f9",
+                     *       "employee": {
+                     *         "id": "00000000-0000-7000-8000-0000000000a5",
+                     *         "employeeCode": "ATS-000001",
+                     *         "displayName": "Asha A"
+                     *       },
+                     *       "weekStart": "2026-11-30",
+                     *       "status": "draft",
+                     *       "approvalRequestId": null,
+                     *       "decisionComment": null,
+                     *       "submittedAt": null,
+                     *       "updatedAt": "2026-12-01T08:01:00Z",
+                     *       "approver": "Priya Venkatesh",
+                     *       "dailyLimitHours": 12,
+                     *       "entries": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000f8",
+                     *           "workDate": "2026-12-01",
+                     *           "project": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a8",
+                     *             "code": "P1",
+                     *             "name": "POS Modernisation"
+                     *           },
+                     *           "client": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a7",
+                     *             "code": "CL1",
+                     *             "name": "Kaveri Retail"
+                     *           },
+                     *           "jiraRef": "KRT-1051",
+                     *           "title": "Fix GST rounding on split-tender payments",
+                     *           "estimatedHours": 3,
+                     *           "actualHours": 3.5,
+                     *           "note": null,
+                     *           "donePercent": null
+                     *         }
+                     *       ],
+                     *       "rules": {
+                     *         "version": 1,
+                     *         "deadlineAt": "2026-12-07T06:30:00Z",
+                     *         "noteAboveHours": 9,
+                     *         "donePercentEnabled": false,
+                     *         "reopenEnabled": true
+                     *       },
+                     *       "late": null,
+                     *       "overdue": false,
+                     *       "reopened": {
+                     *         "at": "2026-12-08T05:00:00Z",
+                     *         "by": "Priya Venkatesh",
+                     *         "reason": "Monday belongs to the Claims project"
+                     *       },
+                     *       "canReopen": false
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TimesheetWeek"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

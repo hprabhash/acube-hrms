@@ -1424,7 +1424,19 @@ func (Unserved) ResolveTicket(context.Context, ResolveTicketRequestObject) (Reso
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) GetTimesheetSettings(context.Context, GetTimesheetSettingsRequestObject) (GetTimesheetSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateTimesheetSettings(context.Context, UpdateTimesheetSettingsRequestObject) (UpdateTimesheetSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListTimesheetWeeks(context.Context, ListTimesheetWeeksRequestObject) (ListTimesheetWeeksResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ReopenTimesheetWeek(context.Context, ReopenTimesheetWeekRequestObject) (ReopenTimesheetWeekResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

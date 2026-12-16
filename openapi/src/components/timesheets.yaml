@@ -1,7 +1,8 @@
-# Timesheets (TIME; S12, IMP-068). Provisional: weeks run Monday to Sunday; entries are hours
-# against projects the employee is assigned to on the day, at most 12 actual hours a day
-# (BR-TIM-001 open); the Jira reference is plain text (TIME-002, no Jira API). A week is
-# decided through the approvals operations (requestType `timesheet.week`).
+# Timesheets (TIME; S12, IMP-068; IMP-160). Weeks run Monday to Sunday; entries are hours against
+# projects the employee is assigned to on the day, at most 12 actual hours a day; the Jira
+# reference is plain text (TIME-002, no Jira API). A week is decided through the approvals
+# operations (requestType `timesheet.week`). The deadline, reminders, note threshold, reopening and
+# Done % are company settings (owner decision 2026-12-16 item 15, BR-TIM-001; provisional defaults).
 WeekStart:
   type: string
   format: date
@@ -17,7 +18,7 @@ TimesheetStatus:
   enum: [draft, submitted, approved, rejected]
   description: >-
     draft and rejected weeks are edited by the employee; submitted weeks wait for the
-    approver; approved weeks never change (reopening waits for BR-TIM-001).
+    approver; approved weeks change only when the approver reopens them to draft (IMP-160).
 NamedRef:
   type: object
   required: [id, code, name]
@@ -51,6 +52,14 @@ TimesheetEntry:
       $ref: "#/QuarterHours"
     actualHours:
       $ref: "#/QuarterHours"
+    note:
+      type: [string, "null"]
+      description: Why the day ran long, or anything else (IMP-160).
+    donePercent:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 100
+      description: How much of the task is done; null while the week's rules hide Done %.
 TimesheetEntryWrite:
   type: object
   additionalProperties: false
@@ -75,9 +84,50 @@ TimesheetEntryWrite:
       $ref: "#/QuarterHours"
     actualHours:
       $ref: "#/QuarterHours"
+    note:
+      type: [string, "null"]
+      maxLength: 500
+      description: Optional; a blank note is no note. A day over the note threshold needs one on an entry before the week is submitted.
+    donePercent:
+      type: [integer, "null"]
+      minimum: 0
+      maximum: 100
+      description: Only while the week's rules show Done % (otherwise 422 done_percent_off).
+TimesheetRules:
+  type: object
+  description: The rules a week follows (IMP-160), from the timesheets settings version in force when it started, or the one it was submitted under.
+  required: [version, deadlineAt, noteAboveHours, donePercentEnabled, reopenEnabled]
+  properties:
+    version:
+      type: integer
+      minimum: 0
+    deadlineAt:
+      type: string
+      format: date-time
+      description: When the week is due (company time); a later submission is flagged late, never blocked.
+    noteAboveHours:
+      type: number
+      description: A day whose actual hours exceed this needs a note before the week is submitted.
+    donePercentEnabled:
+      type: boolean
+    reopenEnabled:
+      type: boolean
+TimesheetReopened:
+  type: object
+  description: The approver's last reopening of the week.
+  required: [at, by, reason]
+  properties:
+    at:
+      type: string
+      format: date-time
+    by:
+      type: string
+      description: Who reopened it, by display name.
+    reason:
+      type: string
 TimesheetWeek:
   type: object
-  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, entries]
+  required: [id, employee, weekStart, status, approvalRequestId, decisionComment, submittedAt, updatedAt, approver, dailyLimitHours, entries, rules, late, overdue, reopened, canReopen]
   properties:
     id:
       type: [string, "null"]
@@ -112,9 +162,24 @@ TimesheetWeek:
       type: array
       items:
         $ref: "#/TimesheetEntry"
+    rules:
+      $ref: "#/TimesheetRules"
+    late:
+      type: [boolean, "null"]
+      description: Whether the first submission came after the deadline; null until submitted.
+    overdue:
+      type: boolean
+      description: Not submitted (draft or returned) and past its deadline.
+    reopened:
+      oneOf:
+        - $ref: "#/TimesheetReopened"
+        - type: "null"
+    canReopen:
+      type: boolean
+      description: Whether the caller may reopen the week now (its approver, an approved week, reopening on).
 TimesheetWeekSummary:
   type: object
-  required: [id, employee, weekStart, status, actualHours, estimatedHours, entryCount, submittedAt]
+  required: [id, employee, weekStart, status, actualHours, estimatedHours, entryCount, submittedAt, late, overdue]
   properties:
     id:
       type: string
@@ -134,6 +199,12 @@ TimesheetWeekSummary:
     submittedAt:
       type: [string, "null"]
       format: date-time
+    late:
+      type: [boolean, "null"]
+      description: Whether the first submission came after the deadline; null until submitted.
+    overdue:
+      type: boolean
+      description: Not submitted and past its deadline.
 TimesheetWeekPage:
   type: object
   required: [data, page]
@@ -169,3 +240,98 @@ TimesheetProjectList:
       type: array
       items:
         $ref: "#/TimesheetProject"
+TimesheetReopen:
+  type: object
+  additionalProperties: false
+  required: [reason]
+  properties:
+    reason:
+      type: string
+      minLength: 3
+      maxLength: 500
+      description: Why the approved week goes back to the employee; they see it.
+WeekdayIso:
+  type: integer
+  minimum: 1
+  maximum: 7
+  description: ISO day of the week, 1 Monday to 7 Sunday.
+ClockTime:
+  type: string
+  pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+  description: A company time of day, HH:MM.
+TimesheetSettings:
+  type: object
+  description: >-
+    The timesheet deadline and rules (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001):
+    provisional defaults due Monday 12:00 for the past week, reminders Friday 16:00 and Monday 10:00,
+    a note for a day over 9 hours, reopening on, Done % off. A change applies to weeks starting on
+    or after changesApplyFrom.
+  required: [deadlineWeekday, deadlineTime, weekReminderEnabled, weekReminderWeekday, weekReminderTime, dueReminderEnabled, dueReminderWeekday, dueReminderTime,
+             noteAboveHours, reopenEnabled, donePercentEnabled, source, version, changesApplyFrom]
+  properties:
+    deadlineWeekday:
+      $ref: "#/WeekdayIso"
+    deadlineTime:
+      $ref: "#/ClockTime"
+    weekReminderEnabled:
+      type: boolean
+    weekReminderWeekday:
+      $ref: "#/WeekdayIso"
+    weekReminderTime:
+      $ref: "#/ClockTime"
+    dueReminderEnabled:
+      type: boolean
+    dueReminderWeekday:
+      $ref: "#/WeekdayIso"
+    dueReminderTime:
+      $ref: "#/ClockTime"
+    noteAboveHours:
+      type: number
+      minimum: 1
+      maximum: 12
+      multipleOf: 0.25
+    reopenEnabled:
+      type: boolean
+    donePercentEnabled:
+      type: boolean
+    source:
+      type: string
+      description: The source of the values in force (the latest version's, else the owner's default).
+    version:
+      type: string
+      description: The ETag value for If-Match.
+    changesApplyFrom:
+      type: string
+      format: date
+      description: The Monday from which a change made now applies (weeks already started keep their rules).
+TimesheetSettingsPut:
+  type: object
+  additionalProperties: false
+  required: [deadlineWeekday, deadlineTime, weekReminderEnabled, weekReminderWeekday, weekReminderTime, dueReminderEnabled, dueReminderWeekday, dueReminderTime,
+             noteAboveHours, reopenEnabled, donePercentEnabled]
+  properties:
+    deadlineWeekday:
+      $ref: "#/WeekdayIso"
+    deadlineTime:
+      $ref: "#/ClockTime"
+    weekReminderEnabled:
+      type: boolean
+    weekReminderWeekday:
+      $ref: "#/WeekdayIso"
+    weekReminderTime:
+      $ref: "#/ClockTime"
+    dueReminderEnabled:
+      type: boolean
+    dueReminderWeekday:
+      $ref: "#/WeekdayIso"
+    dueReminderTime:
+      $ref: "#/ClockTime"
+    noteAboveHours:
+      type: number
+      minimum: 1
+      maximum: 12
+      multipleOf: 0.25
+    reopenEnabled:
+      type: boolean
+    donePercentEnabled:
+      type: boolean

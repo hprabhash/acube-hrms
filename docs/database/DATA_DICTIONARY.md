@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00074
+- **Schema version:** migration 00075
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 135 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 431 functions of schema `app`.
+- **Contents:** 137 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 438 functions of schema `app`.
 
 ## Conventions
 
@@ -88,6 +88,7 @@ Triggers:
 - `tenants_attendance_defaults`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_attendance_defaults()`
 - `tenants_leave_policy_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_leave_policy_settings()`
 - `tenants_leave_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_leave_settings()`
+- `tenants_timesheet_settings`: `AFTER INSERT ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.add_timesheet_settings()`
 - `tenants_updated_at`: `BEFORE UPDATE ON public.tenants FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
 ### `platform_users`
@@ -2505,29 +2506,38 @@ An employee's week of timesheet entries and its approval (IMP-068).
 - **Data class:** Personal
 - **Grants:** `acube_app` INSERT (employee_id, id, tenant_id, week_start), UPDATE (approval_request_id, decision_comment, status, submitted_at); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column                | Type                       | Null | Default         |
-| --------------------- | -------------------------- | ---- | --------------- |
-| `id`                  | `uuid`                     | no   | `uuidv7()`      |
-| `tenant_id`           | `uuid`                     | no   |                 |
-| `employee_id`         | `uuid`                     | no   |                 |
-| `week_start`          | `date`                     | no   |                 |
-| `status`              | `text`                     | no   | `'draft'::text` |
-| `approval_request_id` | `uuid`                     | yes  |                 |
-| `decision_comment`    | `text`                     | yes  |                 |
-| `submitted_at`        | `timestamp with time zone` | yes  |                 |
-| `created_at`          | `timestamp with time zone` | no   | `now()`         |
-| `updated_at`          | `timestamp with time zone` | no   | `now()`         |
+| Column                | Type                       | Null | Default         | Description                                                                                                                       |
+| --------------------- | -------------------------- | ---- | --------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                  | `uuid`                     | no   | `uuidv7()`      |                                                                                                                                   |
+| `tenant_id`           | `uuid`                     | no   |                 |                                                                                                                                   |
+| `employee_id`         | `uuid`                     | no   |                 |                                                                                                                                   |
+| `week_start`          | `date`                     | no   |                 |                                                                                                                                   |
+| `status`              | `text`                     | no   | `'draft'::text` |                                                                                                                                   |
+| `approval_request_id` | `uuid`                     | yes  |                 |                                                                                                                                   |
+| `decision_comment`    | `text`                     | yes  |                 |                                                                                                                                   |
+| `submitted_at`        | `timestamp with time zone` | yes  |                 |                                                                                                                                   |
+| `created_at`          | `timestamp with time zone` | no   | `now()`         |                                                                                                                                   |
+| `updated_at`          | `timestamp with time zone` | no   | `now()`         |                                                                                                                                   |
+| `late`                | `boolean`                  | yes  |                 | Whether the first submission came after the deadline of the week's rules (IMP-160); null until submitted. Flagged, never blocked. |
+| `rules_version`       | `integer`                  | yes  |                 | The timesheets settings version the week was last submitted under (IMP-160).                                                      |
+| `reopened_at`         | `timestamp with time zone` | yes  |                 |                                                                                                                                   |
+| `reopened_by`         | `uuid`                     | yes  |                 |                                                                                                                                   |
+| `reopen_reason`       | `text`                     | yes  |                 | Why the approver last returned the approved week to draft (IMP-160).                                                              |
 
 Constraints and indexes:
 
 - Primary key `timesheet_weeks_pkey`: `PRIMARY KEY (id)`
 - Unique `timesheet_weeks_tenant_id_employee_id_week_start_key`: `UNIQUE (tenant_id, employee_id, week_start)`
 - Unique `timesheet_weeks_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `timesheet_weeks_reopened_by_fkey`: `FOREIGN KEY (tenant_id, reopened_by) REFERENCES users(tenant_id, id)`
 - Foreign key `timesheet_weeks_tenant_id_approval_request_id_fkey`: `FOREIGN KEY (tenant_id, approval_request_id) REFERENCES approval_requests(tenant_id, id)`
 - Foreign key `timesheet_weeks_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
 - Foreign key `timesheet_weeks_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `timesheet_weeks_check`: `CHECK (((status = 'draft'::text) = (approval_request_id IS NULL)))`
 - Check `timesheet_weeks_decision_comment_check`: `CHECK ((length(decision_comment) <= 2000))`
+- Check `timesheet_weeks_reopen_reason_check`: `CHECK (((length(btrim(reopen_reason)) >= 3) AND (length(btrim(reopen_reason)) <= 500)))`
+- Check `timesheet_weeks_reopen_whole`: `CHECK ((((reopened_at IS NULL) = (reopened_by IS NULL)) AND ((reopened_at IS NULL) = (reopen_reason IS NULL))))`
+- Check `timesheet_weeks_rules_version_check`: `CHECK ((rules_version >= 0))`
 - Check `timesheet_weeks_status_check`: `CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text, 'approved'::text, 'rejected'::text])))`
 - Check `timesheet_weeks_week_start_check`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
 - Index `timesheet_weeks_status_idx`: `btree (tenant_id, status, week_start DESC)`
@@ -2542,6 +2552,7 @@ Row-level security policies:
 Triggers:
 
 - `timesheet_weeks_guard`: `BEFORE UPDATE ON public.timesheet_weeks FOR EACH ROW EXECUTE FUNCTION app.guard_timesheet_week()`
+- `timesheet_weeks_rules`: `BEFORE UPDATE ON public.timesheet_weeks FOR EACH ROW EXECUTE FUNCTION app.timesheet_week_rules_guard()`
 - `timesheet_weeks_updated_at`: `BEFORE UPDATE ON public.timesheet_weeks FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
 ### `timesheet_entries`
@@ -2550,22 +2561,24 @@ Hours against an assigned project on a day of a timesheet week (IMP-068).
 
 - **Row-level security:** yes
 - **Data class:** Personal
-- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (actual_hours, employee_id, estimated_hours, id, jira_ref, project_id, tenant_id, title, week_id, work_date), UPDATE (actual_hours, estimated_hours, jira_ref, project_id, title, work_date); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+- **Grants:** `acube_app` DELETE, SELECT; `acube_app` INSERT (actual_hours, done_percent, employee_id, estimated_hours, id, jira_ref, note, project_id, tenant_id, title, week_id, work_date), UPDATE (actual_hours, done_percent, estimated_hours, jira_ref, note, project_id, title, work_date); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column            | Type                       | Null | Default    |
-| ----------------- | -------------------------- | ---- | ---------- |
-| `id`              | `uuid`                     | no   | `uuidv7()` |
-| `tenant_id`       | `uuid`                     | no   |            |
-| `week_id`         | `uuid`                     | no   |            |
-| `employee_id`     | `uuid`                     | no   |            |
-| `work_date`       | `date`                     | no   |            |
-| `project_id`      | `uuid`                     | no   |            |
-| `jira_ref`        | `text`                     | yes  |            |
-| `title`           | `text`                     | no   |            |
-| `estimated_hours` | `numeric(4,2)`             | no   |            |
-| `actual_hours`    | `numeric(4,2)`             | no   |            |
-| `created_at`      | `timestamp with time zone` | no   | `now()`    |
-| `updated_at`      | `timestamp with time zone` | no   | `now()`    |
+| Column            | Type                       | Null | Default    | Description                                                                                                             |
+| ----------------- | -------------------------- | ---- | ---------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `id`              | `uuid`                     | no   | `uuidv7()` |                                                                                                                         |
+| `tenant_id`       | `uuid`                     | no   |            |                                                                                                                         |
+| `week_id`         | `uuid`                     | no   |            |                                                                                                                         |
+| `employee_id`     | `uuid`                     | no   |            |                                                                                                                         |
+| `work_date`       | `date`                     | no   |            |                                                                                                                         |
+| `project_id`      | `uuid`                     | no   |            |                                                                                                                         |
+| `jira_ref`        | `text`                     | yes  |            |                                                                                                                         |
+| `title`           | `text`                     | no   |            |                                                                                                                         |
+| `estimated_hours` | `numeric(4,2)`             | no   |            |                                                                                                                         |
+| `actual_hours`    | `numeric(4,2)`             | no   |            |                                                                                                                         |
+| `created_at`      | `timestamp with time zone` | no   | `now()`    |                                                                                                                         |
+| `updated_at`      | `timestamp with time zone` | no   | `now()`    |                                                                                                                         |
+| `note`            | `text`                     | yes  |            | Why the day ran long, or anything else; a day over the note threshold needs one before the week is submitted (IMP-160). |
+| `done_percent`    | `smallint`                 | yes  |            | How much of the task is done (0-100), when the company shows Done % (IMP-160).                                          |
 
 Constraints and indexes:
 
@@ -2576,8 +2589,10 @@ Constraints and indexes:
 - Foreign key `timesheet_entries_tenant_id_project_id_fkey`: `FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id)`
 - Foreign key `timesheet_entries_tenant_id_week_id_fkey`: `FOREIGN KEY (tenant_id, week_id) REFERENCES timesheet_weeks(tenant_id, id)`
 - Check `timesheet_entries_actual_hours_check`: `CHECK (((actual_hours >= (0)::numeric) AND (actual_hours <= (24)::numeric) AND ((actual_hours * (4)::numeric) = trunc((actual_hours * (4)::numeric)))))`
+- Check `timesheet_entries_done_percent_check`: `CHECK (((done_percent >= 0) AND (done_percent <= 100)))`
 - Check `timesheet_entries_estimated_hours_check`: `CHECK (((estimated_hours >= (0)::numeric) AND (estimated_hours <= (24)::numeric) AND ((estimated_hours * (4)::numeric) = trunc((estimated_hours * (4)::numeric)))))`
 - Check `timesheet_entries_jira_ref_check`: `CHECK ((jira_ref ~ '^[A-Z][A-Z0-9_]{0,19}-[0-9]{1,9}$'::text))`
+- Check `timesheet_entries_note_check`: `CHECK (((length(btrim(note)) >= 1) AND (length(btrim(note)) <= 500)))`
 - Check `timesheet_entries_title_check`: `CHECK (((length(btrim(title)) >= 1) AND (length(btrim(title)) <= 120)))`
 - Index `timesheet_entries_project_idx`: `btree (tenant_id, project_id, work_date)`
 - Index `timesheet_entries_week_idx`: `btree (tenant_id, week_id, work_date)`
@@ -2594,6 +2609,92 @@ Triggers:
 
 - `timesheet_entries_guard`: `BEFORE INSERT OR DELETE OR UPDATE ON public.timesheet_entries FOR EACH ROW EXECUTE FUNCTION app.guard_timesheet_entry()`
 - `timesheet_entries_updated_at`: `BEFORE UPDATE ON public.timesheet_entries FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+
+### `timesheet_settings`
+
+Per company: the timesheet deadline and rules (IMP-160; owner decision 2026-12-16 item 15, BR-TIM-001). Provisional defaults: due Monday 12:00 for the past week; reminders Friday 16:00 and Monday 10:00; a note for a day over 9 hours; the approver may reopen an approved week with a reason; Done % off.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` SELECT; `acube_app` UPDATE (deadline_time, deadline_weekday, done_percent_enabled, due_reminder_enabled, due_reminder_time, due_reminder_weekday, note_above_hours, reopen_enabled, week_reminder_enabled, week_reminder_time, week_reminder_weekday); `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column                  | Type                        | Null | Default                              | Description                                                                                                                        |
+| ----------------------- | --------------------------- | ---- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `tenant_id`             | `uuid`                      | no   |                                      |                                                                                                                                    |
+| `deadline_weekday`      | `smallint`                  | no   | `1`                                  | The ISO day of the week after a timesheet week by which it is due (1 Monday to 7 Sunday).                                          |
+| `deadline_time`         | `time(0) without time zone` | no   | `'12:00:00'::time without time zone` | The company time on that day by which the week is due; later submissions are flagged late, never blocked.                          |
+| `week_reminder_enabled` | `boolean`                   | no   | `true`                               |                                                                                                                                    |
+| `week_reminder_weekday` | `smallint`                  | no   | `5`                                  | The ISO day of the timesheet week itself on which an unsubmitted week is reminded once.                                            |
+| `week_reminder_time`    | `time(0) without time zone` | no   | `'16:00:00'::time without time zone` |                                                                                                                                    |
+| `due_reminder_enabled`  | `boolean`                   | no   | `true`                               |                                                                                                                                    |
+| `due_reminder_weekday`  | `smallint`                  | no   | `1`                                  | The ISO day of the following week, before the deadline, on which an unsubmitted week is reminded once more.                        |
+| `due_reminder_time`     | `time(0) without time zone` | no   | `'10:00:00'::time without time zone` |                                                                                                                                    |
+| `note_above_hours`      | `numeric(4,2)`              | no   | `9`                                  | A day whose actual hours exceed this needs a note on one of its entries before the week is submitted (12: never, the daily limit). |
+| `reopen_enabled`        | `boolean`                   | no   | `true`                               | Whether the approver may return an approved week to draft, with a reason.                                                          |
+| `done_percent_enabled`  | `boolean`                   | no   | `false`                              | Whether entries show and take a Done % (hidden by default).                                                                        |
+| `updated_at`            | `timestamp with time zone`  | no   | `now()`                              |                                                                                                                                    |
+
+Constraints and indexes:
+
+- Primary key `timesheet_settings_pkey`: `PRIMARY KEY (tenant_id)`
+- Foreign key `timesheet_settings_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `timesheet_settings_deadline_weekday_check`: `CHECK (((deadline_weekday >= 1) AND (deadline_weekday <= 7)))`
+- Check `timesheet_settings_due_reminder_before_deadline`: `CHECK (((NOT due_reminder_enabled) OR (ROW(due_reminder_weekday, due_reminder_time) < ROW(deadline_weekday, deadline_time))))`
+- Check `timesheet_settings_due_reminder_weekday_check`: `CHECK (((due_reminder_weekday >= 1) AND (due_reminder_weekday <= 7)))`
+- Check `timesheet_settings_note_above_hours_check`: `CHECK (((note_above_hours >= (1)::numeric) AND (note_above_hours <= (12)::numeric) AND ((note_above_hours * (4)::numeric) = trunc((note_above_hours * (4)::numeric)))))`
+- Check `timesheet_settings_week_reminder_weekday_check`: `CHECK (((week_reminder_weekday >= 1) AND (week_reminder_weekday <= 7)))`
+- Check `timesheet_settings_whole_minutes`: `CHECK (((EXTRACT(second FROM deadline_time) = (0)::numeric) AND (EXTRACT(second FROM week_reminder_time) = (0)::numeric) AND (EXTRACT(second FROM due_reminder_time) = (0)::numeric)))`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+- `timesheet_settings_update` (restrictive, UPDATE, to acube_app); using `(app.bound_user_all_scope('organization.settings.manage'::text) OR app.bound_user_all_scope('leave.manage'::text))`; with check `(app.bound_user_all_scope('organization.settings.manage'::text) OR app.bound_user_all_scope('leave.manage'::text))`
+
+Triggers:
+
+- `a_policy_setting_lock`: `BEFORE INSERT OR DELETE OR UPDATE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.policy_setting_lock_guard('timesheets')`
+- `timesheet_settings_no_delete`: `BEFORE DELETE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `timesheet_settings_updated_at`: `BEFORE UPDATE ON public.timesheet_settings FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
+- `zz_policy_setting_version`: `AFTER INSERT OR DELETE OR UPDATE ON public.timesheet_settings DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION app.record_policy_setting_version('timesheets')`
+
+### `timesheet_reminders`
+
+A timesheet week's reminder to an employee (IMP-160): week (during the week) or due (before the deadline), each at most once per person and week. Written by the worker's job only; append-only.
+
+- **Row-level security:** yes
+- **Data class:** Personal
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column        | Type                       | Null | Default    |
+| ------------- | -------------------------- | ---- | ---------- |
+| `id`          | `uuid`                     | no   | `uuidv7()` |
+| `tenant_id`   | `uuid`                     | no   |            |
+| `employee_id` | `uuid`                     | no   |            |
+| `week_start`  | `date`                     | no   |            |
+| `kind`        | `text`                     | no   |            |
+| `user_id`     | `uuid`                     | no   |            |
+| `created_at`  | `timestamp with time zone` | no   | `now()`    |
+
+Constraints and indexes:
+
+- Primary key `timesheet_reminders_pkey`: `PRIMARY KEY (id)`
+- Unique `timesheet_reminders_tenant_id_employee_id_week_start_kind_key`: `UNIQUE (tenant_id, employee_id, week_start, kind)`
+- Unique `timesheet_reminders_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `timesheet_reminders_tenant_id_employee_id_fkey`: `FOREIGN KEY (tenant_id, employee_id) REFERENCES employees(tenant_id, id)`
+- Foreign key `timesheet_reminders_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `timesheet_reminders_tenant_id_user_id_fkey`: `FOREIGN KEY (tenant_id, user_id) REFERENCES users(tenant_id, id)`
+- Check `timesheet_reminders_kind_check`: `CHECK ((kind = ANY (ARRAY['week'::text, 'due'::text])))`
+- Check `timesheet_reminders_week_start_check`: `CHECK ((EXTRACT(isodow FROM week_start) = (1)::numeric))`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+- `timesheet_reminders_select` (restrictive, SELECT, to acube_app); using `app.bound_user_is_employee(employee_id)`
+
+Triggers:
+
+- `timesheet_reminders_append_only`: `BEFORE DELETE OR UPDATE ON public.timesheet_reminders FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `timesheet_reminders_no_truncate`: `BEFORE TRUNCATE ON public.timesheet_reminders FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
 
 ## Leave
 
@@ -6391,6 +6492,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `add_leave_policy_settings()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `add_leave_settings()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `add_recovery_restriction(p_tenant uuid, p_actor uuid, p_target uuid, p_request uuid, p_action text)`                                                                                                                                                                                            | `void`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
+| `add_timesheet_settings()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `admin_approve_account_action(p_request_id uuid, p_target_rights_digest bytea)`                                                                                                                                                                                                                  | `app.action_outcome`                                                                                                                                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                       |
 | `admin_approve_role_change(p_request_id uuid, p_base_permission_version bigint)`                                                                                                                                                                                                                 | `app.action_outcome`                                                                                                                                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                       |
 | `admin_approve_role_grant(p_request_id uuid, p_role_version bigint)`                                                                                                                                                                                                                             | `app.action_outcome`                                                                                                                                                                                                                                                                                                                                        | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                       |
@@ -6758,6 +6860,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `reimbursement_claim_write()`                                                                                                                                                                                                                                                                    | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `reimbursement_paid_period(p_claim uuid)`                                                                                                                                                                                                                                                        | `date`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_app, acube_owner      |                                                                                                                                                                                                                                                                                                                       |
 | `reject_change()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                                                                                                                                                   | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
+| `reopen_timesheet_week(p_week uuid, p_reason text)`                                                                                                                                                                                                                                              | `text`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_app, acube_owner      | Returns an approved timesheet week of the bound company to draft with a reason (IMP-160): its approver or whoever decided it, never the employee, while the week's rules allow reopening. not_found, not_approved, not_approver, reopen_off, reason or reopened.                                                      |
 | `require_active_branch(p_tenant uuid, p_branch_id uuid)`                                                                                                                                                                                                                                         | `void`                                                                                                                                                                                                                                                                                                                                                      | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `require_parameter(p_key text)`                                                                                                                                                                                                                                                                  | `integer`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `reset_platform_admin_password(p_admin_id uuid, p_password_hash text)`                                                                                                                                                                                                                           | `text`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
@@ -6793,6 +6896,11 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `tax_proof_guard()`                                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                                                                                                                                                   | invoker  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `tax_proof_log()`                                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `tax_year_payroll_closed(p_year integer)`                                                                                                                                                                                                                                                        | `boolean`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_app, acube_owner      | Whether the tax year's March regular run is approved or paid, after which its tax proofs no longer change (IMP-137).                                                                                                                                                                                                  |
+| `timesheet_remind(p_tenant uuid, p_week date, p_kind text, p_now timestamp with time zone)`                                                                                                                                                                                                      | `integer`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
+| `timesheet_reminders_run(p_now timestamp with time zone)`                                                                                                                                                                                                                                        | `TABLE(week_reminders integer, due_reminders integer)`                                                                                                                                                                                                                                                                                                      | definer  | acube_owner, acube_worker   | The worker's timesheet reminder job (IMP-160): for each active company, this week's reminder and last week's reminder before the deadline, each once per person and week, by the week's rules in the company's time zone; in-app notifications only. Returns how many of each. acube_worker only.                     |
+| `timesheet_rules(p_week date, p_version integer)`                                                                                                                                                                                                                                                | `jsonb`                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_app, acube_owner      | The timesheet rules a week of the bound company follows (IMP-160), as app.timesheet_rules_of.                                                                                                                                                                                                                         |
+| `timesheet_rules_of(p_tenant uuid, p_week date, p_version integer)`                                                                                                                                                                                                                              | `jsonb`                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_owner                 | The timesheet rules a company's week follows (IMP-160): the given version, else the version in force on its Monday, else the first; with version and deadline_at. Owner only.                                                                                                                                         |
+| `timesheet_week_rules_guard()`                                                                                                                                                                                                                                                                   | `trigger`                                                                                                                                                                                                                                                                                                                                                   | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `token_hash(p_token text)`                                                                                                                                                                                                                                                                       | `bytea`                                                                                                                                                                                                                                                                                                                                                     | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |
 | `unlock_policy_setting(p_area text, p_reason text)`                                                                                                                                                                                                                                              | `text`                                                                                                                                                                                                                                                                                                                                                      | definer  | acube_app, acube_owner      | Unlocks a policy settings area of the bound company with a reason (IMP-152): unlocked or not_locked; audited policy_setting.unlocked. All-branch organization.settings.manage.                                                                                                                                        |
 | `use_clearance_token(a clearance_attempts, p_kind text, p_token text)`                                                                                                                                                                                                                           | `email_verification_tokens`                                                                                                                                                                                                                                                                                                                                 | definer  | acube_owner                 |                                                                                                                                                                                                                                                                                                                       |

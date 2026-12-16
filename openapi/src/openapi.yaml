@@ -39,7 +39,7 @@ tags:
   - name: Attendance
     description: Own web check-in and check-out, a month of days, and corrections (ATT; provisional rules, IMP-067).
   - name: Timesheets
-    description: Own weekly timesheets on assigned projects, copy last week and submit, and the views of managers and HR (TIME; provisional rules, IMP-068).
+    description: Own weekly timesheets on assigned projects, copy last week and submit, the views of managers and HR, reopening, and the deadline and rules (TIME; IMP-068; IMP-160, owner decision 2026-12-16 item 15).
   - name: Reports
     description: Headcount, joiners and leavers, leave, attendance and timesheet hours, computed on request (RPT-001; provisional rules, IMP-070).
   - name: Assets
@@ -287,6 +287,10 @@ paths:
     $ref: paths/timesheets.yaml#/timesheets
   /timesheets/{weekId}:
     $ref: paths/timesheets.yaml#/timesheet-week
+  /timesheets/weeks/{weekId}/reopen:
+    $ref: paths/timesheets.yaml#/timesheet-week-reopen
+  /timesheet-settings:
+    $ref: paths/timesheets.yaml#/timesheet-settings
   /reports/headcount:
     $ref: paths/reports.yaml#/headcount
   /reports/movement:
@@ -957,8 +961,8 @@ x-acube-reserved-modules:
       decision: BR-LVE-001; BR-APR-001,
     }
   - {
-      module: "Timesheet policy: the 8-hour rule and extra-hours approval, submission deadlines, reopening approved weeks, Done % (weekly entry, submit and one-step approval are built on provisional rules, IMP-068)",
-      requirements: TIME-006; TIME-007,
+      module: "Timesheet policy: the handbook's 8-hour rule with extra-hours approval (the owner's item 15 keeps the 12-hour daily limit; the deadline, reminders, daily note, reopening and Done % are built as company settings, IMP-160)",
+      requirements: TIME-006 (part),
       decision: BR-TIM-001; BR-APR-001,
     }
   - {
