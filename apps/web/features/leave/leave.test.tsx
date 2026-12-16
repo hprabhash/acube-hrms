@@ -177,6 +177,30 @@ describe("ApprovalsInbox", () => {
     steps: [{ id: `s-${id}`, stepNumber: 1, approver: { id: "u2", displayName: "Priya" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
   });
 
+  it("marks overdue, escalated and delegated items (IMP-159)", async () => {
+    const { api } = routedApi((c) => {
+      if (c.url === "/approvals/inbox")
+        return [
+          200,
+          page([
+            { ...approval("a1", "r1"), actingAs: "approver", overdue: true },
+            { ...approval("a2", "r2"), actingAs: "escalated", overdue: true },
+            { ...approval("a3", "r3"), actingAs: "delegate", overdue: false, delegatedBy: { id: "u2", displayName: "Priya" } },
+          ]),
+        ];
+      if (c.url.startsWith("/leave/requests/")) return [200, req(c.url.split("/").pop()!, { reason: "Trip" })];
+      return [500];
+    });
+    const { container } = render(<ApprovalsInbox api={api} timeZone="Asia/Kolkata" />);
+    const list = await screen.findByRole("list", { name: "Waiting for your decision" });
+    const items = within(list).getAllByRole("listitem");
+    expect(within(items[0]!).getByText("Overdue")).toBeTruthy();
+    expect(within(items[1]!).getByText("Escalated to you")).toBeTruthy();
+    expect(within(items[2]!).getByText("For Priya")).toBeTruthy();
+    expect(within(items[2]!).queryByText("Overdue")).toBeNull();
+    expect(await axeViolations(container)).toEqual([]);
+  });
+
   it("approves inline and rejects only with a reason", async () => {
     let decided: string[] = [];
     const { api, calls } = routedApi((c) => {

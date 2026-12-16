@@ -6,7 +6,8 @@
 // IMP-124, IMP-126) are accepted, never rejected, optionally with another last working day; the
 // employee withdraws instead. The design has no acceptance step anywhere (recorded). Bank account
 // and PAN change requests (employee.bank_change, employee.pan_change; IMP-143) are reviewed in a
-// sheet first, masked, and never approved unseen.
+// sheet first, masked, and never approved unseen. IMP-159: an item is marked Overdue past the
+// company's reminder days, "Escalated to you" for HR, and "For <approver>" for a delegate.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, CircleAlert, X } from "lucide-react";
@@ -56,6 +57,7 @@ import {
   type WorkFromHome,
 } from "./leave-client";
 import { wfhRange } from "./my-leave";
+import { inboxBadges } from "@/features/approvals/approvals-logic";
 
 type Item = {
   approval: ApprovalRequest;
@@ -287,6 +289,21 @@ export function ApprovalsInbox({
                   <p className="font-semibold break-words text-ac-fg">
                     {who(item)}
                   </p>
+                  {inboxBadges(item.approval).length > 0 && (
+                    <p className="flex flex-wrap gap-1.5">
+                      {inboxBadges(item.approval).map((b) => (
+                        <span
+                          key={b}
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[11px] font-medium text-ac-fg",
+                            b === "Overdue" ? "bg-ac-warning-soft" : "bg-ac-surface-2",
+                          )}
+                        >
+                          {b}
+                        </span>
+                      ))}
+                    </p>
+                  )}
                   {item.change ? (
                     <>
                       <p className="text-[13px] break-words text-ac-fg">

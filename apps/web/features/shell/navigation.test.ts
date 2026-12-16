@@ -60,7 +60,8 @@ describe("buildMenu", () => {
     expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("integrations");
   });
   it("shows Policy settings to all-branch holders of a settings permission (IMP-152)", () => {
-    expect(shape(["organization.settings.manage"])).toContainEqual(["administration", ["integrations", "policy-settings"]]);
+    // IMP-159: Admin › Approvals follows Policy settings for an org admin.
+    expect(shape(["organization.settings.manage"])).toContainEqual(["administration", ["integrations", "policy-settings", "approval-settings"]]);
     expect(shape(["attendance.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
     expect(shape(["payroll.settings.manage"]).find(([s]) => s === "administration")?.[1]).toEqual(["policy-settings"]);
     const items = MENU.flatMap((s) => s.items);
@@ -68,6 +69,12 @@ describe("buildMenu", () => {
     expect(ALL_ROUTES.has("/admin/policy-settings")).toBe(true);
     const branch = { code: "attendance.manage", scope: "branch", branchIds: ["b1"] } as Grant;
     expect(buildMenu([branch], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("policy-settings");
+    // IMP-159: Admin › Approvals for an org admin or all-branch HR, never branch HR.
+    expect(shape(["leave.manage"]).find(([s]) => s === "administration")?.[1]).toContain("approval-settings");
+    expect(items.find((i) => i.id === "approval-settings")).toMatchObject({ label: "Approval settings", href: "/admin/approvals" });
+    expect(ALL_ROUTES.has("/admin/approvals")).toBe(true);
+    const branchHr = { code: "leave.manage", scope: "branch", branchIds: ["b1"] } as Grant;
+    expect(buildMenu([branchHr], ALL_ROUTES).flatMap((s) => s.items.map((i) => i.id))).not.toContain("approval-settings");
   });
   it("adds a section only when the user may use one of its items", () => {
     expect(shape(["approvals.decide"]).map(([id]) => id)).toEqual([

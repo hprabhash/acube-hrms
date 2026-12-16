@@ -2194,3 +2194,27 @@ Evidence: `.project/implementation/evidence/imp-155/` (screenshots, not committe
 | Codex | `codex exec -s read-only` | 1 Medium, no High or Low: a confirmed flag overlapping approved leave listed twice in the run's inputs. Fixed (see IMP-156/157 as built). |
 
 Evidence: `.project/implementation/evidence/s9/` (flags screenshots from the mock e2e, not committed by this unit).
+
+## IMP-158 and IMP-159: Approval reminders, escalation and delegation (2026-12-16)
+
+**Test-first:**
+- **Database:** `98_approval_reminders.sql` was written before 00074. With `ACUBE_MIGRATE_TO=73` it failed (relation `approval_settings` does not exist); every other file passed. The first green run found four catalogue files to extend (`10_platform_catalog.sql`: three new acube_app functions; `16_audit_events.sql`: three names; `39_background_jobs.sql`: the worker's new function; `95_policy_settings.sql`: the new area) and one fault in the test: it called `app.company_today` as acube_app, which acube_app may not execute (the Go handlers made the same mistake and were fixed to read the company's date as other modules do).
+- **Go:** `reminders_integration_test.go` (TestApprovalSettings, TestRemindersAndEscalation, TestDelegation) was written before the handlers, but it was **not run red**: the handlers were in place before its first run. That first run failed twice: the saved settings still showed the previous source (the version is recorded at commit, so the handler now says "Company setting", as other settings handlers do), and a test-side Idempotency-Key with spaces. Both were fixed, and the third run passed.
+- **Web:** `approvals-logic.test.ts` and `approvals.test.tsx` ran red first (missing modules `approvals-logic` and `approvals`). The inbox marks test in `leave.test.tsx` was **not red**: the inbox badge was written before it.
+- **After Codex:** the requester regression in `98_approval_reminders.sql` (section 8) was **not run red**. The fix and the test went into the same full run, which passed.
+- **Mock e2e:** the first run failed on all six projects for the inbox test. The delegated item is a timesheet week, on another tab; the spec now opens that tab. The shell spec then failed on all six projects: two menu links were named "Approvals" (strict mode). This was a real ambiguity for users, so the admin item and page are now "Approval settings".
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | All database tests passed, including the two-connection and concurrency checks (after the Codex fix). The fingerprint went from 423 to 431, `c408454017fc605ab8b82b3b371e980e`. |
+| Data dictionary | generate, `--check`; `test_data_dictionary.py` | current (135 tables); 10 tests OK |
+| Go template | `go-test-template.sh` | ready, version 74 |
+| Contract | `bash openapi/scripts/check.sh` | The first run had 2 breaches: the list and cancel operations did not declare 403. After the fix, all checks passed with no breaking change. |
+| Go | `gofmt`, `go vet`, `go test -tags integration -p 1 -count=1 ./...` | gofmt and vet are clean. In the full run, 55 packages passed and two failed: the contract test's count of Idempotency-Key operations (now 48) and the policy settings list (now 11 areas). Both tests were updated for the new operation and area, then both packages passed. |
+| Web | vitest, tsc, lint, build | The first `npx vitest run` had 132 files pass and 1 fail (`navigation.test.ts`; 1318 tests passed, 2 failed): a shared menu icon and the new administration item. After the fix, the full suite was run again: 133 files and 1320 tests passed. tsc, `pnpm lint` and `pnpm build` are clean (`/admin/approvals` built). |
+| Mock e2e + axe | `approval-delegation.spec.ts` (6 projects, `--workers=2`) | first run 12 passed, 6 failed (tab, above); second run 18 passed |
+| Mock e2e + axe | `leave-pages`, `policy-settings-page`, `profile-changes-pages`, `shell`, `timesheets-pages` | 132 passed, 6 failed (shell, two "Approvals" links); after the rename, `shell` and `approval-delegation`: 54 passed |
+| Real API | `real-api/approval-delegation.spec.ts`, `leave.spec.ts`, `policy-settings.spec.ts` (desktop-light, mobile-dark) | 8 passed at the first run |
+| Codex | `codex exec -s read-only` | 1 High, no Medium or Low: the requester named as a step's approver had the approver role. Fixed (see IMP-158/159 as built). |
+
+Evidence: `.project/implementation/evidence/approvals/` (screenshots from the mock e2e, not committed by this unit).

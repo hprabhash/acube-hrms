@@ -3174,6 +3174,31 @@ LISTS["/api/v1/approvals/inbox"].data.push(
     steps: [{ id: id(1841 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
   })),
 );
+// IMP-159: the inbox's marks (overdue, escalated to the caller, held by delegation), the
+// approver's delegations and Admin › Approvals (e2e/approval-delegation.spec.ts).
+{
+  const inboxItems = LISTS["/api/v1/approvals/inbox"].data;
+  if (inboxItems[0]) Object.assign(inboxItems[0], { actingAs: "approver", overdue: true });
+  if (inboxItems[1]) Object.assign(inboxItems[1], { actingAs: "escalated", overdue: true });
+  if (inboxItems[2]) Object.assign(inboxItems[2], { actingAs: "delegate", overdue: false, delegatedBy: { id: id(950), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" } });
+}
+LISTS["/api/v1/approval-settings"] = {
+  reminderWorkingDays: 2,
+  escalationWorkingDays: 5,
+  delegationEnabled: true,
+  source: "Owner decision 2026-12-16 (item 14); provisional default (BR-APR-001)",
+  version: '"1"',
+};
+LISTS["/api/v1/me/approval-delegates"] = { data: [{ id: id(951), displayName: "Divya Raghunathan" }, { id: id(950), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" }] };
+LISTS["/api/v1/me/approval-delegations"] = {
+  delegationEnabled: true,
+  data: [
+    { id: id(1961), from: { id: "0190a0a0-0000-7000-8000-0000000000a1", displayName: "Karthik Raman" }, to: { id: id(951), displayName: "Divya Raghunathan" }, startDate: "2026-12-28", endDate: "2027-01-02",
+      reason: "Year-end family trip to Madurai and Rameswaram; back on the 4th", status: "scheduled", createdAt: "2026-12-15T05:00:00Z", cancelledAt: null },
+    { id: id(1962), from: { id: id(950), displayName: "Meenakshi Sundaram Ramachandran Venkataraghavan" }, to: { id: "0190a0a0-0000-7000-8000-0000000000a1", displayName: "Karthik Raman" }, startDate: "2026-12-14",
+      endDate: "2026-12-18", reason: "Client visit", status: "active", createdAt: "2026-12-12T05:00:00Z", cancelledAt: null },
+  ],
+};
 
 function lastPage(url, body) {
   if (!body?.page?.nextCursor || !new URL(url, "http://mock").searchParams.has("cursor")) return body;

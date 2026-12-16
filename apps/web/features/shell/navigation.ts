@@ -53,6 +53,7 @@ export type IconName =
   | "Inbox"
   | "SlidersHorizontal"
   | "SlidersVertical"
+  | "Timer"
   | "LogOut"
   | "SquareCheck"
   | "ChartNoAxesCombined"
@@ -501,6 +502,17 @@ export const MENU: MenuSection[] = [
         ],
         allBranches: true,
       },
+      {
+        // IMP-159: the working days before an approval reminder and before escalation to HR, and
+        // whether approvers may delegate (owner decision 2026-12-16 item 14). An org admin or HR,
+        // all branches; the API checks again.
+        id: "approval-settings",
+        label: "Approval settings",
+        href: "/admin/approvals",
+        icon: "Timer",
+        anyOf: ["organization.settings.manage", "leave.manage"],
+        allBranches: true,
+      },
     ],
   },
 ];
@@ -520,6 +532,7 @@ export const BUILT_ROUTES: ReadonlySet<string> = new Set([
   "/admin/settings",
   "/admin/integrations",
   "/admin/policy-settings",
+  "/admin/approvals",
   "/admin/users",
   "/hr/employees",
   "/projects",
