@@ -34,6 +34,8 @@ function api(o: Opts = {}) {
     if (o.hold && only === "b2") await o.hold;
     if (o.attendanceFails && c.url === "/reports/attendance")
       return [500, { status: 500, title: "Server error" }];
+    if (c.url === "/change-requests")
+      return [200, { data: [{ id: "c1", status: "pending" }, { id: "c2", status: "pending" }, { id: "c3", status: "pending" }] }];
     if (o.branchesFail && c.url === "/branches")
       return [500, { status: 500, title: "Server error" }];
     if (c.url === "/branches")
@@ -355,8 +357,24 @@ describe("PeopleOverview", () => {
     expect(calls.some((c) => c.url === "/leave/requests")).toBe(false);
   });
 
-  it("says so when the branch list cannot be loaded (CL-OV-1 #6)", async () => {
-    render(
+  it("counts the bank detail changes waiting in the viewer's branches (IMP-143)", async () => {
+    const { api: client, calls } = api();
+    render(<PeopleOverview api={client} today="2026-12-12" can={{ ...all, bankChanges: true }} />);
+    const card = await screen.findByRole("region", { name: "Bank detail changes" });
+    expect(await within(card).findByText("3")).toBeTruthy();
+    expect(within(card).getByRole("link", { name: /Open approvals/ }).getAttribute("href")).toBe("/approvals");
+    expect(calls.find((c) => c.url === "/change-requests")!.search).toBe("?status=pending");
+  });
+
+  it("does not ask for bank changes without bank access", async () => {
+    const { api: client, calls } = api();
+    render(<PeopleOverview api={client} today="2026-12-12" can={all} />);
+    await screen.findByRole("region", { name: "Attendance today" });
+    expect(screen.queryByRole("region", { name: "Bank detail changes" })).toBeNull();
+    expect(calls.some((c) => c.url === "/change-requests")).toBe(false);
+  });
+
+  it("says so when the branch list cannot be loaded (CL-OV-1 #6)", async () => {    render(
       <PeopleOverview
         api={api({ branchesFail: true }).api}
         today="2026-12-12"

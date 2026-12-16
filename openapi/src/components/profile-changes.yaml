@@ -134,6 +134,9 @@ ChangeRequestCreate:
     note:
       type: string
       maxLength: 500
+      description: >-
+        Shown to the approver as it is, so it may not carry an ID number: a PAN-shaped value, or
+        nine or more digits however spaced, is refused (422 /note, not_allowed; IMP-143).
 BankChange:
   type: object
   description: The proposed account, masked.

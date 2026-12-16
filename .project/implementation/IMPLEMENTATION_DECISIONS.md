@@ -4384,6 +4384,39 @@ Built to the IMP-142 and IMP-143 spec, test-first. `ACUBE_MIGRATE_TO=65 bash db/
 - **Deviations and defaults (IMP-074):** the approver also needs `approvals.decide`, because the inbox decision requires it. The approver is fixed when the request is filed. Proof is optional. Passport, visas, family, nominees and skills are not built (KL-117).
 - **Codex review (read-only):** one Medium: `hrOwned` (and the `ProfileField` enum) left out permanent city and PIN, department, designation, branch, reporting manager and status, so a screen could not lock them from the server's list. Fixed RED first (`TestMyContact` failed: `hrOwned lacks permanentCity`). No Critical, High or Low.
 - **Not built:** KL-117 (new).
+
+## IMP-143 as built: profile change screens (2026-12-16)
+
+Built to the IMP-142 and IMP-143 spec on the IMP-142 API, test-first. Vitest RED first: `profile-changes-logic.test.ts` failed to import, and 12 tests failed in `profile-changes.test.tsx`, `employees.test.tsx` and `overview.test.tsx` (no contact card, no "Held by HR", no change requests, no inbox tabs, no review sheet, no card).
+
+- **`/me/profile` (Overview).** A "Contact details" card shows the preferred name, mobile, personal email, current address and emergency contact. "Edit" (named "Edit contact details") opens a modal that offers only the server's `editable` list, checks phone, email and PIN as the API does, sends only what changed (a cleared field as null) with the profile's version (If-Match), and explains a stale version. It saves at once: "Contact details saved and recorded in the audit log." A "Held by HR" card has a lock note and shows the server's `hrOwned` values that the profile carries (employee ID, work email, position, reporting manager, permanent address), and names the rest. "Ask HR to change" files a help desk ticket (HR queue) that names the chosen field and nothing else.
+- **`/me/profile/bank` (Bank & IDs).**
+  - "Change bank account" opens the 520px drawer: bank name, branch, account number with confirmation, IFSC (the design's check), name as per bank, account type (Savings, Current, Salary), "Make this my primary account for salary", and an optional proof chosen from the person's own documents of type bank proof. The button is "Submit for approval".
+  - A pending request shows a "Waiting for approval" banner, masked, with "Cancel request"; the button for that kind is disabled while one is pending.
+  - A PAN card with "Request a correction": the PAN, checked as an individual's, and an optional PAN card proof.
+  - A "Requests" table lists every request, masked, with its status and any rejection reason.
+  - Messages never promise a payroll month. 409 `already_pending` and `no_approver` are explained.
+- **Approvals inbox.** Two tabs, "Bank changes" and "PAN corrections", list the requests masked. Each has "Review" only: a change is never decided unseen. The 520px review sheet shows "On file now" and "Requested", masked. It also has:
+  - the attached proof, opened through the audited download link when the approver may read the employee's documents;
+  - "Reveal the full number" (or PAN) with a reason of at least 3 characters (the API audits it);
+  - Approve, and Reject, which opens the inbox's reason dialog.
+
+  A request whose details fail to load has "Try loading it again".
+- **HR.** The employee record's Overview shows "Contact details", and "Edit details" sets the contact fields HR owns: personal email, current and permanent address with city and PIN, and the emergency contact. They are checked as the API checks them. The people overview (`/hr`) has a "Bank detail changes" card with the count of pending requests in the viewer's branches (`employees.bank.view` or `.manage`), linking to Approvals. The inbox card names the new types, and resignations, which it showed as a code.
+- **Seed:** `SeedBrowser` adds Uma U (`uma@…`, ATS-000910 and TBX-000910), an employee with no bank account, for the real-API journey. Her approver is the journeys' administrator, the only holder of both codes. The demo directory count is now 34.
+- **Deviations and defaults (IMP-074):**
+  - The design's contact drawer "Send to HR" saves at once (matrix "V E o"; spec).
+  - No "Payment mode"; a confirm-number field.
+  - The proof is chosen from Documents (upload there first); nothing here uploads.
+  - "Request a change" buttons in the profile header are not added; the cards' own buttons are the entries.
+  - The design draws no approval view; the sheet follows the spec.
+- **Codex review (read-only):** two High and two Medium, all fixed test-first (the new and changed tests failed first).
+  - **High:** the bank and PAN forms had a free-text note shown to approvers, which could carry a full number past the masking. The forms no longer have a note. The API now refuses a note holding a PAN-shaped value or nine or more digits however spaced, with 422 `/note` `not_allowed` (`TestChangeRequests` failed with 201 first; contract description updated).
+  - **High:** "Ask HR to change" had a free-text note in the ticket. The ticket now names the field only.
+  - **Medium:** the review sheet did not link the proof. It now opens it through the download link, or says that documents access is needed.
+  - **Medium:** a request whose details failed to load could not be retried. It now has "Try loading it again".
+  - No Critical or Low.
+- **Not built:** KL-117 (updated).
 ## IMP-142 and IMP-143: Profile change requests (HR-008), spec (2026-12-16)
 
 **Sources.**

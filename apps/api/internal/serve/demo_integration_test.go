@@ -110,9 +110,10 @@ func TestSeedDemo(t *testing.T) {
 	// The demo exits (IMP-124) add three former employees, each with the position they held, and the
 	// browser seed adds the leaver Leela, who resigns in the exits journey, and Sana, whose
 	// settlement the settlement journey runs (IMP-126b). The resource planner journey (IMP-141)
-	// adds its project manager Karthik P, Arjun P and Kavya P.
+	// adds its project manager Karthik P, Arjun P and Kavya P, and the profile changes journey
+	// (IMP-143) Uma U.
 	dir := apitest.Status(t, e.Do(http.MethodGet, "/api/v1/employees?limit=50", s, nil), 200, "directory")
-	if strings.Count(dir, `"firstName"`) != 33 || strings.Count(dir, `"position":null`) != 6 ||
+	if strings.Count(dir, `"firstName"`) != 34 || strings.Count(dir, `"position":null`) != 6 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"onboarding"`) != 5 ||
 		strings.Count(dir, `"position":null,"preferredName":null,"status":"exited"`) != 1 {
 		t.Fatal(dir)

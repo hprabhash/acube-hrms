@@ -335,6 +335,16 @@ func ownEmployee(ctx context.Context, tx db.Tx, b db.Binding) (openapi_types.UUI
 	return id, err
 }
 
+// A note is shown to approvers as it is, so it never carries an ID number past the masking and
+// the audited reveal (Codex, IMP-143): a PAN-shaped value, or nine or more digits however spaced,
+// dotted or hyphenated, is refused.
+var (
+	notePAN    = regexp.MustCompile(`(?i)\b[a-z]{5}[0-9]{4}[a-z]\b`)
+	noteDigits = regexp.MustCompile(`[0-9](?:[ ./-]?[0-9]){8,}`)
+)
+
+func sensitiveNote(s string) bool { return notePAN.MatchString(s) || noteDigits.MatchString(s) }
+
 func auditKind(kind string) string {
 	if kind == "pan" {
 		return "employee.pan_change_"
@@ -383,6 +393,9 @@ func (h *Handlers) CreateMyChangeRequest(ctx context.Context, req api.CreateMyCh
 		var note *string
 		if in.Note != nil {
 			if s := strings.TrimSpace(*in.Note); s != "" {
+				if sensitiveNote(s) {
+					return module.Invalid("/note", "not_allowed", "Leave ID and account numbers out of the note.")
+				}
 				note = &s
 			}
 		}

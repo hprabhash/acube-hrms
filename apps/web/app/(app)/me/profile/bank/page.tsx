@@ -1,5 +1,6 @@
 // My profile · Bank & IDs (01-11-c1; HR-009): the signed-in person's bank accounts, masked.
-// Statutory identifiers arrive with the payroll slices (KL-82).
+// Statutory identifiers arrive with the payroll slices (KL-82). Bank account and PAN change
+// requests, sent for approval, with their history (IMP-143; HR-008).
 import type { Metadata } from "next";
 import { AppHeader } from "@/components/shell/app-header";
 import { PageMain } from "@/components/app/kit";

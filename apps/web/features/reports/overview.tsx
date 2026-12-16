@@ -24,6 +24,7 @@ import {
   type Page,
 } from "@/features/leave/leave-client";
 import { groupTeamLeave } from "@/features/leave/team-leave-logic";
+import { listChangeRequests, type ChangeRequest } from "@/features/employees/profile-changes-client";
 import type { Result } from "@/lib/api-result";
 import { listBranches, type Branch } from "@/features/organization/org-client";
 import {
@@ -49,6 +50,8 @@ export type OverviewAccess = {
   leave: boolean;
   attendance: boolean;
   approvals: boolean;
+  /** employees.bank.view or .manage: the bank detail changes waiting in the viewer's branches (IMP-143). */
+  bankChanges?: boolean;
 };
 
 function Card({
@@ -163,6 +166,11 @@ export function PeopleOverview({
       can.approvals ? inbox(api) : { kind: "ok" as const, data: null },
     [api, can.approvals],
   );
+  const [changes, retryChanges] = useLoad<ChangeRequest[] | null>(
+    async (): Promise<Result<ChangeRequest[] | null>> =>
+      can.bankChanges ? listChangeRequests(api, "pending") : { kind: "ok" as const, data: null },
+    [api, can.bankChanges],
+  );
   // Approved leave covering today, within the viewer's leave access. The leave list has no
   // branch filter, so this card is not narrowed by the branch chosen above, and says so.
   const [away, retryAway] = useLoad<Page<LeaveRequest> | null>(
@@ -228,6 +236,8 @@ export function PeopleOverview({
         retryBox={retryBox}
         away={away}
         retryAway={retryAway}
+        changes={changes}
+        retryChanges={retryChanges}
       />
     </div>
   );
@@ -244,6 +254,8 @@ function OverviewCards({
   retryBox,
   away,
   retryAway,
+  changes,
+  retryChanges,
 }: {
   api: ApiClient;
   today: string;
@@ -254,6 +266,8 @@ function OverviewCards({
   retryBox: () => void;
   away: Loaded<Page<LeaveRequest> | null>;
   retryAway: () => void;
+  changes: Loaded<ChangeRequest[] | null>;
+  retryChanges: () => void;
 }) {
   const scope = branchId ? { branchId } : {};
   const month = monthToDate(today);
@@ -394,11 +408,11 @@ function OverviewCards({
         </Card>
       </div>
 
-      {(can.leave || can.approvals) && (
+      {(can.leave || can.approvals || can.bankChanges) && (
         <div
           className={cn(
             "grid gap-5 lg:grid-cols-2",
-            can.leave && can.approvals && "xl:grid-cols-3",
+            can.leave && (can.approvals || can.bankChanges) && "xl:grid-cols-3",
           )}
         >
           {can.leave && (
@@ -541,6 +555,31 @@ function OverviewCards({
                     </>
                   );
                 }}
+              </Body>
+            </Card>
+          )}
+          {can.bankChanges && (
+            <Card
+              title="Bank detail changes"
+              note="Bank account and PAN changes waiting in your branches"
+              action={<MoreLink href="/approvals">Open approvals</MoreLink>}
+            >
+              <Body state={changes} retry={retryChanges} what="bank detail changes">
+                {(list) => (
+                  <div className="grid gap-1">
+                    <p
+                      className={cn(
+                        "text-[24px] leading-8 font-bold",
+                        (list?.length ?? 0) > 0 ? "text-ac-warning" : "text-ac-fg",
+                      )}
+                    >
+                      {num(list?.length ?? 0)}
+                    </p>
+                    <p className="text-[13px] text-ac-muted">
+                      Each needs an approver&apos;s check before payroll uses it.
+                    </p>
+                  </div>
+                )}
               </Body>
             </Card>
           )}

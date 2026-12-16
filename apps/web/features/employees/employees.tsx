@@ -53,6 +53,7 @@ import {
   type EmployeeSummary,
   type Position,
 } from "./employees-client";
+import { addressLine, dash, validateContact } from "./profile-changes-logic";
 
 // ---- Shared ----
 
@@ -838,6 +839,8 @@ export function Fact({ icon: Icon, label, value }: { icon: typeof Mail; label: s
 }
 
 function Overview({ x }: { x: Employee }) {
+  const c = x.contact;
+  const emergency = [c?.emergencyContactName, c?.emergencyContactRelation ? `(${c.emergencyContactRelation})` : null].filter(Boolean).join(" ");
   const rows: [string, ReactNode][] = [
     ["First name", x.firstName],
     ["Middle name", x.middleName ?? "—"],
@@ -859,22 +862,44 @@ function Overview({ x }: { x: Employee }) {
       ),
     ],
   ];
+  // Contact details (IMP-142, IMP-143): HR edits all but the preferred name and mobile here.
+  const contact: [string, ReactNode][] = [
+    ["Personal email", dash(c?.personalEmail)],
+    ["Current address", addressLine(c?.currentAddress, c?.currentCity, c?.currentPin)],
+    ["Permanent address", addressLine(c?.permanentAddress, c?.permanentCity, c?.permanentPin)],
+    ["Emergency contact", dash([emergency, c?.emergencyContactPhone].filter(Boolean).join(" · "))],
+  ];
+  const list = (items: [string, ReactNode][], cols: string) => (
+    <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2", cols)}>
+      {items.map(([k, v]) => (
+        <div key={k} className="grid min-w-0 grid-cols-1 gap-0.5">
+          <dt className="text-[12px] text-ac-muted">{k}</dt>
+          <dd className="text-[14px] break-words text-ac-fg">{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
   return (
-    <section aria-labelledby="about-h" className={cardClass}>
-      <div className="border-b border-ac-border px-5 py-4">
-        <h3 id="about-h" className="text-[15px] font-semibold text-ac-fg">
-          Personal details
-        </h3>
-      </div>
-      <dl className="grid gap-x-6 gap-y-4 px-5 py-5 sm:grid-cols-2 lg:grid-cols-4">
-        {rows.map(([k, v]) => (
-          <div key={k} className="grid min-w-0 gap-0.5">
-            <dt className="text-[12px] text-ac-muted">{k}</dt>
-            <dd className="text-[14px] break-words text-ac-fg">{v}</dd>
+    <div className="grid min-w-0 gap-4">
+      <section aria-labelledby="about-h" className={cardClass}>
+        <div className="border-b border-ac-border px-5 py-4">
+          <h3 id="about-h" className="text-[15px] font-semibold text-ac-fg">
+            Personal details
+          </h3>
+        </div>
+        {list(rows, "lg:grid-cols-4")}
+      </section>
+      {c && (
+        <section aria-labelledby="contact-h" className={cardClass}>
+          <div className="border-b border-ac-border px-5 py-4">
+            <h3 id="contact-h" className="text-[15px] font-semibold text-ac-fg">
+              Contact details
+            </h3>
           </div>
-        ))}
-      </dl>
-    </section>
+          {list(contact, "")}
+        </section>
+      )}
+    </div>
   );
 }
 
@@ -1516,7 +1541,21 @@ type EditForm = {
   birthDate: string;
   gender: string;
   joiningDate: string;
-};
+} & Record<(typeof HR_CONTACT)[number]["key"], string>;
+
+/** The contact fields HR sets on the record (IMP-142): all but the preferred name and mobile, above. */
+const HR_CONTACT = [
+  { key: "personalEmail", label: "Personal email", type: "email", max: 320 },
+  { key: "currentAddress", label: "Current address", max: 500 },
+  { key: "currentCity", label: "Current city", max: 100 },
+  { key: "currentPin", label: "Current PIN code", max: 6 },
+  { key: "permanentAddress", label: "Permanent address", max: 500 },
+  { key: "permanentCity", label: "Permanent city", max: 100 },
+  { key: "permanentPin", label: "Permanent PIN code", max: 6 },
+  { key: "emergencyContactName", label: "Emergency contact", max: 200 },
+  { key: "emergencyContactRelation", label: "Emergency contact's relation", max: 50 },
+  { key: "emergencyContactPhone", label: "Emergency contact's phone", type: "tel", max: 20 },
+] as const;
 
 function EditDialog({
   api,
@@ -1541,6 +1580,7 @@ function EditDialog({
     birthDate: employee.birthDate ?? "",
     gender: employee.gender ?? "",
     joiningDate: employee.joiningDate,
+    ...(Object.fromEntries(HR_CONTACT.map((f) => [f.key, employee.contact?.[f.key] ?? ""])) as Record<(typeof HR_CONTACT)[number]["key"], string>),
   };
   const [f, setF] = useState<EditForm>(start);
   const [errors, setErrors] = useState<Partial<Record<keyof EditForm, string>>>({});
@@ -1557,6 +1597,7 @@ function EditDialog({
     birthDate: "Date of birth",
     gender: "Gender",
     joiningDate: "Joining date",
+    ...(Object.fromEntries(HR_CONTACT.map((c) => [c.key, c.label])) as Record<(typeof HR_CONTACT)[number]["key"], string>),
   };
 
   async function submit() {
@@ -1566,6 +1607,7 @@ function EditDialog({
     if (!f.joiningDate) e.joiningDate = "Enter the joining date.";
     if (f.mobilePhone.trim() && !/^\+?[0-9 ()-]{6,20}$/.test(f.mobilePhone.trim())) e.mobilePhone = "Enter digits, spaces and + only.";
     if (f.birthDate && f.joiningDate && f.birthDate >= f.joiningDate) e.birthDate = "The date of birth must be before the joining date.";
+    Object.assign(e, validateContact(Object.fromEntries(HR_CONTACT.map((c) => [c.key, f[c.key]]))));
     setErrors(e);
     if (Object.keys(e).length) return;
     if (!etag) return setProblem("This record can't be edited right now. Refresh the page.");
@@ -1606,6 +1648,19 @@ function EditDialog({
         <TextField label="Date of birth (optional)" type="date" value={f.birthDate} onChange={set("birthDate")} error={errors.birthDate} />
         <SelectField label="Gender (optional)" value={f.gender} onChange={set("gender")} error={errors.gender} options={GENDER_OPTIONS} />
         <TextField label="Joining date" type="date" value={f.joiningDate} onChange={set("joiningDate")} error={errors.joiningDate} />
+        {HR_CONTACT.map((c) => (
+          <TextField
+            key={c.key}
+            className={c.key.endsWith("Address") ? "sm:col-span-2" : undefined}
+            label={`${c.label} (optional)`}
+            type={"type" in c ? c.type : "text"}
+            inputMode={c.key.endsWith("Pin") ? "numeric" : undefined}
+            value={f[c.key]}
+            maxLength={c.max}
+            onChange={set(c.key)}
+            error={errors[c.key]}
+          />
+        ))}
       </div>
     </FormDialog>
   );

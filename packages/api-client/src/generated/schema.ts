@@ -6258,6 +6258,7 @@ export type components = {
         readonly ChangeRequestCreate: {
             readonly bankAccount?: components["schemas"]["BankChangeInput"];
             readonly changeType: components["schemas"]["ChangeType"];
+            /** @description Shown to the approver as it is, so it may not carry an ID number: a PAN-shaped value, or nine or more digits however spaced, is refused (422 /note, not_allowed; IMP-143). */
             readonly note?: string;
             readonly pan?: string;
             /** Format: uuid */

@@ -1826,3 +1826,21 @@ Test-first: `ACUBE_MIGRATE_TO=65 bash db/scripts/test.sh` failed only `90_profil
 | Codex | `codex exec -s read-only` | one Medium (HR-owned field list incomplete), fixed test-first; no Critical, High or Low |
 
 Not run for this unit: Playwright and the web builds (no screens changed; they belong to IMP-143).
+
+### IMP-143: profile change screens (2026-12-16)
+
+Test-first: `profile-changes-logic.test.ts` failed to import (no module), then 12 tests failed across `profile-changes.test.tsx` (contact card, edit, stale version, "Held by HR" and "Ask HR to change", the bank drawer's checks and submission, cancel and history, the PAN correction, `no_approver`, the inbox review and reject), `employees.test.tsx` (HR contact details and edit) and `overview.test.tsx` ("Bank detail changes"); 38 others passed. The two read-only tests in `my-profile.test.tsx` were brought to the new behaviour (their fixtures now carry the field lists and route by URL; the position now shows twice). Codex's four findings were RED first: six web tests failed (the notes, the ticket text, the proof link, the retry), and `TestChangeRequests` failed with 201 for a note holding a PAN. Mobile layout: the mock e2e first found the contact cards' definition lists past the viewport edge with worst-case addresses (`dt`/`dd` at 443 and 522px on a 390px screen); the grid items now have a `minmax(0, 1fr)` column.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Vitest (targeted) | `npx vitest run features/employees features/leave features/reports` | 104 passed, after the Codex fixes |
+| Vitest (full) | `npx vitest run` | 118 files, 1171 tests passed, after the Codex fixes |
+| Types, lint, build | `npx tsc --noEmit -p .`; `npm run lint`; `pnpm build` | clean, after the Codex fixes |
+| Mock e2e with axe | `npx playwright test e2e/profile-changes-pages.spec.ts e2e/employees-pages.spec.ts e2e/leave-pages.spec.ts e2e/people-overview-pages.spec.ts e2e/shell.spec.ts --workers=1` (`E2E_SKIP_BUILD=1`, ports 3157 and 3257) | 138 passed at six projects (light and dark × desktop, tablet, mobile), after the Codex fixes; evidence in `.project/implementation/evidence/profile-changes/` |
+| Real API | `npx playwright test -c playwright.real-api.config.ts e2e/real-api/profile-changes.spec.ts e2e/real-api/employees.spec.ts e2e/real-api/notifications.spec.ts --workers=1` | 6 passed (desktop light in tenant A, mobile dark in tenant B): Uma U edits her current city at once; sends a new bank account for approval (banner masked, button disabled, the number nowhere on the page); the administrator reviews it masked, reveals the number for a reason and approves; Uma sees the new account primary and verified, masked, the request approved, the bell count risen and "Your change request was approved" |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; api-client `generate`; `check.sh` | all contract checks pass; no breaking changes (the note's description only) |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean (gofmt lists nothing) |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed, after the Codex fixes and the seed change (the demo directory count is 34 with Uma U) |
+| Codex | `codex exec -s read-only` | two High (free-text notes in the request forms and in the help desk ticket) and two Medium (no proof link, no retry for one failed request), all fixed test-first; no Critical or Low |
+
+Not run: the whole real-API suite in one invocation (KL-115).

@@ -1,5 +1,6 @@
 // My profile (01-02 own view, 01-11 tabs; PORT-002, HR-009): the signed-in person's record
-// and their bank accounts, masked, read-only until self-service edits are approved (HR-008).
+// and their bank accounts, masked. Self-service edits and change requests (HR-008) are tested in
+// profile-changes.test.tsx (IMP-143).
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { routedApi } from "@/lib/fake-api";
@@ -25,6 +26,10 @@ const profile = {
       reportingManager: { id: "e-k", employeeCode: "ATS-000002", displayName: "Karthik Raman" },
     },
   },
+  contact: null,
+  editable: [],
+  hrOwned: ["workEmail", "position"],
+  changeRequest: ["bankAccount", "pan"],
 };
 
 describe("MyOverview", () => {
@@ -35,8 +40,9 @@ describe("MyOverview", () => {
     const facts = screen.getByRole("list", { name: "Key facts" });
     expect(facts.textContent).toMatch(/ATS-000418/);
     expect(facts.textContent).toMatch(/Karthik Raman/);
-    expect(screen.getByText(/Senior Engineer/)).toBeTruthy();
-    expect(screen.getByText(/ask HR/)).toBeTruthy();
+    // In the header and again under "Held by HR" (position).
+    expect(screen.getAllByText(/Senior Engineer/)).toHaveLength(2);
+    expect(within(screen.getByRole("region", { name: "Held by HR" })).getByText(/ask HR/)).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 
@@ -49,14 +55,15 @@ describe("MyOverview", () => {
 
 describe("MyBankAccounts", () => {
   it("lists the person's own accounts masked", async () => {
-    const { api } = routedApi(() => [
-      200,
-      { data: [{ id: "a1", accountHolderName: "Divya Natarajan", accountNumberLast4: "6789", ifsc: "HDFC0001234", isPrimary: true, verifiedAt: null }] },
-    ]);
+    const { api } = routedApi((c) =>
+      c.url === "/me/bank-accounts"
+        ? [200, { data: [{ id: "a1", accountHolderName: "Divya Natarajan", accountNumberLast4: "6789", ifsc: "TEST0001234", isPrimary: true, verifiedAt: null }] }]
+        : [200, { data: [] }],
+    );
     const { container } = render(<MyBankAccounts api={api} />);
     const table = await screen.findByRole("table", { name: "My bank accounts" });
-    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/•••• 6789.*Divya Natarajan.*HDFC0001234.*Primary/);
-    expect(screen.getByText(/ask HR/)).toBeTruthy();
+    expect(within(table).getAllByRole("row")[1]!.textContent).toMatch(/•••• 6789.*Divya Natarajan.*TEST0001234.*Primary/);
+    expect(screen.getByRole("button", { name: "Change bank account" })).toBeTruthy();
     expect(await axeViolations(container)).toEqual([]);
   });
 

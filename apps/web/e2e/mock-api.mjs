@@ -2856,6 +2856,94 @@ function projectHours(url) {
 
 /** A request that sends a cursor gets the list as its last page, so a client that reads every
  *  page (the org chart, IMP-139) stops after the second. */
+// ---- Profile changes (IMP-143; HR-008): worst-case contact details, a pending bank change with
+// a long bank name and note, a rejected PAN correction with a long reason, an approved change,
+// and the approver's inbox items with what is on file now. Fictional data only; no Aadhaar.
+const PC_NAME = "Meenakshi Sundaram Ramachandran Venkataraghavan";
+const PC_CONTACT = {
+  mobilePhone: "+91 98401 23456",
+  personalEmail: "meenakshi.sundaram.ramachandran.venkataraghavan.home@personal-mail.example",
+  currentAddress: "Flat 12B, Sri Venkateswara Residency, 4th Cross Street, Venkatanarasimharajuvaripeta Extension",
+  currentCity: "Chennai",
+  currentPin: "600017",
+  permanentAddress: "Door 7, Agraharam Street, Thiruvidaimaruthur",
+  permanentCity: "Kumbakonam",
+  permanentPin: "612104",
+  emergencyContactName: "Ramachandran Venkataraghavan Srinivasaraghavan",
+  emergencyContactRelation: "Father",
+  emergencyContactPhone: "+91 90000 00002",
+};
+const pcChange = (n, over = {}) => ({
+  id: id(n),
+  changeType: "bank_account",
+  status: "pending",
+  employee: { id: id(802), employeeCode: "ATS-000291", displayName: PC_NAME },
+  note: null,
+  bankAccount: {
+    bankName: "Example Co-operative Urban Bank of Venkatanarasimharajuvaripeta",
+    branchName: "Saravanampatti Technology Park Extension Counter",
+    accountNumberLast4: "9054",
+    ifsc: "TEST0000001",
+    accountHolderName: PC_NAME,
+    accountType: "salary",
+    makePrimary: true,
+  },
+  panMasked: null,
+  proofDocumentId: null,
+  approvalRequestId: id(n + 1),
+  requestedAt: "2026-12-14T05:00:00Z",
+  decidedAt: null,
+  decidedBy: null,
+  decisionReason: null,
+  ...over,
+});
+const PC_MINE = [
+  pcChange(1801, { note: "My salary account moved to the branch near the new office in Saravanampatti.", proofDocumentId: id(1820) }),
+  pcChange(1803, {
+    changeType: "pan",
+    bankAccount: null,
+    panMasked: "•••••3412K",
+    status: "rejected",
+    requestedAt: "2026-12-02T05:00:00Z",
+    decidedAt: "2026-12-03T09:00:00Z",
+    decidedBy: { id: id(900), displayName: "Karthik Raman" },
+    decisionReason: "The PAN card copy shows a different date of birth from your record. Upload a clearer scan and send it again.",
+  }),
+  pcChange(1805, { status: "approved", requestedAt: "2026-11-10T05:00:00Z", decidedAt: "2026-11-11T05:00:00Z", decidedBy: { id: id(900), displayName: "Karthik Raman" } }),
+];
+const PC_INBOX = [
+  PC_MINE[0],
+  pcChange(1807, {
+    changeType: "pan",
+    bankAccount: null,
+    panMasked: "•••••1234Z",
+    employee: { id: id(803), employeeCode: "ATS-000292", displayName: "Subramaniam Venkatanarasimharajuvaripeta Krishnamurthy" },
+  }),
+];
+const PC_CURRENT = { primaryAccount: { bankName: null, accountNumberLast4: "6789", ifsc: "TEST0001234", accountHolderName: PC_NAME }, panMasked: "•••••3412K" };
+Object.assign(LISTS["/api/v1/me/profile"], {
+  contact: PC_CONTACT,
+  editable: ["preferredName", "mobilePhone", "personalEmail", "currentAddress", "currentCity", "currentPin", "emergencyContactName", "emergencyContactRelation", "emergencyContactPhone"],
+  hrOwned: ["legalName", "birthDate", "gender", "joiningDate", "employeeCode", "workEmail", "position", "department", "designation", "branch", "reportingManager", "status", "permanentAddress", "permanentCity", "permanentPin"],
+  changeRequest: ["bankAccount", "pan"],
+});
+LISTS[`/api/v1/employees/${id(802)}`].contact = PC_CONTACT;
+LISTS["/api/v1/me/change-requests"] = { data: PC_MINE };
+LISTS["/api/v1/change-requests"] = { data: PC_INBOX };
+for (const c of PC_INBOX) LISTS[`/api/v1/change-requests/${c.id}`] = { ...c, current: PC_CURRENT };
+LISTS["/api/v1/approvals/inbox"].data.push(
+  ...PC_INBOX.map((c, i) => ({
+    id: c.approvalRequestId,
+    requestType: c.changeType === "pan" ? "employee.pan_change" : "employee.bank_change",
+    subjectId: c.id,
+    requestedBy: { id: id(931 + i), displayName: c.employee.displayName },
+    status: "pending",
+    submittedAt: c.requestedAt,
+    decidedAt: null,
+    steps: [{ id: id(1841 + i), stepNumber: 1, approver: { id: id(900), displayName: "Karthik Raman" }, status: "pending", decidedAt: null, decidedBy: null, comment: null }],
+  })),
+);
+
 function lastPage(url, body) {
   if (!body?.page?.nextCursor || !new URL(url, "http://mock").searchParams.has("cursor")) return body;
   return { ...body, page: { ...body.page, nextCursor: null } };

@@ -469,10 +469,27 @@ func SeedBrowser(e *Env) {
 		seedBrowserExits(e, t.tenant, t.email, f, hr, devi, deviEmp, strings.Replace(t.code, "900", "904", 1))
 		seedBrowserLeaver(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "900", "905", 1))
 		seedBrowserPlanner(e, t.tenant, t.email, f, hr, strings.Replace(t.code, "-000900", "-00090", 1))
+		seedBrowserProfileChanges(e, t.tenant, t.email, f, strings.Replace(t.code, "900", "910", 1))
 		// The documents journey (IMP-120): Hema HR opens an employee's record and reviews and
 		// uploads their documents.
 		e.Grant(hr, "employees.records.view", "employees.documents.view", "employees.documents.manage")
 	}
+}
+
+// seedBrowserProfileChanges gives the profile changes journey (IMP-143) an employee of their own
+// at the head office with the Employee role and no bank account yet (uma@..., "Uma U"), so the
+// journey adds no sign-ins to the other journeys' accounts. Her bank change goes to the company's
+// only holder of both employees.bank.manage and approvals.decide, the journeys' administrator
+// (orgadmin@..., EmployeeAdminCodes and LeaveCodes), who approves it in the inbox.
+func seedBrowserProfileChanges(e *Env, tenant, adminEmail, fixture, code string) {
+	e.T.Helper()
+	at := func(local string) string { return strings.Replace(adminEmail, "orgadmin@", local+"@", 1) }
+	uma := e.User(tenant, at("uma"), "Uma U")
+	e.GrantRoleKey(uma, "employee")
+	e.Exec(`WITH x AS (INSERT INTO employees (tenant_id, user_id, employee_code, first_name, last_name, work_email, joining_date, status)
+	  VALUES ($1, $2, $3, 'Uma', 'U', $4, '2026-01-05', 'active') RETURNING id)
+	  INSERT INTO employee_positions (tenant_id, employee_id, effective_from, branch_id, department_id, designation_id)
+	  SELECT $1, x.id, '2026-01-05', $5::uuid, $6::uuid, $7::uuid FROM x`, tenant, uma, code, at("uma"), fixture+"2", fixture+"3", fixture+"4")
 }
 
 // seedBrowserPlanner gives the resource planner journey (IMP-141) a project manager (pm@...,

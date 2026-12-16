@@ -4,7 +4,9 @@
 // (S9), one tab each; work from home arrives with its module. Approve inline; rejecting needs a reason. Nobody sees their
 // own requests here: the API never makes the requester an approver. Resignations (exit.resignation;
 // IMP-124, IMP-126) are accepted, never rejected, optionally with another last working day; the
-// employee withdraws instead. The design has no acceptance step anywhere (recorded).
+// employee withdraws instead. The design has no acceptance step anywhere (recorded). Bank account
+// and PAN change requests (employee.bank_change, employee.pan_change; IMP-143) are reviewed in a
+// sheet first, masked, and never approved unseen.
 import { useState } from "react";
 import type { ApiClient } from "@acube/api-client";
 import { Check, CircleAlert, X } from "lucide-react";
@@ -29,6 +31,9 @@ import {
   type Correction,
 } from "@/features/attendance/attendance-client";
 import { getExit, type Exit } from "@/features/exits/exits-client";
+import { getChangeRequest, type ChangeRequest } from "@/features/employees/profile-changes-client";
+import { changeNoun, changeSummary, changeTitle } from "@/features/employees/profile-changes-logic";
+import { ChangeReview } from "@/features/employees/profile-changes";
 import { dayWords } from "@/features/exits/exits-logic";
 import {
   dayLabel,
@@ -55,8 +60,16 @@ type Item = {
   correction?: Correction | null;
   week?: TimesheetWeek | null;
   exit?: Exit | null;
+  change?: ChangeRequest | null;
 };
-type Kind = "timesheet.week" | "leave.request" | "attendance.correction" | "exit.resignation";
+type Kind =
+  | "timesheet.week"
+  | "leave.request"
+  | "attendance.correction"
+  | "exit.resignation"
+  | "employee.bank_change"
+  | "employee.pan_change";
+const CHANGE_TYPES: string[] = ["employee.bank_change", "employee.pan_change"];
 const KINDS: { id: Kind; label: string; empty: string }[] = [
   {
     id: "leave.request",
@@ -82,6 +95,18 @@ const KINDS: { id: Kind; label: string; empty: string }[] = [
     empty:
       "When someone who reports to you resigns, it appears here for you to accept.",
   },
+  {
+    id: "employee.bank_change",
+    label: "Bank changes",
+    empty:
+      "When someone you approve for asks to change their bank account, it appears here.",
+  },
+  {
+    id: "employee.pan_change",
+    label: "PAN corrections",
+    empty:
+      "When someone you approve for asks to correct their PAN, it appears here.",
+  },
 ];
 
 async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
@@ -105,6 +130,10 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
           correction: c.kind === "ok" ? c.data : null,
         };
       }
+      if (CHANGE_TYPES.includes(a.requestType)) {
+        const x = await getChangeRequest(api, a.subjectId);
+        return { approval: a, leave: null, change: x.kind === "ok" ? x.data : null };
+      }
       if (a.requestType === "exit.resignation") {
         const x = await getExit(api, a.subjectId);
         return { approval: a, leave: null, exit: x.kind === "ok" ? x.data : null };
@@ -121,9 +150,12 @@ async function loadInbox(api: ApiClient): Promise<Result<Item[]>> {
 export function ApprovalsInbox({
   api,
   timeZone,
+  openUrl,
 }: {
   api: ApiClient;
   timeZone: string;
+  /** Where a change request's proof download link is opened (tests). */
+  openUrl?: (url: string) => void;
 }) {
   const [state, reload] = useLoad(() => loadInbox(api), [api]);
   const [busy, setBusy] = useState<string | null>(null);
@@ -131,6 +163,20 @@ export function ApprovalsInbox({
   const [problem, setProblem] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<Item | null>(null);
   const [accepting, setAccepting] = useState<Item | null>(null);
+  const [reviewing, setReviewing] = useState<Item | null>(null);
+  // Change requests loaded again after their first load failed, by approval (Codex, IMP-143).
+  const [retried, setRetried] = useState<Record<string, ChangeRequest>>({});
+  const [retrying, setRetrying] = useState<string | null>(null);
+
+  async function retryChange(item: Item) {
+    setProblem(null);
+    setRetrying(item.approval.id);
+    const r = await getChangeRequest(api, item.approval.subjectId);
+    setRetrying(null);
+    if (r.kind === "signed_out") return goToSignIn();
+    if (r.kind === "ok") setRetried((x) => ({ ...x, [item.approval.id]: r.data }));
+    else setProblem(failMessage(r));
+  }
   const [kind, setKind] = useState<Kind>("leave.request");
 
   async function approve(item: Item) {
@@ -156,7 +202,7 @@ export function ApprovalsInbox({
     return <LoadingRows rows={4} label="Loading approvals" />;
   if (state.kind !== "ok")
     return <ErrorState message={failMessage(state)} onRetry={reload} />;
-  const all = state.data;
+  const all = state.data.map((i) => (retried[i.approval.id] ? { ...i, change: retried[i.approval.id] } : i));
   const items = all.filter((i) => i.approval.requestType === kind);
   const current = KINDS.find((k) => k.id === kind) ?? KINDS[0];
 
@@ -227,7 +273,30 @@ export function ApprovalsInbox({
                   <p className="font-semibold break-words text-ac-fg">
                     {who(item)}
                   </p>
-                  {item.week ? (
+                  {item.change ? (
+                    <>
+                      <p className="text-[13px] break-words text-ac-fg">
+                        {`${changeTitle(item.change)}: ${changeSummary(item.change)}`}
+                      </p>
+                      {item.change.note && (
+                        <p className="text-[12px] break-words text-ac-muted">
+                          {item.change.note}
+                        </p>
+                      )}
+                    </>
+                  ) : CHANGE_TYPES.includes(item.approval.requestType) ? (
+                    <p className="text-[13px] text-ac-muted">
+                      The request&apos;s details could not be loaded.{" "}
+                      <button
+                        type="button"
+                        className="font-medium text-ac-primary underline underline-offset-2 disabled:opacity-60"
+                        disabled={retrying === item.approval.id}
+                        onClick={() => void retryChange(item)}
+                      >
+                        Try loading it again
+                      </button>
+                    </p>
+                  ) : item.week ? (
                     <WeekDetail week={item.week} />
                   ) : item.exit ? (
                     <>
@@ -279,7 +348,24 @@ export function ApprovalsInbox({
                   </p>
                 </div>
               </div>
-              {item.approval.requestType === "exit.resignation" ? (
+              {CHANGE_TYPES.includes(item.approval.requestType) ? (
+                <div className="flex flex-wrap gap-2 sm:justify-end">
+                  <button
+                    type="button"
+                    className={primaryClass}
+                    // Never decided unseen: the sheet shows what is on file and what is asked.
+                    disabled={!item.change}
+                    aria-label={`Review ${describe(item)}`}
+                    onClick={() => {
+                      setMessage(null);
+                      setProblem(null);
+                      setReviewing(item);
+                    }}
+                  >
+                    Review
+                  </button>
+                </div>
+              ) : item.approval.requestType === "exit.resignation" ? (
                 <div className="flex flex-wrap gap-2 sm:justify-end">
                   <a
                     href={`/hr/exits?exit=${encodeURIComponent(item.approval.subjectId)}`}
@@ -350,6 +436,25 @@ export function ApprovalsInbox({
           }}
         />
       )}
+      {reviewing?.change && (
+        <ChangeReview
+          api={api}
+          approval={reviewing.approval}
+          change={reviewing.change}
+          openUrl={openUrl}
+          onClose={() => setReviewing(null)}
+          onReject={() => {
+            setRejecting(reviewing);
+            setReviewing(null);
+          }}
+          onDone={(text, ok) => {
+            setReviewing(null);
+            if (ok) setMessage(text);
+            else setProblem(text);
+            reload();
+          }}
+        />
+      )}
       {rejecting && (
         <RejectDialog
           api={api}
@@ -369,6 +474,7 @@ export function ApprovalsInbox({
 
 function who(item: Item): string {
   return (
+    item.change?.employee.displayName ??
     item.exit?.employee.displayName ??
     item.leave?.employee.displayName ??
     item.correction?.employee.displayName ??
@@ -378,6 +484,7 @@ function who(item: Item): string {
 }
 
 function describe(item: Item): string {
+  if (item.change) return `${who(item)}'s ${changeNoun(item.change)}`;
   if (item.week)
     return `${who(item)}'s timesheet for ${weekLabel(item.week.weekStart)}`;
   if (item.correction)

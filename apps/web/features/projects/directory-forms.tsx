@@ -39,7 +39,7 @@ type Errors = Record<string, string>;
 // ---- Parts ----
 
 /** A drawer with a header, a scrolling body and a footer with the form's buttons. */
-function Drawer({
+export function Drawer({
   title,
   description,
   busy,

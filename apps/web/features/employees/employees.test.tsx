@@ -315,8 +315,46 @@ describe("EmployeeProfile", () => {
     expect(sent).toEqual({ body: { preferredName: null, mobilePhone: "+91 90000 00000", gender: null }, ifMatch: '"v1"' });
   });
 
-  it("after an edit, a position change shows the reloaded record, not the edited copy (CL-S6A-1 #1)", async () => {
+  it("shows the contact details and edits them, sending only what changed (IMP-143)", async () => {
     const user = userEvent.setup();
+    const contact = {
+      mobilePhone: "+91 98401 23456",
+      personalEmail: null,
+      currentAddress: "12 Test Street",
+      currentCity: "Chennai",
+      currentPin: "600001",
+      permanentAddress: null,
+      permanentCity: null,
+      permanentPin: null,
+      emergencyContactName: "Ravi N",
+      emergencyContactRelation: "Brother",
+      emergencyContactPhone: "+91 90000 00002",
+    };
+    let sent: unknown;
+    const { api } = profileServer((c) => {
+      if (c.method === "GET" && c.url === "/employees/e-d") return [200, { ...record, contact }, { etag: '"v1"' }];
+      if (c.method === "PATCH") return (sent = c.body), [200, { ...record, contact: { ...contact, permanentAddress: "4 Sample Road", permanentPin: "625001" } }, { etag: '"v2"' }];
+      return undefined;
+    });
+    render(<EmployeeProfile api={api} employeeId="e-d" canManage />);
+    const card = await screen.findByRole("region", { name: "Contact details" });
+    expect(within(card).getByText(/12 Test Street/)).toBeTruthy();
+    expect(within(card).getByText(/Ravi N/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Edit details" }));
+    const dialog = screen.getByRole("dialog", { name: "Edit details" });
+    await user.type(within(dialog).getByLabelText("Permanent address (optional)"), "4 Sample Road");
+    await user.type(within(dialog).getByLabelText("Permanent PIN code (optional)"), "0625");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    expect(within(dialog).getByText("Enter the six-digit PIN code.")).toBeTruthy();
+    await user.clear(within(dialog).getByLabelText("Permanent PIN code (optional)"));
+    await user.type(within(dialog).getByLabelText("Permanent PIN code (optional)"), "625001");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await screen.findByText("Details saved.");
+    expect(sent).toEqual({ permanentAddress: "4 Sample Road", permanentPin: "625001" });
+    expect(within(screen.getByRole("region", { name: "Contact details" })).getByText(/4 Sample Road/)).toBeTruthy();
+  });
+
+  it("after an edit, a position change shows the reloaded record, not the edited copy (CL-S6A-1 #1)", async () => {    const user = userEvent.setup();
     let moved = false;
     const { api } = profileServer((c) => {
       if (c.method === "PATCH") return [200, { ...record, mobilePhone: "+91 90000 00000" }, { etag: '"v2"' }];

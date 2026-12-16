@@ -152,6 +152,13 @@ func TestChangeRequests(t *testing.T) {
 		"proofDocumentId": "00000000-0000-7000-8000-00000000ffff"}), 422, "proof"); !strings.Contains(s, "/proofDocumentId") {
 		t.Fatal(s)
 	}
+	// A note never carries an ID number past the masking (Codex, IMP-143): a PAN, or a run of nine
+	// or more digits, however spaced, is refused at /note. Fictional values.
+	for _, note := range []string{"New PAN is " + newPAN, "account 0000 7777 9054", "a/c 000-077-779-054", "AAAAA9999A"} {
+		if s := apitest.Status(t, e.Do(http.MethodPost, "/api/v1/me/change-requests", a, map[string]any{"changeType": "pan", "pan": newPAN, "note": note}), 422, "note "+note); !strings.Contains(s, "/note") {
+			t.Fatal(s)
+		}
+	}
 
 	// A bank change, idempotent, masked, routed to the bank details manager and notified.
 	w := e.Do(http.MethodPost, "/api/v1/me/change-requests", a, bankChange(true), "Idempotency-Key", "11111111-1111-4111-8111-111111111111")

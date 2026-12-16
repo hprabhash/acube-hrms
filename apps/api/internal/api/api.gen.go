@@ -3846,8 +3846,10 @@ type ChangeRequest struct {
 
 // ChangeRequestCreate A new bank account (bankAccount) or a PAN (pan), never both. The proof is one of the caller's own documents: bank_proof for an account, pan_card for a PAN (422 /proofDocumentId otherwise).
 type ChangeRequestCreate struct {
-	BankAccount     *BankChangeInput    `json:"bankAccount,omitempty"`
-	ChangeType      ChangeType          `json:"changeType"`
+	BankAccount *BankChangeInput `json:"bankAccount,omitempty"`
+	ChangeType  ChangeType       `json:"changeType"`
+
+	// Note Shown to the approver as it is, so it may not carry an ID number: a PAN-shaped value, or nine or more digits however spaced, is refused (422 /note, not_allowed; IMP-143).
 	Note            *string             `json:"note,omitempty"`
 	Pan             *string             `json:"pan,omitempty"`
 	ProofDocumentId *openapi_types.UUID `json:"proofDocumentId,omitempty"`
