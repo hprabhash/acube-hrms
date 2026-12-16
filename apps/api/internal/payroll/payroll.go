@@ -115,17 +115,22 @@ func (h *Handlers) GetPayrollSettings(ctx context.Context, _ api.GetPayrollSetti
 }
 
 func readSettings(ctx context.Context, tx db.Tx) (api.PayrollSettings, error) {
-	s := api.PayrollSettings{PayDay: 1, PayableDaysBasis: api.Calendar, DefaultRegime: api.TaxRegimeNew}
-	var basis, regime string
+	s := defaultSettings()
+	var basis, regime, rule, rounding string
 	var pt, lwf *string
-	err := tx.QueryRow(ctx, `SELECT pay_day, payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime, updated_at FROM payroll_settings`).
-		Scan(&s.PayDay, &basis, &s.PfEnabled, &s.EsiEnabled, &pt, &lwf, &regime, &s.UpdatedAt)
+	err := tx.QueryRow(ctx, `SELECT pay_day, payable_days_basis, pf_enabled, esi_enabled, pt_code, lwf_state, default_regime, updated_at,
+		pay_date_rule, input_cutoff_day, rounding, template_basic_percent::text, template_hra_percent::text, template_hra_metro_percent::text,
+		hra_metro, ctc_includes_employer_costs, gratuity_percent::text, maternity_medical_bonus::text FROM payroll_settings`).
+		Scan(&s.PayDay, &basis, &s.PfEnabled, &s.EsiEnabled, &pt, &lwf, &regime, &s.UpdatedAt,
+			&rule, &s.InputCutoffDay, &rounding, &s.TemplateBasicPercent, &s.TemplateHraPercent, &s.TemplateHraMetroPercent,
+			&s.HraMetro, &s.CtcIncludesEmployerCosts, &s.GratuityPercent, &s.MaternityMedicalBonus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, nil
 	}
 	if err != nil {
 		return s, err
 	}
+	s.PayDateRule, s.Rounding = api.PayDateRule(rule), api.Rounding(rounding)
 	s.PayableDaysBasis, s.DefaultRegime = api.PayableDaysBasis(basis), api.TaxRegime(regime)
 	if pt != nil {
 		s.PtCode = module.Ptr(api.PtCode(*pt))
@@ -164,7 +169,22 @@ func (h *Handlers) ReplacePayrollSettings(ctx context.Context, req api.ReplacePa
 			b.TenantID, in.PayDay, string(in.PayableDaysBasis), in.PfEnabled, in.EsiEnabled, pt, lwf, string(in.DefaultRegime)); err != nil {
 			return err
 		}
-		var err error
+		// The pay cycle and template (IMP-162): a value not given keeps the one saved.
+		cur, err := readSettings(ctx, tx)
+		if err != nil {
+			return err
+		}
+		c, err := mergeCycle(cur, in)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE payroll_settings SET pay_date_rule = $1, input_cutoff_day = $2, rounding = $3,
+			template_basic_percent = $4::numeric, template_hra_percent = $5::numeric, template_hra_metro_percent = $6::numeric,
+			hra_metro = $7, ctc_includes_employer_costs = $8, gratuity_percent = $9::numeric, maternity_medical_bonus = $10::numeric`,
+			string(c.PayDateRule), c.InputCutoffDay, string(c.Rounding), c.TemplateBasicPercent, c.TemplateHraPercent, c.TemplateHraMetroPercent,
+			c.HraMetro, c.CtcIncludesEmployerCosts, c.GratuityPercent, c.MaternityMedicalBonus); err != nil {
+			return err
+		}
 		if out, err = readSettings(ctx, tx); err != nil {
 			return err
 		}

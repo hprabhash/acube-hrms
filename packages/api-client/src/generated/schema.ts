@@ -4433,7 +4433,7 @@ export type paths = {
         readonly put?: never;
         /**
          * Open a month's payroll run
-         * @description Opens the month as a draft. One monthly (regular) run a month (409 run_exists). An off-cycle run (kind off_cycle, IMP-092) pays one-time amounts outside it, any number a month, and needs a label (422 /label; a monthly run has none). The pay date is in the month or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
+         * @description Opens the month as a draft. One monthly (regular) run a month (409 run_exists). An off-cycle run (kind off_cycle, IMP-092) pays one-time amounts outside it, any number a month, and needs a label (422 /label; a monthly run has none). The pay date is in the month or the next (422 /payDate); when not given, the payroll settings' rule sets it (IMP-162): the last working day of the month by the company calendar, or the fixed pay day. Payroll settings must be saved first (409 no_settings).
          */
         readonly post: operations["createPayrollRun"];
         readonly delete?: never;
@@ -4915,6 +4915,26 @@ export type paths = {
          */
         readonly put: operations["replaceSalaryStructure"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/payroll/salary-structures/from-template": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add a salary structure from the template
+         * @description Builds a structure from the payroll settings' template (IMP-162; owner decision 2026-12-16 item 7, BR-PAY-002): BASIC a percentage of the CTC it splits (the gross), HRA a percentage of Basic (the metro rate when the city is marked a metro), SPECIAL the balance. Needs active earnings coded BASIC, HRA and SPECIAL (409 template_components); a name is unique (409 name_taken). With a monthly gross, it also returns the month's split and the CTC with the employer's PF and gratuity. A later change to the template builds new structures only. Provisional values; no compliance is claimed.
+         */
+        readonly post: operations["createSalaryStructureFromTemplate"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -9465,6 +9485,11 @@ export type components = {
          * @enum {string}
          */
         readonly PayableDaysBasis: "calendar" | "fixed_26" | "fixed_30";
+        /**
+         * @description How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+         * @enum {string}
+         */
+        readonly PayDateRule: "last_working_day" | "fixed_day";
         readonly PayrollClaim: {
             readonly claim: components["schemas"]["Claim"];
             readonly employee: components["schemas"]["RunPeople"];
@@ -9573,12 +9598,14 @@ export type components = {
             readonly label?: string;
             /**
              * Format: date
-             * @description In the month or the next.
+             * @description In the month or the next. When not given, the payroll settings' rule sets it (IMP-162): the last working day of the month by the company calendar, or the fixed pay day.
              */
-            readonly payDate: string;
+            readonly payDate?: string;
             readonly period: string;
         };
         readonly PayrollRunDetail: components["schemas"]["PayrollRun"] & {
+            /** @description The month's inputs recorded after the cutoff, oldest first; empty before the run is computed. */
+            readonly afterCutoff: readonly components["schemas"]["RunAfterCutoff"][];
             readonly counts: {
                 readonly held: number;
                 readonly joiners: number;
@@ -9591,6 +9618,11 @@ export type components = {
                 /** @description One-time pay entries. */
                 readonly variable: number;
             };
+            /**
+             * Format: date
+             * @description A regular run's input cutoff: the last day its month's inputs were taken, by the payroll values in force on the month's last day (IMP-162). Null for off-cycle and settlement runs.
+             */
+            readonly inputCutoff: string | null;
             /** @description On a computed run, the inputs that changed since it was computed (IMP-101); approval is refused until it is computed again. Empty in any other state, and for a run computed before input fingerprints were kept. */
             readonly inputsChanged: readonly components["schemas"]["PayrollInputCategory"][];
             readonly problems: readonly components["schemas"]["RunProblem"][];
@@ -9711,13 +9743,31 @@ export type components = {
             readonly period: string;
         };
         readonly PayrollSettings: {
+            /** @description Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7). */
+            readonly ctcIncludesEmployerCosts: boolean;
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
+            /** @description The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional. */
+            readonly gratuityPercent: components["schemas"]["Percent-2"];
+            /** @description Whether the company's city counts as a metro for the template's HRA. On by default: rule 279 of the Income-tax Rules 2026 lists Bengaluru (research 2026-12-16); to verify with the CA. */
+            readonly hraMetro: boolean;
+            /** @description The day of the month paid after which inputs are flagged on the run (the 25th by default). */
+            readonly inputCutoffDay: number;
             readonly lwfState: components["schemas"]["LwfState"];
+            /** @description The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional. */
+            readonly maternityMedicalBonus: components["schemas"]["Rupees"];
             readonly payableDaysBasis: components["schemas"]["PayableDaysBasis"];
+            readonly payDateRule: components["schemas"]["PayDateRule"];
             readonly payDay: number;
             readonly pfEnabled: boolean;
             readonly ptCode: components["schemas"]["PtCode"];
+            readonly rounding: components["schemas"]["Rounding"];
+            /** @description The salary structure template (IMP-162; item 7, BR-PAY-002), Basic as a percentage of monthly gross (50). */
+            readonly templateBasicPercent: components["schemas"]["Percent-2"];
+            /** @description HRA as a percentage of Basic where the company marks its city a metro (50). */
+            readonly templateHraMetroPercent: components["schemas"]["Percent-2"];
+            /** @description HRA as a percentage of Basic where the city is not marked a metro (40). */
+            readonly templateHraPercent: components["schemas"]["Percent-2"];
             /**
              * Format: date-time
              * @description Null until the settings are first saved; the values are then the defaults.
@@ -9725,14 +9775,25 @@ export type components = {
             readonly updatedAt: string | null;
         };
         readonly PayrollSettingsWrite: {
+            readonly ctcIncludesEmployerCosts?: boolean;
             readonly defaultRegime: components["schemas"]["TaxRegime"];
             readonly esiEnabled: boolean;
+            readonly gratuityPercent?: components["schemas"]["Percent-2"];
+            readonly hraMetro?: boolean;
+            /** @description Inputs (salary revisions, unpaid leave and confirmed loss of pay, claims, loans) recorded after this day of the month paid, company time, are flagged on the run (IMP-162; item 8: the 25th). A day past the month's end is its last day. A change applies from its date, never to a month already approved. */
+            readonly inputCutoffDay?: number;
             readonly lwfState: components["schemas"]["LwfState"];
+            readonly maternityMedicalBonus?: components["schemas"]["Rupees"];
             readonly payableDaysBasis: components["schemas"]["PayableDaysBasis"];
+            readonly payDateRule?: components["schemas"]["PayDateRule"];
             /** @description The day of the month salaries are paid; the month's last day when shorter. */
             readonly payDay: number;
             readonly pfEnabled: boolean;
             readonly ptCode: components["schemas"]["PtCode"];
+            readonly rounding?: components["schemas"]["Rounding"];
+            readonly templateBasicPercent?: components["schemas"]["Percent-2"];
+            readonly templateHraMetroPercent?: components["schemas"]["Percent-2"];
+            readonly templateHraPercent?: components["schemas"]["Percent-2"];
         };
         readonly Payslip: {
             readonly branch: string | null;
@@ -9807,6 +9868,8 @@ export type components = {
         };
         /** @description Decimal percentage as a string, to avoid floating point (for example `"50.00"`). */
         readonly Percent: string;
+        /** @description A percentage from 0 to 100 as a decimal string, like "50.00". */
+        readonly "Percent-2": string;
         readonly Permission: {
             readonly code: string;
             readonly description: string;
@@ -10516,6 +10579,24 @@ export type components = {
         readonly RoleList: {
             readonly data: readonly components["schemas"]["Role"][];
         };
+        /**
+         * @description Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
+         * @enum {string}
+         */
+        readonly Rounding: "nearest_rupee";
+        /** @description An input of the run's month recorded after its cutoff (IMP-162; item 8): flagged for payroll to review, not moved to the next month. */
+        readonly RunAfterCutoff: {
+            readonly employee: components["schemas"]["RunPeople"];
+            /**
+             * @description salary_revision: a revision in force by the month's end, recorded after the cutoff; unpaid_leave: unpaid leave in the month approved, or a loss-of-pay flag confirmed, after it; claim: a claim this run pays, verified after it; loan: a loan or advance whose recovery starts in the month, approved after it.
+             * @enum {string}
+             */
+            readonly kind: "salary_revision" | "unpaid_leave" | "claim" | "loan";
+            /** Format: date-time */
+            readonly recordedAt: string;
+            /** @description The revision's effective date, the leave's dates or the day, or the claim or loan number. */
+            readonly reference: string;
+        };
         /** @description Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid. */
         readonly RunArrears: {
             /** Format: date */
@@ -10645,6 +10726,36 @@ export type components = {
             /** @description In order. Earnings only. */
             readonly lines: readonly components["schemas"]["StructureLineWrite"][];
             readonly name: string;
+        };
+        readonly SalaryTemplate: {
+            readonly basicPercent: components["schemas"]["Percent-2"];
+            readonly hraPercent: components["schemas"]["Percent-2"];
+            /** @description Whether the metro HRA rate was used. */
+            readonly metro: boolean;
+        };
+        /** @description One month by the template (each line but the balance rounded half up to the rupee), and CTC: gross plus, when the company includes them, the employer's PF (EPF and EPS, on PF wages after the Code on Wages test and the ceiling in force, when PF is deducted) and the gratuity provision. */
+        readonly SalaryTemplateBreakdown: {
+            readonly annualCtc: components["schemas"]["Rupees"];
+            readonly basic: components["schemas"]["Rupees"];
+            readonly employerPf: components["schemas"]["Rupees"];
+            readonly gratuity: components["schemas"]["Rupees"];
+            readonly hra: components["schemas"]["Rupees"];
+            readonly monthlyCtc: components["schemas"]["Rupees"];
+            readonly monthlyGross: components["schemas"]["Rupees"];
+            readonly special: components["schemas"]["Rupees"];
+        };
+        readonly SalaryTemplateRequest: {
+            /** @description Optional; the template's split is described when none is given. */
+            readonly description?: string | null;
+            /** @description Optional; a month's gross to show the split and the CTC for. */
+            readonly monthlyGross?: components["schemas"]["Rupees"];
+            readonly name: string;
+        };
+        readonly SalaryTemplateResult: {
+            /** @description Present when a monthly gross was given. */
+            readonly breakdown?: components["schemas"]["SalaryTemplateBreakdown"];
+            readonly structure: components["schemas"]["SalaryStructure"];
+            readonly template: components["schemas"]["SalaryTemplate"];
         };
         /** @enum {string} */
         readonly Scope: "own" | "team" | "project" | "branch" | "all";
@@ -27930,8 +28041,7 @@ export interface operations {
             readonly content: {
                 /**
                  * @example {
-                 *       "period": "2026-11",
-                 *       "payDate": "2026-11-30"
+                 *       "period": "2026-11"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PayrollRunCreate"];
@@ -27976,6 +28086,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -28071,6 +28194,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -28165,6 +28301,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -28315,6 +28464,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -28410,6 +28572,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -29277,6 +29452,19 @@ export interface operations {
                      *       },
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -29373,6 +29561,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -29477,6 +29678,19 @@ export interface operations {
                      *       "unlock": null,
                      *       "problems": [],
                      *       "inputsChanged": [],
+                     *       "inputCutoff": "2026-11-25",
+                     *       "afterCutoff": [
+                     *         {
+                     *           "kind": "salary_revision",
+                     *           "employee": {
+                     *             "id": "00000000-0000-7000-8000-0000000000a5",
+                     *             "code": "ATS-000001",
+                     *             "name": "Asha A"
+                     *           },
+                     *           "recordedAt": "2026-11-26T05:30:00Z",
+                     *           "reference": "2026-11-01"
+                     *         }
+                     *       ],
                      *       "counts": {
                      *         "lop": 0,
                      *         "joiners": 0,
@@ -30088,6 +30302,96 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly createSalaryStructureFromTemplate: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Bengaluru template",
+                 *       "monthlyGross": "50000.00"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["SalaryTemplateRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Added. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "structure": {
+                     *         "id": "00000000-0000-7000-8000-000000000e31",
+                     *         "name": "Bengaluru template",
+                     *         "description": "From the template: Basic 50.00% of gross, HRA 50.00% of Basic, Special allowance the balance.",
+                     *         "active": true,
+                     *         "lines": [
+                     *           {
+                     *             "componentId": "00000000-0000-7000-8000-000000000e20",
+                     *             "code": "BASIC",
+                     *             "name": "Basic",
+                     *             "calc": "percent_ctc",
+                     *             "value": "50.00"
+                     *           },
+                     *           {
+                     *             "componentId": "00000000-0000-7000-8000-000000000e21",
+                     *             "code": "HRA",
+                     *             "name": "House rent allowance",
+                     *             "calc": "percent_basic",
+                     *             "value": "50.00"
+                     *           },
+                     *           {
+                     *             "componentId": "00000000-0000-7000-8000-000000000e22",
+                     *             "code": "SPECIAL",
+                     *             "name": "Special allowance",
+                     *             "calc": "balance",
+                     *             "value": null
+                     *           }
+                     *         ]
+                     *       },
+                     *       "template": {
+                     *         "basicPercent": "50.00",
+                     *         "hraPercent": "50.00",
+                     *         "metro": true
+                     *       },
+                     *       "breakdown": {
+                     *         "monthlyGross": "50000.00",
+                     *         "basic": "25000.00",
+                     *         "hra": "12500.00",
+                     *         "special": "12500.00",
+                     *         "employerPf": "1800.00",
+                     *         "gratuity": "1203.00",
+                     *         "monthlyCtc": "53003.00",
+                     *         "annualCtc": "636036.00"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["SalaryTemplateResult"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly getPayrollSettings: {
         readonly parameters: {
             readonly query?: never;
@@ -30113,6 +30417,16 @@ export interface operations {
                      *       "ptCode": "KA",
                      *       "lwfState": "KA",
                      *       "defaultRegime": "new",
+                     *       "payDateRule": "last_working_day",
+                     *       "inputCutoffDay": 25,
+                     *       "rounding": "nearest_rupee",
+                     *       "templateBasicPercent": "50.00",
+                     *       "templateHraPercent": "40.00",
+                     *       "templateHraMetroPercent": "50.00",
+                     *       "hraMetro": true,
+                     *       "ctcIncludesEmployerCosts": true,
+                     *       "gratuityPercent": "4.81",
+                     *       "maternityMedicalBonus": "3500.00",
                      *       "updatedAt": "2026-12-12T05:30:00Z"
                      *     }
                      */
@@ -30142,7 +30456,17 @@ export interface operations {
                  *       "esiEnabled": true,
                  *       "ptCode": "KA",
                  *       "lwfState": "KA",
-                 *       "defaultRegime": "new"
+                 *       "defaultRegime": "new",
+                 *       "payDateRule": "last_working_day",
+                 *       "inputCutoffDay": 25,
+                 *       "rounding": "nearest_rupee",
+                 *       "templateBasicPercent": "50.00",
+                 *       "templateHraPercent": "40.00",
+                 *       "templateHraMetroPercent": "50.00",
+                 *       "hraMetro": true,
+                 *       "ctcIncludesEmployerCosts": true,
+                 *       "gratuityPercent": "4.81",
+                 *       "maternityMedicalBonus": "3500.00"
                  *     }
                  */
                 readonly "application/json": components["schemas"]["PayrollSettingsWrite"];
@@ -30165,6 +30489,16 @@ export interface operations {
                      *       "ptCode": "KA",
                      *       "lwfState": "KA",
                      *       "defaultRegime": "new",
+                     *       "payDateRule": "last_working_day",
+                     *       "inputCutoffDay": 25,
+                     *       "rounding": "nearest_rupee",
+                     *       "templateBasicPercent": "50.00",
+                     *       "templateHraPercent": "40.00",
+                     *       "templateHraMetroPercent": "50.00",
+                     *       "hraMetro": true,
+                     *       "ctcIncludesEmployerCosts": true,
+                     *       "gratuityPercent": "4.81",
+                     *       "maternityMedicalBonus": "3500.00",
                      *       "updatedAt": "2026-12-12T05:30:00Z"
                      *     }
                      */

@@ -2106,6 +2106,24 @@ func (e OperationStatus) Valid() bool {
 	}
 }
 
+// Defines values for PayDateRule.
+const (
+	PayOnFixedDay       PayDateRule = "fixed_day"
+	PayOnLastWorkingDay PayDateRule = "last_working_day"
+)
+
+// Valid indicates whether the value is a known member of the PayDateRule enum.
+func (e PayDateRule) Valid() bool {
+	switch e {
+	case PayOnFixedDay:
+		return true
+	case PayOnLastWorkingDay:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PayableDaysBasis.
 const (
 	Calendar PayableDaysBasis = "calendar"
@@ -2859,6 +2877,45 @@ func (e ReturnCondition) Valid() bool {
 	case ReturnConditionGood:
 		return true
 	case ReturnConditionLost:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for Rounding.
+const (
+	RoundNearestRupee Rounding = "nearest_rupee"
+)
+
+// Valid indicates whether the value is a known member of the Rounding enum.
+func (e Rounding) Valid() bool {
+	switch e {
+	case RoundNearestRupee:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunAfterCutoffKind.
+const (
+	LateClaim          RunAfterCutoffKind = "claim"
+	LateLoan           RunAfterCutoffKind = "loan"
+	LateSalaryRevision RunAfterCutoffKind = "salary_revision"
+	LateUnpaidLeave    RunAfterCutoffKind = "unpaid_leave"
+)
+
+// Valid indicates whether the value is a known member of the RunAfterCutoffKind enum.
+func (e RunAfterCutoffKind) Valid() bool {
+	switch e {
+	case LateClaim:
+		return true
+	case LateLoan:
+		return true
+	case LateSalaryRevision:
+		return true
+	case LateUnpaidLeave:
 		return true
 	default:
 		return false
@@ -7614,6 +7671,9 @@ type PasswordResetRequest struct {
 	Identifier string `json:"identifier"`
 }
 
+// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+type PayDateRule string
+
 // PayableDaysBasis How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open).
 type PayableDaysBasis string
 
@@ -7755,16 +7815,18 @@ type PayrollRunCreate struct {
 	// Label Required for an off-cycle run; not given for the monthly run.
 	Label *string `json:"label,omitempty"`
 
-	// PayDate In the month or the next.
-	PayDate openapi_types.Date `json:"payDate"`
-	Period  string             `json:"period"`
+	// PayDate In the month or the next. When not given, the payroll settings' rule sets it (IMP-162): the last working day of the month by the company calendar, or the fixed pay day.
+	PayDate *openapi_types.Date `json:"payDate,omitempty"`
+	Period  string              `json:"period"`
 }
 
 // PayrollRunDetail defines model for PayrollRunDetail.
 type PayrollRunDetail struct {
-	ApprovedAt *time.Time `json:"approvedAt"`
-	ApprovedBy *string    `json:"approvedBy"`
-	ComputedAt *time.Time `json:"computedAt"`
+	// AfterCutoff The month's inputs recorded after the cutoff, oldest first; empty before the run is computed.
+	AfterCutoff []RunAfterCutoff `json:"afterCutoff"`
+	ApprovedAt  *time.Time       `json:"approvedAt"`
+	ApprovedBy  *string          `json:"approvedBy"`
+	ComputedAt  *time.Time       `json:"computedAt"`
 
 	// ComputedBy Display name.
 	ComputedBy *string `json:"computedBy"`
@@ -7786,6 +7848,9 @@ type PayrollRunDetail struct {
 	DisbursedAt *time.Time         `json:"disbursedAt"`
 	DisbursedBy *string            `json:"disbursedBy"`
 	Id          openapi_types.UUID `json:"id"`
+
+	// InputCutoff A regular run's input cutoff: the last day its month's inputs were taken, by the payroll values in force on the month's last day (IMP-162). Null for off-cycle and settlement runs.
+	InputCutoff *openapi_types.Date `json:"inputCutoff"`
 
 	// InputsChanged On a computed run, the inputs that changed since it was computed (IMP-101); approval is refused until it is computed again. Empty in any other state, and for a run computed before input fingerprints were kept.
 	InputsChanged []PayrollInputCategory `json:"inputsChanged"`
@@ -8044,10 +8109,27 @@ type PayrollRunVariancePrevious struct {
 
 // PayrollSettings defines model for PayrollSettings.
 type PayrollSettings struct {
-	DefaultRegime TaxRegime `json:"defaultRegime"`
-	EsiEnabled    bool      `json:"esiEnabled"`
-	LwfState      *LwfState `json:"lwfState"`
-	PayDay        int       `json:"payDay"`
+	// CtcIncludesEmployerCosts Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7).
+	CtcIncludesEmployerCosts bool      `json:"ctcIncludesEmployerCosts"`
+	DefaultRegime            TaxRegime `json:"defaultRegime"`
+	EsiEnabled               bool      `json:"esiEnabled"`
+
+	// GratuityPercent The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional.
+	GratuityPercent Percent2 `json:"gratuityPercent"`
+
+	// HraMetro Whether the company's city counts as a metro for the template's HRA. On by default: rule 279 of the Income-tax Rules 2026 lists Bengaluru (research 2026-12-16); to verify with the CA.
+	HraMetro bool `json:"hraMetro"`
+
+	// InputCutoffDay The day of the month paid after which inputs are flagged on the run (the 25th by default).
+	InputCutoffDay int       `json:"inputCutoffDay"`
+	LwfState       *LwfState `json:"lwfState"`
+
+	// MaternityMedicalBonus The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
+	MaternityMedicalBonus Rupees `json:"maternityMedicalBonus"`
+
+	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+	PayDateRule PayDateRule `json:"payDateRule"`
+	PayDay      int         `json:"payDay"`
 
 	// PayableDaysBasis How a month's payable days are counted. Calendar is the provisional default (BR-PAY-003 open).
 	PayableDaysBasis PayableDaysBasis `json:"payableDaysBasis"`
@@ -8056,15 +8138,41 @@ type PayrollSettings struct {
 	// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
 	PtCode *PtCode `json:"ptCode"`
 
+	// Rounding Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
+	Rounding Rounding `json:"rounding"`
+
+	// TemplateBasicPercent The salary structure template (IMP-162; item 7, BR-PAY-002), Basic as a percentage of monthly gross (50).
+	TemplateBasicPercent Percent2 `json:"templateBasicPercent"`
+
+	// TemplateHraMetroPercent HRA as a percentage of Basic where the company marks its city a metro (50).
+	TemplateHraMetroPercent Percent2 `json:"templateHraMetroPercent"`
+
+	// TemplateHraPercent HRA as a percentage of Basic where the city is not marked a metro (40).
+	TemplateHraPercent Percent2 `json:"templateHraPercent"`
+
 	// UpdatedAt Null until the settings are first saved; the values are then the defaults.
 	UpdatedAt *time.Time `json:"updatedAt"`
 }
 
 // PayrollSettingsWrite defines model for PayrollSettingsWrite.
 type PayrollSettingsWrite struct {
-	DefaultRegime TaxRegime `json:"defaultRegime"`
-	EsiEnabled    bool      `json:"esiEnabled"`
-	LwfState      *LwfState `json:"lwfState"`
+	CtcIncludesEmployerCosts *bool     `json:"ctcIncludesEmployerCosts,omitempty"`
+	DefaultRegime            TaxRegime `json:"defaultRegime"`
+	EsiEnabled               bool      `json:"esiEnabled"`
+
+	// GratuityPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	GratuityPercent *Percent2 `json:"gratuityPercent,omitempty"`
+	HraMetro        *bool     `json:"hraMetro,omitempty"`
+
+	// InputCutoffDay Inputs (salary revisions, unpaid leave and confirmed loss of pay, claims, loans) recorded after this day of the month paid, company time, are flagged on the run (IMP-162; item 8: the 25th). A day past the month's end is its last day. A change applies from its date, never to a month already approved.
+	InputCutoffDay *int      `json:"inputCutoffDay,omitempty"`
+	LwfState       *LwfState `json:"lwfState"`
+
+	// MaternityMedicalBonus Indian rupees as a decimal string, like "40000.00".
+	MaternityMedicalBonus *Rupees `json:"maternityMedicalBonus,omitempty"`
+
+	// PayDateRule How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8): the last working day of the month by the company calendar (its working week and company-wide published holidays), or payDay of the month paid (its last day in a shorter month).
+	PayDateRule *PayDateRule `json:"payDateRule,omitempty"`
 
 	// PayDay The day of the month salaries are paid; the month's last day when shorter.
 	PayDay int `json:"payDay"`
@@ -8075,6 +8183,18 @@ type PayrollSettingsWrite struct {
 
 	// PtCode The professional-tax scheme the statutory engine has rules for; null when none applies. West Bengal has rules from 1 October 2026 only (IMP-099).
 	PtCode *PtCode `json:"ptCode"`
+
+	// Rounding Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
+	Rounding *Rounding `json:"rounding,omitempty"`
+
+	// TemplateBasicPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	TemplateBasicPercent *Percent2 `json:"templateBasicPercent,omitempty"`
+
+	// TemplateHraMetroPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	TemplateHraMetroPercent *Percent2 `json:"templateHraMetroPercent,omitempty"`
+
+	// TemplateHraPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	TemplateHraPercent *Percent2 `json:"templateHraPercent,omitempty"`
 }
 
 // Payslip defines model for Payslip.
@@ -8194,6 +8314,9 @@ type PendingRequestStatus string
 
 // Percent Decimal percentage as a string, to avoid floating point (for example `"50.00"`).
 type Percent = string
+
+// Percent2 A percentage from 0 to 100 as a decimal string, like "50.00".
+type Percent2 = string
 
 // Permission defines model for Permission.
 type Permission struct {
@@ -9050,6 +9173,24 @@ type RoleList struct {
 	Data []Role `json:"data"`
 }
 
+// Rounding Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
+type Rounding string
+
+// RunAfterCutoff An input of the run's month recorded after its cutoff (IMP-162; item 8): flagged for payroll to review, not moved to the next month.
+type RunAfterCutoff struct {
+	Employee RunPeople `json:"employee"`
+
+	// Kind salary_revision: a revision in force by the month's end, recorded after the cutoff; unpaid_leave: unpaid leave in the month approved, or a loss-of-pay flag confirmed, after it; claim: a claim this run pays, verified after it; loan: a loan or advance whose recovery starts in the month, approved after it.
+	Kind       RunAfterCutoffKind `json:"kind"`
+	RecordedAt time.Time          `json:"recordedAt"`
+
+	// Reference The revision's effective date, the leave's dates or the day, or the claim or loan number.
+	Reference string `json:"reference"`
+}
+
+// RunAfterCutoffKind salary_revision: a revision in force by the month's end, recorded after the cutoff; unpaid_leave: unpaid leave in the month approved, or a loss-of-pay flag confirmed, after it; claim: a claim this run pays, verified after it; loan: a loan or advance whose recovery starts in the month, approved after it.
+type RunAfterCutoffKind string
+
 // RunArrears Arrears a monthly run pays one employee for earlier months already paid (IMP-093), worked out when the run is computed: a revision recorded later with an earlier effective date. effectiveFrom and recordedAt are those of the latest revision paid.
 type RunArrears struct {
 	EffectiveFrom openapi_types.Date `json:"effectiveFrom"`
@@ -9227,6 +9368,63 @@ type SalaryStructureWrite struct {
 	// Lines In order. Earnings only.
 	Lines []StructureLineWrite `json:"lines"`
 	Name  string               `json:"name"`
+}
+
+// SalaryTemplate defines model for SalaryTemplate.
+type SalaryTemplate struct {
+	// BasicPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	BasicPercent Percent2 `json:"basicPercent"`
+
+	// HraPercent A percentage from 0 to 100 as a decimal string, like "50.00".
+	HraPercent Percent2 `json:"hraPercent"`
+
+	// Metro Whether the metro HRA rate was used.
+	Metro bool `json:"metro"`
+}
+
+// SalaryTemplateBreakdown One month by the template (each line but the balance rounded half up to the rupee), and CTC: gross plus, when the company includes them, the employer's PF (EPF and EPS, on PF wages after the Code on Wages test and the ceiling in force, when PF is deducted) and the gratuity provision.
+type SalaryTemplateBreakdown struct {
+	// AnnualCtc Indian rupees as a decimal string, like "40000.00".
+	AnnualCtc Rupees `json:"annualCtc"`
+
+	// Basic Indian rupees as a decimal string, like "40000.00".
+	Basic Rupees `json:"basic"`
+
+	// EmployerPf Indian rupees as a decimal string, like "40000.00".
+	EmployerPf Rupees `json:"employerPf"`
+
+	// Gratuity Indian rupees as a decimal string, like "40000.00".
+	Gratuity Rupees `json:"gratuity"`
+
+	// Hra Indian rupees as a decimal string, like "40000.00".
+	Hra Rupees `json:"hra"`
+
+	// MonthlyCtc Indian rupees as a decimal string, like "40000.00".
+	MonthlyCtc Rupees `json:"monthlyCtc"`
+
+	// MonthlyGross Indian rupees as a decimal string, like "40000.00".
+	MonthlyGross Rupees `json:"monthlyGross"`
+
+	// Special Indian rupees as a decimal string, like "40000.00".
+	Special Rupees `json:"special"`
+}
+
+// SalaryTemplateRequest defines model for SalaryTemplateRequest.
+type SalaryTemplateRequest struct {
+	// Description Optional; the template's split is described when none is given.
+	Description *string `json:"description"`
+
+	// MonthlyGross Optional; a month's gross to show the split and the CTC for.
+	MonthlyGross *Rupees `json:"monthlyGross,omitempty"`
+	Name         string  `json:"name"`
+}
+
+// SalaryTemplateResult defines model for SalaryTemplateResult.
+type SalaryTemplateResult struct {
+	// Breakdown Present when a monthly gross was given.
+	Breakdown *SalaryTemplateBreakdown `json:"breakdown,omitempty"`
+	Structure SalaryStructure          `json:"structure"`
+	Template  SalaryTemplate           `json:"template"`
 }
 
 // Scope defines model for Scope.
@@ -11760,6 +11958,12 @@ type CreateSalaryStructureParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// CreateSalaryStructureFromTemplateParams defines parameters for CreateSalaryStructureFromTemplate.
+type CreateSalaryStructureFromTemplateParams struct {
+	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CreateSettlementParams defines parameters for CreateSettlement.
 type CreateSettlementParams struct {
 	// IdempotencyKey Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again.
@@ -12370,6 +12574,9 @@ type PreviewSalaryJSONRequestBody = SalaryPreviewRequest
 
 // CreateSalaryStructureJSONRequestBody defines body for CreateSalaryStructure for application/json ContentType.
 type CreateSalaryStructureJSONRequestBody = SalaryStructureWrite
+
+// CreateSalaryStructureFromTemplateJSONRequestBody defines body for CreateSalaryStructureFromTemplate for application/json ContentType.
+type CreateSalaryStructureFromTemplateJSONRequestBody = SalaryTemplateRequest
 
 // ReplaceSalaryStructureJSONRequestBody defines body for ReplaceSalaryStructure for application/json ContentType.
 type ReplaceSalaryStructureJSONRequestBody = SalaryStructureWrite
@@ -13416,6 +13623,9 @@ type ServerInterface interface {
 	// CreateSalaryStructure Add a salary structure
 	// (POST /payroll/salary-structures)
 	CreateSalaryStructure(w http.ResponseWriter, r *http.Request, params CreateSalaryStructureParams)
+	// CreateSalaryStructureFromTemplate Add a salary structure from the template
+	// (POST /payroll/salary-structures/from-template)
+	CreateSalaryStructureFromTemplate(w http.ResponseWriter, r *http.Request, params CreateSalaryStructureFromTemplateParams)
 	// GetSalaryStructure A salary structure
 	// (GET /payroll/salary-structures/{structureId})
 	GetSalaryStructure(w http.ResponseWriter, r *http.Request, structureId openapi_types.UUID)
@@ -15356,6 +15566,12 @@ func (_ Unimplemented) ListSalaryStructures(w http.ResponseWriter, r *http.Reque
 // CreateSalaryStructure Add a salary structure
 // (POST /payroll/salary-structures)
 func (_ Unimplemented) CreateSalaryStructure(w http.ResponseWriter, r *http.Request, params CreateSalaryStructureParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateSalaryStructureFromTemplate Add a salary structure from the template
+// (POST /payroll/salary-structures/from-template)
+func (_ Unimplemented) CreateSalaryStructureFromTemplate(w http.ResponseWriter, r *http.Request, params CreateSalaryStructureFromTemplateParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -24872,6 +25088,47 @@ func (siw *ServerInterfaceWrapper) CreateSalaryStructure(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// CreateSalaryStructureFromTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateSalaryStructureFromTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateSalaryStructureFromTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSalaryStructureFromTemplate(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSalaryStructure operation middleware
 func (siw *ServerInterfaceWrapper) GetSalaryStructure(w http.ResponseWriter, r *http.Request) {
 
@@ -28423,6 +28680,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/payroll/salary-structures", wrapper.CreateSalaryStructure)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/payroll/salary-structures/from-template", wrapper.CreateSalaryStructureFromTemplate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/payroll/salary-structures/{structureId}", wrapper.GetSalaryStructure)
@@ -86331,6 +86591,244 @@ func (response CreateSalaryStructuredefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type CreateSalaryStructureFromTemplateRequestObject struct {
+	Params CreateSalaryStructureFromTemplateParams
+	Body   *CreateSalaryStructureFromTemplateJSONRequestBody
+}
+
+type CreateSalaryStructureFromTemplateResponseObject interface {
+	VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error
+}
+
+type CreateSalaryStructureFromTemplate201ResponseHeaders struct {
+	ETag       *string
+	Location   *string
+	XRequestId *string
+}
+
+type CreateSalaryStructureFromTemplate201JSONResponse struct {
+	Body    SalaryTemplateResult
+	Headers CreateSalaryStructureFromTemplate201ResponseHeaders
+}
+
+func (response CreateSalaryStructureFromTemplate201JSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSalaryStructureFromTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSalaryStructureFromTemplate401ApplicationProblemPlusJSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSalaryStructureFromTemplate403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSalaryStructureFromTemplate403ApplicationProblemPlusJSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSalaryStructureFromTemplate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSalaryStructureFromTemplate409ApplicationProblemPlusJSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSalaryStructureFromTemplate422ApplicationProblemPlusJSONResponse struct {
+	UnprocessableContentApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSalaryStructureFromTemplate422ApplicationProblemPlusJSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSalaryStructureFromTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSalaryStructureFromTemplate429ApplicationProblemPlusJSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSalaryStructureFromTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response CreateSalaryStructureFromTemplatedefaultApplicationProblemPlusJSONResponse) VisitCreateSalaryStructureFromTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSalaryStructureRequestObject struct {
 	StructureId openapi_types.UUID `json:"structureId"`
 }
@@ -105262,6 +105760,9 @@ type StrictServerInterface interface {
 	// CreateSalaryStructure Add a salary structure
 	// (POST /payroll/salary-structures)
 	CreateSalaryStructure(ctx context.Context, request CreateSalaryStructureRequestObject) (CreateSalaryStructureResponseObject, error)
+	// CreateSalaryStructureFromTemplate Add a salary structure from the template
+	// (POST /payroll/salary-structures/from-template)
+	CreateSalaryStructureFromTemplate(ctx context.Context, request CreateSalaryStructureFromTemplateRequestObject) (CreateSalaryStructureFromTemplateResponseObject, error)
 	// GetSalaryStructure A salary structure
 	// (GET /payroll/salary-structures/{structureId})
 	GetSalaryStructure(ctx context.Context, request GetSalaryStructureRequestObject) (GetSalaryStructureResponseObject, error)
@@ -113491,6 +113992,39 @@ func (sh *strictHandler) CreateSalaryStructure(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateSalaryStructureResponseObject); ok {
 		if err := validResponse.VisitCreateSalaryStructureResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSalaryStructureFromTemplate operation middleware
+func (sh *strictHandler) CreateSalaryStructureFromTemplate(w http.ResponseWriter, r *http.Request, params CreateSalaryStructureFromTemplateParams) {
+	var request CreateSalaryStructureFromTemplateRequestObject
+
+	request.Params = params
+
+	var body CreateSalaryStructureFromTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSalaryStructureFromTemplate(ctx, request.(CreateSalaryStructureFromTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSalaryStructureFromTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSalaryStructureFromTemplateResponseObject); ok {
+		if err := validResponse.VisitCreateSalaryStructureFromTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -311,6 +311,8 @@ paths:
     $ref: paths/payroll.yaml#/component
   /payroll/salary-structures:
     $ref: paths/payroll.yaml#/structures
+  /payroll/salary-structures/from-template:
+    $ref: paths/payroll.yaml#/structures-from-template
   /payroll/salary-structures/{structureId}:
     $ref: paths/payroll.yaml#/structure
   /payroll/salary-preview:

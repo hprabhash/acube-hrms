@@ -22,6 +22,23 @@ LwfState:
 TaxRegime:
   type: string
   enum: [new, old]
+PayDateRule:
+  type: string
+  enum: [last_working_day, fixed_day]
+  x-enum-varnames: [PayOnLastWorkingDay, PayOnFixedDay]
+  description: >-
+    How a run's pay date is set when payroll gives none (IMP-162; owner decision 2026-12-16 item 8):
+    the last working day of the month by the company calendar (its working week and company-wide
+    published holidays), or payDay of the month paid (its last day in a shorter month).
+Rounding:
+  type: string
+  enum: [nearest_rupee]
+  x-enum-varnames: [RoundNearestRupee]
+  description: Each component rounded half up to the rupee (IMP-162; item 8). The only rule the engine has.
+Percent:
+  type: string
+  pattern: "^\\d{1,3}(\\.\\d{1,2})?$"
+  description: A percentage from 0 to 100 as a decimal string, like "50.00".
 PayrollSettingsWrite:
   type: object
   additionalProperties: false
@@ -44,9 +61,37 @@ PayrollSettingsWrite:
       $ref: "#/LwfState"
     defaultRegime:
       $ref: "#/TaxRegime"
+    payDateRule:
+      $ref: "#/PayDateRule"
+    inputCutoffDay:
+      type: integer
+      minimum: 1
+      maximum: 31
+      description: >-
+        Inputs (salary revisions, unpaid leave and confirmed loss of pay, claims, loans) recorded after
+        this day of the month paid, company time, are flagged on the run (IMP-162; item 8: the 25th).
+        A day past the month's end is its last day. A change applies from its date, never to a month
+        already approved.
+    rounding:
+      $ref: "#/Rounding"
+    templateBasicPercent:
+      $ref: "#/Percent"
+    templateHraPercent:
+      $ref: "#/Percent"
+    templateHraMetroPercent:
+      $ref: "#/Percent"
+    hraMetro:
+      type: boolean
+    ctcIncludesEmployerCosts:
+      type: boolean
+    gratuityPercent:
+      $ref: "#/Percent"
+    maternityMedicalBonus:
+      $ref: "#/Rupees"
 PayrollSettings:
   type: object
-  required: [payDay, payableDaysBasis, pfEnabled, esiEnabled, ptCode, lwfState, defaultRegime, updatedAt]
+  required: [payDay, payableDaysBasis, pfEnabled, esiEnabled, ptCode, lwfState, defaultRegime, updatedAt, payDateRule, inputCutoffDay, rounding,
+             templateBasicPercent, templateHraPercent, templateHraMetroPercent, hraMetro, ctcIncludesEmployerCosts, gratuityPercent, maternityMedicalBonus]
   properties:
     payDay:
       type: integer
@@ -66,6 +111,36 @@ PayrollSettings:
       type: [string, "null"]
       format: date-time
       description: Null until the settings are first saved; the values are then the defaults.
+    payDateRule:
+      $ref: "#/PayDateRule"
+    inputCutoffDay:
+      type: integer
+      description: The day of the month paid after which inputs are flagged on the run (the 25th by default).
+    rounding:
+      $ref: "#/Rounding"
+    templateBasicPercent:
+      $ref: "#/Percent"
+      description: The salary structure template (IMP-162; item 7, BR-PAY-002), Basic as a percentage of monthly gross (50).
+    templateHraPercent:
+      $ref: "#/Percent"
+      description: HRA as a percentage of Basic where the city is not marked a metro (40).
+    templateHraMetroPercent:
+      $ref: "#/Percent"
+      description: HRA as a percentage of Basic where the company marks its city a metro (50).
+    hraMetro:
+      type: boolean
+      description: >-
+        Whether the company's city counts as a metro for the template's HRA. On by default: rule 279 of
+        the Income-tax Rules 2026 lists Bengaluru (research 2026-12-16); to verify with the CA.
+    ctcIncludesEmployerCosts:
+      type: boolean
+      description: Whether CTC includes the employer's PF (EPF and EPS) and the gratuity provision on top of gross (item 7).
+    gratuityPercent:
+      $ref: "#/Percent"
+      description: The gratuity provision in CTC, as a percentage of Basic (4.81, from 15/26 of a month's Basic a year of service). Provisional.
+    maternityMedicalBonus:
+      $ref: "#/Rupees"
+      description: The maternity medical bonus paid as an earning (F3; Rs 3,500 or the amount notified). Provisional.
 ComponentKind:
   type: string
   enum: [earning, deduction]
@@ -252,6 +327,68 @@ SalaryPreview:
       type: array
       items:
         $ref: "#/SalaryLine"
+SalaryTemplateRequest:
+  type: object
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    description:
+      type: [string, "null"]
+      maxLength: 500
+      description: Optional; the template's split is described when none is given.
+    monthlyGross:
+      $ref: "#/Rupees"
+      description: Optional; a month's gross to show the split and the CTC for.
+SalaryTemplate:
+  type: object
+  required: [basicPercent, hraPercent, metro]
+  properties:
+    basicPercent:
+      $ref: "#/Percent"
+    hraPercent:
+      $ref: "#/Percent"
+    metro:
+      type: boolean
+      description: Whether the metro HRA rate was used.
+SalaryTemplateBreakdown:
+  type: object
+  required: [monthlyGross, basic, hra, special, employerPf, gratuity, monthlyCtc, annualCtc]
+  description: >-
+    One month by the template (each line but the balance rounded half up to the rupee), and CTC:
+    gross plus, when the company includes them, the employer's PF (EPF and EPS, on PF wages after the
+    Code on Wages test and the ceiling in force, when PF is deducted) and the gratuity provision.
+  properties:
+    monthlyGross:
+      $ref: "#/Rupees"
+    basic:
+      $ref: "#/Rupees"
+    hra:
+      $ref: "#/Rupees"
+    special:
+      $ref: "#/Rupees"
+    employerPf:
+      $ref: "#/Rupees"
+    gratuity:
+      $ref: "#/Rupees"
+    monthlyCtc:
+      $ref: "#/Rupees"
+    annualCtc:
+      $ref: "#/Rupees"
+SalaryTemplateResult:
+  type: object
+  required: [structure, template]
+  properties:
+    structure:
+      $ref: "#/SalaryStructure"
+    template:
+      $ref: "#/SalaryTemplate"
+    breakdown:
+      $ref: "#/SalaryTemplateBreakdown"
+      description: Present when a monthly gross was given.
 EmployeeSalaryCreate:
   type: object
   additionalProperties: false
@@ -464,7 +601,7 @@ PayrollRunKind:
 PayrollRunCreate:
   type: object
   additionalProperties: false
-  required: [period, payDate]
+  required: [period]
   properties:
     kind:
       $ref: "#/PayrollRunKind"
@@ -479,7 +616,9 @@ PayrollRunCreate:
     payDate:
       type: string
       format: date
-      description: In the month or the next.
+      description: >-
+        In the month or the next. When not given, the payroll settings' rule sets it (IMP-162): the
+        last working day of the month by the company calendar, or the fixed pay day.
 RunProblem:
   type: object
   required: [employee, problem]
@@ -509,12 +648,48 @@ StatutoryDue:
       type: [string, "null"]
       format: date
       description: The deposit date under the provisional rules (PAYROLL_STATUTORY_SOURCES.md); null where it depends on the state.
+RunAfterCutoff:
+  type: object
+  required: [kind, employee, recordedAt, reference]
+  description: >-
+    An input of the run's month recorded after its cutoff (IMP-162; item 8): flagged for payroll to
+    review, not moved to the next month.
+  properties:
+    kind:
+      type: string
+      enum: [salary_revision, unpaid_leave, claim, loan]
+      x-enum-varnames: [LateSalaryRevision, LateUnpaidLeave, LateClaim, LateLoan]
+      description: >-
+        salary_revision: a revision in force by the month's end, recorded after the cutoff;
+        unpaid_leave: unpaid leave in the month approved, or a loss-of-pay flag confirmed, after it;
+        claim: a claim this run pays, verified after it; loan: a loan or advance whose recovery starts
+        in the month, approved after it.
+    employee:
+      $ref: "#/RunPeople"
+    recordedAt:
+      type: string
+      format: date-time
+    reference:
+      type: string
+      maxLength: 40
+      description: The revision's effective date, the leave's dates or the day, or the claim or loan number.
 PayrollRunDetail:
   allOf:
     - $ref: "#/PayrollRun"
     - type: object
-      required: [problems, inputsChanged, counts, statutory]
+      required: [problems, inputsChanged, counts, statutory, inputCutoff, afterCutoff]
       properties:
+        inputCutoff:
+          type: [string, "null"]
+          format: date
+          description: >-
+            A regular run's input cutoff: the last day its month's inputs were taken, by the payroll
+            values in force on the month's last day (IMP-162). Null for off-cycle and settlement runs.
+        afterCutoff:
+          type: array
+          description: The month's inputs recorded after the cutoff, oldest first; empty before the run is computed.
+          items:
+            $ref: "#/RunAfterCutoff"
         problems:
           type: array
           items:

@@ -118,8 +118,14 @@ func detail(ctx context.Context, tx db.Tx, r api.PayrollRun) (api.PayrollRunDeta
 		ComputedAt: r.ComputedAt, ComputedBy: r.ComputedBy, YouComputed: r.YouComputed,
 		ApprovedAt: r.ApprovedAt, ApprovedBy: r.ApprovedBy, DisbursedAt: r.DisbursedAt, DisbursedBy: r.DisbursedBy,
 		Totals: r.Totals, Unlock: r.Unlock, Problems: []api.RunProblem{}, Statutory: []api.StatutoryDue{},
-		InputsChanged: []api.PayrollInputCategory{},
+		InputsChanged: []api.PayrollInputCategory{}, AfterCutoff: []api.RunAfterCutoff{},
 	}
+	// Inputs recorded after the month's cutoff (IMP-162): flagged here, not moved.
+	cutoff, late, err := afterCutoff(ctx, tx, r.Id)
+	if err != nil {
+		return d, err
+	}
+	d.InputCutoff, d.AfterCutoff = cutoff, late
 	changed, err := inputsChangedSince(ctx, tx, r.Id)
 	if err != nil {
 		return d, err
@@ -836,7 +842,7 @@ func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRu
 		if err != nil {
 			return module.Invalid("/period", "format", "Choose a month.")
 		}
-		if in.PayDate.Before(period) || !in.PayDate.Before(period.AddDate(0, 2, 0)) {
+		if in.PayDate != nil && (in.PayDate.Before(period) || !in.PayDate.Before(period.AddDate(0, 2, 0))) {
 			return module.Invalid("/payDate", "range", "The pay date is in the month or the next.")
 		}
 		kind := api.PayrollRunKindRegular
@@ -872,9 +878,16 @@ func (h *Handlers) CreatePayrollRun(ctx context.Context, req api.CreatePayrollRu
 		if exists && kind == api.PayrollRunKindRegular {
 			return module.Conflict("run_exists", "This month already has a payroll run.")
 		}
+		// No pay date given: the settings' rule decides (IMP-162; the last working day by default).
+		var payDate time.Time
+		if in.PayDate != nil {
+			payDate = in.PayDate.Time
+		} else if payDate, err = payDateOf(ctx, tx, period); err != nil {
+			return err
+		}
 		var id openapi_types.UUID
 		if err := tx.QueryRow(ctx, `INSERT INTO payroll_runs (tenant_id, period, pay_date, kind, label) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-			b.TenantID, period, in.PayDate.Time, string(kind), label).Scan(&id); err != nil {
+			b.TenantID, period, payDate, string(kind), label).Scan(&id); err != nil {
 			return err
 		}
 		r, err := readRun(ctx, tx, id)

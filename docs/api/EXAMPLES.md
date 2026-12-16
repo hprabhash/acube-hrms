@@ -61,6 +61,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-000000000e21` | Salary component HRA | earning, excluded |
 | `00000000-0000-7000-8000-000000000e22` | Salary component SPECIAL | earning, excluded |
 | `00000000-0000-7000-8000-000000000e30` | Salary structure Standard | basic 40% of CTC, HRA 50% of basic, balance special |
+| `00000000-0000-7000-8000-000000000e31` | Salary structure Template staff, from the template (IMP-162) | basic 50% of gross, HRA 50% of basic (metro), balance special |
 | `00000000-0000-7000-8000-000000000e40` | Asha's salary revision | from 2026-04-01, CTC 12,00,000 |
 | `00000000-0000-7000-8000-000000000f50` | Tenant A's November 2026 payroll run (IMP-079) | pay date 2026-11-30 |
 | `00000000-0000-7000-8000-00000000c001` | Asha A's salary advance LN-2026-001 (IMP-108) | ₹30,000 over 3 months, from December 2026 |

@@ -125,6 +125,16 @@ _settingsEx: &settingsEx
   ptCode: KA
   lwfState: KA
   defaultRegime: new
+  payDateRule: last_working_day
+  inputCutoffDay: 25
+  rounding: nearest_rupee
+  templateBasicPercent: "50.00"
+  templateHraPercent: "40.00"
+  templateHraMetroPercent: "50.00"
+  hraMetro: true
+  ctcIncludesEmployerCosts: true
+  gratuityPercent: "4.81"
+  maternityMedicalBonus: "3500.00"
 _component: &component
   id: 00000000-0000-7000-8000-000000000e20
   code: BASIC
@@ -355,6 +365,57 @@ structures:
       "409": *r409
       "422": *r422
 
+structures-from-template:
+  post:
+    operationId: createSalaryStructureFromTemplate
+    tags: [Payroll]
+    summary: Add a salary structure from the template
+    description: >-
+      Builds a structure from the payroll settings' template (IMP-162; owner decision 2026-12-16
+      item 7, BR-PAY-002): BASIC a percentage of the CTC it splits (the gross), HRA a percentage of
+      Basic (the metro rate when the city is marked a metro), SPECIAL the balance. Needs active
+      earnings coded BASIC, HRA and SPECIAL (409 template_components); a name is unique (409
+      name_taken). With a monthly gross, it also returns the month's split and the CTC with the
+      employer's PF and gratuity. A later change to the template builds new structures only.
+      Provisional values; no compliance is claimed.
+    security: *unsafe
+    x-acube-authorization: *salaryManage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: salary_structure.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/payroll.yaml#/SalaryTemplateRequest"
+          example: { name: Bengaluru template, monthlyGross: "50000.00" }
+    responses:
+      <<: *guarded
+      "201":
+        description: Added.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/payroll.yaml#/SalaryTemplateResult"
+            example:
+              structure:
+                id: 00000000-0000-7000-8000-000000000e31
+                name: Bengaluru template
+                description: "From the template: Basic 50.00% of gross, HRA 50.00% of Basic, Special allowance the balance."
+                active: true
+                lines:
+                  - { componentId: 00000000-0000-7000-8000-000000000e20, code: BASIC, name: Basic, calc: percent_ctc, value: "50.00" }
+                  - { componentId: 00000000-0000-7000-8000-000000000e21, code: HRA, name: House rent allowance, calc: percent_basic, value: "50.00" }
+                  - { componentId: 00000000-0000-7000-8000-000000000e22, code: SPECIAL, name: Special allowance, calc: balance, value: null }
+              template: { basicPercent: "50.00", hraPercent: "50.00", metro: true }
+              breakdown: { monthlyGross: "50000.00", basic: "25000.00", hra: "12500.00", special: "12500.00", employerPf: "1800.00", gratuity: "1203.00", monthlyCtc: "53003.00", annualCtc: "636036.00" }
+      "409": *r409
+      "422": *r422
+
 structure:
   parameters:
     - *structureId
@@ -549,6 +610,9 @@ _runDetail: &runDetail
   <<: *run
   problems: []
   inputsChanged: []
+  inputCutoff: "2026-11-25"
+  afterCutoff:
+    - { kind: salary_revision, employee: *people, recordedAt: "2026-11-26T05:30:00Z", reference: "2026-11-01" }
   counts: { lop: 0, joiners: 0, leavers: 0, held: 0, noSalary: 0, variable: 0, noPan: 0 }
   statutory:
     - { code: EPF, employees: 1, employeeShare: "3000.00", employerShare: "3125.00", total: "6125.00", dueBy: "2026-12-15" }
@@ -630,7 +694,9 @@ runs:
       Opens the month as a draft. One monthly (regular) run a month (409 run_exists). An
       off-cycle run (kind off_cycle, IMP-092) pays one-time amounts outside it, any number a
       month, and needs a label (422 /label; a monthly run has none). The pay date is in the month
-      or the next (422 /payDate). Payroll settings must be saved first (409 no_settings).
+      or the next (422 /payDate); when not given, the payroll settings' rule sets it (IMP-162): the
+      last working day of the month by the company calendar, or the fixed pay day. Payroll settings
+      must be saved first (409 no_settings).
     security: *unsafe
     x-acube-authorization: *runsManage
     x-acube-rate-limit: standard-write
@@ -644,7 +710,7 @@ runs:
         application/json:
           schema:
             $ref: "../components/payroll.yaml#/PayrollRunCreate"
-          example: { period: "2026-11", payDate: "2026-11-30" }
+          example: { period: "2026-11" }
     responses:
       <<: *guarded
       "201":

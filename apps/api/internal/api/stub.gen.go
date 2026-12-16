@@ -1128,6 +1128,10 @@ func (Unserved) CreateSalaryStructure(context.Context, CreateSalaryStructureRequ
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) CreateSalaryStructureFromTemplate(context.Context, CreateSalaryStructureFromTemplateRequestObject) (CreateSalaryStructureFromTemplateResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetSalaryStructure(context.Context, GetSalaryStructureRequestObject) (GetSalaryStructureResponseObject, error) {
 	return nil, ErrNotImplemented
 }
