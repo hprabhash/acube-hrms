@@ -22,3 +22,7 @@ func (x problem) VisitGetNotificationSettingsResponse(w http.ResponseWriter) err
 func (x problem) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
 	return x.Write(w)
 }
+func (x problem) VisitListIntegrationsResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}

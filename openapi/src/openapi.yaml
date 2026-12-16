@@ -127,6 +127,10 @@ paths:
     $ref: paths/organization.yaml#/settings
   /notification-settings:
     $ref: paths/organization.yaml#/notification-settings
+  /notification-settings/templates/{notificationType}/test:
+    $ref: paths/organization.yaml#/notification-template-test
+  /integrations:
+    $ref: paths/organization.yaml#/integrations
   /branches:
     $ref: paths/organization.yaml#/branches
   /branches/{branchId}:

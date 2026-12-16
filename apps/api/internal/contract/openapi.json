@@ -2790,6 +2790,195 @@
     }
    }
   },
+  "/notification-settings/templates/{notificationType}/test": {
+   "parameters": [
+    {
+     "name": "notificationType",
+     "in": "path",
+     "required": true,
+     "description": "A notification type that sends email, such as payroll.payslip_ready.",
+     "schema": {
+      "type": "string",
+      "pattern": "^[a-z][a-z_]*\\.[a-z][a-z_]*$",
+      "maxLength": 80
+     }
+    }
+   ],
+   "post": {
+    "operationId": "sendNotificationTemplateTest",
+    "tags": [
+     "Notifications"
+    ],
+    "summary": "Send a test email of a template",
+    "description": "Sends the template, with its saved subject and intro and fictional sample values, to the caller's own sign-in email only, through the encrypted outbox (IMP-150). It creates no notification and changes no setting. A mandatory email may be tested too. In the demo it goes to the console sink. An unknown type, or one that sends no email, is 404; with no outgoing email set up, 409 email_not_configured. At most 5 an hour per user (429). Audited with the type only.",
+    "security": [
+     {
+      "session": [],
+      "csrfToken": []
+     }
+    ],
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "All-branch grants only; the email goes to the caller alone."
+    },
+    "x-acube-rate-limit": "standard-write",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "notification.template_tested",
+    "responses": {
+     "200": {
+      "description": "Queued.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TemplateTest"
+        },
+        "example": {
+         "delivery": "console"
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "404": {
+      "$ref": "#/components/responses/NotFound"
+     },
+     "409": {
+      "$ref": "#/components/responses/Conflict"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
+  "/integrations": {
+   "get": {
+    "operationId": "listIntegrations",
+    "tags": [
+     "Organization"
+    ],
+    "summary": "Integrations",
+    "description": "The fixed catalogue of integrations (IMP-150; ADM-001) and the true state of each: Google sign-in (available when the operator has set up the Google client and the company allows it, with the number of linked users), email delivery (the demo console or not set up, with the last 7 days' delivery counts), the generic bank advice (with whether the caller may open payroll runs), and those not available in this release, each with its reason and source (BR-INT-001). Nothing is ever shown as connected that is not.",
+    "x-acube-authorization": {
+     "permission": "organization.settings.manage",
+     "scopes": [
+      "all"
+     ],
+     "resourceCheck": "The caller's organization only; all-branch grants only."
+    },
+    "x-acube-rate-limit": "standard-read",
+    "x-acube-sensitivity": "internal",
+    "x-acube-audit": "none",
+    "responses": {
+     "200": {
+      "description": "The integrations.",
+      "headers": {
+       "X-Request-Id": {
+        "$ref": "#/components/headers/RequestId"
+       }
+      },
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/IntegrationList"
+        },
+        "example": {
+         "data": [
+          {
+           "key": "google_sign_in",
+           "name": "Google sign-in",
+           "category": "sign_in",
+           "status": "available",
+           "reason": "in_use",
+           "source": "AUTH-002",
+           "google": {
+            "configured": true,
+            "allowed": true,
+            "linkedUsers": 2
+           }
+          },
+          {
+           "key": "email_delivery",
+           "name": "Email delivery",
+           "category": "notifications",
+           "status": "available",
+           "reason": "console_demo",
+           "source": "KL-28",
+           "email": {
+            "delivery": "console",
+            "days": 7,
+            "deliveries": {
+             "queued": 3,
+             "accepted": 12,
+             "delivered": 0,
+             "bounced": 0,
+             "failed": 0,
+             "suppressed": 4,
+             "suppressedBy": {
+              "companySwitch": 0,
+              "templateSwitch": 1,
+              "preference": 3,
+              "notConfigured": 0
+             }
+            }
+           }
+          },
+          {
+           "key": "bank_advice",
+           "name": "Bank advice file",
+           "category": "payroll",
+           "status": "available",
+           "reason": "generic_export",
+           "source": "PAY-011",
+           "bankAdvice": {
+            "format": "generic",
+            "canOpenRuns": true
+           }
+          },
+          {
+           "key": "microsoft_sign_in",
+           "name": "Microsoft 365 sign-in",
+           "category": "sign_in",
+           "status": "not_available",
+           "reason": "deferred",
+           "source": "AUTH-015"
+          }
+         ]
+        }
+       }
+      }
+     },
+     "401": {
+      "$ref": "#/components/responses/Unauthorized"
+     },
+     "403": {
+      "$ref": "#/components/responses/Forbidden"
+     },
+     "429": {
+      "$ref": "#/components/responses/TooManyRequests"
+     },
+     "default": {
+      "$ref": "#/components/responses/Problem"
+     }
+    }
+   }
+  },
   "/branches": {
    "get": {
     "operationId": "listBranches",
@@ -37109,6 +37298,251 @@
          "type": "boolean"
         }
        }
+      }
+     }
+    }
+   },
+   "TemplateTest": {
+    "type": "object",
+    "required": [
+     "delivery"
+    ],
+    "properties": {
+     "delivery": {
+      "type": "string",
+      "enum": [
+       "console"
+      ],
+      "description": "Where the test went. console is the demo's console sink; no email provider is connected (KL-28)."
+     }
+    }
+   },
+   "GoogleIntegration": {
+    "type": "object",
+    "required": [
+     "configured",
+     "allowed",
+     "linkedUsers"
+    ],
+    "properties": {
+     "configured": {
+      "type": "boolean",
+      "description": "Whether the operator has set up the Google client. Without it the company switch is not offered."
+     },
+     "allowed": {
+      "type": "boolean",
+      "description": "The company switch, organization settings googleSignInAllowed."
+     },
+     "linkedUsers": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "How many of the company's active users have a Google account linked (a count only)."
+     }
+    }
+   },
+   "DeliverySummary": {
+    "type": "object",
+    "description": "The company's notification email deliveries in the window, by state. Counts only; never a recipient, subject or body.",
+    "required": [
+     "queued",
+     "accepted",
+     "delivered",
+     "bounced",
+     "failed",
+     "suppressed",
+     "suppressedBy"
+    ],
+    "properties": {
+     "queued": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "accepted": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "delivered": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "bounced": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "failed": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "suppressed": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "suppressedBy": {
+      "type": "object",
+      "required": [
+       "companySwitch",
+       "templateSwitch",
+       "preference",
+       "notConfigured"
+      ],
+      "properties": {
+       "companySwitch": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "templateSwitch": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "preference": {
+        "type": "integer",
+        "minimum": 0
+       },
+       "notConfigured": {
+        "type": "integer",
+        "minimum": 0
+       }
+      }
+     }
+    }
+   },
+   "EmailIntegration": {
+    "type": "object",
+    "required": [
+     "delivery",
+     "days",
+     "deliveries"
+    ],
+    "properties": {
+     "delivery": {
+      "type": "string",
+      "enum": [
+       "console",
+       "none"
+      ],
+      "description": "console is the demo's console sink; no email provider is connected (KL-28)."
+     },
+     "days": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 31,
+      "description": "The window of the delivery counts, in days (7)."
+     },
+     "deliveries": {
+      "$ref": "#/components/schemas/DeliverySummary"
+     }
+    }
+   },
+   "BankAdviceIntegration": {
+    "type": "object",
+    "required": [
+     "format",
+     "canOpenRuns"
+    ],
+    "properties": {
+     "format": {
+      "type": "string",
+      "enum": [
+       "generic"
+      ],
+      "description": "The generic bank advice, exported from an approved or paid payroll run (PAY-011). No bank-specific format."
+     },
+     "canOpenRuns": {
+      "type": "boolean",
+      "description": "Whether the caller holds payroll.runs.view, so the page links to the payroll runs."
+     }
+    }
+   },
+   "Integration": {
+    "type": "object",
+    "required": [
+     "key",
+     "name",
+     "category",
+     "status",
+     "reason",
+     "source"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "enum": [
+       "google_sign_in",
+       "email_delivery",
+       "bank_advice",
+       "microsoft_sign_in",
+       "microsoft_teams",
+       "slack",
+       "essl_biometric",
+       "hdfc_salary_file",
+       "traces",
+       "jira_cloud"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "maxLength": 80
+     },
+     "category": {
+      "type": "string",
+      "enum": [
+       "sign_in",
+       "notifications",
+       "payroll",
+       "attendance",
+       "compliance",
+       "work"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "available",
+       "not_configured",
+       "not_available"
+      ],
+      "description": "available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason."
+     },
+     "reason": {
+      "type": "string",
+      "enum": [
+       "in_use",
+       "operator_setup",
+       "company_off",
+       "console_demo",
+       "generic_export",
+       "deferred",
+       "blocked",
+       "not_planned"
+      ],
+      "description": "Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way)."
+     },
+     "source": {
+      "type": "string",
+      "maxLength": 40,
+      "description": "The requirement or decision behind the status, such as AUTH-015 or BR-INT-001."
+     },
+     "google": {
+      "$ref": "#/components/schemas/GoogleIntegration"
+     },
+     "email": {
+      "$ref": "#/components/schemas/EmailIntegration"
+     },
+     "bankAdvice": {
+      "$ref": "#/components/schemas/BankAdviceIntegration"
+     }
+    }
+   },
+   "IntegrationList": {
+    "type": "object",
+    "required": [
+     "data"
+    ],
+    "properties": {
+     "data": {
+      "type": "array",
+      "items": {
+       "$ref": "#/components/schemas/Integration"
       }
      }
     }

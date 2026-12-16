@@ -124,6 +124,10 @@ var (
 	PasswordChangeFailedPerSession = Policy{Name: "credential-recovery", Rule: "password-change-failed-per-session", Limit: 5, Window: 15 * time.Minute, Counting: FailuresOnly}
 )
 
+// TemplateTestPerUser is IMP-150's limit on test emails of a notification template: 5 an hour per
+// user (spec default, recorded under IMP-150), on top of the standard-write limit.
+var TemplateTestPerUser = Policy{Name: "standard-write", Rule: "template-test-per-user", Limit: 5, Window: time.Hour}
+
 // Counter counts hits on a key in a fixed window shared by every server.
 type Counter interface {
 	Hit(ctx context.Context, key [32]byte, window time.Duration) (count int, resetAt time.Time, err error)

@@ -704,3 +704,113 @@ notification-settings:
               $ref: "../components/notifications.yaml#/NotificationSettings"
             example: *notificationSettingsExample
       "422": *r422
+
+notification-template-test:
+  parameters:
+    - name: notificationType
+      in: path
+      required: true
+      description: A notification type that sends email, such as payroll.payslip_ready.
+      schema:
+        type: string
+        pattern: "^[a-z][a-z_]*\\.[a-z][a-z_]*$"
+        maxLength: 80
+  post:
+    operationId: sendNotificationTemplateTest
+    tags: [Notifications]
+    summary: Send a test email of a template
+    description: >-
+      Sends the template, with its saved subject and intro and fictional sample values, to the
+      caller's own sign-in email only, through the encrypted outbox (IMP-150). It creates no
+      notification and changes no setting. A mandatory email may be tested too. In the demo it goes
+      to the console sink. An unknown type, or one that sends no email, is 404; with no outgoing
+      email set up, 409 email_not_configured. At most 5 an hour per user (429). Audited with the
+      type only.
+    security: *unsafe
+    x-acube-authorization:
+      permission: organization.settings.manage
+      scopes: [all]
+      resourceCheck: All-branch grants only; the email goes to the caller alone.
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: notification.template_tested
+    responses:
+      <<: *guarded
+      "200":
+        description: Queued.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/integrations.yaml#/TemplateTest"
+            example: { delivery: console }
+      "404": *r404
+      "409": *r409
+
+integrations:
+  get:
+    operationId: listIntegrations
+    tags: [Organization]
+    summary: Integrations
+    description: >-
+      The fixed catalogue of integrations (IMP-150; ADM-001) and the true state of each: Google
+      sign-in (available when the operator has set up the Google client and the company allows it,
+      with the number of linked users), email delivery (the demo console or not set up, with the
+      last 7 days' delivery counts), the generic bank advice (with whether the caller may open
+      payroll runs), and those not available in this release, each with its reason and source
+      (BR-INT-001). Nothing is ever shown as connected that is not.
+    x-acube-authorization:
+      permission: organization.settings.manage
+      scopes: [all]
+      resourceCheck: The caller's organization only; all-branch grants only.
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The integrations.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/integrations.yaml#/IntegrationList"
+            example:
+              data:
+                - key: google_sign_in
+                  name: Google sign-in
+                  category: sign_in
+                  status: available
+                  reason: in_use
+                  source: AUTH-002
+                  google: { configured: true, allowed: true, linkedUsers: 2 }
+                - key: email_delivery
+                  name: Email delivery
+                  category: notifications
+                  status: available
+                  reason: console_demo
+                  source: KL-28
+                  email:
+                    delivery: console
+                    days: 7
+                    deliveries:
+                      queued: 3
+                      accepted: 12
+                      delivered: 0
+                      bounced: 0
+                      failed: 0
+                      suppressed: 4
+                      suppressedBy: { companySwitch: 0, templateSwitch: 1, preference: 3, notConfigured: 0 }
+                - key: bank_advice
+                  name: Bank advice file
+                  category: payroll
+                  status: available
+                  reason: generic_export
+                  source: PAY-011
+                  bankAdvice: { format: generic, canOpenRuns: true }
+                - key: microsoft_sign_in
+                  name: Microsoft 365 sign-in
+                  category: sign_in
+                  status: not_available
+                  reason: deferred
+                  source: AUTH-015

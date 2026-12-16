@@ -2041,3 +2041,28 @@ The tests cover:
   - another person links Google from Profile after a refused wrong password;
   - an unlinked Google account gets the generic error;
   - the linked person signs in with Google and unlinks.
+
+## IMP-150: Integrations page API (2026-12-16)
+
+**Test-first:**
+- `ACUBE_MIGRATE_TO=69 bash db/scripts/test.sh` failed only `94_integrations.sql` ("function app.notification_delivery_summary(integer) does not exist").
+- The Go integration tests were written before the handlers, but were first run after the handlers existed, so there is no Go RED run.
+- The first run at 70 failed in three places:
+  - `10_platform_catalog.sql`: the expected fingerprint change, 405 to 408;
+  - `94`: a psql variable quoting error in the test itself;
+  - `94` again: the outbox `outbox_source` trigger (ACB04) refused a row with no source, a fault in the migration. A test is now its own source.
+- The first activity run failed in the permission test, because the fixture used invalid permission codes.
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 70, 94 test files, incl. `94_integrations.sql`, two connections and concurrency; rerun after the Codex fix: pass |
+| Catalogue | `10_platform_catalog.sql` | fingerprint `408 6c004de897aa236f54ebb2c0dc15ab46` (after the Codex fix, too) |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 70) |
+| Data dictionary | generate, `--check` | current |
+| sqlc | `check-sqlc.sh` | 141 queries type-check |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | ALL CONTRACT CHECKS PASSED (343 operations); no breaking changes |
+| Go | `gofmt -l` (two files formatted), `go vet -tags integration ./...` | clean |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 56 packages ok, exit 0 (before the one-line channel filter); `./internal/activity/` rerun after it: ok |
+| Codex | `codex exec -s read-only` | 9 of 9 checklist items hold; one Medium (channel filter) fixed |
+
+No new known limitation: outside the demo a test email stays queued like every other email (KL-28, KL-108).

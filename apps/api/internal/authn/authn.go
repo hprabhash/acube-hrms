@@ -213,7 +213,18 @@ func (h *Handlers) refuse(ctx context.Context, r *http.Request, addrScope string
 	return problemResponse{r, httpx.InvalidCredentials()}, nil
 }
 
-
+// Limit counts one request under an extra rule, keyed by the caller's choice (for example the
+// user), inside a bound handler; over the limit it is the contract's 429 with its headers.
+func (h *Handlers) Limit(ctx context.Context, p ratelimit.Policy, key string) error {
+	d, err := h.Limiter.Check(ctx, p, key)
+	if err != nil {
+		return err
+	}
+	if !d.Allowed {
+		return refusal{p: httpx.RateLimited(), limit: &d}
+	}
+	return nil
+}
 func (h *Handlers) limited(r *http.Request, w http.ResponseWriter, d ratelimit.Decision) problemResponse {
 	ratelimit.SetHeaders(w, d)
 	w.Header().Set("Retry-After", strconv.Itoa(max(1, d.RetryAfter)))

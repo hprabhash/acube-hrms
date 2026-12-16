@@ -447,6 +447,21 @@ func (e AuditEventActorType) Valid() bool {
 	}
 }
 
+// Defines values for BankAdviceIntegrationFormat.
+const (
+	Generic BankAdviceIntegrationFormat = "generic"
+)
+
+// Valid indicates whether the value is a known member of the BankAdviceIntegrationFormat enum.
+func (e BankAdviceIntegrationFormat) Valid() bool {
+	switch e {
+	case Generic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChangeStatus.
 const (
 	ChangeStatusApproved  ChangeStatus = "approved"
@@ -753,6 +768,24 @@ func (e DocumentType) Valid() bool {
 	case DocumentTypePassport:
 		return true
 	case DocumentTypeRelievingLetter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailIntegrationDelivery.
+const (
+	EmailIntegrationDeliveryConsole EmailIntegrationDelivery = "console"
+	EmailIntegrationDeliveryNone    EmailIntegrationDelivery = "none"
+)
+
+// Valid indicates whether the value is a known member of the EmailIntegrationDelivery enum.
+func (e EmailIntegrationDelivery) Valid() bool {
+	switch e {
+	case EmailIntegrationDeliveryConsole:
+		return true
+	case EmailIntegrationDeliveryNone:
 		return true
 	default:
 		return false
@@ -1197,6 +1230,135 @@ func (e HolidayCalendarStatus) Valid() bool {
 	case HolidayCalendarStatusDraft:
 		return true
 	case HolidayCalendarStatusPublished:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IntegrationCategory.
+const (
+	IntegrationCategoryAttendance    IntegrationCategory = "attendance"
+	IntegrationCategoryCompliance    IntegrationCategory = "compliance"
+	IntegrationCategoryNotifications IntegrationCategory = "notifications"
+	IntegrationCategoryPayroll       IntegrationCategory = "payroll"
+	IntegrationCategorySignIn        IntegrationCategory = "sign_in"
+	IntegrationCategoryWork          IntegrationCategory = "work"
+)
+
+// Valid indicates whether the value is a known member of the IntegrationCategory enum.
+func (e IntegrationCategory) Valid() bool {
+	switch e {
+	case IntegrationCategoryAttendance:
+		return true
+	case IntegrationCategoryCompliance:
+		return true
+	case IntegrationCategoryNotifications:
+		return true
+	case IntegrationCategoryPayroll:
+		return true
+	case IntegrationCategorySignIn:
+		return true
+	case IntegrationCategoryWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IntegrationKey.
+const (
+	IntegrationKeyBankAdvice      IntegrationKey = "bank_advice"
+	IntegrationKeyEmailDelivery   IntegrationKey = "email_delivery"
+	IntegrationKeyEsslBiometric   IntegrationKey = "essl_biometric"
+	IntegrationKeyGoogleSignIn    IntegrationKey = "google_sign_in"
+	IntegrationKeyHdfcSalaryFile  IntegrationKey = "hdfc_salary_file"
+	IntegrationKeyJiraCloud       IntegrationKey = "jira_cloud"
+	IntegrationKeyMicrosoftSignIn IntegrationKey = "microsoft_sign_in"
+	IntegrationKeyMicrosoftTeams  IntegrationKey = "microsoft_teams"
+	IntegrationKeySlack           IntegrationKey = "slack"
+	IntegrationKeyTraces          IntegrationKey = "traces"
+)
+
+// Valid indicates whether the value is a known member of the IntegrationKey enum.
+func (e IntegrationKey) Valid() bool {
+	switch e {
+	case IntegrationKeyBankAdvice:
+		return true
+	case IntegrationKeyEmailDelivery:
+		return true
+	case IntegrationKeyEsslBiometric:
+		return true
+	case IntegrationKeyGoogleSignIn:
+		return true
+	case IntegrationKeyHdfcSalaryFile:
+		return true
+	case IntegrationKeyJiraCloud:
+		return true
+	case IntegrationKeyMicrosoftSignIn:
+		return true
+	case IntegrationKeyMicrosoftTeams:
+		return true
+	case IntegrationKeySlack:
+		return true
+	case IntegrationKeyTraces:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IntegrationReason.
+const (
+	Blocked       IntegrationReason = "blocked"
+	CompanyOff    IntegrationReason = "company_off"
+	ConsoleDemo   IntegrationReason = "console_demo"
+	Deferred      IntegrationReason = "deferred"
+	GenericExport IntegrationReason = "generic_export"
+	InUse         IntegrationReason = "in_use"
+	NotPlanned    IntegrationReason = "not_planned"
+	OperatorSetup IntegrationReason = "operator_setup"
+)
+
+// Valid indicates whether the value is a known member of the IntegrationReason enum.
+func (e IntegrationReason) Valid() bool {
+	switch e {
+	case Blocked:
+		return true
+	case CompanyOff:
+		return true
+	case ConsoleDemo:
+		return true
+	case Deferred:
+		return true
+	case GenericExport:
+		return true
+	case InUse:
+		return true
+	case NotPlanned:
+		return true
+	case OperatorSetup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IntegrationStatus.
+const (
+	Available     IntegrationStatus = "available"
+	NotAvailable  IntegrationStatus = "not_available"
+	NotConfigured IntegrationStatus = "not_configured"
+)
+
+// Valid indicates whether the value is a known member of the IntegrationStatus enum.
+func (e IntegrationStatus) Valid() bool {
+	switch e {
+	case Available:
+		return true
+	case NotAvailable:
+		return true
+	case NotConfigured:
 		return true
 	default:
 		return false
@@ -2826,6 +2988,21 @@ func (e TaxTreatment) Valid() bool {
 	}
 }
 
+// Defines values for TemplateTestDelivery.
+const (
+	TemplateTestDeliveryConsole TemplateTestDelivery = "console"
+)
+
+// Valid indicates whether the value is a known member of the TemplateTestDelivery enum.
+func (e TemplateTestDelivery) Valid() bool {
+	switch e {
+	case TemplateTestDeliveryConsole:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TenantStatus.
 const (
 	TenantStatusActive    TenantStatus = "active"
@@ -3242,19 +3419,19 @@ func (e WageClass) Valid() bool {
 
 // Defines values for StartGoogleSignInParamsIntent.
 const (
-	AcceptInvitation StartGoogleSignInParamsIntent = "accept_invitation"
-	LinkAccount      StartGoogleSignInParamsIntent = "link_account"
-	SignIn           StartGoogleSignInParamsIntent = "sign_in"
+	StartGoogleSignInParamsIntentAcceptInvitation StartGoogleSignInParamsIntent = "accept_invitation"
+	StartGoogleSignInParamsIntentLinkAccount      StartGoogleSignInParamsIntent = "link_account"
+	StartGoogleSignInParamsIntentSignIn           StartGoogleSignInParamsIntent = "sign_in"
 )
 
 // Valid indicates whether the value is a known member of the StartGoogleSignInParamsIntent enum.
 func (e StartGoogleSignInParamsIntent) Valid() bool {
 	switch e {
-	case AcceptInvitation:
+	case StartGoogleSignInParamsIntentAcceptInvitation:
 		return true
-	case LinkAccount:
+	case StartGoogleSignInParamsIntentLinkAccount:
 		return true
-	case SignIn:
+	case StartGoogleSignInParamsIntentSignIn:
 		return true
 	default:
 		return false
@@ -3955,6 +4132,18 @@ type BankAdvice struct {
 	Total Rupees `json:"total"`
 }
 
+// BankAdviceIntegration defines model for BankAdviceIntegration.
+type BankAdviceIntegration struct {
+	// CanOpenRuns Whether the caller holds payroll.runs.view, so the page links to the payroll runs.
+	CanOpenRuns bool `json:"canOpenRuns"`
+
+	// Format The generic bank advice, exported from an approved or paid payroll run (PAY-011). No bank-specific format.
+	Format BankAdviceIntegrationFormat `json:"format"`
+}
+
+// BankAdviceIntegrationFormat The generic bank advice, exported from an approved or paid payroll run (PAY-011). No bank-specific format.
+type BankAdviceIntegrationFormat string
+
 // BankChange The proposed account, masked.
 type BankChange struct {
 	AccountHolderName  string      `json:"accountHolderName"`
@@ -4428,6 +4617,22 @@ type DeliveryChannel string
 // DeliveryStatus defines model for Delivery.Status.
 type DeliveryStatus string
 
+// DeliverySummary The company's notification email deliveries in the window, by state. Counts only; never a recipient, subject or body.
+type DeliverySummary struct {
+	Accepted     int `json:"accepted"`
+	Bounced      int `json:"bounced"`
+	Delivered    int `json:"delivered"`
+	Failed       int `json:"failed"`
+	Queued       int `json:"queued"`
+	Suppressed   int `json:"suppressed"`
+	SuppressedBy struct {
+		CompanySwitch  int `json:"companySwitch"`
+		NotConfigured  int `json:"notConfigured"`
+		Preference     int `json:"preference"`
+		TemplateSwitch int `json:"templateSwitch"`
+	} `json:"suppressedBy"`
+}
+
 // Department defines model for Department.
 type Department struct {
 	Id                 openapi_types.UUID  `json:"id"`
@@ -4563,6 +4768,21 @@ type DownloadLink struct {
 	// Url Short-lived pre-signed URL. Treat as a secret; do not log.
 	Url string `json:"url"`
 }
+
+// EmailIntegration defines model for EmailIntegration.
+type EmailIntegration struct {
+	// Days The window of the delivery counts, in days (7).
+	Days int `json:"days"`
+
+	// Deliveries The company's notification email deliveries in the window, by state. Counts only; never a recipient, subject or body.
+	Deliveries DeliverySummary `json:"deliveries"`
+
+	// Delivery console is the demo's console sink; no email provider is connected (KL-28).
+	Delivery EmailIntegrationDelivery `json:"delivery"`
+}
+
+// EmailIntegrationDelivery console is the demo's console sink; no email provider is connected (KL-28).
+type EmailIntegrationDelivery string
 
 // EmailPreference defines model for EmailPreference.
 type EmailPreference struct {
@@ -5147,6 +5367,18 @@ type GoogleIdentity struct {
 	LinkedAt    *time.Time `json:"linkedAt"`
 }
 
+// GoogleIntegration defines model for GoogleIntegration.
+type GoogleIntegration struct {
+	// Allowed The company switch, organization settings googleSignInAllowed.
+	Allowed bool `json:"allowed"`
+
+	// Configured Whether the operator has set up the Google client. Without it the company switch is not offered.
+	Configured bool `json:"configured"`
+
+	// LinkedUsers How many of the company's active users have a Google account linked (a count only).
+	LinkedUsers int `json:"linkedUsers"`
+}
+
 // GoogleLinkStart defines model for GoogleLinkStart.
 type GoogleLinkStart struct {
 	// RedirectUrl The Google URL to go to. It carries no secret; the verifier stays on the server.
@@ -5394,6 +5626,42 @@ type HolidayList struct {
 
 // Hours Decimal hours as a string.
 type Hours = string
+
+// Integration defines model for Integration.
+type Integration struct {
+	BankAdvice *BankAdviceIntegration `json:"bankAdvice,omitempty"`
+	Category   IntegrationCategory    `json:"category"`
+	Email      *EmailIntegration      `json:"email,omitempty"`
+	Google     *GoogleIntegration     `json:"google,omitempty"`
+	Key        IntegrationKey         `json:"key"`
+	Name       string                 `json:"name"`
+
+	// Reason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way).
+	Reason IntegrationReason `json:"reason"`
+
+	// Source The requirement or decision behind the status, such as AUTH-015 or BR-INT-001.
+	Source string `json:"source"`
+
+	// Status available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason.
+	Status IntegrationStatus `json:"status"`
+}
+
+// IntegrationCategory defines model for Integration.Category.
+type IntegrationCategory string
+
+// IntegrationKey defines model for Integration.Key.
+type IntegrationKey string
+
+// IntegrationReason Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way).
+type IntegrationReason string
+
+// IntegrationStatus available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason.
+type IntegrationStatus string
+
+// IntegrationList defines model for IntegrationList.
+type IntegrationList struct {
+	Data []Integration `json:"data"`
+}
 
 // Invitation defines model for Invitation.
 type Invitation struct {
@@ -9212,6 +9480,15 @@ type TeamReimbursements struct {
 	WaitingTotal Rupees `json:"waitingTotal"`
 }
 
+// TemplateTest defines model for TemplateTest.
+type TemplateTest struct {
+	// Delivery Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+	Delivery TemplateTestDelivery `json:"delivery"`
+}
+
+// TemplateTestDelivery Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+type TemplateTestDelivery string
+
 // Tenant defines model for Tenant.
 type Tenant struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -11690,6 +11967,9 @@ type ServerInterface interface {
 	// WithdrawOnboarding Withdraw a joiner who will not join
 	// (POST /hr/onboarding/{onboardingId}/withdraw)
 	WithdrawOnboarding(w http.ResponseWriter, r *http.Request, onboardingId openapi_types.UUID)
+	// ListIntegrations Integrations
+	// (GET /integrations)
+	ListIntegrations(w http.ResponseWriter, r *http.Request)
 	// ListLeaveTypes Leave types
 	// (GET /leave-types)
 	ListLeaveTypes(w http.ResponseWriter, r *http.Request)
@@ -11969,6 +12249,9 @@ type ServerInterface interface {
 	// UpdateNotificationSettings Save notification email settings
 	// (PUT /notification-settings)
 	UpdateNotificationSettings(w http.ResponseWriter, r *http.Request)
+	// SendNotificationTemplateTest Send a test email of a template
+	// (POST /notification-settings/templates/{notificationType}/test)
+	SendNotificationTemplateTest(w http.ResponseWriter, r *http.Request, notificationType string)
 	// GetOperation Background operation status
 	// (GET /operations/{operationId})
 	GetOperation(w http.ResponseWriter, r *http.Request, operationId openapi_types.UUID)
@@ -13078,6 +13361,12 @@ func (_ Unimplemented) WithdrawOnboarding(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListIntegrations Integrations
+// (GET /integrations)
+func (_ Unimplemented) ListIntegrations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListLeaveTypes Leave types
 // (GET /leave-types)
 func (_ Unimplemented) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
@@ -13633,6 +13922,12 @@ func (_ Unimplemented) GetNotificationSettings(w http.ResponseWriter, r *http.Re
 // UpdateNotificationSettings Save notification email settings
 // (PUT /notification-settings)
 func (_ Unimplemented) UpdateNotificationSettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendNotificationTemplateTest Send a test email of a template
+// (POST /notification-settings/templates/{notificationType}/test)
+func (_ Unimplemented) SendNotificationTemplateTest(w http.ResponseWriter, r *http.Request, notificationType string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -18694,6 +18989,20 @@ func (siw *ServerInterfaceWrapper) WithdrawOnboarding(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListIntegrations operation middleware
+func (siw *ServerInterfaceWrapper) ListIntegrations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIntegrations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListLeaveTypes operation middleware
 func (siw *ServerInterfaceWrapper) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
 
@@ -21464,6 +21773,32 @@ func (siw *ServerInterfaceWrapper) UpdateNotificationSettings(w http.ResponseWri
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateNotificationSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendNotificationTemplateTest operation middleware
+func (siw *ServerInterfaceWrapper) SendNotificationTemplateTest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "notificationType" -------------
+	var notificationType string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "notificationType", chi.URLParam(r, "notificationType"), &notificationType, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "notificationType", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendNotificationTemplateTest(w, r, notificationType)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25890,6 +26225,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/notification-settings", wrapper.UpdateNotificationSettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/notification-settings/templates/{notificationType}/test", wrapper.SendNotificationTemplateTest)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/integrations", wrapper.ListIntegrations)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/branches", wrapper.ListBranches)
@@ -52672,6 +53013,172 @@ func (response WithdrawOnboardingdefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListIntegrationsRequestObject struct {
+}
+
+type ListIntegrationsResponseObject interface {
+	VisitListIntegrationsResponse(w http.ResponseWriter) error
+}
+
+type ListIntegrations200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type ListIntegrations200JSONResponse struct {
+	Body    IntegrationList
+	Headers ListIntegrations200ResponseHeaders
+}
+
+func (response ListIntegrations200JSONResponse) VisitListIntegrationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIntegrations401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListIntegrations401ApplicationProblemPlusJSONResponse) VisitListIntegrationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIntegrations403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListIntegrations403ApplicationProblemPlusJSONResponse) VisitListIntegrationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIntegrations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListIntegrations429ApplicationProblemPlusJSONResponse) VisitListIntegrationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListIntegrationsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response ListIntegrationsdefaultApplicationProblemPlusJSONResponse) VisitListIntegrationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListLeaveTypesRequestObject struct {
 }
 
@@ -70019,6 +70526,223 @@ type UpdateNotificationSettingsdefaultApplicationProblemPlusJSONResponse struct 
 }
 
 func (response UpdateNotificationSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateNotificationSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTestRequestObject struct {
+	NotificationType string `json:"notificationType"`
+}
+
+type SendNotificationTemplateTestResponseObject interface {
+	VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error
+}
+
+type SendNotificationTemplateTest200ResponseHeaders struct {
+	XRequestId *string
+}
+
+type SendNotificationTemplateTest200JSONResponse struct {
+	Body    TemplateTest
+	Headers SendNotificationTemplateTest200ResponseHeaders
+}
+
+func (response SendNotificationTemplateTest200JSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTest401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SendNotificationTemplateTest401ApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTest403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SendNotificationTemplateTest403ApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTest404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SendNotificationTemplateTest404ApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTest409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SendNotificationTemplateTest409ApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SendNotificationTemplateTest429ApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestId != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-Id", *response.Headers.XRequestId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-Id: %w", err)
+			}
+			w.Header().Set("X-Request-Id", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendNotificationTemplateTestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ProblemResponseHeaders
+	StatusCode int
+}
+
+func (response SendNotificationTemplateTestdefaultApplicationProblemPlusJSONResponse) VisitSendNotificationTemplateTestResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -97138,6 +97862,9 @@ type StrictServerInterface interface {
 	// WithdrawOnboarding Withdraw a joiner who will not join
 	// (POST /hr/onboarding/{onboardingId}/withdraw)
 	WithdrawOnboarding(ctx context.Context, request WithdrawOnboardingRequestObject) (WithdrawOnboardingResponseObject, error)
+	// ListIntegrations Integrations
+	// (GET /integrations)
+	ListIntegrations(ctx context.Context, request ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error)
 	// ListLeaveTypes Leave types
 	// (GET /leave-types)
 	ListLeaveTypes(ctx context.Context, request ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error)
@@ -97417,6 +98144,9 @@ type StrictServerInterface interface {
 	// UpdateNotificationSettings Save notification email settings
 	// (PUT /notification-settings)
 	UpdateNotificationSettings(ctx context.Context, request UpdateNotificationSettingsRequestObject) (UpdateNotificationSettingsResponseObject, error)
+	// SendNotificationTemplateTest Send a test email of a template
+	// (POST /notification-settings/templates/{notificationType}/test)
+	SendNotificationTemplateTest(ctx context.Context, request SendNotificationTemplateTestRequestObject) (SendNotificationTemplateTestResponseObject, error)
 	// GetOperation Background operation status
 	// (GET /operations/{operationId})
 	GetOperation(ctx context.Context, request GetOperationRequestObject) (GetOperationResponseObject, error)
@@ -101350,6 +102080,30 @@ func (sh *strictHandler) WithdrawOnboarding(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListIntegrations operation middleware
+func (sh *strictHandler) ListIntegrations(w http.ResponseWriter, r *http.Request) {
+	var request ListIntegrationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListIntegrations(ctx, request.(ListIntegrationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListIntegrations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListIntegrationsResponseObject); ok {
+		if err := validResponse.VisitListIntegrationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListLeaveTypes operation middleware
 func (sh *strictHandler) ListLeaveTypes(w http.ResponseWriter, r *http.Request) {
 	var request ListLeaveTypesRequestObject
@@ -103896,6 +104650,32 @@ func (sh *strictHandler) UpdateNotificationSettings(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateNotificationSettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateNotificationSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendNotificationTemplateTest operation middleware
+func (sh *strictHandler) SendNotificationTemplateTest(w http.ResponseWriter, r *http.Request, notificationType string) {
+	var request SendNotificationTemplateTestRequestObject
+
+	request.NotificationType = notificationType
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendNotificationTemplateTest(ctx, request.(SendNotificationTemplateTestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendNotificationTemplateTest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendNotificationTemplateTestResponseObject); ok {
+		if err := validResponse.VisitSendNotificationTemplateTestResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

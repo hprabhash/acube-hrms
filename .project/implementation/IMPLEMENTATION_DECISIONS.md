@@ -5132,3 +5132,55 @@ Built to the IMP-148 and IMP-149 spec, on the IMP-148 API (commit `9cdf4b0`).
   - After a Google sign-in that needs two-step, the web offers the authenticator code and a recovery code. These are the methods a person with two-step on has.
   - The demo and browser-test servers offer Google through the test provider, so Google shows as available there.
 - **Codex review** (read-only, 10-point checklist): no findings; every item holds.
+
+---
+
+## IMP-150 as built: Integrations page, API (2026-12-16)
+
+Built to the IMP-150 spec.
+
+**RED first:**
+- `ACUBE_MIGRATE_TO=69 bash db/scripts/test.sh` failed only `94_integrations.sql` ("function app.notification_delivery_summary(integer) does not exist").
+- The Go integration tests (`activity/integrations_integration_test.go`) were written before the handlers, but were first run after the handlers existed, so no Go RED run is recorded.
+- The database run found one fault the design missed: every outbox row needs a source (00012's `outbox_source` trigger refused the first draft with ACB04). A test is now its own source (`source_kind = 'template_test'`, a fresh ID).
+
+- **Migration `00070_integrations.sql`:**
+  - **`app.notification_delivery_summary(days)`** (acube_app; all-branch `organization.settings.manage`, else 42501; 1-31 days, else 22023). It returns the bound company's email deliveries in the window by state. For a suppression it gives the reason code only, and only one of the four codes `app.notify` writes. Never a recipient, subject, body or provider text.
+  - **`app.google_linked_user_count()`** (acube_app, same right): how many of the company's active users have a Google link, as a count only.
+  - **`app.app_send_template_test(type)`** (acube_app, same right):
+    - an unknown type, or one that sends no email, is 22023;
+    - with no mailer key it answers `not_configured` and queues nothing;
+    - otherwise it queues one encrypted outbox row of the new kind `template_test`, to the caller's own sign-in email, and creates no notification;
+    - the subject is "[Test] " plus the saved subject, with the fictional sample values `{first_name}` = Divya (as the IMP-136 preview) and `{company}` = the company's name;
+    - it audits `notification.template_tested` with the type only (a new database-written name).
+  - The outbox kind check gains `template_test`. The guarded Down removes the kind's rows, the functions and the name.
+  - **Catalogue fingerprint:** `408 6c004de897aa236f54ebb2c0dc15ab46` (+3: 405 to 408).
+- **Endpoints** (both for all-branch `organization.settings.manage` holders; others get 403):
+  - **`GET /integrations`:** a fixed catalogue in code, in this order.
+    - **Google sign-in** (AUTH-002). `available`/`in_use` when the operator has set up the client and the company allows it. `not_configured`/`company_off` when the company turned it off. `not_configured`/`operator_setup` without the client. Detail: `configured`, `allowed`, `linkedUsers`.
+    - **Email delivery** (KL-28). `available`/`console_demo` with a mailer key, else `not_configured`/`operator_setup`. Detail: `delivery`, plus the last 7 days' counts by state and the suppressions by reason.
+    - **Bank advice file** (PAY-011). `available`/`generic_export`. Detail: `format: generic`, and `canOpenRuns` (all-branch `payroll.runs.view`, `manage` or `approve`, as the runs pages need).
+    - **Not available, each with its reason and source:** Microsoft 365 sign-in (deferred, AUTH-015); Microsoft Teams and Slack (deferred, NOTIF-004); eSSL biometric devices, HDFC salary file and TRACES (blocked, BR-INT-001); Jira Cloud (not planned, TIME-002).
+    - No state reads "connected".
+  - **`POST /notification-settings/templates/{notificationType}/test`:**
+    - 404 for an unknown type or one that sends no email;
+    - 409 `email_not_configured` without outgoing email;
+    - 200 `{delivery: console}` otherwise;
+    - at most 5 an hour per user: rule `template-test-per-user` under `standard-write`, through the new `authn.Handlers.Limit`. Every attempt by an allowed caller counts, refused ones included. Over the limit it is 429 with Retry-After.
+  - The company switch is the existing `PATCH /organization/settings` field `googleSignInAllowed` (IMP-148). No new write.
+- **Demo mailer:** the demo console prints a template test as "template test for {email}: {subject}".
+- **Deviations and defaults (IMP-074):**
+  - **Who opens the page:** matrix L85 (org admin) wins over the design's superadmin-only "Platform" page.
+  - **What the catalogue shows:** no sample "Connected" states, and no Connect, Configure, Upload or API keys (BR-INT-001 open; no vendor chosen).
+  - **Google when the company turned it off:** the status is `not_configured` with the reason `company_off`, not `operator_setup`. The spec's single "Set up by the operator" applies only when the client is missing.
+  - **Bank advice wording:** "approved or paid payroll run", which is what `exportPayrollBankAdvice` allows. The spec says "a paid payroll run".
+  - **Limit counting:** the per-user limit counts every attempt, not only queued tests. A recorded default.
+  - **Sample name:** "Divya", the IMP-136 preview's sample, so the test email matches the preview.
+- **Tests:**
+  - **Database `94`:** the grants; this company's deliveries only, by state and reason code; free text never returned; the window limits; the linked count (disabled users not counted, another company not counted); the right (a branch-limited manager and a person without it get 42501); the template test (not configured, queued, encrypted, to the caller only, no notification, audited with the type only, a mandatory type allowed, unknown and non-email types refused).
+  - **Integration (4 tests):**
+    - `TestIntegrationsCatalogue`: no client and no key; then a key with the counts; then payroll rights.
+    - `TestIntegrationsGoogle`: configured, then turned off by the company.
+    - `TestIntegrationsPermission`: a branch-limited manager, HR and payroll get 403 on both, and nothing is queued.
+    - `TestSendTemplateTest`: 409 without a key; the saved subject with the sample values, delivered by the real mailer to the demo console; the audit row; a mandatory type; an unknown type (404); then 429 on the sixth attempt.
+- **Codex review** (read-only, `codex exec -s read-only`): all 9 checklist items hold. One finding, accepted: Medium, the delivery summary did not filter by channel. It was harmless today, because 00007 allows only `email`, but it was fixed with `d.channel = 'email'`. The check constraint means no other channel can be inserted to test it.

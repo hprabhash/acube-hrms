@@ -2086,6 +2086,26 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/integrations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Integrations
+         * @description The fixed catalogue of integrations (IMP-150; ADM-001) and the true state of each: Google sign-in (available when the operator has set up the Google client and the company allows it, with the number of linked users), email delivery (the demo console or not set up, with the last 7 days' delivery counts), the generic bank advice (with whether the caller may open payroll runs), and those not available in this release, each with its reason and source (BR-INT-001). Nothing is ever shown as connected that is not.
+         */
+        readonly get: operations["listIntegrations"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/leave-types": {
         readonly parameters: {
             readonly query?: never;
@@ -3673,6 +3693,29 @@ export type paths = {
          */
         readonly put: operations["updateNotificationSettings"];
         readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/notification-settings/templates/{notificationType}/test": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description A notification type that sends email, such as payroll.payslip_ready. */
+                readonly notificationType: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Send a test email of a template
+         * @description Sends the template, with its saved subject and intro and fictional sample values, to the caller's own sign-in email only, through the encrypted outbox (IMP-150). It creates no notification and changes no setting. A mandatory email may be tested too. In the demo it goes to the console sink. An unknown type, or one that sends no email, is 404; with no outgoing email set up, 409 email_not_configured. At most 5 an hour per user (429). Audited with the type only.
+         */
+        readonly post: operations["sendNotificationTemplateTest"];
         readonly delete?: never;
         readonly options?: never;
         readonly head?: never;
@@ -6556,6 +6599,15 @@ export type components = {
             readonly sequence: number;
             readonly total: components["schemas"]["Rupees"];
         };
+        readonly BankAdviceIntegration: {
+            /** @description Whether the caller holds payroll.runs.view, so the page links to the payroll runs. */
+            readonly canOpenRuns: boolean;
+            /**
+             * @description The generic bank advice, exported from an approved or paid payroll run (PAY-011). No bank-specific format.
+             * @enum {string}
+             */
+            readonly format: "generic";
+        };
         /** @description The proposed account, masked. */
         readonly BankChange: {
             readonly accountHolderName: string;
@@ -6920,6 +6972,21 @@ export type components = {
             /** @enum {string} */
             readonly status: "queued" | "accepted" | "delivered" | "bounced" | "failed" | "suppressed";
         };
+        /** @description The company's notification email deliveries in the window, by state. Counts only; never a recipient, subject or body. */
+        readonly DeliverySummary: {
+            readonly accepted: number;
+            readonly bounced: number;
+            readonly delivered: number;
+            readonly failed: number;
+            readonly queued: number;
+            readonly suppressed: number;
+            readonly suppressedBy: {
+                readonly companySwitch: number;
+                readonly notConfigured: number;
+                readonly preference: number;
+                readonly templateSwitch: number;
+            };
+        };
         readonly Department: {
             /** Format: uuid */
             readonly id: string;
@@ -7018,6 +7085,16 @@ export type components = {
              * @description Short-lived pre-signed URL. Treat as a secret; do not log.
              */
             readonly url: string;
+        };
+        readonly EmailIntegration: {
+            /** @description The window of the delivery counts, in days (7). */
+            readonly days: number;
+            readonly deliveries: components["schemas"]["DeliverySummary"];
+            /**
+             * @description console is the demo's console sink; no email provider is connected (KL-28).
+             * @enum {string}
+             */
+            readonly delivery: "console" | "none";
         };
         readonly EmailPreference: {
             readonly category: components["schemas"]["NotificationCategory"];
@@ -7508,6 +7585,14 @@ export type components = {
             /** Format: date-time */
             readonly linkedAt?: string | null;
         };
+        readonly GoogleIntegration: {
+            /** @description The company switch, organization settings googleSignInAllowed. */
+            readonly allowed: boolean;
+            /** @description Whether the operator has set up the Google client. Without it the company switch is not offered. */
+            readonly configured: boolean;
+            /** @description How many of the company's active users have a Google account linked (a count only). */
+            readonly linkedUsers: number;
+        };
         readonly GoogleLinkStart: {
             /**
              * Format: uri
@@ -7695,6 +7780,31 @@ export type components = {
         };
         /** @description Decimal hours as a string. */
         readonly Hours: string;
+        readonly Integration: {
+            readonly bankAdvice?: components["schemas"]["BankAdviceIntegration"];
+            /** @enum {string} */
+            readonly category: "sign_in" | "notifications" | "payroll" | "attendance" | "compliance" | "work";
+            readonly email?: components["schemas"]["EmailIntegration"];
+            readonly google?: components["schemas"]["GoogleIntegration"];
+            /** @enum {string} */
+            readonly key: "google_sign_in" | "email_delivery" | "bank_advice" | "microsoft_sign_in" | "microsoft_teams" | "slack" | "essl_biometric" | "hdfc_salary_file" | "traces" | "jira_cloud";
+            readonly name: string;
+            /**
+             * @description Why the card shows its status: in_use (Google, on), operator_setup (the operator has not set it up), company_off (the company turned Google sign-in off), console_demo (email goes to the demo console, no provider is connected), generic_export (the generic bank advice file), deferred (a later release), blocked (waiting for an owner decision), not_planned (the requirement chose another way).
+             * @enum {string}
+             */
+            readonly reason: "in_use" | "operator_setup" | "company_off" | "console_demo" | "generic_export" | "deferred" | "blocked" | "not_planned";
+            /** @description The requirement or decision behind the status, such as AUTH-015 or BR-INT-001. */
+            readonly source: string;
+            /**
+             * @description available: in use or ready to use. not_configured: built, but the operator (or, for Google, the company switch) has not turned it on. not_available: not in this release, see reason.
+             * @enum {string}
+             */
+            readonly status: "available" | "not_configured" | "not_available";
+        };
+        readonly IntegrationList: {
+            readonly data: readonly components["schemas"]["Integration"][];
+        };
         readonly Invitation: {
             /** Format: email */
             readonly email: string;
@@ -10431,6 +10541,13 @@ export type components = {
             }[];
             readonly waiting: number;
             readonly waitingTotal: components["schemas"]["Rupees"];
+        };
+        readonly TemplateTest: {
+            /**
+             * @description Where the test went. console is the demo's console sink; no email provider is connected (KL-28).
+             * @enum {string}
+             */
+            readonly delivery: "console";
         };
         readonly Tenant: {
             /** Format: date-time */
@@ -19054,6 +19171,96 @@ export interface operations {
             readonly default: components["responses"]["Problem"];
         };
     };
+    readonly listIntegrations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The integrations. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "key": "google_sign_in",
+                     *           "name": "Google sign-in",
+                     *           "category": "sign_in",
+                     *           "status": "available",
+                     *           "reason": "in_use",
+                     *           "source": "AUTH-002",
+                     *           "google": {
+                     *             "configured": true,
+                     *             "allowed": true,
+                     *             "linkedUsers": 2
+                     *           }
+                     *         },
+                     *         {
+                     *           "key": "email_delivery",
+                     *           "name": "Email delivery",
+                     *           "category": "notifications",
+                     *           "status": "available",
+                     *           "reason": "console_demo",
+                     *           "source": "KL-28",
+                     *           "email": {
+                     *             "delivery": "console",
+                     *             "days": 7,
+                     *             "deliveries": {
+                     *               "queued": 3,
+                     *               "accepted": 12,
+                     *               "delivered": 0,
+                     *               "bounced": 0,
+                     *               "failed": 0,
+                     *               "suppressed": 4,
+                     *               "suppressedBy": {
+                     *                 "companySwitch": 0,
+                     *                 "templateSwitch": 1,
+                     *                 "preference": 3,
+                     *                 "notConfigured": 0
+                     *               }
+                     *             }
+                     *           }
+                     *         },
+                     *         {
+                     *           "key": "bank_advice",
+                     *           "name": "Bank advice file",
+                     *           "category": "payroll",
+                     *           "status": "available",
+                     *           "reason": "generic_export",
+                     *           "source": "PAY-011",
+                     *           "bankAdvice": {
+                     *             "format": "generic",
+                     *             "canOpenRuns": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "key": "microsoft_sign_in",
+                     *           "name": "Microsoft 365 sign-in",
+                     *           "category": "sign_in",
+                     *           "status": "not_available",
+                     *           "reason": "deferred",
+                     *           "source": "AUTH-015"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["IntegrationList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
     readonly listLeaveTypes: {
         readonly parameters: {
             readonly query?: never;
@@ -24468,6 +24675,41 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly sendNotificationTemplateTest: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                /** @description A notification type that sends email, such as payroll.payslip_ready. */
+                readonly notificationType: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Queued. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "delivery": "console"
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["TemplateTest"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };

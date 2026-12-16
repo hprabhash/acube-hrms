@@ -488,6 +488,10 @@ func (Unserved) WithdrawOnboarding(context.Context, WithdrawOnboardingRequestObj
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListIntegrations(context.Context, ListIntegrationsRequestObject) (ListIntegrationsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) ListLeaveTypes(context.Context, ListLeaveTypesRequestObject) (ListLeaveTypesResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -857,6 +861,10 @@ func (Unserved) GetNotificationSettings(context.Context, GetNotificationSettings
 }
 
 func (Unserved) UpdateNotificationSettings(context.Context, UpdateNotificationSettingsRequestObject) (UpdateNotificationSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) SendNotificationTemplateTest(context.Context, SendNotificationTemplateTestRequestObject) (SendNotificationTemplateTestResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 
