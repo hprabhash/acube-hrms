@@ -214,13 +214,17 @@ DepartmentList:
         $ref: "#/Department"
 Designation:
   type: object
-  required: [id, name, status, version]
+  required: [id, name, status, gradeId, version]
   properties:
     id:
       type: string
       format: uuid
     name:
       type: string
+    gradeId:
+      type: [string, "null"]
+      format: uuid
+      description: The designation's grade (IMP-144), or null.
     status:
       $ref: "./common.yaml#/schemas/ActiveStatus"
     version:
@@ -243,6 +247,12 @@ DesignationPatch:
       type: string
       minLength: 1
       maxLength: 200
+    gradeId:
+      type: [string, "null"]
+      format: uuid
+      description: >-
+        Links an active grade of the company, or null to unlink (IMP-144). All-branch structure
+        managers only; an inactive or unknown grade is 422 at /gradeId.
     status:
       $ref: "./common.yaml#/schemas/ActiveStatus"
 DesignationList:

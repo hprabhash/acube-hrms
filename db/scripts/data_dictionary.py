@@ -13,7 +13,7 @@ import sys
 GROUPS = [
     ("Platform", "tenants platform_users platform_sessions platform_recovery_codes platform_audit_events "
      "organization_settings employee_id_sequences company_suspension_requests"),
-    ("Organization", "branches departments designations holiday_calendars holidays"),
+    ("Organization", "branches departments designations holiday_calendars holidays master_values master_value_labels grades"),
     ("Identity and access", "users password_credentials external_identities sessions mfa_totp_factors mfa_recovery_codes "
      "trusted_devices two_step_challenges authentication_events invitations password_reset_tokens email_verification_tokens "
      "oidc_sign_in_flows roles role_permissions user_roles user_role_branches role_change_requests role_grant_requests "
@@ -59,7 +59,7 @@ _INTERNAL = (
     "tenants organization_settings employee_id_sequences company_suspension_requests branches departments designations "
     "holiday_calendars holidays roles role_permissions leave_types leave_settings assets payroll_settings "
     "salary_components salary_structures salary_structure_lines payroll_runs projects tax_declaration_windows claim_types "
-    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates project_settings"
+    "announcements onboarding_checklist_templates onboarding_settings helpdesk_ticket_sequences helpdesk_settings exit_settings notification_settings notification_templates project_settings master_values master_value_labels grades"
 )
 DATA_CLASS = {t: "Sensitive" for t in _SENSITIVE.split()}
 DATA_CLASS.update({t: "Personal" for t in _PERSONAL.split()})

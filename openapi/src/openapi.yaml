@@ -539,6 +539,18 @@ paths:
     $ref: paths/profile-changes.yaml#/change-request
   /change-requests/{changeRequestId}/reveal:
     $ref: paths/profile-changes.yaml#/change-request-reveal
+  /master-lists:
+    $ref: paths/masterdata.yaml#/master-lists
+  /master-lists/{listKey}/values:
+    $ref: paths/masterdata.yaml#/master-list-values
+  /master-lists/{listKey}/suggested:
+    $ref: paths/masterdata.yaml#/master-list-suggested
+  /master-values/{valueId}:
+    $ref: paths/masterdata.yaml#/master-value
+  /grades:
+    $ref: paths/masterdata.yaml#/grades
+  /grades/{gradeId}:
+    $ref: paths/masterdata.yaml#/grade
   /projects/{projectId}/billing/rates:
     $ref: paths/billing.yaml#/project-billing-rates
   /projects/{projectId}/assignments/{assignmentId}/billing/rates:

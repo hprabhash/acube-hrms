@@ -4519,6 +4519,39 @@ Only the approver choice uses the provisional default.
 
 ---
 
+## IMP-144 as built: master data and grades, API and database (2026-12-16)
+
+Built to the IMP-144 and IMP-145 spec, test-first. `ACUBE_MIGRATE_TO=66 bash db/scripts/test.sh` failed only `91_master_data.sql` ("relation app.master_lists does not exist"). With the handlers removed, `TestMasterValues`, `TestMasterDataPermissions` and `TestGrades` failed with 404 on `/master-lists`, `/master-lists/countries/values` and `/grades`.
+
+- **Migration `00067_master_data.sql`:**
+  - **`app.master_lists`** (platform catalogue, read-only to `acube_app`): nine lists in the design's order and groups (People & HR, Payroll & banking, Travel & immigration, Help desk). Four are editable (family relations, banks, visa types, countries), each with the design's sample values as suggestions. Five are fixed, each carrying the database's own value set and a note naming why: employee statuses (00005), separation types (00055), document types (00056), bank account types (00066) and help desk categories (00053). Payment modes are not listed (nothing consumes them).
+  - **`master_values`** (company, list, stable ID, label 1-80 trimmed, active, sort order, created and updated by and when): RLS; labels unique per list ignoring case, hidden values included (unique index on `lower(label)`); restrictive insert and update policies need all-branch `organization.structure.manage` (`app.bound_user_all_scope`); column grants only, no DELETE grant, and delete and truncate triggers refuse. The guard trigger refuses a value in a fixed list (23514), stamps who and when, and refuses a move to another list or a change of the stamps (42501).
+  - **`master_value_labels`**: each label a value has had, with `valid_from`, `valid_to` and who changed it, written only by the definer trigger on insert and on a label change (select-only to `acube_app`; never deleted). One current label per value.
+  - **`grades`** (company, code `^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$` unique ignoring case, name 1-100, level 0-99, active or inactive): the same policies, grants and no-delete triggers. No CTC band column: BR-PAY-002 is open and proposes no default.
+  - **`designations.grade_id`** (optional; foreign key on the company and grade, so another company's grade is refused with 23503). The guard lets only an all-branch structure manager change it (42501) and refuses linking an inactive grade (23514); an inactive grade stays where it is.
+  - **`app.grade_headcounts()`** (definer, `organization.structure.view`): people per grade, counted as the headcount report counts (L1292): employees not exited whose current position's designation is in the grade. **`app.helpdesk_queue_handlers()`** (definer, `organization.structure.view`): the active users holding each `helpdesk.{q}.handle`, with whether any of their assignments covers all branches.
+  - Seven audit actions: `organization.list_value_added`, `_renamed`, `_hidden`, `_shown`, `organization.list_values_suggested_added`, `grade.created`, `grade.updated`. Catalogue fingerprint `392 aa797e1230a1db36c08e56ff9b539e11`.
+- **Endpoints** (reads `organization.structure.view`; writes all-branch `organization.structure.manage`, else 403):
+  - `GET /master-lists`: the lists with value and hidden counts, and the read-only help desk routing (four queues and their handlers).
+  - `GET /master-lists/{listKey}/values?status=`: a fixed list answers its codes and labels; an editable list answers its values, and its suggestions with their source and how many are missing. An unknown list is 404.
+  - `POST /master-lists/{listKey}/values` (Idempotency-Key): 422 `/label` `duplicate` or `invalid`; 422 `fixed_list` for a fixed list. `POST /master-lists/{listKey}/suggested` adds the missing suggestions under an advisory lock and audits the count added.
+  - `GET /master-values/{valueId}` (with its label history) and `PATCH /master-values/{valueId}` (label or active, If-Match: 428 without, 412 stale), audited as renamed (before and after), hidden or shown.
+  - `GET /grades` (each with its designations and people, and `ctcBand: {status: not_set, note: "Not set · waits for BR-PAY-002"}`), `POST /grades` (Idempotency-Key; 422 `/code` `duplicate`) and `PATCH /grades/{gradeId}` (If-Match).
+  - `Designation` gains `gradeId`; `PATCH /designations/{id}` takes it (422 `/gradeId` `not_found` or `inactive`; 403 for a branch-limited manager, checked before the version).
+- **Seed:** `SeedDemo` adds the design's G1-G8 codes and names (no bands) and links seven designations, so the grades show people.
+- **Deviations and defaults (IMP-074):**
+  - "Used by" is null ("Not used yet") for every value: no record references a value ID yet. The bank name on an account is free text (IMP-142), and counting by label would be wrong after a rename.
+  - The design's "Add suggested values" is an endpoint of its own, `POST /master-lists/{listKey}/suggested`.
+  - No consumer exists yet, so "hidden values are refused for new records" is enforced by the store only (hidden values are listed with `status=active` filtered out); consumers will check it when they reference value IDs (KL-118).
+  - Fixed values have no ID, so they cannot be renamed or hidden: the only write paths for a fixed list (add, suggested) answer 422 `fixed_list`.
+  - One grade per designation; only all-branch managers link grades.
+  - **Test-expectation corrections:** an unknown list key is 404 (a resource), not 400; DELETE on a value or a grade is 404 (no such operation in the contract), not 405. Neither weakens a check: both still prove the operation is refused.
+- **Codex review (read-only):** no Critical or High; two Medium, one Low and three coverage notes, each assessed.
+  - **Medium, not valid:** "`app.helpdesk_queue_handlers()` does not require an active assignment." A role assignment has no validity window: revoking deletes its `user_roles` row, and the function joins assignments as `app.current_user_has_permission` does. A test now proves a revoked assignment drops out, and adds tenant B and the all-branch flag.
+  - **Medium, kept and recorded:** "people per grade counts on-notice employees." The count follows the headcount report (L1292: people who have not left), so a person serving notice still counts; recorded as a default in the decisions file. A test now proves on notice counts and exited does not, and that tenant B counts only its own grades.
+  - **Low, fixed:** a clock stepped back could close a label before it began (and fail the history check). The trigger now closes it no earlier than the current label's start; a test moves the current label into the future and renames.
+  - **Coverage notes:** a consumer-level hidden-value test waits for a consumer (KL-118); fixed values have no ID, so there is nothing to rename or hide (above).
+- **Not built:** KL-118 (new); KL-72 updated.
 ## IMP-144 and IMP-145: Master data and grades (ORG-005, ORG-006), spec (2026-12-16)
 
 **Sources.**

@@ -231,9 +231,10 @@ func TestTheMiddlewareHandsOnTheValidatedValue(t *testing.T) {
 // IMP-123: the idempotency middleware learns from the contract which operations take a key.
 func TestIdempotentOperationsComeFromTheContract(t *testing.T) {
 	c := load(t)
-	// IMP-142: createMyChangeRequest is the 41st tenant create.
-	if len(c.idempotent) != 42 {
-		t.Fatalf("%d operations declare Idempotency-Key, want 42 (41 tenant creates and createTenant)", len(c.idempotent))
+	// IMP-142: createMyChangeRequest is the 41st tenant create; IMP-144: createMasterValue and
+	// createGrade the 42nd and 43rd.
+	if len(c.idempotent) != 44 {
+		t.Fatalf("%d operations declare Idempotency-Key, want 44 (43 tenant creates and createTenant)", len(c.idempotent))
 	}
 	r := chi.NewRouter()
 	var got string

@@ -36,6 +36,13 @@ func SeedDemo(e *Env) {
 	                '00000000-0000-7000-8000-0000000000a3', '00000000-0000-7000-8000-0000000000a4')`, TenantA)
 	e.Exec(`INSERT INTO designations (tenant_id, name) VALUES ($1, 'Senior Engineer'), ($1, 'Lead Engineer'), ($1, 'Engineering Manager'),
 	  ($1, 'HR Executive'), ($1, 'HR Manager'), ($1, 'Accountant'), ($1, 'Sales Executive'), ($1, 'QA Engineer'), ($1, 'Intern')`, TenantA)
+	// IMP-144: the design's sample grades G1 to G8 (Organisation.dc.html), codes and names only: no CTC
+	// band while BR-PAY-002 is open. A few designations are linked so the grades show people.
+	e.Exec(`INSERT INTO grades (tenant_id, code, name, level) VALUES ($1, 'G1', 'Associate', 1), ($1, 'G2', 'Engineer I', 2),
+	  ($1, 'G3', 'Engineer II', 3), ($1, 'G4', 'Senior', 4), ($1, 'G5', 'Lead', 5), ($1, 'G6', 'Manager', 6), ($1, 'G7', 'Senior manager', 7), ($1, 'G8', 'Head', 8)`, TenantA)
+	e.Exec(`UPDATE designations d SET grade_id = g.id FROM (VALUES ('Intern', 'G1'), ('Engineer', 'G2'), ('QA Engineer', 'G2'), ('Senior Engineer', 'G4'),
+	  ('Lead Engineer', 'G5'), ('Engineering Manager', 'G6'), ('HR Manager', 'G6')) x (desig, code) JOIN grades g ON g.tenant_id = $1 AND g.code = x.code
+	  WHERE d.tenant_id = $1 AND d.name = x.desig`, TenantA)
 	// A published 2026 calendar for the demo. Holidays are company policy; these dates are
 	// illustrative demo data, not a copy of any government notification.
 	e.Exec(`WITH c AS (INSERT INTO holiday_calendars (tenant_id, year, status, published_at) VALUES ($1, 2026, 'published', now()) RETURNING id)

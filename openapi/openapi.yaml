@@ -2082,6 +2082,7 @@ paths:
                 data:
                   - id: 00000000-0000-7000-8000-0000000000a4
                     name: Engineer
+                    gradeId: null
                     status: active
                     version: '"1796962900529418"'
         "401":
@@ -2136,6 +2137,7 @@ paths:
               example:
                 id: 00000000-0000-7000-8000-0000000000a4
                 name: Engineer
+                gradeId: null
                 status: active
                 version: '"1796962900529418"'
         "401":
@@ -2200,6 +2202,7 @@ paths:
               example:
                 id: 00000000-0000-7000-8000-0000000000a4
                 name: Engineer
+                gradeId: null
                 status: active
                 version: '"1796962900529418"'
         "401":
@@ -21836,6 +21839,577 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /master-lists:
+    get:
+      operationId: listMasterLists
+      tags:
+        - Organization
+      summary: Master lists
+      description: "The lists of master data with their value counts (ORG-006), and the read-only help desk routing: each queue's active handlers. Fixed lists mirror a database value set and cannot be edited."
+      x-acube-authorization:
+        permission: organization.structure.view
+        scopes:
+          - all
+        resourceCheck: Records of the caller's organization only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The lists.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterLists"
+              example:
+                data:
+                  - key: banks
+                    group: Payroll & banking
+                    name: Banks
+                    description: For salary accounts and the bank file
+                    editable: true
+                    values: 1
+                    hidden: 0
+                    fixedNote: null
+                routing:
+                  - queue: it
+                    category: IT
+                    handlers:
+                      - userId: 00000000-0000-7000-8000-0000000000a1
+                        name: Asha A
+                        allBranches: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /master-lists/{listKey}/values:
+    parameters:
+      - name: listKey
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/MasterListKey"
+    get:
+      operationId: listMasterValues
+      tags:
+        - Organization
+      summary: A master list's values
+      description: The company's values in order, hidden ones included (status filters them), or a fixed list's codes and labels. An editable list also answers its suggested values and how many are missing.
+      x-acube-authorization:
+        permission: organization.structure.view
+        scopes:
+          - all
+        resourceCheck: Records of the caller's organization only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      parameters:
+        - name: status
+          in: query
+          description: active lists the values offered for new records; inactive the hidden ones.
+          schema:
+            $ref: "#/components/schemas/ActiveStatus"
+      responses:
+        "200":
+          description: The values.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterValues"
+              example:
+                list:
+                  key: banks
+                  group: Payroll & banking
+                  name: Banks
+                  description: For salary accounts and the bank file
+                  editable: true
+                  values: 1
+                  hidden: 0
+                  fixedNote: null
+                data:
+                  - id: 00000000-0000-7000-8000-00000000e901
+                    code: null
+                    label: Canara Bank
+                    active: true
+                    sortOrder: 0
+                    usedBy: null
+                    version: '"1796962900529420"'
+                suggested:
+                  source: Provisional default (design Organisation.dc.html, sample values)
+                  values:
+                    - HDFC Bank
+                    - ICICI Bank
+                    - State Bank of India
+                    - Axis Bank
+                    - Kotak Mahindra Bank
+                    - Indian Bank
+                    - Canara Bank
+                  missing: 6
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createMasterValue
+      tags:
+        - Organization
+      summary: Add a value
+      description: Adds a value at the end of an editable list. The label is trimmed and unique in the list ignoring case, hidden values included (422 /label duplicate). A fixed list takes no values (422, code fixed_list).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: organization.list_value_added
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MasterValueCreate"
+            example:
+              label: Canara Bank
+      responses:
+        "201":
+          description: Added, active.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterValue"
+              example:
+                id: 00000000-0000-7000-8000-00000000e901
+                code: null
+                label: Canara Bank
+                active: true
+                sortOrder: 0
+                usedBy: null
+                version: '"1796962900529420"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /master-lists/{listKey}/suggested:
+    parameters:
+      - name: listKey
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/MasterListKey"
+    post:
+      operationId: addSuggestedMasterValues
+      tags:
+        - Organization
+      summary: Add the suggested values
+      description: Adds each suggested value the list does not have yet, ignoring case; values already there, hidden ones included, are left as they are. A fixed list has no suggestions (422, code fixed_list).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: organization.list_values_suggested_added
+      responses:
+        "200":
+          description: The list's values afterwards.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterValues"
+              example:
+                list:
+                  key: banks
+                  group: Payroll & banking
+                  name: Banks
+                  description: For salary accounts and the bank file
+                  editable: true
+                  values: 1
+                  hidden: 0
+                  fixedNote: null
+                data:
+                  - id: 00000000-0000-7000-8000-00000000e901
+                    code: null
+                    label: Canara Bank
+                    active: true
+                    sortOrder: 0
+                    usedBy: null
+                    version: '"1796962900529420"'
+                suggested:
+                  source: Provisional default (design Organisation.dc.html, sample values)
+                  values:
+                    - HDFC Bank
+                    - ICICI Bank
+                    - State Bank of India
+                    - Axis Bank
+                    - Kotak Mahindra Bank
+                    - Indian Bank
+                    - Canara Bank
+                  missing: 0
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /master-values/{valueId}:
+    parameters:
+      - name: valueId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      operationId: getMasterValue
+      tags:
+        - Organization
+      summary: A value and its label history
+      description: The value and each label it has had, with when, so a closed record can show the label as at its date.
+      x-acube-authorization:
+        permission: organization.structure.view
+        scopes:
+          - all
+        resourceCheck: Records of the caller's organization only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The value.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterValueDetail"
+              example:
+                list: banks
+                value:
+                  id: 00000000-0000-7000-8000-00000000e901
+                  code: null
+                  label: Canara Bank
+                  active: true
+                  sortOrder: 0
+                  usedBy: null
+                  version: '"1796962900529420"'
+                history:
+                  - label: Canara Bank
+                    validFrom: "2026-12-16T05:00:00Z"
+                    validTo: null
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateMasterValue
+      tags:
+        - Organization
+      summary: Rename, hide or show a value
+      description: "A rename keeps the value's ID, so records follow it, and closes the old label in the history; the new label is unique in the list ignoring case (422 /label duplicate). active false hides the value: it stays on existing records and is not offered for new ones. Values are never deleted."
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: organization.list_value_renamed / organization.list_value_hidden / organization.list_value_shown
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MasterValuePatch"
+            example:
+              active: false
+      responses:
+        "200":
+          description: The value after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterValue"
+              example:
+                id: 00000000-0000-7000-8000-00000000e901
+                code: null
+                label: Canara Bank
+                active: false
+                sortOrder: 0
+                usedBy: null
+                version: '"1796962900529420"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /grades:
+    get:
+      operationId: listGrades
+      tags:
+        - Organization
+      summary: Grades
+      description: The company's grades by level (ORG-005), with their designations and how many active people hold them. CTC bands are not set while BR-PAY-002 is open.
+      x-acube-authorization:
+        permission: organization.structure.view
+        scopes:
+          - all
+        resourceCheck: Records of the caller's organization only.
+      x-acube-rate-limit: standard-read
+      x-acube-sensitivity: internal
+      x-acube-audit: none
+      responses:
+        "200":
+          description: The grades.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GradeList"
+              example:
+                data:
+                  - id: 00000000-0000-7000-8000-00000000e911
+                    code: G2
+                    name: Engineer I
+                    level: 2
+                    status: active
+                    designations:
+                      - id: 00000000-0000-7000-8000-0000000000a4
+                        name: Engineer
+                    people: 1
+                    version: '"1796962900529421"'
+                ctcBand:
+                  status: not_set
+                  note: Not set · waits for BR-PAY-002
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createGrade
+      tags:
+        - Organization
+      summary: Add a grade
+      description: The code is unique in the company ignoring case (422 /code duplicate). No CTC band (BR-PAY-002 open).
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: grade.created
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradeCreate"
+            example:
+              code: G2
+              name: Engineer I
+              level: 2
+      responses:
+        "201":
+          description: Added, active.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+            Location:
+              $ref: "#/components/headers/Location"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grade"
+              example:
+                id: 00000000-0000-7000-8000-00000000e911
+                code: G2
+                name: Engineer I
+                level: 2
+                status: active
+                designations: []
+                people: 0
+                version: '"1796962900529421"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /grades/{gradeId}:
+    parameters:
+      - name: gradeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    patch:
+      operationId: updateGrade
+      tags:
+        - Organization
+      summary: Change a grade
+      description: Code, name, level or status. An inactive grade stays on its designations but cannot be linked anew. Grades are never deleted.
+      security:
+        - session: []
+          csrfToken: []
+      x-acube-authorization:
+        permission: organization.structure.manage
+        scopes:
+          - all
+        resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+      x-acube-rate-limit: standard-write
+      x-acube-sensitivity: internal
+      x-acube-audit: grade.updated
+      parameters:
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GradePatch"
+            example:
+              name: Engineer 1
+      responses:
+        "200":
+          description: The grade after the change.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Grade"
+              example:
+                id: 00000000-0000-7000-8000-00000000e911
+                code: G2
+                name: Engineer I
+                level: 2
+                status: active
+                designations:
+                  - id: 00000000-0000-7000-8000-0000000000a4
+                    name: Engineer
+                people: 1
+                version: '"1796962900529421"'
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "412":
+          $ref: "#/components/responses/PreconditionFailed"
+        "422":
+          $ref: "#/components/responses/UnprocessableContent"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /projects/{projectId}/billing/rates:
     parameters:
       - name: projectId
@@ -24505,6 +25079,7 @@ components:
         - id
         - name
         - status
+        - gradeId
         - version
       properties:
         id:
@@ -24512,6 +25087,12 @@ components:
           format: uuid
         name:
           type: string
+        gradeId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The designation's grade (IMP-144), or null.
         status:
           $ref: "#/components/schemas/ActiveStatus"
         version:
@@ -24544,6 +25125,12 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        gradeId:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: Links an active grade of the company, or null to unlink (IMP-144). All-branch structure managers only; an inactive or unknown grade is 422 at /gradeId.
         status:
           $ref: "#/components/schemas/ActiveStatus"
     HolidayCalendar:
@@ -34292,6 +34879,331 @@ components:
         value:
           type: string
           description: The full proposed account number or PAN.
+    MasterListKey:
+      type: string
+      description: "A master list. Editable: family_relations, banks, visa_types, countries. Fixed (the database's value sets, read-only): employee_statuses, separation_types, document_types, bank_account_types, helpdesk_categories."
+      enum:
+        - employee_statuses
+        - separation_types
+        - family_relations
+        - document_types
+        - banks
+        - bank_account_types
+        - visa_types
+        - countries
+        - helpdesk_categories
+    MasterList:
+      type: object
+      required:
+        - key
+        - group
+        - name
+        - description
+        - editable
+        - values
+        - hidden
+        - fixedNote
+      properties:
+        key:
+          $ref: "#/components/schemas/MasterListKey"
+        group:
+          type: string
+          description: The group the list is shown under, such as "People & HR".
+        name:
+          type: string
+        description:
+          type: string
+        editable:
+          type: boolean
+          description: False for a fixed list, which takes no adds, renames or hides.
+        values:
+          type: integer
+          minimum: 0
+          description: The company's values (a fixed list's codes), hidden ones included.
+        hidden:
+          type: integer
+          minimum: 0
+        fixedNote:
+          type:
+            - string
+            - "null"
+          description: Why a fixed list cannot be edited here; null for an editable list.
+    HelpdeskHandler:
+      type: object
+      required:
+        - userId
+        - name
+        - allBranches
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        allBranches:
+          type: boolean
+          description: False when the handler's grant is limited to some branches.
+    HelpdeskRoute:
+      type: object
+      required:
+        - queue
+        - category
+        - handlers
+      properties:
+        queue:
+          type: string
+          enum:
+            - it
+            - hr
+            - payroll
+            - facilities
+        category:
+          type: string
+        handlers:
+          type: array
+          items:
+            $ref: "#/components/schemas/HelpdeskHandler"
+    MasterLists:
+      type: object
+      required:
+        - data
+        - routing
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MasterList"
+        routing:
+          type: array
+          description: Read-only help desk routing, the active handlers of each queue. Handlers are changed in Roles.
+          items:
+            $ref: "#/components/schemas/HelpdeskRoute"
+    MasterValue:
+      type: object
+      required:
+        - id
+        - code
+        - label
+        - active
+        - sortOrder
+        - usedBy
+        - version
+      properties:
+        id:
+          type:
+            - string
+            - "null"
+          format: uuid
+          description: The value's ID, which records reference; null for a fixed list's value.
+        code:
+          type:
+            - string
+            - "null"
+          description: A fixed list's code; null for an editable list's value.
+        label:
+          type: string
+        active:
+          type: boolean
+          description: False when hidden; a hidden value stays on existing records and is not offered for new ones.
+        sortOrder:
+          type: integer
+          minimum: 0
+        usedBy:
+          type:
+            - integer
+            - "null"
+          minimum: 0
+          description: How many records use the value, where a consumer references the list's values; null while none does (the bank name on accounts is still free text).
+        version:
+          type:
+            - string
+            - "null"
+          maxLength: 100
+          description: The value's version (If-Match); null for a fixed list's value.
+    MasterSuggestions:
+      type: object
+      required:
+        - source
+        - values
+        - missing
+      properties:
+        source:
+          type: string
+        values:
+          type: array
+          items:
+            type: string
+        missing:
+          type: integer
+          minimum: 0
+          description: How many suggestions the company does not have yet, ignoring case.
+    MasterValues:
+      type: object
+      required:
+        - list
+        - data
+        - suggested
+      properties:
+        list:
+          $ref: "#/components/schemas/MasterList"
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/MasterValue"
+        suggested:
+          description: An editable list's suggested values; null for a fixed list.
+          oneOf:
+            - $ref: "#/components/schemas/MasterSuggestions"
+            - type: "null"
+    MasterValueCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+    MasterValueLabel:
+      type: object
+      required:
+        - label
+        - validFrom
+        - validTo
+      properties:
+        label:
+          type: string
+        validFrom:
+          type: string
+          format: date-time
+        validTo:
+          type:
+            - string
+            - "null"
+          format: date-time
+    MasterValueDetail:
+      type: object
+      required:
+        - list
+        - value
+        - history
+      properties:
+        list:
+          $ref: "#/components/schemas/MasterListKey"
+        value:
+          $ref: "#/components/schemas/MasterValue"
+        history:
+          type: array
+          description: Each label the value has had, oldest first; the current one has no end.
+          items:
+            $ref: "#/components/schemas/MasterValueLabel"
+    MasterValuePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        label:
+          type: string
+          minLength: 1
+          maxLength: 80
+        active:
+          type: boolean
+    Grade:
+      type: object
+      required:
+        - id
+        - code
+        - name
+        - level
+        - status
+        - designations
+        - people
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        level:
+          type: integer
+          minimum: 0
+          maximum: 99
+        status:
+          $ref: "#/components/schemas/ActiveStatus"
+        designations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ref"
+        people:
+          type: integer
+          minimum: 0
+          description: Active employees whose current position's designation is in the grade.
+        version:
+          $ref: "#/components/schemas/Version"
+    GradeList:
+      type: object
+      required:
+        - data
+        - ctcBand
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Grade"
+        ctcBand:
+          type: object
+          description: CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade.
+          required:
+            - status
+            - note
+          properties:
+            status:
+              type: string
+              enum:
+                - not_set
+            note:
+              type: string
+    GradeCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - code
+        - name
+        - level
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        level:
+          type: integer
+          minimum: 0
+          maximum: 99
+    GradePatch:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        level:
+          type: integer
+          minimum: 0
+          maximum: 99
+        status:
+          $ref: "#/components/schemas/ActiveStatus"
     Money:
       type: object
       additionalProperties: false

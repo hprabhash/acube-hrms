@@ -1245,6 +1245,52 @@ export type paths = {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/grades": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Grades
+         * @description The company's grades by level (ORG-005), with their designations and how many active people hold them. CTC bands are not set while BR-PAY-002 is open.
+         */
+        readonly get: operations["listGrades"];
+        readonly put?: never;
+        /**
+         * Add a grade
+         * @description The code is unique in the company ignoring case (422 /code duplicate). No CTC band (BR-PAY-002 open).
+         */
+        readonly post: operations["createGrade"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/grades/{gradeId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly gradeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        /**
+         * Change a grade
+         * @description Code, name, level or status. An inactive grade stays on its designations but cannot be linked anew. Grades are never deleted.
+         */
+        readonly patch: operations["updateGrade"];
+        readonly trace?: never;
+    };
     readonly "/helpdesk/queue": {
         readonly parameters: {
             readonly query?: never;
@@ -2012,6 +2058,100 @@ export type paths = {
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/master-lists": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Master lists
+         * @description The lists of master data with their value counts (ORG-006), and the read-only help desk routing: each queue's active handlers. Fixed lists mirror a database value set and cannot be edited.
+         */
+        readonly get: operations["listMasterLists"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/master-lists/{listKey}/suggested": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly listKey: components["schemas"]["MasterListKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Add the suggested values
+         * @description Adds each suggested value the list does not have yet, ignoring case; values already there, hidden ones included, are left as they are. A fixed list has no suggestions (422, code fixed_list).
+         */
+        readonly post: operations["addSuggestedMasterValues"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/master-lists/{listKey}/values": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly listKey: components["schemas"]["MasterListKey"];
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A master list's values
+         * @description The company's values in order, hidden ones included (status filters them), or a fixed list's codes and labels. An editable list also answers its suggested values and how many are missing.
+         */
+        readonly get: operations["listMasterValues"];
+        readonly put?: never;
+        /**
+         * Add a value
+         * @description Adds a value at the end of an editable list. The label is trimmed and unique in the list ignoring case, hidden values included (422 /label duplicate). A fixed list takes no values (422, code fixed_list).
+         */
+        readonly post: operations["createMasterValue"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/master-values/{valueId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly valueId: string;
+            };
+            readonly cookie?: never;
+        };
+        /**
+         * A value and its label history
+         * @description The value and each label it has had, with when, so a closed record can show the label as at its date.
+         */
+        readonly get: operations["getMasterValue"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        /**
+         * Rename, hide or show a value
+         * @description A rename keeps the value's ID, so records follow it, and closes the old label in the history; the new label is unique in the list ignoring case (422 /label duplicate). active false hides the value: it stays on existing records and is not offered for new ones. Values are never deleted.
+         */
+        readonly patch: operations["updateMasterValue"];
         readonly trace?: never;
     };
     readonly "/me/asset-custody/{custodyId}/acknowledge": {
@@ -6559,6 +6699,11 @@ export type components = {
             readonly status?: components["schemas"]["ActiveStatus"];
         };
         readonly Designation: {
+            /**
+             * Format: uuid
+             * @description The designation's grade (IMP-144), or null.
+             */
+            readonly gradeId: string | null;
             /** Format: uuid */
             readonly id: string;
             readonly name: string;
@@ -6572,6 +6717,11 @@ export type components = {
             readonly data: readonly components["schemas"]["Designation"][];
         };
         readonly DesignationPatch: {
+            /**
+             * Format: uuid
+             * @description Links an active grade of the company, or null to unlink (IMP-144). All-branch structure managers only; an inactive or unknown grade is 422 at /gradeId.
+             */
+            readonly gradeId?: string | null;
             readonly name?: string;
             readonly status?: components["schemas"]["ActiveStatus"];
         };
@@ -7080,6 +7230,38 @@ export type components = {
          * @enum {string}
          */
         readonly Gender: "female" | "male" | "other";
+        readonly Grade: {
+            readonly code: string;
+            readonly designations: readonly components["schemas"]["Ref"][];
+            /** Format: uuid */
+            readonly id: string;
+            readonly level: number;
+            readonly name: string;
+            /** @description Active employees whose current position's designation is in the grade. */
+            readonly people: number;
+            readonly status: components["schemas"]["ActiveStatus"];
+            readonly version: components["schemas"]["Version"];
+        };
+        readonly GradeCreate: {
+            readonly code: string;
+            readonly level: number;
+            readonly name: string;
+        };
+        readonly GradeList: {
+            /** @description CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade. */
+            readonly ctcBand: {
+                readonly note: string;
+                /** @enum {string} */
+                readonly status: "not_set";
+            };
+            readonly data: readonly components["schemas"]["Grade"][];
+        };
+        readonly GradePatch: {
+            readonly code?: string;
+            readonly level?: number;
+            readonly name?: string;
+            readonly status?: components["schemas"]["ActiveStatus"];
+        };
         readonly GratuityEstimate: {
             readonly capped: boolean;
             readonly eligible: boolean;
@@ -7148,6 +7330,19 @@ export type components = {
             readonly department: components["schemas"]["Ref"] | null;
             /** @description People employed on the day (joined by then, not yet left). Status on a past day is not recorded, so there is no breakdown by status. */
             readonly total: number;
+        };
+        readonly HelpdeskHandler: {
+            /** @description False when the handler's grant is limited to some branches. */
+            readonly allBranches: boolean;
+            readonly name: string;
+            /** Format: uuid */
+            readonly userId: string;
+        };
+        readonly HelpdeskRoute: {
+            readonly category: string;
+            readonly handlers: readonly components["schemas"]["HelpdeskHandler"][];
+            /** @enum {string} */
+            readonly queue: "it" | "hr" | "payroll" | "facilities";
         };
         readonly HelpdeskSettings: {
             readonly dueSoonPercent: number;
@@ -7487,6 +7682,79 @@ export type components = {
         };
         /** @enum {string|null} */
         readonly LwfState: "MH" | "KA" | "TS" | "TN" | null;
+        readonly MasterList: {
+            readonly description: string;
+            /** @description False for a fixed list, which takes no adds, renames or hides. */
+            readonly editable: boolean;
+            /** @description Why a fixed list cannot be edited here; null for an editable list. */
+            readonly fixedNote: string | null;
+            /** @description The group the list is shown under, such as "People & HR". */
+            readonly group: string;
+            readonly hidden: number;
+            readonly key: components["schemas"]["MasterListKey"];
+            readonly name: string;
+            /** @description The company's values (a fixed list's codes), hidden ones included. */
+            readonly values: number;
+        };
+        /**
+         * @description A master list. Editable: family_relations, banks, visa_types, countries. Fixed (the database's value sets, read-only): employee_statuses, separation_types, document_types, bank_account_types, helpdesk_categories.
+         * @enum {string}
+         */
+        readonly MasterListKey: "employee_statuses" | "separation_types" | "family_relations" | "document_types" | "banks" | "bank_account_types" | "visa_types" | "countries" | "helpdesk_categories";
+        readonly MasterLists: {
+            readonly data: readonly components["schemas"]["MasterList"][];
+            /** @description Read-only help desk routing, the active handlers of each queue. Handlers are changed in Roles. */
+            readonly routing: readonly components["schemas"]["HelpdeskRoute"][];
+        };
+        readonly MasterSuggestions: {
+            /** @description How many suggestions the company does not have yet, ignoring case. */
+            readonly missing: number;
+            readonly source: string;
+            readonly values: readonly string[];
+        };
+        readonly MasterValue: {
+            /** @description False when hidden; a hidden value stays on existing records and is not offered for new ones. */
+            readonly active: boolean;
+            /** @description A fixed list's code; null for an editable list's value. */
+            readonly code: string | null;
+            /**
+             * Format: uuid
+             * @description The value's ID, which records reference; null for a fixed list's value.
+             */
+            readonly id: string | null;
+            readonly label: string;
+            readonly sortOrder: number;
+            /** @description How many records use the value, where a consumer references the list's values; null while none does (the bank name on accounts is still free text). */
+            readonly usedBy: number | null;
+            /** @description The value's version (If-Match); null for a fixed list's value. */
+            readonly version: string | null;
+        };
+        readonly MasterValueCreate: {
+            readonly label: string;
+        };
+        readonly MasterValueDetail: {
+            /** @description Each label the value has had, oldest first; the current one has no end. */
+            readonly history: readonly components["schemas"]["MasterValueLabel"][];
+            readonly list: components["schemas"]["MasterListKey"];
+            readonly value: components["schemas"]["MasterValue"];
+        };
+        readonly MasterValueLabel: {
+            readonly label: string;
+            /** Format: date-time */
+            readonly validFrom: string;
+            /** Format: date-time */
+            readonly validTo: string | null;
+        };
+        readonly MasterValuePatch: {
+            readonly active?: boolean;
+            readonly label?: string;
+        };
+        readonly MasterValues: {
+            readonly data: readonly components["schemas"]["MasterValue"][];
+            readonly list: components["schemas"]["MasterList"];
+            /** @description An editable list's suggested values; null for a fixed list. */
+            readonly suggested: components["schemas"]["MasterSuggestions"] | null;
+        };
         readonly MissingRate: {
             /** Format: uuid */
             readonly assignmentId: string;
@@ -12689,6 +12957,7 @@ export interface operations {
                      *         {
                      *           "id": "00000000-0000-7000-8000-0000000000a4",
                      *           "name": "Engineer",
+                     *           "gradeId": null,
                      *           "status": "active",
                      *           "version": "\"1796962900529418\""
                      *         }
@@ -12738,6 +13007,7 @@ export interface operations {
                      * @example {
                      *       "id": "00000000-0000-7000-8000-0000000000a4",
                      *       "name": "Engineer",
+                     *       "gradeId": null,
                      *       "status": "active",
                      *       "version": "\"1796962900529418\""
                      *     }
@@ -12788,6 +13058,7 @@ export interface operations {
                      * @example {
                      *       "id": "00000000-0000-7000-8000-0000000000a4",
                      *       "name": "Engineer",
+                     *       "gradeId": null,
                      *       "status": "active",
                      *       "version": "\"1796962900529418\""
                      *     }
@@ -14333,6 +14604,172 @@ export interface operations {
             readonly 403: components["responses"]["Forbidden"];
             readonly 409: components["responses"]["Conflict"];
             readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listGrades: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The grades. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e911",
+                     *           "code": "G2",
+                     *           "name": "Engineer I",
+                     *           "level": 2,
+                     *           "status": "active",
+                     *           "designations": [
+                     *             {
+                     *               "id": "00000000-0000-7000-8000-0000000000a4",
+                     *               "name": "Engineer"
+                     *             }
+                     *           ],
+                     *           "people": 1,
+                     *           "version": "\"1796962900529421\""
+                     *         }
+                     *       ],
+                     *       "ctcBand": {
+                     *         "status": "not_set",
+                     *         "note": "Not set · waits for BR-PAY-002"
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["GradeList"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createGrade: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "code": "G2",
+                 *       "name": "Engineer I",
+                 *       "level": 2
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GradeCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added, active. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e911",
+                     *       "code": "G2",
+                     *       "name": "Engineer I",
+                     *       "level": 2,
+                     *       "status": "active",
+                     *       "designations": [],
+                     *       "people": 0,
+                     *       "version": "\"1796962900529421\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Grade"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateGrade: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly gradeId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "name": "Engineer 1"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["GradePatch"];
+            };
+        };
+        readonly responses: {
+            /** @description The grade after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e911",
+                     *       "code": "G2",
+                     *       "name": "Engineer I",
+                     *       "level": 2,
+                     *       "status": "active",
+                     *       "designations": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-0000000000a4",
+                     *           "name": "Engineer"
+                     *         }
+                     *       ],
+                     *       "people": 1,
+                     *       "version": "\"1796962900529421\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["Grade"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
             readonly 429: components["responses"]["TooManyRequests"];
             readonly default: components["responses"]["Problem"];
         };
@@ -18050,6 +18487,356 @@ export interface operations {
             };
             readonly 401: components["responses"]["Unauthorized"];
             readonly 403: components["responses"]["Forbidden"];
+            readonly 412: components["responses"]["PreconditionFailed"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 428: components["responses"]["PreconditionRequired"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMasterLists: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The lists. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "data": [
+                     *         {
+                     *           "key": "banks",
+                     *           "group": "Payroll & banking",
+                     *           "name": "Banks",
+                     *           "description": "For salary accounts and the bank file",
+                     *           "editable": true,
+                     *           "values": 1,
+                     *           "hidden": 0,
+                     *           "fixedNote": null
+                     *         }
+                     *       ],
+                     *       "routing": [
+                     *         {
+                     *           "queue": "it",
+                     *           "category": "IT",
+                     *           "handlers": [
+                     *             {
+                     *               "userId": "00000000-0000-7000-8000-0000000000a1",
+                     *               "name": "Asha A",
+                     *               "allBranches": true
+                     *             }
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MasterLists"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly addSuggestedMasterValues: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly listKey: components["schemas"]["MasterListKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The list's values afterwards. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "list": {
+                     *         "key": "banks",
+                     *         "group": "Payroll & banking",
+                     *         "name": "Banks",
+                     *         "description": "For salary accounts and the bank file",
+                     *         "editable": true,
+                     *         "values": 1,
+                     *         "hidden": 0,
+                     *         "fixedNote": null
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e901",
+                     *           "code": null,
+                     *           "label": "Canara Bank",
+                     *           "active": true,
+                     *           "sortOrder": 0,
+                     *           "usedBy": null,
+                     *           "version": "\"1796962900529420\""
+                     *         }
+                     *       ],
+                     *       "suggested": {
+                     *         "source": "Provisional default (design Organisation.dc.html, sample values)",
+                     *         "values": [
+                     *           "HDFC Bank",
+                     *           "ICICI Bank",
+                     *           "State Bank of India",
+                     *           "Axis Bank",
+                     *           "Kotak Mahindra Bank",
+                     *           "Indian Bank",
+                     *           "Canara Bank"
+                     *         ],
+                     *         "missing": 0
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MasterValues"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly listMasterValues: {
+        readonly parameters: {
+            readonly query?: {
+                /** @description active lists the values offered for new records; inactive the hidden ones. */
+                readonly status?: components["schemas"]["ActiveStatus"];
+            };
+            readonly header?: never;
+            readonly path: {
+                readonly listKey: components["schemas"]["MasterListKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The values. */
+            readonly 200: {
+                headers: {
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "list": {
+                     *         "key": "banks",
+                     *         "group": "Payroll & banking",
+                     *         "name": "Banks",
+                     *         "description": "For salary accounts and the bank file",
+                     *         "editable": true,
+                     *         "values": 1,
+                     *         "hidden": 0,
+                     *         "fixedNote": null
+                     *       },
+                     *       "data": [
+                     *         {
+                     *           "id": "00000000-0000-7000-8000-00000000e901",
+                     *           "code": null,
+                     *           "label": "Canara Bank",
+                     *           "active": true,
+                     *           "sortOrder": 0,
+                     *           "usedBy": null,
+                     *           "version": "\"1796962900529420\""
+                     *         }
+                     *       ],
+                     *       "suggested": {
+                     *         "source": "Provisional default (design Organisation.dc.html, sample values)",
+                     *         "values": [
+                     *           "HDFC Bank",
+                     *           "ICICI Bank",
+                     *           "State Bank of India",
+                     *           "Axis Bank",
+                     *           "Kotak Mahindra Bank",
+                     *           "Indian Bank",
+                     *           "Canara Bank"
+                     *         ],
+                     *         "missing": 6
+                     *       }
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MasterValues"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly createMasterValue: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: {
+                /** @description Optional client-generated key (UUID recommended), 1 to 100 visible ASCII characters, kept for 24 hours per person and operation. A repeated request with the same key and body returns the original successful answer with the header `Idempotency-Replayed: true` and creates nothing more; the same key with a different body returns 422 `idempotency_key_reused`; the same request still being processed returns 409 `idempotency_in_progress` with `Retry-After`. A refused or failed request is not kept, so a retry runs again. */
+                readonly "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            readonly path: {
+                readonly listKey: components["schemas"]["MasterListKey"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "label": "Canara Bank"
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MasterValueCreate"];
+            };
+        };
+        readonly responses: {
+            /** @description Added, active. */
+            readonly 201: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly Location: components["headers"]["Location"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e901",
+                     *       "code": null,
+                     *       "label": "Canara Bank",
+                     *       "active": true,
+                     *       "sortOrder": 0,
+                     *       "usedBy": null,
+                     *       "version": "\"1796962900529420\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MasterValue"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 422: components["responses"]["UnprocessableContent"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly getMasterValue: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path: {
+                readonly valueId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The value. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "list": "banks",
+                     *       "value": {
+                     *         "id": "00000000-0000-7000-8000-00000000e901",
+                     *         "code": null,
+                     *         "label": "Canara Bank",
+                     *         "active": true,
+                     *         "sortOrder": 0,
+                     *         "usedBy": null,
+                     *         "version": "\"1796962900529420\""
+                     *       },
+                     *       "history": [
+                     *         {
+                     *           "label": "Canara Bank",
+                     *           "validFrom": "2026-12-16T05:00:00Z",
+                     *           "validTo": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MasterValueDetail"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 429: components["responses"]["TooManyRequests"];
+            readonly default: components["responses"]["Problem"];
+        };
+    };
+    readonly updateMasterValue: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /** @description The `ETag` from the last read. A stale value returns 412; a missing value returns 428. */
+                readonly "If-Match": components["parameters"]["IfMatch"];
+            };
+            readonly path: {
+                readonly valueId: string;
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example {
+                 *       "active": false
+                 *     }
+                 */
+                readonly "application/json": components["schemas"]["MasterValuePatch"];
+            };
+        };
+        readonly responses: {
+            /** @description The value after the change. */
+            readonly 200: {
+                headers: {
+                    readonly ETag: components["headers"]["ETag"];
+                    readonly "X-Request-Id": components["headers"]["RequestId"];
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "00000000-0000-7000-8000-00000000e901",
+                     *       "code": null,
+                     *       "label": "Canara Bank",
+                     *       "active": false,
+                     *       "sortOrder": 0,
+                     *       "usedBy": null,
+                     *       "version": "\"1796962900529420\""
+                     *     }
+                     */
+                    readonly "application/json": components["schemas"]["MasterValue"];
+                };
+            };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 403: components["responses"]["Forbidden"];
+            readonly 404: components["responses"]["NotFound"];
+            readonly 409: components["responses"]["Conflict"];
             readonly 412: components["responses"]["PreconditionFailed"];
             readonly 422: components["responses"]["UnprocessableContent"];
             readonly 428: components["responses"]["PreconditionRequired"];

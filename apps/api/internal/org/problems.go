@@ -22,3 +22,16 @@ func (x problem) VisitCreateHolidayCalendarResponse(w http.ResponseWriter) error
 func (x problem) VisitAddHolidayResponse(w http.ResponseWriter) error             { return x.Write(w) }
 func (x problem) VisitPublishHolidayCalendarResponse(w http.ResponseWriter) error { return x.Write(w) }
 func (x problem) VisitListMyHolidaysResponse(w http.ResponseWriter) error         { return x.Write(w) }
+
+// IMP-144: master data and grades.
+func (x problem) VisitListMasterListsResponse(w http.ResponseWriter) error   { return x.Write(w) }
+func (x problem) VisitListMasterValuesResponse(w http.ResponseWriter) error  { return x.Write(w) }
+func (x problem) VisitCreateMasterValueResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitAddSuggestedMasterValuesResponse(w http.ResponseWriter) error {
+	return x.Write(w)
+}
+func (x problem) VisitGetMasterValueResponse(w http.ResponseWriter) error    { return x.Write(w) }
+func (x problem) VisitUpdateMasterValueResponse(w http.ResponseWriter) error { return x.Write(w) }
+func (x problem) VisitListGradesResponse(w http.ResponseWriter) error        { return x.Write(w) }
+func (x problem) VisitCreateGradeResponse(w http.ResponseWriter) error       { return x.Write(w) }
+func (x problem) VisitUpdateGradeResponse(w http.ResponseWriter) error       { return x.Write(w) }

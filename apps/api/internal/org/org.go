@@ -414,13 +414,13 @@ func (h *Handlers) UpdateDepartment(ctx context.Context, req api.UpdateDepartmen
 
 // ---- Designations ----
 
-const desigCols = `id, name, status, updated_at`
+const desigCols = `id, name, grade_id, status, updated_at`
 
 func scanDesig(row pgx.Row) (api.Designation, time.Time, error) {
 	var d api.Designation
 	var v time.Time
 	var status string
-	err := row.Scan(&d.Id, &d.Name, &status, &v)
+	err := row.Scan(&d.Id, &d.Name, &d.GradeId, &status, &v)
 	d.Status, d.Version = api.ActiveStatus(status), module.ETag(v)
 	return d, v, err
 }
@@ -492,6 +492,12 @@ func (h *Handlers) UpdateDesignation(ctx context.Context, req api.UpdateDesignat
 		if err != nil {
 			return err
 		}
+		// Only an all-branch structure manager links grades (IMP-144).
+		if httpx.BodyHas(ctx, "gradeId") {
+			if err := needManageAll(ctx, tx); err != nil {
+				return err
+			}
+		}
 		cur, curV, err := scanDesig(tx.QueryRow(ctx, `SELECT `+desigCols+` FROM designations WHERE id = $1 FOR NO KEY UPDATE`, req.DesignationId))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return module.NotFound()
@@ -502,14 +508,22 @@ func (h *Handlers) UpdateDesignation(ctx context.Context, req api.UpdateDesignat
 		if !curV.Equal(version) {
 			return module.Refuse(httpx.StaleVersion())
 		}
-		name, status := cur.Name, string(cur.Status)
+		name, status, grade := cur.Name, string(cur.Status), cur.GradeId
 		if req.Body.Name != nil {
 			name = *req.Body.Name
 		}
 		if req.Body.Status != nil {
 			status = string(*req.Body.Status)
 		}
-		d, v, err = scanDesig(tx.QueryRow(ctx, `UPDATE designations SET name = btrim($2), status = $3 WHERE id = $1 RETURNING `+desigCols, req.DesignationId, name, status))
+		// The grade (IMP-144): sent as null unlinks; the same grade sent back is no new link.
+		if httpx.BodyHas(ctx, "gradeId") && !sameRef(req.Body.GradeId, cur.GradeId) {
+			if err := checkGrade(ctx, tx, req.Body.GradeId); err != nil {
+				return err
+			}
+			grade = req.Body.GradeId
+		}
+		d, v, err = scanDesig(tx.QueryRow(ctx, `UPDATE designations SET name = btrim($2), status = $3, grade_id = $4 WHERE id = $1 RETURNING `+desigCols,
+			req.DesignationId, name, status, grade))
 		if db.SQLState(err) == db.StateUnique {
 			return module.Conflict("duplicate_name", "A designation with this name already exists")
 		}

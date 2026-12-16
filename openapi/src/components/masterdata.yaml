@@ -1,0 +1,253 @@
+MasterListKey:
+  type: string
+  description: >-
+    A master list. Editable: family_relations, banks, visa_types, countries. Fixed (the database's
+    value sets, read-only): employee_statuses, separation_types, document_types, bank_account_types,
+    helpdesk_categories.
+  enum: [employee_statuses, separation_types, family_relations, document_types, banks, bank_account_types, visa_types, countries, helpdesk_categories]
+MasterList:
+  type: object
+  required: [key, group, name, description, editable, values, hidden, fixedNote]
+  properties:
+    key:
+      $ref: "#/MasterListKey"
+    group:
+      type: string
+      description: The group the list is shown under, such as "People & HR".
+    name:
+      type: string
+    description:
+      type: string
+    editable:
+      type: boolean
+      description: False for a fixed list, which takes no adds, renames or hides.
+    values:
+      type: integer
+      minimum: 0
+      description: The company's values (a fixed list's codes), hidden ones included.
+    hidden:
+      type: integer
+      minimum: 0
+    fixedNote:
+      type: [string, "null"]
+      description: Why a fixed list cannot be edited here; null for an editable list.
+HelpdeskHandler:
+  type: object
+  required: [userId, name, allBranches]
+  properties:
+    userId:
+      type: string
+      format: uuid
+    name:
+      type: string
+    allBranches:
+      type: boolean
+      description: False when the handler's grant is limited to some branches.
+HelpdeskRoute:
+  type: object
+  required: [queue, category, handlers]
+  properties:
+    queue:
+      type: string
+      enum: [it, hr, payroll, facilities]
+    category:
+      type: string
+    handlers:
+      type: array
+      items:
+        $ref: "#/HelpdeskHandler"
+MasterLists:
+  type: object
+  required: [data, routing]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/MasterList"
+    routing:
+      type: array
+      description: Read-only help desk routing, the active handlers of each queue. Handlers are changed in Roles.
+      items:
+        $ref: "#/HelpdeskRoute"
+MasterValue:
+  type: object
+  required: [id, code, label, active, sortOrder, usedBy, version]
+  properties:
+    id:
+      type: [string, "null"]
+      format: uuid
+      description: The value's ID, which records reference; null for a fixed list's value.
+    code:
+      type: [string, "null"]
+      description: A fixed list's code; null for an editable list's value.
+    label:
+      type: string
+    active:
+      type: boolean
+      description: False when hidden; a hidden value stays on existing records and is not offered for new ones.
+    sortOrder:
+      type: integer
+      minimum: 0
+    usedBy:
+      type: [integer, "null"]
+      minimum: 0
+      description: >-
+        How many records use the value, where a consumer references the list's values; null while
+        none does (the bank name on accounts is still free text).
+    version:
+      type: [string, "null"]
+      maxLength: 100
+      description: The value's version (If-Match); null for a fixed list's value.
+MasterSuggestions:
+  type: object
+  required: [source, values, missing]
+  properties:
+    source:
+      type: string
+    values:
+      type: array
+      items:
+        type: string
+    missing:
+      type: integer
+      minimum: 0
+      description: How many suggestions the company does not have yet, ignoring case.
+MasterValues:
+  type: object
+  required: [list, data, suggested]
+  properties:
+    list:
+      $ref: "#/MasterList"
+    data:
+      type: array
+      items:
+        $ref: "#/MasterValue"
+    suggested:
+      description: An editable list's suggested values; null for a fixed list.
+      oneOf:
+        - $ref: "#/MasterSuggestions"
+        - type: "null"
+MasterValueCreate:
+  type: object
+  additionalProperties: false
+  required: [label]
+  properties:
+    label:
+      type: string
+      minLength: 1
+      maxLength: 80
+MasterValuePatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    label:
+      type: string
+      minLength: 1
+      maxLength: 80
+    active:
+      type: boolean
+MasterValueLabel:
+  type: object
+  required: [label, validFrom, validTo]
+  properties:
+    label:
+      type: string
+    validFrom:
+      type: string
+      format: date-time
+    validTo:
+      type: [string, "null"]
+      format: date-time
+MasterValueDetail:
+  type: object
+  required: [list, value, history]
+  properties:
+    list:
+      $ref: "#/MasterListKey"
+    value:
+      $ref: "#/MasterValue"
+    history:
+      type: array
+      description: Each label the value has had, oldest first; the current one has no end.
+      items:
+        $ref: "#/MasterValueLabel"
+Grade:
+  type: object
+  required: [id, code, name, level, status, designations, people, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    code:
+      type: string
+    name:
+      type: string
+    level:
+      type: integer
+      minimum: 0
+      maximum: 99
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"
+    designations:
+      type: array
+      items:
+        $ref: "./common.yaml#/schemas/Ref"
+    people:
+      type: integer
+      minimum: 0
+      description: Active employees whose current position's designation is in the grade.
+    version:
+      $ref: "./common.yaml#/schemas/Version"
+GradeList:
+  type: object
+  required: [data, ctcBand]
+  properties:
+    data:
+      type: array
+      items:
+        $ref: "#/Grade"
+    ctcBand:
+      type: object
+      description: CTC bands are not set while BR-PAY-002 (the wage definition and salary structures) is open; nothing checks a salary against a grade.
+      required: [status, note]
+      properties:
+        status:
+          type: string
+          enum: [not_set]
+        note:
+          type: string
+GradeCreate:
+  type: object
+  additionalProperties: false
+  required: [code, name, level]
+  properties:
+    code:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    level:
+      type: integer
+      minimum: 0
+      maximum: 99
+GradePatch:
+  type: object
+  additionalProperties: false
+  minProperties: 1
+  properties:
+    code:
+      type: string
+      pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$"
+    name:
+      type: string
+      minLength: 1
+      maxLength: 100
+    level:
+      type: integer
+      minimum: 0
+      maximum: 99
+    status:
+      $ref: "./common.yaml#/schemas/ActiveStatus"

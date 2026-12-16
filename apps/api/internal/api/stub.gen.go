@@ -292,6 +292,18 @@ func (Unserved) GetDownloadLink(context.Context, GetDownloadLinkRequestObject) (
 	return nil, ErrNotImplemented
 }
 
+func (Unserved) ListGrades(context.Context, ListGradesRequestObject) (ListGradesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateGrade(context.Context, CreateGradeRequestObject) (CreateGradeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateGrade(context.Context, UpdateGradeRequestObject) (UpdateGradeResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
 func (Unserved) GetTicketQueue(context.Context, GetTicketQueueRequestObject) (GetTicketQueueResponseObject, error) {
 	return nil, ErrNotImplemented
 }
@@ -465,6 +477,30 @@ func (Unserved) GetLeaveSettings(context.Context, GetLeaveSettingsRequestObject)
 }
 
 func (Unserved) UpdateLeaveSettings(context.Context, UpdateLeaveSettingsRequestObject) (UpdateLeaveSettingsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMasterLists(context.Context, ListMasterListsRequestObject) (ListMasterListsResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) AddSuggestedMasterValues(context.Context, AddSuggestedMasterValuesRequestObject) (AddSuggestedMasterValuesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) ListMasterValues(context.Context, ListMasterValuesRequestObject) (ListMasterValuesResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) CreateMasterValue(context.Context, CreateMasterValueRequestObject) (CreateMasterValueResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) GetMasterValue(context.Context, GetMasterValueRequestObject) (GetMasterValueResponseObject, error) {
+	return nil, ErrNotImplemented
+}
+
+func (Unserved) UpdateMasterValue(context.Context, UpdateMasterValueRequestObject) (UpdateMasterValueResponseObject, error) {
 	return nil, ErrNotImplemented
 }
 

@@ -1,9 +1,9 @@
 # Data Dictionary
 
-- **Schema version:** migration 00066
+- **Schema version:** migration 00067
 - **Generated** from the PostgreSQL 19 catalog after applying `db/migrations`, by `db/scripts/generate-data-dictionary.sh`. Regenerate after every migration (`--check` fails when this file is stale); do not edit it by hand.
 - **Data classes** follow [NON_FUNCTIONAL_REQUIREMENTS.md](../product/NON_FUNCTIONAL_REQUIREMENTS.md).
-- **Contents:** 117 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 387 functions of schema `app`.
+- **Contents:** 120 tables in 17 groups, with columns, constraints, indexes, row-level security policies, triggers and grants; then the 392 functions of schema `app`.
 
 ## Conventions
 
@@ -423,22 +423,25 @@ Triggers:
 - **Data class:** Internal
 - **Grants:** `acube_app` INSERT, SELECT, UPDATE; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
 
-| Column       | Type                       | Null | Default          |
-| ------------ | -------------------------- | ---- | ---------------- |
-| `id`         | `uuid`                     | no   | `uuidv7()`       |
-| `tenant_id`  | `uuid`                     | no   |                  |
-| `name`       | `text`                     | no   |                  |
-| `status`     | `text`                     | no   | `'active'::text` |
-| `created_at` | `timestamp with time zone` | no   | `now()`          |
-| `updated_at` | `timestamp with time zone` | no   | `now()`          |
+| Column       | Type                       | Null | Default          | Description                                                                                                                 |
+| ------------ | -------------------------- | ---- | ---------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `id`         | `uuid`                     | no   | `uuidv7()`       |                                                                                                                             |
+| `tenant_id`  | `uuid`                     | no   |                  |                                                                                                                             |
+| `name`       | `text`                     | no   |                  |                                                                                                                             |
+| `status`     | `text`                     | no   | `'active'::text` |                                                                                                                             |
+| `created_at` | `timestamp with time zone` | no   | `now()`          |                                                                                                                             |
+| `updated_at` | `timestamp with time zone` | no   | `now()`          |                                                                                                                             |
+| `grade_id`   | `uuid`                     | yes  |                  | The designation's grade (IMP-144, one per designation), of the same company; changed by all-branch structure managers only. |
 
 Constraints and indexes:
 
 - Primary key `designations_pkey`: `PRIMARY KEY (id)`
 - Unique `designations_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `designations_grade_fkey`: `FOREIGN KEY (tenant_id, grade_id) REFERENCES grades(tenant_id, id)`
 - Foreign key `designations_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
 - Check `designations_name_check`: `CHECK (((length(btrim(name)) >= 1) AND (length(btrim(name)) <= 200)))`
 - Check `designations_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
+- Index `designations_grade_idx`: `btree (tenant_id, grade_id) WHERE (grade_id IS NOT NULL)`
 - Index `designations_name_key`: `btree (tenant_id, lower(name))`
 
 Row-level security policies:
@@ -449,6 +452,7 @@ Row-level security policies:
 
 Triggers:
 
+- `designations_grade_guard`: `BEFORE INSERT OR UPDATE ON public.designations FOR EACH ROW EXECUTE FUNCTION app.designation_grade_guard()`
 - `designations_updated_at`: `BEFORE UPDATE ON public.designations FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
 ### `holiday_calendars`
@@ -523,6 +527,134 @@ Row-level security policies:
 - `write_permission_draft_update` (restrictive, UPDATE, to acube_app); using `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`; with check `(EXISTS ( SELECT 1 FROM holiday_calendars c WHERE ((c.id = holidays.holiday_calendar_id) AND (c.status = 'draft'::text))))`
 - `write_permission_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
 - `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`; with check `( SELECT app.current_user_has_permission('holidays.calendar.manage'::text) AS current_user_has_permission)`
+
+### `master_values`
+
+A company's values of an editable master list (IMP-144, ORG-006). Records reference the ID, never the label; hidden (inactive), never deleted.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (active, id, label, list_key, sort_order, tenant_id), UPDATE (active, label, sort_order); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default    | Description                                                                                               |
+| -------------------- | -------------------------- | ---- | ---------- | --------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`                     | no   | `uuidv7()` |                                                                                                           |
+| `tenant_id`          | `uuid`                     | no   |            |                                                                                                           |
+| `list_key`           | `text`                     | no   |            | The list (app.master_lists), an editable one; never changes.                                              |
+| `label`              | `text`                     | no   |            | The current label: trimmed, 1 to 80 characters, unique in the list ignoring case, hidden values included. |
+| `active`             | `boolean`                  | no   | `true`     | False when hidden: kept on existing records, not offered for new ones.                                    |
+| `sort_order`         | `integer`                  | no   | `0`        | The order in the list; a new value goes last.                                                             |
+| `created_by_user_id` | `uuid`                     | yes  |            | Who added it (stamped by the database).                                                                   |
+| `updated_by_user_id` | `uuid`                     | yes  |            | Who changed it last (stamped by the database).                                                            |
+| `created_at`         | `timestamp with time zone` | no   | `now()`    |                                                                                                           |
+| `updated_at`         | `timestamp with time zone` | no   | `now()`    |                                                                                                           |
+
+Constraints and indexes:
+
+- Primary key `master_values_pkey`: `PRIMARY KEY (id)`
+- Unique `master_values_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `master_values_list_key_fkey`: `FOREIGN KEY (list_key) REFERENCES app.master_lists(list_key)`
+- Foreign key `master_values_tenant_id_created_by_user_id_fkey`: `FOREIGN KEY (tenant_id, created_by_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `master_values_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `master_values_tenant_id_updated_by_user_id_fkey`: `FOREIGN KEY (tenant_id, updated_by_user_id) REFERENCES users(tenant_id, id)`
+- Check `master_values_label_check`: `CHECK (((label = btrim(label)) AND ((length(label) >= 1) AND (length(label) <= 80))))`
+- Check `master_values_sort_order_check`: `CHECK ((sort_order >= 0))`
+- Index `master_values_label_key`: `btree (tenant_id, list_key, lower(label))`
+- Index `master_values_list_idx`: `btree (tenant_id, list_key, sort_order)`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+- `write_permission_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('organization.structure.manage'::text) AS bound_user_all_scope)`
+- `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.structure.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.structure.manage'::text) AS bound_user_all_scope)`
+
+Triggers:
+
+- `master_values_guard`: `BEFORE INSERT OR UPDATE ON public.master_values FOR EACH ROW EXECUTE FUNCTION app.master_value_guard()`
+- `master_values_history`: `AFTER INSERT OR UPDATE OF label ON public.master_values FOR EACH ROW EXECUTE FUNCTION app.master_value_history()`
+- `master_values_no_delete`: `BEFORE DELETE ON public.master_values FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `master_values_no_truncate`: `BEFORE TRUNCATE ON public.master_values FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `master_value_labels`
+
+Each label a master value has had and when (IMP-144), written by the database on add and rename, so a closed record can show the label as at its date.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column               | Type                       | Null | Default    | Description                                            |
+| -------------------- | -------------------------- | ---- | ---------- | ------------------------------------------------------ |
+| `id`                 | `uuid`                     | no   | `uuidv7()` |                                                        |
+| `tenant_id`          | `uuid`                     | no   |            |                                                        |
+| `value_id`           | `uuid`                     | no   |            |                                                        |
+| `label`              | `text`                     | no   |            |                                                        |
+| `valid_from`         | `timestamp with time zone` | no   |            |                                                        |
+| `valid_to`           | `timestamp with time zone` | yes  |            | When the label was replaced; null for the current one. |
+| `changed_by_user_id` | `uuid`                     | yes  |            | Who set the label.                                     |
+
+Constraints and indexes:
+
+- Primary key `master_value_labels_pkey`: `PRIMARY KEY (id)`
+- Unique `master_value_labels_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `master_value_labels_tenant_id_changed_by_user_id_fkey`: `FOREIGN KEY (tenant_id, changed_by_user_id) REFERENCES users(tenant_id, id)`
+- Foreign key `master_value_labels_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Foreign key `master_value_labels_tenant_id_value_id_fkey`: `FOREIGN KEY (tenant_id, value_id) REFERENCES master_values(tenant_id, id)`
+- Check `master_value_labels_check`: `CHECK (((valid_to IS NULL) OR (valid_to >= valid_from)))`
+- Check `master_value_labels_label_check`: `CHECK (((length(label) >= 1) AND (length(label) <= 80)))`
+- Index `master_value_labels_current`: `btree (tenant_id, value_id) WHERE (valid_to IS NULL)`
+- Index `master_value_labels_value_idx`: `btree (tenant_id, value_id, valid_from)`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+
+Triggers:
+
+- `master_value_labels_no_delete`: `BEFORE DELETE ON public.master_value_labels FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `master_value_labels_no_truncate`: `BEFORE TRUNCATE ON public.master_value_labels FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+
+### `grades`
+
+A company's job grades (IMP-144, ORG-005): code, name and level; inactive, never deleted. No CTC band while BR-PAY-002 is open.
+
+- **Row-level security:** yes
+- **Data class:** Internal
+- **Grants:** `acube_app` INSERT (code, id, level, name, status, tenant_id), UPDATE (code, level, name, status); `acube_app` SELECT; `acube_owner` DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE
+
+| Column       | Type                       | Null | Default          | Description                                                                             |
+| ------------ | -------------------------- | ---- | ---------------- | --------------------------------------------------------------------------------------- |
+| `id`         | `uuid`                     | no   | `uuidv7()`       |                                                                                         |
+| `tenant_id`  | `uuid`                     | no   |                  |                                                                                         |
+| `code`       | `text`                     | no   |                  | A short code such as G3, unique in the company ignoring case.                           |
+| `name`       | `text`                     | no   |                  | The band name, such as Senior.                                                          |
+| `level`      | `integer`                  | no   |                  | Orders the grades, lowest first.                                                        |
+| `status`     | `text`                     | no   | `'active'::text` | active or inactive: an inactive grade stays on its designations but is not linked anew. |
+| `created_at` | `timestamp with time zone` | no   | `now()`          |                                                                                         |
+| `updated_at` | `timestamp with time zone` | no   | `now()`          |                                                                                         |
+
+Constraints and indexes:
+
+- Primary key `grades_pkey`: `PRIMARY KEY (id)`
+- Unique `grades_tenant_id_id_key`: `UNIQUE (tenant_id, id)`
+- Foreign key `grades_tenant_id_fkey`: `FOREIGN KEY (tenant_id) REFERENCES tenants(id)`
+- Check `grades_code_check`: `CHECK ((code ~ '^[A-Za-z0-9][A-Za-z0-9_-]{0,19}$'::text))`
+- Check `grades_level_check`: `CHECK (((level >= 0) AND (level <= 99)))`
+- Check `grades_name_check`: `CHECK (((name = btrim(name)) AND ((length(name) >= 1) AND (length(name) <= 100))))`
+- Check `grades_status_check`: `CHECK ((status = ANY (ARRAY['active'::text, 'inactive'::text])))`
+- Index `grades_code_key`: `btree (tenant_id, lower(code))`
+
+Row-level security policies:
+
+- `tenant_isolation` (permissive, ALL, to acube_app); using `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`; with check `(tenant_id = ( SELECT app.current_tenant_id() AS current_tenant_id))`
+- `write_permission_insert` (restrictive, INSERT, to acube_app); with check `( SELECT app.bound_user_all_scope('organization.structure.manage'::text) AS bound_user_all_scope)`
+- `write_permission_update` (restrictive, UPDATE, to acube_app); using `( SELECT app.bound_user_all_scope('organization.structure.manage'::text) AS bound_user_all_scope)`; with check `( SELECT app.bound_user_all_scope('organization.structure.manage'::text) AS bound_user_all_scope)`
+
+Triggers:
+
+- `grades_no_delete`: `BEFORE DELETE ON public.grades FOR EACH ROW EXECUTE FUNCTION app.reject_change()`
+- `grades_no_truncate`: `BEFORE TRUNCATE ON public.grades FOR EACH STATEMENT EXECUTE FUNCTION app.reject_change()`
+- `grades_updated_at`: `BEFORE UPDATE ON public.grades FOR EACH ROW EXECUTE FUNCTION app.set_updated_at()`
 
 ## Identity and access
 
@@ -5659,6 +5791,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `current_user_may_assign_role(p_tenant uuid, p_role uuid)`                                                                                                                                                                                                                                       | `boolean`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `current_user_may_decide_change(p_requested_by uuid, p_role uuid)`                                                                                                                                                                                                                               | `boolean`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `current_user_may_decide_grant(p_requested_by uuid, p_target uuid)`                                                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
+| `designation_grade_guard()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `digest_field(p_tag integer, p_bytes bytea)`                                                                                                                                                                                                                                                     | `bytea`                                                                                                                                                                                                                                                                             | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `employee_change_request_guard()`                                                                                                                                                                                                                                                                | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `employee_change_request_verify()`                                                                                                                                                                                                                                                               | `trigger`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
@@ -5693,6 +5826,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `find_sign_in_account(p_identifier text)`                                                                                                                                                                                                                                                        | `TABLE(user_id uuid, tenant_id uuid, user_status text, password_hash text, failed_attempts integer, first_failed_at timestamp with time zone, locked_until timestamp with time zone, set_epoch bigint)`                                                                             | definer  | acube_auth, acube_owner     |                                                                                                                                                                                                                           |
 | `finish_challenge(c two_step_challenges, p_trust_device boolean, p_ip inet, p_ua text)`                                                                                                                                                                                                          | `TABLE(session_token text, trusted_device_token text)`                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `google_ctx(p_issuer text, p_subject text)`                                                                                                                                                                                                                                                      | `text`                                                                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
+| `grade_headcounts()`                                                                                                                                                                                                                                                                             | `TABLE(grade_id uuid, people integer)`                                                                                                                                                                                                                                              | definer  | acube_app, acube_owner      | Active employees per grade by their current position's designation, counts only (IMP-144), for organization.structure.view holders.                                                                                       |
 | `grant_approval_triggers(p_user uuid, p_role uuid, p_all boolean, p_branches uuid[], p_skip_grant uuid)`                                                                                                                                                                                         | `text[]`                                                                                                                                                                                                                                                                            | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `grant_audit_details(p_grant uuid, p_request uuid)`                                                                                                                                                                                                                                              | `jsonb`                                                                                                                                                                                                                                                                             | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `grant_gains_sensitive(p_user uuid, p_role uuid, p_all boolean, p_branches uuid[], p_kind text, p_skip_grant uuid)`                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
@@ -5721,6 +5855,7 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `has_pending_clearance(p_tenant uuid, p_user uuid)`                                                                                                                                                                                                                                              | `boolean`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `helpdesk_message_guard()`                                                                                                                                                                                                                                                                       | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `helpdesk_policy(p_tenant uuid)`                                                                                                                                                                                                                                                                 | `TABLE(urgent_hours integer, high_hours integer, normal_hours integer, low_hours integer, reopen_days integer, due_soon_percent integer, version integer)`                                                                                                                          | invoker  | acube_app, acube_owner      |                                                                                                                                                                                                                           |
+| `helpdesk_queue_handlers()`                                                                                                                                                                                                                                                                      | `TABLE(queue text, user_id uuid, display_name text, all_branches boolean)`                                                                                                                                                                                                          | definer  | acube_app, acube_owner      | The active users who handle each help desk queue (IMP-144, read-only routing), for organization.structure.view holders.                                                                                                   |
 | `helpdesk_settings_guard()`                                                                                                                                                                                                                                                                      | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `helpdesk_ticket_check()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
 | `helpdesk_ticket_guard()`                                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
@@ -5762,6 +5897,8 @@ Definer functions run with their owner's rights and a fixed `search_path`; each 
 | `mark_protected_after_role_permissions()`                                                                                                                                                                                                                                                        | `trigger`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `mark_protected_after_user_roles()`                                                                                                                                                                                                                                                              | `trigger`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `mark_recovery_protected(p_users uuid[])`                                                                                                                                                                                                                                                        | `void`                                                                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
+| `master_value_guard()`                                                                                                                                                                                                                                                                           | `trigger`                                                                                                                                                                                                                                                                           | invoker  | acube_owner                 |                                                                                                                                                                                                                           |
+| `master_value_history()`                                                                                                                                                                                                                                                                         | `trigger`                                                                                                                                                                                                                                                                           | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `new_recovery_codes(OUT codes text[])`                                                                                                                                                                                                                                                           | `text[]`                                                                                                                                                                                                                                                                            | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `new_token()`                                                                                                                                                                                                                                                                                    | `text`                                                                                                                                                                                                                                                                              | definer  | acube_owner                 |                                                                                                                                                                                                                           |
 | `next_employee_code()`                                                                                                                                                                                                                                                                           | `text`                                                                                                                                                                                                                                                                              | invoker  | acube_owner                 |                                                                                                                                                                                                                           |

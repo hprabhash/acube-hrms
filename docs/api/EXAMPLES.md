@@ -86,5 +86,7 @@ These records appear in examples but not in the database fixtures. Values are de
 | `00000000-0000-7000-8000-00000000f911` | Asha A's 80C tax proof for 2026-27 (IMP-137) | claimed ₹1,25,000, verified |
 | `00000000-0000-7000-8000-00000000c901` | Asha A's bank account change request (IMP-142) | a new salary account ending 9054, pending, fictional |
 | `00000000-0000-7000-8000-00000000c902` | The approval request of that change | type employee.bank_change, pending |
+| `00000000-0000-7000-8000-00000000e901` | Tenant A's bank value Canara Bank (IMP-144) | a master value of the banks list, active |
+| `00000000-0000-7000-8000-00000000e911` | Tenant A's grade G2 Engineer I (IMP-144) | level 2, active, no CTC band |
 
 Values such as passwords, tokens and recovery codes in examples (for example `example-password`, `rc-example-0001`) are placeholders, never real secrets.

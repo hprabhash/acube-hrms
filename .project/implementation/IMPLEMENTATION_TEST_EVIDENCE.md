@@ -1844,3 +1844,21 @@ Test-first: `profile-changes-logic.test.ts` failed to import (no module), then 1
 | Codex | `codex exec -s read-only` | two High (free-text notes in the request forms and in the help desk ticket) and two Medium (no proof link, no retry for one failed request), all fixed test-first; no Critical or Low |
 
 Not run: the whole real-API suite in one invocation (KL-115).
+
+### IMP-144: master data and grades API (2026-12-16)
+
+Test-first: `ACUBE_MIGRATE_TO=66 bash db/scripts/test.sh` failed only `91_master_data.sql` ("relation app.master_lists does not exist"); with the handlers stubbed out, `TestMasterValues`, `TestMasterDataPermissions` and `TestGrades` failed with 404. Corrections on the way to green, none weakening a check: `master_value_labels` gained `UNIQUE (tenant_id, id)` (`01_schema_rules`); the catalogue lists, the audit names and the fingerprint; the problem visitors for the nine operations; an unknown list key is 404, not 400, and DELETE on a value or a grade is 404 (the contract has no such operation), not 405; `TestGrades` seeds Asha's position when the fixtures lack one; `91` uses the company's employee-ID prefix and an exit date for the exited employee. The Codex Low fix and the new coverage tests were written with the fix (the clock test would have failed the history CHECK before it).
+
+| Gate | Command | Result |
+| --- | --- | --- |
+| Database | `bash db/scripts/test.sh` | ALL DATABASE TESTS PASSED at 67, incl. `91_master_data.sql`, `10_platform_catalog.sql` (fingerprint `392 aa797e1230a1db36c08e56ff9b539e11`), `16_audit_events.sql`, after the Codex fixes |
+| Go template | `bash db/scripts/go-test-template.sh` | ready (version 67) |
+| Data dictionary | generate, `--check`; `python -m unittest test_data_dictionary` | current (three tables under Organization); OK |
+| DB scripts | permission codes; audit actions; tenant-filter queries | 55 codes (18 sensitive); 173 application and 64 reserved names match the contract's 198; 50 queries, 58 definer calls |
+| Contract | `bundle.sh`; `go generate ./internal/api/`; `check.sh` | all contract checks pass (326 operations); no breaking changes (example IDs `e901`, `e911` registered); the idempotent count is 44 |
+| Go | `gofmt -l`; `go vet ./...` with and without `-tags integration` | clean |
+| Go integration | `go test -tags integration -p 1 -count=1 ./...` | 55 packages ok, none failed; after the Codex fixes `org`, `serve` and `isolation` ok again |
+| Web types | `npx tsc --noEmit -p .` (apps/web) | clean (`Designation.gradeId` added) |
+| Codex | `codex exec -s read-only` | no Critical or High; two Medium assessed (one not valid, one kept and recorded), one Low fixed, coverage added |
+
+Not run for this unit: Playwright and the web builds (screens are IMP-145).

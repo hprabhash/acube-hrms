@@ -1,0 +1,423 @@
+# Shared response sets (YAML anchors; expanded when bundled).
+_shared:
+  r401: &r401
+    $ref: "../components/common.yaml#/responses/Unauthorized"
+  r403: &r403
+    $ref: "../components/common.yaml#/responses/Forbidden"
+  r404: &r404
+    $ref: "../components/common.yaml#/responses/NotFound"
+  r409: &r409
+    $ref: "../components/common.yaml#/responses/Conflict"
+  r412: &r412
+    $ref: "../components/common.yaml#/responses/PreconditionFailed"
+  r422: &r422
+    $ref: "../components/common.yaml#/responses/UnprocessableContent"
+  r428: &r428
+    $ref: "../components/common.yaml#/responses/PreconditionRequired"
+  r429: &r429
+    $ref: "../components/common.yaml#/responses/TooManyRequests"
+  rDefault: &rDefault
+    $ref: "../components/common.yaml#/responses/Problem"
+  r204: &r204
+    $ref: "../components/common.yaml#/responses/NoContent"
+  public: &public
+    "429": *r429
+    default: *rDefault
+  self: &self
+    "401": *r401
+    "429": *r429
+    default: *rDefault
+  guarded: &guarded
+    "401": *r401
+    "403": *r403
+    "429": *r429
+    default: *rDefault
+  requestId: &requestId
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+  withEtag: &withEtag
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+  created: &created
+    X-Request-Id:
+      $ref: "../components/common.yaml#/headers/RequestId"
+    ETag:
+      $ref: "../components/common.yaml#/headers/ETag"
+    Location:
+      $ref: "../components/common.yaml#/headers/Location"
+  unsafe: &unsafe
+    - session: []
+      csrfToken: []
+  cursor: &cursor
+    $ref: "../components/common.yaml#/parameters/Cursor"
+  limit: &limit
+    $ref: "../components/common.yaml#/parameters/Limit"
+  idempotencyKey: &idempotencyKey
+    $ref: "../components/common.yaml#/parameters/IdempotencyKey"
+  ifMatch: &ifMatch
+    $ref: "../components/common.yaml#/parameters/IfMatch"
+
+
+_patchResponses: &patchResponses
+  "404": *r404
+  "409": *r409
+  "412": *r412
+  "422": *r422
+  "428": *r428
+_view: &view
+  permission: organization.structure.view
+  scopes: [all]
+  resourceCheck: Records of the caller's organization only.
+_manage: &manage
+  permission: organization.structure.manage
+  scopes: [all]
+  resourceCheck: All-branch grants only (a branch-limited grant is refused with 403); records of the caller's organization only, others return 404.
+_listKey: &listKey
+  name: listKey
+  in: path
+  required: true
+  schema:
+    $ref: "../components/masterdata.yaml#/MasterListKey"
+_valueId: &valueId
+  name: valueId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+_gradeId: &gradeId
+  name: gradeId
+  in: path
+  required: true
+  schema:
+    type: string
+    format: uuid
+_banksList: &banksList
+  key: banks
+  group: Payroll & banking
+  name: Banks
+  description: For salary accounts and the bank file
+  editable: true
+  values: 1
+  hidden: 0
+  fixedNote: null
+_bankValue: &bankValue
+  id: 00000000-0000-7000-8000-00000000e901
+  code: null
+  label: Canara Bank
+  active: true
+  sortOrder: 0
+  usedBy: null
+  version: '"1796962900529420"'
+_suggested: &suggested
+  source: "Provisional default (design Organisation.dc.html, sample values)"
+  values: [HDFC Bank, ICICI Bank, State Bank of India, Axis Bank, Kotak Mahindra Bank, Indian Bank, Canara Bank]
+  missing: 6
+_grade: &grade
+  id: 00000000-0000-7000-8000-00000000e911
+  code: G2
+  name: Engineer I
+  level: 2
+  status: active
+  designations:
+    - id: 00000000-0000-7000-8000-0000000000a4
+      name: Engineer
+  people: 1
+  version: '"1796962900529421"'
+_ctcBand: &ctcBand
+  status: not_set
+  note: Not set · waits for BR-PAY-002
+
+master-lists:
+  get:
+    operationId: listMasterLists
+    tags: [Organization]
+    summary: Master lists
+    description: >-
+      The lists of master data with their value counts (ORG-006), and the read-only help desk routing:
+      each queue's active handlers. Fixed lists mirror a database value set and cannot be edited.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The lists.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/MasterLists"
+            example:
+              data: [*banksList]
+              routing:
+                - queue: it
+                  category: IT
+                  handlers:
+                    - { userId: 00000000-0000-7000-8000-0000000000a1, name: Asha A, allBranches: true }
+
+master-list-values:
+  parameters:
+    - *listKey
+  get:
+    operationId: listMasterValues
+    tags: [Organization]
+    summary: A master list's values
+    description: >-
+      The company's values in order, hidden ones included (status filters them), or a fixed list's
+      codes and labels. An editable list also answers its suggested values and how many are missing.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    parameters:
+      - name: status
+        in: query
+        description: active lists the values offered for new records; inactive the hidden ones.
+        schema:
+          $ref: "../components/common.yaml#/schemas/ActiveStatus"
+    responses:
+      <<: *guarded
+      "200":
+        description: The values.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/MasterValues"
+            example:
+              list: *banksList
+              data: [*bankValue]
+              suggested: *suggested
+      "404": *r404
+  post:
+    operationId: createMasterValue
+    tags: [Organization]
+    summary: Add a value
+    description: >-
+      Adds a value at the end of an editable list. The label is trimmed and unique in the list
+      ignoring case, hidden values included (422 /label duplicate). A fixed list takes no values
+      (422, code fixed_list).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.list_value_added
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/masterdata.yaml#/MasterValueCreate"
+          example:
+            label: Canara Bank
+    responses:
+      <<: *guarded
+      "201":
+        description: Added, active.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/MasterValue"
+            example: *bankValue
+      "404": *r404
+      "422": *r422
+
+master-list-suggested:
+  parameters:
+    - *listKey
+  post:
+    operationId: addSuggestedMasterValues
+    tags: [Organization]
+    summary: Add the suggested values
+    description: >-
+      Adds each suggested value the list does not have yet, ignoring case; values already there,
+      hidden ones included, are left as they are. A fixed list has no suggestions (422, code fixed_list).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.list_values_suggested_added
+    responses:
+      <<: *guarded
+      "200":
+        description: The list's values afterwards.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/MasterValues"
+            example:
+              list: *banksList
+              data: [*bankValue]
+              suggested:
+                <<: *suggested
+                missing: 0
+      "404": *r404
+      "422": *r422
+
+master-value:
+  parameters:
+    - *valueId
+  get:
+    operationId: getMasterValue
+    tags: [Organization]
+    summary: A value and its label history
+    description: The value and each label it has had, with when, so a closed record can show the label as at its date.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The value.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/MasterValueDetail"
+            example:
+              list: banks
+              value: *bankValue
+              history:
+                - { label: Canara Bank, validFrom: "2026-12-16T05:00:00Z", validTo: null }
+      "404": *r404
+  patch:
+    operationId: updateMasterValue
+    tags: [Organization]
+    summary: Rename, hide or show a value
+    description: >-
+      A rename keeps the value's ID, so records follow it, and closes the old label in the history;
+      the new label is unique in the list ignoring case (422 /label duplicate). active false hides the
+      value: it stays on existing records and is not offered for new ones. Values are never deleted.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: organization.list_value_renamed / organization.list_value_hidden / organization.list_value_shown
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/masterdata.yaml#/MasterValuePatch"
+          example:
+            active: false
+    responses:
+      <<: [*guarded, *patchResponses]
+      "200":
+        description: The value after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/MasterValue"
+            example:
+              <<: *bankValue
+              active: false
+
+grades:
+  get:
+    operationId: listGrades
+    tags: [Organization]
+    summary: Grades
+    description: >-
+      The company's grades by level (ORG-005), with their designations and how many active people
+      hold them. CTC bands are not set while BR-PAY-002 is open.
+    x-acube-authorization: *view
+    x-acube-rate-limit: standard-read
+    x-acube-sensitivity: internal
+    x-acube-audit: none
+    responses:
+      <<: *guarded
+      "200":
+        description: The grades.
+        headers: *requestId
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/GradeList"
+            example:
+              data: [*grade]
+              ctcBand: *ctcBand
+  post:
+    operationId: createGrade
+    tags: [Organization]
+    summary: Add a grade
+    description: The code is unique in the company ignoring case (422 /code duplicate). No CTC band (BR-PAY-002 open).
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: grade.created
+    parameters:
+      - *idempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/masterdata.yaml#/GradeCreate"
+          example:
+            code: G2
+            name: Engineer I
+            level: 2
+    responses:
+      <<: *guarded
+      "201":
+        description: Added, active.
+        headers: *created
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/Grade"
+            example:
+              <<: *grade
+              designations: []
+              people: 0
+      "422": *r422
+
+grade:
+  parameters:
+    - *gradeId
+  patch:
+    operationId: updateGrade
+    tags: [Organization]
+    summary: Change a grade
+    description: >-
+      Code, name, level or status. An inactive grade stays on its designations but cannot be linked
+      anew. Grades are never deleted.
+    security: *unsafe
+    x-acube-authorization: *manage
+    x-acube-rate-limit: standard-write
+    x-acube-sensitivity: internal
+    x-acube-audit: grade.updated
+    parameters:
+      - *ifMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: "../components/masterdata.yaml#/GradePatch"
+          example:
+            name: Engineer 1
+    responses:
+      <<: [*guarded, *patchResponses]
+      "200":
+        description: The grade after the change.
+        headers: *withEtag
+        content:
+          application/json:
+            schema:
+              $ref: "../components/masterdata.yaml#/Grade"
+            example: *grade
